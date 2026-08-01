@@ -138,6 +138,10 @@ class LocalAlbumRepository extends DatabaseAccessor<Drift> with $LocalAlbumRepos
     });
   }
 
+  Future<void> resetSync() {
+    return _db.localAlbumEntity.update().write(LocalAlbumEntityCompanion(updatedAt: .new(kLocalAlbumNeverSynced)));
+  }
+
   Future<void> updateAll(Iterable<LocalAlbum> albums) {
     return _db.transaction(() async {
       await _db.localAlbumEntity.update().write(const LocalAlbumEntityCompanion(marker_: Value(true)));
@@ -339,6 +343,24 @@ class LocalAlbumRepository extends DatabaseAccessor<Drift> with $LocalAlbumRepos
       return Future.value();
     }
 
+    await _db.batch((batch) async {
+      for (final asset in localAssets) {
+        batch.update(
+          _db.localAssetEntity,
+          LocalAssetEntityCompanion.custom(
+            checksum: const Constant(null),
+            previousChecksum: coalesce([_db.localAssetEntity.previousChecksum, _db.localAssetEntity.checksum]),
+          ),
+          where: (row) =>
+              row.id.equals(asset.id) &
+              (row.updatedAt.isNotValue(asset.updatedAt) |
+                  row.size.isNotExp(Variable(asset.size)) |
+                  row.width.isNotExp(Variable(asset.width)) |
+                  row.height.isNotExp(Variable(asset.height))),
+        );
+      }
+    });
+
     return _db.batch((batch) async {
       for (final asset in localAssets) {
         final companion = LocalAssetEntityCompanion.insert(
@@ -350,23 +372,16 @@ class LocalAlbumRepository extends DatabaseAccessor<Drift> with $LocalAlbumRepos
           height: Value(asset.height),
           durationMs: Value(asset.durationMs),
           id: asset.id,
-          checksum: const Value(null),
           orientation: Value(asset.orientation),
           isFavorite: Value(asset.isFavorite),
           playbackStyle: Value(asset.playbackStyle),
           groupDate: Value(timelineGroupDate(asset.createdAt.toLocal())),
+          size: Value(asset.size),
         );
         batch.insert<$LocalAssetEntityTable, LocalAssetEntityData>(
           _db.localAssetEntity,
-          companion,
-          onConflict: DoUpdate(
-            // SET reads the existing row, so this keeps the checksum being cleared
-            (_) => RawValuesInsertable({
-              ...companion.toColumns(true),
-              'previous_checksum': coalesce([_db.localAssetEntity.previousChecksum, _db.localAssetEntity.checksum]),
-            }),
-            where: (old) => old.updatedAt.isNotValue(asset.updatedAt),
-          ),
+          companion.copyWith(checksum: const Value(null)),
+          onConflict: DoUpdate((_) => companion),
         );
       }
     });
