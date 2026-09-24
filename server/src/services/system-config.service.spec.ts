@@ -58,6 +58,13 @@ const updatedConfig = Object.freeze<SystemConfig>({
       cronExpression: '0 02 * * *',
       keepLastAmount: 14,
     },
+    upload: {
+      maxSize: null,
+      minSize: 1,
+      maxAppendSize: null,
+      minAppendSize: null,
+      maxAge: 259_200,
+    },
   },
   ffmpeg: {
     crf: 30,
@@ -155,6 +162,7 @@ const updatedConfig = Object.freeze<SystemConfig>({
     missingThumbnails: true,
     generateMemories: true,
     syncQuotaUsage: true,
+    removeStaleUploads: true,
   },
   reverseGeocoding: {
     enabled: true,

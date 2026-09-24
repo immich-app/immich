@@ -17698,6 +17698,401 @@
         "x-immich-state": "Stable"
       }
     },
+    "/upload": {
+      "options": {
+        "description": "Returns the limits for resumable uploads in the Upload-Limit header.",
+        "operationId": "getUploadOptions",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Get upload options",
+        "tags": [
+          "Upload"
+        ],
+        "x-immich-history": [
+          {
+            "state": "Added",
+            "version": "v4"
+          },
+          {
+            "state": "Alpha",
+            "version": "v4"
+          }
+        ],
+        "x-immich-state": "Alpha"
+      },
+      "post": {
+        "description": "Starts a resumable upload of an asset. The request can carry the whole file or only its first part.",
+        "operationId": "startUpload",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "key",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "RFC 9651 structured dictionary containing an `sha` (bytesequence) checksum used to detect duplicate files and validate data integrity.",
+            "in": "header",
+            "name": "repr-digest",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "slug",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Structured boolean indicating whether this request completes the file.",
+            "in": "header",
+            "name": "upload-complete",
+            "required": false,
+            "schema": {
+              "enum": [
+                "?0",
+                "?1"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "description": "Indicates the version of the RUFH protocol supported by the client.",
+            "in": "header",
+            "name": "upload-draft-interop-version",
+            "required": false,
+            "schema": {
+              "maximum": 11,
+              "minimum": 6,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "header",
+            "name": "upload-length",
+            "required": false,
+            "schema": {
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "RFC 9651 structured dictionary containing asset metadata with the following keys:\n- file-created-at (string, required): ISO 8601 date string\n- file-modified-at (string, required): ISO 8601 date string\n- filename (string or display string, required): Original filename; non-ASCII names must be sent as a display string\n- is-favorite (boolean, optional): Favorite status\n- live-photo-video-id (string, optional): Live photo ID for assets from iOS devices\n- icloud-id (string, optional): iCloud identifier for assets from iOS devices",
+            "in": "header",
+            "name": "x-immich-asset-data",
+            "required": true,
+            "schema": {
+              "example": "filename=\"photo.jpg\", file-created-at=\"2024-01-01T00:00:00Z\", file-modified-at=\"2024-01-01T00:00:00Z\"",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssetMediaResponseDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          },
+          {
+            "api_key": []
+          }
+        ],
+        "summary": "Start an upload",
+        "tags": [
+          "Upload"
+        ],
+        "x-immich-history": [
+          {
+            "state": "Added",
+            "version": "v4"
+          },
+          {
+            "state": "Alpha",
+            "version": "v4"
+          }
+        ],
+        "x-immich-permission": "asset.upload",
+        "x-immich-state": "Alpha"
+      }
+    },
+    "/upload/{id}": {
+      "delete": {
+        "description": "Cancels a resumable upload and removes the data received so far.",
+        "operationId": "cancelUpload",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "key",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "slug",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          },
+          {
+            "api_key": []
+          }
+        ],
+        "summary": "Cancel an upload",
+        "tags": [
+          "Upload"
+        ],
+        "x-immich-history": [
+          {
+            "state": "Added",
+            "version": "v4"
+          },
+          {
+            "state": "Alpha",
+            "version": "v4"
+          }
+        ],
+        "x-immich-permission": "asset.upload",
+        "x-immich-state": "Alpha"
+      },
+      "get": {
+        "description": "Returns the offset of a resumable upload in the Upload-Offset header.",
+        "operationId": "getUploadStatus",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "key",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "slug",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Indicates the version of the RUFH protocol supported by the client.",
+            "in": "header",
+            "name": "upload-draft-interop-version",
+            "required": true,
+            "schema": {
+              "maximum": 11,
+              "minimum": 6,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          },
+          {
+            "api_key": []
+          }
+        ],
+        "summary": "Get upload status",
+        "tags": [
+          "Upload"
+        ],
+        "x-immich-history": [
+          {
+            "state": "Added",
+            "version": "v4"
+          },
+          {
+            "state": "Alpha",
+            "version": "v4"
+          }
+        ],
+        "x-immich-permission": "asset.upload",
+        "x-immich-state": "Alpha"
+      },
+      "patch": {
+        "description": "Appends data to a resumable upload at the offset in the Upload-Offset header.",
+        "operationId": "resumeUpload",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "key",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "slug",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Structured boolean indicating whether this request completes the file.",
+            "in": "header",
+            "name": "upload-complete",
+            "required": true,
+            "schema": {
+              "enum": [
+                "?0",
+                "?1"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "description": "Indicates the version of the RUFH protocol supported by the client.",
+            "in": "header",
+            "name": "upload-draft-interop-version",
+            "required": true,
+            "schema": {
+              "maximum": 11,
+              "minimum": 6,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "header",
+            "name": "upload-length",
+            "required": false,
+            "schema": {
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Non-negative byte offset indicating the starting position of the data in the request body within the entire file.",
+            "in": "header",
+            "name": "upload-offset",
+            "required": true,
+            "schema": {
+              "minimum": 0,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssetMediaResponseDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          },
+          {
+            "api_key": []
+          }
+        ],
+        "summary": "Resume an upload",
+        "tags": [
+          "Upload"
+        ],
+        "x-immich-history": [
+          {
+            "state": "Added",
+            "version": "v4"
+          },
+          {
+            "state": "Alpha",
+            "version": "v4"
+          }
+        ],
+        "x-immich-permission": "asset.upload",
+        "x-immich-state": "Alpha"
+      }
+    },
     "/users": {
       "get": {
         "description": "Retrieve a list of all users on the server.",
@@ -19372,6 +19767,10 @@
       "name": "Trash"
     },
     {
+      "description": "Endpoints for resumable uploads, which transfer an asset over one or more requests and can continue after an interruption.",
+      "name": "Upload"
+    },
+    {
       "description": "Administrative endpoints for managing users, including creating, updating, deleting, and restoring users. Also includes endpoints for resetting passwords and PIN codes.",
       "name": "Users (admin)"
     },
@@ -19551,10 +19950,14 @@
         "properties": {
           "database": {
             "$ref": "#/components/schemas/AdminConfigDatabaseBackupDto"
+          },
+          "upload": {
+            "$ref": "#/components/schemas/AdminConfigUploadBackupDto"
           }
         },
         "required": [
-          "database"
+          "database",
+          "upload"
         ],
         "type": "object"
       },
@@ -20417,6 +20820,10 @@
             "description": "Missing thumbnails",
             "type": "boolean"
           },
+          "removeStaleUploads": {
+            "description": "Remove stale uploads",
+            "type": "boolean"
+          },
           "startTime": {
             "description": "Start time (HH:MM)",
             "pattern": "^(?:[01]\\d|2[0-3]):[0-5]\\d$",
@@ -20432,6 +20839,7 @@
           "databaseCleanup",
           "generateMemories",
           "missingThumbnails",
+          "removeStaleUploads",
           "startTime",
           "syncQuotaUsage"
         ],
@@ -20839,6 +21247,57 @@
         "required": [
           "days",
           "enabled"
+        ],
+        "type": "object"
+      },
+      "AdminConfigUploadBackupDto": {
+        "properties": {
+          "maxAge": {
+            "description": "Lifetime of an incomplete upload in seconds",
+            "maximum": 9007199254740991,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "maxAppendSize": {
+            "description": "Maximum content size of a single upload request in bytes",
+            "maximum": 9007199254740991,
+            "minimum": 1,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "maxSize": {
+            "description": "Maximum upload size in bytes",
+            "maximum": 9007199254740991,
+            "minimum": 1,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "minAppendSize": {
+            "description": "Minimum content size of a single upload request in bytes",
+            "maximum": 9007199254740991,
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "minSize": {
+            "description": "Minimum size in bytes of an upload that is not sent in one request",
+            "maximum": 9007199254740991,
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "maxAge",
+          "maxAppendSize",
+          "maxSize",
+          "minAppendSize",
+          "minSize"
         ],
         "type": "object"
       },
@@ -24192,6 +24651,8 @@
           "AssetFileMigration",
           "AssetGenerateThumbnailsQueueAll",
           "AssetGenerateThumbnails",
+          "AssetUploadCleanup",
+          "AssetUploadCleanupQueueAll",
           "AuditTableCleanup",
           "AuthChallengeCleanup",
           "DatabaseBackup",
