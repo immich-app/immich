@@ -141,4 +141,17 @@ describe(AssetJobRepository.name, () => {
       );
     });
   });
+
+  describe('streamForAssetUploadCleanupJob', () => {
+    it('should only stream uploads created before the cutoff', async () => {
+      const { ctx, sut } = setup();
+      const { user } = await ctx.newUser();
+      const { upload } = await ctx.newUpload({ ownerId: user.id, createdAt: new Date('2020-01-01') });
+      await ctx.newUpload({ ownerId: user.id });
+
+      await expect(consume(sut.streamForAssetUploadCleanupJob(new Date('2021-01-01')))).resolves.toEqual([
+        { id: upload.id },
+      ]);
+    });
+  });
 });

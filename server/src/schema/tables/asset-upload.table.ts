@@ -1,0 +1,51 @@
+import {
+  Column,
+  CreateDateColumn,
+  ForeignKeyColumn,
+  Index,
+  PrimaryColumn,
+  Table,
+  type Generated,
+  type Timestamp,
+} from '@immich/sql-tools';
+import { UserTable } from 'src/schema/tables/user.table.js';
+
+@Table('asset_upload')
+@Index({ columns: ['ownerId', 'checksum'], unique: true })
+export class AssetUploadTable {
+  @PrimaryColumn({ type: 'uuid' })
+  id!: string;
+
+  @ForeignKeyColumn(() => UserTable, { onDelete: 'CASCADE', onUpdate: 'CASCADE', index: false })
+  ownerId!: string;
+
+  @Column({ type: 'bytea' })
+  checksum!: Buffer;
+
+  @Column()
+  path!: string;
+
+  @Column({ type: 'bigint' })
+  size!: number;
+
+  @Column()
+  originalFileName!: string;
+
+  @Column({ type: 'timestamp with time zone' })
+  fileCreatedAt!: Timestamp;
+
+  @Column({ type: 'timestamp with time zone' })
+  fileModifiedAt!: Timestamp;
+
+  @Column({ type: 'boolean', default: false })
+  isFavorite!: Generated<boolean>;
+
+  @Column({ type: 'uuid', nullable: true })
+  livePhotoVideoId!: string | null;
+
+  @Column({ nullable: true })
+  iCloudId!: string | null;
+
+  @CreateDateColumn()
+  createdAt!: Generated<Timestamp>;
+}

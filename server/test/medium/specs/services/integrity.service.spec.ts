@@ -280,10 +280,11 @@ describe(IntegrityService.name, () => {
 
       const { asset } = await ctx.newAsset({ ownerId, originalPath: '/path/to/file1' });
       await ctx.newAssetFile({ assetId: asset.id, type: AssetFileType.EncodedVideo, path: '/path/to/file2' });
+      await ctx.newUpload({ ownerId, path: '/path/to/upload' });
 
       await sut.handleUntrackedFiles({
         type: 'asset',
-        paths: ['/path/to/file1', '/path/to/file2', '/path/to/untracked'],
+        paths: ['/path/to/file1', '/path/to/file2', '/path/to/upload', '/path/to/untracked'],
       });
 
       await expect(
