@@ -131,6 +131,7 @@ class _ThumbnailTileState extends ConsumerState<ThumbnailTile> with TickerProvid
       if (asset.isVideo) _VideoIndicator(asset.duration),
       if (asset.isMotionPhoto) const _TileOverlayIcon(Icons.motion_photos_on_rounded),
       if (asset.isAnimatedImage) const _TileOverlayIcon(Icons.gif_rounded),
+      if (asset.isRaw) const _TileOverlayIcon(Icons.raw_on_rounded),
       if (widget.showStackIndicator && asset is RemoteAsset && asset.stackId != null)
         const _TileOverlayIcon(Icons.burst_mode_rounded),
     ];
