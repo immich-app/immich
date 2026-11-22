@@ -1885,6 +1885,12 @@ describe(MetadataService.name, () => {
       },
       { exif: { LensID: ' Unknown 6-30mm' }, expected: null },
       { exif: { LensID: '' }, expected: null },
+      {
+        exif: { LensID: 'Unknown (252) 98-280mm', LensModel: 'FE 70-200mm F2.8 GM OSS II' },
+        expected: 'FE 70-200mm F2.8 GM OSS II',
+      },
+      { exif: { LensID: '----', LensModel: '4' }, expected: '4' },
+      { exif: { LensID: '', LensModel: '4' }, expected: '4' },
     ])('should read camera lens information $exif -> $expected', async ({ exif, expected }) => {
       const asset = AssetFactory.create();
       mocks.assetJob.getForMetadataExtraction.mockResolvedValue(getForMetadataExtraction(asset));

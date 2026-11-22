@@ -115,16 +115,17 @@ const validateRange = (value: number | undefined, min: number, max: number): Non
 };
 
 const getLensModel = (exifTags: ImmichTags): string | null => {
-  const lensModel = String(
-    exifTags.LensID ?? exifTags.LensType ?? exifTags.LensSpec ?? exifTags.LensModel ?? '',
-  ).trim();
-  if (lensModel === '----') {
-    return null;
+  for (const tag of [exifTags.LensID, exifTags.LensType, exifTags.LensSpec, exifTags.LensModel]) {
+    if (tag === undefined || tag === null) {
+      continue;
+    }
+    const lensModel = String(tag).trim();
+    if (!lensModel || lensModel === '----' || lensModel.startsWith('Unknown')) {
+      continue;
+    }
+    return lensModel;
   }
-  if (lensModel.startsWith('Unknown')) {
-    return null;
-  }
-  return lensModel || null;
+  return null;
 };
 
 type ImmichTagsWithFaces = ImmichTags & { RegionInfo: NonNullable<ImmichTags['RegionInfo']> };
