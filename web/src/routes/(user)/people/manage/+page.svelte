@@ -110,7 +110,7 @@
           variant="ghost"
           aria-label={$t('close')}
           icon={mdiClose}
-          onclick={() => goto('/people')}
+          href="/people"
         />
         <IconButton
           shape="round"

@@ -235,13 +235,7 @@
           />
         </div>
       </div>
-      <Button
-        leadingIcon={mdiEyeOutline}
-        onclick={() => goto('/people/manage')}
-        size="small"
-        variant="ghost"
-        color="secondary"
-      >
+      <Button leadingIcon={mdiEyeOutline} href="/people/manage" size="small" variant="ghost" color="secondary">
         {$t('show_and_hide_people')}
       </Button>
       <ActionButton action={ManageAccess} />
