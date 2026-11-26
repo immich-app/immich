@@ -37,7 +37,7 @@ import {
   type AssetJobsDto,
   type AssetResponseDto,
 } from '@immich/sdk';
-import { modalManager, toastManager, type ActionItem } from '@immich/ui';
+import { modalManager, toastManager, type ActionItem, type ActionLink } from '@immich/ui';
 import {
   mdiAccountCircleOutline,
   mdiAlertOutline,
@@ -75,7 +75,6 @@ import {
 } from '@mdi/js';
 import { t, type MessageFormatter } from 'svelte-i18n';
 import { get } from 'svelte/store';
-import { goto } from '$app/navigation';
 
 export const getAssetBulkActions = ($t: MessageFormatter, album?: AlbumResponseDto) => {
   const assetIds = assetMultiSelectManager.assets.map((asset) => asset.id);
@@ -413,19 +412,19 @@ export const getAssetActions = (
     onAction: () => modalManager.show(ProfileImageCropperModal, { asset }),
   };
 
-  const ViewInTimeline: ActionItem = {
+  const ViewInTimeline: ActionLink = {
     title: $t('view_in_timeline'),
     icon: mdiImageSearch,
     $if: () => isOwner && asset.visibility !== AssetVisibility.Locked && !asset.isArchived && !asset.isTrashed,
-    onAction: () => goto(Route.photos({ at: asset.stackPrimaryAssetId ?? asset.id })),
+    href: Route.photos({ at: asset.stackPrimaryAssetId ?? asset.id }),
   };
 
-  const ViewSimilar: ActionItem = {
+  const ViewSimilar: ActionLink = {
     title: $t('view_similar_photos'),
     icon: mdiCompare,
     $if: () =>
       asset.visibility !== AssetVisibility.Locked && !asset.isArchived && !asset.isTrashed && smartSearchEnabled,
-    onAction: () => goto(Route.search({ queryAssetId: asset.stackPrimaryAssetId ?? asset.id })),
+    href: Route.search({ queryAssetId: asset.stackPrimaryAssetId ?? asset.id }),
   };
 
   const RefreshFacesJob: ActionItem = {

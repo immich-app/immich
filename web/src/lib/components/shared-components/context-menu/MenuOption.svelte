@@ -1,17 +1,25 @@
 <script lang="ts">
   import { optionClickCallbackStore, selectedIdStore } from '#lib/stores/context-menu.store.ts';
   import { Icon, shortcutLabel as computeShortcutLabel, shortcuts, type IconLike, type Shortcut } from '@immich/ui';
+  import { goto } from '$app/navigation';
 
-  interface Props {
+  interface ButtonProps {
+    onClick: (event: KeyboardEvent | MouseEvent) => void;
+  }
+  interface LinkProps {
+    onClick?: (event: KeyboardEvent | MouseEvent) => void;
+    href: string;
+  }
+
+  type Props = (ButtonProps | LinkProps) & {
     text: string;
     subtitle?: string;
     icon?: IconLike;
     activeColor?: string;
     textColor?: string;
-    onClick: (event: KeyboardEvent | MouseEvent) => void;
     shortcut?: Shortcut | null;
     shortcutLabel?: string;
-  }
+  };
 
   let {
     text,
@@ -19,9 +27,9 @@
     icon,
     activeColor = 'bg-slate-300',
     textColor = 'text-immich-fg dark:text-immich-dark-bg',
-    onClick,
     shortcut = null,
     shortcutLabel = '',
+    ...rest
   }: Props = $props();
 
   const id = $props.id();
@@ -30,28 +38,26 @@
   const handleClick = (event: MouseEvent) => {
     // eslint-disable-next-line unicorn/no-optional-chaining-on-undeclared-variable
     $optionClickCallbackStore?.();
-    onClick(event);
+    rest.onClick?.(event);
   };
 
   if (shortcut && !shortcutLabel) {
     shortcutLabel = computeShortcutLabel(shortcut);
   }
+
+  const handleShortcut = (event: KeyboardEvent & { currentTarget: Window | HTMLElement }) => {
+    if ('href' in rest) {
+      rest.onClick?.(event);
+      void goto(rest.href);
+    } else {
+      rest.onClick(event);
+    }
+  };
 </script>
 
-<svelte:window {@attach shortcuts(shortcut ? [{ shortcut, onShortcut: onClick }] : [])} />
+<svelte:window {@attach shortcuts(shortcut ? [{ shortcut, onShortcut: handleShortcut }] : [])} />
 
-<!-- svelte-ignore a11y_click_events_have_key_events -->
-<!-- svelte-ignore a11y_mouse_events_have_key_events -->
-<li
-  {id}
-  onclick={handleClick}
-  onmouseover={() => ($selectedIdStore = id)}
-  onmouseleave={() => ($selectedIdStore = undefined)}
-  class="w-full p-4 text-start text-sm font-medium {textColor} flex cursor-pointer items-center gap-2 border-gray-200 focus:ring-2 focus:outline-none focus:ring-inset {isActive
-    ? activeColor
-    : 'bg-slate-100'}"
-  role="menuitem"
->
+{#snippet content()}
   {#if icon}
     <Icon {icon} aria-hidden size="18" />
   {/if}
@@ -70,4 +76,37 @@
       </p>
     {/if}
   </div>
-</li>
+{/snippet}
+
+<!-- svelte-ignore a11y_click_events_have_key_events -->
+<!-- svelte-ignore a11y_mouse_events_have_key_events -->
+{#if 'href' in rest}
+  <li
+    {id}
+    onmouseover={() => ($selectedIdStore = id)}
+    onmouseleave={() => ($selectedIdStore = undefined)}
+    class={isActive ? activeColor : 'bg-slate-100'}
+  >
+    <a
+      href={rest.href}
+      onclick={handleClick}
+      class="w-full p-4 text-start text-sm font-medium {textColor} flex cursor-pointer items-center gap-2 border-gray-200 focus:ring-2 focus:outline-none focus:ring-inset"
+      role="menuitem"
+    >
+      {@render content()}
+    </a>
+  </li>
+{:else}
+  <li
+    {id}
+    onclick={handleClick}
+    onmouseover={() => ($selectedIdStore = id)}
+    onmouseleave={() => ($selectedIdStore = undefined)}
+    class="w-full p-4 text-start text-sm font-medium {textColor} flex cursor-pointer items-center gap-2 border-gray-200 focus:ring-2 focus:outline-none focus:ring-inset {isActive
+      ? activeColor
+      : 'bg-slate-100'}"
+    role="menuitem"
+  >
+    {@render content()}
+  </li>
+{/if}
