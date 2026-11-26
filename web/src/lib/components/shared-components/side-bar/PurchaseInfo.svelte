@@ -62,13 +62,9 @@
 
 <div class="license-status ps-4 text-sm">
   {#if authManager.isPurchased && authManager.preferences.purchase.showSupportBadge}
-    <button
-      onclick={() => goto(Route.userSettings({ isOpen: OpenQueryParam.PURCHASE_SETTINGS }))}
-      class="mt-2 w-full"
-      type="button"
-    >
+    <a href={Route.userSettings({ isOpen: OpenQueryParam.PURCHASE_SETTINGS })} class="mt-2 w-full">
       <SupporterBadge size="small" effect="always" />
-    </button>
+    </a>
   {:else if !authManager.isPurchased && showBuyButton && getAccountAge() > 14}
     <button
       type="button"
