@@ -5,7 +5,7 @@ use rs_vips::enums::BandFormat;
 use rs_vips::voption::{Setter, VOption, call};
 use rs_vips::{Vips, VipsImage as Image, bindings};
 
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub struct Error(pub(crate) String);
 
 impl fmt::Display for Error {
@@ -119,6 +119,19 @@ fn failure(what: &str) -> Error {
     let detail = Vips::error_buffer().unwrap_or_default();
     Vips::error_clear();
     Error(format!("{what}: {detail}"))
+}
+
+/// A share of an image's pixels are no brighter than this, in the unit of its linear light.
+pub(crate) fn percent_lum(image: &Image, percent: f64) -> Result<f64> {
+    let mut threshold = 0.0;
+    let options = VOption::new()
+        .set("in", image)
+        .set("percent", percent)
+        .set("threshold", &mut threshold);
+    if call("percent_lum", options)? != 0 {
+        return Err(failure("percent_lum"));
+    }
+    Ok(threshold)
 }
 
 /// For the operations the binding has no method for.

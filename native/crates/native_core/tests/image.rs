@@ -1,11 +1,12 @@
 #![cfg(feature = "server")]
 
-use native_core::colour::{Colour, Profile};
+use native_core::colour::{Colour, Linear, Profile};
 use native_core::image::{Bitmap, Crop, Decode, Fit, Step, Transform};
 use native_core::io::{Effort, Encode, Format, Source};
 use native_core::vips;
 use rs_vips::VipsImage as Image;
 use rs_vips::enums::{BandFormat, Interpretation};
+use rs_vips::voption::{Setter, VOption, call};
 
 const RED: [u8; 3] = [255, 0, 0];
 const GREEN: [u8; 3] = [0, 255, 0];
@@ -309,6 +310,312 @@ fn keeps_hdr_for_the_formats_that_carry_it() {
     let (sdr, written) = colour(&webp);
     assert_eq!(sdr, Colour::Sdr(Profile::Srgb));
     assert_ne!(written.get_typeof("icc-profile-data").unwrap(), 0);
+
+    std::fs::remove_dir_all(directory).unwrap();
+}
+
+const BRIGHT: [f32; 3] = [4.0, 2.0, 1.0];
+const DIM: [f32; 3] = [0.05, 0.05, 0.05];
+
+/// With XMP, which a gain map must not inherit.
+fn pq_image(width: i32, height: i32, colour: impl Fn(i32, i32) -> [f32; 3]) -> Image {
+    vips::init().unwrap();
+    let samples: Vec<u8> = (0..width * height)
+        .flat_map(|i| colour(i % width, i / width))
+        .flat_map(f32::to_ne_bytes)
+        .collect();
+    let linear =
+        Image::new_from_memory_copy(&samples, width, height, 3, BandFormat::Float).unwrap();
+    let mut pq = Colour::Pq.encode(&Linear::scrgb(linear)).unwrap();
+    pq.set_blob_copy("xmp-data", b"<x:xmpmeta/>").unwrap();
+    pq
+}
+
+fn halves(left: [f32; 3], right: [f32; 3]) -> Image {
+    pq_image(128, 64, |x, _| if x < 64 { left } else { right })
+}
+
+fn bitmap_of(image: &Image, profile: Profile) -> Bitmap {
+    let png = image.write_to_buffer(".png").unwrap();
+    Bitmap::decode(Source::Buffer(&png), &options(profile)).unwrap()
+}
+
+fn halves_bitmap(left: [f32; 3], right: [f32; 3], profile: Profile) -> Bitmap {
+    bitmap_of(&halves(left, right), profile)
+}
+
+fn bright_where(width: i32, height: i32, bright: impl Fn(i32, i32) -> bool) -> Bitmap {
+    let image = pq_image(
+        width,
+        height,
+        |x, y| if bright(x, y) { BRIGHT } else { DIM },
+    );
+    bitmap_of(&image, Profile::Srgb)
+}
+
+fn saved_jpeg(bitmap: &Bitmap, size: Option<u32>, path: &str) -> Image {
+    let transform = Transform {
+        size,
+        ..transform()
+    };
+    bitmap.save(&transform, encode(Format::Jpeg), path).unwrap();
+    Source::File(path).open(true).unwrap()
+}
+
+fn hdr_of_halves(path: &str) -> [[f64; 3]; 2] {
+    let image = Source::File(path).open(true).unwrap();
+    let mut hdr = Image::from(std::ptr::null_mut());
+    let options = VOption::new().set("in", &image).set("out", &mut hdr);
+    let gained = image.get_typeof("gainmap-data").unwrap() != 0;
+    let operation = if gained { "UHDR2scRGB" } else { "CICP2scRGB" };
+    assert_eq!(call(operation, options).unwrap(), 0);
+    let (width, middle) = (hdr.get_width(), hdr.get_height() / 2);
+    [width / 4, width * 3 / 4].map(|x| hdr.getpoint(x, middle).unwrap().try_into().unwrap())
+}
+
+fn assert_close(actual: [[f64; 3]; 2], expected: [[f64; 3]; 2]) {
+    let near = actual
+        .as_flattened()
+        .iter()
+        .zip(expected.as_flattened())
+        .all(|(actual, expected)| (actual - expected).abs() < 0.04 * expected + 0.005);
+    assert!(near, "{actual:?} {expected:?}");
+}
+
+fn scrgb(colours: [[f32; 3]; 2]) -> [[f64; 3]; 2] {
+    colours.map(|colour| colour.map(f64::from))
+}
+
+#[test]
+fn jpeg_carries_hdr_as_a_gain_map() {
+    let directory = tempdir("gain");
+    let path = format!("{directory}/out.jpg");
+    let written = saved_jpeg(&halves_bitmap(BRIGHT, DIM, Profile::Srgb), None, &path);
+    assert_close(hdr_of_halves(&path), scrgb([BRIGHT, DIM]));
+    let luminance = f64::from(0.2126 * BRIGHT[0] + 0.7152 * BRIGHT[1] + 0.0722 * BRIGHT[2]);
+    let capacity = written.get_double("gainmap-hdr-capacity-max").unwrap();
+    assert!((capacity / luminance - 1.0).abs() < 0.05, "{capacity}");
+    std::fs::remove_dir_all(directory).unwrap();
+}
+
+#[test]
+fn a_flat_image_gets_the_coarsest_map() {
+    let directory = tempdir("flat");
+    let path = format!("{directory}/out.jpg");
+    // Nothing above reference white, and nothing at all.
+    for (left, right) in [([1.0; 3], DIM), ([0.0; 3], [0.0; 3])] {
+        let written = saved_jpeg(&halves_bitmap(left, right, Profile::Srgb), None, &path);
+        assert_close(hdr_of_halves(&path), scrgb([left, right]));
+        let [max, min] = ["max", "min"].map(|end| {
+            written
+                .get_array_double(format!("gainmap-{end}-content-boost"))
+                .unwrap()[0]
+        });
+        assert!(max / min > 3.5, "{max} {min}");
+    }
+    std::fs::remove_dir_all(directory).unwrap();
+}
+
+#[test]
+fn the_base_is_the_plain_sdr_image() {
+    let bitmap = halves_bitmap(BRIGHT, DIM, Profile::Srgb);
+    let directory = tempdir("base");
+    let written = saved_jpeg(&bitmap, None, &format!("{directory}/out.jpg"));
+    let (plain, ..) = bitmap.rgba(&transform()).unwrap();
+    for x in [32, 96] {
+        let base = written.getpoint(x, 32).unwrap();
+        let plain = &plain[(32 * 128 + x as usize) * 4..][..3];
+        assert!(
+            base.iter()
+                .zip(plain)
+                .all(|(base, plain)| (base - f64::from(*plain)).abs() <= 2.0),
+            "{base:?} {plain:?}"
+        );
+    }
+    std::fs::remove_dir_all(directory).unwrap();
+}
+
+#[test]
+fn a_gain_map_carries_no_metadata() {
+    let png = halves(BRIGHT, DIM).write_to_buffer(".png").unwrap();
+    let source = Source::Buffer(&png).open(true).unwrap();
+    assert_ne!(source.get_typeof("xmp-data").unwrap(), 0);
+    let bitmap = Bitmap::decode(Source::Buffer(&png), &options(Profile::Srgb)).unwrap();
+    let directory = tempdir("metadata");
+    let map = saved_jpeg(&bitmap, None, &format!("{directory}/out.jpg"))
+        .get_gainmap()
+        .unwrap();
+    assert_eq!(map.get_typeof("xmp-data").unwrap(), 0);
+    assert_eq!(map.get_typeof("icc-profile-data").unwrap(), 0);
+    std::fs::remove_dir_all(directory).unwrap();
+}
+
+#[test]
+fn outputs_share_the_peak_of_their_image() {
+    // Highlights too small for the smaller output to keep.
+    let bitmap = bright_where(256, 128, |x, y| x % 8 == 0 && y % 8 == 0);
+    let directory = tempdir("shared");
+    let path = format!("{directory}/out.jpg");
+    let capacity = |size| {
+        saved_jpeg(&bitmap, Some(size), &path)
+            .get_double("gainmap-hdr-capacity-max")
+            .unwrap()
+    };
+    let whole = capacity(128);
+    assert!(whole > 2.0, "{whole}");
+    assert_eq!(whole, capacity(16));
+    std::fs::remove_dir_all(directory).unwrap();
+}
+
+#[test]
+fn a_gain_map_covers_every_gain() {
+    let directory = tempdir("every");
+    let path = format!("{directory}/out.jpg");
+    let boost = |bitmap: &Bitmap| {
+        saved_jpeg(bitmap, None, &path)
+            .get_array_double("gainmap-max-content-boost")
+            .unwrap()
+    };
+    // One bright pixel, off any regular grid.
+    let spot = boost(&bright_where(1024, 512, |x, y| (x, y) == (513, 257)));
+    assert!(spot[0] > 4.0, "{spot:?}");
+    assert_eq!(spot, boost(&bright_where(1024, 512, |x, _| x < 512)));
+    std::fs::remove_dir_all(directory).unwrap();
+}
+
+#[test]
+fn a_gain_map_follows_its_image() {
+    let directory = tempdir("follows");
+    let path = format!("{directory}/out.jpg");
+    halves_bitmap(BRIGHT, DIM, Profile::Srgb)
+        .save(&transform(), encode(Format::Jpeg), &path)
+        .unwrap();
+
+    let on_its_side = Decode {
+        orientation: Some(6),
+        ..options(Profile::Srgb)
+    };
+    let source = Bitmap::decode(Source::File(&path), &on_its_side).unwrap();
+    let turn = Transform {
+        steps: vec![Step::Rotate90],
+        ..transform()
+    };
+    let turned = format!("{directory}/turned.jpg");
+    source.save(&turn, encode(Format::Jpeg), &turned).unwrap();
+    assert_close(hdr_of_halves(&turned), scrgb([DIM, BRIGHT]));
+
+    // The crop leaves a strip of the bright half along the top, out of the way of the middle.
+    let dim = Transform {
+        crop: Some(Crop {
+            left: 0,
+            top: 48,
+            width: 64,
+            height: 80,
+        }),
+        ..turn.clone()
+    };
+    let cropped = format!("{directory}/cropped.jpg");
+    source.save(&dim, encode(Format::Jpeg), &cropped).unwrap();
+    assert_close(hdr_of_halves(&cropped), scrgb([DIM, DIM]));
+
+    // JPEG XL gets the restored HDR as PQ.
+    let jxl = format!("{directory}/out.jxl");
+    source.save(&turn, encode(Format::Jxl), &jxl).unwrap();
+    assert_close(hdr_of_halves(&jxl), scrgb([DIM, BRIGHT]));
+
+    // As phones write them: one channel, smaller than the image.
+    let phone = format!("{directory}/phone.jpg");
+    halves(BRIGHT, DIM).uhdrsave(&phone).unwrap();
+    let map = Source::File(&phone)
+        .open(true)
+        .unwrap()
+        .get_gainmap()
+        .unwrap();
+    assert_eq!((map.get_width(), map.get_bands()), (64, 1));
+    let source = Bitmap::decode(Source::File(&phone), &options(Profile::P3)).unwrap();
+    let [_, dim] = hdr_of_halves(&phone);
+    let right = Some(Crop {
+        left: 64,
+        top: 0,
+        width: 64,
+        height: 64,
+    });
+    for (crop, size, expected) in [
+        (None, None, hdr_of_halves(&phone)),
+        (None, Some(16), hdr_of_halves(&phone)),
+        (right, None, [dim, dim]),
+    ] {
+        let fit = Transform {
+            crop,
+            size,
+            ..transform()
+        };
+        for format in [Format::Jpeg, Format::Jxl] {
+            let out = format!("{directory}/out");
+            source.save(&fit, encode(format), &out).unwrap();
+            assert_close(hdr_of_halves(&out), expected);
+            let written = Source::File(&out).open(true).unwrap();
+            if let Some(map) = written.get_gainmap() {
+                assert_eq!((map.get_width(), map.get_bands()), (written.get_width(), 3));
+            }
+        }
+    }
+
+    std::fs::remove_dir_all(directory).unwrap();
+}
+
+#[test]
+fn a_gain_map_follows_the_orientation_of_its_file() {
+    vips::init().unwrap();
+    // EXIF that says the image lies on its side.
+    let mut side = Image::black(8, 8).unwrap();
+    side.set_int("orientation", 6).unwrap();
+    let side = side.jpegsave_buffer().unwrap();
+    let exif = Source::Buffer(&side)
+        .open(true)
+        .unwrap()
+        .get_blob("exif-data")
+        .unwrap();
+    let directory = tempdir("oriented");
+    let path = format!("{directory}/phone.jpg");
+    let mut image = halves(BRIGHT, DIM);
+    image.set_blob_copy("exif-data", &exif).unwrap();
+    image.uhdrsave(&path).unwrap();
+    let source = Bitmap::decode(Source::File(&path), &options(Profile::P3)).unwrap();
+    let [bright, dim] = hdr_of_halves(&path);
+    let turn = Transform {
+        steps: vec![Step::Rotate90],
+        ..transform()
+    };
+    for format in [Format::Jpeg, Format::Jxl] {
+        let out = format!("{directory}/out");
+        source.save(&turn, encode(format), &out).unwrap();
+        assert_close(hdr_of_halves(&out), [dim, bright]);
+    }
+    std::fs::remove_dir_all(directory).unwrap();
+}
+
+#[test]
+fn a_gain_map_is_made_anew_in_either_primaries() {
+    let directory = tempdir("anew");
+    for (written, read) in [(Profile::Srgb, Profile::P3), (Profile::P3, Profile::Srgb)] {
+        let path = format!("{directory}/out.jpg");
+        halves_bitmap(BRIGHT, DIM, written)
+            .save(&transform(), encode(Format::Jpeg), &path)
+            .unwrap();
+        for profile in [written, read] {
+            let source = Bitmap::decode(Source::File(&path), &options(profile)).unwrap();
+            for format in [Format::Jpeg, Format::Jxl] {
+                let anew = format!("{directory}/anew");
+                source.save(&transform(), encode(format), &anew).unwrap();
+                assert_close(hdr_of_halves(&anew), scrgb([BRIGHT, DIM]));
+                // The new map is not written with the old one as a gain map of its own.
+                let nested = std::fs::read(&anew).unwrap();
+                let nested = nested.windows(4).filter(|bytes| bytes == b"MPF\0").count() > 1;
+                assert!(!nested);
+            }
+        }
+    }
 
     std::fs::remove_dir_all(directory).unwrap();
 }

@@ -5,6 +5,8 @@ pub mod colour;
 #[cfg(feature = "convert")]
 pub mod convert;
 #[cfg(feature = "server")]
+mod gain;
+#[cfg(feature = "server")]
 pub mod image;
 #[cfg(feature = "server")]
 pub mod io;

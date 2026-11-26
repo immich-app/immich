@@ -1,9 +1,12 @@
+use std::sync::{Arc, OnceLock};
+
 use napi_derive::napi;
 use rs_vips::VipsImage as Image;
 use rs_vips::enums::{Angle, Direction, Interpretation};
 
 use crate::colour::{self, Colour, Linear, Profile};
-use crate::io::{Encode, Source};
+use crate::gain;
+use crate::io::{Encode, Hdr, Source};
 use crate::vips::{self, Result};
 
 #[napi(object)]
@@ -84,39 +87,63 @@ impl Transform {
         }
         Ok(image)
     }
+
+    fn apply(&self, linear: &Linear) -> Result<Linear> {
+        let linear = linear.map(|image| self.arrange(image))?;
+        match self.fit.scale(linear.image(), self.size) {
+            Some(scale) => linear.resize(scale),
+            None => Ok(linear),
+        }
+    }
 }
 
 #[derive(Clone)]
 pub struct Bitmap {
     /// Encoding clips what resizing takes below black or above white, so it waits for the output.
     linear: Linear,
+    /// The HDR a source's gain map restores. Each output gets a map of its own, as a resized map no
+    /// longer restores its resized image.
+    restored: Option<Linear>,
     colour: Colour,
     profile: Profile,
+    /// Shared with the clones each output is saved from.
+    headroom: Arc<OnceLock<Result<f64>>>,
 }
 
 impl Bitmap {
     pub fn decode(source: Source, options: &Decode) -> Result<Self> {
         let image = source.open(options.strict)?;
-        let colour = Colour::of(&image, options.profile)?;
-        let mut linear = Linear::new(&image)?;
-        if let Some(scale) = Fit::Outside.scale(&image, options.size) {
-            linear = linear.resize(scale)?;
-        }
-        let linear = linear.map(|image| {
-            let mut image = image.clone();
-            if let Some(orientation) = options.orientation {
-                image = image.copy()?;
-                image.set_int("orientation", orientation)?;
+        let scale = Fit::Outside.scale(&image, options.size);
+        let load = |mut linear: Linear| -> Result<Linear> {
+            if let Some(scale) = scale {
+                linear = linear.resize(scale)?;
             }
-            Ok(image.autorot()?)
-        })?;
-        // Reading a pixel decodes the file, so the decoder's memory is released before the
-        // copy is allocated.
-        linear.image().getpoint(0, 0)?;
+            let linear = linear.map(|image| {
+                let mut image = image.clone();
+                if let Some(orientation) = options.orientation {
+                    image = image.copy()?;
+                    image.set_int("orientation", orientation)?;
+                }
+                Ok(image.autorot()?)
+            })?;
+            // Reading a pixel decodes the file, so the decoder's memory is released before the
+            // copy is allocated.
+            linear.image().getpoint(0, 0)?;
+            linear.map(|image| Ok(image.copy_memory()?))
+        };
+        let colour = Colour::of(&image, options.profile)?;
+        let gained = image.get_typeof("gainmap-data")? != 0;
+        let linear = Linear::new(&image)?;
+        let restored = match colour {
+            Colour::Sdr(_) if gained => Some(load(gain::restore(&image, &linear)?)?),
+            _ => None,
+        };
         Ok(Self {
-            linear: linear.map(|image| Ok(image.copy_memory()?))?,
+            linear: load(linear)?,
+            restored,
             colour,
             profile: options.profile,
+            headroom: Arc::default(),
         })
     }
 
@@ -132,27 +159,44 @@ impl Bitmap {
         self.linear.image().hasalpha()
     }
 
-    fn output(&self, transform: &Transform, hdr: bool) -> Result<Image> {
-        let mut linear = self.linear.map(|image| transform.arrange(image))?;
-        if let Some(scale) = transform.fit.scale(linear.image(), transform.size) {
-            linear = linear.resize(scale)?;
-        }
-        let mut image = self.colour.encode(&linear)?;
-        if self.colour == Colour::Pq {
-            if hdr {
-                return Ok(image);
+    fn output(&self, transform: &Transform, hdr: Option<Hdr>) -> Result<Image> {
+        let pq = |linear: &Linear| Colour::Pq.encode(&transform.apply(linear)?);
+        let image = match (self.colour, &self.restored, hdr) {
+            (Colour::Pq, _, Some(Hdr::Native)) => return pq(&self.linear),
+            (Colour::Pq, _, Some(Hdr::GainMap)) => {
+                // Both the tone map and the gain map read it.
+                let image = pq(&self.linear)?.copy_memory()?;
+                let sdr = colour::tone_map(&image, self.profile)?;
+                gain::with_map(&sdr, &image, self.profile, self.headroom()?)?
             }
-            image = colour::tone_map(&image, self.profile)?;
-        }
+            (Colour::Pq, _, None) => colour::tone_map(&pq(&self.linear)?, self.profile)?,
+            (Colour::Sdr(_), Some(restored), Some(Hdr::Native)) => return pq(restored),
+            (Colour::Sdr(_), Some(restored), Some(Hdr::GainMap)) => {
+                // Both the gain map and the base image read it.
+                let sdr = self.colour.encode(&transform.apply(&self.linear)?)?;
+                gain::with_map(
+                    &sdr.copy_memory()?,
+                    &pq(restored)?,
+                    self.profile,
+                    self.headroom()?,
+                )?
+            }
+            (Colour::Sdr(_), _, _) => self.colour.encode(&transform.apply(&self.linear)?)?,
+        };
         Ok(image.colourspace(Interpretation::Srgb)?)
     }
 
+    fn headroom(&self) -> Result<f64> {
+        let hdr = self.restored.as_ref().unwrap_or(&self.linear);
+        self.headroom.get_or_init(|| gain::headroom(hdr)).clone()
+    }
+
     pub fn save(&self, transform: &Transform, encode: Encode, path: &str) -> Result<()> {
-        encode.save(&self.output(transform, encode.carries_hdr())?, path)
+        encode.save(&self.output(transform, encode.hdr())?, path)
     }
 
     pub fn rgba(&self, transform: &Transform) -> Result<(Vec<u8>, u32, u32)> {
-        let mut image = self.output(transform, false)?;
+        let mut image = self.output(transform, None)?;
         if !image.hasalpha() {
             image = image.bandjoin_const(&[255.0])?;
         }
