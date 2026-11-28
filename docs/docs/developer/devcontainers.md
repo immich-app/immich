@@ -331,7 +331,7 @@ The Dev Container is pre-configured for debugging:
 2. Stop conflicting services or change port mappings
 3. Restart Docker Desktop
 
-#### Database Connection Failed
+#### Database connection failed
 
 **Problem**: Cannot connect to PostgreSQL  
 **Solution**:
