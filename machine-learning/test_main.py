@@ -539,6 +539,36 @@ class TestOrtSessions:
 
         assert given_options(ort_session) == [{"arena_extend_strategy": "kSameAsRequested", "device_id": "1"}]
 
+    @pytest.mark.parametrize(
+        ("enabled", "providers", "expected"),
+        [
+            (True, ["CUDAExecutionProvider", "CPUExecutionProvider"], "gpu:1"),
+            (False, ["CUDAExecutionProvider", "CPUExecutionProvider"], None),
+            (True, ["CPUExecutionProvider"], None),
+        ],
+    )
+    def test_shrinks_the_cuda_arena_only_if_enabled(
+        self,
+        ort_session: mock.Mock,
+        mocker: MockerFixture,
+        monkeypatch: MonkeyPatch,
+        enabled: bool,
+        providers: list[str],
+        expected: str | None,
+    ) -> None:
+        mocker.patch.object(settings, "arena_shrinkage", enabled)
+        monkeypatch.setenv("MACHINE_LEARNING_DEVICE_ID", "1")
+        ort_session.return_value.get_providers.return_value = providers
+        graph = ort_sessions("ViT-B-32__openai", providers=providers).for_shape(Shape(batch=1))
+
+        graph.infer(None, {"image": np.zeros((1, 224, 224, 3), dtype=np.uint8)})
+
+        run_options = ort_session.return_value.run.call_args.args[2]
+        if expected is None:
+            assert run_options is None
+        else:
+            assert run_options.get_run_config_entry("memory.enable_memory_arena_shrinkage") == expected
+
     def test_sets_provider_options_for_rocm(self, ort_session: mock.Mock, mocker: MockerFixture) -> None:
         model_path = "/cache/ViT-B-32__openai/textual/model.onnx"
         os.environ["MACHINE_LEARNING_DEVICE_ID"] = "1"
