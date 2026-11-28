@@ -160,10 +160,10 @@ These variables have sensible defaults (for development) but can be customized:
 To customize the default environment variables, add these exports to your shell profile (`~/.bashrc`, `~/.zshrc`, `~/.bash_profile`, etc.):
 
 ```bash
-# Upload Location Path Resolution
+# Upload location path resolution
 export UPLOAD_LOCATION=./library  # or absolute path
 
-# Optional (only if using non-default values)
+# Database configuration
 export DB_PASSWORD=your_password
 export DB_USERNAME=your_username
 export DB_DATABASE_NAME=your_database
