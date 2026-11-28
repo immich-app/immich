@@ -1,5 +1,6 @@
 import { asMutation, queryClient } from '#lib/queries/client.ts';
 import { QueryKeys } from '#lib/queries/query-keys.ts';
+import { removeById } from '#lib/utils/array-utils.ts';
 import { createFace, deleteFace, getFaces, reassignFacesById, type AssetFaceResponseDto } from '@immich/sdk';
 import { queryOptions } from '@tanstack/svelte-query';
 
@@ -19,9 +20,7 @@ export const createFaceMutation = () =>
 export const deleteFaceMutation = () =>
   asMutation(deleteFace, {
     onSuccess: (_, [{ id }]) =>
-      queryClient.setQueriesData<AssetFaceResponseDto[]>({ queryKey: QueryKeys.faces() }, (faces) =>
-        faces?.filter((face) => face.id !== id),
-      ),
+      queryClient.setQueriesData<AssetFaceResponseDto[]>({ queryKey: QueryKeys.faces() }, removeById(id)),
     meta: { error: { toast: 'error_delete_face' } },
   });
 
