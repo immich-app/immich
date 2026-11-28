@@ -1,5 +1,4 @@
 <script lang="ts">
-  import OnEvents from '#lib/components/OnEvents.svelte';
   import ImageThumbnail from '#lib/components/assets/thumbnail/ImageThumbnail.svelte';
   import PersonIndicator from '#lib/components/faces-page/PersonIndicator.svelte';
   import UserPageLayout from '#lib/components/layouts/UserPageLayout.svelte';
@@ -11,7 +10,7 @@
   import { authManager } from '#lib/managers/auth-manager.svelte.ts';
   import { getAssetInfoQuery } from '#lib/queries/asset.query.ts';
   import { createPreloadedQuery, queryClient } from '#lib/queries/client.ts';
-  import { getAllPeopleQuery, updateCachedPerson } from '#lib/queries/person.query.ts';
+  import { getAllPeopleQuery } from '#lib/queries/person.query.ts';
   import { getExploreDataQuery } from '#lib/queries/search.query.ts';
   import { Route } from '#lib/route.ts';
   import { getAssetMediaUrl, getPeopleThumbnailUrl, memoryLaneTitle } from '#lib/utils.ts';
@@ -57,9 +56,6 @@
 
   const hasPeople = $derived(queries.people.data.total > 0);
 
-  const onPersonThumbnailReady = ({ id }: { id: string }) =>
-    updateCachedPerson(id, (person) => ({ ...person, updatedAt: new Date().toISOString() }));
-
   const onViewAsset = async (id: string) => {
     const asset = await queryClient.query(getAssetInfoQuery({ ...authManager.params, id }));
     assetViewerManager.setAsset(asset);
@@ -69,8 +65,6 @@
     current: assetViewerManager.asset!,
   });
 </script>
-
-<OnEvents {onPersonThumbnailReady} />
 
 <UserPageLayout title={data.meta.title}>
   {#if hasPeople}
