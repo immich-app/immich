@@ -162,7 +162,9 @@ impl Bitmap {
     fn output(&self, transform: &Transform, hdr: Option<Hdr>) -> Result<Image> {
         let pq = |linear: &Linear| Colour::Pq.encode(&transform.apply(linear)?);
         let image = match (self.colour, &self.restored, hdr) {
-            (Colour::Pq, _, Some(Hdr::Native)) => return pq(&self.linear),
+            (Colour::Pq, _, Some(Hdr::Native)) => {
+                return self.with_intensity_target(pq(&self.linear)?);
+            }
             (Colour::Pq, _, Some(Hdr::GainMap)) => {
                 // Both the tone map and the gain map read it.
                 let image = pq(&self.linear)?.copy_memory()?;
@@ -170,7 +172,9 @@ impl Bitmap {
                 gain::with_map(&sdr, &image, self.profile, self.headroom()?)?
             }
             (Colour::Pq, _, None) => colour::tone_map(&pq(&self.linear)?, self.profile)?,
-            (Colour::Sdr(_), Some(restored), Some(Hdr::Native)) => return pq(restored),
+            (Colour::Sdr(_), Some(restored), Some(Hdr::Native)) => {
+                return self.with_intensity_target(pq(restored)?);
+            }
             (Colour::Sdr(_), Some(restored), Some(Hdr::GainMap)) => {
                 // Both the gain map and the base image read it.
                 let sdr = self.colour.encode(&transform.apply(&self.linear)?)?;
@@ -184,6 +188,12 @@ impl Bitmap {
             (Colour::Sdr(_), _, _) => self.colour.encode(&transform.apply(&self.linear)?)?,
         };
         Ok(image.colourspace(Interpretation::Srgb)?)
+    }
+
+    fn with_intensity_target(&self, mut pq: Image) -> Result<Image> {
+        // jxlsave writes stonits as the intensity target.
+        pq.set_double("stonits", self.headroom()? * colour::REFERENCE_WHITE_NITS)?;
+        Ok(pq)
     }
 
     fn headroom(&self) -> Result<f64> {

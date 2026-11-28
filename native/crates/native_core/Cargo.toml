@@ -29,5 +29,8 @@ napi = { workspace = true, optional = true }
 napi-derive = { workspace = true, optional = true }
 rs-vips = { workspace = true, optional = true }
 
+[dev-dependencies]
+jxl = { workspace = true }
+
 [lints]
 workspace = true

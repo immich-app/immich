@@ -7,6 +7,8 @@ use rs_vips::voption::{Setter, VOption};
 
 use crate::vips::{self, Error, Result};
 
+pub(crate) const REFERENCE_WHITE_NITS: f64 = 203.0;
+
 pub(crate) fn remove_cicp_and_clli(image: &mut Image) -> Result<()> {
     for tag in [
         "cicp-colour-primaries",

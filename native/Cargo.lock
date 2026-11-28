@@ -643,6 +643,7 @@ name = "native_core"
 version = "0.1.0"
 dependencies = [
  "codecs",
+ "jxl",
  "moxcms",
  "napi",
  "napi-derive",

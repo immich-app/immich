@@ -1,5 +1,6 @@
 #![cfg(feature = "server")]
 
+use jxl::api::{Event, JxlDecoder, JxlDecoderOptions};
 use native_core::colour::{Colour, Linear, Profile};
 use native_core::image::{Bitmap, Crop, Decode, Fit, Step, Transform};
 use native_core::io::{Effort, Encode, Format, Source};
@@ -395,6 +396,29 @@ fn jpeg_carries_hdr_as_a_gain_map() {
     let luminance = f64::from(0.2126 * BRIGHT[0] + 0.7152 * BRIGHT[1] + 0.0722 * BRIGHT[2]);
     let capacity = written.get_double("gainmap-hdr-capacity-max").unwrap();
     assert!((capacity / luminance - 1.0).abs() < 0.05, "{capacity}");
+    std::fs::remove_dir_all(directory).unwrap();
+}
+
+#[test]
+fn jpeg_xl_declares_the_peak_of_its_image() {
+    let bitmap = halves_bitmap(BRIGHT, DIM, Profile::Srgb);
+    let directory = tempdir("declared");
+    let capacity = saved_jpeg(&bitmap, None, &format!("{directory}/out.jpg"))
+        .get_double("gainmap-hdr-capacity-max")
+        .unwrap();
+    let path = format!("{directory}/out.jxl");
+    bitmap
+        .save(&transform(), encode(Format::Jxl), &path)
+        .unwrap();
+    let data = std::fs::read(&path).unwrap();
+    let mut decoder = JxlDecoder::new(JxlDecoderOptions::default());
+    let event = decoder.process(&mut data.as_slice(), None, None).unwrap();
+    assert!(matches!(event, Event::BasicInfo));
+    let target = f64::from(decoder.basic_info().unwrap().tone_mapping.intensity_target);
+    assert!(
+        (target / (capacity * 203.0) - 1.0).abs() < 0.002,
+        "{target} {capacity}"
+    );
     std::fs::remove_dir_all(directory).unwrap();
 }
 
