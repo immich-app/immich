@@ -316,10 +316,12 @@ fn matrix(mtrx: u8) -> Option<Option<YuvStandardMatrix>> {
 /// The transform from `cicp` to sRGB, built once per space.
 fn cicp_transform(cicp: CicpProfile) -> Option<Arc<Transform16BitExecutor>> {
     if color::is_hdr(cicp) {
+        // mp4parse reads no content light level, so PQ is taken to reach its own peak.
         return hdr_transform(
             cicp.color_primaries,
             cicp.transfer_characteristics,
             SRGB_RGBA,
+            10000.0,
         );
     }
 

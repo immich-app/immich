@@ -423,6 +423,22 @@ fn jpeg_xl_declares_the_peak_of_its_image() {
 }
 
 #[test]
+fn sdr_maps_down_from_the_peak_of_its_image() {
+    let level = |right| {
+        let (pixels, ..) = halves_bitmap([2.0; 3], right, Profile::Srgb)
+            .rgba(&transform())
+            .unwrap();
+        pixels[(32 * 128 + 32) * 4 + 1]
+    };
+    assert!(
+        level(DIM) > level([20.0; 3]),
+        "{} {}",
+        level(DIM),
+        level([20.0; 3])
+    );
+}
+
+#[test]
 fn a_flat_image_gets_the_coarsest_map() {
     let directory = tempdir("flat");
     let path = format!("{directory}/out.jpg");
@@ -495,15 +511,22 @@ fn outputs_share_the_peak_of_their_image() {
 fn a_gain_map_covers_every_gain() {
     let directory = tempdir("every");
     let path = format!("{directory}/out.jpg");
-    let boost = |bitmap: &Bitmap| {
-        saved_jpeg(bitmap, None, &path)
-            .get_array_double("gainmap-max-content-boost")
-            .unwrap()
+    let boosts = |bright: (i32, i32)| {
+        let written = saved_jpeg(
+            &bright_where(1024, 512, |x, y| (x, y) == bright),
+            None,
+            &path,
+        );
+        ["max", "min"].map(|end| {
+            written
+                .get_array_double(format!("gainmap-{end}-content-boost"))
+                .unwrap()[0]
+        })
     };
-    // One bright pixel, off any regular grid.
-    let spot = boost(&bright_where(1024, 512, |x, y| (x, y) == (513, 257)));
-    assert!(spot[0] > 4.0, "{spot:?}");
-    assert_eq!(spot, boost(&bright_where(1024, 512, |x, _| x < 512)));
+    // A bright pixel off the grid of every second pixel, and one on it.
+    let [max, min] = boosts((513, 257));
+    assert!(max / min > 3.6, "{max} {min}");
+    assert_eq!([max, min], boosts((512, 256)));
     std::fs::remove_dir_all(directory).unwrap();
 }
 

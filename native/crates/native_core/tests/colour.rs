@@ -42,12 +42,27 @@ fn tone_maps_hdr() {
     vips::init().unwrap();
     let greys = [0.1f32, 0.5, 1.0, 2.0, 4.0, 10.0].map(|level| [level; 3]);
     let pq = Colour::Pq.encode(&Linear::scrgb(bt2020(&greys))).unwrap();
-    let sdr = colour::tone_map(&pq, Profile::Srgb).unwrap();
+    let sdr = colour::tone_map(&pq, Profile::Srgb, 2030.0).unwrap();
     assert_eq!(colour::cicp(&sdr).unwrap(), None);
     let levels: Vec<u8> = first_row(&sdr).iter().map(|pixel| pixel[1]).collect();
     assert!(
         levels.is_sorted_by(|a, b| a < b) && levels[2] < 250,
         "{levels:?}"
+    );
+}
+
+#[test]
+fn tone_maps_down_from_the_peak() {
+    vips::init().unwrap();
+    let pq = Colour::Pq
+        .encode(&Linear::scrgb(bt2020(&[[2.0; 3]])))
+        .unwrap();
+    let level = |peak| first_row(&colour::tone_map(&pq, Profile::Srgb, peak).unwrap())[0][1];
+    assert!(
+        level(1000.0) > level(10000.0),
+        "{} {}",
+        level(1000.0),
+        level(10000.0)
     );
 }
 

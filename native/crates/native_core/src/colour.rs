@@ -250,7 +250,7 @@ impl Colour {
     }
 }
 
-pub fn tone_map(image: &Image, profile: Profile) -> Result<Image> {
+pub fn tone_map(image: &Image, profile: Profile, peak_nits: f32) -> Result<Image> {
     let output = Output {
         profile,
         alpha: image.hasalpha(),
@@ -260,6 +260,7 @@ pub fn tone_map(image: &Image, profile: Profile) -> Result<Image> {
         CicpColorPrimaries::Bt2020,
         TransferCharacteristics::Smpte2084,
         output,
+        peak_nits,
     )
     .expect("moxcms reads the profile jxl-rs makes for BT.2020 PQ");
     let (width, height, bands) = (image.get_width(), image.get_height(), image.get_bands());

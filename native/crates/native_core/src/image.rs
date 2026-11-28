@@ -168,10 +168,12 @@ impl Bitmap {
             (Colour::Pq, _, Some(Hdr::GainMap)) => {
                 // Both the tone map and the gain map read it.
                 let image = pq(&self.linear)?.copy_memory()?;
-                let sdr = colour::tone_map(&image, self.profile)?;
+                let sdr = colour::tone_map(&image, self.profile, self.peak_nits()?)?;
                 gain::with_map(&sdr, &image, self.profile, self.headroom()?)?
             }
-            (Colour::Pq, _, None) => colour::tone_map(&pq(&self.linear)?, self.profile)?,
+            (Colour::Pq, _, None) => {
+                colour::tone_map(&pq(&self.linear)?, self.profile, self.peak_nits()?)?
+            }
             (Colour::Sdr(_), Some(restored), Some(Hdr::Native)) => {
                 return self.with_intensity_target(pq(restored)?);
             }
@@ -192,8 +194,13 @@ impl Bitmap {
 
     fn with_intensity_target(&self, mut pq: Image) -> Result<Image> {
         // jxlsave writes stonits as the intensity target.
-        pq.set_double("stonits", self.headroom()? * colour::REFERENCE_WHITE_NITS)?;
+        pq.set_double("stonits", f64::from(self.peak_nits()?))?;
         Ok(pq)
+    }
+
+    fn peak_nits(&self) -> Result<f32> {
+        // jxl-rs reads a PQ target of 255 or less as SDR's default.
+        Ok((self.headroom()? * colour::REFERENCE_WHITE_NITS).max(256.0) as f32)
     }
 
     fn headroom(&self) -> Result<f64> {
