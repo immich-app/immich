@@ -1,10 +1,10 @@
 <script lang="ts">
   import MaintenanceBackupCard from '#lib/components/maintenance/MaintenanceBackupCard.svelte';
+  import { createQuery } from '#lib/queries/client.ts';
   import { getDatabaseBackupsQuery } from '#lib/queries/database-backup.query.ts';
   import { getLatestBackup, handleRestoreDatabaseBackup } from '#lib/services/database-backups.service.ts';
   import { Alert, Button, HStack, Heading, Icon, Text } from '@immich/ui';
   import { mdiArrowRight, mdiRefresh } from '@mdi/js';
-  import { createQuery } from '@tanstack/svelte-query';
   import { t } from 'svelte-i18n';
 
   type Props = {

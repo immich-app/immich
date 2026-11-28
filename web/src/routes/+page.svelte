@@ -1,10 +1,10 @@
 <script lang="ts">
   import AuthPageLayout from '#lib/components/layouts/AuthPageLayout.svelte';
+  import { createMutation } from '#lib/queries/client.ts';
   import { startDatabaseRestoreFlowMutation } from '#lib/queries/database-backup.query.ts';
   import { Route } from '#lib/route.ts';
   import { websocketStore } from '#lib/stores/websocket.ts';
   import { Button, Heading, Stack } from '@immich/ui';
-  import { createMutation } from '@tanstack/svelte-query';
   import { t } from 'svelte-i18n';
 
   const startDatabaseRestoreFlow = createMutation(startDatabaseRestoreFlowMutation);

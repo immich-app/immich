@@ -38,7 +38,7 @@
     invalidateAlbum,
     updateAlbumInfoMutation,
   } from '#lib/queries/album.query.ts';
-  import { createPreloadedQuery, executeMutation } from '#lib/queries/client.ts';
+  import { createPreloadedQuery, createQuery, executeMutation } from '#lib/queries/client.ts';
   import { getUserConfigQuery } from '#lib/queries/config-user.query.ts';
   import { Route } from '#lib/route.ts';
   import { getAlbumActions, getAlbumAssetsActions, isAlbumEditor, isAlbumOwner } from '#lib/services/album.service.ts';
@@ -62,7 +62,7 @@
     mdiPlus,
     mdiPresentationPlay,
   } from '@mdi/js';
-  import { createQuery, type MutationMeta } from '@tanstack/svelte-query';
+  import { type MutationMeta } from '@tanstack/svelte-query';
   import { t } from 'svelte-i18n';
   import { fly } from 'svelte/transition';
   import { goto, onNavigate } from '$app/navigation';

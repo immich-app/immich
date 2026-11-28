@@ -2,14 +2,13 @@
   import HeaderActionButton from '#lib/components/HeaderActionButton.svelte';
   import UserAvatar from '#lib/components/shared-components/UserAvatar.svelte';
   import { authManager } from '#lib/managers/auth-manager.svelte.ts';
-  import { queryClient } from '#lib/queries/client.ts';
+  import { createQuery } from '#lib/queries/client.ts';
   import { getClusterGroupUsersQuery } from '#lib/queries/cluster-group.query.ts';
   import { getUsersForPeopleQuery } from '#lib/queries/person.query.ts';
   import { getPersonUserActions, getPersonUsersActions } from '#lib/services/person-user.service.ts';
   import { SharingDirection, type PersonResponseDto, type UserResponseDto } from '@immich/sdk';
   import { ActionButton, BasicModal, HStack, Text, type ActionItem } from '@immich/ui';
   import { mdiAccountMultipleOutline } from '@mdi/js';
-  import { createQuery } from '@tanstack/svelte-query';
   import { t } from 'svelte-i18n';
 
   type Props = {
@@ -20,18 +19,11 @@
   let { person, onClose }: Props = $props();
 
   const queries = {
-    sharedBy: createQuery(
-      () => getUsersForPeopleQuery({ personId: person.id, direction: SharingDirection.SharedBy }),
-      () => queryClient,
+    sharedBy: createQuery(() => getUsersForPeopleQuery({ personId: person.id, direction: SharingDirection.SharedBy })),
+    sharedWith: createQuery(() =>
+      getUsersForPeopleQuery({ personId: person.id, direction: SharingDirection.SharedWith }),
     ),
-    sharedWith: createQuery(
-      () => getUsersForPeopleQuery({ personId: person.id, direction: SharingDirection.SharedWith }),
-      () => queryClient,
-    ),
-    clusterGroupUsers: createQuery(
-      () => getClusterGroupUsersQuery(authManager.user.clusterGroupId),
-      () => queryClient,
-    ),
+    clusterGroupUsers: createQuery(() => getClusterGroupUsersQuery(authManager.user.clusterGroupId)),
   };
   const sharedBy = $derived(queries.sharedBy.data ?? []);
   const sharedByMeIds = $derived(new Set(sharedBy.map(({ sharedWithId }) => sharedWithId)));

@@ -3,7 +3,7 @@
   import MaintenanceBackupsList from '#lib/components/maintenance/MaintenanceBackupsList.svelte';
   import ServerStatisticsCard from '#lib/components/server-statistics/ServerStatisticsCard.svelte';
   import SettingAccordion from '#lib/components/shared-components/settings/SettingAccordion.svelte';
-  import { createPreloadedQuery, executeMutation, queryClient } from '#lib/queries/client.ts';
+  import { createPreloadedQuery, createQuery, executeMutation, queryClient } from '#lib/queries/client.ts';
   import { getIntegrityReportSummaryQuery } from '#lib/queries/integrity-admin.query.ts';
   import { QueryKeys } from '#lib/queries/query-keys.ts';
   import { createJobMutation, getQueuesLegacyQuery } from '#lib/queries/queue.query.ts';
@@ -13,7 +13,6 @@
   import { IntegrityReport, ManualJobName } from '@immich/sdk';
   import { Button, Container, HStack, Text } from '@immich/ui';
   import { mdiRefresh } from '@mdi/js';
-  import { createQuery } from '@tanstack/svelte-query';
   import { untrack } from 'svelte';
   import { t, type Translations } from 'svelte-i18n';
   import { SvelteSet } from 'svelte/reactivity';

@@ -12,7 +12,7 @@
   import GeolocationPointPickerModal from '#lib/modals/GeolocationPointPickerModal.svelte';
   import GeolocationUpdateConfirmModal from '#lib/modals/GeolocationUpdateConfirmModal.svelte';
   import { getAssetInfoQuery, updateAssetsMutation } from '#lib/queries/asset.query.ts';
-  import { executeMutation, queryClient } from '#lib/queries/client.ts';
+  import { createQuery, executeMutation, queryClient } from '#lib/queries/client.ts';
   import { reverseGeocodeQuery } from '#lib/queries/map.query.ts';
   import { keyboardManager } from '#lib/stores/keyboard-manager.svelte.ts';
   import type { LatLng } from '#lib/types.ts';
@@ -21,7 +21,6 @@
   import { AssetVisibility } from '@immich/sdk';
   import { Button, IconButton, LoadingSpinner, Text, modalManager } from '@immich/ui';
   import { mdiInformationOutline, mdiMapMarkerMultipleOutline, mdiPencilOutline, mdiSelectRemove } from '@mdi/js';
-  import { createQuery } from '@tanstack/svelte-query';
   import { t } from 'svelte-i18n';
   import type { PageData } from './$types';
 
