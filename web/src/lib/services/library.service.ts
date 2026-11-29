@@ -1,6 +1,7 @@
 import {
   createLibrary,
   deleteLibrary,
+  getQueue,
   QueueCommand,
   QueueName,
   runQueueCommandLegacy,
@@ -122,14 +123,42 @@ export const getLibraryExclusionPatternActions = (
   return { Edit, Delete };
 };
 
-const handleScanAllLibraries = async () => {
+export const handleScanAllLibraries = async (options?: { wait?: boolean }) => {
   const $t = await getFormatter();
 
   try {
     await runQueueCommandLegacy({ name: QueueName.Library, queueCommandDto: { command: QueueCommand.Start } });
     toastManager.info($t('admin.refreshing_all_libraries'));
+    if (options?.wait) {
+      await waitForLibraryQueueIdle();
+    }
   } catch (error) {
     handleError(error, $t('errors.unable_to_scan_libraries'));
+  }
+};
+
+const waitForLibraryQueueIdle = async () => {
+  const startedAt = Date.now();
+  const deadline = startedAt + 60_000;
+  let seenBusy = false;
+
+  while (Date.now() < deadline) {
+    try {
+      const queue = await getQueue({ name: QueueName.Library });
+      const { active, waiting, delayed } = queue.statistics;
+      const busy = active + waiting + delayed > 0;
+      if (busy) {
+        seenBusy = true;
+      } else if (seenBusy || Date.now() - startedAt > 2000) {
+        return;
+      }
+    } catch {
+      if (Date.now() - startedAt > 3000) {
+        return;
+      }
+    }
+
+    await new Promise((resolve) => setTimeout(resolve, 500));
   }
 };
 

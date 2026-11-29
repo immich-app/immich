@@ -45,6 +45,7 @@
   } from '$lib/services/album.service';
   import { getGlobalActions } from '$lib/services/app.service';
   import { getAssetBulkActions } from '$lib/services/asset.service';
+  import { handleScanAllLibraries } from '$lib/services/library.service';
   import { SlideshowNavigation, SlideshowState, slideshowStore } from '$lib/stores/slideshow.store';
   import { handlePromiseError } from '$lib/utils';
   import { handleError } from '$lib/utils/handle-error';
@@ -72,6 +73,7 @@
     mdiLink,
     mdiPlus,
     mdiPresentationPlay,
+    mdiSync,
   } from '@mdi/js';
   import { onDestroy } from 'svelte';
   import { t } from 'svelte-i18n';
@@ -90,6 +92,7 @@
   let viewMode: AlbumPageViewMode = $state(AlbumPageViewMode.VIEW);
   let timelineManager = $state<TimelineManager>() as TimelineManager;
   let showAlbumUsers = $derived(timelineManager?.showAssetOwners ?? false);
+  let isSyncing = $state(false);
 
   const timelineMultiSelectManager = new AssetMultiSelectManager();
 
@@ -135,6 +138,21 @@
 
   const refreshAlbum = async () => {
     album = await getAlbumInfo({ id: album.id });
+  };
+
+  const handleSyncFolders = async () => {
+    if (isSyncing) {
+      return;
+    }
+
+    isSyncing = true;
+    try {
+      await handleScanAllLibraries({ wait: true });
+      await invalidate('album:data');
+      await timelineManager.forceReload();
+    } finally {
+      isSyncing = false;
+    }
   };
 
   const setModeToView = async () => {
@@ -512,6 +530,15 @@
             <ActionButton action={Cast} />
 
             {#if isEditor}
+              <IconButton
+                variant="ghost"
+                shape="round"
+                color="secondary"
+                aria-label={$t('sync')}
+                title={$t('scan_library')}
+                onclick={handleSyncFolders}
+                icon={mdiSync}
+              />
               <IconButton
                 variant="ghost"
                 shape="round"
