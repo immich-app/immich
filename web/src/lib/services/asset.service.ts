@@ -29,7 +29,6 @@ import { showDeleteModal } from '#lib/stores/preferences.store.ts';
 import { SlideshowState, slideshowStore } from '#lib/stores/slideshow.store.ts';
 import type { LatLng } from '#lib/types.ts';
 import { downloadUrl, getAssetMediaUrl, getSharedLink } from '#lib/utils.ts';
-import type { OnFavorite } from '#lib/utils/actions.ts';
 import { delay, getOwnedAssetsWithWarning } from '#lib/utils/asset-utils.ts';
 import { handleError } from '#lib/utils/handle-error.ts';
 import { getFormatter } from '#lib/utils/i18n.ts';
@@ -60,6 +59,7 @@ import {
   mdiFaceRecognition,
   mdiHeadSyncOutline,
   mdiHeart,
+  mdiHeartMinusOutline,
   mdiHeartOutline,
   mdiHistory,
   mdiImageRefreshOutline,
@@ -82,7 +82,7 @@ import {
   mdiTune,
 } from '@mdi/js';
 import { DateTime } from 'luxon';
-import { t, type MessageFormatter } from 'svelte-i18n';
+import { type MessageFormatter } from 'svelte-i18n';
 import { get } from 'svelte/store';
 import { goto } from '$app/navigation';
 
@@ -169,6 +169,13 @@ export const getAssetBulkActions = ($t: MessageFormatter, album?: AlbumResponseD
     onAction: () => modalManager.show(SharedLinkCreateModal, { assetIds }),
   };
 
+  const Favorite: ActionItem = {
+    title: $t('to_favorite'),
+    icon: mdiHeartOutline,
+    $if: () => assetMultiSelectManager.isAllUserOwned && !assetMultiSelectManager.isAllFavorite,
+    onAction: () => handleFavoriteAssets(ownedAssets, true),
+  };
+
   const RemoveFromAlbum: ActionItem = {
     title: $t('remove_from_album'),
     icon: mdiImageRemoveOutline,
@@ -195,6 +202,13 @@ export const getAssetBulkActions = ($t: MessageFormatter, album?: AlbumResponseD
     shortcuts: [{ key: 'a', shift: true }],
     $if: () => assetMultiSelectManager.isAllUserOwned && assetMultiSelectManager.isAllArchived,
     onAction: () => handleSetVisibility(ownedAssets, AssetVisibility.Timeline),
+  };
+
+  const Unfavorite: ActionItem = {
+    title: $t('remove_from_favorites'),
+    icon: mdiHeartMinusOutline,
+    $if: () => assetMultiSelectManager.isAllUserOwned && assetMultiSelectManager.isAllFavorite,
+    onAction: () => handleFavoriteAssets(ownedAssets, false),
   };
 
   const RefreshFacesJob: ActionItem = {
@@ -229,9 +243,11 @@ export const getAssetBulkActions = ($t: MessageFormatter, album?: AlbumResponseD
     ChangeDescription,
     ChangeLocation,
     CreateSharedLink,
+    Favorite,
     RemoveFromAlbum,
     Tag,
     Unarchive,
+    Unfavorite,
     RefreshFacesJob,
     RefreshMetadataJob,
     RegenerateThumbnailJob,
@@ -733,29 +749,11 @@ const handleToggleLocked = async (asset: AssetResponseDto) => {
   );
 };
 
-export const toggleFavoriteAssets = async (
-  assets: Pick<AssetResponseDto, 'id' | 'isFavorite'>[],
-  isFavorite: boolean,
-  onFavorite?: OnFavorite,
-) => {
-  const ids = assets.map((a) => a.id);
-  const $t = get(t);
-  const onSuccess = () => {
-    for (const asset of assets) {
-      asset.isFavorite = isFavorite;
-    }
-
-    onFavorite?.(ids, isFavorite);
-
-    toastManager.primary(
-      isFavorite
-        ? $t('added_to_favorites_count', { values: { count: ids.length } })
-        : $t('removed_from_favorites_count', { values: { count: ids.length } }),
-    );
-  };
-
+export const handleFavoriteAssets = async (selectedAssets: TimelineAsset[], isFavorite: boolean) => {
+  const $t = await getFormatter();
+  const assets = selectedAssets.filter((asset) => asset.isFavorite !== isFavorite);
+  const ids = assets.map((asset) => asset.id);
   if (ids.length === 0) {
-    onSuccess();
     return;
   }
 
@@ -765,7 +763,19 @@ export const toggleFavoriteAssets = async (
         error: { toast: 'errors.unable_to_add_remove_favorites', values: { favorite: isFavorite } },
       }),
     [{ assetBulkUpdateDto: { ids, isFavorite } }],
-    { onSuccess },
+    {
+      onSuccess: () => {
+        for (const asset of assets) {
+          asset.isFavorite = isFavorite;
+        }
+        assetMultiSelectManager.clear();
+        toastManager.primary(
+          isFavorite
+            ? $t('added_to_favorites_count', { values: { count: ids.length } })
+            : $t('removed_from_favorites_count', { values: { count: ids.length } }),
+        );
+      },
+    },
   );
 };
 

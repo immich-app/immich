@@ -56,7 +56,11 @@ export const runAssetJobsMutation = () =>
 export const updateAssetMutation = (meta?: MutationMeta) =>
   asMutation(updateAsset, { onSuccess: (asset) => eventManager.emit('AssetUpdate', asset), meta });
 
-export const updateAssetsMutation = (meta?: MutationMeta) => asMutation(updateAssets, { meta });
+export const updateAssetsMutation = (meta?: MutationMeta) =>
+  asMutation(updateAssets, {
+    onSuccess: (_, [{ assetBulkUpdateDto }]) => eventManager.emit('AssetsUpdate', assetBulkUpdateDto),
+    meta,
+  });
 
 export const deleteAssetsMutation = (meta?: MutationMeta) =>
   asMutation(deleteAssets, {
