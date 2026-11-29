@@ -16,6 +16,7 @@ export class TrashService extends BaseService {
     }
 
     await this.requireAccess({ auth, permission: Permission.AssetDelete, ids });
+    await this.restoreLibraryAssetsFromTrash(ids);
     await this.trashRepository.restoreAll(ids);
     await this.eventRepository.emit('AssetRestoreAll', { assetIds: ids, userId: auth.user.id });
 
@@ -25,8 +26,11 @@ export class TrashService extends BaseService {
   }
 
   async restore(auth: AuthDto): Promise<TrashResponseDto> {
+    const ids = ((await this.trashRepository.getTrashedIds(auth.user.id)) ?? []).map(({ id }) => id);
+    await this.restoreLibraryAssetsFromTrash(ids);
     const count = await this.trashRepository.restore(auth.user.id);
     if (count > 0) {
+      await this.eventRepository.emit('AssetRestoreAll', { assetIds: ids, userId: auth.user.id });
       this.logger.log(`Restored ${count} asset(s) from trash`);
     }
     return { count };

@@ -1,7 +1,8 @@
 import { BadRequestException } from '@nestjs/common';
 import { BulkIdErrorReason } from 'src/dtos/asset-ids.response.dto';
-import { AlbumUserRole, AssetOrder, UserMetadataKey } from 'src/enum';
+import { AlbumUserRole, AssetOrder, AssetStatus, JobName, UserMetadataKey } from 'src/enum';
 import { AlbumService } from 'src/services/album.service';
+import { EXTERNAL_LIBRARY_NOT_WRITABLE, writeMode } from 'src/utils/library-folder-album';
 import { AlbumUserFactory } from 'test/factories/album-user.factory';
 import { AlbumFactory } from 'test/factories/album.factory';
 import { AssetFactory } from 'test/factories/asset.factory';
@@ -9,8 +10,9 @@ import { AuthFactory } from 'test/factories/auth.factory';
 import { UserFactory } from 'test/factories/user.factory';
 import { authStub } from 'test/fixtures/auth.stub';
 import { getForAlbum } from 'test/mappers';
-import { newUuid } from 'test/small.factory';
+import { factory, newUuid } from 'test/small.factory';
 import { newTestService, ServiceMocks } from 'test/utils';
+import { vitest } from 'vitest';
 
 describe(AlbumService.name, () => {
   let sut: AlbumService;
@@ -368,6 +370,125 @@ describe(AlbumService.name, () => {
         auth.user.id,
       );
     });
+
+    it('creates a top-level folder and mapping in the default external library', async () => {
+      const album = AlbumFactory.from({ albumName: 'My Trip' }).build();
+      const { user: owner } = album.albumUsers.find(({ role }) => role === AlbumUserRole.Owner)!;
+      const library = factory.library({ ownerId: owner.id, importPaths: ['/photos'] });
+
+      mocks.album.create.mockResolvedValue(getForAlbum(album));
+      mocks.user.getMetadata.mockResolvedValue([]);
+      mocks.access.asset.checkOwnerAccess.mockResolvedValue(new Set());
+      mocks.library.getByOwnerId.mockResolvedValue([library]);
+      mocks.storage.checkFileExists.mockImplementation(async (_path, mode) => mode === writeMode);
+      mocks.library.createFolderAlbum.mockResolvedValue({
+        albumId: album.id,
+        libraryId: library.id,
+        folderPath: '/photos/My Trip',
+      });
+
+      await sut.create(AuthFactory.create(owner), { albumName: 'My Trip' });
+
+      expect(mocks.storage.mkdirSync).toHaveBeenCalledWith('/photos/My Trip');
+      expect(mocks.library.createFolderAlbum).toHaveBeenCalledWith({
+        albumId: album.id,
+        libraryId: library.id,
+        folderPath: '/photos/My Trip',
+      });
+      expect(mocks.job.queue).toHaveBeenCalledWith({
+        name: JobName.LibrarySyncFilesQueueAll,
+        data: { id: library.id },
+      });
+    });
+
+    it('reuses an existing unmapped folder and adds photos already in that folder', async () => {
+      const album = AlbumFactory.from({ albumName: 'kafze' }).build();
+      const { user: owner } = album.albumUsers.find(({ role }) => role === AlbumUserRole.Owner)!;
+      const library = factory.library({ ownerId: owner.id, importPaths: ['/photos'] });
+      const existingAsset = AssetFactory.from({ originalPath: '/photos/kafze/pic.jpg' }).build();
+
+      mocks.album.create.mockResolvedValue(getForAlbum(album));
+      mocks.user.getMetadata.mockResolvedValue([]);
+      mocks.access.asset.checkOwnerAccess.mockResolvedValue(new Set());
+      mocks.library.getByOwnerId.mockResolvedValue([library]);
+      mocks.storage.checkFileExists.mockImplementation(async (path, mode) => {
+        if (mode === writeMode) {
+          return true;
+        }
+        return path === '/photos/kafze';
+      });
+      mocks.library.getFolderAlbumByPath.mockResolvedValue(void 0);
+      mocks.library.createFolderAlbum.mockResolvedValue({
+        albumId: album.id,
+        libraryId: library.id,
+        folderPath: '/photos/kafze',
+      });
+      mocks.asset.getIdsByOriginalPathPrefix.mockResolvedValue([{ id: existingAsset.id, originalPath: existingAsset.originalPath }]);
+      mocks.album.update.mockResolvedValue(getForAlbum(album));
+
+      await sut.create(AuthFactory.create(owner), { albumName: 'kafze' });
+
+      expect(mocks.storage.mkdirSync).toHaveBeenCalledWith('/photos/kafze');
+      expect(mocks.album.addAssetIds).toHaveBeenCalledWith(album.id, [existingAsset.id]);
+      expect(mocks.library.createFolderAlbum).toHaveBeenCalledWith({
+        albumId: album.id,
+        libraryId: library.id,
+        folderPath: '/photos/kafze',
+      });
+    });
+
+    it('uses a suffix when the album folder is already mapped to another album', async () => {
+      const album = AlbumFactory.from({ albumName: 'My Trip' }).build();
+      const { user: owner } = album.albumUsers.find(({ role }) => role === AlbumUserRole.Owner)!;
+      const library = factory.library({ ownerId: owner.id, importPaths: ['/photos'] });
+
+      mocks.album.create.mockResolvedValue(getForAlbum(album));
+      mocks.user.getMetadata.mockResolvedValue([]);
+      mocks.access.asset.checkOwnerAccess.mockResolvedValue(new Set());
+      mocks.library.getByOwnerId.mockResolvedValue([library]);
+      mocks.storage.checkFileExists.mockImplementation(async (path, mode) => {
+        if (mode === writeMode) {
+          return true;
+        }
+        return path === '/photos/My Trip';
+      });
+      mocks.library.getFolderAlbumByPath.mockResolvedValue({
+        albumId: newUuid(),
+        libraryId: library.id,
+        folderPath: '/photos/My Trip',
+      });
+      mocks.library.createFolderAlbum.mockResolvedValue({
+        albumId: album.id,
+        libraryId: library.id,
+        folderPath: '/photos/My Trip-2',
+      });
+
+      await sut.create(AuthFactory.create(owner), { albumName: 'My Trip' });
+
+      expect(mocks.storage.mkdirSync).toHaveBeenCalledWith('/photos/My Trip-2');
+      expect(mocks.library.createFolderAlbum).toHaveBeenCalledWith(
+        expect.objectContaining({ folderPath: '/photos/My Trip-2' }),
+      );
+    });
+
+    it('rolls back the album when the external library is not writable', async () => {
+      const album = AlbumFactory.from({ albumName: 'My Trip' }).build();
+      const { user: owner } = album.albumUsers.find(({ role }) => role === AlbumUserRole.Owner)!;
+      const library = factory.library({ ownerId: owner.id, importPaths: ['/photos'] });
+
+      mocks.album.create.mockResolvedValue(getForAlbum(album));
+      mocks.user.getMetadata.mockResolvedValue([]);
+      mocks.access.asset.checkOwnerAccess.mockResolvedValue(new Set());
+      mocks.library.getByOwnerId.mockResolvedValue([library]);
+      mocks.storage.checkFileExists.mockResolvedValue(false);
+
+      await expect(sut.create(AuthFactory.create(owner), { albumName: 'My Trip' })).rejects.toThrow(
+        EXTERNAL_LIBRARY_NOT_WRITABLE,
+      );
+
+      expect(mocks.album.delete).toHaveBeenCalledWith(album.id);
+      expect(mocks.library.createFolderAlbum).not.toHaveBeenCalled();
+    });
   });
 
   describe('update', () => {
@@ -424,6 +545,39 @@ describe(AlbumService.name, () => {
         owner.id,
       );
     });
+
+    it('renames the mapped folder and rewrites asset paths', async () => {
+      const album = AlbumFactory.from({ albumName: 'Rome' }).build();
+      const { user: owner } = album.albumUsers.find(({ role }) => role === AlbumUserRole.Owner)!;
+      const libraryId = newUuid();
+      mocks.access.album.checkOwnerAccess.mockResolvedValue(new Set([album.id]));
+      mocks.album.getById.mockResolvedValue(getForAlbum(album));
+      mocks.album.update.mockResolvedValue(getForAlbum({ ...album, albumName: 'Roma' }));
+      mocks.library.getFolderAlbumByAlbumId.mockResolvedValue({
+        albumId: album.id,
+        libraryId,
+        folderPath: '/photos/2024/Italy/Rome',
+      });
+      mocks.storage.checkFileExists.mockImplementation(async (_path, mode) => mode === writeMode);
+      mocks.storage.rename.mockResolvedValue();
+      mocks.asset.rewriteOriginalPathPrefix = vitest.fn().mockResolvedValue(undefined);
+      mocks.asset.rewriteAssetFilePathPrefix = vitest.fn().mockResolvedValue(undefined);
+
+      await sut.update(AuthFactory.create(owner), album.id, { albumName: 'Roma' });
+
+      expect(mocks.storage.rename).toHaveBeenCalledWith('/photos/2024/Italy/Rome', '/photos/2024/Italy/Roma');
+      expect(mocks.library.updateFolderAlbumPath).toHaveBeenCalledWith(album.id, '/photos/2024/Italy/Roma');
+      expect(mocks.asset.rewriteOriginalPathPrefix).toHaveBeenCalledWith(
+        libraryId,
+        '/photos/2024/Italy/Rome/',
+        '/photos/2024/Italy/Roma/',
+      );
+      expect(mocks.asset.rewriteAssetFilePathPrefix).toHaveBeenCalledWith(
+        libraryId,
+        '/photos/2024/Italy/Rome/',
+        '/photos/2024/Italy/Roma/',
+      );
+    });
   });
 
   describe('delete', () => {
@@ -457,6 +611,35 @@ describe(AlbumService.name, () => {
       await sut.delete(AuthFactory.create(owner), album.id);
 
       expect(mocks.album.delete).toHaveBeenCalledTimes(1);
+      expect(mocks.album.delete).toHaveBeenCalledWith(album.id);
+    });
+
+    it('deletes the mapped leaf folder and its library assets', async () => {
+      const album = AlbumFactory.create();
+      const { user: owner } = album.albumUsers.find(({ role }) => role === AlbumUserRole.Owner)!;
+      const libraryId = newUuid();
+      const assetId = newUuid();
+      mocks.access.album.checkOwnerAccess.mockResolvedValue(new Set([album.id]));
+      mocks.library.getFolderAlbumByAlbumId.mockResolvedValue({
+        albumId: album.id,
+        libraryId,
+        folderPath: '/photos/2024/Italy/Rome',
+      });
+      mocks.asset.getIdsByOriginalPathPrefix = vitest.fn().mockResolvedValue([
+        { id: assetId, originalPath: '/photos/2024/Italy/Rome/img.jpg' },
+      ]);
+      mocks.storage.unlinkDir.mockResolvedValue();
+
+      await sut.delete(AuthFactory.create(owner), album.id);
+
+      expect(mocks.asset.updateAll).toHaveBeenCalledWith([assetId], {
+        deletedAt: expect.any(Date),
+        status: AssetStatus.Deleted,
+      });
+      expect(mocks.job.queueAll).toHaveBeenCalledWith([
+        { name: JobName.AssetDelete, data: { id: assetId, deleteOnDisk: true } },
+      ]);
+      expect(mocks.storage.unlinkDir).toHaveBeenCalledWith('/photos/2024/Italy/Rome', { recursive: true, force: true });
       expect(mocks.album.delete).toHaveBeenCalledWith(album.id);
     });
   });
@@ -784,6 +967,168 @@ describe(AlbumService.name, () => {
         owner.id,
       );
       expect(mocks.album.addAssetIds).toHaveBeenCalledWith(album.id, [asset1.id, asset2.id, asset3.id]);
+    });
+
+    it('moves inbox uploads into the mapped album folder', async () => {
+      const owner = UserFactory.create({ isAdmin: true });
+      const album = AlbumFactory.from().owner(owner).build();
+      const library = factory.library({ ownerId: owner.id, importPaths: ['/photos'] });
+      const asset = AssetFactory.from({
+        originalPath: '/photos/Uploads/photo.jpg',
+        originalFileName: 'photo.jpg',
+      }).build();
+
+      mocks.access.album.checkOwnerAccess.mockResolvedValue(new Set([album.id]));
+      mocks.access.asset.checkOwnerAccess.mockResolvedValue(new Set([asset.id]));
+      mocks.album.getById.mockResolvedValue(getForAlbum(album));
+      mocks.album.getAssetIds.mockResolvedValueOnce(new Set());
+      mocks.library.getFolderAlbumByAlbumId.mockResolvedValue({
+        albumId: album.id,
+        libraryId: library.id,
+        folderPath: '/photos/My Trip',
+      });
+      mocks.asset.getByIds.mockResolvedValue([asset]);
+      mocks.library.get.mockResolvedValue(library);
+      mocks.storage.checkFileExists.mockImplementation(async (_path, mode) => mode === writeMode);
+      mocks.storage.rename.mockResolvedValue();
+      mocks.assetFile.search.mockResolvedValue([]);
+
+      await expect(sut.addAssets(AuthFactory.create(owner), album.id, { ids: [asset.id] })).resolves.toEqual([
+        { success: true, id: asset.id },
+      ]);
+
+      expect(mocks.storage.rename).toHaveBeenCalledWith('/photos/Uploads/photo.jpg', '/photos/My Trip/photo.jpg');
+      expect(mocks.asset.update).toHaveBeenCalledWith({
+        id: asset.id,
+        originalPath: '/photos/My Trip/photo.jpg',
+        libraryId: library.id,
+        isExternal: true,
+      });
+    });
+
+    it('moves library photos at the import root into the mapped album folder', async () => {
+      const owner = UserFactory.create({ isAdmin: true });
+      const album = AlbumFactory.from().owner(owner).build();
+      const library = factory.library({ ownerId: owner.id, importPaths: ['/photos'] });
+      const asset = AssetFactory.from({
+        originalPath: '/photos/photo.png',
+        originalFileName: 'photo.png',
+      }).build();
+
+      mocks.access.album.checkOwnerAccess.mockResolvedValue(new Set([album.id]));
+      mocks.access.asset.checkOwnerAccess.mockResolvedValue(new Set([asset.id]));
+      mocks.album.getById.mockResolvedValue(getForAlbum(album));
+      mocks.album.getAssetIds.mockResolvedValueOnce(new Set());
+      mocks.library.getFolderAlbumByAlbumId.mockResolvedValue({
+        albumId: album.id,
+        libraryId: library.id,
+        folderPath: '/photos/kafze',
+      });
+      mocks.asset.getByIds.mockResolvedValue([asset]);
+      mocks.library.get.mockResolvedValue(library);
+      mocks.storage.checkFileExists.mockImplementation(async (_path, mode) => mode === writeMode);
+      mocks.storage.rename.mockResolvedValue();
+      mocks.assetFile.search.mockResolvedValue([]);
+
+      await expect(sut.addAssets(AuthFactory.create(owner), album.id, { ids: [asset.id] })).resolves.toEqual([
+        { success: true, id: asset.id },
+      ]);
+
+      expect(mocks.storage.rename).toHaveBeenCalledWith('/photos/photo.png', '/photos/kafze/photo.png');
+      expect(mocks.asset.update).toHaveBeenCalledWith({
+        id: asset.id,
+        originalPath: '/photos/kafze/photo.png',
+        libraryId: library.id,
+        isExternal: true,
+      });
+    });
+
+    it('does not move already-organized internal photos into the album folder', async () => {
+      const owner = UserFactory.create({ isAdmin: true });
+      const album = AlbumFactory.from().owner(owner).build();
+      const library = factory.library({ ownerId: owner.id, importPaths: ['/photos'] });
+      const asset = AssetFactory.from({ originalPath: '/data/library/photo.jpg' }).build();
+
+      mocks.access.album.checkOwnerAccess.mockResolvedValue(new Set([album.id]));
+      mocks.access.asset.checkOwnerAccess.mockResolvedValue(new Set([asset.id]));
+      mocks.album.getById.mockResolvedValue(getForAlbum(album));
+      mocks.album.getAssetIds.mockResolvedValueOnce(new Set());
+      mocks.library.getFolderAlbumByAlbumId.mockResolvedValue({
+        albumId: album.id,
+        libraryId: library.id,
+        folderPath: '/photos/My Trip',
+      });
+      mocks.asset.getByIds.mockResolvedValue([asset]);
+      mocks.library.get.mockResolvedValue(library);
+
+      await sut.addAssets(AuthFactory.create(owner), album.id, { ids: [asset.id] });
+
+      expect(mocks.storage.rename).not.toHaveBeenCalled();
+      expect(mocks.album.addAssetIds).toHaveBeenCalledWith(album.id, [asset.id]);
+    });
+
+    it('does not add a phone backup that is the same photo already in the mapped folder', async () => {
+      const owner = UserFactory.create({ isAdmin: true });
+      const album = AlbumFactory.from().owner(owner).build();
+      const library = factory.library({ ownerId: owner.id, importPaths: ['/photos'] });
+      const checksum = Buffer.from('same-photo');
+      const inFolder = AssetFactory.from({
+        checksum,
+        originalPath: '/photos/kafze/photo.jpg',
+      }).build();
+      const uploaded = AssetFactory.from({
+        checksum,
+        originalPath: '/photos/Uploads/photo.jpg',
+      }).build();
+
+      mocks.access.album.checkOwnerAccess.mockResolvedValue(new Set([album.id]));
+      mocks.access.asset.checkOwnerAccess.mockResolvedValue(new Set([uploaded.id]));
+      mocks.album.getById.mockResolvedValue(getForAlbum(album));
+      mocks.library.getFolderAlbumByAlbumId.mockResolvedValue({
+        albumId: album.id,
+        libraryId: library.id,
+        folderPath: '/photos/kafze',
+      });
+      mocks.asset.getIdsByOriginalPathPrefix.mockResolvedValue([
+        { id: inFolder.id, originalPath: inFolder.originalPath },
+      ]);
+      mocks.asset.getByIds.mockImplementation(async (ids: string[]) =>
+        [inFolder, uploaded].filter((asset) => ids.includes(asset.id)),
+      );
+
+      await expect(sut.addAssets(AuthFactory.create(owner), album.id, { ids: [uploaded.id] })).resolves.toEqual([]);
+
+      expect(mocks.album.addAssetIds).not.toHaveBeenCalled();
+      expect(mocks.storage.rename).not.toHaveBeenCalled();
+    });
+
+    it('does not add a photo that already lives in a different library folder', async () => {
+      const owner = UserFactory.create({ isAdmin: true });
+      const album = AlbumFactory.from().owner(owner).build();
+      const library = factory.library({ ownerId: owner.id, importPaths: ['/photos'] });
+      const otherFolderAsset = AssetFactory.from({
+        originalPath: '/photos/phonealbum/2014-01-29 19.24.45.jpg',
+        originalFileName: '2014-01-29 19.24.45.jpg',
+      }).build();
+
+      mocks.access.album.checkOwnerAccess.mockResolvedValue(new Set([album.id]));
+      mocks.access.asset.checkOwnerAccess.mockResolvedValue(new Set([otherFolderAsset.id]));
+      mocks.album.getById.mockResolvedValue(getForAlbum(album));
+      mocks.library.getFolderAlbumByAlbumId.mockResolvedValue({
+        albumId: album.id,
+        libraryId: library.id,
+        folderPath: '/photos/Immich',
+      });
+      mocks.asset.getByIds.mockResolvedValue([otherFolderAsset]);
+      mocks.asset.getIdsByOriginalPathPrefix.mockResolvedValue([]);
+      mocks.library.get.mockResolvedValue(library);
+
+      await expect(
+        sut.addAssets(AuthFactory.create(owner), album.id, { ids: [otherFolderAsset.id] }),
+      ).resolves.toEqual([]);
+
+      expect(mocks.album.addAssetIds).not.toHaveBeenCalled();
+      expect(mocks.storage.rename).not.toHaveBeenCalled();
     });
 
     it('should not set the thumbnail if the album has one already', async () => {

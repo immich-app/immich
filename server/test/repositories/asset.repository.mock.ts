@@ -23,6 +23,8 @@ export const newAssetRepositoryMock = (): Mocked<RepositoryInterface<AssetReposi
     getLibraryAssetCount: vitest.fn(),
     updateAll: vitest.fn(),
     getByLibraryIdAndOriginalPath: vitest.fn(),
+    getIdsByOriginalPathPrefix: vitest.fn().mockResolvedValue([]),
+    getOnlineExternalAssets: vitest.fn().mockResolvedValue([]),
     deleteAll: vitest.fn(),
     update: vitest.fn(),
     remove: vitest.fn(),

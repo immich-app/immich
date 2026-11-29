@@ -491,6 +491,36 @@ describe(AssetService.name, () => {
       });
       expect(mocks.job.queue.mock.calls).toEqual([]);
     });
+
+    it('moves library assets to Immich trash instead of permanently deleting them', async () => {
+      const libraryId = newUuid();
+      const asset = AssetFactory.from({
+        libraryId,
+        originalPath: '/photos/kafze/IMG.jpg',
+        originalFileName: 'IMG.jpg',
+      }).build();
+      mocks.access.asset.checkOwnerAccess.mockResolvedValue(new Set([asset.id]));
+      mocks.asset.getByIds.mockResolvedValue([asset]);
+      mocks.library.get.mockResolvedValue({ importPaths: ['/photos'] });
+      mocks.storage.checkFileExists.mockImplementation(async (filePath: string) => !String(filePath).includes(`${asset.id}.jpg`));
+      mocks.storage.rename.mockResolvedValue(undefined);
+
+      await sut.deleteAll(authStub.user1, { ids: [asset.id], force: false });
+
+      expect(mocks.storage.rename).toHaveBeenCalledWith(
+        '/photos/kafze/IMG.jpg',
+        expect.stringMatching(new RegExp(`${asset.id}\\.jpg$`)),
+      );
+      expect(mocks.asset.updateAll).toHaveBeenCalledWith([asset.id], {
+        deletedAt: expect.any(Date),
+        status: AssetStatus.Trashed,
+      });
+      expect(mocks.job.queueAll).not.toHaveBeenCalled();
+      expect(mocks.event.emit).toHaveBeenCalledWith('AssetTrashAll', {
+        assetIds: [asset.id],
+        userId: 'user-id',
+      });
+    });
   });
 
   describe('handleAssetDeletionCheck', () => {

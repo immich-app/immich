@@ -15,6 +15,7 @@ import { AssetMediaService } from 'src/services/asset-media.service';
 import { UploadBody } from 'src/types';
 import { ASSET_CHECKSUM_CONSTRAINT } from 'src/utils/database';
 import { ImmichFileResponse } from 'src/utils/file';
+import { writeMode } from 'src/utils/library-folder-album';
 import { AssetFileFactory } from 'test/factories/asset-file.factory';
 import { AssetFactory } from 'test/factories/asset.factory';
 import { AuthFactory } from 'test/factories/auth.factory';
@@ -22,6 +23,7 @@ import { authStub } from 'test/fixtures/auth.stub';
 import { fileStub } from 'test/fixtures/file.stub';
 import { userStub } from 'test/fixtures/user.stub';
 import { getForAsset } from 'test/mappers';
+import { factory } from 'test/small.factory';
 import { newTestService, ServiceMocks } from 'test/utils';
 
 const file1 = Buffer.from('d2947b871a706081be194569951b7db246907957', 'hex');
@@ -462,6 +464,115 @@ describe(AssetMediaService.name, () => {
         expect.any(Date),
         new Date(createDto.fileModifiedAt),
       );
+      expect(mocks.asset.update).not.toHaveBeenCalled();
+    });
+
+    it('writes uploads into the default library inbox when one exists', async () => {
+      const file = {
+        uuid: 'random-uuid',
+        originalPath: '/data/upload/user/aa/bb/random-uuid.jpeg',
+        mimeType: 'image/jpeg',
+        checksum: Buffer.from('file hash', 'utf8'),
+        originalName: 'asset_1.jpeg',
+        size: 42,
+      };
+      const library = factory.library({ ownerId: authStub.user1.user.id, importPaths: ['/photos'] });
+
+      mocks.asset.create.mockResolvedValue({ ...assetEntity, originalFileName: 'asset_1.jpeg' });
+      mocks.library.getByOwnerId.mockResolvedValue([library]);
+      mocks.storage.checkFileExists.mockImplementation(async (_path, mode) => mode === writeMode);
+      mocks.storage.rename.mockResolvedValue();
+      mocks.asset.update.mockResolvedValue({
+        ...assetEntity,
+        originalPath: '/photos/Uploads/asset_1.jpeg',
+        libraryId: library.id,
+        isExternal: true,
+      });
+
+      await expect(sut.uploadAsset(authStub.user1, createDto, file)).resolves.toEqual({
+        id: 'id_1',
+        status: AssetMediaStatus.CREATED,
+      });
+
+      expect(mocks.storage.mkdirSync).toHaveBeenCalledWith('/photos/Uploads');
+      expect(mocks.storage.rename).toHaveBeenCalledWith(file.originalPath, '/photos/Uploads/asset_1.jpeg');
+      expect(mocks.asset.update).toHaveBeenCalledWith({
+        id: assetEntity.id,
+        originalPath: '/photos/Uploads/asset_1.jpeg',
+        libraryId: library.id,
+        isExternal: true,
+      });
+      expect(mocks.event.emit).toHaveBeenCalledWith('AssetCreate', {
+        asset: expect.objectContaining({
+          id: assetEntity.id,
+          originalPath: '/photos/Uploads/asset_1.jpeg',
+          libraryId: library.id,
+          isExternal: true,
+        }),
+        file: undefined,
+      });
+    });
+
+    it('restores a trashed library asset into its folder on re-upload', async () => {
+      const file = {
+        uuid: 'random-uuid',
+        originalPath: '/data/upload/user/aa/bb/random-uuid.jpeg',
+        mimeType: 'image/jpeg',
+        checksum: Buffer.from('file hash', 'utf8'),
+        originalName: 'photo.jpg',
+        size: 42,
+      };
+      const library = factory.library({ ownerId: authStub.user1.user.id, importPaths: ['/photos'] });
+      const existing = AssetFactory.from({
+        ownerId: authStub.user1.user.id,
+        libraryId: library.id,
+        checksum: file.checksum,
+        originalPath: '/photos/Immich/photo.jpg',
+        originalFileName: 'photo.jpg',
+        deletedAt: new Date(),
+        isOffline: true,
+        isExternal: true,
+      }).build();
+
+      mocks.asset.create.mockResolvedValue({ ...assetEntity, checksum: file.checksum, originalFileName: 'photo.jpg' });
+      mocks.library.getByOwnerId.mockResolvedValue([library]);
+      mocks.asset.getByChecksum.mockResolvedValue(existing);
+      mocks.storage.checkFileExists.mockImplementation(async (_path, mode) => mode === writeMode);
+      mocks.storage.rename.mockResolvedValue();
+      mocks.trash.restoreAll.mockResolvedValue(1);
+      mocks.asset.update.mockResolvedValue({ ...existing, originalPath: '/photos/Immich/photo.jpg', isOffline: false });
+
+      await expect(sut.uploadAsset(authStub.user1, createDto, file)).resolves.toEqual({
+        id: existing.id,
+        status: AssetMediaStatus.CREATED,
+      });
+
+      expect(mocks.storage.rename).toHaveBeenCalledWith(file.originalPath, '/photos/Immich/photo.jpg');
+      expect(mocks.trash.restoreAll).toHaveBeenCalledWith([existing.id]);
+      expect(mocks.asset.remove).toHaveBeenCalledWith({ id: assetEntity.id });
+      expect(mocks.event.emit).toHaveBeenCalledWith('AssetRestoreAll', {
+        assetIds: [existing.id],
+        userId: existing.ownerId,
+      });
+      expect(mocks.event.emit).not.toHaveBeenCalledWith('AssetCreate', expect.anything());
+    });
+
+    it('keeps the internal upload path when the user has no external library', async () => {
+      const file = {
+        uuid: 'random-uuid',
+        originalPath: 'fake_path/asset_1.jpeg',
+        mimeType: 'image/jpeg',
+        checksum: Buffer.from('file hash', 'utf8'),
+        originalName: 'asset_1.jpeg',
+        size: 42,
+      };
+
+      mocks.asset.create.mockResolvedValue(assetEntity);
+      mocks.library.getByOwnerId.mockResolvedValue([]);
+
+      await sut.uploadAsset(authStub.user1, createDto, file);
+
+      expect(mocks.storage.rename).not.toHaveBeenCalled();
       expect(mocks.asset.update).not.toHaveBeenCalled();
     });
   });

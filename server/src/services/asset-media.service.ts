@@ -20,6 +20,7 @@ import { AssetDownloadOriginalDto } from 'src/dtos/asset.dto';
 import { AuthDto } from 'src/dtos/auth.dto';
 import {
   AssetFileType,
+  AssetStatus,
   AssetVisibility,
   CacheControl,
   ChecksumAlgorithm,
@@ -34,6 +35,7 @@ import { requireUploadAccess } from 'src/utils/access';
 import { asUploadRequest, onBeforeLink } from 'src/utils/asset.util';
 import { isAssetChecksumConstraint } from 'src/utils/database';
 import { getFilenameExtension, getFileNameWithoutExtension, ImmichFileResponse } from 'src/utils/file';
+import { getInboxPath, getParentDir } from 'src/utils/library-folder-album';
 import { mimeTypes } from 'src/utils/mime-types';
 import { fromChecksum } from 'src/utils/request';
 
@@ -184,20 +186,29 @@ export class AssetMediaService extends BaseService {
         lockedPropertiesBehavior: 'override',
       });
 
+      const uploadedId = asset.id;
+      asset = await this.persistUploadInDefaultLibrary(auth.user.id, asset, file, sidecarFile);
+
       await this.jobRepository.queue({ name: JobName.AssetExtractMetadata, data: { id: asset.id, source: 'upload' } });
 
       if (auth.sharedLink) {
         await this.addToSharedLink(auth.sharedLink, asset.id);
       }
 
-      await this.eventRepository.emit('AssetCreate', { asset, file });
+      if (asset.id === uploadedId) {
+        await this.eventRepository.emit('AssetCreate', { asset, file: asset.libraryId ? undefined : file });
+      }
 
       return { id: asset.id, status: AssetMediaStatus.CREATED };
     } catch (error: any) {
       // clean up files
+      const files = [file.originalPath, sidecarFile?.originalPath];
+      if (asset?.originalPath && asset.originalPath !== file.originalPath) {
+        files.push(asset.originalPath);
+      }
       await this.jobRepository.queue({
         name: JobName.FileDelete,
-        data: { files: [file.originalPath, sidecarFile?.originalPath] },
+        data: { files },
       });
 
       // handle duplicates with a success response
@@ -345,6 +356,125 @@ export class AssetMediaService extends BaseService {
     };
   }
 
+  private async persistUploadInDefaultLibrary(
+    userId: string,
+    asset: Asset,
+    file: UploadFile,
+    sidecarFile?: UploadFile,
+  ): Promise<Asset> {
+    const library = await this.getDefaultExternalLibrary(userId);
+    const inboxPath = library ? getInboxPath(library.importPaths) : undefined;
+    if (!library || !inboxPath) {
+      return asset;
+    }
+
+    const existing = await this.assetRepository.getByChecksum({
+      ownerId: userId,
+      libraryId: library.id,
+      checksum: asset.checksum,
+    });
+    if (existing && existing.id !== asset.id) {
+      return this.restoreLibraryAssetFromUpload(existing, asset, file, sidecarFile, inboxPath);
+    }
+
+    const destination = await this.moveFileToFolder(
+      file.originalPath,
+      inboxPath,
+      asset.originalFileName || file.originalName,
+    );
+    if (sidecarFile) {
+      const sidecarDestination = await this.moveFileToFolder(
+        sidecarFile.originalPath,
+        inboxPath,
+        sidecarFile.originalName || `${asset.originalFileName}.xmp`,
+      );
+      await this.assetRepository.upsertFile({
+        assetId: asset.id,
+        path: sidecarDestination,
+        type: AssetFileType.Sidecar,
+      });
+    }
+
+    await this.assetRepository.update({
+      id: asset.id,
+      originalPath: destination,
+      libraryId: library.id,
+      isExternal: true,
+    });
+
+    return { ...asset, originalPath: destination, libraryId: library.id, isExternal: true };
+  }
+
+  /** Re-upload of a library photo whose file was deleted: write the bytes back and untrash. */
+  private async restoreLibraryAssetFromUpload(
+    existing: {
+      id: string;
+      ownerId: string;
+      originalPath: string;
+      originalFileName: string;
+      deletedAt: Date | null;
+      status: AssetStatus;
+      isOffline: boolean;
+      libraryId: string | null;
+      isExternal: boolean;
+    },
+    uploaded: Asset,
+    file: UploadFile,
+    sidecarFile: UploadFile | undefined,
+    fallbackFolder: string,
+  ): Promise<Asset> {
+    const fileMissing = !(await this.storageRepository.checkFileExists(existing.originalPath));
+    const needsRestore = !!existing.deletedAt || existing.status === AssetStatus.Trashed || existing.isOffline || fileMissing;
+    let destination = existing.originalPath;
+
+    if (needsRestore) {
+      const folderPath = getParentDir(existing.originalPath) || fallbackFolder;
+      destination = await this.moveFileToFolder(
+        file.originalPath,
+        folderPath,
+        existing.originalFileName || file.originalName,
+      );
+      if (sidecarFile) {
+        const sidecarDestination = await this.moveFileToFolder(
+          sidecarFile.originalPath,
+          folderPath,
+          sidecarFile.originalName || `${existing.originalFileName}.xmp`,
+        );
+        await this.assetRepository.upsertFile({
+          assetId: existing.id,
+          path: sidecarDestination,
+          type: AssetFileType.Sidecar,
+        });
+      }
+
+      if (existing.deletedAt || existing.status === AssetStatus.Trashed) {
+        await this.trashRepository.restoreAll([existing.id]);
+        await this.eventRepository.emit('AssetRestoreAll', { assetIds: [existing.id], userId: existing.ownerId });
+      }
+
+      await this.assetRepository.update({
+        id: existing.id,
+        originalPath: destination,
+        isOffline: false,
+      });
+    } else {
+      await this.jobRepository.queue({
+        name: JobName.FileDelete,
+        data: { files: [file.originalPath, sidecarFile?.originalPath] },
+      });
+    }
+
+    await this.assetRepository.remove({ id: uploaded.id });
+    return {
+      ...uploaded,
+      id: existing.id,
+      originalPath: destination,
+      libraryId: existing.libraryId,
+      isExternal: true,
+      originalFileName: existing.originalFileName,
+    };
+  }
+
   private async addToSharedLink(sharedLink: AuthSharedLink, assetId: string) {
     if (!sharedLink.albumId) {
       await this.sharedLinkRepository.addAssets(sharedLink.id, [assetId]);
@@ -357,6 +487,7 @@ export class AssetMediaService extends BaseService {
     }
 
     await this.albumRepository.addAssetIds(album.id, [assetId]);
+    await this.relocateAssetsToMappedAlbum(album.id, [assetId]);
     const userIds = album.albumUsers.map(({ user }) => user.id);
     await this.eventRepository.emit('AlbumUpdate', {
       id: album.id,

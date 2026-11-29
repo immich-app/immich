@@ -1,4 +1,5 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
+import { join } from 'node:path';
 import {
   AddUsersDto,
   AlbumResponseDto,
@@ -14,11 +15,18 @@ import {
 import { BulkIdErrorReason, BulkIdResponseDto, BulkIdsDto } from 'src/dtos/asset-ids.response.dto';
 import { AuthDto } from 'src/dtos/auth.dto';
 import { MapMarkerResponseDto } from 'src/dtos/map.dto';
-import { AlbumUserRole, Permission } from 'src/enum';
+import { AlbumUserRole, AssetStatus, JobName, Permission } from 'src/enum';
 import { AlbumAssetCount, AlbumInfoOptions } from 'src/repositories/album.repository';
 import { BaseService } from 'src/services/base.service';
 import { addAssets, removeAssets } from 'src/utils/asset.util';
 import { asDateTimeString } from 'src/utils/date';
+import {
+  folderPathPrefix,
+  getNewAlbumFolderPath,
+  getParentDir,
+  normalizeLibraryPath,
+  sanitizeAlbumFolderName,
+} from 'src/utils/library-folder-album';
 import { findOrFail } from 'src/utils/misc';
 import { getPreferences } from 'src/utils/preferences';
 
@@ -130,6 +138,14 @@ export class AlbumService extends BaseService {
       auth.user.id,
     );
 
+    try {
+      await this.createExternalAlbumFolder(auth.user.id, album.id, dto.albumName);
+      await this.relocateAssetsToMappedAlbum(album.id, assetIds);
+    } catch (error) {
+      await this.albumRepository.delete(album.id);
+      throw error;
+    }
+
     for (const { userId } of albumUsers) {
       await this.eventRepository.emit('AlbumInvite', { id: album.id, userId, senderName: auth.user.name });
     }
@@ -148,6 +164,11 @@ export class AlbumService extends BaseService {
         throw new BadRequestException('Invalid album thumbnail');
       }
     }
+
+    if (dto.albumName && dto.albumName !== album.albumName) {
+      await this.renameExternalAlbumFolder(album.id, dto.albumName);
+    }
+
     const updatedAlbum = await this.albumRepository.update(
       album.id,
       {
@@ -166,6 +187,7 @@ export class AlbumService extends BaseService {
 
   async delete(auth: AuthDto, id: string): Promise<void> {
     await this.requireAccess({ auth, permission: Permission.AlbumDelete, ids: [id] });
+    await this.deleteExternalAlbumFolder(id);
     await this.albumRepository.delete(id);
   }
 
@@ -173,10 +195,17 @@ export class AlbumService extends BaseService {
     const album = await this.findOrFail(id, auth.user.id, { withAssets: false });
     await this.requireAccess({ auth, permission: Permission.AlbumAssetCreate, ids: [id] });
 
+    const mapping = await this.libraryRepository.getFolderAlbumByAlbumId(id);
+    const ids = mapping
+      ? await this.excludeAssetsAlreadyInFolder(mapping.libraryId, mapping.folderPath, dto.ids)
+      : dto.ids;
+
+    await this.relocateAssetsToMappedAlbum(id, ids);
+
     const results = await addAssets(
       auth,
       { access: this.accessRepository, bulk: this.albumRepository },
-      { parentId: id, assetIds: dto.ids },
+      { parentId: id, assetIds: ids },
     );
 
     const { id: firstNewAssetId } = results.find(({ success }) => success) || {};
@@ -224,8 +253,13 @@ export class AlbumService extends BaseService {
     const albumAssetValues: { albumId: string; assetId: string }[] = [];
     const events: { id: string; userIds: string[]; recipientIds: string[] }[] = [];
     for (const albumId of allowedAlbumIds) {
-      const existingAssetIds = await this.albumRepository.getAssetIds(albumId, [...allowedAssetIds]);
-      const notPresentAssetIds = [...allowedAssetIds.difference(existingAssetIds)];
+      const mapping = await this.libraryRepository.getFolderAlbumByAlbumId(albumId);
+      const ids = mapping
+        ? await this.excludeAssetsAlreadyInFolder(mapping.libraryId, mapping.folderPath, [...allowedAssetIds])
+        : [...allowedAssetIds];
+      await this.relocateAssetsToMappedAlbum(albumId, ids);
+      const existingAssetIds = await this.albumRepository.getAssetIds(albumId, ids);
+      const notPresentAssetIds = ids.filter((assetId) => !existingAssetIds.has(assetId));
       if (notPresentAssetIds.length === 0) {
         continue;
       }
@@ -350,6 +384,117 @@ export class AlbumService extends BaseService {
     }
 
     await this.albumUserRepository.update({ albumId: id, userId }, { role: dto.role });
+  }
+
+  private async createExternalAlbumFolder(userId: string, albumId: string, albumName: string): Promise<void> {
+    const library = await this.getDefaultExternalLibrary(userId);
+    const basePath = library ? getNewAlbumFolderPath(library.importPaths, albumName) : undefined;
+    if (!library || !basePath) {
+      return;
+    }
+
+    await this.assertLibraryPathWritable(getParentDir(basePath) || basePath);
+    const intendedPath = normalizeLibraryPath(basePath);
+    const existingMapping = await this.libraryRepository.getFolderAlbumByPath(library.id, intendedPath);
+    const folderPath = existingMapping ? await this.uniqueAlbumFolderPath(basePath) : intendedPath;
+    this.mkdirLibraryFolder(folderPath);
+
+    try {
+      await this.libraryRepository.createFolderAlbum({
+        albumId,
+        libraryId: library.id,
+        folderPath,
+      });
+    } catch (error) {
+      try {
+        if (existingMapping) {
+          await this.storageRepository.unlinkDir(folderPath, { recursive: true, force: true });
+        }
+      } catch {
+        // The album row is rolled back by the caller; ignore cleanup errors.
+      }
+      throw error;
+    }
+
+    await this.attachExistingFolderAssets(userId, albumId, library.id, folderPath);
+    await this.jobRepository.queue({ name: JobName.LibrarySyncFilesQueueAll, data: { id: library.id } });
+  }
+
+  private async attachExistingFolderAssets(
+    userId: string,
+    albumId: string,
+    libraryId: string,
+    folderPath: string,
+  ): Promise<void> {
+    const assets =
+      (await this.assetRepository.getIdsByOriginalPathPrefix(libraryId, folderPathPrefix(folderPath))) ?? [];
+    if (assets.length === 0) {
+      return;
+    }
+
+    const assetIds = assets.map((asset) => asset.id);
+    await this.albumRepository.addAssetIds(albumId, assetIds);
+    await this.albumRepository.update(albumId, { albumThumbnailAssetId: assetIds[0] }, userId);
+  }
+
+  private async renameExternalAlbumFolder(albumId: string, newName: string): Promise<void> {
+    const mapping = await this.libraryRepository.getFolderAlbumByAlbumId(albumId);
+    if (!mapping) {
+      return;
+    }
+
+    const currentPath = normalizeLibraryPath(mapping.folderPath);
+    const destinationBase = join(getParentDir(currentPath), sanitizeAlbumFolderName(newName)).replaceAll('\\', '/');
+    let destinationPath = destinationBase;
+    if (normalizeLibraryPath(destinationBase) !== currentPath) {
+      destinationPath = await this.uniqueAlbumFolderPath(destinationBase);
+    }
+
+    if (destinationPath !== currentPath) {
+      await this.assertLibraryPathWritable(getParentDir(currentPath));
+      try {
+        await this.storageRepository.rename(currentPath, destinationPath);
+      } catch (error: any) {
+        this.throwIfNotWritable(error);
+      }
+    }
+
+    const oldPrefix = folderPathPrefix(currentPath);
+    const newPrefix = folderPathPrefix(destinationPath);
+    await this.libraryRepository.updateFolderAlbumPath(albumId, destinationPath);
+    await this.assetRepository.rewriteOriginalPathPrefix(mapping.libraryId, oldPrefix, newPrefix);
+    await this.assetRepository.rewriteAssetFilePathPrefix(mapping.libraryId, oldPrefix, newPrefix);
+  }
+
+  private async deleteExternalAlbumFolder(albumId: string): Promise<void> {
+    const mapping = await this.libraryRepository.getFolderAlbumByAlbumId(albumId);
+    if (!mapping) {
+      return;
+    }
+
+    const assets =
+      (await this.assetRepository.getIdsByOriginalPathPrefix(
+        mapping.libraryId,
+        folderPathPrefix(mapping.folderPath),
+      )) ?? [];
+    if (assets.length > 0) {
+      const assetIds = assets.map((asset) => asset.id);
+      await this.assetRepository.updateAll(assetIds, {
+        deletedAt: new Date(),
+        status: AssetStatus.Deleted,
+      });
+      await this.jobRepository.queueAll(
+        assetIds.map((id) => ({ name: JobName.AssetDelete, data: { id, deleteOnDisk: true } })),
+      );
+    }
+
+    try {
+      await this.storageRepository.unlinkDir(mapping.folderPath, { recursive: true, force: true });
+    } catch (error: any) {
+      if (error?.code !== 'ENOENT') {
+        this.throwIfNotWritable(error);
+      }
+    }
   }
 
   private findOrFail(id: string, authUserId: string, options: AlbumInfoOptions) {

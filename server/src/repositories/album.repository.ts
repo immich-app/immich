@@ -301,6 +301,16 @@ export class AlbumRepository {
       .execute();
   }
 
+  getMemberAssets(albumId: string) {
+    return this.db
+      .selectFrom('album_asset')
+      .innerJoin('asset', 'asset.id', 'album_asset.assetId')
+      .select(['asset.id', 'asset.status'])
+      .where('album_asset.albumId', '=', albumId)
+      .where('asset.deletedAt', 'is', null)
+      .execute();
+  }
+
   @GenerateSql({
     params: [
       { albumName: DummyValue.STRING },

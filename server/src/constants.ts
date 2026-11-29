@@ -27,6 +27,12 @@ export const VECTOR_VERSION_RANGE = '>=0.5 <1';
 export const JOBS_ASSET_PAGINATION_SIZE = 1000;
 export const JOBS_LIBRARY_PAGINATION_SIZE = 10_000;
 
+/** Default folder under an external library import path for uploads that are not in an album. */
+export const LIBRARY_INBOX_FOLDER = 'Uploads';
+
+/** Hidden folder under an import path for external assets in Immich trash. */
+export const LIBRARY_TRASH_FOLDER = '.immich-trash';
+
 export const EXTENSION_NAMES: Record<DatabaseExtension, string> = {
   cube: 'cube',
   earthdistance: 'earthdistance',

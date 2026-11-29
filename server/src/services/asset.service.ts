@@ -352,6 +352,17 @@ export class AssetService extends BaseService {
       files.push(assetFiles.sidecarFile?.path, asset.originalPath);
     }
 
+    if (deleteOnDisk) {
+      files.push(
+        ...(await this.getLibraryTrashPaths({
+          id: asset.id,
+          libraryId: asset.libraryId,
+          originalPath: asset.originalPath,
+          originalFileName: asset.originalPath,
+        })),
+      );
+    }
+
     await this.jobRepository.queue({ name: JobName.FileDelete, data: { files: files.filter(Boolean) } });
 
     return JobStatus.Success;
@@ -361,6 +372,12 @@ export class AssetService extends BaseService {
     const { ids, force } = dto;
 
     await this.requireAccess({ auth, permission: Permission.AssetDelete, ids });
+
+    const assets = (await this.assetRepository.getByIds(ids)) ?? [];
+    if (!force) {
+      await this.moveLibraryAssetsToTrash(assets.filter((asset) => asset.libraryId));
+    }
+
     await this.assetRepository.updateAll(ids, {
       deletedAt: new Date(),
       status: force ? AssetStatus.Deleted : AssetStatus.Trashed,

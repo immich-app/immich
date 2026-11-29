@@ -11,6 +11,15 @@ export class TrashRepository {
     return this.db.selectFrom('asset').select(['id']).where('status', '=', AssetStatus.Deleted).stream();
   }
 
+  getTrashedIds(userId: string): Promise<{ id: string }[]> {
+    return this.db
+      .selectFrom('asset')
+      .select(['id'])
+      .where('ownerId', '=', userId)
+      .where('status', '=', AssetStatus.Trashed)
+      .execute();
+  }
+
   @GenerateSql({ params: [DummyValue.UUID] })
   async restore(userId: string): Promise<number> {
     const { numUpdatedRows } = await this.db

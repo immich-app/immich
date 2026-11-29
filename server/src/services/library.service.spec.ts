@@ -3,9 +3,10 @@ import { Stats } from 'node:fs';
 import { JOBS_LIBRARY_PAGINATION_SIZE } from 'src/constants';
 import { defaults, SystemConfig } from 'src/dtos/config.dto';
 import { mapLibrary } from 'src/dtos/library.dto';
-import { AssetType, CronJob, ImmichWorker, JobName, JobStatus } from 'src/enum';
+import { AssetStatus, AssetType, CronJob, ImmichWorker, JobName, JobStatus } from 'src/enum';
 import { LibraryService } from 'src/services/library.service';
 import { ILibraryBulkIdsJob, ILibraryFileJob } from 'src/types';
+import { normalizeLibraryPath, withLibraryTrashExclusion } from 'src/utils/library-folder-album';
 import { AssetFactory } from 'test/factories/asset.factory';
 import { authStub } from 'test/fixtures/auth.stub';
 import { systemConfigStub } from 'test/fixtures/system-config.stub';
@@ -209,7 +210,7 @@ describe(LibraryService.name, () => {
 
       expect(mocks.storage.walk).toHaveBeenCalledWith({
         pathsToCrawl: [library.importPaths[1]],
-        exclusionPatterns: [],
+        exclusionPatterns: withLibraryTrashExclusion([]),
         includeHidden: false,
         take: JOBS_LIBRARY_PAGINATION_SIZE,
       });
@@ -265,7 +266,7 @@ describe(LibraryService.name, () => {
 
       expect(mocks.storage.walk).toHaveBeenCalledWith({
         pathsToCrawl: [library.importPaths[1]],
-        exclusionPatterns: [],
+        exclusionPatterns: withLibraryTrashExclusion([]),
         includeHidden: false,
         take: JOBS_LIBRARY_PAGINATION_SIZE,
       });
@@ -287,7 +288,7 @@ describe(LibraryService.name, () => {
       expect(mocks.asset.detectOfflineExternalAssets).toHaveBeenCalledWith(
         library.id,
         library.importPaths,
-        library.exclusionPatterns,
+        withLibraryTrashExclusion(library.exclusionPatterns),
       );
     });
 
@@ -322,7 +323,7 @@ describe(LibraryService.name, () => {
         data: {
           libraryId: library.id,
           importPaths: library.importPaths,
-          exclusionPatterns: library.exclusionPatterns,
+          exclusionPatterns: withLibraryTrashExclusion(library.exclusionPatterns),
           assetIds: [asset.id],
           progressCounter: 1,
           totalAssets: 1,
@@ -333,12 +334,32 @@ describe(LibraryService.name, () => {
       expect(mocks.asset.detectOfflineExternalAssets).toHaveBeenCalledWith(
         library.id,
         library.importPaths,
-        library.exclusionPatterns,
+        withLibraryTrashExclusion(library.exclusionPatterns),
       );
     });
 
     it("should fail if library can't be found", async () => {
       await expect(sut.handleQueueSyncAssets({ id: newUuid() })).resolves.toBe(JobStatus.Skipped);
+    });
+  });
+
+  describe('handleAssetRemoval', () => {
+    it('moves unlinked library files into Immich trash instead of deleting them', async () => {
+      const asset = AssetFactory.create({ libraryId: 'library-id', isExternal: true });
+
+      mocks.asset.getByLibraryIdAndOriginalPath.mockResolvedValue(asset);
+
+      await expect(
+        sut.handleAssetRemoval({ libraryId: 'library-id', paths: [asset.originalPath] }),
+      ).resolves.toBe(JobStatus.Success);
+
+      expect(mocks.asset.remove).not.toHaveBeenCalled();
+      expect(mocks.asset.update).toHaveBeenCalledWith({
+        id: asset.id,
+        status: AssetStatus.Trashed,
+        deletedAt: expect.any(Date),
+        isOffline: true,
+      });
     });
   });
 
@@ -349,7 +370,7 @@ describe(LibraryService.name, () => {
         assetIds: [asset.id],
         libraryId: newUuid(),
         importPaths: ['/'],
-        exclusionPatterns: [],
+        exclusionPatterns: withLibraryTrashExclusion([]),
         totalAssets: 1,
         progressCounter: 0,
       };
@@ -362,6 +383,7 @@ describe(LibraryService.name, () => {
       expect(mocks.asset.updateAll).toHaveBeenCalledWith([asset.id], {
         isOffline: true,
         deletedAt: expect.anything(),
+        status: AssetStatus.Trashed,
       });
     });
 
@@ -371,7 +393,7 @@ describe(LibraryService.name, () => {
         assetIds: [asset.id],
         libraryId: newUuid(),
         importPaths: ['/data/user2'],
-        exclusionPatterns: [],
+        exclusionPatterns: withLibraryTrashExclusion([]),
         totalAssets: 1,
         progressCounter: 0,
       };
@@ -384,6 +406,7 @@ describe(LibraryService.name, () => {
       expect(mocks.asset.updateAll).toHaveBeenCalledWith([asset.id], {
         isOffline: true,
         deletedAt: expect.anything(),
+        status: AssetStatus.Trashed,
       });
     });
 
@@ -393,7 +416,7 @@ describe(LibraryService.name, () => {
         assetIds: [asset.id],
         libraryId: newUuid(),
         importPaths: ['/data/user2'],
-        exclusionPatterns: [],
+        exclusionPatterns: withLibraryTrashExclusion([]),
         totalAssets: 1,
         progressCounter: 0,
       };
@@ -412,7 +435,7 @@ describe(LibraryService.name, () => {
         assetIds: [asset.id],
         libraryId: newUuid(),
         importPaths: ['/original/'],
-        exclusionPatterns: [],
+        exclusionPatterns: withLibraryTrashExclusion([]),
         totalAssets: 1,
         progressCounter: 0,
       };
@@ -425,6 +448,7 @@ describe(LibraryService.name, () => {
       expect(mocks.asset.updateAll).toHaveBeenCalledWith([asset.id], {
         isOffline: false,
         deletedAt: null,
+        status: AssetStatus.Active,
       });
     });
 
@@ -455,7 +479,7 @@ describe(LibraryService.name, () => {
         assetIds: [asset.id],
         libraryId: newUuid(),
         importPaths: ['/import/'],
-        exclusionPatterns: [],
+        exclusionPatterns: withLibraryTrashExclusion([]),
         totalAssets: 1,
         progressCounter: 0,
       };
@@ -476,7 +500,7 @@ describe(LibraryService.name, () => {
         assetIds: [asset.id],
         libraryId: newUuid(),
         importPaths: ['/'],
-        exclusionPatterns: [],
+        exclusionPatterns: withLibraryTrashExclusion([]),
         totalAssets: 1,
         progressCounter: 0,
       };
@@ -495,7 +519,7 @@ describe(LibraryService.name, () => {
         assetIds: [asset.id],
         libraryId: newUuid(),
         importPaths: ['/'],
-        exclusionPatterns: [],
+        exclusionPatterns: withLibraryTrashExclusion([]),
         totalAssets: 1,
         progressCounter: 0,
       };
@@ -519,7 +543,7 @@ describe(LibraryService.name, () => {
         assetIds: [asset.id],
         libraryId: newUuid(),
         importPaths: ['/'],
-        exclusionPatterns: [],
+        exclusionPatterns: withLibraryTrashExclusion([]),
         totalAssets: 1,
         progressCounter: 0,
       };
@@ -1300,6 +1324,242 @@ describe(LibraryService.name, () => {
             message: 'Cannot use media upload folder for external libraries',
           },
         ],
+      });
+    });
+  });
+
+  describe('handleSyncFolderAlbums', () => {
+    beforeEach(() => {
+      mocks.storage.checkFileExists.mockResolvedValue(true);
+      mocks.album.getMemberAssets.mockResolvedValue([]);
+    });
+
+    it('creates albums from leaf folders only', async () => {
+      const library = factory.library({ importPaths: ['/photos'] });
+      const romeAlbum = { id: newUuid(), albumName: 'Rome' };
+
+      mocks.library.get.mockResolvedValue(library);
+      mocks.asset.getOnlineExternalAssets = vitest.fn().mockResolvedValue([
+        { id: 'asset-rome', originalPath: '/photos/2024/Italy/Rome/img.jpg' },
+        { id: 'asset-root', originalPath: '/photos/root.jpg' },
+      ]);
+      mocks.library.getFolderAlbumsByLibraryId.mockResolvedValue([]);
+      mocks.album.getAll.mockResolvedValue([]);
+      mocks.album.create.mockResolvedValue(romeAlbum);
+      mocks.library.createFolderAlbum.mockResolvedValue({
+        albumId: romeAlbum.id,
+        libraryId: library.id,
+        folderPath: '/photos/2024/Italy/Rome',
+      });
+
+      await expect(sut.handleSyncFolderAlbums({ id: library.id })).resolves.toBe(JobStatus.Success);
+
+      expect(mocks.album.create).toHaveBeenCalledTimes(1);
+      expect(mocks.album.create).toHaveBeenCalledWith(
+        { albumName: 'Rome', albumThumbnailAssetId: 'asset-rome' },
+        [],
+        [{ userId: library.ownerId, role: 'owner' }],
+        library.ownerId,
+      );
+      expect(mocks.library.createFolderAlbum).toHaveBeenCalledWith({
+        albumId: romeAlbum.id,
+        libraryId: library.id,
+        folderPath: '/photos/2024/Italy/Rome',
+      });
+      expect(mocks.album.addAssetIds).toHaveBeenCalledWith(romeAlbum.id, ['asset-rome']);
+    });
+
+    it('maps the Uploads inbox folder to an Uploads album', async () => {
+      const library = factory.library({ importPaths: ['/photos'] });
+      const uploadsAlbum = { id: newUuid(), albumName: 'Uploads' };
+
+      mocks.library.get.mockResolvedValue(library);
+      mocks.asset.getOnlineExternalAssets = vitest.fn().mockResolvedValue([
+        { id: 'asset-inbox', originalPath: '/photos/Uploads/photo.jpg' },
+      ]);
+      mocks.library.getFolderAlbumsByLibraryId.mockResolvedValue([]);
+      mocks.album.getAll.mockResolvedValue([]);
+      mocks.album.create.mockResolvedValue(uploadsAlbum);
+      mocks.library.createFolderAlbum.mockResolvedValue({
+        albumId: uploadsAlbum.id,
+        libraryId: library.id,
+        folderPath: '/photos/Uploads',
+      });
+
+      await sut.handleSyncFolderAlbums({ id: library.id });
+
+      expect(mocks.album.create).toHaveBeenCalledWith(
+        expect.objectContaining({ albumName: 'Uploads' }),
+        [],
+        expect.any(Array),
+        library.ownerId,
+      );
+    });
+
+    it('uses a relative path when two leaf folders share a name', async () => {
+      const library = factory.library({ importPaths: ['/photos'] });
+
+      mocks.library.get.mockResolvedValue(library);
+      mocks.asset.getOnlineExternalAssets = vitest.fn().mockResolvedValue([
+        { id: 'asset-a', originalPath: '/photos/2024/Italy/Rome/a.jpg' },
+        { id: 'asset-b', originalPath: '/photos/trips/Rome/b.jpg' },
+      ]);
+      mocks.library.getFolderAlbumsByLibraryId.mockResolvedValue([]);
+      mocks.album.getAll.mockResolvedValue([]);
+      mocks.album.create.mockImplementation(async (album) => ({ id: newUuid(), albumName: album.albumName }));
+      mocks.library.createFolderAlbum.mockImplementation(async (value) => value);
+
+      await sut.handleSyncFolderAlbums({ id: library.id });
+
+      expect(mocks.album.create).toHaveBeenCalledWith(
+        expect.objectContaining({ albumName: 'Rome' }),
+        [],
+        expect.any(Array),
+        library.ownerId,
+      );
+      expect(mocks.album.create).toHaveBeenCalledWith(
+        expect.objectContaining({ albumName: 'trips/Rome' }),
+        [],
+        expect.any(Array),
+        library.ownerId,
+      );
+    });
+
+    it('prunes library assets that left a mapped folder', async () => {
+      const library = factory.library({ importPaths: ['/photos'] });
+      const mapping = {
+        albumId: newUuid(),
+        libraryId: library.id,
+        folderPath: '/photos/2024/Italy/Rome',
+      };
+
+      mocks.library.get.mockResolvedValue(library);
+      mocks.asset.getOnlineExternalAssets = vitest.fn().mockResolvedValue([
+        { id: 'still-there', originalPath: '/photos/2024/Italy/Rome/keep.jpg' },
+        { id: 'moved', originalPath: '/photos/Uploads/moved.jpg' },
+      ]);
+      mocks.library.getFolderAlbumsByLibraryId.mockResolvedValue([mapping]);
+      mocks.album.getAll.mockResolvedValue([{ albumName: 'Rome' }]);
+      mocks.album.getMemberAssets.mockResolvedValue([
+        { id: 'still-there', originalPath: '/photos/2024/Italy/Rome/keep.jpg' },
+        { id: 'moved', originalPath: '/photos/Uploads/moved.jpg' },
+        { id: 'stale', originalPath: '/photos/2024/Italy/Rome/gone.jpg' },
+        { id: 'phone-duplicate', originalPath: '/photos/Uploads/dup.jpg' },
+      ]);
+      mocks.album.create.mockResolvedValue({ id: newUuid(), albumName: 'Uploads' });
+      mocks.library.createFolderAlbum.mockResolvedValue({
+        albumId: newUuid(),
+        libraryId: library.id,
+        folderPath: '/photos/Uploads',
+      });
+
+      await sut.handleSyncFolderAlbums({ id: library.id });
+
+      expect(mocks.album.removeAssetIds).toHaveBeenCalledWith(mapping.albumId, [
+        'moved',
+        'stale',
+        'phone-duplicate',
+      ]);
+    });
+
+    it('keeps trashed library assets in the mapped album', async () => {
+      const library = factory.library({ importPaths: ['/photos'] });
+      const mapping = {
+        albumId: newUuid(),
+        libraryId: library.id,
+        folderPath: '/photos/2024/Italy/Rome',
+      };
+
+      mocks.library.get.mockResolvedValue(library);
+      mocks.asset.getOnlineExternalAssets = vitest.fn().mockResolvedValue([
+        { id: 'still-there', originalPath: '/photos/2024/Italy/Rome/keep.jpg' },
+      ]);
+      mocks.library.getFolderAlbumsByLibraryId.mockResolvedValue([mapping]);
+      mocks.album.getAll.mockResolvedValue([{ albumName: 'Rome' }]);
+      mocks.album.getMemberAssets.mockResolvedValue([
+        { id: 'still-there', status: AssetStatus.Active },
+        { id: 'trashed', status: AssetStatus.Trashed },
+      ]);
+
+      await sut.handleSyncFolderAlbums({ id: library.id });
+
+      expect(mocks.album.removeAssetIds).not.toHaveBeenCalled();
+    });
+
+    it('creates an album for an empty leaf folder on disk', async () => {
+      const library = factory.library({ importPaths: ['/photos'] });
+      const mmodAlbum = { id: newUuid(), albumName: 'mmod' };
+
+      mocks.library.get.mockResolvedValue(library);
+      mocks.asset.getOnlineExternalAssets = vitest.fn().mockResolvedValue([]);
+      mocks.library.getFolderAlbumsByLibraryId.mockResolvedValue([]);
+      mocks.album.getAll.mockResolvedValue([]);
+      mocks.storage.readdirWithTypes.mockImplementation(async (directory) => {
+        if (normalizeLibraryPath(directory) === '/photos') {
+          return [{ name: 'mmod', isDirectory: () => true }] as never;
+        }
+        return [];
+      });
+      mocks.album.create.mockResolvedValue(mmodAlbum);
+      mocks.library.createFolderAlbum.mockResolvedValue({
+        albumId: mmodAlbum.id,
+        libraryId: library.id,
+        folderPath: '/photos/mmod',
+      });
+
+      await expect(sut.handleSyncFolderAlbums({ id: library.id })).resolves.toBe(JobStatus.Success);
+
+      expect(mocks.album.create).toHaveBeenCalledWith(
+        { albumName: 'mmod', albumThumbnailAssetId: null },
+        [],
+        [{ userId: library.ownerId, role: 'owner' }],
+        library.ownerId,
+      );
+      expect(mocks.library.createFolderAlbum).toHaveBeenCalledWith({
+        albumId: mmodAlbum.id,
+        libraryId: library.id,
+        folderPath: '/photos/mmod',
+      });
+    });
+
+    it('does not count library assets whose files are missing from disk', async () => {
+      const library = factory.library({ importPaths: ['/photos'] });
+      const album = { id: newUuid(), albumName: 'kafze' };
+
+      mocks.library.get.mockResolvedValue(library);
+      mocks.asset.getOnlineExternalAssets = vitest.fn().mockResolvedValue([
+        { id: 'on-disk', originalPath: '/photos/kafze/keep.jpg' },
+        { id: 'missing', originalPath: '/photos/kafze/gone.jpg' },
+      ]);
+      mocks.storage.checkFileExists.mockImplementation(async (path) => path.endsWith('keep.jpg'));
+      mocks.library.getFolderAlbumsByLibraryId.mockResolvedValue([
+        { albumId: album.id, libraryId: library.id, folderPath: '/photos/kafze' },
+      ]);
+      mocks.album.getAll.mockResolvedValue([{ albumName: 'kafze' }]);
+      mocks.album.getMemberAssets.mockResolvedValue([
+        { id: 'on-disk', status: AssetStatus.Active },
+        { id: 'missing', status: AssetStatus.Active },
+        { id: 'phone-copy', status: AssetStatus.Active },
+      ]);
+
+      await sut.handleSyncFolderAlbums({ id: library.id });
+
+      expect(mocks.album.addAssetIds).toHaveBeenCalledWith(album.id, ['on-disk']);
+      expect(mocks.album.removeAssetIds).toHaveBeenCalledWith(album.id, ['missing', 'phone-copy']);
+    });
+
+    it('queues folder album sync after crawling the library', async () => {
+      const library = factory.library({ importPaths: ['/foo'] });
+      mocks.library.get.mockResolvedValue(library);
+      mocks.storage.walk.mockImplementation(async function* () {});
+      mocks.storage.stat.mockResolvedValue({ isDirectory: () => true } as Stats);
+      mocks.storage.checkFileExists.mockResolvedValue(true);
+
+      await sut.handleQueueSyncFiles({ id: library.id });
+
+      expect(mocks.job.queue).toHaveBeenCalledWith({
+        name: JobName.LibrarySyncFolderAlbums,
+        data: { id: library.id },
       });
     });
   });

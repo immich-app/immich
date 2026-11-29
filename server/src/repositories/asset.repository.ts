@@ -544,6 +544,52 @@ export class AssetRepository {
   }
 
   @GenerateSql({ params: [DummyValue.UUID] })
+  getOnlineExternalAssets(libraryId: string) {
+    return this.db
+      .selectFrom('asset')
+      .select(['id', 'originalPath'])
+      .where('libraryId', '=', asUuid(libraryId))
+      .where('isExternal', '=', true)
+      .where('deletedAt', 'is', null)
+      .where('isOffline', '=', false)
+      .execute();
+  }
+
+  @GenerateSql({ params: [DummyValue.UUID, DummyValue.STRING] })
+  getIdsByOriginalPathPrefix(libraryId: string, folderPrefix: string) {
+    return this.db
+      .selectFrom('asset')
+      .select(['id', 'originalPath'])
+      .where('libraryId', '=', asUuid(libraryId))
+      .where('originalPath', 'like', `${folderPrefix}%`)
+      .execute();
+  }
+
+  async rewriteOriginalPathPrefix(libraryId: string, oldPrefix: string, newPrefix: string): Promise<void> {
+    await this.db
+      .updateTable('asset')
+      .set({
+        originalPath: sql<string>`${newPrefix} || substring("originalPath" from ${sql.lit(oldPrefix.length + 1)})`,
+      })
+      .where('libraryId', '=', asUuid(libraryId))
+      .where('originalPath', 'like', `${oldPrefix}%`)
+      .execute();
+  }
+
+  async rewriteAssetFilePathPrefix(libraryId: string, oldPrefix: string, newPrefix: string): Promise<void> {
+    await this.db
+      .updateTable('asset_file')
+      .from('asset')
+      .set({
+        path: sql<string>`${newPrefix} || substring("asset_file"."path" from ${sql.lit(oldPrefix.length + 1)})`,
+      })
+      .whereRef('asset.id', '=', 'asset_file.assetId')
+      .where('asset.libraryId', '=', asUuid(libraryId))
+      .where('asset_file.path', 'like', `${oldPrefix}%`)
+      .execute();
+  }
+
+  @GenerateSql({ params: [DummyValue.UUID] })
   async getLivePhotoCount(motionId: string): Promise<number> {
     const [{ count }] = await this.db
       .selectFrom('asset')
@@ -1094,6 +1140,7 @@ export class AssetRepository {
       .set({
         isOffline: true,
         deletedAt: new Date(),
+        status: AssetStatus.Trashed,
       })
       .where('isOffline', '=', false)
       .where('isExternal', '=', true)

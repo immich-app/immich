@@ -5,6 +5,7 @@ import { DummyValue, GenerateSql } from 'src/decorators';
 import { LibraryStatsResponseDto } from 'src/dtos/library.dto';
 import { AssetType, AssetVisibility } from 'src/enum';
 import { DB } from 'src/schema';
+import { LibraryFolderAlbumTable } from 'src/schema/tables/library-folder-album.table';
 import { LibraryTable } from 'src/schema/tables/library.table';
 
 export enum AssetSyncResult {
@@ -119,5 +120,59 @@ export class LibraryRepository {
 
   streamAssetIds(libraryId: string) {
     return this.db.selectFrom('asset').select(['id']).where('libraryId', '=', libraryId).stream();
+  }
+
+  @GenerateSql({ params: [DummyValue.UUID] })
+  getByOwnerId(ownerId: string) {
+    return this.db
+      .selectFrom('library')
+      .selectAll('library')
+      .where('library.ownerId', '=', ownerId)
+      .where('library.deletedAt', 'is', null)
+      .orderBy('createdAt', 'asc')
+      .execute();
+  }
+
+  @GenerateSql({ params: [DummyValue.UUID] })
+  getFolderAlbumByAlbumId(albumId: string) {
+    return this.db
+      .selectFrom('library_folder_album')
+      .selectAll()
+      .where('albumId', '=', albumId)
+      .executeTakeFirst();
+  }
+
+  @GenerateSql({ params: [DummyValue.UUID, DummyValue.STRING] })
+  getFolderAlbumByPath(libraryId: string, folderPath: string) {
+    return this.db
+      .selectFrom('library_folder_album')
+      .selectAll()
+      .where('libraryId', '=', libraryId)
+      .where('folderPath', '=', folderPath)
+      .executeTakeFirst();
+  }
+
+  @GenerateSql({ params: [DummyValue.UUID] })
+  getFolderAlbumsByLibraryId(libraryId: string) {
+    return this.db.selectFrom('library_folder_album').selectAll().where('libraryId', '=', libraryId).execute();
+  }
+
+  createFolderAlbum(value: Insertable<LibraryFolderAlbumTable>) {
+    return this.db.insertInto('library_folder_album').values(value).returningAll().executeTakeFirstOrThrow();
+  }
+
+  async updateFolderAlbumPath(albumId: string, folderPath: string) {
+    await this.db.updateTable('library_folder_album').set({ folderPath }).where('albumId', '=', albumId).execute();
+  }
+
+  @GenerateSql({ params: [DummyValue.UUID, DummyValue.UUID] })
+  getLibraryAssetIdsInAlbum(albumId: string, libraryId: string) {
+    return this.db
+      .selectFrom('album_asset')
+      .innerJoin('asset', 'asset.id', 'album_asset.assetId')
+      .select(['asset.id', 'asset.originalPath', 'asset.status'])
+      .where('album_asset.albumId', '=', albumId)
+      .where('asset.libraryId', '=', libraryId)
+      .execute();
   }
 }
