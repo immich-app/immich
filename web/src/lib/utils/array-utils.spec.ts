@@ -1,4 +1,4 @@
-import { removeById, replaceById } from '#lib/utils/array-utils.ts';
+import { findOrFail, removeById, replaceById } from '#lib/utils/array-utils.ts';
 
 describe('replaceById', () => {
   it('replaces the matching item', () => {
@@ -34,5 +34,19 @@ describe('removeById', () => {
 
   it('returns undefined for an undefined list', () => {
     expect(removeById('b')(undefined)).toBeUndefined();
+  });
+});
+
+describe('findOrFail', () => {
+  it('returns the matching item', () => {
+    expect(findOrFail('b')([{ id: 'a' }, { id: 'b', name: 'b' }])).toEqual({ id: 'b', name: 'b' });
+  });
+
+  it('throws when the id is missing', () => {
+    expect(() => findOrFail('c')([{ id: 'a' }, { id: 'b' }])).toThrow(new Error('Item c not found'));
+  });
+
+  it('throws for an empty list', () => {
+    expect(() => findOrFail('a')([])).toThrow(new Error('Item a not found'));
   });
 });

@@ -1,6 +1,6 @@
 import { asMutation, queryClient } from '#lib/queries/client.ts';
 import { QueryKeys } from '#lib/queries/query-keys.ts';
-import { removeById, replaceById } from '#lib/utils/array-utils.ts';
+import { findOrFail, removeById, replaceById } from '#lib/utils/array-utils.ts';
 import {
   createLibrary,
   deleteLibrary,
@@ -8,17 +8,8 @@ import {
   getLibraryStatistics,
   scanLibrary,
   updateLibrary,
-  type LibraryResponseDto,
 } from '@immich/sdk';
 import { queryOptions } from '@tanstack/svelte-query';
-
-const findOrFail = (libraries: LibraryResponseDto[], id: string) => {
-  const library = libraries.find((library) => library.id === id);
-  if (!library) {
-    throw new Error(`Library ${id} not found`);
-  }
-  return library;
-};
 
 export const getAllLibrariesQuery = () =>
   queryOptions({
@@ -29,7 +20,7 @@ export const getAllLibrariesQuery = () =>
 export const getLibraryQuery = (id: string) =>
   queryOptions({
     ...getAllLibrariesQuery(),
-    select: (libraries) => findOrFail(libraries, id),
+    select: findOrFail(id),
   });
 
 export const getLibraryStatisticsQuery = (id: string) =>
