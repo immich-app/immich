@@ -106,7 +106,9 @@ const isUnmockedMediaOrDownload = (message: string) => notFoundGetLine.test(stri
 const upstream = {
   target: process.env.IMMICH_SERVER_URL || 'http://immich-server:2283/',
   secure: true,
-  changeOrigin: true,
+  // Keep the browser Host. Rewriting it to immich-server:2283 makes cookie
+  // requests look cross-origin (origin localhost:3000, host immich-server:2283).
+  changeOrigin: false,
   logLevel: 'info',
   ws: true,
 };
