@@ -167,9 +167,12 @@ impl Bitmap {
             }
             (Colour::Pq, _, Some(Hdr::GainMap)) => {
                 // Both the tone map and the gain map read it.
-                let image = pq(&self.linear)?.copy_memory()?;
-                let sdr = colour::tone_map(&image, self.profile, self.peak_nits()?)?;
-                gain::with_map(&sdr, &image, self.profile, self.headroom()?)?
+                let hdr = transform
+                    .apply(&self.linear)?
+                    .map(|image| Ok(image.copy_memory()?))?;
+                let sdr =
+                    colour::tone_map(&Colour::Pq.encode(&hdr)?, self.profile, self.peak_nits()?)?;
+                gain::with_map(&sdr, &hdr, self.profile, self.headroom()?)?
             }
             (Colour::Pq, _, None) => {
                 colour::tone_map(&pq(&self.linear)?, self.profile, self.peak_nits()?)?
@@ -182,7 +185,7 @@ impl Bitmap {
                 let sdr = self.colour.encode(&transform.apply(&self.linear)?)?;
                 gain::with_map(
                     &sdr.copy_memory()?,
-                    &pq(restored)?,
+                    &transform.apply(restored)?,
                     self.profile,
                     self.headroom()?,
                 )?

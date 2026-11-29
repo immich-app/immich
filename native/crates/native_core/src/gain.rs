@@ -68,11 +68,16 @@ pub(crate) fn headroom(hdr: &Linear) -> Result<f64> {
     Ok(vips::percent_lum(&hdr, PEAK_PERCENTILE)?.max(LEAST_CAPACITY))
 }
 
-pub(crate) fn with_map(sdr: &Image, pq: &Image, profile: Profile, headroom: f64) -> Result<Image> {
+pub(crate) fn with_map(
+    sdr: &Image,
+    hdr: &Linear,
+    profile: Profile,
+    headroom: f64,
+) -> Result<Image> {
     // The range must be known before quantising, so the gains are held as 16-bit codes.
     let (least, most) = LOG_GAIN_SPAN;
     let per_code = (most - least) / 65535.0;
-    let codes = log_gains(&Colour::Sdr(profile).decode(sdr)?, &Colour::Pq.decode(pq)?)?
+    let codes = log_gains(&Colour::Sdr(profile).decode(sdr)?, hdr)?
         .linear(&[1.0 / per_code], &[-least / per_code])?
         .cast(BandFormat::Ushort)?
         .copy_memory()?;
@@ -87,7 +92,7 @@ pub(crate) fn with_map(sdr: &Image, pq: &Image, profile: Profile, headroom: f64)
             VOption::new().set("uchar", true),
         )?
         .copy_with_opts(VOption::new().set("interpretation", Interpretation::Srgb as i32))?;
-    // Its tags, from `pq` and `sdr`, would describe it as PQ in the base's profile.
+    // Its tags, from `hdr` and `sdr`, describe their colour rather than a map's.
     colour::remove_cicp_and_clli(&mut map)?;
     map.remove("icc-profile-data")?;
     let mut sdr = sdr.copy()?;
