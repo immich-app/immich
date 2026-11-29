@@ -717,7 +717,6 @@ export class AssetRepository {
         livePhotoCID
           ? eb('asset_exif.livePhotoCID', '=', livePhotoCID)
           : sql<boolean>`asset.id = (
-              -- Uploaded files have independent UUID paths, so match their original names.
               WITH matches AS (
                 SELECT a.id, a.type, e.make,
                   regexp_replace(a."originalPath", '[^/]+$', '') = regexp_replace(source."originalPath", '[^/]+$', '') AS sameDir,
@@ -731,16 +730,13 @@ export class AssetRepository {
                 LEFT JOIN asset_exif e ON e."assetId" = a.id
                 LEFT JOIN asset_job_status j ON j."assetId" = a.id
                 WHERE a.type IN (${AssetType.Image}, ${AssetType.Video})
-                  -- Narrow by the filename trigram index, then compare stems exactly and case-sensitively.
                   AND f_unaccent(a."originalFileName") LIKE (f_unaccent(source.stem) || '%') ESCAPE ''
                   AND regexp_replace(a."originalFileName", '[.][^.]*$', '') = source.stem
               ), preferred AS (
-                -- Only external libraries have meaningful directories; fall back when no same-dir counterpart exists.
                 SELECT * FROM matches
                 WHERE ${!libraryId} OR sameDir OR NOT EXISTS (SELECT FROM matches WHERE sameDir AND type = ${type})
               )
               SELECT id FROM preferred WHERE type = ${type}
-                -- Reject existing links, unfinished extraction, and ambiguous candidates in the selected scope.
                 AND NOT EXISTS (SELECT FROM asset WHERE "livePhotoVideoId" IN (SELECT id FROM preferred))
                 AND (SELECT count(*) = 2 AND bool_and(eligible) AND bool_or(id = ${asUuid(otherAssetId)} AND type <> ${type})
                   AND bool_or(type = ${AssetType.Image} AND btrim(make) ILIKE 'huawei') FROM preferred)
