@@ -20,7 +20,7 @@
   import OnboardingBackup from './OnboardingBackup.svelte';
   import OnboardingCard from './OnboardingCard.svelte';
   import OnboardingHello from './OnboardingHello.svelte';
-  import OnboardingLocale from './OnboardingLanguage.svelte';
+  import OnboardingLanguage from './OnboardingLanguage.svelte';
   import OnboardingMobileApp from './OnboardingMobileApp.svelte';
   import OnboardingServerPrivacy from './OnboardingServerPrivacy.svelte';
   import OnboardingStorageTemplate from './OnboardingStorageTemplate.svelte';
@@ -39,7 +39,7 @@
       | typeof OnboardingServerPrivacy
       | typeof OnboardingUserPrivacy
       | typeof OnboardingMobileApp
-      | typeof OnboardingLocale;
+      | typeof OnboardingLanguage;
     role: OnboardingRole;
     title?: string;
     icon?: string;
@@ -56,7 +56,7 @@
     },
     {
       name: 'language',
-      component: OnboardingLocale,
+      component: OnboardingLanguage,
       role: OnboardingRole.USER,
       title: $t('language'),
       icon: mdiTranslate,

@@ -1,7 +1,7 @@
 <script lang="ts">
   import ImageThumbnail from '#lib/components/assets/thumbnail/ImageThumbnail.svelte';
   import { assetViewerManager } from '#lib/managers/asset-viewer-manager.svelte.ts';
-  import FaceCreateTagModal from '#lib/modals/CreateFaceModal.svelte';
+  import CreateFaceModal from '#lib/modals/CreateFaceModal.svelte';
   import { createQuery, executeMutation } from '#lib/queries/client.ts';
   import { createFaceMutation } from '#lib/queries/face.query.ts';
   import { getAllPeopleQuery } from '#lib/queries/person.query.ts';
@@ -320,7 +320,7 @@
         return;
       }
 
-      const created = await modalManager.show(FaceCreateTagModal, {
+      const created = await modalManager.show(CreateFaceModal, {
         assetId,
         ...data,
         previewUrl: getFacePreviewUrl(data),

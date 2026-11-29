@@ -1,5 +1,5 @@
 <script lang="ts">
-  import SearchPeople from '#lib/components/faces-page/PeopleSearch.svelte';
+  import PeopleSearch from '#lib/components/faces-page/PeopleSearch.svelte';
   import { timeBeforeShowLoadingSpinner } from '#lib/constants.ts';
   import { assetViewerManager } from '#lib/managers/asset-viewer-manager.svelte.ts';
   import { createQuery } from '#lib/queries/client.ts';
@@ -109,7 +109,7 @@
         onclick={onClose}
       />
       <div class="flex w-full">
-        <SearchPeople
+        <PeopleSearch
           type="input"
           bind:searchName
           bind:showLoadingSpinner={isShowLoadingSearch}
