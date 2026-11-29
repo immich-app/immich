@@ -1,6 +1,7 @@
 import type { TimelineAsset } from '#lib/managers/timeline-manager/types.ts';
 import { BaseEventManager } from '#lib/utils/base-event-manager.svelte.ts';
 import type {
+  AssetBulkUpdateDto,
   AssetResponseDto,
   LoginResponseDto,
   ReleaseEventV1,
@@ -19,6 +20,7 @@ export type Events = {
   LanguageChange: [{ name: string; code: string; rtl?: boolean }];
 
   AssetUpdate: [AssetResponseDto];
+  AssetsUpdate: [AssetBulkUpdateDto];
   AssetsArchive: [string[]];
   AssetsUnarchive: [TimelineAsset[]];
   AssetsUndoArchive: [TimelineAsset[]];

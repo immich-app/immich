@@ -125,6 +125,20 @@ export class TimelineManager extends VirtualScrollManager {
             this.upsertAssets([timelineAsset]);
           }
         },
+        AssetsUpdate: ({ ids, isFavorite }) => {
+          if (isFavorite === undefined) {
+            return;
+          }
+
+          if (isMismatched(this.#options.isFavorite, isFavorite)) {
+            this.removeAssets(ids);
+            return;
+          }
+
+          this.update(ids, (asset) => {
+            asset.isFavorite = isFavorite;
+          });
+        },
         AssetsDelete: (assetIds) => this.removeAssets(assetIds),
         AssetsArchive: (assetIds) => this.update(assetIds, (asset) => (asset.visibility = AssetVisibility.Archive)),
         AssetsUnarchive: (assets) => {

@@ -8,7 +8,6 @@
   import AssetSelectControlBar from '#lib/components/timeline/AssetSelectControlBar.svelte';
   import DeleteAssets from '#lib/components/timeline/actions/DeleteAssetsAction.svelte';
   import DownloadAction from '#lib/components/timeline/actions/DownloadAction.svelte';
-  import FavoriteAction from '#lib/components/timeline/actions/FavoriteAction.svelte';
   import SetVisibilityAction from '#lib/components/timeline/actions/SetVisibilityAction.svelte';
   import { QueryParameter } from '#lib/constants.ts';
   import { assetMultiSelectManager } from '#lib/managers/asset-multi-select-manager.svelte.ts';
@@ -25,7 +24,13 @@
   import { parseUtcDate } from '#lib/utils/date-time.ts';
   import { isAlbumsRoute, isPeopleRoute } from '#lib/utils/navigation.ts';
   import { toTimelineAsset } from '#lib/utils/timeline-util.ts';
-  import { AssetVisibility, type AssetResponseDto, type MetadataSearchDto, type SmartSearchDto } from '@immich/sdk';
+  import {
+    AssetVisibility,
+    type AssetBulkUpdateDto,
+    type AssetResponseDto,
+    type MetadataSearchDto,
+    type SmartSearchDto,
+  } from '@immich/sdk';
   import { ActionButton, CommandPaletteDefaultProvider, Icon, IconButton, LoadingSpinner } from '@immich/ui';
   import { mdiArrowLeft, mdiClose, mdiDotsVertical, mdiImageOffOutline, mdiSelectAll } from '@mdi/js';
   import { onMount, tick } from 'svelte';
@@ -72,6 +77,17 @@
     updateSearchResults(searchOptions.queryKey, (assets) =>
       assets.map((asset) => (asset.id === updated.id ? updated : asset)),
     );
+
+  const onAssetsUpdate = ({ ids, isFavorite }: AssetBulkUpdateDto) => {
+    if (isFavorite === undefined) {
+      return;
+    }
+
+    const updatedIds = new Set(ids);
+    updateSearchResults(searchOptions.queryKey, (assets) =>
+      assets.map((asset) => (updatedIds.has(asset.id) ? { ...asset, isFavorite } : asset)),
+    );
+  };
 
   const removeResults = (assetIds: string[]) => {
     const ids = new Set(assetIds);
@@ -224,7 +240,7 @@
 </script>
 
 <svelte:window bind:scrollY />
-<OnEvents {onAlbumAddAssets} {onAssetsArchive} {onAssetsUnarchive} />
+<OnEvents {onAlbumAddAssets} {onAssetsArchive} {onAssetsUnarchive} {onAssetsUpdate} />
 
 {#if searchTermKeys.length > 0}
   <section id="search-chips" class="mx-auto mt-24 w-full max-w-7xl px-4 sm:px-8 lg:px-12">
@@ -331,15 +347,8 @@
           />
           <ActionButton action={Actions.AddToAlbum} />
           {#if assetMultiSelectManager.isAllUserOwned}
-            <FavoriteAction
-              removeFavorite={assetMultiSelectManager.isAllFavorite}
-              onFavorite={(ids, isFavorite) => {
-                const favoriteIds = new Set(ids);
-                updateSearchResults(searchOptions.queryKey, (assets) =>
-                  assets.map((asset) => (favoriteIds.has(asset.id) ? { ...asset, isFavorite } : asset)),
-                );
-              }}
-            />
+            <ActionButton action={Actions.Favorite} />
+            <ActionButton action={Actions.Unfavorite} />
 
             <ButtonContextMenu icon={mdiDotsVertical} title={$t('menu')}>
               <ActionMenuItem action={Actions.AddToAlbum} />
