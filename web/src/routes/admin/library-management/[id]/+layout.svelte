@@ -15,7 +15,7 @@
     getLibraryFolderActions,
   } from '#lib/services/library.service.ts';
   import { getBytesWithUnit } from '#lib/utils/byte-units.ts';
-  import { Code, CommandPaletteDefaultProvider, Container, Heading, modalManager, Text } from '@immich/ui';
+  import { Code, CommandPaletteDefaultProvider, Container, Heading, Text, modalManager } from '@immich/ui';
   import { mdiCameraIris, mdiChartPie, mdiFilterMinusOutline, mdiFolderOutline, mdiPlayCircle } from '@mdi/js';
   import { t } from 'svelte-i18n';
   import type { LayoutProps } from './$types';
