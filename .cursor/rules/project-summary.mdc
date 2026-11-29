@@ -1,0 +1,50 @@
+---
+description: Immich monorepo map, stack, local run, and conventions for new agents
+alwaysApply: true
+---
+
+# Immich project summary
+
+Self-hosted photo/video manager. This is a **pnpm + mise monorepo**. Use `mise` for tools and tasks. Do not scan the whole tree; open the folder that matches the task.
+
+Official docs: `docs/docs/developer/` (setup, architecture, migrations, testing). Contributing rules: `CONTRIBUTING.md`.
+
+## Layout
+
+| Path | What |
+|---|---|
+| `server/` | NestJS API + workers (Node 24, Kysely, BullMQ). Hexagonal: `src/controllers` → `src/services` → `src/repositories`. DTOs in `src/dtos`. Schema/tables in `src/schema`. |
+| `web/` | SvelteKit + Tailwind UI. Routes in `web/src/routes`. Shared UI in `web/src/lib`. |
+| `mobile/` | Flutter (Android/iOS). Riverpod. Local DB is migrating toward the documented architecture. |
+| `machine-learning/` | Python FastAPI, ONNX models. Separate container. |
+| `packages/sdk` | Generated OpenAPI TypeScript client. Do not edit by hand. |
+| `packages/cli` | Bulk-upload CLI. |
+| `packages/plugin-sdk`, `packages/plugin-core` | Plugin host/SDK. |
+| `docker/` | Compose for dev/prod. Env file: `docker/.env` (copy from `docker/example.env`). |
+| `e2e/` | End-to-end tests. |
+| `i18n/` | Shared translation source. |
+| `open-api/` | OpenAPI spec + generators. Spec is generated from the server. |
+
+Runtime: `immich-server` (API + jobs), `immich-machine-learning`, Postgres (port 5432), Redis/Valkey.
+
+## Local dev (Windows: WSL2, Linux filesystem — not NTFS/`D:\`)
+
+```bash
+mise trust && mise install
+cp docker/example.env docker/.env   # set UPLOAD_LOCATION
+mise x -- pnpm i
+mise dev                            # http://localhost:3000
+```
+
+`mise run dev-down` stops. `mise run dev-update` rebuilds. Web-only vs demo: `mise //web:start-demo`.
+
+## Conventions
+
+- Keep PRs small. Feature freeze on **sharing/asset ownership** and **external libraries**.
+- Tasks: `mise //server:checklist`, `mise //web:checklist`, `mise //mobile:checklist`, `mise //machine-learning:checklist`.
+- Schema changes: edit `server/src/schema`, then `mise //server:migrations generate <name>`. Do not hand-edit generated OpenAPI.
+- After API DTO/controller changes, regenerate clients with `mise open-api`.
+- Server: business logic in services, I/O in repositories. Do not put SQL in controllers/services.
+- Do not commit secrets, `docker/.env`, or upload/library data.
+
+Read the matching package README or `docs/docs/developer/` only when this map is not enough.
