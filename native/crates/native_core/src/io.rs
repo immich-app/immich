@@ -84,14 +84,27 @@ impl Effort {
     }
 }
 
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Hdr {
+    Native,
+    GainMap,
+}
+
 impl Encode {
-    pub fn carries_hdr(&self) -> bool {
-        self.format == Format::Jxl
+    pub fn hdr(&self) -> Option<Hdr> {
+        match self.format {
+            Format::Jxl => Some(Hdr::Native),
+            Format::Jpeg => Some(Hdr::GainMap),
+            Format::Webp => None,
+        }
     }
 
     pub fn save(&self, image: &Image, path: &str) -> Result<()> {
         let options = VOption::new()
-            .set("keep", ForeignKeep::Icc as i32)
+            .set(
+                "keep",
+                ForeignKeep::Icc as i32 | ForeignKeep::Gainmap as i32,
+            )
             .set("Q", self.quality as i32);
         match self.format {
             Format::Jpeg => {

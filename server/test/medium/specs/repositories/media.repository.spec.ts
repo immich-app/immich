@@ -1,8 +1,9 @@
 import { mkdtempDisposableSync, statSync } from 'node:fs';
-import { readFile } from 'node:fs/promises';
+import { readFile, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { defaults } from 'src/dtos/config.dto.js';
+import { AssetEditAction, MirrorAxis } from 'src/dtos/editing.dto.js';
 import { Colorspace, ImageEffort, ImageFormat, TranscodeTarget } from 'src/enum.js';
 import { LoggingRepository } from 'src/repositories/logging.repository.js';
 import { MediaRepository } from 'src/repositories/media.repository.js';
@@ -65,6 +66,50 @@ describe(MediaRepository.name, () => {
         file,
       );
       expect(statSync(file).size).toBeGreaterThan(0);
+    });
+
+    it('applies a crop, a rotation and a mirror in their order', async () => {
+      // The red and green of each 8x8 block say which block it is.
+      const side = 64;
+      const pixels = Buffer.alloc(side * side * 3);
+      for (let y = 0; y < side; y++) {
+        for (let x = 0; x < side; x++) {
+          pixels.set([Math.floor(x / 8) * 36, Math.floor(y / 8) * 36, 128], (y * side + x) * 3);
+        }
+      }
+      const dir = mkdtempDisposableSync(join(tmpdir(), 'media-repository-'));
+      const input = join(dir.path, 'blocks.ppm');
+      await writeFile(input, Buffer.concat([Buffer.from(`P6\n${side} ${side}\n255\n`), pixels]));
+      using decoded = await sut.decodeImage(input, { profile: Colorspace.Srgb, strict: true });
+      const output = join(dir.path, 'edited.webp');
+      await sut.generateThumbnail(
+        decoded,
+        {
+          quality: 90,
+          effort: ImageEffort.Medium,
+          format: ImageFormat.Webp,
+          progressive: false,
+          decodingTier: 0,
+          edits: [
+            { action: AssetEditAction.Crop, parameters: { x: 16, y: 8, width: 40, height: 48 } },
+            { action: AssetEditAction.Rotate, parameters: { angle: 90 } },
+            { action: AssetEditAction.Mirror, parameters: { axis: MirrorAxis.Horizontal } },
+          ],
+        },
+        output,
+      );
+
+      using edited = await sut.decodeImage(output, { profile: Colorspace.Srgb, strict: true });
+      const { data, width, height } = await edited.pixels({ steps: [], fit: 'inside' });
+      expect({ width, height }).toEqual({ width: 48, height: 40 });
+      // A quarter turn and a mirror transpose the crop, so (x, y) shows (16 + y, 8 + x).
+      for (const x of [4, 12, 20, 28, 36, 44]) {
+        for (const y of [4, 12, 20, 28, 36]) {
+          const i = (y * width + x) * 4;
+          const block = [Math.round(data[i] / 36), Math.round(data[i + 1] / 36)];
+          expect({ x, y, block }).toEqual({ x, y, block: [Math.floor((16 + y) / 8), Math.floor((8 + x) / 8)] });
+        }
+      }
     });
   });
 

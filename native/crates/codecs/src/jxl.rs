@@ -82,7 +82,11 @@ impl<'a> Jxl<'a> {
         let Event::BasicInfo = decoder.process(&mut input, None, None).ok()? else {
             return None;
         };
-        let extra = decoder.basic_info()?.extra_channels.len();
+        let info = decoder.basic_info()?;
+        let (extra, intensity_target) = (
+            info.extra_channels.len(),
+            info.tone_mapping.intensity_target,
+        );
         // An integer pixel format ensures the output profile below is sRGB rather than float scRGB.
         decoder
             .set_pixel_format(JxlPixelFormat::rgba8(extra))
@@ -103,7 +107,7 @@ impl<'a> Jxl<'a> {
                 transform: None,
             });
         }
-        let (transform, layout) = srgb_transform(profile)?;
+        let (transform, layout) = srgb_transform(profile, intensity_target)?;
         decoder
             .set_pixel_format(JxlPixelFormat {
                 color_type: match layout {
@@ -248,13 +252,22 @@ fn cicp(profile: &JxlColorProfile) -> Option<CicpProfile> {
 fn encoding_transform(
     encoding: &JxlColorEncoding,
     output: Output,
+    peak_nits: f32,
 ) -> Option<(Arc<Transform16BitExecutor>, Layout)> {
-    static ENCODINGS: LazyLock<Transforms<(String, Output)>> =
+    static ENCODINGS: LazyLock<Transforms<(String, Output, u32)>> =
         LazyLock::new(|| Cache::new(TRANSFORMS));
-    let key = (encoding.get_color_encoding_description(), output);
+    let key = (
+        encoding.get_color_encoding_description(),
+        output,
+        peak_nits.to_bits(),
+    );
     ENCODINGS
         .get_or_insert_with(&key, || {
-            let icc = encoding.maybe_create_profile().ok().flatten().ok_or(())?;
+            let icc = encoding
+                .maybe_create_profile(peak_nits)
+                .ok()
+                .flatten()
+                .ok_or(())?;
             color::transform(&icc, output).ok_or(())
         })
         .ok()
@@ -265,6 +278,7 @@ pub fn hdr_transform(
     primaries: CicpColorPrimaries,
     transfer: TransferCharacteristics,
     output: Output,
+    peak_nits: f32,
 ) -> Option<Arc<Transform16BitExecutor>> {
     let encoding = JxlColorEncoding::RgbColorSpace {
         white_point: JxlWhitePoint::D65,
@@ -281,15 +295,16 @@ pub fn hdr_transform(
         },
         rendering_intent: RenderingIntent::Relative,
     };
-    Some(encoding_transform(&encoding, output)?.0)
+    Some(encoding_transform(&encoding, output, peak_nits)?.0)
 }
 
 /// The transform from `profile` to [`color::SRGB_RGBA`], built once per distinct profile.
 pub(crate) fn srgb_transform(
     profile: &JxlColorProfile,
+    peak_nits: f32,
 ) -> Option<(Arc<Transform16BitExecutor>, Layout)> {
     match profile {
-        JxlColorProfile::Simple(encoding) => encoding_transform(encoding, SRGB_RGBA),
+        JxlColorProfile::Simple(encoding) => encoding_transform(encoding, SRGB_RGBA, peak_nits),
         JxlColorProfile::Icc(icc) => color::icc_to_srgb(icc),
     }
 }

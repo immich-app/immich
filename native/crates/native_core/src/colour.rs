@@ -7,10 +7,9 @@ use rs_vips::voption::{Setter, VOption};
 
 use crate::vips::{self, Error, Result};
 
-fn tag(image: &Image, profile: Profile) -> Result<Image> {
-    let mut image =
-        image.copy_with_opts(VOption::new().set("interpretation", Interpretation::Rgb16 as i32))?;
-    // Savers act on the tags, which no longer describe the pixels.
+pub(crate) const REFERENCE_WHITE_NITS: f64 = 203.0;
+
+pub(crate) fn remove_cicp_and_clli(image: &mut Image) -> Result<()> {
     for tag in [
         "cicp-colour-primaries",
         "cicp-transfer-characteristics",
@@ -21,6 +20,13 @@ fn tag(image: &Image, profile: Profile) -> Result<Image> {
     ] {
         image.remove(tag)?;
     }
+    Ok(())
+}
+
+fn tag(image: &Image, profile: Profile) -> Result<Image> {
+    let mut image =
+        image.copy_with_opts(VOption::new().set("interpretation", Interpretation::Rgb16 as i32))?;
+    remove_cicp_and_clli(&mut image)?;
     let name = match profile {
         Profile::Srgb => "srgb",
         Profile::P3 => "p3",
@@ -44,8 +50,23 @@ pub fn cicp(image: &Image) -> Result<Option<(CicpColorPrimaries, TransferCharact
     })
 }
 
-fn bands(image: &Image, first: i32, count: i32) -> Result<Image> {
+pub(crate) fn bands(image: &Image, first: i32, count: i32) -> Result<Image> {
     Ok(image.extract_band_with_opts(first, VOption::new().set("n", count))?)
+}
+
+pub(crate) fn matrix_shaper(image: &Image) -> Result<Option<ColorProfile>> {
+    if image.get_typeof("icc-profile-data")? == 0 {
+        return Ok(None);
+    }
+    Ok(
+        ColorProfile::new_from_slice(&image.get_blob("icc-profile-data")?)
+            .ok()
+            .filter(|profile| {
+                profile.is_matrix_shaper()
+                    && profile.lut_a_to_b_perceptual.is_none()
+                    && profile.lut_a_to_b_colorimetric.is_none()
+            }),
+    )
 }
 
 /// Linear light with 1.0 at reference white.
@@ -85,19 +106,10 @@ impl Linear {
     /// moxcms is much faster than lcms, so use it for most curves and primaries.
     fn from_curves(image: &Image) -> Result<Option<Self>> {
         let untagged = image.get_typeof("icc-profile-data")? == 0;
-        let primaries = if untagged {
-            ColorProfile::new_srgb()
-        } else {
-            match ColorProfile::new_from_slice(&image.get_blob("icc-profile-data")?) {
-                Ok(profile)
-                    if profile.is_matrix_shaper()
-                        && profile.lut_a_to_b_perceptual.is_none()
-                        && profile.lut_a_to_b_colorimetric.is_none() =>
-                {
-                    profile
-                }
-                _ => return Ok(None),
-            }
+        let primaries = match matrix_shaper(image)? {
+            Some(profile) => profile,
+            None if untagged => ColorProfile::new_srgb(),
+            None => return Ok(None),
         };
         let image = if untagged && image.get_interpretation()? != Interpretation::Srgb {
             image.colourspace(Interpretation::Rgb16)?
@@ -138,8 +150,16 @@ impl Linear {
         Ok(Some(Self { image, primaries }))
     }
 
+    pub(crate) fn with_primaries(image: Image, primaries: ColorProfile) -> Self {
+        Self { image, primaries }
+    }
+
     pub fn image(&self) -> &Image {
         &self.image
+    }
+
+    pub(crate) fn primaries(&self) -> &ColorProfile {
+        &self.primaries
     }
 
     /// The same light after `change`, which must not touch the pixels' values.
@@ -162,7 +182,7 @@ impl Linear {
         })
     }
 
-    fn to(&self, target: &ColorProfile) -> Result<Image> {
+    pub(crate) fn to(&self, target: &ColorProfile) -> Result<Image> {
         let matrix = self.primaries.transform_matrix(target);
         let matrix: [f64; 9] = std::array::from_fn(|i| matrix.v[i / 3][i % 3]);
         if (0..9).all(|i| (matrix[i] - f64::from(u8::from(i % 4 == 0))).abs() < 1e-9) {
@@ -218,9 +238,19 @@ impl Colour {
             }
         }
     }
+
+    pub(crate) fn decode(self, image: &Image) -> Result<Linear> {
+        match self {
+            Self::Pq => Linear::new(image),
+            Self::Sdr(profile) => Ok(Linear {
+                image: image.colourspace(Interpretation::Scrgb)?,
+                primaries: profile.colorimetry(),
+            }),
+        }
+    }
 }
 
-pub fn tone_map(image: &Image, profile: Profile) -> Result<Image> {
+pub fn tone_map(image: &Image, profile: Profile, peak_nits: f32) -> Result<Image> {
     let output = Output {
         profile,
         alpha: image.hasalpha(),
@@ -230,6 +260,7 @@ pub fn tone_map(image: &Image, profile: Profile) -> Result<Image> {
         CicpColorPrimaries::Bt2020,
         TransferCharacteristics::Smpte2084,
         output,
+        peak_nits,
     )
     .expect("moxcms reads the profile jxl-rs makes for BT.2020 PQ");
     let (width, height, bands) = (image.get_width(), image.get_height(), image.get_bands());

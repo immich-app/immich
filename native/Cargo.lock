@@ -465,8 +465,7 @@ dependencies = [
 [[package]]
 name = "jxl"
 version = "0.8.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "b8379fc83d79477900c9aed78cb8370a556d834081bebcb771c6010381c4e230"
+source = "git+https://github.com/libjxl/jxl-rs?rev=a86e738a20fc14479a153afd7758ad38d65c512f#a86e738a20fc14479a153afd7758ad38d65c512f"
 dependencies = [
  "array-init",
  "byteorder",
@@ -481,8 +480,7 @@ dependencies = [
 [[package]]
 name = "jxl_macros"
 version = "0.8.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "eeb27c06a9957bd9c8e65d0aeea0db6a555a9e1c85597e284f8304015c410c87"
+source = "git+https://github.com/libjxl/jxl-rs?rev=a86e738a20fc14479a153afd7758ad38d65c512f#a86e738a20fc14479a153afd7758ad38d65c512f"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -492,14 +490,12 @@ dependencies = [
 [[package]]
 name = "jxl_simd"
 version = "0.8.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "a645451b4d34b4017caf24110a14eb737e275b5d3d121bc754e67727ee65af0e"
+source = "git+https://github.com/libjxl/jxl-rs?rev=a86e738a20fc14479a153afd7758ad38d65c512f#a86e738a20fc14479a153afd7758ad38d65c512f"
 
 [[package]]
 name = "jxl_transforms"
 version = "0.8.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "21c4b7f8957f5ba578b2e28cd5ebbc97dad58a3ad5ff26765da61e8dab8f1cad"
+source = "git+https://github.com/libjxl/jxl-rs?rev=a86e738a20fc14479a153afd7758ad38d65c512f#a86e738a20fc14479a153afd7758ad38d65c512f"
 dependencies = [
  "jxl_simd",
 ]
@@ -643,6 +639,7 @@ name = "native_core"
 version = "0.1.0"
 dependencies = [
  "codecs",
+ "jxl",
  "moxcms",
  "napi",
  "napi-derive",
