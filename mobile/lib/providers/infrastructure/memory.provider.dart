@@ -6,7 +6,7 @@ import 'package:immich_mobile/domain/services/memory.service.dart';
 import 'package:immich_mobile/providers/infrastructure/db.provider.dart';
 import 'package:immich_mobile/providers/user.provider.dart';
 
-final driftMemoryFutureProvider = FutureProvider.autoDispose<List<DriftMemory>>((ref) {
+final memoryLaneProvider = FutureProvider.autoDispose<List<Memory>>((ref) {
   final (userId, enabled) = ref.watch(currentUserProvider.select((user) => (user?.id, user?.memoryEnabled ?? true)));
   if (userId == null || !enabled) {
     return const [];
@@ -17,6 +17,20 @@ final driftMemoryFutureProvider = FutureProvider.autoDispose<List<DriftMemory>>(
   final timer = Timer(nextMidnight.difference(now) + const Duration(seconds: 5), ref.invalidateSelf);
   ref.onDispose(timer.cancel);
 
-  final service = DriftMemoryService(ref.watch(driftProvider).memoryRepository);
+  final repository = ref.watch(driftProvider).memoryRepository;
+  final subscription = repository.watchChanges().listen((_) => ref.invalidateSelf());
+  ref.onDispose(subscription.cancel);
+
+  final service = MemoryService(repository);
   return service.getMemoryLane(userId);
+});
+
+final allMemoriesProvider = FutureProvider.autoDispose.family<List<Memory>, bool>((ref, onlyFavorites) {
+  final (userId, enabled) = ref.watch(currentUserProvider.select((user) => (user?.id, user?.memoryEnabled ?? true)));
+  if (userId == null || !enabled) {
+    return const [];
+  }
+
+  final service = MemoryService(ref.watch(driftProvider).memoryRepository);
+  return service.getAll(userId, onlyFavorites: onlyFavorites);
 });

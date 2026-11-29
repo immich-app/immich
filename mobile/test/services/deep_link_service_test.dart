@@ -8,7 +8,6 @@ import 'package:immich_mobile/domain/models/timeline.model.dart';
 import 'package:immich_mobile/domain/models/user.model.dart';
 import 'package:immich_mobile/domain/services/asset.service.dart';
 import 'package:immich_mobile/domain/services/memory.service.dart';
-import 'package:immich_mobile/domain/services/people.service.dart';
 import 'package:immich_mobile/domain/services/remote_album.service.dart';
 import 'package:immich_mobile/domain/services/timeline.service.dart';
 import 'package:immich_mobile/providers/asset_viewer/asset_viewer.provider.dart';
@@ -22,9 +21,7 @@ class MockAssetService extends Mock implements AssetService {}
 
 class MockRemoteAlbumService extends Mock implements RemoteAlbumService {}
 
-class MockDriftMemoryService extends Mock implements DriftMemoryService {}
-
-class MockDriftPeopleService extends Mock implements DriftPeopleService {}
+class MockMemoryService extends Mock implements MemoryService {}
 
 class MockPlatformDeepLink extends Mock implements PlatformDeepLink {}
 
@@ -62,7 +59,7 @@ final _album = RemoteAlbum(
   ownerName: 'Owner',
 );
 
-final _memory = DriftMemory(
+final _memory = Memory(
   id: _memoryId,
   createdAt: DateTime(2026, 6, 12),
   updatedAt: DateTime(2026, 6, 12),
@@ -85,25 +82,27 @@ void main() {
   late MockTimelineFactory timelineFactory;
   late MockAssetService assetService;
   late MockRemoteAlbumService remoteAlbumService;
-  late MockDriftMemoryService memoryService;
+  late MockMemoryService memoryService;
   late MockWidgetRef ref;
   late List<TimelineService> createdTimelineServices;
   late DeepLinkService sut;
+
+  setUpAll(() => registerFallbackValue(TimelineOrigin.main));
 
   setUp(() {
     timelineFactory = MockTimelineFactory();
     assetService = MockAssetService();
     remoteAlbumService = MockRemoteAlbumService();
-    memoryService = MockDriftMemoryService();
+    memoryService = MockMemoryService();
     ref = MockWidgetRef();
     createdTimelineServices = [];
 
-    when(() => timelineFactory.fromAssets(any(), TimelineOrigin.deepLink)).thenAnswer((invocation) {
+    when(() => timelineFactory.fromAssets(any(), any())).thenAnswer((invocation) {
       final assets = List<BaseAsset>.from(invocation.positionalArguments[0] as List<BaseAsset>);
       final timelineService = TimelineService((
         assetSource: (index, count) async => assets.skip(index).take(count).toList(),
         bucketSource: () => Stream.value([Bucket(assetCount: assets.length)]),
-        origin: TimelineOrigin.deepLink,
+        origin: invocation.positionalArguments[1] as TimelineOrigin,
       ));
       createdTimelineServices.add(timelineService);
       return timelineService;
@@ -111,14 +110,7 @@ void main() {
 
     when(() => ref.read(assetViewerProvider.notifier)).thenReturn(MockAssetViewerStateNotifier());
 
-    sut = DeepLinkService(
-      timelineFactory,
-      assetService,
-      remoteAlbumService,
-      memoryService,
-      MockDriftPeopleService(),
-      _user,
-    );
+    sut = DeepLinkService(timelineFactory, assetService, remoteAlbumService, memoryService, _user);
 
     addTearDown(() async {
       for (final timelineService in createdTimelineServices) {
@@ -170,8 +162,8 @@ void main() {
 
     final route = await sut.handleScheme(deepLink, ref);
 
-    expect(route, isA<DriftMemoryRoute>());
-    expect((route!.args! as DriftMemoryRouteArgs).memories, [_memory]);
+    expect(route, isA<MemoryRoute>());
+    expect((route!.args! as MemoryRouteArgs).memories, [_memory]);
     verify(() => memoryService.getMemoryLane(_userId)).called(1);
     verifyNever(() => memoryService.get(any()));
   });
@@ -183,9 +175,30 @@ void main() {
 
     final route = await sut.handleScheme(deepLink, ref);
 
-    expect(route, isA<DriftMemoryRoute>());
-    expect((route!.args! as DriftMemoryRouteArgs).memories, [_memory]);
+    expect(route, isA<MemoryRoute>());
+    expect((route!.args! as MemoryRouteArgs).memories, [_memory]);
     verifyNever(() => memoryService.getMemoryLane(any()));
     verify(() => memoryService.get(_memoryId)).called(1);
+  });
+
+  test('locked photo link opens nothing', () async {
+    when(
+      () => assetService.getRemoteAsset(_assetId),
+    ).thenAnswer((_) async => _asset.copyWith(visibility: AssetVisibility.locked));
+
+    final route = await sut.handleMyImmichApp(link('/photos/$_assetId'), ref);
+
+    expect(route, isNull);
+  });
+
+  test('trashed photo link opens the viewer on a trash timeline', () async {
+    when(
+      () => assetService.getRemoteAsset(_assetId),
+    ).thenAnswer((_) async => _asset.copyWith(deletedAt: DateTime(2026, 6, 13)));
+
+    final route = await sut.handleMyImmichApp(link('/photos/$_assetId'), ref);
+
+    expect(route, isA<AssetViewerRoute>());
+    expect((route!.args! as AssetViewerRouteArgs).timelineService.origin, TimelineOrigin.trash);
   });
 }

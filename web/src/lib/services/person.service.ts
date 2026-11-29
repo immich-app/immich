@@ -1,113 +1,116 @@
-import { updatePerson, type PersonResponseDto } from '@immich/sdk';
-import { modalManager, toastManager, type ActionItem } from '@immich/ui';
+import PersonEditAccessModal from '#lib/modals/PersonEditAccessModal.svelte';
+import PersonEditModal from '#lib/modals/PersonEditModal.svelte';
+import { executeMutation } from '#lib/queries/client.ts';
+import { updatePersonMutation } from '#lib/queries/person.query.ts';
+import { type AssetResponseDto, type PersonResponseDto } from '@immich/sdk';
+import { modalManager, type ActionItem } from '@immich/ui';
 import {
-  mdiCalendarEditOutline,
+  mdiAccountMultipleOutline,
   mdiEyeOffOutline,
   mdiEyeOutline,
+  mdiFaceManProfile,
   mdiHeartMinusOutline,
   mdiHeartOutline,
+  mdiPencilOutline,
 } from '@mdi/js';
 import type { MessageFormatter } from 'svelte-i18n';
-import { eventManager } from '$lib/managers/event-manager.svelte';
-import PersonEditBirthDateModal from '$lib/modals/PersonEditBirthDateModal.svelte';
-import { handleError } from '$lib/utils/handle-error';
-import { getFormatter } from '$lib/utils/i18n';
 
-export const getPersonActions = ($t: MessageFormatter, person: PersonResponseDto) => {
-  const SetDateOfBirth: ActionItem = {
-    title: $t('set_date_of_birth'),
-    icon: mdiCalendarEditOutline,
-    onAction: () => modalManager.show(PersonEditBirthDateModal, { person }),
+export const getPersonActions = (
+  $t: MessageFormatter,
+  person: PersonResponseDto,
+  { onHide }: { onHide?: () => void } = {},
+) => {
+  const Edit: ActionItem = {
+    title: $t('edit_person'),
+    icon: mdiPencilOutline,
+    onAction: () => modalManager.show(PersonEditModal, { person }),
+    shortcuts: { key: 'e' },
   };
 
   const Favorite: ActionItem = {
     title: $t('to_favorite'),
     icon: mdiHeartOutline,
     $if: () => !person.isFavorite,
-    onAction: () => handleFavoritePerson(person),
+    onAction: () =>
+      executeMutation(
+        () =>
+          updatePersonMutation({
+            success: { toast: 'added_to_favorites' },
+            error: { toast: 'errors.unable_to_change_favorite' },
+          }),
+        [{ id: person.id, personUpdateDto: { isFavorite: true } }],
+      ),
+    shortcuts: { key: 'f' },
   };
 
   const Unfavorite: ActionItem = {
     title: $t('unfavorite'),
     icon: mdiHeartMinusOutline,
     $if: () => !!person.isFavorite,
-    onAction: () => handleUnfavoritePerson(person),
+    onAction: () =>
+      executeMutation(
+        () =>
+          updatePersonMutation({
+            success: { toast: 'removed_from_favorites' },
+            error: { toast: 'errors.unable_to_change_favorite' },
+          }),
+        [{ id: person.id, personUpdateDto: { isFavorite: false } }],
+      ),
+    shortcuts: { key: 'f' },
   };
 
   const HidePerson: ActionItem = {
     title: $t('hide_person'),
     icon: mdiEyeOffOutline,
     $if: () => !person.isHidden,
-    onAction: () => handleHidePerson(person),
+    onAction: () =>
+      executeMutation(
+        () =>
+          updatePersonMutation({
+            success: { toast: 'changed_visibility_successfully' },
+            error: { toast: 'errors.unable_to_hide_person' },
+          }),
+        [{ id: person.id, personUpdateDto: { isHidden: true } }],
+        { onSuccess: onHide },
+      ),
+    shortcuts: { key: 'h' },
   };
 
   const ShowPerson: ActionItem = {
     title: $t('unhide_person'),
     icon: mdiEyeOutline,
-    $if: () => !!person.isHidden,
-    onAction: () => handleShowPerson(person),
+    $if: () => person.isHidden,
+    onAction: () =>
+      executeMutation(
+        () => updatePersonMutation({ success: { toast: 'changed_visibility_successfully' } }),
+        [{ id: person.id, personUpdateDto: { isHidden: false } }],
+      ),
+    shortcuts: { key: 'h' },
   };
 
-  return { SetDateOfBirth, Favorite, Unfavorite, HidePerson, ShowPerson };
+  const Access: ActionItem = {
+    title: $t('manage_person_access'),
+    icon: mdiAccountMultipleOutline,
+    onAction: () => modalManager.show(PersonEditAccessModal, { person }),
+  };
+
+  return { Edit, Favorite, Unfavorite, HidePerson, ShowPerson, Access };
 };
 
-const handleFavoritePerson = async (person: { id: string }) => {
-  const $t = await getFormatter();
+export const getPersonAssetActions = ($t: MessageFormatter, person: PersonResponseDto, asset: AssetResponseDto) => {
+  const SetFeaturedPhoto: ActionItem = {
+    title: $t('set_as_featured_photo'),
+    icon: mdiFaceManProfile,
+    onAction: () =>
+      executeMutation(
+        () =>
+          updatePersonMutation({
+            success: { toast: 'feature_photo_updated' },
+            error: { toast: 'errors.unable_to_set_feature_photo' },
+          }),
+        [{ id: person.id, personUpdateDto: { featureFaceAssetId: asset.id } }],
+      ),
+  };
 
-  try {
-    const response = await updatePerson({ id: person.id, personUpdateDto: { isFavorite: true } });
-    eventManager.emit('PersonUpdate', response);
-    toastManager.primary($t('added_to_favorites'));
-  } catch (error) {
-    handleError(error, $t('errors.unable_to_add_remove_favorites', { values: { favorite: false } }));
-  }
-};
-
-const handleUnfavoritePerson = async (person: { id: string }) => {
-  const $t = await getFormatter();
-
-  try {
-    const response = await updatePerson({ id: person.id, personUpdateDto: { isFavorite: false } });
-    eventManager.emit('PersonUpdate', response);
-    toastManager.primary($t('removed_from_favorites'));
-  } catch (error) {
-    handleError(error, $t('errors.unable_to_add_remove_favorites', { values: { favorite: false } }));
-  }
-};
-
-const handleHidePerson = async (person: { id: string }) => {
-  const $t = await getFormatter();
-
-  try {
-    const response = await updatePerson({ id: person.id, personUpdateDto: { isHidden: true } });
-    toastManager.primary($t('changed_visibility_successfully'));
-    eventManager.emit('PersonUpdate', response);
-  } catch (error) {
-    handleError(error, $t('errors.unable_to_hide_person'));
-  }
-};
-
-const handleShowPerson = async (person: { id: string }) => {
-  const $t = await getFormatter();
-
-  try {
-    const response = await updatePerson({ id: person.id, personUpdateDto: { isHidden: false } });
-    toastManager.primary($t('changed_visibility_successfully'));
-    eventManager.emit('PersonUpdate', response);
-  } catch (error) {
-    handleError(error, $t('errors.something_went_wrong'));
-  }
-};
-
-export const handleUpdatePersonBirthDate = async (person: PersonResponseDto, birthDate: string | null) => {
-  const $t = await getFormatter();
-
-  try {
-    const response = await updatePerson({ id: person.id, personUpdateDto: { birthDate } });
-    toastManager.primary($t('date_of_birth_saved'));
-    eventManager.emit('PersonUpdate', response);
-    return true;
-  } catch (error) {
-    handleError(error, $t('errors.unable_to_save_date_of_birth'));
-  }
+  return { SetFeaturedPhoto };
 };

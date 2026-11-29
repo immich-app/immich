@@ -1,11 +1,11 @@
-import { AssetMediaController } from 'src/controllers/asset-media.controller';
-import { AssetMediaStatus } from 'src/dtos/asset-media-response.dto';
-import { AssetMetadataKey } from 'src/enum';
-import { LoggingRepository } from 'src/repositories/logging.repository';
-import { AssetMediaService } from 'src/services/asset-media.service';
 import request from 'supertest';
-import { factory } from 'test/small.factory';
-import { automock, ControllerContext, controllerSetup, mockBaseService } from 'test/utils';
+import { AssetMediaController } from 'src/controllers/asset-media.controller.js';
+import { AssetMediaStatus } from 'src/dtos/asset-media-response.dto.js';
+import { AssetMetadataKey } from 'src/enum.js';
+import { LoggingRepository } from 'src/repositories/logging.repository.js';
+import { AssetMediaService } from 'src/services/asset-media.service.js';
+import { factory } from 'test/small.factory.js';
+import { ControllerContext, automock, controllerSetup, mockBaseService } from 'test/utils.js';
 
 const makeUploadDto = (options?: { omit: string }): Record<string, any> => {
   const dto: Record<string, any> = {
@@ -169,9 +169,10 @@ describe(AssetMediaController.name, () => {
 
     // TODO figure out how to deal with `sendFile`
     describe('GET /assets/:id/thumbnail', () => {
-      it('should redirect if size=original is requested', async () => {
+      it('should reject size=original', async () => {
         const { status } = await request(ctx.getHttpServer()).get(`/assets/${factory.uuid()}/thumbnail?size=original`);
-        expect(status).toBe(302);
+        expect(status).toBe(400);
+        expect(service.viewThumbnail).not.toHaveBeenCalled();
       });
     });
   });

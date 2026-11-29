@@ -1,18 +1,15 @@
-import sharp from 'sharp';
-import { AssetFace } from 'src/database';
-import { AssetEditAction, MirrorAxis } from 'src/dtos/editing.dto';
-import { AssetOcrResponseDto } from 'src/dtos/ocr.dto';
-import { SourceType } from 'src/enum';
-import { LoggingRepository } from 'src/repositories/logging.repository';
-import { BoundingBox } from 'src/repositories/machine-learning.repository';
-import { MediaRepository } from 'src/repositories/media.repository';
-import { checkFaceVisibility, checkOcrVisibility } from 'src/utils/editor';
-import { automock } from 'test/utils';
+import type { Pixels } from '@immich/native-core';
+import ffmpeg, { FfprobeData } from 'fluent-ffmpeg';
+import { mkdtempDisposableSync, statSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { AssetEditAction, AssetEditActionItem, MirrorAxis } from 'src/dtos/editing.dto.js';
+import { Colorspace, ImageEffort, ImageFormat } from 'src/enum.js';
+import { LoggingRepository } from 'src/repositories/logging.repository.js';
+import { MediaRepository } from 'src/repositories/media.repository.js';
+import { automock } from 'test/utils.js';
 
-const getPixelColor = async (buffer: Buffer, x: number, y: number) => {
-  const metadata = await sharp(buffer).metadata();
-  const width = metadata.width!;
-  const { data } = await sharp(buffer).raw().toBuffer({ resolveWithObject: true });
+const getPixelColor = ({ data, width }: Pixels, x: number, y: number) => {
   const idx = (y * width + x) * 4;
   return {
     r: data[idx],
@@ -21,45 +18,23 @@ const getPixelColor = async (buffer: Buffer, x: number, y: number) => {
   };
 };
 
-const buildTestQuadImage = async () => {
-  // build a 4 quadrant image for testing mirroring
-  const base = sharp({
-    create: { width: 1000, height: 1000, channels: 3, background: { r: 0, g: 0, b: 0 } },
-  }).png();
+type Color = [number, number, number];
 
-  const tl = await sharp({
-    create: { width: 500, height: 500, channels: 3, background: { r: 255, g: 0, b: 0 } },
-  })
-    .png()
-    .toBuffer();
-
-  const tr = await sharp({
-    create: { width: 500, height: 500, channels: 3, background: { r: 0, g: 255, b: 0 } },
-  })
-    .png()
-    .toBuffer();
-
-  const bl = await sharp({
-    create: { width: 500, height: 500, channels: 3, background: { r: 0, g: 0, b: 255 } },
-  })
-    .png()
-    .toBuffer();
-
-  const br = await sharp({
-    create: { width: 500, height: 500, channels: 3, background: { r: 255, g: 255, b: 0 } },
-  })
-    .png()
-    .toBuffer();
-
-  const image = base.composite([
-    { input: tl, left: 0, top: 0 }, // top-left
-    { input: tr, left: 500, top: 0 }, // top-right
-    { input: bl, left: 0, top: 500 }, // bottom-left
-    { input: br, left: 500, top: 500 }, // bottom-right
-  ]);
-
-  return image.png().toBuffer();
+const buildTestImage = (width: number, height: number, color: (x: number, y: number) => Color) => {
+  const pixels = Buffer.alloc(width * height * 3);
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      pixels.set(color(x, y), (y * width + x) * 3);
+    }
+  }
+  return Buffer.concat([Buffer.from(`P6 ${width} ${height} 255\n`), pixels]);
 };
+
+// a 4 quadrant image for testing mirroring: red, green, blue and yellow
+const buildTestQuadImage = () =>
+  buildTestImage(1000, 1000, (x, y) =>
+    y < 500 ? (x < 500 ? [255, 0, 0] : [0, 255, 0]) : x < 500 ? [0, 0, 255] : [255, 255, 0],
+  );
 
 describe(MediaRepository.name, () => {
   let sut: MediaRepository;
@@ -69,17 +44,15 @@ describe(MediaRepository.name, () => {
     sut = new MediaRepository(automock(LoggingRepository, { args: [, { getEnv: () => ({}) }], strict: false }));
   });
 
-  describe('applyEdits (single actions)', () => {
+  const applyEdits = async (input: Buffer, edits: AssetEditActionItem[]) => {
+    using decoded = await sut.decodeImage(input, { profile: Colorspace.Srgb, strict: true });
+    return decoded.pixels(sut['transform']({ edits }));
+  };
+
+  describe('edit (single actions)', () => {
     it('should apply crop edit correctly', async () => {
-      const result = sut['applyEdits'](
-        sharp({
-          create: {
-            width: 1000,
-            height: 1000,
-            channels: 4,
-            background: { r: 255, g: 0, b: 0, alpha: 0.5 },
-          },
-        }).png(),
+      const result = await applyEdits(
+        buildTestImage(1000, 900, () => [255, 0, 0]),
         [
           {
             action: AssetEditAction.Crop,
@@ -92,21 +65,12 @@ describe(MediaRepository.name, () => {
           },
         ],
       );
-
-      const metadata = await result.toBuffer().then((buf) => sharp(buf).metadata());
-      expect(metadata.width).toBe(700);
-      expect(metadata.height).toBe(300);
+      expect(result.width).toBe(700);
+      expect(result.height).toBe(300);
     });
     it('should apply rotate edit correctly', async () => {
-      const result = sut['applyEdits'](
-        sharp({
-          create: {
-            width: 500,
-            height: 1000,
-            channels: 4,
-            background: { r: 255, g: 0, b: 0, alpha: 0.5 },
-          },
-        }).png(),
+      const result = await applyEdits(
+        buildTestImage(500, 1000, () => [255, 0, 0]),
         [
           {
             action: AssetEditAction.Rotate,
@@ -116,14 +80,12 @@ describe(MediaRepository.name, () => {
           },
         ],
       );
-
-      const metadata = await result.toBuffer().then((buf) => sharp(buf).metadata());
-      expect(metadata.width).toBe(1000);
-      expect(metadata.height).toBe(500);
+      expect(result.width).toBe(1000);
+      expect(result.height).toBe(500);
     });
 
     it('should apply mirror edit correctly', async () => {
-      const resultHorizontal = sut['applyEdits'](sharp(await buildTestQuadImage()), [
+      const resultHorizontal = await applyEdits(buildTestQuadImage(), [
         {
           action: AssetEditAction.Mirror,
           parameters: {
@@ -131,18 +93,15 @@ describe(MediaRepository.name, () => {
           },
         },
       ]);
+      expect(resultHorizontal.width).toBe(1000);
+      expect(resultHorizontal.height).toBe(1000);
 
-      const bufferHorizontal = await resultHorizontal.toBuffer();
-      const metadataHorizontal = await resultHorizontal.metadata();
-      expect(metadataHorizontal.width).toBe(1000);
-      expect(metadataHorizontal.height).toBe(1000);
+      expect(getPixelColor(resultHorizontal, 10, 10)).toEqual({ r: 0, g: 255, b: 0 });
+      expect(getPixelColor(resultHorizontal, 990, 10)).toEqual({ r: 255, g: 0, b: 0 });
+      expect(getPixelColor(resultHorizontal, 10, 990)).toEqual({ r: 255, g: 255, b: 0 });
+      expect(getPixelColor(resultHorizontal, 990, 990)).toEqual({ r: 0, g: 0, b: 255 });
 
-      expect(await getPixelColor(bufferHorizontal, 10, 10)).toEqual({ r: 0, g: 255, b: 0 });
-      expect(await getPixelColor(bufferHorizontal, 990, 10)).toEqual({ r: 255, g: 0, b: 0 });
-      expect(await getPixelColor(bufferHorizontal, 10, 990)).toEqual({ r: 255, g: 255, b: 0 });
-      expect(await getPixelColor(bufferHorizontal, 990, 990)).toEqual({ r: 0, g: 0, b: 255 });
-
-      const resultVertical = sut['applyEdits'](sharp(await buildTestQuadImage()), [
+      const resultVertical = await applyEdits(buildTestQuadImage(), [
         {
           action: AssetEditAction.Mirror,
           parameters: {
@@ -150,518 +109,189 @@ describe(MediaRepository.name, () => {
           },
         },
       ]);
-
-      const bufferVertical = await resultVertical.toBuffer();
-      const metadataVertical = await resultVertical.metadata();
-      expect(metadataVertical.width).toBe(1000);
-      expect(metadataVertical.height).toBe(1000);
+      expect(resultVertical.width).toBe(1000);
+      expect(resultVertical.height).toBe(1000);
 
       // top-left should now be bottom-left (blue)
-      expect(await getPixelColor(bufferVertical, 10, 10)).toEqual({ r: 0, g: 0, b: 255 });
+      expect(getPixelColor(resultVertical, 10, 10)).toEqual({ r: 0, g: 0, b: 255 });
       // top-right should now be bottom-right (yellow)
-      expect(await getPixelColor(bufferVertical, 990, 10)).toEqual({ r: 255, g: 255, b: 0 });
+      expect(getPixelColor(resultVertical, 990, 10)).toEqual({ r: 255, g: 255, b: 0 });
       // bottom-left should now be top-left (red)
-      expect(await getPixelColor(bufferVertical, 10, 990)).toEqual({ r: 255, g: 0, b: 0 });
+      expect(getPixelColor(resultVertical, 10, 990)).toEqual({ r: 255, g: 0, b: 0 });
       // bottom-right should now be top-right (blue)
-      expect(await getPixelColor(bufferVertical, 990, 990)).toEqual({ r: 0, g: 255, b: 0 });
+      expect(getPixelColor(resultVertical, 990, 990)).toEqual({ r: 0, g: 255, b: 0 });
     });
   });
 
-  describe('applyEdits (multiple sequential edits)', () => {
+  describe('edit (multiple sequential edits)', () => {
     it('should apply horizontal mirror then vertical mirror (equivalent to 180° rotation)', async () => {
-      const imageBuffer = await buildTestQuadImage();
-      const result = sut['applyEdits'](sharp(imageBuffer), [
+      const imageBuffer = buildTestQuadImage();
+      const result = await applyEdits(imageBuffer, [
         { action: AssetEditAction.Mirror, parameters: { axis: MirrorAxis.Horizontal } },
         { action: AssetEditAction.Mirror, parameters: { axis: MirrorAxis.Vertical } },
       ]);
+      expect(result.width).toBe(1000);
+      expect(result.height).toBe(1000);
 
-      const buffer = await result.png().toBuffer();
-      const metadata = await sharp(buffer).metadata();
-      expect(metadata.width).toBe(1000);
-      expect(metadata.height).toBe(1000);
-
-      expect(await getPixelColor(buffer, 10, 10)).toEqual({ r: 255, g: 255, b: 0 });
-      expect(await getPixelColor(buffer, 990, 10)).toEqual({ r: 0, g: 0, b: 255 });
-      expect(await getPixelColor(buffer, 10, 990)).toEqual({ r: 0, g: 255, b: 0 });
-      expect(await getPixelColor(buffer, 990, 990)).toEqual({ r: 255, g: 0, b: 0 });
+      expect(getPixelColor(result, 10, 10)).toEqual({ r: 255, g: 255, b: 0 });
+      expect(getPixelColor(result, 990, 10)).toEqual({ r: 0, g: 0, b: 255 });
+      expect(getPixelColor(result, 10, 990)).toEqual({ r: 0, g: 255, b: 0 });
+      expect(getPixelColor(result, 990, 990)).toEqual({ r: 255, g: 0, b: 0 });
     });
 
     it('should apply rotate 90° then horizontal mirror', async () => {
-      const imageBuffer = await buildTestQuadImage();
-      const result = sut['applyEdits'](sharp(imageBuffer), [
+      const imageBuffer = buildTestQuadImage();
+      const result = await applyEdits(imageBuffer, [
         { action: AssetEditAction.Rotate, parameters: { angle: 90 } },
         { action: AssetEditAction.Mirror, parameters: { axis: MirrorAxis.Horizontal } },
       ]);
+      expect(result.width).toBe(1000);
+      expect(result.height).toBe(1000);
 
-      const buffer = await result.png().toBuffer();
-      const metadata = await sharp(buffer).metadata();
-      expect(metadata.width).toBe(1000);
-      expect(metadata.height).toBe(1000);
-
-      expect(await getPixelColor(buffer, 10, 10)).toEqual({ r: 255, g: 0, b: 0 });
-      expect(await getPixelColor(buffer, 990, 10)).toEqual({ r: 0, g: 0, b: 255 });
-      expect(await getPixelColor(buffer, 10, 990)).toEqual({ r: 0, g: 255, b: 0 });
-      expect(await getPixelColor(buffer, 990, 990)).toEqual({ r: 255, g: 255, b: 0 });
+      expect(getPixelColor(result, 10, 10)).toEqual({ r: 255, g: 0, b: 0 });
+      expect(getPixelColor(result, 990, 10)).toEqual({ r: 0, g: 0, b: 255 });
+      expect(getPixelColor(result, 10, 990)).toEqual({ r: 0, g: 255, b: 0 });
+      expect(getPixelColor(result, 990, 990)).toEqual({ r: 255, g: 255, b: 0 });
     });
 
     it('should apply 180° rotation', async () => {
-      const imageBuffer = await buildTestQuadImage();
-      const result = sut['applyEdits'](sharp(imageBuffer), [
-        { action: AssetEditAction.Rotate, parameters: { angle: 180 } },
-      ]);
+      const imageBuffer = buildTestQuadImage();
+      const result = await applyEdits(imageBuffer, [{ action: AssetEditAction.Rotate, parameters: { angle: 180 } }]);
+      expect(result.width).toBe(1000);
+      expect(result.height).toBe(1000);
 
-      const buffer = await result.png().toBuffer();
-      const metadata = await sharp(buffer).metadata();
-      expect(metadata.width).toBe(1000);
-      expect(metadata.height).toBe(1000);
-
-      expect(await getPixelColor(buffer, 10, 10)).toEqual({ r: 255, g: 255, b: 0 });
-      expect(await getPixelColor(buffer, 990, 10)).toEqual({ r: 0, g: 0, b: 255 });
-      expect(await getPixelColor(buffer, 10, 990)).toEqual({ r: 0, g: 255, b: 0 });
-      expect(await getPixelColor(buffer, 990, 990)).toEqual({ r: 255, g: 0, b: 0 });
+      expect(getPixelColor(result, 10, 10)).toEqual({ r: 255, g: 255, b: 0 });
+      expect(getPixelColor(result, 990, 10)).toEqual({ r: 0, g: 0, b: 255 });
+      expect(getPixelColor(result, 10, 990)).toEqual({ r: 0, g: 255, b: 0 });
+      expect(getPixelColor(result, 990, 990)).toEqual({ r: 255, g: 0, b: 0 });
     });
 
     it('should apply 270° rotations', async () => {
-      const imageBuffer = await buildTestQuadImage();
-      const result = sut['applyEdits'](sharp(imageBuffer), [
-        { action: AssetEditAction.Rotate, parameters: { angle: 270 } },
-      ]);
+      const imageBuffer = buildTestQuadImage();
+      const result = await applyEdits(imageBuffer, [{ action: AssetEditAction.Rotate, parameters: { angle: 270 } }]);
+      expect(result.width).toBe(1000);
+      expect(result.height).toBe(1000);
 
-      const buffer = await result.png().toBuffer();
-      const metadata = await sharp(buffer).metadata();
-      expect(metadata.width).toBe(1000);
-      expect(metadata.height).toBe(1000);
-
-      expect(await getPixelColor(buffer, 10, 10)).toEqual({ r: 0, g: 255, b: 0 });
-      expect(await getPixelColor(buffer, 990, 10)).toEqual({ r: 255, g: 255, b: 0 });
-      expect(await getPixelColor(buffer, 10, 990)).toEqual({ r: 255, g: 0, b: 0 });
-      expect(await getPixelColor(buffer, 990, 990)).toEqual({ r: 0, g: 0, b: 255 });
+      expect(getPixelColor(result, 10, 10)).toEqual({ r: 0, g: 255, b: 0 });
+      expect(getPixelColor(result, 990, 10)).toEqual({ r: 255, g: 255, b: 0 });
+      expect(getPixelColor(result, 10, 990)).toEqual({ r: 255, g: 0, b: 0 });
+      expect(getPixelColor(result, 990, 990)).toEqual({ r: 0, g: 0, b: 255 });
     });
 
     it('should apply crop then rotate 90°', async () => {
-      const imageBuffer = await buildTestQuadImage();
-      const result = sut['applyEdits'](sharp(imageBuffer), [
+      const imageBuffer = buildTestQuadImage();
+      const result = await applyEdits(imageBuffer, [
         { action: AssetEditAction.Crop, parameters: { x: 0, y: 0, width: 1000, height: 500 } },
         { action: AssetEditAction.Rotate, parameters: { angle: 90 } },
       ]);
+      expect(result.width).toBe(500);
+      expect(result.height).toBe(1000);
 
-      const buffer = await result.png().toBuffer();
-      const metadata = await sharp(buffer).metadata();
-      expect(metadata.width).toBe(500);
-      expect(metadata.height).toBe(1000);
-
-      expect(await getPixelColor(buffer, 10, 10)).toEqual({ r: 255, g: 0, b: 0 });
-      expect(await getPixelColor(buffer, 10, 990)).toEqual({ r: 0, g: 255, b: 0 });
+      expect(getPixelColor(result, 10, 10)).toEqual({ r: 255, g: 0, b: 0 });
+      expect(getPixelColor(result, 10, 990)).toEqual({ r: 0, g: 255, b: 0 });
     });
 
     it('should apply rotate 90° then crop', async () => {
-      const imageBuffer = await buildTestQuadImage();
-      const result = sut['applyEdits'](sharp(imageBuffer), [
+      const imageBuffer = buildTestQuadImage();
+      const result = await applyEdits(imageBuffer, [
         { action: AssetEditAction.Crop, parameters: { x: 0, y: 0, width: 500, height: 1000 } },
         { action: AssetEditAction.Rotate, parameters: { angle: 90 } },
       ]);
+      expect(result.width).toBe(1000);
+      expect(result.height).toBe(500);
 
-      const buffer = await result.png().toBuffer();
-      const metadata = await sharp(buffer).metadata();
-      expect(metadata.width).toBe(1000);
-      expect(metadata.height).toBe(500);
-
-      expect(await getPixelColor(buffer, 10, 10)).toEqual({ r: 0, g: 0, b: 255 });
-      expect(await getPixelColor(buffer, 990, 10)).toEqual({ r: 255, g: 0, b: 0 });
+      expect(getPixelColor(result, 10, 10)).toEqual({ r: 0, g: 0, b: 255 });
+      expect(getPixelColor(result, 990, 10)).toEqual({ r: 255, g: 0, b: 0 });
     });
 
     it('should apply vertical mirror then horizontal mirror then rotate 90°', async () => {
-      const imageBuffer = await buildTestQuadImage();
-      const result = sut['applyEdits'](sharp(imageBuffer), [
+      const imageBuffer = buildTestQuadImage();
+      const result = await applyEdits(imageBuffer, [
         { action: AssetEditAction.Mirror, parameters: { axis: MirrorAxis.Vertical } },
         { action: AssetEditAction.Mirror, parameters: { axis: MirrorAxis.Horizontal } },
         { action: AssetEditAction.Rotate, parameters: { angle: 90 } },
       ]);
+      expect(result.width).toBe(1000);
+      expect(result.height).toBe(1000);
 
-      const buffer = await result.png().toBuffer();
-      const metadata = await sharp(buffer).metadata();
-      expect(metadata.width).toBe(1000);
-      expect(metadata.height).toBe(1000);
-
-      expect(await getPixelColor(buffer, 10, 10)).toEqual({ r: 0, g: 255, b: 0 });
-      expect(await getPixelColor(buffer, 990, 10)).toEqual({ r: 255, g: 255, b: 0 });
-      expect(await getPixelColor(buffer, 10, 990)).toEqual({ r: 255, g: 0, b: 0 });
-      expect(await getPixelColor(buffer, 990, 990)).toEqual({ r: 0, g: 0, b: 255 });
+      expect(getPixelColor(result, 10, 10)).toEqual({ r: 0, g: 255, b: 0 });
+      expect(getPixelColor(result, 990, 10)).toEqual({ r: 255, g: 255, b: 0 });
+      expect(getPixelColor(result, 10, 990)).toEqual({ r: 255, g: 0, b: 0 });
+      expect(getPixelColor(result, 990, 990)).toEqual({ r: 0, g: 0, b: 255 });
     });
 
     it('should apply crop to single quadrant then mirror', async () => {
-      const imageBuffer = await buildTestQuadImage();
-      const result = sut['applyEdits'](sharp(imageBuffer), [
+      const imageBuffer = buildTestQuadImage();
+      const result = await applyEdits(imageBuffer, [
         { action: AssetEditAction.Crop, parameters: { x: 0, y: 0, width: 500, height: 500 } },
         { action: AssetEditAction.Mirror, parameters: { axis: MirrorAxis.Horizontal } },
       ]);
+      expect(result.width).toBe(500);
+      expect(result.height).toBe(500);
 
-      const buffer = await result.png().toBuffer();
-      const metadata = await sharp(buffer).metadata();
-      expect(metadata.width).toBe(500);
-      expect(metadata.height).toBe(500);
-
-      expect(await getPixelColor(buffer, 10, 10)).toEqual({ r: 255, g: 0, b: 0 });
-      expect(await getPixelColor(buffer, 490, 10)).toEqual({ r: 255, g: 0, b: 0 });
-      expect(await getPixelColor(buffer, 10, 490)).toEqual({ r: 255, g: 0, b: 0 });
-      expect(await getPixelColor(buffer, 490, 490)).toEqual({ r: 255, g: 0, b: 0 });
+      expect(getPixelColor(result, 10, 10)).toEqual({ r: 255, g: 0, b: 0 });
+      expect(getPixelColor(result, 490, 10)).toEqual({ r: 255, g: 0, b: 0 });
+      expect(getPixelColor(result, 10, 490)).toEqual({ r: 255, g: 0, b: 0 });
+      expect(getPixelColor(result, 490, 490)).toEqual({ r: 255, g: 0, b: 0 });
     });
 
     it('should apply all operations: crop, rotate, mirror', async () => {
-      const imageBuffer = await buildTestQuadImage();
-      const result = sut['applyEdits'](sharp(imageBuffer), [
+      const imageBuffer = buildTestQuadImage();
+      const result = await applyEdits(imageBuffer, [
         { action: AssetEditAction.Crop, parameters: { x: 0, y: 0, width: 500, height: 1000 } },
         { action: AssetEditAction.Rotate, parameters: { angle: 90 } },
         { action: AssetEditAction.Mirror, parameters: { axis: MirrorAxis.Horizontal } },
       ]);
+      expect(result.width).toBe(1000);
+      expect(result.height).toBe(500);
 
-      const buffer = await result.png().toBuffer();
-      const metadata = await sharp(buffer).metadata();
-      expect(metadata.width).toBe(1000);
-      expect(metadata.height).toBe(500);
-
-      expect(await getPixelColor(buffer, 10, 10)).toEqual({ r: 255, g: 0, b: 0 });
-      expect(await getPixelColor(buffer, 990, 10)).toEqual({ r: 0, g: 0, b: 255 });
+      expect(getPixelColor(result, 10, 10)).toEqual({ r: 255, g: 0, b: 0 });
+      expect(getPixelColor(result, 990, 10)).toEqual({ r: 0, g: 0, b: 255 });
     });
   });
 
-  describe('checkFaceVisibility', () => {
-    const baseFace: AssetFace = {
-      id: 'face-1',
-      assetId: 'asset-1',
-      personGroupId: 'person-1',
-      boundingBoxX1: 100,
-      boundingBoxY1: 100,
-      boundingBoxX2: 200,
-      boundingBoxY2: 200,
-      imageWidth: 1000,
-      imageHeight: 800,
-      sourceType: SourceType.MachineLearning,
-      isVisible: true,
-      updatedAt: new Date(),
-      deletedAt: null,
-      updateId: '',
-    };
+  describe('probe', () => {
+    it.each([
+      { formatLongName: 'QuickTime / MOV', nbFrames: 'N/A', isFragmented: true },
+      { formatLongName: 'QuickTime / MOV', nbFrames: '557', isFragmented: false },
+      { formatLongName: 'Matroska / WebM', nbFrames: 'N/A', isFragmented: false },
+    ])('should detect fragmentation for $formatLongName with $nbFrames frames', async (testCase) => {
+      const data = {
+        format: { format_name: 'test', format_long_name: testCase.formatLongName },
+        streams: [{ index: 0, codec_type: 'video', codec_name: 'h264', nb_frames: testCase.nbFrames }],
+      } as FfprobeData;
+      vi.spyOn(ffmpeg, 'ffprobe').mockImplementation((...args: unknown[]) =>
+        (args.at(-1) as (error: null, data: FfprobeData) => void)(null, data),
+      );
 
-    const assetDimensions = { width: 1000, height: 800 };
+      const { format } = await sut.probe('/path/to/video');
 
-    describe('with no crop edit', () => {
-      it('should return only currently invisible faces when no crop is provided', () => {
-        const visibleFace = { ...baseFace, id: 'face-visible', isVisible: true };
-        const invisibleFace = { ...baseFace, id: 'face-invisible', isVisible: false };
-        const faces = [visibleFace, invisibleFace];
-        const result = checkFaceVisibility(faces, assetDimensions);
-
-        expect(result.visible).toEqual([invisibleFace]);
-        expect(result.hidden).toEqual([]);
-      });
-
-      it('should return empty arrays when all faces are already visible and no crop is provided', () => {
-        const faces = [baseFace];
-        const result = checkFaceVisibility(faces, assetDimensions);
-
-        expect(result.visible).toEqual([]);
-        expect(result.hidden).toEqual([]);
-      });
-
-      it('should return all faces when all are invisible and no crop is provided', () => {
-        const face1 = { ...baseFace, id: 'face-1', isVisible: false };
-        const face2 = { ...baseFace, id: 'face-2', isVisible: false };
-        const faces = [face1, face2];
-        const result = checkFaceVisibility(faces, assetDimensions);
-
-        expect(result.visible).toEqual([face1, face2]);
-        expect(result.hidden).toEqual([]);
-      });
-    });
-
-    describe('with crop edit', () => {
-      it('should mark face as visible when fully inside crop area', () => {
-        const crop: BoundingBox = { x1: 0, y1: 0, x2: 500, y2: 400 };
-        const faces = [baseFace];
-        const result = checkFaceVisibility(faces, assetDimensions, crop);
-
-        expect(result.visible).toEqual(faces);
-        expect(result.hidden).toEqual([]);
-      });
-
-      it('should mark face as visible when more than 50% inside crop area', () => {
-        const crop: BoundingBox = { x1: 150, y1: 150, x2: 650, y2: 550 };
-        // Face at (100,100)-(200,200), crop starts at (150,150)
-        // Overlap: (150,150)-(200,200) = 50x50 = 2500
-        // Face area: 100x100 = 10000
-        // Overlap percentage: 25% - should be hidden
-        const faces = [baseFace];
-        const result = checkFaceVisibility(faces, assetDimensions, crop);
-
-        expect(result.visible).toEqual([]);
-        expect(result.hidden).toEqual(faces);
-      });
-
-      it('should mark face as hidden when less than 50% inside crop area', () => {
-        const crop: BoundingBox = { x1: 250, y1: 250, x2: 750, y2: 650 };
-        // Face completely outside crop area
-        const faces = [baseFace];
-        const result = checkFaceVisibility(faces, assetDimensions, crop);
-
-        expect(result.visible).toEqual([]);
-        expect(result.hidden).toEqual(faces);
-      });
-
-      it('should mark face as hidden when completely outside crop area', () => {
-        const crop: BoundingBox = { x1: 500, y1: 500, x2: 700, y2: 700 };
-        const faces = [baseFace];
-        const result = checkFaceVisibility(faces, assetDimensions, crop);
-
-        expect(result.visible).toEqual([]);
-        expect(result.hidden).toEqual(faces);
-      });
-
-      it('should handle multiple faces with mixed visibility', () => {
-        const crop: BoundingBox = { x1: 0, y1: 0, x2: 300, y2: 300 };
-        const faceInside: AssetFace = {
-          ...baseFace,
-          id: 'face-inside',
-          boundingBoxX1: 50,
-          boundingBoxY1: 50,
-          boundingBoxX2: 150,
-          boundingBoxY2: 150,
-        };
-        const faceOutside: AssetFace = {
-          ...baseFace,
-          id: 'face-outside',
-          boundingBoxX1: 400,
-          boundingBoxY1: 400,
-          boundingBoxX2: 500,
-          boundingBoxY2: 500,
-        };
-        const faces = [faceInside, faceOutside];
-        const result = checkFaceVisibility(faces, assetDimensions, crop);
-
-        expect(result.visible).toEqual([faceInside]);
-        expect(result.hidden).toEqual([faceOutside]);
-      });
-
-      it('should handle face at exactly 50% overlap threshold', () => {
-        // Face at (0,0)-(100,100), crop at (50,0)-(150,100)
-        // Overlap: (50,0)-(100,100) = 50x100 = 5000
-        // Face area: 100x100 = 10000
-        // Overlap percentage: 50% - exactly at threshold, should be visible
-        const faceAtEdge: AssetFace = {
-          ...baseFace,
-          id: 'face-edge',
-          boundingBoxX1: 0,
-          boundingBoxY1: 0,
-          boundingBoxX2: 100,
-          boundingBoxY2: 100,
-        };
-        const crop: BoundingBox = { x1: 50, y1: 0, x2: 150, y2: 100 };
-        const faces = [faceAtEdge];
-        const result = checkFaceVisibility(faces, assetDimensions, crop);
-
-        expect(result.visible).toEqual([faceAtEdge]);
-        expect(result.hidden).toEqual([]);
-      });
-    });
-
-    describe('with scaled dimensions', () => {
-      it('should handle faces when asset dimensions differ from face image dimensions', () => {
-        // Face stored at 1000x800 resolution, but displaying at 500x400
-        const scaledDimensions = { width: 500, height: 400 };
-        const crop: BoundingBox = { x1: 0, y1: 0, x2: 250, y2: 200 };
-        // Face at (100,100)-(200,200) on 1000x800
-        // Scaled to 500x400: (50,50)-(100,100)
-        // Crop at (0,0)-(250,200) - face is fully inside
-        const faces = [baseFace];
-        const result = checkFaceVisibility(faces, scaledDimensions, crop);
-
-        expect(result.visible).toEqual(faces);
-        expect(result.hidden).toEqual([]);
-      });
+      expect(format.isFragmented).toBe(testCase.isFragmented);
     });
   });
 
-  describe('checkOcrVisibility', () => {
-    const baseOcr: AssetOcrResponseDto & { isVisible: boolean } = {
-      id: 'ocr-1',
-      assetId: 'asset-1',
-      x1: 0.1,
-      y1: 0.1,
-      x2: 0.2,
-      y2: 0.1,
-      x3: 0.2,
-      y3: 0.2,
-      x4: 0.1,
-      y4: 0.2,
-      boxScore: 0.9,
-      textScore: 0.85,
-      text: 'Test OCR',
-      isVisible: false,
-    };
+  describe('generateThumbnail', () => {
+    it('should process random Authentik thumbnail image', async () => {
+      const response = await fetch(
+        'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI2NHB4IiBoZWlnaHQ9IjY0cHgiIHZpZXdCb3g9IjAgMCA2NCA2NCIgdmVyc2lvbj0iMS4xIj48cmVjdCBmaWxsPSIjMzc3YjM3IiBjeD0iMzIiIGN5PSIzMiIgd2lkdGg9IjY0IiBoZWlnaHQ9IjY0IiByPSIzMiIvPjx0ZXh0IHg9IjUwJSIgeT0iNTAlIiBzdHlsZT0iY29sb3I6ICNmZmY7IGxpbmUtaGVpZ2h0OiAxOyBmb250LWZhbWlseTogJ1JlZEhhdFRleHQnLCdPdmVycGFzcycsb3ZlcnBhc3MsaGVsdmV0aWNhLGFyaWFsLHNhbnMtc2VyaWY7ICIgZmlsbD0iI2ZmZiIgYWxpZ25tZW50LWJhc2VsaW5lPSJtaWRkbGUiIGRvbWluYW50LWJhc2VsaW5lPSJtaWRkbGUiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtc2l6ZT0iMjgiIGZvbnQtd2VpZ2h0PSI0MDAiIGR5PSIuMWVtIj5BQTwvdGV4dD48L3N2Zz4=',
+      );
+      const buffer = Buffer.from(await response.arrayBuffer());
+      const dir = mkdtempDisposableSync(join(tmpdir(), 'media-repository-'));
+      const file = join(dir.path, 'test.webp');
+      using decoded = await sut.decodeImage(buffer, { profile: Colorspace.P3, strict: true });
+      await sut.generateThumbnail(
+        decoded,
+        {
+          quality: 80,
+          format: ImageFormat.Webp,
+          effort: ImageEffort.Medium,
+          progressive: false,
+          decodingTier: 0,
+        },
+        file,
+      );
 
-    const assetDimensions = { width: 1000, height: 800 };
-
-    describe('with no crop edit', () => {
-      it('should return only currently invisible OCR items when no crop is provided', () => {
-        const visibleOcr = { ...baseOcr, id: 'ocr-visible', isVisible: true };
-        const invisibleOcr = { ...baseOcr, id: 'ocr-invisible', isVisible: false };
-        const ocrs = [visibleOcr, invisibleOcr];
-        const result = checkOcrVisibility(ocrs, assetDimensions);
-
-        expect(result.visible).toEqual([invisibleOcr]);
-        expect(result.hidden).toEqual([]);
-      });
-
-      it('should return empty arrays when all OCR items are already visible and no crop is provided', () => {
-        const visibleOcr = { ...baseOcr, isVisible: true };
-        const ocrs = [visibleOcr];
-        const result = checkOcrVisibility(ocrs, assetDimensions);
-
-        expect(result.visible).toEqual([]);
-        expect(result.hidden).toEqual([]);
-      });
-
-      it('should return all OCR items when all are invisible and no crop is provided', () => {
-        const ocr1 = { ...baseOcr, id: 'ocr-1', isVisible: false };
-        const ocr2 = { ...baseOcr, id: 'ocr-2', isVisible: false };
-        const ocrs = [ocr1, ocr2];
-        const result = checkOcrVisibility(ocrs, assetDimensions);
-
-        expect(result.visible).toEqual([ocr1, ocr2]);
-        expect(result.hidden).toEqual([]);
-      });
-    });
-
-    describe('with crop edit', () => {
-      it('should mark OCR as visible when fully inside crop area', () => {
-        const crop: BoundingBox = { x1: 0, y1: 0, x2: 500, y2: 400 };
-        // OCR box: (0.1,0.1)-(0.2,0.2) on 1000x800 = (100,80)-(200,160)
-        // Crop: (0,0)-(500,400) - OCR fully inside
-        const ocrs = [baseOcr];
-        const result = checkOcrVisibility(ocrs, assetDimensions, crop);
-
-        expect(result.visible).toEqual(ocrs);
-        expect(result.hidden).toEqual([]);
-      });
-
-      it('should mark OCR as hidden when completely outside crop area', () => {
-        const crop: BoundingBox = { x1: 500, y1: 500, x2: 700, y2: 700 };
-        // OCR box: (100,80)-(200,160) - completely outside crop
-        const ocrs = [baseOcr];
-        const result = checkOcrVisibility(ocrs, assetDimensions, crop);
-
-        expect(result.visible).toEqual([]);
-        expect(result.hidden).toEqual(ocrs);
-      });
-
-      it('should mark OCR as hidden when less than 50% inside crop area', () => {
-        const crop: BoundingBox = { x1: 150, y1: 120, x2: 650, y2: 520 };
-        // OCR box: (100,80)-(200,160)
-        // Crop: (150,120)-(650,520)
-        // Overlap: (150,120)-(200,160) = 50x40 = 2000
-        // OCR area: 100x80 = 8000
-        // Overlap percentage: 25% - should be hidden
-        const ocrs = [baseOcr];
-        const result = checkOcrVisibility(ocrs, assetDimensions, crop);
-
-        expect(result.visible).toEqual([]);
-        expect(result.hidden).toEqual(ocrs);
-      });
-
-      it('should handle multiple OCR items with mixed visibility', () => {
-        const crop: BoundingBox = { x1: 0, y1: 0, x2: 300, y2: 300 };
-        const ocrInside = {
-          ...baseOcr,
-          id: 'ocr-inside',
-        };
-        const ocrOutside = {
-          ...baseOcr,
-          id: 'ocr-outside',
-          x1: 0.5,
-          y1: 0.5,
-          x2: 0.6,
-          y2: 0.5,
-          x3: 0.6,
-          y3: 0.6,
-          x4: 0.5,
-          y4: 0.6,
-        };
-        const ocrs = [ocrInside, ocrOutside];
-        const result = checkOcrVisibility(ocrs, assetDimensions, crop);
-
-        expect(result.visible).toEqual([ocrInside]);
-        expect(result.hidden).toEqual([ocrOutside]);
-      });
-
-      it('should handle OCR boxes with rotated/skewed polygons', () => {
-        // OCR with a rotated bounding box (not axis-aligned)
-        const rotatedOcr = {
-          ...baseOcr,
-          id: 'ocr-rotated',
-          x1: 0.15,
-          y1: 0.1,
-          x2: 0.25,
-          y2: 0.15,
-          x3: 0.2,
-          y3: 0.25,
-          x4: 0.1,
-          y4: 0.2,
-        };
-        const crop: BoundingBox = { x1: 0, y1: 0, x2: 300, y2: 300 };
-        const ocrs = [rotatedOcr];
-        const result = checkOcrVisibility(ocrs, assetDimensions, crop);
-
-        expect(result.visible).toEqual([rotatedOcr]);
-        expect(result.hidden).toEqual([]);
-      });
-    });
-
-    describe('visibility is only affected by crop (not rotate or mirror)', () => {
-      it('should keep all OCR items visible when there is no crop regardless of other transforms', () => {
-        // Rotate and mirror edits don't affect visibility - only crop does
-        // The visibility functions only take an optional crop parameter
-        const ocrs = [baseOcr];
-
-        // Without any crop, all OCR items remain visible
-        const result = checkOcrVisibility(ocrs, assetDimensions);
-
-        expect(result.visible).toEqual(ocrs);
-        expect(result.hidden).toEqual([]);
-      });
-
-      it('should only consider crop for visibility calculation', () => {
-        // Even if the image will be rotated/mirrored, visibility is determined
-        // solely by whether the OCR box overlaps with the crop area
-        const crop: BoundingBox = { x1: 0, y1: 0, x2: 300, y2: 300 };
-
-        const ocrInsideCrop = {
-          ...baseOcr,
-          id: 'ocr-inside',
-          // OCR at (0.1,0.1)-(0.2,0.2) = (100,80)-(200,160) on 1000x800, inside crop
-        };
-
-        const ocrOutsideCrop = {
-          ...baseOcr,
-          id: 'ocr-outside',
-          x1: 0.5,
-          y1: 0.5,
-          x2: 0.6,
-          y2: 0.5,
-          x3: 0.6,
-          y3: 0.6,
-          x4: 0.5,
-          y4: 0.6,
-          // OCR at (500,400)-(600,480) on 1000x800, outside crop
-        };
-
-        const ocrs = [ocrInsideCrop, ocrOutsideCrop];
-        const result = checkOcrVisibility(ocrs, assetDimensions, crop);
-
-        // OCR inside crop area is visible, OCR outside is hidden
-        // This is true regardless of any subsequent rotate/mirror operations
-        expect(result.visible).toEqual([ocrInsideCrop]);
-        expect(result.hidden).toEqual([ocrOutsideCrop]);
-      });
+      expect(statSync(file).blksize).toBeGreaterThan(0);
     });
   });
 });

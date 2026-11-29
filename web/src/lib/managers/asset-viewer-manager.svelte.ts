@@ -1,12 +1,14 @@
-import { getAssetInfo, type AssetResponseDto } from '@immich/sdk';
+import { authManager } from '#lib/managers/auth-manager.svelte.ts';
+import { userPreferencesManager } from '#lib/managers/user-preferences-manager.svelte.ts';
+import { getAssetInfoQuery } from '#lib/queries/asset.query.ts';
+import { queryClient } from '#lib/queries/client.ts';
+import type { ImageLoaderStatus } from '#lib/utils/adaptive-image-loader.svelte.ts';
+import { canCopyImageToClipboard } from '#lib/utils/asset-utils.ts';
+import { BaseEventManager } from '#lib/utils/base-event-manager.svelte.ts';
+import type { AssetGridRouteSearchParams } from '#lib/utils/navigation.ts';
+import { type AssetResponseDto } from '@immich/sdk';
 import type { ZoomImageWheelState } from '@zoom-image/core';
 import { cubicOut } from 'svelte/easing';
-import { authManager } from '$lib/managers/auth-manager.svelte';
-import type { ImageLoaderStatus } from '$lib/utils/adaptive-image-loader.svelte';
-import { canCopyImageToClipboard } from '$lib/utils/asset-utils';
-import { BaseEventManager } from '$lib/utils/base-event-manager.svelte';
-import type { AssetGridRouteSearchParams } from '$lib/utils/navigation';
-import { PersistedLocalStorage } from '$lib/utils/persisted';
 
 export interface Faces {
   id: string;
@@ -17,9 +19,6 @@ export interface Faces {
   boundingBoxY1: number;
   boundingBoxY2: number;
 }
-
-const isShowDetailPanel = new PersistedLocalStorage<boolean>('asset-viewer-state', false);
-const isShowAssetPath = new PersistedLocalStorage<boolean>('asset-viewer-show-path', false);
 
 const createDefaultZoomState = (): ZoomImageWheelState => ({
   currentRotation: 0,
@@ -34,6 +33,8 @@ export type Events = {
   ZoomChange: [ZoomImageWheelState];
   Copy: [];
   FaceEditModeChange: [boolean];
+  AssetLeave: [{ asset: AssetResponseDto; reason: 'trash' | 'delete' | 'archive' | 'lock' | 'unlock' }];
+  AssetReturn: [AssetResponseDto];
 };
 
 class AssetViewerManager extends BaseEventManager<Events> {
@@ -75,11 +76,11 @@ class AssetViewerManager extends BaseEventManager<Events> {
   }
 
   get isShowDetailPanel() {
-    return isShowDetailPanel.current;
+    return userPreferencesManager.showDetailPanel;
   }
 
   get isShowAssetPath() {
-    return isShowAssetPath.current;
+    return userPreferencesManager.showAssetPath;
   }
 
   get isFaceEditMode() {
@@ -121,11 +122,11 @@ class AssetViewerManager extends BaseEventManager<Events> {
   }
 
   private set isShowDetailPanel(value: boolean) {
-    isShowDetailPanel.current = value;
+    userPreferencesManager.showDetailPanel = value;
   }
 
   private set isShowAssetPath(value: boolean) {
-    isShowAssetPath.current = value;
+    userPreferencesManager.showAssetPath = value;
   }
 
   onZoomChange(state: ZoomImageWheelState) {
@@ -254,7 +255,7 @@ class AssetViewerManager extends BaseEventManager<Events> {
   }
 
   async setAssetId(id: string): Promise<AssetResponseDto> {
-    const asset = await getAssetInfo({ ...authManager.params, id });
+    const asset = await queryClient.query(getAssetInfoQuery({ ...authManager.params, id }));
     this.setAsset(asset);
     return asset;
   }

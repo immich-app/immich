@@ -7,14 +7,15 @@ import {
   DvSignalCompatibility,
   H264Profile,
   HevcProfile,
-} from 'src/enum';
-import { AudioStreamInfo, VideoFormat, VideoInfo, VideoStreamInfo } from 'src/types';
+} from 'src/enum.js';
+import type { AudioStreamInfo, VideoFormat, VideoInfo, VideoStreamInfo } from 'src/types.js';
 
 const probeStubDefaultFormat: VideoFormat = {
   formatName: 'mov,mp4,m4a,3gp,3g2,mj2',
   formatLongName: 'QuickTime / MOV',
   duration: 0,
   bitrate: 0,
+  isFragmented: false,
 };
 
 const probeStubDefaultVideoStream: VideoStreamInfo[] = [
@@ -186,6 +187,7 @@ export const videoInfoStub = {
       formatLongName: 'MPEG-TS (MPEG-2 Transport Stream)',
       duration: 0,
       bitrate: 0,
+      isFragmented: false,
     },
   }),
   videoStreamHDR: Object.freeze<VideoInfo>({
@@ -288,6 +290,31 @@ export const videoInfoStub = {
       },
     ],
   }),
+  videoStreamRotatedHorizontal2160p: Object.freeze<VideoInfo>({
+    ...probeStubDefault,
+    videoStreams: [
+      {
+        index: 0,
+        height: 3840,
+        width: 2160,
+        codecName: 'h264',
+        frameCount: 100,
+        rotation: 90,
+        bitrate: 0,
+        colorPrimaries: ColorPrimaries.Bt709,
+        colorTransfer: ColorTransfer.Bt709,
+        colorMatrix: ColorMatrix.Bt709,
+        pixelFormat: 'yuv420p',
+        frameRate: 60,
+        timeBase: 600,
+        profile: H264Profile.High,
+        level: null,
+        dvBlSignalCompatibilityId: null,
+        dvLevel: null,
+        dvProfile: null,
+      },
+    ],
+  }),
   videoStreamOddHeight: Object.freeze<VideoInfo>({
     ...probeStubDefault,
     videoStreams: [
@@ -364,6 +391,7 @@ export const videoInfoStub = {
       formatLongName: 'Matroska / WebM',
       duration: 0,
       bitrate: 0,
+      isFragmented: false,
     },
   }),
   videoStreamVp9: Object.freeze<VideoInfo>({
@@ -374,6 +402,7 @@ export const videoInfoStub = {
       formatLongName: 'Matroska / WebM',
       duration: 0,
       bitrate: 0,
+      isFragmented: false,
     },
   }),
   videoStreamH264: Object.freeze<VideoInfo>({
@@ -388,6 +417,7 @@ export const videoInfoStub = {
       formatLongName: 'AVI (Audio Video Interleaved)',
       duration: 0,
       bitrate: 0,
+      isFragmented: false,
     },
   }),
   videoStreamReserved: Object.freeze<VideoInfo>({
@@ -505,6 +535,7 @@ export const eiffelTower = {
     formatLongName: 'QuickTime / MOV',
     duration: 22_616,
     bitrate: 5_128_622,
+    isFragmented: false,
   },
 };
 
@@ -546,6 +577,7 @@ export const waterfall = {
     formatLongName: 'QuickTime / MOV',
     duration: 10_359,
     bitrate: 43_363_499,
+    isFragmented: false,
   },
 };
 
@@ -591,5 +623,6 @@ export const train = {
     formatLongName: 'QuickTime / MOV',
     duration: 21_738,
     bitrate: 12_595_191,
+    isFragmented: false,
   },
 };

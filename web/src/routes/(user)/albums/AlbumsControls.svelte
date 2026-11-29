@@ -1,19 +1,18 @@
 <script lang="ts">
-  import { invalidate } from '$app/navigation';
-  import Dropdown from '$lib/elements/Dropdown.svelte';
-  import GroupTab from '$lib/elements/GroupTab.svelte';
-  import SearchBar from '$lib/elements/SearchBar.svelte';
+  import Dropdown from '#lib/elements/Dropdown.svelte';
+  import GroupTab from '#lib/elements/GroupTab.svelte';
+  import SearchBar from '#lib/elements/SearchBar.svelte';
+  import { invalidateAlbums } from '#lib/queries/album.query.ts';
+  import { handleScanAllLibraries } from '#lib/services/library.service.ts';
   import {
     AlbumFilter,
     AlbumGroupBy,
     AlbumSortBy,
     AlbumViewMode,
-    albumViewSettings,
     SortOrder,
-  } from '$lib/stores/preferences.store';
+    albumViewSettings,
+  } from '#lib/stores/preferences.store.ts';
   import {
-    type AlbumGroupOptionMetadata,
-    type AlbumSortOptionMetadata,
     collapseAllAlbumGroups,
     createAlbumAndRedirect,
     expandAllAlbumGroups,
@@ -23,8 +22,9 @@
     getSelectedAlbumGroupOption,
     groupOptionsMetadata,
     sortOptionsMetadata,
-  } from '$lib/utils/album-utils';
-  import { handleScanAllLibraries } from '$lib/services/library.service';
+    type AlbumGroupOptionMetadata,
+    type AlbumSortOptionMetadata,
+  } from '#lib/utils/album-utils.ts';
   import { Button, IconButton, Text } from '@immich/ui';
   import {
     mdiArrowDownThin,
@@ -59,7 +59,7 @@
     isSyncing = true;
     try {
       await handleScanAllLibraries({ wait: true });
-      await invalidate('albums:data');
+      await invalidateAlbums();
     } finally {
       isSyncing = false;
     }

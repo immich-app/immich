@@ -1,13 +1,13 @@
 import { Injectable } from '@nestjs/common';
-import { Insertable, Kysely, Updateable } from 'kysely';
+import type { Insertable, Kysely, Updateable } from 'kysely';
 import { jsonObjectFrom } from 'kysely/helpers/postgres';
 import { DateTime } from 'luxon';
 import { InjectKysely } from 'nestjs-kysely';
-import { columns } from 'src/database';
-import { DummyValue, GenerateSql } from 'src/decorators';
-import { DB } from 'src/schema';
-import { SessionTable } from 'src/schema/tables/session.table';
-import { asUuid } from 'src/utils/database';
+import { columns, type TransactionHandle } from 'src/database.js';
+import { DummyValue, GenerateSql } from 'src/decorators.js';
+import { DB } from 'src/schema/index.js';
+import { SessionTable } from 'src/schema/tables/session.table.js';
+import { asUuid } from 'src/utils/database.js';
 
 @Injectable()
 export class SessionRepository {
@@ -35,9 +35,10 @@ export class SessionRepository {
       .executeTakeFirst();
   }
 
-  @GenerateSql({ params: [DummyValue.UUID] })
-  async isPendingSyncReset(id: string) {
-    const result = await this.db
+  @GenerateSql({ params: [DummyValue.UUID, DummyValue.TRANSACTION] })
+  async isPendingSyncReset(id: string, trx: TransactionHandle) {
+    const result = await trx
+      .unwrap()
       .selectFrom('session')
       .select(['isPendingSyncReset'])
       .where('id', '=', id)

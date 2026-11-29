@@ -1,9 +1,9 @@
-import { AssetController } from 'src/controllers/asset.controller';
-import { AssetMetadataKey } from 'src/enum';
-import { AssetService } from 'src/services/asset.service';
 import request from 'supertest';
-import { factory } from 'test/small.factory';
-import { ControllerContext, controllerSetup, mockBaseService } from 'test/utils';
+import { AssetController } from 'src/controllers/asset.controller.js';
+import { AssetMetadataKey } from 'src/enum.js';
+import { AssetService } from 'src/services/asset.service.js';
+import { factory } from 'test/small.factory.js';
+import { ControllerContext, controllerSetup, mockBaseService } from 'test/utils.js';
 
 describe(AssetController.name, () => {
   let ctx: ControllerContext;
@@ -50,6 +50,15 @@ describe(AssetController.name, () => {
         .send({ ids: [id], duplicateId: null });
 
       expect(service.updateAll).toHaveBeenCalledWith(undefined, expect.objectContaining({ duplicateId: null }));
+    });
+
+    it.each([null, ''])('should store %j as an empty description', async (description) => {
+      const id = factory.uuid();
+      const { status } = await request(ctx.getHttpServer())
+        .put(`/assets`)
+        .send({ ids: [id], description });
+      expect(status).toBe(204);
+      expect(service.updateAll).toHaveBeenCalledWith(undefined, { ids: [id], description: '' });
     });
   });
 
@@ -227,6 +236,13 @@ describe(AssetController.name, () => {
         expect(service.update).toHaveBeenCalledWith(undefined, assetId, test);
         expect(status).toBe(200);
       }
+    });
+
+    it.each([null, ''])('should store %j as an empty description', async (description) => {
+      const id = factory.uuid();
+      const { status } = await request(ctx.getHttpServer()).put(`/assets/${id}`).send({ description });
+      expect(status).toBe(200);
+      expect(service.update).toHaveBeenCalledWith(undefined, id, { description: '' });
     });
   });
 

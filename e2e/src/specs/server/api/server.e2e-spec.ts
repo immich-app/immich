@@ -1,6 +1,6 @@
 import { LoginResponseDto } from '@immich/sdk';
-import { createUserDto } from 'src/fixtures';
-import { app, utils } from 'src/utils';
+import { createUserDto } from 'src/fixtures.js';
+import { app, utils } from 'src/utils.js';
 import request from 'supertest';
 import { beforeAll, describe, expect, it } from 'vitest';
 
@@ -18,6 +18,17 @@ describe('/server', () => {
     await utils.resetDatabase();
     admin = await utils.adminSetup({ onboarding: false });
     nonAdmin = await utils.userSetup(admin.accessToken, createUserDto.user1);
+  });
+
+  describe('form bodies', () => {
+    it('should not be accepted by a json endpoint', async () => {
+      const { status } = await request(app)
+        .post('/admin/users')
+        .set('Authorization', `Bearer ${admin.accessToken}`)
+        .type('form')
+        .send(createUserDto.user2);
+      expect(status).toBe(400);
+    });
   });
 
   describe('GET /server/about', () => {
@@ -98,6 +109,7 @@ describe('/server', () => {
         configFile: false,
         duplicateDetection: false,
         facialRecognition: false,
+        backups: false,
         map: true,
         reverseGeocoding: true,
         importFaces: false,

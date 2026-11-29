@@ -1,12 +1,15 @@
 ---
-sidebar_position: 30
+sidebar_position: 20
 ---
 
 # Docker Compose [Recommended]
 
 Docker Compose is the recommended method to run Immich in production. Below are the steps to deploy Immich with Docker Compose.
 
+import ComposeBuilder from '/docs/partials/_compose-builder.mdx';
 import DockerComposeSteps from '/docs/partials/_docker-compose-install-steps.mdx';
+
+<ComposeBuilder />
 
 <DockerComposeSteps />
 
@@ -27,6 +30,8 @@ See the previous paragraph about installing from the official Docker repository.
 If you get an error `can't set healthcheck.start_interval as feature require Docker Engine v25 or later`, it helps to comment out the line for `start_interval` in the `database` section of the `docker-compose.yml` file.
 :::
 
-## Next Steps
+## Next steps
 
 Read the [Post Installation](/install/post-install.mdx) steps and [upgrade instructions](/install/upgrading.md).
+
+If Immich will be reachable from the internet, put it behind a [reverse proxy](/administration/reverse-proxy.md).

@@ -1,7 +1,7 @@
-import { createZodDto } from 'nestjs-zod';
-import { AssetOrderSchema, UserAvatarColorSchema } from 'src/enum';
-import { UserPreferences } from 'src/types';
+import { createZodDto } from '@immich/nestjs-standard-schema/zod';
 import z from 'zod';
+import { AssetOrderSchema, PersonUpdateStrategySchema, UserAvatarColorSchema } from 'src/enum.js';
+import type { UserPreferences } from 'src/types.js';
 
 const AlbumsUpdateSchema = z
   .object({
@@ -22,6 +22,7 @@ const MemoriesUpdateSchema = z
   .object({
     enabled: z.boolean().optional().describe('Whether memories are enabled'),
     duration: z.int().min(1).optional().describe('Memory duration in seconds'),
+    sidebarWeb: z.boolean().optional().describe('Whether memories appear in web sidebar'),
   })
   .optional()
   .meta({ id: 'MemoriesUpdate' });
@@ -46,6 +47,7 @@ const PeopleUpdateSchema = z
     enabled: z.boolean().optional().describe('Whether people are enabled'),
     sidebarWeb: z.boolean().optional().describe('Whether people appear in web sidebar'),
     minimumFaces: z.int().min(1).optional().describe('People face threshold'),
+    updateStrategy: PersonUpdateStrategySchema.optional(),
   })
   .optional()
   .meta({ id: 'PeopleUpdate' });
@@ -105,24 +107,6 @@ const RecentlyAddedUpdateSchema = z
   .optional()
   .meta({ id: 'RecentlyAddedUpdate' });
 
-const UserPreferencesUpdateSchema = z
-  .object({
-    albums: AlbumsUpdateSchema,
-    avatar: AvatarUpdateSchema,
-    cast: CastUpdateSchema,
-    download: DownloadUpdateSchema,
-    emailNotifications: EmailNotificationsUpdateSchema,
-    folders: FoldersUpdateSchema,
-    memories: MemoriesUpdateSchema,
-    people: PeopleUpdateSchema,
-    purchase: PurchaseUpdateSchema,
-    ratings: RatingsUpdateSchema,
-    sharedLinks: SharedLinksUpdateSchema,
-    tags: TagsUpdateSchema,
-    recentlyAdded: RecentlyAddedUpdateSchema,
-  })
-  .meta({ id: 'UserPreferencesUpdateDto' });
-
 const AlbumsResponseSchema = z
   .object({
     defaultAssetOrder: AssetOrderSchema,
@@ -140,6 +124,7 @@ const MemoriesResponseSchema = z
   .object({
     enabled: z.boolean().describe('Whether memories are enabled'),
     duration: z.int().describe('Memory duration in seconds'),
+    sidebarWeb: z.boolean().describe('Whether memories appear in web sidebar'),
   })
   .meta({ id: 'MemoriesResponse' });
 
@@ -148,6 +133,7 @@ const PeopleResponseSchema = z
     enabled: z.boolean().describe('Whether people are enabled'),
     sidebarWeb: z.boolean().describe('Whether people appear in web sidebar'),
     minimumFaces: z.int().min(1).optional().describe('People face threshold'),
+    updateStrategy: PersonUpdateStrategySchema,
   })
   .meta({ id: 'PeopleResponse' });
 
@@ -205,25 +191,36 @@ const RecentlyAddedResponseSchema = z
   })
   .meta({ id: 'RecentlyAddedResponse' });
 
-const UserPreferencesResponseSchema = z
-  .object({
-    albums: AlbumsResponseSchema,
-    folders: FoldersResponseSchema,
-    memories: MemoriesResponseSchema,
-    people: PeopleResponseSchema,
-    ratings: RatingsResponseSchema,
-    sharedLinks: SharedLinksResponseSchema,
-    tags: TagsResponseSchema,
-    emailNotifications: EmailNotificationsResponseSchema,
-    download: DownloadResponseSchema,
-    purchase: PurchaseResponseSchema,
-    cast: CastResponseSchema,
-    recentlyAdded: RecentlyAddedResponseSchema,
-  })
-  .meta({ id: 'UserPreferencesResponseDto' });
+export class UserPreferencesUpdateDto extends createZodDto({
+  albums: AlbumsUpdateSchema,
+  avatar: AvatarUpdateSchema,
+  cast: CastUpdateSchema,
+  download: DownloadUpdateSchema,
+  emailNotifications: EmailNotificationsUpdateSchema,
+  folders: FoldersUpdateSchema,
+  memories: MemoriesUpdateSchema,
+  people: PeopleUpdateSchema,
+  purchase: PurchaseUpdateSchema,
+  ratings: RatingsUpdateSchema,
+  sharedLinks: SharedLinksUpdateSchema,
+  tags: TagsUpdateSchema,
+  recentlyAdded: RecentlyAddedUpdateSchema,
+}) {}
 
-export class UserPreferencesUpdateDto extends createZodDto(UserPreferencesUpdateSchema) {}
-export class UserPreferencesResponseDto extends createZodDto(UserPreferencesResponseSchema) {}
+export class UserPreferencesResponseDto extends createZodDto({
+  albums: AlbumsResponseSchema,
+  folders: FoldersResponseSchema,
+  memories: MemoriesResponseSchema,
+  people: PeopleResponseSchema,
+  ratings: RatingsResponseSchema,
+  sharedLinks: SharedLinksResponseSchema,
+  tags: TagsResponseSchema,
+  emailNotifications: EmailNotificationsResponseSchema,
+  download: DownloadResponseSchema,
+  purchase: PurchaseResponseSchema,
+  cast: CastResponseSchema,
+  recentlyAdded: RecentlyAddedResponseSchema,
+}) {}
 
 export const mapPreferences = (preferences: UserPreferences): UserPreferencesResponseDto => {
   return preferences;
