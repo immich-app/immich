@@ -402,40 +402,92 @@ class NativeSyncApiImpl: ImmichPlugin, NativeSyncApi, FlutterPlugin {
       let options = PHAssetResourceRequestOptions()
       options.isNetworkAccessAllowed = allowNetworkAccess
       
-      return await withCheckedContinuation { continuation in
-        var hasher = Insecure.SHA1()
-        
-        requestRef.id = PHAssetResourceManager.default().requestData(
-          for: resource,
-          options: options,
-          dataReceivedHandler: { data in
-            hasher.update(data: data)
-          },
-          completionHandler: { error in
-            let result: HashResult? = switch (error) {
-            case let e as PHPhotosError where e.code == .userCancelled: nil
-            case let .some(e): HashResult(
-              assetId: asset.localIdentifier,
-              error: "Failed to hash asset: \(e.localizedDescription)",
-              hash: nil
-            )
-            case .none:
-              HashResult(
-                assetId: asset.localIdentifier,
-                error: nil,
-                hash: Data(hasher.finalize()).base64EncodedString()
-              )
+      // Photos provides no timeout for requestData. If the completion handler
+      // never fires (typically a stalled iCloud download), the await hangs the
+      // whole hash batch and the app stays in "preparing" forever. Race the
+      // request against a wall-clock deadline; when the deadline wins, fail
+      // this asset so the next hash run can retry it.
+      let timeout = hashRequestTimeout(for: resource)
+      return await withTaskGroup(of: HashResult?.self) { group in
+        group.addTask {
+          await withTaskCancellationHandler(
+            operation: {
+              await withCheckedContinuation { continuation in
+                var hasher = Insecure.SHA1()
+
+                requestRef.id = PHAssetResourceManager.default().requestData(
+                  for: resource,
+                  options: options,
+                  dataReceivedHandler: { data in
+                    hasher.update(data: data)
+                  },
+                  completionHandler: { error in
+                    let result: HashResult? = switch (error) {
+                    case let e as PHPhotosError where e.code == .userCancelled: nil
+                    case let .some(e): HashResult(
+                      assetId: asset.localIdentifier,
+                      error: "Failed to hash asset: \(e.localizedDescription)",
+                      hash: nil
+                    )
+                    case .none:
+                      HashResult(
+                        assetId: asset.localIdentifier,
+                        error: nil,
+                        hash: Data(hasher.finalize()).base64EncodedString()
+                      )
+                    }
+                    continuation.resume(returning: result)
+                  }
+                )
+              }
+            },
+            onCancel: {
+              // When the timeout wins, this task is cancelled; abort the
+              // in-flight fetch so its completion handler fires and the task
+              // can finish.
+              guard let requestId = requestRef.id else { return }
+              PHAssetResourceManager.default().cancelDataRequest(requestId)
             }
-            continuation.resume(returning: result)
-          }
-        )
+          )
+        }
+        group.addTask {
+          try? await Task.sleep(nanoseconds: UInt64(timeout * 1_000_000_000))
+          return HashResult(
+            assetId: asset.localIdentifier,
+            error: "Timed out fetching asset data; will retry on the next backup",
+            hash: nil
+          )
+        }
+
+        // `nil` only arrives from the request task on user cancellation,
+        // preserving the existing cancel semantics; the timeout task always
+        // returns a non-nil error result.
+        guard let result = await group.next() else {
+          return nil
+        }
+        group.cancelAll()
+        return result
       }
     }, onCancel: {
       guard let requestId = requestRef.id else { return }
       PHAssetResourceManager.default().cancelDataRequest(requestId)
     })
   }
-  
+
+  /// Wall-clock deadline for one asset's data request. `PHAssetResourceManager.requestData`
+  /// has no timeout, so a stalled fetch (usually an iCloud original that stops
+  /// downloading) would hang the hash batch indefinitely. The deadline assumes
+  /// a minimum sustained transfer rate with 2x margin plus base time to start
+  /// the fetch; healthy transfers finish long before it.
+  private func hashRequestTimeout(for resource: PHAssetResource) -> TimeInterval {
+    let length = resource.valueLength
+    guard length > 0 else {
+      return 600 // unknown size: 10 minutes
+    }
+    let minimumBytesPerSecond: Int64 = 512 * 1024
+    return 60 + (Double(length) / Double(minimumBytesPerSecond)) * 2
+  }
+
   func getTrashedAssets() throws -> [String: [PlatformAsset]] {
     throw PigeonError(code: kUnsupportedOSError, message: "This feature not supported on iOS.", details: nil)
   }
