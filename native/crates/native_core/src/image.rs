@@ -7,6 +7,7 @@ use rs_vips::enums::{Angle, Direction, Interpretation};
 use crate::colour::{self, Colour, Linear, Profile};
 use crate::gain;
 use crate::io::{Encode, Hdr, Source};
+use crate::raw;
 use crate::vips::{self, Result};
 
 #[napi(object)]
@@ -54,7 +55,7 @@ pub struct Transform {
 }
 
 impl Fit {
-    fn scale(self, image: &Image, size: Option<u32>) -> Option<f64> {
+    pub(crate) fn scale(self, image: &Image, size: Option<u32>) -> Option<f64> {
         let (width, height) = (f64::from(image.get_width()), f64::from(image.get_height()));
         let side = match self {
             Self::Inside => width.max(height),
@@ -112,10 +113,9 @@ pub struct Bitmap {
 
 impl Bitmap {
     pub fn decode(source: Source, options: &Decode) -> Result<Self> {
-        let image = source.open(options.strict)?;
-        let scale = Fit::Outside.scale(&image, options.size);
+        vips::init()?;
         let load = |mut linear: Linear| -> Result<Linear> {
-            if let Some(scale) = scale {
+            if let Some(scale) = Fit::Outside.scale(linear.image(), options.size) {
                 linear = linear.resize(scale)?;
             }
             let linear = linear.map(|image| {
@@ -131,6 +131,20 @@ impl Bitmap {
             linear.image().getpoint(0, 0)?;
             linear.map(|image| Ok(image.copy_memory()?))
         };
+        // rawler reads the gain table from a path, so camera RAW is developed from files alone.
+        if let Source::File(path) = source
+            && raw::is_raw(path)
+        {
+            let (linear, adjust) = raw::develop(path, options.size)?;
+            return Ok(Self {
+                linear: load(adjust.apply(&linear)?)?,
+                restored: None,
+                colour: Colour::Pq,
+                profile: options.profile,
+                headroom: Arc::default(),
+            });
+        }
+        let image = source.open(options.strict)?;
         let colour = Colour::of(&image, options.profile)?;
         let gained = image.get_typeof("gainmap-data")? != 0;
         let linear = Linear::new(&image)?;

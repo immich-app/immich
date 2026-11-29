@@ -1,3 +1,4 @@
+use std::ffi::{CStr, CString};
 use std::fmt;
 use std::sync::OnceLock;
 
@@ -119,6 +120,19 @@ fn failure(what: &str) -> Error {
     let detail = Vips::error_buffer().unwrap_or_default();
     Vips::error_clear();
     Error(format!("{what}: {detail}"))
+}
+
+pub(crate) fn loader(path: &str) -> Option<&'static CStr> {
+    // The suffix keeps brackets in the file's own name from being read as options.
+    let path = CString::new(format!("{path}[]")).ok()?;
+    // SAFETY: the path is a C string, and libvips returns the name of a class, which is never freed.
+    let loader = unsafe { bindings::vips_foreign_find_load(path.as_ptr()) };
+    if loader.is_null() {
+        Vips::error_clear();
+        return None;
+    }
+    // SAFETY: as above.
+    Some(unsafe { CStr::from_ptr(loader) })
 }
 
 /// A share of an image's pixels are no brighter than this, in the unit of its linear light.
