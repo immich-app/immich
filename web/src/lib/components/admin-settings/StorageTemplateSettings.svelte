@@ -7,7 +7,7 @@
   import { authManager } from '#lib/managers/auth-manager.svelte.ts';
   import { featureFlagsManager } from '#lib/managers/feature-flags-manager.svelte.ts';
   import StorageTemplateVariablesModal from '#lib/modals/StorageTemplateVariablesModal.svelte';
-  import { createPreloadedQuery, executeMutation } from '#lib/queries/client.ts';
+  import { createPreloadedQuery, createQuery, executeMutation } from '#lib/queries/client.ts';
   import {
     getAdminConfigQuery,
     getStorageTemplateOptionsQuery,
@@ -18,7 +18,7 @@
   import type { AdminConfigStorageTemplateDto } from '@immich/sdk';
   import { Code, Heading, IconButton, Link, Text, modalManager } from '@immich/ui';
   import { mdiInformationOutline } from '@mdi/js';
-  import { createQuery, keepPreviousData } from '@tanstack/svelte-query';
+  import { keepPreviousData } from '@tanstack/svelte-query';
   import { cloneDeep, debounce } from 'lodash-es';
   import { onDestroy, untrack } from 'svelte';
   import { t } from 'svelte-i18n';

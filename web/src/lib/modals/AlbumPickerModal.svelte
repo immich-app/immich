@@ -6,19 +6,18 @@
     isSelectableRowType,
   } from '#lib/components/shared-components/album-selection/album-selection-utils.ts';
   import { createAlbumMutation, getAllAlbumsQuery, getRecentAlbumsQuery } from '#lib/queries/album.query.ts';
-  import { executeMutation, queryClient } from '#lib/queries/client.ts';
+  import { createQuery, executeMutation } from '#lib/queries/client.ts';
   import { albumViewSettings } from '#lib/stores/preferences.store.ts';
   import { type AlbumResponseDto } from '@immich/sdk';
   import { Button, Icon, Modal, ModalBody, ModalFooter, Text } from '@immich/ui';
   import { mdiKeyboardReturn } from '@mdi/js';
-  import { createQuery } from '@tanstack/svelte-query';
   import { t } from 'svelte-i18n';
   import AlbumListItem from '../components/asset-viewer/AlbumListItem.svelte';
   import NewAlbumListItem from '../components/shared-components/album-selection/NewAlbumListItem.svelte';
 
   const queries = {
-    albums: createQuery(getAllAlbumsQuery, () => queryClient),
-    recentAlbums: createQuery(getRecentAlbumsQuery, () => queryClient),
+    albums: createQuery(getAllAlbumsQuery),
+    recentAlbums: createQuery(getRecentAlbumsQuery),
   };
 
   const albums = $derived(queries.albums.data ?? []);

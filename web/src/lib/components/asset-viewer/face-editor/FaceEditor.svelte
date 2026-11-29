@@ -2,7 +2,7 @@
   import ImageThumbnail from '#lib/components/assets/thumbnail/ImageThumbnail.svelte';
   import { assetViewerManager } from '#lib/managers/asset-viewer-manager.svelte.ts';
   import FaceCreateTagModal from '#lib/modals/CreateFaceModal.svelte';
-  import { executeMutation, queryClient } from '#lib/queries/client.ts';
+  import { createQuery, executeMutation } from '#lib/queries/client.ts';
   import { createFaceMutation } from '#lib/queries/face.query.ts';
   import { getAllPeopleQuery } from '#lib/queries/person.query.ts';
   import { faceManager } from '#lib/stores/face.svelte.ts';
@@ -12,7 +12,6 @@
   import { normalizeSearchString } from '#lib/utils/string-utils.ts';
   import { type PersonResponseDto } from '@immich/sdk';
   import { Button, Input, modalManager, shortcut, toastManager } from '@immich/ui';
-  import { createQuery } from '@tanstack/svelte-query';
   import { Canvas, InteractiveFabricObject, Rect } from 'fabric';
   import { clamp } from 'lodash-es';
   import { onDestroy, onMount, tick } from 'svelte';
@@ -33,10 +32,7 @@
   let faceSelectorEl: HTMLDivElement | undefined = $state();
   let scrollableListEl: HTMLDivElement | undefined = $state();
   let searchInputEl: HTMLInputElement | null = $state(null);
-  const query = createQuery(
-    () => ({ ...getAllPeopleQuery({ page: 1, size: 1000, withHidden: false }), staleTime: 0 }),
-    () => queryClient,
-  );
+  const query = createQuery(() => ({ ...getAllPeopleQuery({ page: 1, size: 1000, withHidden: false }), staleTime: 0 }));
   const candidates = $derived(query.data?.people ?? []);
 
   let searchTerm = $state('');

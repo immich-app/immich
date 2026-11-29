@@ -17,7 +17,7 @@
   import { onResourceDelete } from '#lib/managers/resource-manager.svelte.ts';
   import type { TimelineAsset, Viewport } from '#lib/managers/timeline-manager/types.ts';
   import { getAssetInfoQuery } from '#lib/queries/asset.query.ts';
-  import { createPreloadedQuery } from '#lib/queries/client.ts';
+  import { createPreloadedQuery, createQuery } from '#lib/queries/client.ts';
   import { searchMemoriesQuery } from '#lib/queries/memory.query.ts';
   import { Route } from '#lib/route.ts';
   import { getAssetBulkActions } from '#lib/services/asset.service.ts';
@@ -45,7 +45,6 @@
     mdiVolumeHigh,
     mdiVolumeOff,
   } from '@mdi/js';
-  import { createQuery } from '@tanstack/svelte-query';
   import { DateTime } from 'luxon';
   import 'media-chrome/media-mute-button';
   import { untrack } from 'svelte';
