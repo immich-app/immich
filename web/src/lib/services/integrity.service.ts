@@ -8,15 +8,15 @@ import { createJobMutation } from '#lib/queries/queue.query.ts';
 import { ApiRoute } from '#lib/route.ts';
 import { getFormatter } from '#lib/utils/i18n.ts';
 import { IntegrityReport } from '@immich/sdk';
-import type { ActionItem } from '@immich/ui';
+import type { ActionItem, ActionLink } from '@immich/ui';
 import { mdiDownload, mdiTrashCanOutline } from '@mdi/js';
 import type { MessageFormatter } from 'svelte-i18n';
 
 export const getIntegrityReportActions = ($t: MessageFormatter, reportType: IntegrityReport) => {
-  const Download: ActionItem = {
+  const Download: ActionLink = {
     title: $t('admin.download_csv'),
     icon: mdiDownload,
-    onAction: () => location.assign(ApiRoute.integrityReportCsv(reportType)),
+    href: ApiRoute.integrityReportCsv(reportType),
   };
 
   const Delete: ActionItem = {
@@ -30,10 +30,10 @@ export const getIntegrityReportActions = ($t: MessageFormatter, reportType: Inte
 };
 
 export const getIntegrityReportItemActions = ($t: MessageFormatter, reportId: string, reportType: IntegrityReport) => {
-  const Download: ActionItem = {
+  const Download: ActionLink = {
     title: $t('download'),
     icon: mdiDownload,
-    onAction: () => location.assign(ApiRoute.integrityReportFile(reportId)),
+    href: ApiRoute.integrityReportFile(reportId),
     $if: () => reportType === IntegrityReport.UntrackedFile || reportType === IntegrityReport.ChecksumMismatch,
   };
 

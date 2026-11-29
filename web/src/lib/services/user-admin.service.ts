@@ -9,7 +9,7 @@ import { Route } from '#lib/route.ts';
 import type { HeaderButtonActionItem } from '#lib/types.ts';
 import { getFormatter } from '#lib/utils/i18n.ts';
 import { UserStatus, type UserAdminResponseDto } from '@immich/sdk';
-import { modalManager, type ActionItem } from '@immich/ui';
+import { modalManager, type ActionItem, type ActionLink } from '@immich/ui';
 import {
   mdiDeleteRestore,
   mdiInformationOutline,
@@ -35,17 +35,17 @@ export const getUserAdminsActions = ($t: MessageFormatter) => {
 };
 
 export const getUserAdminActions = ($t: MessageFormatter, user: UserAdminResponseDto) => {
-  const Detail: ActionItem = {
+  const Detail: ActionLink = {
     icon: mdiInformationOutline,
     title: $t('details'),
-    onAction: () => goto(Route.viewUser(user)),
+    href: Route.viewUser(user),
   };
 
-  const Update: ActionItem = {
+  const Update: ActionLink = {
     icon: mdiPencilOutline,
     title: $t('edit'),
     $if: () => !user.deletedAt,
-    onAction: () => goto(Route.editUser(user)),
+    href: Route.editUser(user),
   };
 
   const Delete: ActionItem = {

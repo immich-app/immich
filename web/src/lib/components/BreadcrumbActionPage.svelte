@@ -43,6 +43,7 @@
               size="small"
               color={action.color ?? 'secondary'}
               leadingIcon={action.icon}
+              href={action.href}
               onclick={(event: MouseEvent) => action.onAction({ event, action })}
               title={action.data?.title}
             >
