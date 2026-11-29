@@ -176,10 +176,6 @@ export class MetadataService extends BaseService {
     asset: { id: string; type: AssetType; ownerId: string; libraryId: string | null },
     exifInfo: Insertable<AssetExifTable>,
   ): Promise<void> {
-    if (!exifInfo.livePhotoCID) {
-      return;
-    }
-
     const otherType = asset.type === AssetType.Video ? AssetType.Image : AssetType.Video;
     const match = await this.assetRepository.findLivePhotoMatch({
       livePhotoCID: exifInfo.livePhotoCID,
@@ -410,6 +406,15 @@ export class MetadataService extends BaseService {
     }
 
     await this.assetRepository.upsertJobStatus({ assetId: asset.id, metadataExtractedAt: new Date() });
+    const canSearchByFilename =
+      !exifData.livePhotoCID &&
+      asset.originalFileName.startsWith('IMG') &&
+      (asset.type === AssetType.Image
+        ? exifData.make?.trim().toLowerCase() === 'huawei'
+        : asset.type === AssetType.Video);
+    if (canSearchByFilename) {
+      await this.linkLivePhotos(asset, exifData);
+    }
 
     await this.eventRepository.emit('AssetMetadataExtracted', {
       assetId: asset.id,
