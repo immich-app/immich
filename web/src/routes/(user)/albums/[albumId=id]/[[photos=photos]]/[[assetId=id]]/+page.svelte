@@ -43,6 +43,7 @@
   import { getAlbumActions, getAlbumAssetsActions, isAlbumEditor, isAlbumOwner } from '#lib/services/album.service.ts';
   import { getGlobalActions } from '#lib/services/app.service.ts';
   import { getAssetBulkActions } from '#lib/services/asset.service.ts';
+  import { handleScanAllLibraries } from '#lib/services/library.service.ts';
   import { SlideshowNavigation, SlideshowState, slideshowStore } from '#lib/stores/slideshow.store.ts';
   import { handlePromiseError } from '#lib/utils.ts';
   import { delay } from '#lib/utils/asset-utils.ts';
@@ -60,6 +61,7 @@
     mdiLink,
     mdiPlus,
     mdiPresentationPlay,
+    mdiSync,
   } from '@mdi/js';
   import { type MutationMeta } from '@tanstack/svelte-query';
   import { t } from 'svelte-i18n';
@@ -141,6 +143,23 @@
   };
 
   const refreshAlbum = () => invalidateAlbum(album.id);
+
+  let isSyncing = $state(false);
+
+  const handleSyncFolders = async () => {
+    if (isSyncing) {
+      return;
+    }
+
+    isSyncing = true;
+    try {
+      await handleScanAllLibraries({ wait: true });
+      await refreshAlbum();
+      await timelineManager.forceReload();
+    } finally {
+      isSyncing = false;
+    }
+  };
 
   const setModeToView = async () => {
     timelineManager.suspendTransitions = true;
@@ -444,6 +463,16 @@
             <ActionButton action={Cast} />
 
             {#if isEditor}
+              <IconButton
+                variant="ghost"
+                shape="round"
+                color="secondary"
+                aria-label={$t('sync')}
+                title={$t('scan_library')}
+                onclick={handleSyncFolders}
+                icon={mdiSync}
+                disabled={isSyncing}
+              />
               <IconButton
                 variant="ghost"
                 shape="round"

@@ -346,6 +346,22 @@ export class TimelineManager extends VirtualScrollManager {
     }
   }
 
+  async forceReload() {
+    if (this.#options === TimelineManager.#INIT_OPTIONS) {
+      return;
+    }
+
+    this.suspendTransitions = true;
+    try {
+      await this.initTask.reset();
+      await this.#init(this.#options);
+      this.updateViewportGeometry(false);
+      this.#createScrubberMonths();
+    } finally {
+      this.suspendTransitions = false;
+    }
+  }
+
   async #init(options: TimelineManagerOptions) {
     this.isInitialized = false;
     this.months = [];

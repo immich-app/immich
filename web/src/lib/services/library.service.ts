@@ -2,12 +2,12 @@ import LibraryExclusionPatternAddModal from '#lib/modals/LibraryExclusionPattern
 import LibraryExclusionPatternEditModal from '#lib/modals/LibraryExclusionPatternEditModal.svelte';
 import LibraryFolderAddModal from '#lib/modals/LibraryFolderAddModal.svelte';
 import LibraryFolderEditModal from '#lib/modals/LibraryFolderEditModal.svelte';
-import { executeMutation } from '#lib/queries/client.ts';
+import { executeMutation, queryClient } from '#lib/queries/client.ts';
 import { deleteLibraryMutation, scanLibraryMutation, updateLibraryMutation } from '#lib/queries/library.query.ts';
-import { scanAllLibrariesMutation } from '#lib/queries/queue.query.ts';
+import { getQueuesQuery, scanAllLibrariesMutation } from '#lib/queries/queue.query.ts';
 import { Route } from '#lib/route.ts';
 import { getFormatter } from '#lib/utils/i18n.ts';
-import type { LibraryResponseDto } from '@immich/sdk';
+import { QueueName, type LibraryResponseDto } from '@immich/sdk';
 import { modalManager, type ActionItem } from '@immich/ui';
 import { mdiInformationOutline, mdiPencilOutline, mdiPlusBoxOutline, mdiSync, mdiTrashCanOutline } from '@mdi/js';
 import type { MessageFormatter } from 'svelte-i18n';
@@ -110,6 +110,45 @@ export const getLibraryExclusionPatternActions = (
   };
 
   return { Edit, Delete };
+};
+
+export const handleScanAllLibraries = async (options?: { wait?: boolean }) => {
+  let started = false;
+  await executeMutation(scanAllLibrariesMutation, undefined, {
+    onSuccess: () => {
+      started = true;
+    },
+  });
+
+  if (options?.wait && started) {
+    await waitForLibraryQueueIdle();
+  }
+};
+
+const waitForLibraryQueueIdle = async () => {
+  const startedAt = Date.now();
+  const deadline = startedAt + 60_000;
+  let seenBusy = false;
+
+  while (Date.now() < deadline) {
+    try {
+      const queues = await queryClient.fetchQuery({ ...getQueuesQuery(), staleTime: 0 });
+      const queue = queues.find((item) => item.name === QueueName.Library);
+      const { active, waiting, delayed } = queue?.statistics ?? { active: 0, waiting: 0, delayed: 0 };
+      const busy = active + waiting + delayed > 0;
+      if (busy) {
+        seenBusy = true;
+      } else if (seenBusy || Date.now() - startedAt > 2000) {
+        return;
+      }
+    } catch {
+      if (Date.now() - startedAt > 3000) {
+        return;
+      }
+    }
+
+    await new Promise((resolve) => setTimeout(resolve, 500));
+  }
 };
 
 const handleDeleteLibrary = async (library: LibraryResponseDto) => {

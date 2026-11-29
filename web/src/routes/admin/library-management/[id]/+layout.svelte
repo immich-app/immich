@@ -15,7 +15,7 @@
     getLibraryFolderActions,
   } from '#lib/services/library.service.ts';
   import { getBytesWithUnit } from '#lib/utils/byte-units.ts';
-  import { Code, CommandPaletteDefaultProvider, Container, Heading, modalManager } from '@immich/ui';
+  import { Code, CommandPaletteDefaultProvider, Container, Heading, Text, modalManager } from '@immich/ui';
   import { mdiCameraIris, mdiChartPie, mdiFilterMinusOutline, mdiFolderOutline, mdiPlayCircle } from '@mdi/js';
   import { t } from 'svelte-i18n';
   import type { LayoutProps } from './$types';
@@ -51,6 +51,7 @@
       </div>
 
       <AdminCard icon={mdiFolderOutline} title={$t('folders')} headerAction={AddFolder}>
+        <Text color="muted" class="mb-4">{$t('admin.library_writable_mount_description')}</Text>
         {#if library.importPaths.length === 0}
           <EmptyPlaceholder
             src={emptyFoldersUrl}
