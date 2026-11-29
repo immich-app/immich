@@ -1,5 +1,6 @@
 import { asMutation, queryClient } from '#lib/queries/client.ts';
 import { QueryKeys } from '#lib/queries/query-keys.ts';
+import { removeById, replaceById } from '#lib/utils/array-utils.ts';
 import {
   createLibrary,
   deleteLibrary,
@@ -47,9 +48,7 @@ export const createLibraryMutation = () =>
 export const updateLibraryMutation = () =>
   asMutation(updateLibrary, {
     onSuccess: async (library) => {
-      queryClient.setQueryData(getAllLibrariesQuery().queryKey, (libraries) =>
-        libraries?.map((item) => (item.id === library.id ? library : item)),
-      );
+      queryClient.setQueryData(getAllLibrariesQuery().queryKey, replaceById(library));
       await queryClient.invalidateQueries({ queryKey: QueryKeys.libraryStatistics({ id: library.id }) });
     },
     meta: { success: { toast: 'admin.library_updated' }, error: { toast: 'errors.unable_to_update_library' } },
@@ -58,9 +57,7 @@ export const updateLibraryMutation = () =>
 export const deleteLibraryMutation = () =>
   asMutation(deleteLibrary, {
     onSuccess: (_, [{ id }]) => {
-      queryClient.setQueryData(getAllLibrariesQuery().queryKey, (libraries) =>
-        libraries?.filter((library) => library.id !== id),
-      );
+      queryClient.setQueryData(getAllLibrariesQuery().queryKey, removeById(id));
       queryClient.removeQueries({ queryKey: QueryKeys.libraryStatistics({ id }) });
     },
     meta: { success: { toast: 'admin.library_deleted' }, error: { toast: 'errors.unable_to_remove_library' } },

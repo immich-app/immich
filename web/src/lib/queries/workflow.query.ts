@@ -1,6 +1,7 @@
 import { workflowLogsPageSize } from '#lib/constants.ts';
 import { asMutation, queryClient } from '#lib/queries/client.ts';
 import { QueryKeys } from '#lib/queries/query-keys.ts';
+import { removeById, replaceById } from '#lib/utils/array-utils.ts';
 import {
   createWorkflow,
   deleteWorkflow,
@@ -69,19 +70,14 @@ export const createWorkflowMutation = () =>
 
 export const updateWorkflowMutation = () =>
   asMutation(updateWorkflow, {
-    onSuccess: (workflow) =>
-      queryClient.setQueryData(searchWorkflowsQuery().queryKey, (workflows) =>
-        workflows?.map((item) => (item.id === workflow.id ? workflow : item)),
-      ),
+    onSuccess: (workflow) => queryClient.setQueryData(searchWorkflowsQuery().queryKey, replaceById(workflow)),
     meta: { success: { toast: 'workflow_update_success' }, error: { toast: 'errors.unable_to_update_workflow' } },
   });
 
 export const deleteWorkflowMutation = () =>
   asMutation(deleteWorkflow, {
     onSuccess: (_, [{ id }]) => {
-      queryClient.setQueryData(searchWorkflowsQuery().queryKey, (workflows) =>
-        workflows?.filter((workflow) => workflow.id !== id),
-      );
+      queryClient.setQueryData(searchWorkflowsQuery().queryKey, removeById(id));
       queryClient.removeQueries({ queryKey: QueryKeys.workflowShare({ id }) });
     },
     meta: { success: { toast: 'workflow_deleted' }, error: { toast: 'errors.unable_to_delete_workflow' } },

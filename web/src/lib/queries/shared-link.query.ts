@@ -1,6 +1,7 @@
 import { invalidateAlbum, invalidateAlbums } from '#lib/queries/album.query.ts';
 import { asMutation, queryClient } from '#lib/queries/client.ts';
 import { QueryKeys } from '#lib/queries/query-keys.ts';
+import { removeById } from '#lib/utils/array-utils.ts';
 import {
   createSharedLink,
   getAllSharedLinks,
@@ -71,9 +72,7 @@ export const removeSharedLinkMutation = () =>
       const albumId = queryClient
         .getQueryData(getAllSharedLinksQuery().queryKey)
         ?.find((sharedLink) => sharedLink.id === id)?.album?.id;
-      queryClient.setQueryData(getAllSharedLinksQuery().queryKey, (sharedLinks) =>
-        sharedLinks?.filter((sharedLink) => sharedLink.id !== id),
-      );
+      queryClient.setQueryData(getAllSharedLinksQuery().queryKey, removeById(id));
       await onAlbumSharingChange(albumId);
     },
     meta: { success: { toast: 'deleted_shared_link' }, error: { toast: 'errors.unable_to_delete_shared_link' } },
