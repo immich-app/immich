@@ -21,11 +21,11 @@ class FilmstripSetting extends HookConsumerWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        SettingsSubTitle(title: context.t.setting_filmstrip_title),
+        SettingsSubTitle(title: context.t.filmstrip),
         SettingsSwitchListTile(
           valueNotifier: filmstripEnabled,
-          title: context.t.setting_filmstrip_enable_title,
-          subtitle: context.t.setting_filmstrip_enable_subtitle,
+          title: context.t.enable_filmstrip,
+          subtitle: context.t.enable_filmstrip_description,
         ),
       ],
     );
