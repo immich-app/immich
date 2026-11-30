@@ -16,8 +16,8 @@
     getActivityStatisticsQuery,
     getMyLikeQuery,
   } from '#lib/queries/activity.query.ts';
-  import { getAssetOcrQuery } from '#lib/queries/asset.query.ts';
-  import { executeMutation, queryClient } from '#lib/queries/client.ts';
+  import { getAssetInfoQuery, getAssetOcrQuery } from '#lib/queries/asset.query.ts';
+  import { createQuery, executeMutation, queryClient } from '#lib/queries/client.ts';
   import { getStackQuery } from '#lib/queries/stack.query.ts';
   import { getAssetActions } from '#lib/services/asset.service.ts';
   import { faceManager } from '#lib/stores/face.svelte.ts';
@@ -34,14 +34,13 @@
   import {
     AssetTypeEnum,
     ReactionType,
-    getAssetInfo,
     type AlbumResponseDto,
     type AssetResponseDto,
     type PersonResponseDto,
     type StackResponseDto,
   } from '@immich/sdk';
   import { CommandPaletteDefaultProvider, shortcuts } from '@immich/ui';
-  import { createQuery, type MutationMeta } from '@tanstack/svelte-query';
+  import { type MutationMeta } from '@tanstack/svelte-query';
   import { onDestroy, onMount, untrack } from 'svelte';
   import type { SwipeCustomEvent } from 'svelte-gestures';
   import { t } from 'svelte-i18n';
@@ -111,10 +110,7 @@
   const isActivityEnabled = $derived(!!album && isShared && authManager.authenticated);
   let sharedLink = getSharedLink();
   const queries = {
-    stack: createQuery(
-      () => ({ ...getStackQuery(stackId ?? ''), enabled: !!stackId }),
-      () => queryClient,
-    ),
+    stack: createQuery(() => ({ ...getStackQuery(stackId ?? ''), enabled: !!stackId })),
     activityStatistics: createQuery(() => ({
       ...getActivityStatisticsQuery(activityParams),
       enabled: isActivityEnabled,
@@ -242,7 +238,7 @@
 
   const closeEditor = async () => {
     if (editManager.hasAppliedEdits) {
-      const refreshedAsset = await getAssetInfo({ id: asset.id });
+      const refreshedAsset = await queryClient.query(getAssetInfoQuery({ id: asset.id }));
       onAssetChange?.(refreshedAsset);
       assetViewerManager.setAsset(refreshedAsset);
     }

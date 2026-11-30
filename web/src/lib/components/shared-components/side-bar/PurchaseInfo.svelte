@@ -3,13 +3,13 @@
   import Portal from '#lib/elements/Portal.svelte';
   import { authManager } from '#lib/managers/auth-manager.svelte.ts';
   import PurchaseModal from '#lib/modals/PurchaseModal.svelte';
+  import { createMutation } from '#lib/queries/client.ts';
   import { updateMyPreferencesMutation } from '#lib/queries/user.query.ts';
   import { Route } from '#lib/route.ts';
   import { getAccountAge } from '#lib/utils/auth.ts';
   import { getButtonVisibility } from '#lib/utils/purchase-utils.ts';
   import { Button, Icon, IconButton, Logo, SupporterBadge, modalManager } from '@immich/ui';
   import { mdiClose, mdiInformationOutline } from '@mdi/js';
-  import { createMutation } from '@tanstack/svelte-query';
   import { t } from 'svelte-i18n';
   import { SvelteDate } from 'svelte/reactivity';
   import { fade } from 'svelte/transition';

@@ -1,6 +1,7 @@
 import { getHeatmapRange } from '#lib';
 import { asMutation, queryClient } from '#lib/queries/client.ts';
 import { QueryKeys } from '#lib/queries/query-keys.ts';
+import { replaceById } from '#lib/utils/array-utils.ts';
 import {
   CalendarHeatmapType,
   createUserAdmin,
@@ -87,6 +88,4 @@ export const restoreUserAdminMutation = () =>
   });
 
 const onUpdateSuccess = (user: UserAdminResponseDto) =>
-  queryClient.setQueryData(searchUsersAdminQuery().queryKey, (users) =>
-    users?.map((item) => (item.id === user.id ? user : item)),
-  );
+  queryClient.setQueryData(searchUsersAdminQuery().queryKey, replaceById(user));

@@ -1,11 +1,11 @@
 <script lang="ts">
   import AuthPageLayout from '#lib/components/layouts/AuthPageLayout.svelte';
   import FormatMessage from '#lib/elements/FormatMessage.svelte';
+  import { createMutation, createQuery } from '#lib/queries/client.ts';
   import { getMaintenanceStatusQuery, setMaintenanceModeMutation } from '#lib/queries/maintenance.query.ts';
   import { ViewStatusModal, YuccaContext } from '@futo-org/backups-orchestrator-ui';
   import { MaintenanceAction } from '@immich/sdk';
   import { Button, Heading, Link, ProgressBar, Scrollable, Text } from '@immich/ui';
-  import { createMutation, createQuery } from '@tanstack/svelte-query';
   import { t } from 'svelte-i18n';
   import type { PageData } from './$types';
   import MaintenanceRestoreFlow from './MaintenanceRestoreFlow.svelte';
