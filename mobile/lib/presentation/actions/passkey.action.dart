@@ -36,7 +36,7 @@ class PasskeyCreateAction extends ActionBuilder {
     }
 
     try {
-      await launchUrl(await passkeys.getWebSettingsUrl(), mode: .externalApplication);
+      await launchUrl(passkeys.webSettingsUrl, mode: .externalApplication);
     } catch (error, stack) {
       handleError(error, stack: stack, description: "Failed to open the passkey settings");
     }

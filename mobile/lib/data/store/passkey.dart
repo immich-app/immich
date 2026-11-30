@@ -8,8 +8,10 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:immich_mobile/data/server/passkey.dart';
 import 'package:immich_mobile/data/store/util/cache.dart';
 import 'package:immich_mobile/domain/models/passkey.model.dart';
+import 'package:immich_mobile/domain/services/store.service.dart';
 import 'package:immich_mobile/models/auth/login_response.model.dart';
 import 'package:immich_mobile/providers/infrastructure/platform.provider.dart';
+import 'package:immich_mobile/providers/infrastructure/store.provider.dart';
 import 'package:immich_mobile/providers/server_info.provider.dart';
 import 'package:logging/logging.dart';
 
@@ -37,17 +39,16 @@ final _enabledProvider = FutureProvider.autoDispose<bool>((ref) async {
   }
 
   try {
-    if (!await ref.watch(passkeyHostApiProvider).isSupported()) {
-      return false;
-    }
-
-    final config = await ref.watch(passkeyApiRepositoryProvider).getConfig();
-    return config.enabled && config.origin.startsWith('https:');
+    return _loginOrigin(ref.watch(storeServiceProvider)).startsWith('https:') &&
+        await ref.watch(passkeyHostApiProvider).isSupported() &&
+        await ref.watch(passkeyApiRepositoryProvider).isEnabled();
   } catch (error, stack) {
     _log.warning("Failed to get the passkey config", error, stack);
     return false;
   }
 });
+
+String _loginOrigin(StoreService store) => Uri.parse(store.get(.serverUrl)).origin;
 
 final _allProvider = FutureProvider.autoDispose<List<Passkey>>((ref) async {
   try {
@@ -62,15 +63,7 @@ class PasskeyMutations extends StoreMutations {
   const PasskeyMutations._(super.ref);
 
   /// The passkey settings of the web, where the current user can create a passkey
-  Future<Uri> getWebSettingsUrl() async {
-    try {
-      final origin = (await read(passkeyApiRepositoryProvider).getConfig()).origin;
-      return Uri.parse('$origin/user-settings?isOpen=passkeys');
-    } catch (error, stack) {
-      _log.severe("Failed to get the passkey settings link", error, stack);
-      rethrow;
-    }
-  }
+  Uri get webSettingsUrl => Uri.parse('${_loginOrigin(read(storeServiceProvider))}/user-settings?isOpen=passkeys');
 
   /// Log in with a passkey through the system's passkey prompt, returning null if the user cancels
   Future<LoginResponse?> login() async {
@@ -79,8 +72,7 @@ class PasskeyMutations extends StoreMutations {
     final codeChallenge = base64Url.encode(sha256.convert(utf8.encode(codeVerifier)).bytes).replaceAll('=', '');
 
     try {
-      final origin = (await apiRepository.getConfig()).origin;
-      final code = await _prompt(origin, codeChallenge);
+      final code = await _prompt(_loginOrigin(read(storeServiceProvider)), codeChallenge);
       if (code == null) {
         return null;
       }

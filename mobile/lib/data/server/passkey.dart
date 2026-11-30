@@ -17,10 +17,10 @@ class PasskeyApiRepository extends ApiRepository {
 
   const PasskeyApiRepository(this._api, this._configApi, this._authApi);
 
-  /// Whether the server has passkey login turned on, and the origin passkeys are made for
-  Future<({bool enabled, String origin})> getConfig() async {
-    final passkey = (await checkNull(_configApi.getPublicConfig())).passkey;
-    return (enabled: passkey.enabled, origin: Uri.parse(passkey.domain ?? _api.apiClient.basePath).origin);
+  /// Whether the server has passkey login turned on
+  Future<bool> isEnabled() async {
+    final config = await checkNull(_configApi.getPublicConfig());
+    return config.passkey.enabled;
   }
 
   /// Log in with the one-time code from the passkey page and the verifier of its code challenge

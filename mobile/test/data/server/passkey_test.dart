@@ -8,34 +8,6 @@ import 'package:immich_mobile/domain/models/passkey.model.dart';
 import 'package:openapi/api.dart';
 
 void main() {
-  test('getConfig gives the origin of the passkey domain, else of the server URL', () async {
-    late Map<String, Object?> passkey;
-    final apiClient = ApiClient(basePath: 'http://192.168.1.2:2283/api')
-      ..client = MockClient(
-        (_) async => http.Response(
-          jsonEncode({
-            'ffmpeg': {
-              'realtime': {'enabled': false},
-            },
-            'map': {'darkStyle': '', 'enabled': false, 'lightStyle': ''},
-            'oauth': {'autoLaunch': false, 'buttonText': 'Login with OAuth', 'enabled': false},
-            'passkey': passkey,
-            'passwordLogin': {'enabled': true},
-            'server': {'loginPageMessage': ''},
-          }),
-          200,
-        ),
-      );
-    final sut = PasskeyApiRepository(PasskeysApi(apiClient), ConfigPublicApi(apiClient), AuthenticationApi(apiClient));
-
-    passkey = {'enabled': true, 'domain': 'https://photos.example.com:8443/'};
-    expect(await sut.getConfig(), (enabled: true, origin: 'https://photos.example.com:8443'));
-    passkey = {'enabled': true, 'domain': null};
-    expect(await sut.getConfig(), (enabled: true, origin: 'http://192.168.1.2:2283'));
-    passkey = {'enabled': true};
-    expect(await sut.getConfig(), (enabled: true, origin: 'http://192.168.1.2:2283'));
-  });
-
   test('exchangeCode sends the code and its verifier to the server', () async {
     const login = {
       'accessToken': 'token',
