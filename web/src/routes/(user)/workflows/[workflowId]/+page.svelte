@@ -3,7 +3,7 @@
   import WorkflowAddStepModal from '#lib/modals/WorkflowAddStepModal.svelte';
   import WorkflowEditStepModal from '#lib/modals/WorkflowEditStepModal.svelte';
   import WorkflowTriggerPicker from '#lib/modals/WorkflowTriggerPicker.svelte';
-  import { createPreloadedQuery, executeMutation } from '#lib/queries/client.ts';
+  import { createMutation, createPreloadedQuery } from '#lib/queries/client.ts';
   import { getWorkflowQuery, updateWorkflowMutation } from '#lib/queries/workflow.query.ts';
   import { Route } from '#lib/route.ts';
   import { getWorkflowActions } from '#lib/services/workflow.service.ts';
@@ -78,7 +78,7 @@
     },
   );
   let isShowingNavigationDialog = $state(false);
-  let isSaving = $state(false);
+  const updateWorkflow = createMutation(updateWorkflowMutation);
   let editMode = $state<EditMode>('visual');
   let dragSourceId: string | undefined;
 
@@ -218,19 +218,14 @@
     }
   };
 
-  const saveWorkflow = async () => {
-    if (!hasChanges || isSaving) {
+  const saveWorkflow = () => {
+    if (!hasChanges || updateWorkflow.isPending) {
       return;
     }
 
-    isSaving = true;
-    try {
-      await executeMutation(updateWorkflowMutation, [
-        { id, workflowUpdateDto: { enabled, name, description, trigger, steps: cloneDeep(steps) } },
-      ]);
-    } finally {
-      isSaving = false;
-    }
+    updateWorkflow.mutate([
+      { id, workflowUpdateDto: { enabled, name, description, trigger, steps: cloneDeep(steps) } },
+    ]);
   };
 
   beforeNavigate(({ cancel, to, willUnload, shallow, type }) => {
@@ -282,8 +277,8 @@
             size="small"
             color="primary"
             leadingIcon={mdiContentSave}
-            disabled={!hasChanges || isSaving}
-            loading={isSaving}
+            disabled={!hasChanges || updateWorkflow.isPending}
+            loading={updateWorkflow.isPending}
             onclick={saveWorkflow}
           >
             {$t('save')}
