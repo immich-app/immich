@@ -2,7 +2,7 @@
   import SettingAccordion from '#lib/components/shared-components/settings/SettingAccordion.svelte';
   import SettingInputField from '#lib/components/shared-components/settings/SettingInputField.svelte';
   import SettingSwitch from '#lib/components/shared-components/settings/SettingSwitch.svelte';
-  import SettingButtonsRow from '#lib/components/shared-components/settings/SystemConfigButtonRow.svelte';
+  import SystemConfigButtonRow from '#lib/components/shared-components/settings/SystemConfigButtonRow.svelte';
   import { SettingInputFieldType } from '#lib/constants.ts';
   import FormatMessage from '#lib/elements/FormatMessage.svelte';
   import { featureFlagsManager } from '#lib/managers/feature-flags-manager.svelte.ts';
@@ -86,9 +86,9 @@
 
               <div class="flex items-center justify-between gap-2">
                 <Text size="small">{$t('admin.unlink_all_oauth_accounts_description')}</Text>
-                <Button size="small" onclick={handleUnlinkAllOAuthAccounts}
-                  >{$t('admin.unlink_all_oauth_accounts')}</Button
-                >
+                <Button size="small" onclick={handleUnlinkAllOAuthAccounts}>
+                  {$t('admin.unlink_all_oauth_accounts')}
+                </Button>
               </div>
 
               <SettingInputField
@@ -349,8 +349,10 @@
                 shape="round"
                 leadingIcon={mdiPlus}
                 onclick={() => void configToEdit.passkey.additionalDomains.push('')}
-                disabled={disabled || !configToEdit.passkey.enabled}>{$t('add_url')}</Button
+                disabled={disabled || !configToEdit.passkey.enabled}
               >
+                {$t('add_url')}
+              </Button>
             </div>
           </div>
         </SettingAccordion>
@@ -371,7 +373,12 @@
           </div>
         </SettingAccordion>
 
-        <SettingButtonsRow bind:configToEdit keys={['passkey', 'passwordLogin', 'oauth']} {onBeforeSave} {disabled} />
+        <SystemConfigButtonRow
+          bind:configToEdit
+          keys={['passkey', 'passwordLogin', 'oauth']}
+          {onBeforeSave}
+          {disabled}
+        />
       </div>
     </form>
   </div>

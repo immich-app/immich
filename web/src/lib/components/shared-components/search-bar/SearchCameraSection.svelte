@@ -1,10 +1,10 @@
 <script lang="ts">
   import Combobox, { asComboboxOptions, asSelectedOption } from '#lib/components/shared-components/Combobox.svelte';
   import { searchManager } from '#lib/managers/search-manager.svelte.ts';
+  import { createQuery } from '#lib/queries/client.ts';
   import { getSearchSuggestionsQuery } from '#lib/queries/search.query.ts';
   import { SearchSuggestionType } from '@immich/sdk';
   import { Text } from '@immich/ui';
-  import { createQuery } from '@tanstack/svelte-query';
   import { t } from 'svelte-i18n';
 
   let filters = $derived(searchManager.filter.camera);

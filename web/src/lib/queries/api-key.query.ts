@@ -1,5 +1,6 @@
 import { asMutation, queryClient } from '#lib/queries/client.ts';
 import { QueryKeys } from '#lib/queries/query-keys.ts';
+import { removeById, replaceById } from '#lib/utils/array-utils.ts';
 import { createApiKey, deleteApiKey, getApiKeys, rotateApiKey, updateApiKey } from '@immich/sdk';
 import { queryOptions } from '@tanstack/svelte-query';
 
@@ -17,24 +18,17 @@ export const createApiKeyMutation = () =>
 
 export const updateApiKeyMutation = () =>
   asMutation(updateApiKey, {
-    onSuccess: (apiKey) =>
-      queryClient.setQueryData(getApiKeysQuery().queryKey, (keys) =>
-        keys?.map((item) => (item.id === apiKey.id ? apiKey : item)),
-      ),
+    onSuccess: (apiKey) => queryClient.setQueryData(getApiKeysQuery().queryKey, replaceById(apiKey)),
     meta: { success: { toast: 'saved_api_key' }, error: { toast: 'errors.unable_to_save_api_key' } },
   });
 
 export const rotateApiKeyMutation = () =>
   asMutation(rotateApiKey, {
-    onSuccess: ({ apiKey }) =>
-      queryClient.setQueryData(getApiKeysQuery().queryKey, (keys) =>
-        keys?.map((item) => (item.id === apiKey.id ? apiKey : item)),
-      ),
+    onSuccess: ({ apiKey }) => queryClient.setQueryData(getApiKeysQuery().queryKey, replaceById(apiKey)),
   });
 
 export const deleteApiKeyMutation = () =>
   asMutation(deleteApiKey, {
-    onSuccess: (_, [{ id }]) =>
-      queryClient.setQueryData(getApiKeysQuery().queryKey, (keys) => keys?.filter((key) => key.id !== id)),
+    onSuccess: (_, [{ id }]) => queryClient.setQueryData(getApiKeysQuery().queryKey, removeById(id)),
     meta: { error: { toast: 'errors.unable_to_remove_api_key' } },
   });

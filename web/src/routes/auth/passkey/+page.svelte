@@ -1,10 +1,9 @@
 <script lang="ts">
   import AuthPageLayout from '#lib/components/layouts/AuthPageLayout.svelte';
   import { createAuthCodeMutation, logoutMutation } from '#lib/queries/auth.query.ts';
-  import { MutationCancelledError } from '#lib/queries/client.ts';
+  import { MutationCancelledError, createMutation } from '#lib/queries/client.ts';
   import { isPasskeyCancelled, loginWithPasskeyMutation } from '#lib/queries/passkey.query.ts';
   import { Button, Logo, Text } from '@immich/ui';
-  import { createMutation } from '@tanstack/svelte-query';
   import { onMount } from 'svelte';
   import { t } from 'svelte-i18n';
 

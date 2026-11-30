@@ -6,14 +6,17 @@ import { AssetVisibility, type AssetResponseDto } from '@immich/sdk';
 
 type Action = {
   run: (app: App) => Promise<void>;
-  applied: (app: App) => Promise<void>;
+  applied: (app: App, asset: AssetResponseDto) => Promise<void>;
   sent: (api: MockNetwork, asset: AssetResponseDto) => void;
 };
 
 const actions = {
   favorite: {
     run: (app) => app.timeline.selectionBar.favoriteButton.click(),
-    applied: (app) => expect(app.toast('added_to_favorites_count')).toBeVisible(),
+    applied: async (app, asset) => {
+      await expect(app.toast('added_to_favorites_count')).toBeVisible();
+      await expect(app.timeline.favoriteIcon(asset)).toHaveCount(1);
+    },
     sent: (api, { id }) => expect(api.updateAssets).toHaveBeenCalledWith({ body: { ids: [id], isFavorite: true } }),
   },
   archive: {
@@ -56,6 +59,7 @@ const rows: Array<{ page: FilteredPage; action: keyof typeof actions; expected: 
   { page: 'tag', action: 'archive', expected: 'stays' },
   { page: 'tag', action: 'trash', expected: 'leaves' },
   { page: 'tag', action: 'lock', expected: 'leaves' },
+  { page: 'folder', action: 'favorite', expected: 'stays' },
   { page: 'folder', action: 'archive', expected: 'leaves' },
   { page: 'folder', action: 'lock', expected: 'leaves' },
   { page: 'folder', action: 'trash', expected: 'leaves' },
@@ -75,10 +79,23 @@ for (const { page: name, action, expected } of rows) {
     await actions[action].run(app);
 
     if (expected === 'stays') {
-      await actions[action].applied(app);
+      await actions[action].applied(app, asset);
     }
     await expect(app.timeline.thumbnail(asset)).toHaveCount(expected === 'leaves' ? 0 : 1);
     await expect(app.timeline.thumbnail(other)).toBeVisible();
     actions[action].sent(api, asset);
+  });
+}
+
+for (const name of ['photos', 'favorites', 'archive'] satisfies FilteredPage[]) {
+  test(`escape clears the selection on ${name}`, async ({ page, data, app }) => {
+    const { route, assets } = filteredPages[name](data);
+    await page.goto(route);
+    await app.timeline.select(assets[0]);
+    await expect(app.timeline.selected).toHaveCount(1);
+
+    await page.keyboard.press('Escape');
+
+    await expect(app.timeline.selected).toHaveCount(0);
   });
 }

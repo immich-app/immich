@@ -1,12 +1,11 @@
 <script lang="ts">
   import ControlAppBar from '#lib/components/shared-components/ControlAppBar.svelte';
-  import { executeMutation, queryClient } from '#lib/queries/client.ts';
+  import { createQuery, executeMutation } from '#lib/queries/client.ts';
   import { getAllPeopleQuery, mergePeopleMutation } from '#lib/queries/person.query.ts';
   import { Route } from '#lib/route.ts';
   import { type PersonResponseDto } from '@immich/sdk';
   import { Button, Icon, IconButton, toastManager } from '@immich/ui';
   import { mdiCallMerge, mdiMerge, mdiSwapHorizontal } from '@mdi/js';
-  import { createQuery } from '@tanstack/svelte-query';
   import { t } from 'svelte-i18n';
   import { flip } from 'svelte/animate';
   import { quintOut } from 'svelte/easing';
@@ -24,13 +23,10 @@
   let { person = $bindable(), onBack, onMerge }: Props = $props();
 
   let sortFaces = $state(false);
-  const query = createQuery(
-    () => ({
-      ...getAllPeopleQuery({ withHidden: false, closestPersonId: sortFaces ? person.id : undefined }),
-      staleTime: 0,
-    }),
-    () => queryClient,
-  );
+  const query = createQuery(() => ({
+    ...getAllPeopleQuery({ withHidden: false, closestPersonId: sortFaces ? person.id : undefined }),
+    staleTime: 0,
+  }));
   const people = $derived(query.data?.people ?? []);
   let selectedPeople: PersonResponseDto[] = $state([]);
   let screenHeight: number = $state(0);
