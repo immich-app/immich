@@ -1,7 +1,7 @@
 import { constants } from 'node:fs';
 import { basename, dirname, extname, join, normalize, posix, relative, sep } from 'node:path';
 import sanitize from 'sanitize-filename';
-import { LIBRARY_INBOX_FOLDER, LIBRARY_TRASH_FOLDER } from 'src/constants';
+import { LIBRARY_INBOX_FOLDER, LIBRARY_TRASH_FOLDER } from 'src/constants.js';
 
 export const EXTERNAL_LIBRARY_NOT_WRITABLE =
   'External library is not writable. Mount the import path without :ro.';

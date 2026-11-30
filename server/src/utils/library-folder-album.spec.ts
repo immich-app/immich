@@ -10,7 +10,7 @@ import {
   nextAvailableFolderPath,
   normalizeLibraryPath,
   withLibraryTrashExclusion,
-} from 'src/utils/library-folder-album';
+} from 'src/utils/library-folder-album.js';
 
 describe('library-folder-album', () => {
   describe('getLeafFolder', () => {

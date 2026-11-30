@@ -1,6 +1,6 @@
 import { Column, ForeignKeyColumn, Table, Unique } from '@immich/sql-tools';
-import { AlbumTable } from 'src/schema/tables/album.table';
-import { LibraryTable } from 'src/schema/tables/library.table';
+import { AlbumTable } from 'src/schema/tables/album.table.js';
+import { LibraryTable } from 'src/schema/tables/library.table.js';
 
 @Table('library_folder_album')
 @Unique({ columns: ['libraryId', 'folderPath'] })
