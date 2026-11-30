@@ -1,6 +1,6 @@
-import { AssetRepository } from 'src/repositories/asset.repository';
-import { RepositoryInterface } from 'src/types';
 import { Mocked, vitest } from 'vitest';
+import { AssetRepository } from 'src/repositories/asset.repository.js';
+import type { RepositoryInterface } from 'src/types.js';
 
 export const newAssetRepositoryMock = (): Mocked<RepositoryInterface<AssetRepository>> => {
   return {
@@ -20,7 +20,6 @@ export const newAssetRepositoryMock = (): Mocked<RepositoryInterface<AssetReposi
     getByChecksums: vitest.fn(),
     getUploadAssetIdByChecksum: vitest.fn(),
     getLivePhotoCount: vitest.fn(),
-    getLibraryAssetCount: vitest.fn(),
     updateAll: vitest.fn(),
     getByLibraryIdAndOriginalPath: vitest.fn(),
     getIdsByOriginalPathPrefix: vitest.fn().mockResolvedValue([]),
@@ -39,8 +38,10 @@ export const newAssetRepositoryMock = (): Mocked<RepositoryInterface<AssetReposi
     upsertFiles: vitest.fn(),
     deleteFile: vitest.fn(),
     deleteFiles: vitest.fn(),
-    detectOfflineExternalAssets: vitest.fn(),
-    filterNewExternalAssetPaths: vitest.fn(),
+    getLibraryScanPage: vitest.fn(),
+    streamLibraryScan: vitest.fn(),
+    setOffline: vitest.fn(),
+    setOnline: vitest.fn(),
     updateByLibraryId: vitest.fn(),
     getFileSamples: vitest.fn(),
     getMetadata: vitest.fn(),

@@ -1,18 +1,18 @@
 <script lang="ts">
-  import Dropdown from '$lib/elements/Dropdown.svelte';
-  import GroupTab from '$lib/elements/GroupTab.svelte';
-  import SearchBar from '$lib/elements/SearchBar.svelte';
+  import Dropdown from '#lib/elements/Dropdown.svelte';
+  import GroupTab from '#lib/elements/GroupTab.svelte';
+  import SearchBar from '#lib/elements/SearchBar.svelte';
+  import { invalidateAlbums } from '#lib/queries/album.query.ts';
+  import { handleScanAllLibraries } from '#lib/services/library.service.ts';
   import {
     AlbumFilter,
     AlbumGroupBy,
     AlbumSortBy,
     AlbumViewMode,
-    albumViewSettings,
     SortOrder,
-  } from '$lib/stores/preferences.store';
+    albumViewSettings,
+  } from '#lib/stores/preferences.store.ts';
   import {
-    type AlbumGroupOptionMetadata,
-    type AlbumSortOptionMetadata,
     collapseAllAlbumGroups,
     createAlbumAndRedirect,
     expandAllAlbumGroups,
@@ -22,7 +22,9 @@
     getSelectedAlbumGroupOption,
     groupOptionsMetadata,
     sortOptionsMetadata,
-  } from '$lib/utils/album-utils';
+    type AlbumGroupOptionMetadata,
+    type AlbumSortOptionMetadata,
+  } from '#lib/utils/album-utils.ts';
   import { Button, IconButton, Text } from '@immich/ui';
   import {
     mdiArrowDownThin,
@@ -32,6 +34,7 @@
     mdiFolderRemoveOutline,
     mdiFormatListBulletedSquare,
     mdiPlusBoxOutline,
+    mdiSync,
     mdiUnfoldLessHorizontal,
     mdiUnfoldMoreHorizontal,
     mdiViewGridOutline,
@@ -45,6 +48,22 @@
   }
 
   let { albumGroups, searchQuery = $bindable() }: Props = $props();
+
+  let isSyncing = $state(false);
+
+  const handleSync = async () => {
+    if (isSyncing) {
+      return;
+    }
+
+    isSyncing = true;
+    try {
+      await handleScanAllLibraries({ wait: true });
+      await invalidateAlbums();
+    } finally {
+      isSyncing = false;
+    }
+  };
 
   const flipOrdering = (ordering: string) => {
     return ordering === SortOrder.Asc ? SortOrder.Desc : SortOrder.Asc;
@@ -136,6 +155,18 @@
   color="secondary"
 >
   <p class="hidden md:block">{$t('create_album')}</p>
+</Button>
+
+<Button
+  leadingIcon={mdiSync}
+  onclick={handleSync}
+  size="small"
+  variant="ghost"
+  color="secondary"
+  title={$t('scan_library')}
+  disabled={isSyncing}
+>
+  <p class="hidden md:block">{$t('sync')}</p>
 </Button>
 
 <!-- Sort Albums -->

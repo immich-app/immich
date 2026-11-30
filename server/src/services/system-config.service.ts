@@ -1,20 +1,21 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
-import _ from 'lodash';
-import { OnEvent } from 'src/decorators';
+import { isEqual } from 'lodash-es';
+import { OnEvent } from 'src/decorators.js';
 import {
   AdminConfigDto,
+  PublicConfigDto,
+  UserConfigDto,
   defaults,
   mapAdminConfig,
   mapPublicConfig,
   mapUserConfig,
-  PublicConfigDto,
-  UserConfigDto,
-} from 'src/dtos/config.dto';
-import { BootstrapEventPriority } from 'src/enum';
-import { ArgOf } from 'src/repositories/event.repository';
-import { BaseService } from 'src/services/base.service';
-import { clearConfigCache } from 'src/utils/config';
-import { toPlainObject } from 'src/utils/object';
+} from 'src/dtos/config.dto.js';
+import { BootstrapEventPriority } from 'src/enum.js';
+import type { ArgOf } from 'src/repositories/event.repository.js';
+import { Resource } from 'src/resource-paths.js';
+import { BaseService } from 'src/services/base.service.js';
+import { clearConfigCache } from 'src/utils/config.js';
+import { toPlainObject } from 'src/utils/object.js';
 
 @Injectable()
 export class SystemConfigService extends BaseService {
@@ -59,7 +60,7 @@ export class SystemConfigService extends BaseService {
   @OnEvent({ name: 'ConfigInit', priority: -100 })
   onConfigInit({ newConfig: { logging, machineLearning } }: ArgOf<'ConfigInit'>) {
     const { logLevel: envLevel } = this.configRepository.getEnv();
-    const configLevel = logging.enabled ? logging.level : false;
+    const configLevel = logging.enabled && logging.level;
     const level = envLevel ?? configLevel;
     this.logger.setLogLevel(level);
     this.logger.log(`LogLevel=${level} ${envLevel ? '(set via IMMICH_LOG_LEVEL)' : '(set via system config)'}`);
@@ -76,7 +77,7 @@ export class SystemConfigService extends BaseService {
   @OnEvent({ name: 'ConfigValidate' })
   onConfigValidate({ newConfig, oldConfig }: ArgOf<'ConfigValidate'>) {
     const { logLevel } = this.configRepository.getEnv();
-    if (logLevel && !_.isEqual(toPlainObject(newConfig.logging), oldConfig.logging)) {
+    if (logLevel && !isEqual(toPlainObject(newConfig.logging), oldConfig.logging)) {
       throw new Error('Logging cannot be changed while the environment variable IMMICH_LOG_LEVEL is set.');
     }
   }
@@ -97,6 +98,10 @@ export class SystemConfigService extends BaseService {
     }
 
     const newConfig = await this.updateConfig(dto);
+    this.resourceRepository.send({
+      userIds: await this.userRepository.getAdminIds(),
+      changed: [Resource.adminConfig()],
+    });
 
     await this.eventRepository.emit('ConfigUpdate', { newConfig, oldConfig });
 

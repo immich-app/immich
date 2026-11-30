@@ -9,7 +9,13 @@
 </p>
 
 <p align="center">
-<img src="design/immich-logo-stacked-light.svg" width="300" title="Login With Custom URL">
+  <picture>
+    <img
+      src="design/immich-logo-stacked-light.svg"
+      alt="Immich Logo"
+      width="300"
+    />
+  </picture>
 </p>
 <h3 align="center">High performance self-hosted photo and video management solution</h3>
 <br/>
@@ -33,6 +39,7 @@
   <a href="readme_i18n/README_uk_UA.md">Українська</a>
   <a href="readme_i18n/README_ru_RU.md">Русский</a>
   <a href="readme_i18n/README_bg_BG.md">Български</a>
+  <a href="readme_i18n/README_pl_PL.md">Polski</a>
   <a href="readme_i18n/README_pt_BR.md">Português Brasileiro</a>
   <a href="readme_i18n/README_sv_SE.md">Svenska</a>
   <a href="readme_i18n/README_ar_JO.md">العربية</a>
@@ -50,6 +57,75 @@
 > [!NOTE]
 > You can find the main documentation, including installation guides, at https://immich.app/.
 
+## Fork changes
+
+These are the changes on this fork's `main` (`mhmodsayid/immich`). Each one is something added here: a feature, a bug fix, a merge, or a local setup change.
+
+### Refresh albums from the external library
+
+New feature. Commit `a6f3eb1e4`, brought onto `main` by merge `a627f53f2` (pull request 6).
+
+A Sync button was added on the albums list, next to Create album, and on a single album page for editors. The album page uses the sync icon in the top bar. On a narrow window the albums list hides the word Sync and shows only the icon.
+
+How it works:
+
+1. The click calls `handleScanAllLibraries({ wait: true })` in `web/src/lib/services/library.service.ts`.
+2. That runs `scanAllLibrariesMutation`, which starts a scan of every library. If the scan does not succeed, it stops there.
+3. When the scan starts, `waitForLibraryQueueIdle` asks for the queues every 500 ms, with `staleTime: 0` so it does not reuse a cached snapshot. It looks for the queue named `QueueName.Library`.
+4. The queue counts as busy while `active + waiting + delayed` is greater than 0. The wait does not end on the first idle reading, because the job may not be visible yet. It returns after it has seen the queue busy, or after 2 seconds. It gives up after 60 seconds. If the queue request keeps failing for more than 3 seconds, it returns so the album reload still runs.
+5. The albums list then calls `invalidateAlbums()`, which drops the album query cache and loads the list again.
+6. The album page reloads that album, then calls `timelineManager.forceReload()`. Invalidating the album query does not rebuild the photo grid. `forceReload` resets the timeline init task, runs init again with the options the timeline already has, updates the viewport, and rebuilds the scrubber months. Transitions stay off during that rebuild. If the timeline was never initialized, it returns immediately.
+
+The button stays disabled while `isSyncing` is true, so a second click does nothing. The admin "scan all libraries" action is still fire-and-forget. Only these Sync buttons pass `wait: true`.
+
+Merge `370352a15` is the update onto current `main`. Immich had moved album loading onto the query client. This merge keeps the same Sync behavior and wires it to `scanAllLibrariesMutation`, `getQueuesQuery`, and `invalidateAlbums` instead of the older SDK helpers.
+
+### Album delete warning
+
+Part of the same feature. The existing delete dialog uses `album_delete_confirmation_description` in `i18n/en.json`. That text now says that if the album is mapped to a folder in the external library, that folder and its files are permanently removed from disk. The sentence about shared albums is still there. No dialog component was changed.
+
+### Writable library mount
+
+Part of the same feature. `admin.library_writable_mount_description` was added to `i18n/en.json`. The library admin page (`web/src/routes/admin/library-management/[id]/+layout.svelte`) shows it as muted text above the folder list. It says the library used as default storage needs a writable Docker mount, or creating albums and uploading photos will fail.
+
+### Dev proxy keeps the browser host
+
+Bug fix. Commit `e4f566858`.
+
+`web/vite.config.ts` sets the dev proxy `changeOrigin` to `false`. With `true`, Vite rewrites `Host` to `immich-server:2283` while the browser `Origin` stays `http://localhost:3000`. Cookie sessions with no bearer token are rejected when those hosts differ, and the UI stays on "failed to connect to server". Leaving the browser host in place lets the websocket connect. After changing this file, restart `immich_web`.
+
+The same commit adds `.cursor/rules/dev-startup.mdc`, which records how this Windows checkout is started and the startup fixes from 2026-11-29.
+
+### Docker entry scripts stay LF
+
+Bug fix. Commit `9cb18de03`.
+
+`.gitattributes` already forced LF for `*.sh`. The dev entry scripts in `server/bin` and `web/bin` have no extension, so a Windows checkout was saving them as CRLF. The container then failed looking for `bash\r`. These two lines keep those scripts on LF:
+
+```
+server/bin/* text eol=lf
+web/bin/* text eol=lf
+```
+
+### CI jobs that only run upstream
+
+Bug fix for this fork's checks. Commits `ce8755451` and `f5723df52`.
+
+Some workflows use runners or secrets that exist only on `immich-app/immich`. On this fork they failed. Each of these jobs now runs only when `github.repository == 'immich-app/immich'`:
+
+- Web lint in `.github/workflows/test.yml` (`runs-on: mich`)
+- Dart analysis in `.github/workflows/static_analysis.yml`
+- Android and iOS signing in `.github/workflows/build-mobile.yml`
+- The changelog label check in `.github/workflows/pr-label-validation.yml`
+
+`f5723df52` also formatted the album and library files so Prettier accepts them. That formatting is inside the feature files above.
+
+### Local workspace files stay out of the app
+
+Setup change. Commit `0379ad6f8`.
+
+`docker/.gitignore` ignores `docker-compose.override.yml` as well as `.env`, so the local Compose override is not committed. `.cursor/rules/project-summary.mdc` is the project map for this checkout.
+
 ## Links
 
 - [Documentation](https://docs.immich.app/)
@@ -58,6 +134,7 @@
 - [Roadmap](https://immich.app/roadmap)
 - [Demo](#demo)
 - [Features](#features)
+- [Fork changes](#fork-changes)
 - [Translations](https://docs.immich.app/developer/translations)
 - [Contributing](https://docs.immich.app/overview/support-the-project)
 
@@ -117,16 +194,6 @@ Read more about translations [here](https://docs.immich.app/developer/translatio
 ## Repository activity
 
 ![Activities](https://repobeats.axiom.co/api/embed/9e86d9dc3ddd137161f2f6d2e758d7863b1789cb.svg "Repobeats analytics image")
-
-## Star history
-
-<a href="https://star-history.com/#immich-app/immich&type=date&legend=top-left">
- <picture>
-   <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=immich-app/immich&type=date&theme=dark" />
-   <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/svg?repos=immich-app/immich&type=date" />
-   <img alt="Star History Chart" src="https://api.star-history.com/svg?repos=immich-app/immich&type=date" width="100%" />
- </picture>
-</a>
 
 ## Contributors
 

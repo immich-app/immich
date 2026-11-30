@@ -1,12 +1,16 @@
 [tools]
 java = "21.0.2"
+ruby = "3.4.12"
+# RUSTUP_TOOLCHAIN makes rustup ignore the targets in rust-toolchain.toml, so the cross targets are listed here too.
+rust = { version = "1.99.1", targets = "aarch64-linux-android,armv7-linux-androideabi,x86_64-linux-android,aarch64-apple-ios,aarch64-apple-ios-sim,x86_64-apple-ios" }
+"conda:nasm" = "2.16.03" # assembles rav1d's x86 kernels
 
 [tools."aqua:flutter/flutter"]
-version = "3.44.9"
+version = "3.47.9"
 postinstall = "bash {{config_root}}/ios/scripts/xcode_flutter_patch.sh"
 
 [tools."github:CQLabs/homebrew-dcm"]
-version = "1.37.0"
+version = "1.39.1"
 bin = "dcm"
 postinstall = "chmod +x \"$MISE_TOOL_INSTALL_PATH/dcm\" || true"
 
@@ -17,6 +21,15 @@ macos-x64 = { asset_pattern = "dcm-macos-x64-release.zip" }
 macos-arm64 = { asset_pattern = "dcm-macos-arm-release.zip" }
 windows-x64 = { asset_pattern = "dcm-windows-release.zip" }
 
+[tasks.clean]
+description = "Clean all build/codegen artifacts"
+run = [
+    "flutter clean",
+    "rm -rf generated lib/generated test/drift/main/generated ios/build ios/Pods android/.gradle",
+    "rm -f ios/Build.log lib/routing/router.gr.dart",
+    "find lib \\( -name '*.g.dart' -o -name '*.drift.dart' -o -name '*.freezed.dart' \\) -delete",
+]
+
 [tasks.codegen]
 alias = "codegen"
 description = "Generate all codegen artifacts"
@@ -25,6 +38,7 @@ depends = [
   "codegen:dart",
   "codegen:drift:migration",
   "codegen:drift:schema",
+  "codegen:native",
   "codegen:pigeon",
   "codegen:translation",
 ]
@@ -35,9 +49,9 @@ sources = [
   "pubspec.yaml",
   "build.yaml",
   "lib/**/*.dart",
-  "infrastructure/**/*.drift",
+  "lib/**/*.drift",
 ]
-outputs = { auto = true }
+outputs = ["lib/**/*.g.dart", "lib/**/*.drift.dart", "lib/**/*.freezed.dart", "lib/routing/router.gr.dart"]
 run = [
   "dart run build_runner build",
   "dart format lib/routing/router.gr.dart",
@@ -52,18 +66,16 @@ sources = [
   "build.yaml",
   "pubspec.yaml",
   "drift_schemas/main/*.json",
-  "lib/infrastructure/entities/*.entity.dart",
-  "lib/infrastructure/entities/*.drift",
-  "lib/infrastructure/repositories/*.repository.dart",
+  "lib/data/db/**/*.dart",
 ]
-outputs = ["lib/infrastructure/repositories/db.repository.steps.dart"]
+outputs = ["lib/data/db/main/database.steps.dart"]
 run = "dart run drift_dev make-migrations"
 depends = ["//:open-api-dart"]
 
 [tasks."codegen:drift:schema"]
 description = "Generate Drift migration schema test code"
 sources = ["drift_schemas/main/*.json"]
-outputs = { auto = true }
+outputs = ["test/drift/main/generated/"]
 run = "dart run drift_dev schema generate --data-classes --companions drift_schemas/main/ test/drift/main/generated/"
 depends = ["//:open-api-dart"]
 wait_for = ["codegen:drift:migration"]
@@ -72,6 +84,15 @@ wait_for = ["codegen:drift:migration"]
 alias = "watch"
 description = "Watch and auto-generate dart code"
 run = "dart run build_runner watch"
+
+[tasks."codegen:native"]
+description = "Generate the C header and the ffigen bindings for the native core"
+dir = "../native/native_core"
+run = [
+  "cargo build -p native_core_ffi",
+  "flutter pub get",
+  "dart run ffigen --config ffigen.yaml",
+]
 
 [tasks."codegen:pigeon"]
 alias = "pigeon"
@@ -102,7 +123,15 @@ run = "flutter test"
 [tasks.analyze]
 alias = "lint"
 description = "Analyze Dart code"
+usage = '''
+flag "--full" help="Check for unused code" default=#false
+'''
 depends = ["analyze:dart", "analyze:dcm"]
+run = '''
+if [ "${usage_full}" = "true" ]; then
+  mise run analyze:unused
+fi
+'''
 
 [tasks."analyze-fix"]
 alias = "lint-fix"
@@ -124,6 +153,7 @@ depends = ["//:open-api-dart"]
 run = [
   # This receives passed `--enforce-lockfile` args
   "flutter pub get",
+  { task = "install:build-runner-patch" },
   { task = "install:ios" },
 ]
 
@@ -183,6 +213,11 @@ fi
 cd ios && pod install
 '''
 
+[tasks."install:build-runner-patch"]
+description = "Patch build_runner to prevent crashes when sources are deleted"
+hide = true
+run = "node ./scripts/build_runner_patch.mjs"
+
 [tasks."analyze:dart"]
 description = "Run Dart analysis"
 hide = true
@@ -192,6 +227,10 @@ run = "dart analyze --fatal-infos"
 description = "Run Dart Code Metrics"
 hide = true
 run = "dcm analyze lib --fatal-style --fatal-warnings"
+
+[tasks."analyze:unused"]
+description = "Find unused code"
+run = "dcm check-unused-code lib test integration_test --concise"
 
 [tasks."analyze-fix:dart"]
 description = "Auto-fix Dart analysis"

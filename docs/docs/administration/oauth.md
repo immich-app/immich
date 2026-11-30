@@ -1,4 +1,4 @@
-# OAuth Authentication
+# OAuth authentication
 
 This page contains details about using OAuth in Immich.
 
@@ -58,48 +58,52 @@ Before enabling OAuth in Immich, a new client application needs to be configured
 
 Once you have a new OAuth client application configured, Immich can be configured using the Administration Settings page, available on the web (Administration -> Settings).
 
-| Setting                                              | Type    | Default              | Description                                                                         |
-| ---------------------------------------------------- | ------- | -------------------- | ----------------------------------------------------------------------------------- |
-| Enabled                                              | boolean | false                | Enable/disable OAuth                                                                |
-| `issuer_url`                                         | URL     | (required)           | Required. Self-discovery URL for client (from previous step)                        |
-| `client_id`                                          | string  | (required)           | Required. Client ID (from previous step)                                            |
-| `client_secret`                                      | string  | (required)           | Required. Client Secret (previous step)                                             |
-| `scope`                                              | string  | openid email profile | Full list of scopes to send with the request (space delimited)                      |
-| `id_token_signed_response_alg`                       | string  | RS256                | The algorithm used to sign the id token (examples: RS256, HS256)                    |
-| `userinfo_signed_response_alg`                       | string  | none                 | The algorithm used to sign the userinfo response (examples: RS256, HS256)           |
-| `prompt`                                             | string  | (empty)              | Prompt parameter for authorization url (examples: select_account, login, consent)   |
-| `end_session_endpoint`                               | URL     | (empty)              | Http(s) alternative end session endpoint (logout URI)                               |
-| Request timeout                                      | string  | 30,000 (30 seconds)  | Number of milliseconds to wait for http requests to complete before giving up       |
-| Storage Label Claim                                  | string  | preferred_username   | Claim mapping for the user's storage label**¹**                                     |
-| Role Claim                                           | string  | immich_role          | Claim mapping for the user's role. (should return "user" or "admin")**¹**           |
-| Storage Quota Claim                                  | string  | immich_quota         | Claim mapping for the user's storage**¹**                                           |
-| Default Storage Quota (GiB)                          | number  | 0                    | Default quota for user without storage quota claim (empty for unlimited quota)      |
-| Button Text                                          | string  | Login with OAuth     | Text for the OAuth button on the web                                                |
-| Auto Register                                        | boolean | true                 | When true, will automatically register a user the first time they sign in           |
-| [Auto Launch](#auto-launch)                          | boolean | false                | When true, will skip the login page and automatically start the OAuth login process |
-| [Mobile Redirect URI Override](#mobile-redirect-uri) | URL     | (empty)              | Http(s) alternative mobile redirect URI                                             |
+| Setting                                              | Type    | Default                | Description                                                                             |
+| ---------------------------------------------------- | ------- | ---------------------- | --------------------------------------------------------------------------------------- |
+| Enabled                                              | boolean | false                  | Enable/disable OAuth                                                                    |
+| `issuer_url`                                         | URL     | (required)             | Required. Self-discovery URL for client (from previous step)                            |
+| `client_id`                                          | string  | (required)             | Required. Client ID (from previous step)                                                |
+| `client_secret`                                      | string  | (required)             | Required. Client Secret (previous step)                                                 |
+| `scope`                                              | string  | `openid email profile` | Full list of scopes to send with the request (space delimited)                          |
+| `id_token_signed_response_alg`                       | string  | RS256                  | The algorithm used to sign the id token (examples: RS256, HS256)                        |
+| `userinfo_signed_response_alg`                       | string  | none                   | The algorithm used to sign the userinfo response (examples: RS256, HS256)               |
+| `prompt`                                             | string  | (empty)                | Prompt parameter for authorization URL (examples: `select_account`, `login`, `consent`) |
+| `end_session_endpoint`                               | URL     | (empty)                | Http(s) alternative end session endpoint (logout URI)                                   |
+| Request timeout                                      | string  | 30,000 (30 seconds)    | Number of milliseconds to wait for HTTP requests to complete before giving up           |
+| Storage Label Claim                                  | string  | `preferred_username`   | Claim mapping for the user's storage label**¹**                                         |
+| Role Claim                                           | string  | `immich_role`          | Claim mapping for the user's role. (should return "user" or "admin")**¹**               |
+| Storage Quota Claim                                  | string  | `immich_quota`         | Claim mapping for the user's storage**¹**                                               |
+| Default Storage Quota (GiB)                          | number  | 0                      | Default quota for user without storage quota claim (empty for unlimited quota)          |
+| Button Text                                          | string  | Login with OAuth       | Text for the OAuth button on the web                                                    |
+| Auto Register                                        | boolean | true                   | When true, will automatically register a user the first time they sign in               |
+| [Auto Launch](#auto-launch)                          | boolean | false                  | When true, will skip the login page and automatically start the OAuth login process     |
+| [Mobile Redirect URI Override](#mobile-redirect-uri) | URL     | (empty)                | Http(s) alternative mobile redirect URI                                                 |
 
 :::note Claim Options [1]
 
-Claim is only used on user creation and not synchronized after that.
+Claims are applied when a user is first registered. On subsequent logins, claims present in the OAuth profile are synchronized to the Immich user profile. Claims that are absent from the profile are left unchanged.
+
+The storage label is an exception: with the default claim (`preferred_username`), it is only set at registration and is not updated on later logins. To keep the storage label in sync with the IdP, configure a different Storage Label Claim (for example `uid`).
+
+The storage quota claim is a number in GiB: `-1` for unlimited, `0` to block uploads, any positive value for a fixed quota.
 
 :::
 
 :::info
-The Issuer URL should look something like the following, and return a valid json document.
+The Issuer URL should look something like the following, and return a valid JSON document.
 
 - `https://accounts.google.com/.well-known/openid-configuration`
 - `http://localhost:9000/application/o/immich/.well-known/openid-configuration`
 
-The `.well-known/openid-configuration` part of the url is optional and will be automatically added during discovery.
+The `.well-known/openid-configuration` part of the URL is optional and will be automatically added during discovery.
 :::
 
-## Auto Launch
+## Auto launch
 
-When Auto Launch is enabled, the login page will automatically redirect the user to the OAuth authorization url, to login with OAuth. To access the login screen again, use the browser's back button, or navigate directly to `/auth/login?autoLaunch=0`.
-Auto Launch can also be enabled on a per-request basis by navigating to `/auth/login?autoLaunch=1`, this can be useful in situations where Immich is called from e.g. Nextcloud using the _External sites_ app and the _oidc_ app so as to enable users to directly interact with a logged-in instance of Immich.
+When Auto Launch is enabled, the login page will automatically redirect the user to the OAuth authorization URL, to login with OAuth. To access the login screen again, use the browser's back button, or navigate directly to `/auth/login?autoLaunch=0`.
+Auto Launch can also be enabled on a per-request basis by navigating to `/auth/login?autoLaunch=1`, this can be useful in situations where Immich is called from e.g. Nextcloud using the _External sites_ app and the `oidc` app so as to enable users to directly interact with a logged-in instance of Immich.
 
-## Mobile Redirect URI
+## Mobile redirect URI
 
 The redirect URI for the mobile app is `app.immich:///oauth-callback`, which is a [Custom Scheme](https://developer.apple.com/documentation/xcode/defining-a-custom-url-scheme-for-your-app). If this custom scheme is an invalid redirect URI for your OAuth Provider, you can work around this by doing the following:
 
@@ -113,12 +117,12 @@ With these steps in place, you should be able to use OAuth from the [Mobile App]
 Immich has a route (`/api/oauth/mobile-redirect`) that is already configured to forward requests to `app.immich:///oauth-callback`, and can be used for step 1.
 :::
 
-## Example Configuration
+## Example configuration
 
 <details>
-<summary>Authelia Example</summary>
+<summary>Authelia example</summary>
 
-### Authelia Example
+### Authelia example
 
 Here's an example of OAuth configured for Authelia:
 
@@ -182,15 +186,15 @@ Configuration of OAuth in Immich System Settings
 | Setting                            | Value                                                               |
 | ---------------------------------- | ------------------------------------------------------------------- |
 | Issuer URL                         | `https://auth.example.com`                                          |
-| Client ID                          | immich                                                              |
+| Client ID                          | `immich`                                                            |
 | Client Secret                      | 0v89FXkQOWO\***\*\*\*\*\***\*\*\***\*\*\*\*\***mprbvXD549HH6s1iw... |
-| Token Endpoint Auth Method         | client_secret_post                                                  |
-| Scope                              | openid email profile immich_scope                                   |
+| Token Endpoint Auth Method         | `client_secret_post`                                                |
+| Scope                              | `openid email profile immich_scope`                                 |
 | ID Token Signed Response Algorithm | RS256                                                               |
 | Userinfo Signed Response Algorithm | RS256                                                               |
 | End Session Endpoint               | https://auth.example.com/logout?rd=https://immich.example.com/      |
-| Storage Label Claim                | uid                                                                 |
-| Storage Quota Claim                | immich_quota                                                        |
+| Storage Label Claim                | `uid`                                                               |
+| Storage Quota Claim                | `immich_quota`                                                      |
 | Default Storage Quota (GiB)        | 0 (empty for unlimited quota)                                       |
 | Button Text                        | Sign in with Authelia (optional)                                    |
 | Auto Register                      | Enabled (optional)                                                  |
@@ -201,9 +205,9 @@ Configuration of OAuth in Immich System Settings
 </details>
 
 <details>
-<summary>Authentik Example</summary>
+<summary>Authentik example</summary>
 
-### Authentik Example
+### Authentik example
 
 Here's an example of OAuth configured for Authentik:
 
@@ -218,10 +222,10 @@ Configuration of OAuth in Immich System Settings
 | Issuer URL                   | `https://authentik.example.com/application/o/immich/`               |
 | Client ID                    | AFCj2rM1f4rps**\*\*\*\***\***\*\*\*\***lCLEum6hH9...                |
 | Client Secret                | 0v89FXkQOWO\***\*\*\*\*\***\*\*\***\*\*\*\*\***mprbvXD549HH6s1iw... |
-| Scope                        | openid email profile                                                |
+| Scope                        | `openid email profile`                                              |
 | Signing Algorithm            | RS256                                                               |
-| Storage Label Claim          | preferred_username                                                  |
-| Storage Quota Claim          | immich_quota                                                        |
+| Storage Label Claim          | `preferred_username`                                                |
+| Storage Quota Claim          | `immich_quota`                                                      |
 | Default Storage Quota (GiB)  | 0 (empty for unlimited quota)                                       |
 | Button Text                  | Sign in with Authentik (optional)                                   |
 | Auto Register                | Enabled (optional)                                                  |
@@ -232,9 +236,9 @@ Configuration of OAuth in Immich System Settings
 </details>
 
 <details>
-<summary>Google Example</summary>
+<summary>Google example</summary>
 
-### Google Example
+### Google example
 
 Here's an example of OAuth configured for Google:
 
@@ -249,10 +253,10 @@ Configuration of OAuth in Immich System Settings
 | Issuer URL                   | `https://accounts.google.com`                                                |
 | Client ID                    | 7\***\*\*\*\*\*\*\***\*\*\***\*\*\*\*\*\*\***vuls.apps.googleusercontent.com |
 | Client Secret                | G\***\*\*\*\*\*\*\***\*\*\***\*\*\*\*\*\*\***OO                              |
-| Scope                        | openid email profile                                                         |
+| Scope                        | `openid email profile`                                                       |
 | Signing Algorithm            | RS256                                                                        |
-| Storage Label Claim          | preferred_username                                                           |
-| Storage Quota Claim          | immich_quota                                                                 |
+| Storage Label Claim          | `preferred_username`                                                         |
+| Storage Quota Claim          | `immich_quota`                                                               |
 | Default Storage Quota (GiB)  | 0 (empty for unlimited quota)                                                |
 | Button Text                  | Sign in with Google (optional)                                               |
 | Auto Register                | Enabled (optional)                                                           |
@@ -263,13 +267,13 @@ Configuration of OAuth in Immich System Settings
 </details>
 
 <details>
-<summary>Keycloak Example</summary>
+<summary>Keycloak example</summary>
 
-### Keycloak Example
+### Keycloak example
 
 Here's an example of OAuth configured for Keycloak:
 
-Create your immich client on your Keycloak Realm.
+Create your `immich` client on your Keycloak Realm.
 
 <img src={require('./img/keycloak-general-settings.webp').default} width='100%' title="Keycloak Client general Settings" />
 <img src={require('./img/keycloak-access-settings.webp').default} width='100%' title="Keycloak Client Access Settings" />
@@ -277,22 +281,22 @@ Create your immich client on your Keycloak Realm.
 
 Configuration of OAuth in Immich System Settings
 
-| Setting                      | Value                                                 |
-| ---------------------------- | ----------------------------------------------------- |
-| Issuer URL                   | `https://<KEYCLOAK_DOMAIN>/realms/<YOUR_REALM>`       |
-| Client ID                    | immich                                                |
-| Client Secret                | can be obtained from Clients -> immich -> Credentials |
-| Scope                        | openid email profile                                  |
-| Signing Algorithm            | RS256                                                 |
-| Storage Label Claim          | preferred_username                                    |
-| Role Claim                   | immich_role                                           |
-| Storage Quota Claim          | immich_quota                                          |
-| Default Storage Quota (GiB)  | 0 (empty for unlimited quota)                         |
-| Button Text                  | Sign in with Keycloak (recommended)                   |
-| Auto Register                | Enabled (optional)                                    |
-| Auto Launch                  | Enabled (optional)                                    |
-| Mobile Redirect URI Override | Disabled                                              |
-| Mobile Redirect URI          |                                                       |
+| Setting                      | Value                                                   |
+| ---------------------------- | ------------------------------------------------------- |
+| Issuer URL                   | `https://<KEYCLOAK_DOMAIN>/realms/<YOUR_REALM>`         |
+| Client ID                    | `immich`                                                |
+| Client Secret                | can be obtained from Clients -> `immich` -> Credentials |
+| Scope                        | `openid email profile`                                  |
+| Signing Algorithm            | RS256                                                   |
+| Storage Label Claim          | `preferred_username`                                    |
+| Role Claim                   | `immich_role`                                           |
+| Storage Quota Claim          | `immich_quota`                                          |
+| Default Storage Quota (GiB)  | 0 (empty for unlimited quota)                           |
+| Button Text                  | Sign in with Keycloak (recommended)                     |
+| Auto Register                | Enabled (optional)                                      |
+| Auto Launch                  | Enabled (optional)                                      |
+| Mobile Redirect URI Override | Disabled                                                |
+| Mobile Redirect URI          |                                                         |
 
 Role Claim can be managed via Client Role. Remember to create a mapper with claim name `immich_role`.
 

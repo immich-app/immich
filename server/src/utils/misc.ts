@@ -1,3 +1,4 @@
+import { patchOpenApiParameters, toOpenApiComponents, toOpenApiSchema } from '@immich/nestjs-standard-schema';
 import { BadRequestException, INestApplication } from '@nestjs/common';
 import {
   ApiBodyOptions,
@@ -7,16 +8,14 @@ import {
   SwaggerDocumentOptions,
   SwaggerModule,
 } from '@nestjs/swagger';
-import _ from 'lodash';
-import { cleanupOpenApiDoc } from 'nestjs-zod';
+import { get, isArray, isDate, isEmpty, isObject, orderBy, unset } from 'lodash-es';
 import { writeFileSync } from 'node:fs';
 import path from 'node:path';
-import picomatch from 'picomatch';
-import { CLIP_MODEL_INFO, JOBS_ASSET_PAGINATION_SIZE, endpointTags, serverVersion } from 'src/constants';
-import { extraModels } from 'src/decorators';
-import { SystemConfig } from 'src/dtos/config.dto';
-import { ApiCustomExtension, ImmichCookie, ImmichHeader, MetadataKey } from 'src/enum';
-import { LoggingRepository } from 'src/repositories/logging.repository';
+import { CLIP_MODEL_INFO, JOBS_ASSET_PAGINATION_SIZE, endpointTags, serverVersion } from 'src/constants.js';
+import { extraModels } from 'src/decorators.js';
+import { SystemConfig } from 'src/dtos/config.dto.js';
+import { ApiCustomExtension, ImmichCookie, ImmichHeader, MetadataKey } from 'src/enum.js';
+import { LoggingRepository } from 'src/repositories/logging.repository.js';
 
 type OperationObject = NonNullable<OpenAPIObject['paths'][string]['get']>;
 type ReferenceOrSchemaObject = Extract<ApiBodyOptions, { schema: unknown }>['schema'];
@@ -52,9 +51,7 @@ export const getMethodNames = (instance: any) => {
 export const getExternalDomain = (server: SystemConfig['server'], defaultDomain = 'https://my.immich.app') =>
   server.externalDomain || defaultDomain;
 
-/**
- * @returns a list of strings representing the keys of the object in dot notation
- */
+/** @returns a list of strings representing the keys of the object in dot notation */
 export const getKeysDeep = (target: unknown, path: string[] = []) => {
   if (!target || typeof target !== 'object') {
     return [];
@@ -69,7 +66,7 @@ export const getKeysDeep = (target: unknown, path: string[] = []) => {
       continue;
     }
 
-    if (_.isObject(value) && !_.isArray(value) && !_.isDate(value)) {
+    if (isObject(value) && !isArray(value) && !isDate(value)) {
       properties.push(...getKeysDeep(value, [...path, key]));
       continue;
     }
@@ -83,14 +80,14 @@ export const getKeysDeep = (target: unknown, path: string[] = []) => {
 export const unsetDeep = (object: unknown, key: string) => {
   const parts = key.split('.');
   while (parts.length > 0) {
-    _.unset(object, parts);
+    unset(object, parts);
     parts.pop();
-    if (!_.isEmpty(_.get(object, parts))) {
+    if (!isEmpty(get(object, parts))) {
       break;
     }
   }
 
-  return _.isEmpty(object) ? undefined : object;
+  return isEmpty(object) ? undefined : object;
 };
 
 const isMachineLearningEnabled = (machineLearning: SystemConfig['machineLearning']) => machineLearning.enabled;
@@ -104,11 +101,11 @@ export const isDuplicateDetectionEnabled = (machineLearning: SystemConfig['machi
   isSmartSearchEnabled(machineLearning) && machineLearning.duplicateDetection.enabled;
 export const isFaceImportEnabled = (metadata: SystemConfig['metadata']) => metadata.faces.import;
 
-export const isConnectionAborted = (error: Error | any) => error.code === 'ECONNABORTED';
-
 export const handlePromiseError = <T>(promise: Promise<T>, logger: LoggingRepository): void => {
   promise.catch((error: Error | any) => logger.error(`Promise error: ${error}`, error?.stack));
 };
+
+export const hasSomeDefined = (values: unknown[]) => values.some((value) => value !== undefined);
 
 export const findOrFail = async <T>(find: () => Promise<T>, entity: string): Promise<NonNullable<T>> => {
   const value = await find();
@@ -125,10 +122,12 @@ export async function* batched<T>(items: AsyncIterable<T>, size = JOBS_ASSET_PAG
   for await (const item of items) {
     batch.push(item);
 
-    if (batch.length >= size) {
-      yield batch;
-      batch = [];
+    if (batch.length < size) {
+      continue;
     }
+
+    yield batch;
+    batch = [];
   }
 
   if (batch.length > 0) {
@@ -160,18 +159,41 @@ export function getCLIPModelInfo(modelName: string) {
   return modelInfo;
 }
 
+const canonicalize = (document: OpenAPIObject): OpenAPIObject => {
+  for (const path of Object.values(document.paths)) {
+    for (const operation of Object.values(path)) {
+      if (hasParameters(operation)) {
+        operation.parameters = orderBy(operation.parameters, 'name');
+      }
+    }
+  }
+
+  return Object.fromEntries(Object.entries(document).map(([key, value]) => [key, sortKeys(value)])) as OpenAPIObject;
+};
+
+const hasParameters = (value: unknown): value is { parameters: Array<{ name?: string }> } =>
+  typeof value === 'object' && value !== null && 'parameters' in value && Array.isArray(value.parameters);
+
 function sortKeys<T>(target: T): T {
-  if (!target || typeof target !== 'object' || Array.isArray(target)) {
+  if (!target || typeof target !== 'object') {
     return target;
+  }
+
+  if (Array.isArray(target)) {
+    return target.map((item) => sortKeys(item)) as T;
   }
 
   const result: Partial<T> = {};
   const keys = Object.keys(target).toSorted() as Array<keyof T>;
   for (const key of keys) {
-    result[key] = sortKeys(target[key]);
+    const value = target[key];
+    result[key] = key === 'required' && isStringArray(value) ? (value.toSorted() as T[keyof T]) : sortKeys(value);
   }
   return result as T;
 }
+
+const isStringArray = (value: unknown): value is string[] =>
+  Array.isArray(value) && value.every((item) => typeof item === 'string');
 
 export const routeToErrorMessage = (methodName: string) =>
   'Failed to ' + methodName.replaceAll(/[A-Z]+/g, (letter) => ` ${letter.toLowerCase()}`);
@@ -180,40 +202,43 @@ const isSchema = (schema: string | ReferenceObject | SchemaObject): schema is Sc
   return !(typeof schema === 'string' || '$ref' in schema);
 };
 
+const getNumberSchemas = (schema: string | ReferenceObject | SchemaObject): SchemaObject[] => {
+  if (!isSchema(schema)) {
+    return [];
+  }
+
+  if (schema.type === 'array' && schema.items) {
+    return getNumberSchemas(schema.items);
+  }
+
+  if (schema.anyOf) {
+    return schema.anyOf.flatMap((branch) => getNumberSchemas(branch));
+  }
+
+  return [schema.type].flat().includes('number') ? [schema] : [];
+};
+
 const patchOpenAPI = (document: OpenAPIObject) => {
-  const removeOpenApi30IncompatibleKeys = (target: unknown) => {
-    if (!target || typeof target !== 'object') {
-      return;
-    }
-
-    if (Array.isArray(target)) {
-      for (const item of target) {
-        removeOpenApi30IncompatibleKeys(item);
-      }
-      return;
-    }
-
-    const object = target as Record<string, unknown>;
-    delete object.propertyNames;
-    delete object.contentEncoding;
-
-    for (const value of Object.values(object)) {
-      removeOpenApi30IncompatibleKeys(value);
-    }
-  };
-
-  document.paths = sortKeys(document.paths);
-  // Allowed in OpenAPI v3.1 (JSON Schema 2020-12), but not in OpenAPI v3.0 (current spec).
-  removeOpenApi30IncompatibleKeys(document);
+  patchOpenApiParameters(document);
 
   if (document.components?.schemas) {
     const schemas = document.components.schemas as Record<string, SchemaObject>;
 
     for (const schema of Object.values(schemas)) {
       delete (schema as Record<string, unknown>).id;
+
+      // documents a property as required even though it is optional during body validation
+      for (const [key, value] of Object.entries(schema.properties ?? {})) {
+        if (!(ApiCustomExtension.Required in value)) {
+          continue;
+        }
+
+        delete (value as Record<string, unknown>)[ApiCustomExtension.Required];
+        (schema.required ??= []).push(key);
+      }
     }
 
-    document.components.schemas = sortKeys(schemas);
+    const errors: string[] = [];
 
     for (const [schemaName, schema] of Object.entries(schemas)) {
       if (!schema.properties) {
@@ -222,16 +247,23 @@ const patchOpenAPI = (document: OpenAPIObject) => {
 
       schema.properties = sortKeys(schema.properties);
 
-      for (const [key, value] of Object.entries(schema.properties)) {
-        if (typeof value === 'string') {
-          continue;
-        }
+      for (const [key, property] of Object.entries(schema.properties)) {
+        for (const value of getNumberSchemas(property)) {
+          if (value.format === 'float') {
+            errors.push(`Invalid number format: ${schemaName}.${key}=float (use double instead). `);
+          }
 
-        if (isSchema(value) && value.type === 'number' && value.format === 'float') {
-          throw new Error(`Invalid number format: ${schemaName}.${key}=float (use double instead). `);
+          // verify it was meant to be a number (and not an integer)
+          if (!value.format) {
+            errors.push(
+              `${schemaName}.${key} is a number (not an integer) and requires a format (e.g .meta({ format: 'double' })). `,
+            );
+          }
         }
       }
-      schema.required?.sort();
+      if (errors.length > 0) {
+        throw new Error(`Schema validation failed:\n  ${errors.join('\n  ')}`);
+      }
     }
   }
 
@@ -274,10 +306,6 @@ const patchOpenAPI = (document: OpenAPIObject) => {
       if (operation.operationId) {
         // console.log(`${routeToErrorMessage(operation.operationId).padEnd(40)} (${operation.operationId})`);
       }
-
-      if (operation.parameters) {
-        operation.parameters = _.orderBy(operation.parameters, 'name');
-      }
     }
   }
 
@@ -289,6 +317,7 @@ export const useSwagger = (app: INestApplication, { write }: { write: boolean })
     .setTitle('Immich')
     .setDescription('Immich API')
     .setVersion(serverVersion.toString())
+    .setOpenAPIVersion('3.1.0')
     .addBearerAuth({
       type: 'http',
       scheme: 'Bearer',
@@ -312,12 +341,15 @@ export const useSwagger = (app: INestApplication, { write }: { write: boolean })
 
   const options: SwaggerDocumentOptions = {
     operationIdFactory: (controllerKey: string, methodKey: string) => methodKey,
-    extraModels,
     ignoreGlobalPrefix: true,
+    standardSchemaConverter: toOpenApiSchema,
   };
 
   const specification = SwaggerModule.createDocument(app, config, options);
-  const openApiDoc = cleanupOpenApiDoc(specification);
+  specification.components = {
+    ...specification.components,
+    schemas: { ...specification.components?.schemas, ...toOpenApiComponents(extraModels) },
+  };
 
   const customOptions: SwaggerCustomOptions = {
     swaggerOptions: {
@@ -328,19 +360,16 @@ export const useSwagger = (app: INestApplication, { write }: { write: boolean })
     customSiteTitle: 'Immich API Documentation',
   };
 
-  SwaggerModule.setup('doc', app, openApiDoc, customOptions);
+  SwaggerModule.setup('doc', app, specification, customOptions);
 
-  if (write) {
-    // Generate API Documentation only in development mode
-    const outputPath = path.resolve(process.cwd(), '../open-api/immich-openapi-specs.json');
-    writeFileSync(outputPath, JSON.stringify(patchOpenAPI(openApiDoc), null, 2), { encoding: 'utf8' });
+  // Generate API Documentation only in development mode
+  if (!write) {
+    return;
   }
-};
 
-// Compiles a glob to the equivalent Postgres regex (Postgres's Advanced Regular Expression
-// dialect is a superset of what picomatch emits, so the two stay in sync with `picomatch.isMatch`,
-// including which paths a lone `*` may cross vs `/`).
-export const globToPostgresRegex = (glob: string) => picomatch.makeRe(glob).source;
+  const outputPath = path.resolve(process.cwd(), '../open-api/immich-openapi-specs.json');
+  writeFileSync(outputPath, JSON.stringify(canonicalize(patchOpenAPI(specification)), null, 2), { encoding: 'utf8' });
+};
 
 export function clamp(value: number, min: number, max: number) {
   return Math.max(min, Math.min(max, value));

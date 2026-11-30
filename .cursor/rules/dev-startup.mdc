@@ -1,0 +1,42 @@
+---
+description: How this Immich checkout is built and started, and how the 2026-11-29 startup failures were fixed
+alwaysApply: true
+---
+
+# Local dev startup
+
+Start the stack from the repo root with `mise dev`. That builds `@immich/sdk`, `@immich/plugin-sdk`, and `@immich/plugin-core`, then from `docker/` runs `docker compose -f ./docker-compose.dev.yml up --remove-orphans`. Web is http://localhost:3000. The API is http://localhost:2283. `immich-web` waits until `http://immich-server:2283` answers.
+
+On this Windows machine, also load `docker/docker-compose.override.yml` (local only, do not commit). `mise dev` does not load it. From `docker/`:
+
+```bash
+docker compose -f docker-compose.dev.yml -f docker-compose.override.yml up --remove-orphans
+```
+
+The override keeps Postgres data in the `pgdata` volume, sets `IMMICH_HELMET_FILE=false`, and mounts `E:/photoTest` at `/mnt/photoTest`.
+
+## How it builds and runs
+
+`docker/docker-compose.dev.yml` bind-mounts the repo at `/usr/src/app`. Named volumes hide `node_modules` for the repo root, server, and web. `immich-init` runs `mise install`. The server container runs `immich-dev`, which is `nest start --debug 0.0.0.0:9230 --watch` (`server/bin/immich-dev`). Nest typechecks `server/` with `tsc --watch` (`server/tsconfig.json`, incremental). The web container runs `immich-web` (Vite on port 3000) only after the server is up.
+
+The server imports `@immich/plugin-sdk` types from `packages/plugin-sdk/dist` (gitignored). `packages/plugin-sdk/src` is the source of truth. A stale `dist/` fails the server compile even when `server/src` is clean. Rebuild with `pnpm --filter @immich/plugin-sdk build` (`node esbuild.js && tsc --emitDeclarationOnly && tsc-alias`). This host has no `pnpm` on PATH; run that build inside `immich_server` or `immich_init`. Windows Docker bind mounts do not notify `tsc` about declaration changes, so after fixing `dist/` run `docker restart immich_server`.
+
+## Startup fix (2026-11-29)
+
+1. **TS2741 on `server/src/utils/workflow.ts`.** `triggerMap` was missing `WorkflowTrigger.AssetOcrExtraction`. `packages/plugin-sdk/src/types.ts` has only `AssetCreate`, `AssetMetadataExtraction`, and `AssetTagged`. Stale `dist/types.d.ts` also declared `AssetOcrExtraction` and an `ocr` field on `AssetV1`; `dist/index.js` and `dist/cli.js` still assigned the enum. Remove those so `dist` matches `src`, then restart `immich_server`. Compile should log `Found 0 errors`.
+
+2. **`PostgresError: bogus varno: 2` during schema drift.** `getSchemaDrift()` calls `pg_get_expr(tgqual)`. PostgreSQL 14.19 crashes on trigger `WHEN` clauses that compare `OLD` and `NEW`. The failing triggers were `asset_face_updatedAt` and `asset_face_update_asset_state`. `CREATE OR REPLACE` did not clear `WHEN` on the first one; drop and recreate it. Recreate both without `WHEN`. They still run, on every relevant update. Do not put those `IS DISTINCT FROM` `WHEN` clauses back while this database is Postgres 14 and the server uses `@immich/sql-tools` 0.5.2. After a restart the drift check logs warnings and the server stays up. Leftover functions such as `asset_face_update_asset_state` and `asset_ocr_set_is_pending_reset` are drift warnings, not a failed start.
+
+## Switching onto main (2026-11-29)
+
+This checkout is on NTFS (`D:\`). `main` (`packageManager` `pnpm@12.22.0`, server v3.4.0-rc.0) failed three different ways after leaving `feat/web-album-library-refresh`. Match the log line, then apply that fix. Do not treat them as one problem.
+
+1. **`env: 'bash\r': No such file or directory`.** Windows rewrote extensionless `server/bin/immich-dev` to CRLF. `.gitattributes` only forced LF for `*.sh`, so the container shebang looked for `bash\r`. Convert `server/bin/*` and `web/bin/*` to LF and keep these lines in `.gitattributes`: `server/bin/* text eol=lf` and `web/bin/* text eol=lf`. That attributes change is local on `main`; the feature branch already has it in `9cb18de03`.
+
+2. **About 1178 TypeScript errors (`routeConflictPolicy` missing, `Cannot find module 'zod/compile'`).** The Docker `node_modules` volumes were still from pnpm 11. pnpm 12 stopped with `ERR_PNPM_UNEXPECTED_STORE`: modules linked from `/usr/src/app/.pnpm-store/v11`, while pnpm 12 wants `/usr/src/app/node_modules/.pnpm-store/v11`. `immich-dev` still launched Nest against the stale packages. Stop `immich_server` and `immich_web`, delete the contents of the `node_modules` volumes (repo root, server, web, `.github`, `packages/cli`, `docs`, `e2e`, `packages/sdk`), then in `immich_init` run `/buildcache/mise/installs/pnpm/12.22.0/pnpm install --frozen-lockfile`. This host has no `pnpm` on PATH. Do this again whenever the branch's pnpm major version differs from the volumes.
+
+3. **Machine learning `SyntaxError: expected '('` at `immich_ml/main.py:116`.** The line is `async def _preload[O: Options](...)`, which needs Python 3.12+. The mounted source was current, but `immich-machine-learning-dev:latest` was the 2026-08-27 image with Python 3.11, so the worker crash-looped. `docker restart` keeps that image. Rebuild and recreate: from `docker/`, `docker compose -f docker-compose.dev.yml build immich-machine-learning`, then `docker compose -f docker-compose.dev.yml up -d --no-deps --force-recreate immich-machine-learning`. The CPU image is Python 3.13 and installs wheels with `uv sync`. After recreate, the API log should say the machine-learning server became healthy.
+
+## Websocket "Cross-origin request blocked" (2026-11-29)
+
+The UI on http://localhost:3000 shows "failed to connect to server". The API log is `Blocked cross-origin request: origin=http://localhost:3000, host=immich-server:2283, sec-fetch-site=undefined`, then `ForbiddenException: Cross-origin request blocked` from `AuthService.validate`. The browser socket is same-origin. Vite's proxy had `changeOrigin: true`, which rewrites `Host` to `immich-server:2283` while `Origin` stays `http://localhost:3000`. Cookie sessions with no explicit bearer token are rejected when those hosts differ (`server/src/utils/request.ts`). Keep `changeOrigin: false` in `web/vite.config.ts` and `docker restart immich_web`. Open the app at http://localhost:3000, the same host the page already uses. A successful retry logs `Websocket Connect` instead of the forbidden exception.

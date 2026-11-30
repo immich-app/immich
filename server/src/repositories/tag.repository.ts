@@ -1,12 +1,12 @@
 import { Injectable } from '@nestjs/common';
-import { Insertable, Kysely, sql, Updateable } from 'kysely';
+import type { InsertQueryBuilder, Insertable, Kysely, QueryCreator, Selectable, Updateable } from 'kysely';
 import { InjectKysely } from 'nestjs-kysely';
-import { columns } from 'src/database';
-import { Chunked, ChunkedSet, DummyValue, GenerateSql } from 'src/decorators';
-import { LoggingRepository } from 'src/repositories/logging.repository';
-import { DB } from 'src/schema';
-import { TagAssetTable } from 'src/schema/tables/tag-asset.table';
-import { TagTable } from 'src/schema/tables/tag.table';
+import { columns } from 'src/database.js';
+import { Chunked, ChunkedSet, DummyValue, GenerateSql } from 'src/decorators.js';
+import { LoggingRepository } from 'src/repositories/logging.repository.js';
+import { DB } from 'src/schema/index.js';
+import { TagAssetTable } from 'src/schema/tables/tag-asset.table.js';
+import { TagTable } from 'src/schema/tables/tag.table.js';
 
 @Injectable()
 export class TagRepository {
@@ -32,40 +32,29 @@ export class TagRepository {
       .executeTakeFirst();
   }
 
+  @GenerateSql({ params: [DummyValue.UUID] })
+  async getAssetIdsByTagId(tagId: string): Promise<string[]> {
+    const rows = await this.db
+      .selectFrom('tag_closure')
+      .innerJoin('tag_asset', 'tag_asset.tagId', 'tag_closure.id_descendant')
+      .select('tag_asset.assetId')
+      .distinct()
+      .where('tag_closure.id_ancestor', '=', tagId)
+      .execute();
+
+    return rows.map(({ assetId }) => assetId);
+  }
+
   @GenerateSql({ params: [{ userId: DummyValue.UUID, value: DummyValue.STRING, parentId: DummyValue.UUID }] })
   async upsertValue({ userId, value, parentId: _parentId }: { userId: string; value: string; parentId?: string }) {
     const parentId = _parentId ?? null;
-    return this.db.transaction().execute(async (tx) => {
-      const tag = await this.db
+    return this.insertTagWithClosures((db) =>
+      db
         .insertInto('tag')
         .values({ userId, value, parentId })
         .onConflict((oc) => oc.columns(['userId', 'value']).doUpdateSet({ parentId }))
-        .returning(columns.tag)
-        .executeTakeFirstOrThrow();
-
-      // update closure table
-      await tx
-        .insertInto('tag_closure')
-        .values({ id_ancestor: tag.id, id_descendant: tag.id })
-        .onConflict((oc) => oc.doNothing())
-        .execute();
-
-      if (parentId) {
-        await tx
-          .insertInto('tag_closure')
-          .columns(['id_ancestor', 'id_descendant'])
-          .expression(
-            this.db
-              .selectFrom('tag_closure')
-              .select(['id_ancestor', sql.raw<string>(`'${tag.id}'`).as('id_descendant')])
-              .where('id_descendant', '=', parentId),
-          )
-          .onConflict((oc) => oc.doNothing())
-          .execute();
-      }
-
-      return tag;
-    });
+        .returningAll(),
+    );
   }
 
   @GenerateSql({ params: [DummyValue.UUID] })
@@ -75,7 +64,7 @@ export class TagRepository {
 
   @GenerateSql({ params: [{ userId: DummyValue.UUID, color: DummyValue.STRING, value: DummyValue.STRING }] })
   create(tag: Insertable<TagTable>) {
-    return this.db.insertInto('tag').values(tag).returningAll().executeTakeFirstOrThrow();
+    return this.insertTagWithClosures((db) => db.insertInto('tag').values(tag).returningAll());
   }
 
   @GenerateSql({ params: [DummyValue.UUID, { value: DummyValue.STRING, color: DummyValue.STRING }] })
@@ -187,7 +176,7 @@ export class TagRepository {
     await this.db.deleteFrom('tag_asset').where('tagId', '=', tagId).where('assetId', 'in', assetIds).execute();
   }
 
-  @GenerateSql({ params: [[{ assetId: DummyValue.UUID, tagIds: DummyValue.UUID }]] })
+  @GenerateSql({ params: [[{ assetId: DummyValue.UUID, tagId: DummyValue.UUID }]] })
   @Chunked()
   upsertAssetIds(items: Insertable<TagAssetTable>[]) {
     if (items.length === 0) {
@@ -239,5 +228,30 @@ export class TagRepository {
     if (deletedRows > 0) {
       this.logger.log(`Deleted ${deletedRows} empty tags`);
     }
+  }
+
+  insertTagWithClosures(insertTag: (db: QueryCreator<DB>) => InsertQueryBuilder<DB, 'tag', Selectable<TagTable>>) {
+    return this.db
+      .with('created_tag', insertTag)
+      .with('created_tag_closures', (db) =>
+        db
+          .insertInto('tag_closure')
+          .columns(['id_ancestor', 'id_descendant'])
+          .expression((eb) =>
+            eb
+              .selectFrom('created_tag')
+              .select(['created_tag.id as id_ancestor', 'created_tag.id as id_descendant'])
+              .unionAll(
+                eb
+                  .selectFrom('created_tag')
+                  .innerJoin('tag_closure', 'tag_closure.id_descendant', 'created_tag.parentId')
+                  .select(['tag_closure.id_ancestor', 'created_tag.id as id_descendant']),
+              ),
+          )
+          .onConflict((oc) => oc.doNothing()),
+      )
+      .selectFrom('created_tag')
+      .selectAll()
+      .executeTakeFirstOrThrow();
   }
 }
