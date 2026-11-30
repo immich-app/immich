@@ -5,7 +5,6 @@
   import { createQuery, executeMutation } from '#lib/queries/client.ts';
   import { createFaceMutation } from '#lib/queries/face.query.ts';
   import { getAllPeopleQuery } from '#lib/queries/person.query.ts';
-  import { faceManager } from '#lib/stores/face.svelte.ts';
   import { getPeopleThumbnailUrl } from '#lib/utils.ts';
   import { getNaturalSize, scaleToFit } from '#lib/utils/container-utils.ts';
   import { handleError } from '#lib/utils/handle-error.ts';
@@ -299,7 +298,6 @@
 
     const onSuccess = async () => {
       await assetViewerManager.setAssetId(assetId);
-      faceManager.clear();
     };
 
     await executeMutation(createFaceMutation, [{ assetFaceCreateDto: { assetId, personId: person.id, ...data } }], {
