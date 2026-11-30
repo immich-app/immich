@@ -1,6 +1,6 @@
 <script lang="ts">
   import SettingSwitch from '#lib/components/shared-components/settings/SettingSwitch.svelte';
-  import SettingButtonsRow from '#lib/components/shared-components/settings/SystemConfigButtonRow.svelte';
+  import SystemConfigButtonRow from '#lib/components/shared-components/settings/SystemConfigButtonRow.svelte';
   import { featureFlagsManager } from '#lib/managers/feature-flags-manager.svelte.ts';
   import { createPreloadedQuery } from '#lib/queries/client.ts';
   import { getAdminConfigQuery } from '#lib/queries/config-admin.query.ts';
@@ -43,7 +43,7 @@
           disabled={disabled || !configToEdit.logging.enabled}
         />
 
-        <SettingButtonsRow bind:configToEdit keys={['logging']} {disabled} />
+        <SystemConfigButtonRow bind:configToEdit keys={['logging']} {disabled} />
       </div>
     </form>
   </div>
