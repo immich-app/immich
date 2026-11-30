@@ -1,13 +1,13 @@
 <script lang="ts">
   import SettingInputField from '#lib/components/shared-components/settings/SettingInputField.svelte';
   import SettingSwitch from '#lib/components/shared-components/settings/SettingSwitch.svelte';
-  import SettingButtonsRow from '#lib/components/shared-components/settings/SystemConfigButtonRow.svelte';
+  import SystemConfigButtonRow from '#lib/components/shared-components/settings/SystemConfigButtonRow.svelte';
   import { SettingInputFieldType } from '#lib/constants.ts';
   import FormatMessage from '#lib/elements/FormatMessage.svelte';
   import { authManager } from '#lib/managers/auth-manager.svelte.ts';
   import { featureFlagsManager } from '#lib/managers/feature-flags-manager.svelte.ts';
   import StorageTemplateVariablesModal from '#lib/modals/StorageTemplateVariablesModal.svelte';
-  import { createPreloadedQuery, executeMutation } from '#lib/queries/client.ts';
+  import { createPreloadedQuery, createQuery, executeMutation } from '#lib/queries/client.ts';
   import {
     getAdminConfigQuery,
     getStorageTemplateOptionsQuery,
@@ -18,7 +18,7 @@
   import type { AdminConfigStorageTemplateDto } from '@immich/sdk';
   import { Code, Heading, IconButton, Link, Text, modalManager } from '@immich/ui';
   import { mdiInformationOutline } from '@mdi/js';
-  import { createQuery, keepPreviousData } from '@tanstack/svelte-query';
+  import { keepPreviousData } from '@tanstack/svelte-query';
   import { cloneDeep, debounce } from 'lodash-es';
   import { onDestroy, untrack } from 'svelte';
   import { t } from 'svelte-i18n';
@@ -223,9 +223,9 @@
     {#if preview}
       <Text size="small" class="mt-4">
         {$t('preview')}:
-        <Code size="small"
-          >{`UPLOAD_LOCATION/library/${authManager.user.storageLabel || authManager.user.id}/${preview}.jpg`}</Code
-        >
+        <Code size="small">
+          {`UPLOAD_LOCATION/library/${authManager.user.storageLabel || authManager.user.id}/${preview}.jpg`}
+        </Code>
       </Text>
     {/if}
   </div>
@@ -303,7 +303,7 @@
           </div>
         {/if}
 
-        <SettingButtonsRow bind:configToEdit keys={['storageTemplate']} {disabled} />
+        <SystemConfigButtonRow bind:configToEdit keys={['storageTemplate']} {disabled} />
       {/if}
     </div>
   {/if}

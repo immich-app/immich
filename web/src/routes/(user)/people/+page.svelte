@@ -6,14 +6,13 @@
   import { authManager } from '#lib/managers/auth-manager.svelte.ts';
   import PeopleFilterModal from '#lib/modals/PeopleFilterModal.svelte';
   import PersonMergeSuggestionModal from '#lib/modals/PersonMergeSuggestionModal.svelte';
-  import { executeMutation, queryClient } from '#lib/queries/client.ts';
+  import { createInfiniteQuery, createQuery, executeMutation, queryClient } from '#lib/queries/client.ts';
   import { getClusterGroupUsersQuery } from '#lib/queries/cluster-group.query.ts';
-  import { getAllPeoplePagesQuery, updateCachedPerson, updatePersonMutation } from '#lib/queries/person.query.ts';
+  import { getAllPeoplePagesQuery, updatePersonMutation } from '#lib/queries/person.query.ts';
   import { searchPersonQuery } from '#lib/queries/search.query.ts';
   import { Route } from '#lib/route.ts';
   import { getPeopleUserActions } from '#lib/services/person-user.service.ts';
   import { locale } from '#lib/stores/preferences.store.ts';
-  import { websocketEvents } from '#lib/stores/websocket.ts';
   import { Draft } from '#lib/utils/draft.svelte.ts';
   import { handleError } from '#lib/utils/handle-error.ts';
   import { withUpdateStrategy } from '#lib/utils/person.ts';
@@ -21,8 +20,7 @@
   import { type PersonResponseDto } from '@immich/sdk';
   import { ActionButton, Button, Icon, IconButton, modalManager, shortcut } from '@immich/ui';
   import { mdiAccountOff, mdiEyeOutline, mdiTune } from '@mdi/js';
-  import { createInfiniteQuery, createQuery, type MutationMeta } from '@tanstack/svelte-query';
-  import { onMount } from 'svelte';
+  import { type MutationMeta } from '@tanstack/svelte-query';
   import { t } from 'svelte-i18n';
   import { goto } from '$app/navigation';
   import { page } from '$app/state';
@@ -36,10 +34,7 @@
 
   let { data }: Props = $props();
 
-  const query = createInfiniteQuery(
-    () => getAllPeoplePagesQuery({ withHidden: true, ...data.filter }),
-    () => queryClient,
-  );
+  const query = createInfiniteQuery(() => getAllPeoplePagesQuery({ withHidden: true, ...data.filter }));
   const people = $derived(query.data?.pages.flatMap((page) => page.people) ?? []);
   const firstPage = $derived(query.data?.pages[0]);
 
@@ -51,18 +46,9 @@
   const newName = new Draft(() => people.find(({ id }) => id === editingPerson?.id)?.name ?? '');
   let innerHeight = $state(0);
 
-  const clusterGroupUsersQuery = createQuery(
-    () => getClusterGroupUsersQuery(authManager.user.clusterGroupId),
-    () => queryClient,
-  );
+  const clusterGroupUsersQuery = createQuery(() => getClusterGroupUsersQuery(authManager.user.clusterGroupId));
   const clusterGroupUsers = $derived(
     (clusterGroupUsersQuery.data ?? []).filter(({ id }) => id !== authManager.user.id),
-  );
-
-  onMount(() =>
-    websocketEvents.on('on_person_thumbnail', (personId: string) =>
-      updateCachedPerson(personId, (person) => ({ ...person, updatedAt: new Date().toISOString() })),
-    ),
   );
 
   const loadInitialScroll = async () => {
@@ -240,8 +226,10 @@
         onclick={() => goto('/people/manage')}
         size="small"
         variant="ghost"
-        color="secondary">{$t('show_and_hide_people')}</Button
+        color="secondary"
       >
+        {$t('show_and_hide_people')}
+      </Button>
       <ActionButton action={ManageAccess} />
       <IconButton
         shape="round"

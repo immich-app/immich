@@ -2,7 +2,7 @@
   import { focusTrap } from '#lib/actions/focus-trap.ts';
   import NotificationItem from '#lib/components/shared-components/navigation-bar/NotificationItem.svelte';
   import { OpenQueryParam } from '#lib/constants.ts';
-  import { executeMutation } from '#lib/queries/client.ts';
+  import { createQuery, executeMutation } from '#lib/queries/client.ts';
   import {
     getNotificationsQuery,
     updateNotificationMutation,
@@ -12,7 +12,6 @@
   import { NotificationType, type NotificationDto } from '@immich/sdk';
   import { Button, Icon, Scrollable, Stack, Text } from '@immich/ui';
   import { mdiBellOutline, mdiCheckAll } from '@mdi/js';
-  import { createQuery } from '@tanstack/svelte-query';
   import { t } from 'svelte-i18n';
   import { flip } from 'svelte/animate';
   import { fade } from 'svelte/transition';
@@ -83,8 +82,10 @@
           leadingIcon={mdiCheckAll}
           size="small"
           color="primary"
-          onclick={() => markAllAsRead()}>{$t('mark_all_as_read')}</Button
+          onclick={() => markAllAsRead()}
         >
+          {$t('mark_all_as_read')}
+        </Button>
       </div>
     </div>
 

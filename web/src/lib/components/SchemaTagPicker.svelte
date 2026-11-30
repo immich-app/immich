@@ -1,9 +1,8 @@
 <script lang="ts">
   import Combobox from '#lib/components/shared-components/Combobox.svelte';
   import TagPill from '#lib/components/shared-components/TagPill.svelte';
-  import { queryClient } from '#lib/queries/client.ts';
+  import { createQuery } from '#lib/queries/client.ts';
   import { getAllTagsQuery } from '#lib/queries/tag.query.ts';
-  import { createQuery } from '@tanstack/svelte-query';
   import { t } from 'svelte-i18n';
 
   type Props = {
@@ -14,7 +13,7 @@
   };
 
   let { label, description, selectedTags = $bindable([]), type }: Props = $props();
-  const query = createQuery(getAllTagsQuery, () => queryClient);
+  const query = createQuery(getAllTagsQuery);
   const tags = $derived(query.data ?? []);
 </script>
 
