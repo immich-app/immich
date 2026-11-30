@@ -1,3 +1,4 @@
+import { AssetEditAction, AssetEditActionItem } from 'src/dtos/editing.dto.js';
 import { AssetFileType, AssetType } from 'src/enum.js';
 import { AssetFileFactory } from 'test/factories/asset-file.factory.js';
 import { userStub } from 'test/fixtures/user.stub.js';
@@ -122,8 +123,8 @@ export const personThumbnailStub = {
     exifOrientation: '1',
     previewPath: AssetFileFactory.create({ type: AssetFileType.Preview }).path,
     edits: [
-      { action: 'crop', parameters: { x: 10, y: 10, width: 380, height: 480 } },
-      { action: 'rotate', parameters: { angle: 90 } },
-    ],
+      { action: AssetEditAction.Crop, parameters: { x: 10, y: 10, width: 380, height: 480 } },
+      { action: AssetEditAction.Rotate, parameters: { angle: 90 } },
+    ] as AssetEditActionItem[],
   }),
 };

@@ -1827,8 +1827,11 @@ describe(MediaService.name, () => {
         bitmap,
         expect.objectContaining({
           edits: [
-            { action: 'crop', parameters: expect.objectContaining({ x: expect.any(Number), y: expect.any(Number) }) },
-            { action: 'rotate', parameters: { angle: 90 } },
+            {
+              action: AssetEditAction.Crop,
+              parameters: expect.objectContaining({ x: expect.any(Number), y: expect.any(Number) }),
+            },
+            { action: AssetEditAction.Rotate, parameters: { angle: 90 } },
           ],
         }),
         expect.any(String),
