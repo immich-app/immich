@@ -39,4 +39,20 @@ void main() {
     expect(preview.debugGetOpenHandleStackTraces(), hasLength(1));
     expect(original.debugGetOpenHandleStackTraces(), hasLength(1));
   });
+
+  testWidgets('keeps the glide after a pan when animations are disabled', (tester) async {
+    tester.platformDispatcher.accessibilityFeaturesTestValue = const FakeAccessibilityFeatures(disableAnimations: true);
+    addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+    final controller = PhotoViewController();
+    addTearDown(controller.dispose);
+
+    await tester.pumpWidget(PhotoView.customChild(controller: controller, initialScale: 2.0, child: const SizedBox()));
+    await tester.fling(find.byType(PhotoView), const Offset(-100, 0), 1000);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+    final gliding = controller.position;
+    await tester.pumpAndSettle();
+
+    expect(gliding, isNot(controller.position));
+  });
 }
