@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { executeMutation, queryClient } from '#lib/queries/client.ts';
+  import { createInfiniteQuery, executeMutation } from '#lib/queries/client.ts';
   import { getWorkflowLogsQuery, updateWorkflowMutation } from '#lib/queries/workflow.query.ts';
   import { Route } from '#lib/route.ts';
   import { locale } from '#lib/stores/preferences.store.ts';
@@ -21,7 +21,6 @@
     type SelectOption,
   } from '@immich/ui';
   import { mdiHistory, mdiOpenInNew } from '@mdi/js';
-  import { createInfiniteQuery } from '@tanstack/svelte-query';
   import { DateTime } from 'luxon';
   import { t } from 'svelte-i18n';
 
@@ -35,10 +34,10 @@
   let placeholder = $state<HTMLElement>();
   let filter = $state<WorkflowResult>();
 
-  const query = createInfiniteQuery(
-    () => ({ ...getWorkflowLogsQuery(workflow.id, filter), enabled: workflow.logging }),
-    () => queryClient,
-  );
+  const query = createInfiniteQuery(() => ({
+    ...getWorkflowLogsQuery(workflow.id, filter),
+    enabled: workflow.logging,
+  }));
   const entries = $derived(query.data?.pages.flat() ?? []);
   const hasNext = $derived(query.isPending || query.hasNextPage);
 

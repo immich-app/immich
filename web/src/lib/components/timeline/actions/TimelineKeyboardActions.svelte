@@ -12,7 +12,7 @@
   import NavigateToDateModal from '#lib/modals/NavigateToDateModal.svelte';
   import ShortcutsModal from '#lib/modals/ShortcutsModal.svelte';
   import { Route } from '#lib/route.ts';
-  import { toggleFavoriteAssets } from '#lib/services/asset.service.ts';
+  import { handleFavoriteAssets } from '#lib/services/asset.service.ts';
   import { handleStack } from '#lib/services/stack.service.ts';
   import { keyboardManager } from '#lib/stores/keyboard-manager.svelte.ts';
   import { showDeleteModal } from '#lib/stores/preferences.store.ts';
@@ -63,10 +63,11 @@
   };
 
   const toggleFavoriteSelected = async () => {
-    const allAssets = assetInteraction.ownedAssets;
-    const isFavorite = allAssets.some((a) => !a.isFavorite);
-    const assetsToUpdate = allAssets.filter((asset) => asset.isFavorite !== isFavorite);
-    await toggleFavoriteAssets(assetsToUpdate, isFavorite);
+    const assets = assetInteraction.ownedAssets;
+    await handleFavoriteAssets(
+      assets,
+      assets.some((asset) => !asset.isFavorite),
+    );
     assetInteraction.clear();
   };
 

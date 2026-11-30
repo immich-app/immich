@@ -4,7 +4,7 @@ import type { LoginResponseDto } from '@immich/sdk';
 import { redirect } from '@sveltejs/kit';
 import { DateTime } from 'luxon';
 
-export interface AuthOptions {
+interface AuthOptions {
   admin?: true;
   public?: boolean;
 }

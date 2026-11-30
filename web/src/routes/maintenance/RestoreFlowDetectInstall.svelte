@@ -1,8 +1,8 @@
 <script lang="ts">
+  import { createQuery } from '#lib/queries/client.ts';
   import { detectPriorInstallQuery } from '#lib/queries/maintenance.query.ts';
   import { Button, HStack, Heading, Icon, Stack, Text } from '@immich/ui';
   import { mdiAlert, mdiArrowRight, mdiCheck, mdiClose, mdiRefresh } from '@mdi/js';
-  import { createQuery } from '@tanstack/svelte-query';
   import { t } from 'svelte-i18n';
 
   type Props = {

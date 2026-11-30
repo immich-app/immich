@@ -1,12 +1,11 @@
 <script lang="ts">
   import { EditToolType, editManager, type EditActions } from '#lib/managers/edit/edit-manager.svelte.ts';
   import { editAssetMutation, getAssetEditsQuery, removeAssetEditsMutation } from '#lib/queries/asset.query.ts';
-  import { queryClient } from '#lib/queries/client.ts';
+  import { createMutation, queryClient } from '#lib/queries/client.ts';
   import { websocketEvents } from '#lib/stores/websocket.ts';
   import type { AssetResponseDto } from '@immich/sdk';
   import { Button, HStack, IconButton, shortcuts } from '@immich/ui';
   import { mdiClose } from '@mdi/js';
-  import { createMutation } from '@tanstack/svelte-query';
   import { onDestroy, onMount } from 'svelte';
   import { t } from 'svelte-i18n';
 
@@ -59,7 +58,7 @@
 
 <svelte:window
   {@attach shortcuts([
-    { shortcut: { key: 'Escape' }, onShortcut: onClose },
+    { shortcut: { key: 'Escape' }, onShortcut: closeEditor },
     { shortcut: { key: 'Enter' }, onShortcut: applyEdits },
   ])}
 />

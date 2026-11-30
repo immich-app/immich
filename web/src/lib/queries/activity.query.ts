@@ -1,6 +1,7 @@
 import { authManager } from '#lib/managers/auth-manager.svelte.ts';
 import { asMutation, queryClient } from '#lib/queries/client.ts';
 import { QueryKeys } from '#lib/queries/query-keys.ts';
+import { removeById } from '#lib/utils/array-utils.ts';
 import {
   ReactionType,
   createActivity,
@@ -61,7 +62,7 @@ export const deleteActivityMutation = (meta?: MutationMeta) =>
     onSuccess: async (_, [{ id }]) => {
       queryClient.setQueriesData<ActivityResponseDto[]>(
         { queryKey: QueryKeys.activities(), predicate: ({ state }) => Array.isArray(state.data) },
-        (activities) => activities?.filter((activity) => activity.id !== id),
+        removeById(id),
       );
       await queryClient.invalidateQueries({ queryKey: QueryKeys.activities() });
     },

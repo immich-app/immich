@@ -1,8 +1,8 @@
 <script lang="ts">
   import { authManager } from '#lib/managers/auth-manager.svelte.ts';
+  import { createMutation } from '#lib/queries/client.ts';
   import { updateMyPreferencesMutation } from '#lib/queries/user.query.ts';
   import { Button, Field, Switch } from '@immich/ui';
-  import { createMutation } from '@tanstack/svelte-query';
   import { t } from 'svelte-i18n';
   import { fade } from 'svelte/transition';
 

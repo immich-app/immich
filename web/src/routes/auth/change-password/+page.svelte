@@ -2,9 +2,9 @@
   import AuthPageLayout from '#lib/components/layouts/AuthPageLayout.svelte';
   import { authManager } from '#lib/managers/auth-manager.svelte.ts';
   import { changePasswordMutation } from '#lib/queries/auth.query.ts';
+  import { createMutation } from '#lib/queries/client.ts';
   import { Route } from '#lib/route.ts';
   import { Alert, Button, Field, HelperText, PasswordInput, Stack, Text } from '@immich/ui';
-  import { createMutation } from '@tanstack/svelte-query';
   import { t } from 'svelte-i18n';
   import { goto } from '$app/navigation';
   import type { PageData } from './$types';

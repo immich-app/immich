@@ -4,7 +4,7 @@
   import { eventManager } from '#lib/managers/event-manager.svelte.ts';
   import { featureFlagsManager } from '#lib/managers/feature-flags-manager.svelte.ts';
   import { loginMutation } from '#lib/queries/auth.query.ts';
-  import { createPreloadedQuery } from '#lib/queries/client.ts';
+  import { createMutation, createPreloadedQuery } from '#lib/queries/client.ts';
   import { getPublicConfigQuery } from '#lib/queries/config-public.query.ts';
   import { registerOAuthMutation, startOAuthReLinkMutation } from '#lib/queries/oauth.query.ts';
   import { getServerConfigQuery } from '#lib/queries/server-info.query.ts';
@@ -14,7 +14,6 @@
   import { getServerErrorMessage } from '#lib/utils/handle-error.ts';
   import type { LoginResponseDto } from '@immich/sdk';
   import { Alert, Button, Field, Input, PasswordInput, Stack, toastManager } from '@immich/ui';
-  import { createMutation } from '@tanstack/svelte-query';
   import { onMount } from 'svelte';
   import { t } from 'svelte-i18n';
   import { goto } from '$app/navigation';
