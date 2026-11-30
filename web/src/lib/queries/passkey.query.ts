@@ -1,4 +1,6 @@
 import { MutationCancelledError, asMutation, queryClient } from '#lib/queries/client.ts';
+import { QueryKeys } from '#lib/queries/query-keys.ts';
+import { removeById, replaceById } from '#lib/utils/array-utils.ts';
 import {
   deletePasskey,
   finishAuthentication,
@@ -28,7 +30,7 @@ const withPasskeyPrompt = async <T>(flow: () => Promise<T>) => {
 
 export const searchPasskeysQuery = () =>
   queryOptions({
-    queryKey: ['passkeys'],
+    queryKey: QueryKeys.passkeys(),
     queryFn: ({ signal }) => searchPasskeys({}, { signal }),
   });
 
@@ -42,7 +44,7 @@ export const createPasskeyMutation = () =>
         });
         return finishRegistration({ passkeyRegistrationFinishDto: { response } });
       }),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: searchPasskeysQuery().queryKey, exact: true }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: QueryKeys.passkeys(), exact: true }),
   });
 
 export const loginWithPasskeyMutation = () =>
@@ -60,17 +62,11 @@ export const loginWithPasskeyMutation = () =>
 
 export const updatePasskeyMutation = () =>
   asMutation(updatePasskey, {
-    onSuccess: (passkey) =>
-      queryClient.setQueryData(searchPasskeysQuery().queryKey, (passkeys) =>
-        passkeys?.map((item) => (item.id === passkey.id ? passkey : item)),
-      ),
+    onSuccess: (passkey) => queryClient.setQueryData(searchPasskeysQuery().queryKey, replaceById(passkey)),
     meta: { success: { toast: true } },
   });
 
 export const deletePasskeyMutation = () =>
   asMutation(deletePasskey, {
-    onSuccess: (_, [{ id }]) =>
-      queryClient.setQueryData(searchPasskeysQuery().queryKey, (passkeys) =>
-        passkeys?.filter((passkey) => passkey.id !== id),
-      ),
+    onSuccess: (_, [{ id }]) => queryClient.setQueryData(searchPasskeysQuery().queryKey, removeById(id)),
   });
