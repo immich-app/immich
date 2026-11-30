@@ -6,7 +6,7 @@
   import GalleryViewer from '#lib/components/shared-components/gallery-viewer/GalleryViewer.svelte';
   import SearchBar from '#lib/components/shared-components/search-bar/SearchBar.svelte';
   import AssetSelectControlBar from '#lib/components/timeline/AssetSelectControlBar.svelte';
-  import DeleteAssets from '#lib/components/timeline/actions/DeleteAssetsAction.svelte';
+  import DeleteAssetsAction from '#lib/components/timeline/actions/DeleteAssetsAction.svelte';
   import DownloadAction from '#lib/components/timeline/actions/DownloadAction.svelte';
   import SetVisibilityAction from '#lib/components/timeline/actions/SetVisibilityAction.svelte';
   import { QueryParameter } from '#lib/constants.ts';
@@ -361,7 +361,7 @@
               <SetVisibilityAction menuItem onVisibilitySet={handleSetVisibility} />
               <ActionMenuItem action={Actions.Tag} />
 
-              <DeleteAssets menuItem onAssetDelete={removeResults} onUndoDelete={reloadResults} />
+              <DeleteAssetsAction menuItem onAssetDelete={removeResults} onUndoDelete={reloadResults} />
 
               <hr />
               <ActionMenuItem action={Actions.RegenerateThumbnailJob} />

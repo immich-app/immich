@@ -55,7 +55,7 @@
   import PhotoViewer from './PhotoViewer.svelte';
   import SlideshowBar from './SlideshowBar.svelte';
   import SlideshowMetadataOverlay from './SlideshowMetadataOverlay.svelte';
-  import VideoViewer from './VideoWrapperViewer.svelte';
+  import VideoWrapperViewer from './VideoWrapperViewer.svelte';
   import EditorPanel from './editor/EditorPanel.svelte';
   import CropArea from './editor/transform-tool/CropArea.svelte';
 
@@ -522,7 +522,7 @@
   <!-- Asset Viewer -->
   <div data-testid="viewer-content" class="relative z-[-1] col-span-4 col-start-1 row-span-full row-start-1">
     {#if viewerKind === 'StackVideoViewer'}
-      <VideoViewer
+      <VideoWrapperViewer
         asset={previewStackedAsset!}
         cacheKey={previewStackedAsset!.thumbhash}
         projectionType={previewStackedAsset!.exifInfo?.projectionType}
@@ -535,7 +535,7 @@
         playOriginalVideo={isPlayingOriginalVideo}
       />
     {:else if viewerKind === 'LiveVideoViewer'}
-      <VideoViewer
+      <VideoWrapperViewer
         {asset}
         assetId={asset.livePhotoVideoId!}
         cacheKey={asset.thumbhash}
@@ -553,7 +553,7 @@
     {:else if viewerKind === 'PhotoViewer'}
       <PhotoViewer cursor={{ ...cursor, current: asset }} {sharedLink} {ocrData} {onSwipe} />
     {:else if viewerKind === 'VideoViewer'}
-      <VideoViewer
+      <VideoWrapperViewer
         {asset}
         cacheKey={asset.thumbhash}
         projectionType={asset.exifInfo?.projectionType}
