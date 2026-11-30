@@ -1,4 +1,4 @@
-import { Column, ForeignKeyColumn, Table, type Generated } from '@immich/sql-tools';
+import { Column, ForeignKeyColumn, Table, type Generated, type Int8 } from '@immich/sql-tools';
 import { AssetTable } from 'src/schema/tables/asset.table.js';
 
 @Table('asset_audio')
@@ -24,8 +24,8 @@ export class AssetVideoTable {
   @ForeignKeyColumn(() => AssetTable, { onDelete: 'CASCADE', primary: true })
   assetId!: string;
 
-  @Column({ type: 'integer' })
-  bitrate!: number;
+  @Column({ type: 'bigint' })
+  bitrate!: Int8;
 
   @Column({ type: 'integer' })
   frameCount!: number;
@@ -81,17 +81,17 @@ export class AssetKeyframeTable {
   @ForeignKeyColumn(() => AssetTable, { onDelete: 'CASCADE', primary: true })
   assetId!: string;
 
-  @Column({ type: 'integer', array: true })
+  @Column({ type: 'bigint', array: true })
   pts!: number[];
 
-  @Column({ type: 'integer', array: true })
+  @Column({ type: 'bigint', array: true })
   accDuration!: number[];
 
-  @Column({ type: 'integer', array: true })
+  @Column({ type: 'bigint', array: true })
   ownDuration!: number[];
 
-  @Column({ type: 'integer' })
-  totalDuration!: number;
+  @Column({ type: 'bigint' })
+  totalDuration!: Int8;
 
   @Column({ type: 'integer' })
   packetCount!: number;
