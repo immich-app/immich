@@ -1,7 +1,9 @@
 import type {
   CalendarHeatmapType,
   IntegrityReport,
+  MetadataSearchDto,
   PartnerDirection,
+  SmartSearchDto,
   WorkflowResult,
   WorkflowTrigger,
   getAllPeople,
@@ -9,7 +11,11 @@ import type {
   getMapMarkers,
   getMySharedLink,
   getSearchSuggestions,
+  getTimeBucket,
+  getTimeBuckets,
   getUsersForPeople,
+  reverseGeocode,
+  searchMemories,
   searchPerson,
   searchPlaces,
 } from '@immich/sdk';
@@ -17,6 +23,7 @@ import type {
 type IdParams = { id: string };
 type ActivityParams = { albumId: string; assetId?: string };
 type PeopleParams = Parameters<typeof getAllPeople>[0];
+type MemoryParams = Parameters<typeof searchMemories>[0];
 
 export const QueryKeys = {
   // activities
@@ -63,6 +70,9 @@ export const QueryKeys = {
 
   // assets
   assetStatistics: (params: Parameters<typeof getAssetStatistics>[0]) => ['assets', 'statistics', params],
+  asset: ({ id, ...params }: IdParams & { key?: string; slug?: string }) => ['assets', id, params],
+  assetOcr: ({ id }: IdParams) => ['assets', id, 'ocr'],
+  assetEdits: ({ id }: IdParams) => ['assets', id, 'edits'],
 
   // auth
   authStatus: () => ['auth', 'status'],
@@ -91,6 +101,11 @@ export const QueryKeys = {
 
   // map
   mapMarkers: (...params: [Parameters<typeof getMapMarkers>[0]?]) => ['map', 'markers', ...params],
+  mapReverseGeocode: (params: Parameters<typeof reverseGeocode>[0]) => ['map', 'reverse-geocode', params],
+
+  // memories
+  memories: (...params: [MemoryParams?]) => ['memories', ...params],
+  memoryStatistics: (...params: [MemoryParams?]) => [...QueryKeys.memories(), 'statistics', ...params],
 
   // notifications
   notifications: (params: { unread: boolean }) => ['notifications', params],
@@ -122,8 +137,11 @@ export const QueryKeys = {
   // search
   searchCities: () => ['search', 'cities'],
   searchExplore: () => ['search', 'explore'],
+  searchLargeAssets: () => ['search', 'large-assets'],
+  searchMetadata: (dto: MetadataSearchDto) => ['search', 'metadata', dto],
   searchPerson: (...params: [Parameters<typeof searchPerson>[0]?]) => ['search', 'person', ...params],
   searchPlaces: (params: Parameters<typeof searchPlaces>[0]) => ['search', 'places', params],
+  searchSmart: (dto: SmartSearchDto) => ['search', 'smart', dto],
   searchSuggestions: (params: Parameters<typeof getSearchSuggestions>[0]) => ['search', 'suggestions', params],
 
   // server
@@ -150,6 +168,10 @@ export const QueryKeys = {
 
   // tags
   tags: () => ['tags'],
+
+  // timeline
+  timeBuckets: (params: Parameters<typeof getTimeBuckets>[0]) => ['timeline', 'buckets', params],
+  timeBucket: (params: Parameters<typeof getTimeBucket>[0]) => ['timeline', 'bucket', params],
 
   // users
   users: () => ['users'],

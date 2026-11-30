@@ -2,6 +2,7 @@ import { authManager } from '#lib/managers/auth-manager.svelte.ts';
 import AddUsersModal from '#lib/modals/AddUsersModal.svelte';
 import PersonBulkShareModal from '#lib/modals/PersonBulkShareModal.svelte';
 import { executeMutation } from '#lib/queries/client.ts';
+import { getClusterGroupUsersQuery } from '#lib/queries/cluster-group.query.ts';
 import { removeUsersFromPeopleMutation, upsertPeopleUsersMutation } from '#lib/queries/person.query.ts';
 import { PersonUserRole, type PersonResponseDto, type UserResponseDto } from '@immich/sdk';
 import { modalManager, type ActionItem } from '@immich/ui';
@@ -36,7 +37,7 @@ export const getPersonUsersActions = (
       modalManager.show(AddUsersModal, {
         emptyMessage: $t('person_share_no_users'),
         excludedUserIds,
-        loadUsers: () => Promise.resolve(clusterGroupUsers),
+        usersQuery: () => getClusterGroupUsersQuery(authManager.user.clusterGroupId),
         onAddUsers: (users: UserResponseDto[]) => handleSharePersonWithUsers(person, users),
       }),
   };

@@ -1,6 +1,7 @@
 import { invalidateAlbum, invalidateAlbums } from '#lib/queries/album.query.ts';
 import { asMutation, queryClient } from '#lib/queries/client.ts';
 import { QueryKeys } from '#lib/queries/query-keys.ts';
+import { findOrFail, removeById } from '#lib/utils/array-utils.ts';
 import {
   createSharedLink,
   getAllSharedLinks,
@@ -9,17 +10,8 @@ import {
   removeSharedLinkAssets,
   sharedLinkLogin,
   updateSharedLink,
-  type SharedLinkResponseDto,
 } from '@immich/sdk';
 import { queryOptions } from '@tanstack/svelte-query';
-
-const findOrFail = (sharedLinks: SharedLinkResponseDto[], id: string) => {
-  const sharedLink = sharedLinks.find((sharedLink) => sharedLink.id === id);
-  if (!sharedLink) {
-    throw new Error(`Shared link ${id} not found`);
-  }
-  return sharedLink;
-};
 
 export const getAllSharedLinksQuery = ({ albumId }: { albumId?: string } = {}) =>
   queryOptions({
@@ -31,7 +23,7 @@ export const getAllSharedLinksQuery = ({ albumId }: { albumId?: string } = {}) =
 export const getSharedLinkQuery = (id: string) =>
   queryOptions({
     ...getAllSharedLinksQuery(),
-    select: (sharedLinks) => findOrFail(sharedLinks, id),
+    select: findOrFail(id),
   });
 
 export const getMySharedLinkQuery = (params: Parameters<typeof getMySharedLink>[0]) =>
@@ -71,9 +63,7 @@ export const removeSharedLinkMutation = () =>
       const albumId = queryClient
         .getQueryData(getAllSharedLinksQuery().queryKey)
         ?.find((sharedLink) => sharedLink.id === id)?.album?.id;
-      queryClient.setQueryData(getAllSharedLinksQuery().queryKey, (sharedLinks) =>
-        sharedLinks?.filter((sharedLink) => sharedLink.id !== id),
-      );
+      queryClient.setQueryData(getAllSharedLinksQuery().queryKey, removeById(id));
       await onAlbumSharingChange(albumId);
     },
     meta: { success: { toast: 'deleted_shared_link' }, error: { toast: 'errors.unable_to_delete_shared_link' } },

@@ -3,10 +3,10 @@
   import SettingSwitch from '#lib/components/shared-components/settings/SettingSwitch.svelte';
   import { SettingInputFieldType } from '#lib/constants.ts';
   import { authManager } from '#lib/managers/auth-manager.svelte.ts';
+  import { createMutation } from '#lib/queries/client.ts';
   import { updateMyPreferencesMutation } from '#lib/queries/user.query.ts';
   import { ByteUnit, convertFromBytes, convertToBytes } from '#lib/utils/byte-units.ts';
   import { Button } from '@immich/ui';
-  import { createMutation } from '@tanstack/svelte-query';
   import { t } from 'svelte-i18n';
   import { fade } from 'svelte/transition';
 

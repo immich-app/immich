@@ -1,12 +1,9 @@
 import type { TimelineAsset } from '#lib/managers/timeline-manager/types.ts';
 import { BaseEventManager } from '#lib/utils/base-event-manager.svelte.ts';
 import type {
-  AlbumResponseDto,
-  AlbumUserRole,
-  ApiKeyResponseDto,
+  AssetBulkUpdateDto,
   AssetResponseDto,
   LoginResponseDto,
-  PasskeyResponseDto,
   ReleaseEventV1,
   StackResponseDto,
   UserAdminResponseDto,
@@ -22,30 +19,18 @@ export type Events = {
 
   LanguageChange: [{ name: string; code: string; rtl?: boolean }];
 
-  ApiKeyCreate: [ApiKeyResponseDto];
-  ApiKeyUpdate: [ApiKeyResponseDto];
-  ApiKeyDelete: [ApiKeyResponseDto];
-
-  PasskeyCreate: [PasskeyResponseDto];
-  PasskeyUpdate: [PasskeyResponseDto];
-  PasskeyDelete: [PasskeyResponseDto];
-
   AssetUpdate: [AssetResponseDto];
+  AssetsUpdate: [AssetBulkUpdateDto];
   AssetsArchive: [string[]];
   AssetsUnarchive: [TimelineAsset[]];
   AssetsUndoArchive: [TimelineAsset[]];
   AssetsDelete: [string[]];
+  AssetsRestore: [string[]];
   AssetEditsApplied: [string];
   AssetsTag: [string[]];
 
   AlbumAddAssets: [{ assetIds: string[]; albumIds: string[] }];
   AlbumRemoveAssets: [{ assetIds: string[]; albumIds: string[] }];
-  AlbumCreate: [AlbumResponseDto];
-  AlbumUpdate: [AlbumResponseDto];
-  AlbumDelete: [AlbumResponseDto];
-  AlbumShare: [];
-  AlbumUserUpdate: [{ albumId: string; userId: string; role: AlbumUserRole }];
-  AlbumUserDelete: [{ albumId: string; userId: string }];
 
   PersonThumbnailReady: [{ id: string }];
   PersonAssetDelete: [{ id: string; assetId: string }];

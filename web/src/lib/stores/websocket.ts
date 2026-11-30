@@ -3,6 +3,7 @@ import { eventManager } from '#lib/managers/event-manager.svelte.ts';
 import { resourceManager } from '#lib/managers/resource-manager.svelte.ts';
 import { queryClient } from '#lib/queries/client.ts';
 import { getMaintenanceStatusQuery } from '#lib/queries/maintenance.query.ts';
+import { updateCachedPerson } from '#lib/queries/person.query.ts';
 import { QueryKeys } from '#lib/queries/query-keys.ts';
 import { Route } from '#lib/route.ts';
 import { createEventEmitter } from '#lib/utils/eventemitter.ts';
@@ -112,7 +113,10 @@ websocket
   .on('on_asset_delete', (asset) => eventManager.emit('AssetsDelete', [asset]))
   .on('on_asset_trash', (assets) => eventManager.emit('AssetsDelete', assets))
   .on('on_asset_update', (asset) => eventManager.emit('AssetUpdate', asset))
-  .on('on_person_thumbnail', (id) => eventManager.emit('PersonThumbnailReady', { id }))
+  .on('on_person_thumbnail', (id) => {
+    updateCachedPerson(id, (person) => ({ ...person, updatedAt: new Date().toISOString() }));
+    eventManager.emit('PersonThumbnailReady', { id });
+  })
   .on(
     'on_notification',
     () => void queryClient.invalidateQueries({ queryKey: QueryKeys.notifications({ unread: true }) }),

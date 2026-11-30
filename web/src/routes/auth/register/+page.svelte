@@ -1,9 +1,9 @@
 <script lang="ts">
   import AuthPageLayout from '#lib/components/layouts/AuthPageLayout.svelte';
   import { signUpAdminMutation } from '#lib/queries/auth.query.ts';
+  import { createMutation } from '#lib/queries/client.ts';
   import { Route } from '#lib/route.ts';
   import { Alert, Button, Field, Input, PasswordInput, Text } from '@immich/ui';
-  import { createMutation } from '@tanstack/svelte-query';
   import { t } from 'svelte-i18n';
   import { goto } from '$app/navigation';
   import type { PageData } from './$types';
@@ -67,8 +67,8 @@
       <Alert color="danger" title={errorMessage} size="medium" class="mt-4" />
     {/if}
 
-    <Button class="mt-4" type="submit" size="giant" shape="round" fullWidth disabled={!valid || loading} {loading}
-      >{$t('sign_up')}</Button
-    >
+    <Button class="mt-4" type="submit" size="giant" shape="round" fullWidth disabled={!valid || loading} {loading}>
+      {$t('sign_up')}
+    </Button>
   </form>
 </AuthPageLayout>

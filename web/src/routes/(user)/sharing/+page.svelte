@@ -1,6 +1,6 @@
 <script lang="ts">
   import empty2Url from '#lib/assets/empty-2.svg';
-  import Albums from '#lib/components/album-page/AlbumsList.svelte';
+  import AlbumsList from '#lib/components/album-page/AlbumsList.svelte';
   import UserPageLayout from '#lib/components/layouts/UserPageLayout.svelte';
   import EmptyPlaceholder from '#lib/components/shared-components/EmptyPlaceholder.svelte';
   import UserAvatar from '#lib/components/shared-components/UserAvatar.svelte';
@@ -85,12 +85,12 @@
 
       <div>
         <!-- Shared Album List -->
-        <Albums {sharedAlbums} userSettings={settings} showOwner>
+        <AlbumsList {sharedAlbums} userSettings={settings} showOwner>
           <!-- Empty List -->
           {#snippet empty()}
             <EmptyPlaceholder text={$t('no_shared_albums_message')} src={empty2Url} class="mx-auto mt-10" />
           {/snippet}
-        </Albums>
+        </AlbumsList>
       </div>
     </div>
   </div>

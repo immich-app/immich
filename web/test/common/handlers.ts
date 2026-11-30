@@ -296,7 +296,12 @@ export const createHandlers = (data: MockData): Handlers => {
       const person = data.reassignFace(body.id, params.id);
       return person ? { json: person } : notFound;
     },
-    createFace: () => ({ status: 201 }),
+    createFace: ({ body: { assetId, personId, x, y, width, height, ...size } }) => {
+      const person = data.getPerson(personId);
+      const box = { boundingBoxX1: x, boundingBoxY1: y, boundingBoxX2: x + width, boundingBoxY2: y + height };
+      data.addFaces(assetId, factory.face({ ...size, ...box, person }));
+      return { status: 201 };
+    },
     getAllPeople: ({ params = {} }) => ({ json: data.peoplePage(params) }),
     mergePeople: ({ body }) => ({ json: data.mergePeople(body.ids) }),
     reassignFaces: ({ params }) => {
@@ -341,8 +346,11 @@ export const createHandlers = (data: MockData): Handlers => {
     },
     removeUserFromAlbum: ({ params }) =>
       data.removeUserFromAlbum(params.id, params.userId) ? { status: 204 } : notFound,
+    updateAlbumUser: ({ params, body }) =>
+      data.updateAlbumUser(params.id, params.userId, body.role) ? { status: 200 } : notFound,
     getAlbumMapMarkers: ({ params }) => ({ json: data.mapMarkers(params.id) }),
     getMapMarkers: () => ({ json: data.mapMarkers() }),
+    reverseGeocode: () => ({ json: [] }),
     getAlbumInfo: ({ params }) => {
       const album = data.getAlbum(params.id);
       return album ? { json: album } : notFound;
@@ -361,7 +369,9 @@ export const createHandlers = (data: MockData): Handlers => {
     },
 
     searchMemories: ({ params = {} }) => ({ json: data.memoryList(params) }),
-    memoriesStatistics: () => ({ json: { total: data.memoryList().length } }),
+    memoriesStatistics: ({ params = {} }) => ({
+      json: { total: data.memoryList({ ...params, page: 1, size: Infinity }).length },
+    }),
     getMemory: ({ params }) => {
       const memory = data.getMemory(params.id);
       return memory ? { json: memory } : notFound;
@@ -374,11 +384,18 @@ export const createHandlers = (data: MockData): Handlers => {
       data.deleteMemory(params.id);
       return { status: 204 };
     },
+    removeMemoryAssets: ({ params, body }) => {
+      const results = data.removeMemoryAssets(params.id, body.ids);
+      return results ? { json: results } : notFound;
+    },
 
     searchAssets: ({ body }) => ({ json: data.searchAssets(body) }),
     searchSmart: ({ body }) => ({ json: data.searchAssets(body) }),
+    searchLargeAssets: () => ({ json: data.searchLargeAssets() }),
     getExploreData: () => ({ json: data.exploreData() }),
     getAssetsByCity: () => ({ json: data.assetsByCity() }),
+    getUniqueOriginalPaths: () => ({ json: data.uniqueOriginalPaths() }),
+    getAssetsByOriginalPath: ({ params }) => ({ json: data.assetsByOriginalPath(params.path) }),
 
     getAllSharedLinks: () => ({ json: data.sharedLinkList() }),
     removeSharedLink: ({ params }) => (data.removeSharedLink(params.id) ? { status: 204 } : notFound),
