@@ -235,6 +235,7 @@ export class AssetJobRepository {
       .select(['asset.id', 'asset.visibility'])
       .$call(withExifInner)
       .select((eb) => withFaces(eb, true, true))
+      .select(withEdits)
       .select((eb) =>
         jsonObjectFrom(
           eb
