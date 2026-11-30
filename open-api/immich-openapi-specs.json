@@ -429,6 +429,11 @@
           {
             "state": "Alpha",
             "version": "v3.2.0"
+          },
+          {
+            "description": "This endpoint now also supports PATCH, in addition to PUT. PATCH will become the default in v5, and then PUT will be dropped in v6. Please migrate accordingly.",
+            "state": "Updated",
+            "version": "v4.0.0"
           }
         ],
         "x-immich-permission": "adminConfig.update",
