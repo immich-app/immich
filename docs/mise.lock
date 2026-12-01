@@ -35,7 +35,7 @@ url = "https://github.com/vale-cli/vale/releases/download/v3.28.1/vale_3.28.1_Wi
 url_api = "https://api.github.com/repos/vale-cli/vale/releases/assets/768120833"
 
 [[tools.wrangler]]
-version = "4.165.0"
+version = "4.168.0"
 backend = "npm:wrangler"
 
 [tools.wrangler.options]
