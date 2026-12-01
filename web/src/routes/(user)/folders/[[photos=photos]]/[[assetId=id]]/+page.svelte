@@ -26,7 +26,7 @@
   import { ActionButton, CommandPaletteDefaultProvider, IconButton, Text } from '@immich/ui';
   import { mdiDotsVertical, mdiFolder, mdiFolderHome, mdiFolderOutline, mdiSelectAll } from '@mdi/js';
   import { t } from 'svelte-i18n';
-  import { afterNavigate, beforeNavigate, goto, refreshAll } from '$app/navigation';
+  import { afterNavigate, beforeNavigate, refreshAll } from '$app/navigation';
   import type { PageData } from './$types';
 
   interface Props {

@@ -19,7 +19,7 @@
     {#each items as item}
       <a
         class="flex flex-col place-items-center gap-2 rounded-xl px-4 py-2 text-center hover:bg-immich-primary/10 dark:hover:bg-immich-primary/40"
-        href={href(item.path)}
+        href={href(item.value)}
         title={item.value}
         type="button"
       >
