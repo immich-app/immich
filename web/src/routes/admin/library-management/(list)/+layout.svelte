@@ -10,7 +10,6 @@
   import type { Snippet } from 'svelte';
   import { t } from 'svelte-i18n';
   import { fade } from 'svelte/transition';
-  import { goto } from '$app/navigation';
   import type { LayoutData } from './$types';
   import LibraryTableRow from './LibraryTableRow.svelte';
 
