@@ -69,7 +69,7 @@ jobs:
           token: ${{ steps.token.outputs.token }}
 
       - name: Setup Mise
-        uses: immich-app/devtools/actions/use-mise@caac7f7e4298458a14238959504f411fc6cc7f06 # use-mise-action-v3.2.3
+        uses: immich-app/devtools/actions/use-mise@e92a4508ccceb1df90266909c3d6a11346af1ca3 # use-mise-action-v3.2.5
         with:
           github_token: ${{ steps.token.outputs.token }}
 

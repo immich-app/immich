@@ -33,9 +33,11 @@ jobs:
               - 'packages/scripts/**'
               - 'pnpm-lock.yaml'
               - 'mise.toml'
+              - 'mise.lock'
             i18n:
               - 'i18n/**'
               - 'mise.toml'
+              - 'mise.lock'
             web:
               - 'web/**'
               - 'i18n/**'
@@ -44,11 +46,13 @@ jobs:
               - 'server/src/utils/helmet.ts'
               - 'pnpm-lock.yaml'
               - 'mise.toml'
+              - 'mise.lock'
             server:
               - 'server/**'
               - 'native/**'
               - 'pnpm-lock.yaml'
               - 'mise.toml'
+              - 'mise.lock'
               - 'packages/plugin-core/**'
               - 'packages/plugin-sdk/**'
             cli:
@@ -56,22 +60,27 @@ jobs:
               - 'packages/sdk/**'
               - 'pnpm-lock.yaml'
               - 'mise.toml'
+              - 'mise.lock'
             e2e:
               - 'e2e/**'
               - 'pnpm-lock.yaml'
               - 'mise.toml'
+              - 'mise.lock'
             mobile:
               - 'mobile/**'
               - 'open-api/**'
               - 'i18n/**'
               - 'native/**'
               - 'mise.toml'
+              - 'mise.lock'
             native:
               - 'native/**'
               - 'mise.toml'
+              - 'mise.lock'
             machine-learning:
               - 'machine-learning/**'
               - 'mise.toml'
+              - 'mise.lock'
             .github:
               - '.github/**'
           force-filters: |
@@ -84,7 +93,7 @@ jobs:
     if: ${{ fromJSON(needs.pre-job.outputs.should_run).native == true }}
     runs-on: ubuntu-latest
     container:
-      image: ghcr.io/immich-app/base-server-dev:202611272241@sha256:890390fa025d3d5fcdd2a38c9b3b606534e305d3aaa49cc00f9d4acfa004d5e6
+      image: ghcr.io/immich-app/base-server-dev:202612011108@sha256:9035fda1d757dd24b2d98dd23e9d36e4b83989439708e87b2dd8dd81cb50bbc6
     permissions:
       contents: read
     steps:
@@ -113,12 +122,12 @@ jobs:
             ~/.cargo/registry
             ~/.cargo/git
             native/target
-          key: native-rust-${{ runner.os }}-${{ hashFiles('native/crates/native_core_ffi/rust-toolchain.toml', 'native/mise.lock', 'native/Cargo.lock') }}
+          key: native-rust-${{ runner.os }}-${{ hashFiles('native/crates/native_core_ffi/rust-toolchain.toml', 'native/Cargo.lock') }}
           restore-keys: |
             native-rust-${{ runner.os }}-
 
       - name: Setup Mise
-        uses: immich-app/devtools/actions/use-mise@caac7f7e4298458a14238959504f411fc6cc7f06 # use-mise-action-v3.2.3
+        uses: immich-app/devtools/actions/use-mise@e92a4508ccceb1df90266909c3d6a11346af1ca3 # use-mise-action-v3.2.5
         with:
           github_token: ${{ steps.token.outputs.token }}
           working_directory: ./native
@@ -168,7 +177,7 @@ jobs:
           token: ${{ steps.token.outputs.token }}
 
       - name: Setup Mise
-        uses: immich-app/devtools/actions/use-mise@caac7f7e4298458a14238959504f411fc6cc7f06 # use-mise-action-v3.2.3
+        uses: immich-app/devtools/actions/use-mise@e92a4508ccceb1df90266909c3d6a11346af1ca3 # use-mise-action-v3.2.5
         with:
           github_token: ${{ steps.token.outputs.token }}
 
@@ -181,7 +190,7 @@ jobs:
     if: ${{ fromJSON(needs.pre-job.outputs.should_run).server == true }}
     runs-on: ubuntu-latest
     container:
-      image: ghcr.io/immich-app/base-server-dev:202611272241@sha256:890390fa025d3d5fcdd2a38c9b3b606534e305d3aaa49cc00f9d4acfa004d5e6
+      image: ghcr.io/immich-app/base-server-dev:202612011108@sha256:9035fda1d757dd24b2d98dd23e9d36e4b83989439708e87b2dd8dd81cb50bbc6
     permissions:
       contents: read
     steps:
@@ -199,7 +208,7 @@ jobs:
           token: ${{ steps.token.outputs.token }}
 
       - name: Setup Mise
-        uses: immich-app/devtools/actions/use-mise@caac7f7e4298458a14238959504f411fc6cc7f06 # use-mise-action-v3.2.3
+        uses: immich-app/devtools/actions/use-mise@e92a4508ccceb1df90266909c3d6a11346af1ca3 # use-mise-action-v3.2.5
         with:
           github_token: ${{ steps.token.outputs.token }}
 
@@ -231,7 +240,7 @@ jobs:
           token: ${{ steps.token.outputs.token }}
 
       - name: Setup Mise
-        uses: immich-app/devtools/actions/use-mise@caac7f7e4298458a14238959504f411fc6cc7f06 # use-mise-action-v3.2.3
+        uses: immich-app/devtools/actions/use-mise@e92a4508ccceb1df90266909c3d6a11346af1ca3 # use-mise-action-v3.2.5
         with:
           github_token: ${{ steps.token.outputs.token }}
 
@@ -263,7 +272,7 @@ jobs:
           token: ${{ steps.token.outputs.token }}
 
       - name: Setup Mise
-        uses: immich-app/devtools/actions/use-mise@caac7f7e4298458a14238959504f411fc6cc7f06 # use-mise-action-v3.2.3
+        uses: immich-app/devtools/actions/use-mise@e92a4508ccceb1df90266909c3d6a11346af1ca3 # use-mise-action-v3.2.5
         with:
           github_token: ${{ steps.token.outputs.token }}
 
@@ -308,7 +317,7 @@ jobs:
           token: ${{ steps.token.outputs.token }}
 
       - name: Setup Mise
-        uses: immich-app/devtools/actions/use-mise@caac7f7e4298458a14238959504f411fc6cc7f06 # use-mise-action-v3.2.3
+        uses: immich-app/devtools/actions/use-mise@e92a4508ccceb1df90266909c3d6a11346af1ca3 # use-mise-action-v3.2.5
         with:
           github_token: ${{ steps.token.outputs.token }}
 
@@ -347,7 +356,7 @@ jobs:
           token: ${{ steps.token.outputs.token }}
 
       - name: Setup Mise
-        uses: immich-app/devtools/actions/use-mise@caac7f7e4298458a14238959504f411fc6cc7f06 # use-mise-action-v3.2.3
+        uses: immich-app/devtools/actions/use-mise@e92a4508ccceb1df90266909c3d6a11346af1ca3 # use-mise-action-v3.2.5
         with:
           github_token: ${{ steps.token.outputs.token }}
 
@@ -379,7 +388,7 @@ jobs:
           token: ${{ steps.token.outputs.token }}
 
       - name: Setup Mise
-        uses: immich-app/devtools/actions/use-mise@caac7f7e4298458a14238959504f411fc6cc7f06 # use-mise-action-v3.2.3
+        uses: immich-app/devtools/actions/use-mise@e92a4508ccceb1df90266909c3d6a11346af1ca3 # use-mise-action-v3.2.5
         with:
           github_token: ${{ steps.token.outputs.token }}
 
@@ -417,7 +426,7 @@ jobs:
           token: ${{ steps.token.outputs.token }}
 
       - name: Setup Mise
-        uses: immich-app/devtools/actions/use-mise@caac7f7e4298458a14238959504f411fc6cc7f06 # use-mise-action-v3.2.3
+        uses: immich-app/devtools/actions/use-mise@e92a4508ccceb1df90266909c3d6a11346af1ca3 # use-mise-action-v3.2.5
         with:
           github_token: ${{ steps.token.outputs.token }}
 
@@ -468,7 +477,7 @@ jobs:
           token: ${{ steps.token.outputs.token }}
 
       - name: Setup Mise
-        uses: immich-app/devtools/actions/use-mise@caac7f7e4298458a14238959504f411fc6cc7f06 # use-mise-action-v3.2.3
+        uses: immich-app/devtools/actions/use-mise@e92a4508ccceb1df90266909c3d6a11346af1ca3 # use-mise-action-v3.2.5
         with:
           github_token: ${{ steps.token.outputs.token }}
 
@@ -482,7 +491,7 @@ jobs:
     if: ${{ fromJSON(needs.pre-job.outputs.should_run).server == true }}
     runs-on: ubuntu-latest
     container:
-      image: ghcr.io/immich-app/base-server-dev:202611272241@sha256:890390fa025d3d5fcdd2a38c9b3b606534e305d3aaa49cc00f9d4acfa004d5e6
+      image: ghcr.io/immich-app/base-server-dev:202612011108@sha256:9035fda1d757dd24b2d98dd23e9d36e4b83989439708e87b2dd8dd81cb50bbc6
     permissions:
       contents: read
     defaults:
@@ -504,7 +513,7 @@ jobs:
           token: ${{ steps.token.outputs.token }}
 
       - name: Setup Mise
-        uses: immich-app/devtools/actions/use-mise@caac7f7e4298458a14238959504f411fc6cc7f06 # use-mise-action-v3.2.3
+        uses: immich-app/devtools/actions/use-mise@e92a4508ccceb1df90266909c3d6a11346af1ca3 # use-mise-action-v3.2.5
         with:
           github_token: ${{ steps.token.outputs.token }}
 
@@ -756,12 +765,12 @@ jobs:
             ~/.cargo/bin
             ~/.cargo/registry
             ~/.cargo/git
-          key: mobile-rust-${{ runner.os }}-${{ hashFiles('native/crates/native_core_ffi/rust-toolchain.toml', 'mobile/mise.lock', 'native/Cargo.lock') }}
+          key: mobile-rust-${{ runner.os }}-${{ hashFiles('native/crates/native_core_ffi/rust-toolchain.toml', 'native/Cargo.lock') }}
           restore-keys: |
             mobile-rust-${{ runner.os }}-
 
       - name: Setup Mise
-        uses: immich-app/devtools/actions/use-mise@caac7f7e4298458a14238959504f411fc6cc7f06 # use-mise-action-v3.2.3
+        uses: immich-app/devtools/actions/use-mise@e92a4508ccceb1df90266909c3d6a11346af1ca3 # use-mise-action-v3.2.5
         with:
           github_token: ${{ steps.token.outputs.token }}
           working_directory: ./mobile
@@ -810,7 +819,7 @@ jobs:
           token: ${{ steps.token.outputs.token }}
 
       - name: Setup Mise
-        uses: immich-app/devtools/actions/use-mise@caac7f7e4298458a14238959504f411fc6cc7f06 # use-mise-action-v3.2.3
+        uses: immich-app/devtools/actions/use-mise@e92a4508ccceb1df90266909c3d6a11346af1ca3 # use-mise-action-v3.2.5
         with:
           github_token: ${{ steps.token.outputs.token }}
           working_directory: ./machine-learning
@@ -861,7 +870,7 @@ jobs:
           token: ${{ steps.token.outputs.token }}
 
       - name: Setup Mise
-        uses: immich-app/devtools/actions/use-mise@caac7f7e4298458a14238959504f411fc6cc7f06 # use-mise-action-v3.2.3
+        uses: immich-app/devtools/actions/use-mise@e92a4508ccceb1df90266909c3d6a11346af1ca3 # use-mise-action-v3.2.5
         with:
           github_token: ${{ steps.token.outputs.token }}
           working_directory: ./machine-learning
@@ -932,7 +941,7 @@ jobs:
           token: ${{ steps.token.outputs.token }}
 
       - name: Setup Mise
-        uses: immich-app/devtools/actions/use-mise@caac7f7e4298458a14238959504f411fc6cc7f06 # use-mise-action-v3.2.3
+        uses: immich-app/devtools/actions/use-mise@e92a4508ccceb1df90266909c3d6a11346af1ca3 # use-mise-action-v3.2.5
         with:
           github_token: ${{ steps.token.outputs.token }}
 
@@ -969,7 +978,7 @@ jobs:
     name: OpenAPI Clients
     runs-on: ubuntu-latest
     container:
-      image: ghcr.io/immich-app/base-server-dev:202611272241@sha256:890390fa025d3d5fcdd2a38c9b3b606534e305d3aaa49cc00f9d4acfa004d5e6
+      image: ghcr.io/immich-app/base-server-dev:202612011108@sha256:9035fda1d757dd24b2d98dd23e9d36e4b83989439708e87b2dd8dd81cb50bbc6
     permissions:
       contents: read
     steps:
@@ -990,7 +999,7 @@ jobs:
         run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
 
       - name: Setup Mise
-        uses: immich-app/devtools/actions/use-mise@caac7f7e4298458a14238959504f411fc6cc7f06 # use-mise-action-v3.2.3
+        uses: immich-app/devtools/actions/use-mise@e92a4508ccceb1df90266909c3d6a11346af1ca3 # use-mise-action-v3.2.5
         with:
           github_token: ${{ steps.token.outputs.token }}
 
@@ -1007,6 +1016,7 @@ jobs:
           files: |
             packages/sdk
             open-api/immich-openapi-specs.json
+            open-api/openapitools.json
 
       - name: Verify files have not changed
         if: steps.verify-changed-files.outputs.files_changed == 'true'
@@ -1021,7 +1031,7 @@ jobs:
     name: SQL Schema Checks
     runs-on: ubuntu-latest
     container:
-      image: ghcr.io/immich-app/base-server-dev:202611272241@sha256:890390fa025d3d5fcdd2a38c9b3b606534e305d3aaa49cc00f9d4acfa004d5e6
+      image: ghcr.io/immich-app/base-server-dev:202612011108@sha256:9035fda1d757dd24b2d98dd23e9d36e4b83989439708e87b2dd8dd81cb50bbc6
     permissions:
       contents: read
       packages: read
@@ -1059,7 +1069,7 @@ jobs:
         run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
 
       - name: Setup Mise
-        uses: immich-app/devtools/actions/use-mise@caac7f7e4298458a14238959504f411fc6cc7f06 # use-mise-action-v3.2.3
+        uses: immich-app/devtools/actions/use-mise@e92a4508ccceb1df90266909c3d6a11346af1ca3 # use-mise-action-v3.2.5
         with:
           github_token: ${{ steps.token.outputs.token }}
 

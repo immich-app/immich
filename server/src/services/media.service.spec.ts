@@ -1811,6 +1811,33 @@ describe(MediaService.name, () => {
       );
     });
 
+    it('should apply rotate/mirror edits to the face crop and ignore the editor crop', async () => {
+      const person = PersonFactory.create();
+
+      mocks.person.getDataForThumbnailGenerationJob.mockResolvedValue(personThumbnailStub.editedThumbnailMiddle);
+      mocks.media.generateThumbnail.mockResolvedValue();
+      const bitmap = stubBitmap({ width: 400, height: 500 });
+      mocks.media.decodeImage.mockResolvedValue(bitmap);
+
+      await expect(
+        sut.handleGeneratePersonThumbnail({ ownerId: person.ownerId, personGroupId: person.personGroupId }),
+      ).resolves.toBe(JobStatus.Success);
+
+      expect(mocks.media.generateThumbnail).toHaveBeenCalledWith(
+        bitmap,
+        expect.objectContaining({
+          edits: [
+            {
+              action: AssetEditAction.Crop,
+              parameters: expect.objectContaining({ x: expect.any(Number), y: expect.any(Number) }),
+            },
+            { action: AssetEditAction.Rotate, parameters: { angle: 90 } },
+          ],
+        }),
+        expect.any(String),
+      );
+    });
+
     it('should use preview path if video', async () => {
       const person = PersonFactory.create();
 

@@ -11,9 +11,9 @@
   import MenuOption from '#lib/components/shared-components/context-menu/MenuOption.svelte';
   import AssetSelectControlBar from '#lib/components/timeline/AssetSelectControlBar.svelte';
   import Timeline from '#lib/components/timeline/Timeline.svelte';
-  import DeleteAssets from '#lib/components/timeline/actions/DeleteAssetsAction.svelte';
+  import DeleteAssetsAction from '#lib/components/timeline/actions/DeleteAssetsAction.svelte';
   import DownloadAction from '#lib/components/timeline/actions/DownloadAction.svelte';
-  import SelectAllAssets from '#lib/components/timeline/actions/SelectAllAction.svelte';
+  import SelectAllAction from '#lib/components/timeline/actions/SelectAllAction.svelte';
   import SetVisibilityAction from '#lib/components/timeline/actions/SetVisibilityAction.svelte';
   import { PersonPageViewMode, QueryParameter, SessionStorageKey } from '#lib/constants.ts';
   import { assetMultiSelectManager } from '#lib/managers/asset-multi-select-manager.svelte.ts';
@@ -479,7 +479,7 @@
       <CommandPaletteDefaultProvider name={$t('assets')} actions={Object.values(Actions)} />
       <ActionButton action={Actions.CreateSharedLink} />
 
-      <SelectAllAssets {timelineManager} assetInteraction={assetMultiSelectManager} />
+      <SelectAllAction {timelineManager} assetInteraction={assetMultiSelectManager} />
 
       <ActionButton action={Actions.AddToAlbum} />
       <ActionButton action={Actions.Favorite} />
@@ -498,7 +498,7 @@
         <ActionMenuItem action={Actions.Unarchive} />
         <ActionMenuItem action={Actions.Tag} />
         <SetVisibilityAction menuItem onVisibilitySet={handleSetVisibility} />
-        <DeleteAssets
+        <DeleteAssetsAction
           menuItem
           onAssetDelete={(assetIds) => handleDeleteAssets(assetIds)}
           onUndoDelete={(assets) => handleUndoDeleteAssets(assets)}

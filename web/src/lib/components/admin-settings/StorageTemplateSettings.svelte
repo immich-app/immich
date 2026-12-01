@@ -1,7 +1,7 @@
 <script lang="ts">
   import SettingInputField from '#lib/components/shared-components/settings/SettingInputField.svelte';
   import SettingSwitch from '#lib/components/shared-components/settings/SettingSwitch.svelte';
-  import SettingButtonsRow from '#lib/components/shared-components/settings/SystemConfigButtonRow.svelte';
+  import SystemConfigButtonRow from '#lib/components/shared-components/settings/SystemConfigButtonRow.svelte';
   import { SettingInputFieldType } from '#lib/constants.ts';
   import FormatMessage from '#lib/elements/FormatMessage.svelte';
   import { authManager } from '#lib/managers/auth-manager.svelte.ts';
@@ -303,7 +303,7 @@
           </div>
         {/if}
 
-        <SettingButtonsRow bind:configToEdit keys={['storageTemplate']} {disabled} />
+        <SystemConfigButtonRow bind:configToEdit keys={['storageTemplate']} {disabled} />
       {/if}
     </div>
   {/if}

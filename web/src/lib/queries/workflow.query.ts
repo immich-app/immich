@@ -1,7 +1,7 @@
 import { workflowLogsPageSize } from '#lib/constants.ts';
 import { asMutation, queryClient } from '#lib/queries/client.ts';
 import { QueryKeys } from '#lib/queries/query-keys.ts';
-import { removeById, replaceById } from '#lib/utils/array-utils.ts';
+import { findOrFail, removeById, replaceById } from '#lib/utils/array-utils.ts';
 import {
   createWorkflow,
   deleteWorkflow,
@@ -10,18 +10,9 @@ import {
   getWorkflowTriggers,
   searchWorkflows,
   updateWorkflow,
-  type WorkflowResponseDto,
   type WorkflowResult,
 } from '@immich/sdk';
 import { infiniteQueryOptions, queryOptions } from '@tanstack/svelte-query';
-
-const findOrFail = (workflows: WorkflowResponseDto[], id: string) => {
-  const workflow = workflows.find((workflow) => workflow.id === id);
-  if (!workflow) {
-    throw new Error(`Workflow ${id} not found`);
-  }
-  return workflow;
-};
 
 export const searchWorkflowsQuery = () =>
   queryOptions({
@@ -32,7 +23,7 @@ export const searchWorkflowsQuery = () =>
 export const getWorkflowQuery = (id: string) =>
   queryOptions({
     ...searchWorkflowsQuery(),
-    select: (workflows) => findOrFail(workflows, id),
+    select: findOrFail(id),
   });
 
 export const getWorkflowForShareQuery = (id: string) =>

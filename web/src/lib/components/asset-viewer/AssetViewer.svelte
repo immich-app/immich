@@ -18,9 +18,10 @@
   } from '#lib/queries/activity.query.ts';
   import { getAssetInfoQuery, getAssetOcrQuery } from '#lib/queries/asset.query.ts';
   import { createQuery, executeMutation, queryClient } from '#lib/queries/client.ts';
+  import { getFacesQuery } from '#lib/queries/face.query.ts';
+  import { QueryKeys } from '#lib/queries/query-keys.ts';
   import { getStackQuery } from '#lib/queries/stack.query.ts';
   import { getAssetActions } from '#lib/services/asset.service.ts';
-  import { faceManager } from '#lib/stores/face.svelte.ts';
   import { ocrManager } from '#lib/stores/ocr.svelte.ts';
   import { alwaysLoadOriginalVideo } from '#lib/stores/preferences.store.ts';
   import { SlideshowNavigation, SlideshowState, slideshowStore } from '#lib/stores/slideshow.store.ts';
@@ -41,7 +42,7 @@
   } from '@immich/sdk';
   import { CommandPaletteDefaultProvider, shortcuts } from '@immich/ui';
   import { type MutationMeta } from '@tanstack/svelte-query';
-  import { onDestroy, onMount, untrack } from 'svelte';
+  import { onDestroy, onMount } from 'svelte';
   import type { SwipeCustomEvent } from 'svelte-gestures';
   import { t } from 'svelte-i18n';
   import { fly } from 'svelte/transition';
@@ -55,7 +56,7 @@
   import PhotoViewer from './PhotoViewer.svelte';
   import SlideshowBar from './SlideshowBar.svelte';
   import SlideshowMetadataOverlay from './SlideshowMetadataOverlay.svelte';
-  import VideoViewer from './VideoWrapperViewer.svelte';
+  import VideoWrapperViewer from './VideoWrapperViewer.svelte';
   import EditorPanel from './editor/EditorPanel.svelte';
   import CropArea from './editor/transform-tool/CropArea.svelte';
 
@@ -117,6 +118,7 @@
     })),
     myLike: createQuery(() => ({ ...getMyLikeQuery(activityParams), enabled: isActivityEnabled })),
     ocr: createQuery(() => ({ ...getAssetOcrQuery(asset.id), enabled: !sharedLink })),
+    faces: createQuery(() => ({ ...getFacesQuery(asset.id), enabled: !sharedLink })),
   };
   const stack = $derived(
     queries.stack.data?.assets.some(({ id }) => id === cursor.current.id) ? queries.stack.data : undefined,
@@ -125,6 +127,7 @@
   const likeCount = $derived(queries.activityStatistics.data?.likes ?? 0);
   const myLike = $derived(queries.myLike.data ?? null);
   const ocrData = $derived(queries.ocr.data ?? []);
+  const assetFaces = $derived(queries.faces.data ?? []);
   const nextAsset = $derived(cursor.nextAsset);
   const previousAsset = $derived(cursor.previousAsset);
   let fullscreenElement = $state<Element>();
@@ -191,12 +194,12 @@
     cursor = { ...cursor, current: { ...stackedAsset, stack: cursor.current.stack } };
   };
 
-  const onPersonThumbnailReady = async ({ id: personId }: { id: string }) => {
+  const onPersonThumbnailReady = ({ id: personId }: { id: string }) => {
     if (person && person.id !== personId) {
       return;
     }
-    faceManager.clear();
-    await faceManager.getAssetFaces(asset.id);
+
+    return queryClient.invalidateQueries({ queryKey: QueryKeys.faces({ id: asset.id }) });
   };
 
   onMount(() => {
@@ -373,17 +376,9 @@
     }
   };
 
-  const refresh = async ({ id }: AssetResponseDto) => {
-    ocrManager.clear();
-    faceManager.clear();
-    if (!sharedLink) {
-      await faceManager.getAssetFaces(id);
-    }
-  };
-
   $effect(() => {
-    const current = asset;
-    untrack(() => handlePromiseError(refresh(current)));
+    void asset;
+    ocrManager.clear();
   });
 
   let lastCursor = $state<AssetCursor>();
@@ -522,7 +517,7 @@
   <!-- Asset Viewer -->
   <div data-testid="viewer-content" class="relative z-[-1] col-span-4 col-start-1 row-span-full row-start-1">
     {#if viewerKind === 'StackVideoViewer'}
-      <VideoViewer
+      <VideoWrapperViewer
         asset={previewStackedAsset!}
         cacheKey={previewStackedAsset!.thumbhash}
         projectionType={previewStackedAsset!.exifInfo?.projectionType}
@@ -535,7 +530,7 @@
         playOriginalVideo={isPlayingOriginalVideo}
       />
     {:else if viewerKind === 'LiveVideoViewer'}
-      <VideoViewer
+      <VideoWrapperViewer
         {asset}
         assetId={asset.livePhotoVideoId!}
         cacheKey={asset.thumbhash}
@@ -551,9 +546,9 @@
     {:else if viewerKind === 'CropArea'}
       <CropArea {asset} />
     {:else if viewerKind === 'PhotoViewer'}
-      <PhotoViewer cursor={{ ...cursor, current: asset }} {sharedLink} {ocrData} {onSwipe} />
+      <PhotoViewer cursor={{ ...cursor, current: asset }} {sharedLink} {ocrData} {assetFaces} {onSwipe} />
     {:else if viewerKind === 'VideoViewer'}
-      <VideoViewer
+      <VideoWrapperViewer
         {asset}
         cacheKey={asset.thumbhash}
         projectionType={asset.exifInfo?.projectionType}
@@ -608,7 +603,7 @@
       translate="yes"
     >
       {#if showDetailPanel}
-        <DetailPanel {asset} currentAlbum={album} />
+        <DetailPanel {asset} {assetFaces} currentAlbum={album} />
       {:else if assetViewerManager.isShowEditor}
         <EditorPanel {asset} onClose={closeEditor} />
       {/if}

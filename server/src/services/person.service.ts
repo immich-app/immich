@@ -43,7 +43,6 @@ import {
   SystemMetadataKey,
   VectorIndex,
 } from 'src/enum.js';
-import { BoundingBox } from 'src/repositories/machine-learning.repository.js';
 import { PersonId } from 'src/repositories/person.repository.js';
 import { Resource } from 'src/resource-paths.js';
 import { DB } from 'src/schema/index.js';
@@ -57,7 +56,7 @@ import { ImmichFileResponse } from 'src/utils/file.js';
 import { isHttpException } from 'src/utils/logger.js';
 import { mimeTypes } from 'src/utils/mime-types.js';
 import { batched, findOrFail, hasSomeDefined, isFacialRecognitionEnabled } from 'src/utils/misc.js';
-import { Point, transformPoints } from 'src/utils/transform.js';
+import { FaceBoundingBox, getOutputDimensions, inverseTransformFaceBoundingBox } from 'src/utils/transform.js';
 
 const personKey = ({ ownerId, personGroupId }: PersonId) => `${ownerId}/${personGroupId}`;
 const shareKey = ({ personId, sharedWithId }: { personId: string; sharedWithId: string }) =>
@@ -483,6 +482,10 @@ export class PersonService extends BaseService {
     );
     this.logger.debug(`${faces.length} faces detected in ${previewFile.path}`);
 
+    const edits = previewFile.isEdited ? asset.edits : [];
+    const originalDimensions = getDimensions(asset.exifInfo);
+    const editedDimensions = getOutputDimensions(edits, originalDimensions);
+
     const facesToAdd: (Insertable<AssetFaceTable> & { id: string })[] = [];
     const embeddings: FaceSearchTable[] = [];
     const mlFaceIds = new Set<string>();
@@ -494,7 +497,19 @@ export class PersonService extends BaseService {
     }
 
     for (const { boundingBox, embedding } of faces) {
-      const matches = asset.faces.filter((face) => this.iou(face, boundingBox, imageWidth, imageHeight) > 0.5);
+      const box = inverseTransformFaceBoundingBox(
+        {
+          boundingBoxX1: boundingBox.x1,
+          boundingBoxY1: boundingBox.y1,
+          boundingBoxX2: boundingBox.x2,
+          boundingBoxY2: boundingBox.y2,
+          imageWidth,
+          imageHeight,
+        },
+        edits,
+        { editedDimensions, originalDimensions },
+      );
+      const matches = asset.faces.filter((face) => this.iou(face, box) > 0.5);
       // prefer metadata faces over machine learning duplicates
       const match = matches.find((face) => face.sourceType !== SourceType.MachineLearning) ?? matches[0];
 
@@ -502,16 +517,7 @@ export class PersonService extends BaseService {
         embeddings.push({ faceId: match.id, embedding });
       } else if (!match) {
         const faceId = this.cryptoRepository.randomUUID();
-        facesToAdd.push({
-          id: faceId,
-          assetId: asset.id,
-          imageHeight,
-          imageWidth,
-          boundingBoxX1: boundingBox.x1,
-          boundingBoxY1: boundingBox.y1,
-          boundingBoxX2: boundingBox.x2,
-          boundingBoxY2: boundingBox.y2,
-        });
+        facesToAdd.push({ ...box, id: faceId, assetId: asset.id });
         embeddings.push({ faceId, embedding });
       }
     }
@@ -538,19 +544,7 @@ export class PersonService extends BaseService {
     return JobStatus.Success;
   }
 
-  private iou(
-    face: {
-      boundingBoxX1: number;
-      boundingBoxY1: number;
-      boundingBoxX2: number;
-      boundingBoxY2: number;
-      imageWidth: number;
-      imageHeight: number;
-    },
-    newBox: BoundingBox,
-    imageWidth: number,
-    imageHeight: number,
-  ): number {
+  private iou(face: FaceBoundingBox, newFace: FaceBoundingBox): number {
     const box1 = {
       x1: face.boundingBoxX1 / face.imageWidth,
       y1: face.boundingBoxY1 / face.imageHeight,
@@ -558,10 +552,10 @@ export class PersonService extends BaseService {
       y2: face.boundingBoxY2 / face.imageHeight,
     };
     const box2 = {
-      x1: newBox.x1 / imageWidth,
-      y1: newBox.y1 / imageHeight,
-      x2: newBox.x2 / imageWidth,
-      y2: newBox.y2 / imageHeight,
+      x1: newFace.boundingBoxX1 / newFace.imageWidth,
+      y1: newFace.boundingBoxY1 / newFace.imageHeight,
+      x2: newFace.boundingBoxX2 / newFace.imageWidth,
+      y2: newFace.boundingBoxY2 / newFace.imageHeight,
     };
 
     const x1 = Math.max(box1.x1, box2.x1);
@@ -883,53 +877,33 @@ export class PersonService extends BaseService {
     }
 
     const edits = asset.edits || [];
-
-    let topLeft: Point = { x: dto.x, y: dto.y };
-    let bottomRight: Point = { x: dto.x + dto.width, y: dto.y + dto.height };
-
-    // the coordinates received from the client are based on the edited preview image
-    // we need to convert them to the coordinate space of the original unedited image
-    if (edits.length > 0) {
-      if (!asset.width || !asset.height || !asset.exifInfo?.exifImageWidth || !asset.exifInfo?.exifImageHeight) {
-        throw new BadRequestException('Asset does not have valid dimensions');
-      }
-
-      // convert from preview to full dimensions
-      const scaleFactor = asset.width / dto.imageWidth;
-      topLeft = { x: topLeft.x * scaleFactor, y: topLeft.y * scaleFactor };
-      bottomRight = { x: bottomRight.x * scaleFactor, y: bottomRight.y * scaleFactor };
-      const [invertedTopLeft, invertedBottomRight] = transformPoints(
-        [topLeft, bottomRight],
-        edits,
-        { width: asset.width, height: asset.height },
-        { inverse: true },
-      ).points;
-
-      // make sure topLeft is top-left and bottomRight is bottom-right
-      topLeft = {
-        x: Math.min(invertedTopLeft.x, invertedBottomRight.x),
-        y: Math.min(invertedTopLeft.y, invertedBottomRight.y),
-      };
-      bottomRight = {
-        x: Math.max(invertedTopLeft.x, invertedBottomRight.x),
-        y: Math.max(invertedTopLeft.y, invertedBottomRight.y),
-      };
-
-      // now coordinates are in original image space
-      const originalDimensions = getDimensions(asset.exifInfo);
-      dto.imageWidth = originalDimensions.width;
-      dto.imageHeight = originalDimensions.height;
+    if (
+      edits.length > 0 &&
+      (!asset.width || !asset.height || !asset.exifInfo?.exifImageWidth || !asset.exifInfo?.exifImageHeight)
+    ) {
+      throw new BadRequestException('Asset does not have valid dimensions');
     }
 
+    const box = inverseTransformFaceBoundingBox(
+      {
+        boundingBoxX1: dto.x,
+        boundingBoxY1: dto.y,
+        boundingBoxX2: dto.x + dto.width,
+        boundingBoxY2: dto.y + dto.height,
+        imageWidth: dto.imageWidth,
+        imageHeight: dto.imageHeight,
+      },
+      edits,
+      {
+        editedDimensions: { width: asset.width ?? 0, height: asset.height ?? 0 },
+        originalDimensions: asset.exifInfo ? getDimensions(asset.exifInfo) : { width: 0, height: 0 },
+      },
+    );
+
     await this.personRepository.createAssetFace({
+      ...box,
       personGroupId: person.personGroupId,
       assetId: dto.assetId,
-      imageHeight: dto.imageHeight,
-      imageWidth: dto.imageWidth,
-      boundingBoxX1: Math.round(topLeft.x),
-      boundingBoxX2: Math.round(bottomRight.x),
-      boundingBoxY1: Math.round(topLeft.y),
-      boundingBoxY2: Math.round(bottomRight.y),
       sourceType: SourceType.Manual,
     });
 

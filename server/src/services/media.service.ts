@@ -414,7 +414,8 @@ export class MediaService extends BaseService {
       return JobStatus.Failed;
     }
 
-    const { x1, y1, x2, y2, oldWidth, oldHeight, exifOrientation, previewPath, originalPath } = data;
+    const { x1, y1, x2, y2, oldWidth, oldHeight, exifOrientation, previewPath, originalPath, edits } = data;
+    const orientationEdits = edits.filter((edit) => edit.action !== AssetEditAction.Crop);
     let inputImage: string | Buffer;
     if (data.type === AssetType.Video) {
       if (!previewPath) {
@@ -456,6 +457,7 @@ export class MediaService extends BaseService {
             { x1, y1, x2, y2 },
           ),
         },
+        ...orientationEdits,
       ],
       decodingTier: THUMBNAIL_DECODING_TIER,
     };
