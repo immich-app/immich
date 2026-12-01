@@ -1,7 +1,13 @@
 <script lang="ts">
   import { optionClickCallbackStore, selectedIdStore } from '#lib/stores/context-menu.store.ts';
-  import { Icon, shortcutLabel as computeShortcutLabel, shortcuts, type IconLike, type Shortcut } from '@immich/ui';
-  import { goto } from '$app/navigation';
+  import {
+    Icon,
+    shortcutLabel as computeShortcutLabel,
+    navigateTo,
+    shortcuts,
+    type IconLike,
+    type Shortcut,
+  } from '@immich/ui';
 
   interface ButtonProps {
     onClick: (event: KeyboardEvent | MouseEvent) => void;
@@ -48,7 +54,7 @@
   const handleShortcut = (event: KeyboardEvent & { currentTarget: Window | HTMLElement }) => {
     if ('href' in rest) {
       rest.onClick?.(event);
-      void goto(rest.href);
+      void navigateTo(rest.href);
     } else {
       rest.onClick(event);
     }
