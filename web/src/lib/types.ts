@@ -1,6 +1,6 @@
 import { MediaType } from '#lib/constants.ts';
 import type { QueueResponseDto } from '@immich/sdk';
-import type { ActionItem, ActionLink } from '@immich/ui';
+import type { ActionItem } from '@immich/ui';
 import type { DateTime } from 'luxon';
 import type { SvelteSet } from 'svelte/reactivity';
 
@@ -8,7 +8,7 @@ export type LatLng = { lng: number; lat: number };
 
 export type QueueSnapshot = { timestamp: number; snapshot?: QueueResponseDto[] };
 
-export type HeaderButtonActionItem = (ActionItem | ActionLink) & { data?: { title?: string } };
+export type HeaderButtonActionItem = ActionItem & { data?: { title?: string } };
 
 export enum UploadState {
   PENDING,

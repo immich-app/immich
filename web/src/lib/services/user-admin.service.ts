@@ -9,7 +9,7 @@ import { Route } from '#lib/route.ts';
 import type { HeaderButtonActionItem } from '#lib/types.ts';
 import { getFormatter } from '#lib/utils/i18n.ts';
 import { UserStatus, type UserAdminResponseDto } from '@immich/sdk';
-import { modalManager, type ActionItem, type ActionLink } from '@immich/ui';
+import { modalManager, type ActionItem } from '@immich/ui';
 import {
   mdiDeleteRestore,
   mdiInformationOutline,
@@ -21,13 +21,12 @@ import {
 } from '@mdi/js';
 import { DateTime } from 'luxon';
 import type { MessageFormatter } from 'svelte-i18n';
-import { goto } from '$app/navigation';
 
 export const getUserAdminsActions = ($t: MessageFormatter) => {
   const Create: ActionItem = {
     title: $t('create_user'),
     icon: mdiPlusBoxOutline,
-    onAction: () => goto(Route.newUser()),
+    href: Route.newUser(),
     shortcuts: { shift: true, key: 'n' },
   };
 
@@ -35,13 +34,13 @@ export const getUserAdminsActions = ($t: MessageFormatter) => {
 };
 
 export const getUserAdminActions = ($t: MessageFormatter, user: UserAdminResponseDto) => {
-  const Detail: ActionLink = {
+  const Detail: ActionItem = {
     icon: mdiInformationOutline,
     title: $t('details'),
     href: Route.viewUser(user),
   };
 
-  const Update: ActionLink = {
+  const Update: ActionItem = {
     icon: mdiPencilOutline,
     title: $t('edit'),
     $if: () => !user.deletedAt,

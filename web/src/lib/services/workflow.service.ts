@@ -7,7 +7,7 @@ import { Route } from '#lib/route.ts';
 import { copyToClipboard, downloadJson } from '#lib/utils.ts';
 import { getFormatter } from '#lib/utils/i18n.ts';
 import { WorkflowTrigger, type WorkflowResponseDto } from '@immich/sdk';
-import { modalManager, type ActionItem, type ActionLink } from '@immich/ui';
+import { modalManager, type ActionItem } from '@immich/ui';
 import {
   mdiCodeJson,
   mdiContentCopy,
@@ -95,7 +95,7 @@ export const getWorkflowActions = ($t: MessageFormatter, workflow: WorkflowRespo
     onAction: async () => modalManager.show(WorkflowDuplicateModal, { workflow }),
   };
 
-  const Edit: ActionLink = {
+  const Edit: ActionItem = {
     title: $t('edit'),
     icon: mdiPencil,
     href: Route.viewWorkflow(workflow),

@@ -7,7 +7,7 @@ import { openFilePicker } from '#lib/utils/file-uploader.ts';
 import { handleError } from '#lib/utils/handle-error.ts';
 import { getFormatter } from '#lib/utils/i18n.ts';
 import { MaintenanceAction, getBaseUrl, type DatabaseBackupDto, type DatabaseBackupUploadDto } from '@immich/sdk';
-import type { ActionItem, ActionLink } from '@immich/ui';
+import type { ActionItem } from '@immich/ui';
 import { mdiDownload, mdiTrashCanOutline } from '@mdi/js';
 import { DateTime } from 'luxon';
 import type { MessageFormatter } from 'svelte-i18n';
@@ -32,7 +32,7 @@ export const getLatestBackup = (backups: DatabaseBackupDto[]): DatabaseBackupDto
 };
 
 export const getDatabaseBackupActions = ($t: MessageFormatter, filename: string) => {
-  const Download: ActionLink = {
+  const Download: ActionItem = {
     title: $t('download'),
     icon: mdiDownload,
     href: downloadDatabaseBackupHref(filename),

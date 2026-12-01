@@ -8,7 +8,7 @@ import { scanAllLibrariesMutation } from '#lib/queries/queue.query.ts';
 import { Route } from '#lib/route.ts';
 import { getFormatter } from '#lib/utils/i18n.ts';
 import type { LibraryResponseDto } from '@immich/sdk';
-import { modalManager, type ActionItem, type ActionLink } from '@immich/ui';
+import { modalManager, type ActionItem } from '@immich/ui';
 import { mdiInformationOutline, mdiPencilOutline, mdiPlusBoxOutline, mdiSync, mdiTrashCanOutline } from '@mdi/js';
 import type { MessageFormatter } from 'svelte-i18n';
 import { goto } from '$app/navigation';
@@ -24,7 +24,7 @@ export const getLibrariesActions = ($t: MessageFormatter) => {
   const Create: ActionItem = {
     title: $t('create_library'),
     icon: mdiPlusBoxOutline,
-    onAction: () => goto(Route.newLibrary()),
+    href: Route.newLibrary(),
     shortcuts: { shift: true, key: 'n' },
   };
 
@@ -32,7 +32,7 @@ export const getLibrariesActions = ($t: MessageFormatter) => {
 };
 
 export const getLibraryActions = ($t: MessageFormatter, library: LibraryResponseDto) => {
-  const Detail: ActionLink = {
+  const Detail: ActionItem = {
     icon: mdiInformationOutline,
     title: $t('details'),
     href: Route.viewLibrary(library),
@@ -41,7 +41,7 @@ export const getLibraryActions = ($t: MessageFormatter, library: LibraryResponse
   const Edit: ActionItem = {
     icon: mdiPencilOutline,
     title: $t('edit'),
-    onAction: () => goto(Route.editLibrary(library)),
+    href: Route.editLibrary(library),
     shortcuts: { key: 'r' },
   };
 

@@ -41,7 +41,7 @@ import {
   type AssetJobsDto,
   type AssetResponseDto,
 } from '@immich/sdk';
-import { modalManager, toastManager, type ActionItem, type ActionLink } from '@immich/ui';
+import { modalManager, toastManager, type ActionItem } from '@immich/ui';
 import {
   mdiAccountCircleOutline,
   mdiAlertOutline,
@@ -488,14 +488,14 @@ export const getAssetActions = (
     onAction: () => modalManager.show(ProfileImageCropperModal, { asset }),
   };
 
-  const ViewInTimeline: ActionLink = {
+  const ViewInTimeline: ActionItem = {
     title: $t('view_in_timeline'),
     icon: mdiImageSearch,
     $if: () => isOwner && asset.visibility !== AssetVisibility.Locked && !asset.isArchived && !asset.isTrashed,
     href: Route.photos({ at: asset.stackPrimaryAssetId ?? asset.id }),
   };
 
-  const ViewSimilar: ActionLink = {
+  const ViewSimilar: ActionItem = {
     title: $t('view_similar_photos'),
     icon: mdiCompare,
     $if: () =>

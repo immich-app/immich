@@ -6,13 +6,12 @@ import { Route } from '#lib/route.ts';
 import { copyToClipboard } from '#lib/utils.ts';
 import { getFormatter } from '#lib/utils/i18n.ts';
 import { type SharedLinkResponseDto } from '@immich/sdk';
-import { modalManager, type ActionItem, type ActionLink } from '@immich/ui';
+import { modalManager, type ActionItem } from '@immich/ui';
 import { mdiContentCopy, mdiLink, mdiPencilOutline, mdiQrcode, mdiTrashCanOutline } from '@mdi/js';
 import type { MessageFormatter } from 'svelte-i18n';
-import { goto } from '$app/navigation';
 
 export const getSharedLinksActions = ($t: MessageFormatter) => {
-  const ViewAll: ActionLink = {
+  const ViewAll: ActionItem = {
     title: $t('shared_links'),
     icon: mdiLink,
     href: Route.sharedLinks(),
@@ -25,7 +24,7 @@ export const getSharedLinkActions = ($t: MessageFormatter, sharedLink: SharedLin
   const Edit: ActionItem = {
     title: $t('edit_link'),
     icon: mdiPencilOutline,
-    onAction: () => goto(Route.editSharedLink(sharedLink)),
+    href: Route.editSharedLink(sharedLink),
   };
 
   const Delete: ActionItem = {
