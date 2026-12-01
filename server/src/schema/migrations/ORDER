@@ -104,3 +104,5 @@
 1792568637987-AddAssetOwnerIdUpdateIdIndex
 1793000000000-AddUserUploadRoot
 1793000000001-AddUserExcludeFromMl
+1793000000002-CreateSmartAlbumRule
+1793000000003-TrackSmartAlbumGrants

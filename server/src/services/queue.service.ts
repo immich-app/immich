@@ -61,6 +61,13 @@ export class QueueService extends BaseService {
       start: true,
       onTick: () => handlePromiseError(this.handleNightlyJobs(), this.logger),
     });
+
+    this.cronRepository.create({
+      name: CronJob.SmartAlbumSync,
+      expression: '*/10 * * * *',
+      start: true,
+      onTick: () => handlePromiseError(this.jobRepository.queue({ name: JobName.SmartAlbumSyncAll }), this.logger),
+    });
   }
 
   @OnEvent({ name: 'ConfigUpdate', server: true })

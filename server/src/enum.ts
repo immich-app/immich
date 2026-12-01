@@ -964,6 +964,10 @@ export enum JobName {
   OcrQueueAll = 'OcrQueueAll',
   Ocr = 'Ocr',
 
+  // Smart album
+  SmartAlbumSyncAll = 'SmartAlbumSyncAll',
+  SmartAlbumSync = 'SmartAlbumSync',
+
   // Workflow
   WorkflowAssetTrigger = 'WorkflowAssetTrigger',
 
@@ -1250,6 +1254,7 @@ export const ReleaseChannelSchema = z.enum(ReleaseChannel).describe('Release cha
 export enum CronJob {
   LibraryScan = 'LibraryScan',
   NightlyJobs = 'NightlyJobs',
+  SmartAlbumSync = 'SmartAlbumSync',
   VersionCheck = 'VersionCheck',
 }
 

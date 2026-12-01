@@ -671,7 +671,7 @@ describe(AlbumService.name, () => {
 
       expect(mocks.albumUser.update).toHaveBeenCalledWith(
         { albumId: album.id, userId: user.id },
-        { role: AlbumUserRole.Viewer },
+        { role: AlbumUserRole.Viewer, smartAlbumManaged: false },
       );
     });
   });

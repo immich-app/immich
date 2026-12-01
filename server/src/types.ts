@@ -438,6 +438,8 @@ export type JobItem =
   // OCR
   | { name: JobName.OcrQueueAll; data: IBaseJob }
   | { name: JobName.Ocr; data: IEntityJob }
+  | { name: JobName.SmartAlbumSyncAll; data?: IBaseJob }
+  | { name: JobName.SmartAlbumSync; data: IEntityJob | (IBaseJob & { assetId: string }) }
 
   // Workflow
   | { name: JobName.WorkflowAssetTrigger; data: { workflowId: string; assetId: string; trigger: WorkflowTrigger } }
