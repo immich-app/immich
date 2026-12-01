@@ -3,7 +3,7 @@
   import MaintenanceBackupsList from '#lib/components/maintenance/MaintenanceBackupsList.svelte';
   import ServerStatisticsCard from '#lib/components/server-statistics/ServerStatisticsCard.svelte';
   import SettingAccordion from '#lib/components/shared-components/settings/SettingAccordion.svelte';
-  import { createPreloadedQuery, executeMutation, queryClient } from '#lib/queries/client.ts';
+  import { createPreloadedQuery, createQuery, executeMutation, queryClient } from '#lib/queries/client.ts';
   import { getIntegrityReportSummaryQuery } from '#lib/queries/integrity-admin.query.ts';
   import { QueryKeys } from '#lib/queries/query-keys.ts';
   import { createJobMutation, getQueuesLegacyQuery } from '#lib/queries/queue.query.ts';
@@ -13,7 +13,6 @@
   import { IntegrityReport, ManualJobName } from '@immich/sdk';
   import { Button, Container, HStack, Text } from '@immich/ui';
   import { mdiRefresh } from '@mdi/js';
-  import { createQuery } from '@tanstack/svelte-query';
   import { untrack } from 'svelte';
   import { t, type Translations } from 'svelte-i18n';
   import { SvelteSet } from 'svelte/reactivity';
@@ -111,8 +110,10 @@
             }
           }}
           class="mt-1 self-end"
-          disabled={activeJobs.size > 0}>{$t('admin.maintenance_integrity_check_all')}</Button
+          disabled={activeJobs.size > 0}
         >
+          {$t('admin.maintenance_integrity_check_all')}
+        </Button>
         <Button
           size="tiny"
           variant="ghost"
@@ -122,9 +123,11 @@
             }
           }}
           class="mt-1 self-end"
-          disabled={activeJobs.size > 0}>{$t('refresh')}</Button
-        ></HStack
-      >
+          disabled={activeJobs.size > 0}
+        >
+          {$t('refresh')}
+        </Button>
+      </HStack>
 
       <div class="mt-5 flex justify-between gap-4 max-lg:flex-wrap">
         {#each reportTypes as reportType (reportType)}
@@ -140,14 +143,18 @@
                     onclick={() => handleCreateJob(jobNames[reportType])}
                     size="tiny"
                     variant="ghost"
-                    disabled={activeJobs.has(jobNames[reportType])}>{$t('admin.maintenance_integrity_check')}</Button
+                    disabled={activeJobs.has(jobNames[reportType])}
                   >
+                    {$t('admin.maintenance_integrity_check')}
+                  </Button>
                   <Button
                     onclick={() => handleCreateJob(refreshJobNames[reportType])}
                     size="tiny"
                     variant="ghost"
-                    disabled={activeJobs.has(refreshJobNames[reportType])}>{$t('refresh')}</Button
+                    disabled={activeJobs.has(refreshJobNames[reportType])}
                   >
+                    {$t('refresh')}
+                  </Button>
                 </HStack>
                 <Button href={Route.systemMaintenanceIntegrityReport({ reportType })} size="tiny">{$t('view')}</Button>
               </HStack>

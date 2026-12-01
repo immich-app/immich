@@ -1,3 +1,4 @@
+import { Duration } from 'luxon';
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { SemVer } from 'semver';
@@ -5,7 +6,6 @@ import {
   ApiTag,
   AudioCodec,
   DatabaseExtension,
-  ExifOrientation,
   TranscodeHardwareAcceleration,
   VectorIndex,
   VideoCodec,
@@ -39,6 +39,8 @@ export const JOBS_ASSET_PAGINATION_SIZE = 1000;
 export const JOBS_CLEAN_BATCH_SIZE = 1000;
 export const JOBS_LIBRARY_PAGINATION_SIZE = 10_000;
 
+export const UTF16_SURROGATE_OR_ABOVE = /[\u{D800}-\u{10FFFF}]/u;
+
 export const EXTENSION_NAMES: Record<DatabaseExtension, string> = {
   cube: 'cube',
   earthdistance: 'earthdistance',
@@ -58,6 +60,7 @@ export const VECTORCHORD_LIST_SLACK_FACTOR = 1.2;
 export const SALT_ROUNDS = 10;
 // Syntactically valid bcrypt hash used in login() preventing timing-based user enumeration.
 export const LOGIN_DUMMY_HASH = '$2b$10$abcdefghijklmnopqrstuuABCDEFGHIJKLMNOPQRSTUVWXYZabcde';
+export const AUTH_CODE_TTL = Duration.fromObject({ minutes: 1 });
 
 export const IWorker = 'IWorker';
 
@@ -150,22 +153,6 @@ export const CLIP_MODEL_INFO: Record<string, ModelInfo> = {
   'ViT-gopt-16-SigLIP2-256__webli': { dimSize: 1536 },
   'ViT-gopt-16-SigLIP2-384__webli': { dimSize: 1536 },
 };
-
-type SharpRotationData = {
-  angle?: number;
-  flip?: boolean;
-  flop?: boolean;
-};
-export const ORIENTATION_TO_SHARP_ROTATION: Record<ExifOrientation, SharpRotationData> = {
-  [ExifOrientation.Horizontal]: { angle: 0 },
-  [ExifOrientation.MirrorHorizontal]: { angle: 0, flop: true },
-  [ExifOrientation.Rotate180]: { angle: 180 },
-  [ExifOrientation.MirrorVertical]: { angle: 180, flop: true },
-  [ExifOrientation.MirrorHorizontalRotate270CW]: { angle: 270, flip: true },
-  [ExifOrientation.Rotate90CW]: { angle: 90 },
-  [ExifOrientation.MirrorHorizontalRotate90CW]: { angle: 90, flip: true },
-  [ExifOrientation.Rotate270CW]: { angle: 270 },
-} as const;
 
 export const endpointTags: Record<ApiTag, string> = {
   [ApiTag.Activities]: 'An activity is a like or a comment made by a user on an asset or album.',

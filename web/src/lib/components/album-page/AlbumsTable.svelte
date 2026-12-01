@@ -1,6 +1,6 @@
 <script lang="ts">
-  import AlbumTableHeader from '#lib/components/album-page/AlbumsTableHeader.svelte';
-  import AlbumTableRow from '#lib/components/album-page/AlbumsTableRow.svelte';
+  import AlbumsTableHeader from '#lib/components/album-page/AlbumsTableHeader.svelte';
+  import AlbumsTableRow from '#lib/components/album-page/AlbumsTableRow.svelte';
   import { AlbumGroupBy, albumViewSettings } from '#lib/stores/preferences.store.ts';
   import {
     isAlbumGroupCollapsed,
@@ -27,14 +27,14 @@
   >
     <tr class="flex w-full place-items-center p-2 md:p-5">
       {#each sortOptionsMetadata as option, index (index)}
-        <AlbumTableHeader {option} />
+        <AlbumsTableHeader {option} />
       {/each}
     </tr>
   </thead>
   {#if albumGroupOption === AlbumGroupBy.None}
     <tbody class="block w-full overflow-y-auto rounded-md border dark:border-immich-dark-gray dark:text-immich-dark-fg">
       {#each groupedAlbums[0].albums as album (album.id)}
-        <AlbumTableRow {album} />
+        <AlbumsTableRow {album} />
       {/each}
     </tbody>
   {:else}
@@ -68,7 +68,7 @@
           transition:slide={{ duration: 300 }}
         >
           {#each albumGroup.albums as album (album.id)}
-            <AlbumTableRow {album} />
+            <AlbumsTableRow {album} />
           {/each}
         </tbody>
       {/if}

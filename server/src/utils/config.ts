@@ -92,7 +92,7 @@ export const updateConfig = async (repos: RepoDeps, newConfig: SystemConfig): Pr
 const loadFromFile = async ({ metadataRepo, logger }: RepoDeps, filepath: string) => {
   try {
     const file = await metadataRepo.readFile(filepath);
-    return loadYaml(file) as unknown;
+    return loadYaml(file) as DeepPartial<SystemConfig>;
   } catch (error: Error | any) {
     logger.error(`Unable to load configuration file: ${filepath}`);
     logger.error(error);

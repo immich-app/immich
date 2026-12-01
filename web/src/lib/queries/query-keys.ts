@@ -11,7 +11,10 @@ import type {
   getMapMarkers,
   getMySharedLink,
   getSearchSuggestions,
+  getTimeBucket,
+  getTimeBuckets,
   getUsersForPeople,
+  reverseGeocode,
   searchMemories,
   searchPerson,
   searchPlaces,
@@ -67,6 +70,9 @@ export const QueryKeys = {
 
   // assets
   assetStatistics: (params: Parameters<typeof getAssetStatistics>[0]) => ['assets', 'statistics', params],
+  asset: ({ id, ...params }: IdParams & { key?: string; slug?: string }) => ['assets', id, params],
+  assetOcr: ({ id }: IdParams) => ['assets', id, 'ocr'],
+  assetEdits: ({ id }: IdParams) => ['assets', id, 'edits'],
 
   // auth
   authStatus: () => ['auth', 'status'],
@@ -95,6 +101,7 @@ export const QueryKeys = {
 
   // map
   mapMarkers: (...params: [Parameters<typeof getMapMarkers>[0]?]) => ['map', 'markers', ...params],
+  mapReverseGeocode: (params: Parameters<typeof reverseGeocode>[0]) => ['map', 'reverse-geocode', params],
 
   // memories
   memories: (...params: [MemoryParams?]) => ['memories', ...params],
@@ -161,6 +168,10 @@ export const QueryKeys = {
 
   // tags
   tags: () => ['tags'],
+
+  // timeline
+  timeBuckets: (params: Parameters<typeof getTimeBuckets>[0]) => ['timeline', 'buckets', params],
+  timeBucket: (params: Parameters<typeof getTimeBucket>[0]) => ['timeline', 'bucket', params],
 
   // users
   users: () => ['users'],
