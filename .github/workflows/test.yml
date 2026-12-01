@@ -1007,6 +1007,7 @@ jobs:
           files: |
             packages/sdk
             open-api/immich-openapi-specs.json
+            open-api/openapitools.json
 
       - name: Verify files have not changed
         if: steps.verify-changed-files.outputs.files_changed == 'true'

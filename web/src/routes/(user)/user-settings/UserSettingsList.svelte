@@ -29,7 +29,7 @@
   import FeatureSettings from './FeatureSettings.svelte';
   import NotificationsSettings from './NotificationsSettings.svelte';
   import OAuthSettings from './OAuthSettings.svelte';
-  import ChangePinCodeSettings from './PinCodeSettings.svelte';
+  import PinCodeSettings from './PinCodeSettings.svelte';
   import SharingSettings from './SharingSettings.svelte';
   import UserApiKeyList from './UserApiKeyList.svelte';
   import UserPasskeyList from './UserPasskeyList.svelte';
@@ -144,7 +144,7 @@
   subtitle={$t('user_pin_code_settings_description')}
   autoScrollTo={true}
 >
-  <ChangePinCodeSettings />
+  <PinCodeSettings />
 </SettingAccordion>
 
 <SettingAccordion

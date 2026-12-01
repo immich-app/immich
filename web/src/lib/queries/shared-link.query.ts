@@ -1,7 +1,7 @@
 import { invalidateAlbum, invalidateAlbums } from '#lib/queries/album.query.ts';
 import { asMutation, queryClient } from '#lib/queries/client.ts';
 import { QueryKeys } from '#lib/queries/query-keys.ts';
-import { removeById } from '#lib/utils/array-utils.ts';
+import { findOrFail, removeById } from '#lib/utils/array-utils.ts';
 import {
   createSharedLink,
   getAllSharedLinks,
@@ -10,17 +10,8 @@ import {
   removeSharedLinkAssets,
   sharedLinkLogin,
   updateSharedLink,
-  type SharedLinkResponseDto,
 } from '@immich/sdk';
 import { queryOptions } from '@tanstack/svelte-query';
-
-const findOrFail = (sharedLinks: SharedLinkResponseDto[], id: string) => {
-  const sharedLink = sharedLinks.find((sharedLink) => sharedLink.id === id);
-  if (!sharedLink) {
-    throw new Error(`Shared link ${id} not found`);
-  }
-  return sharedLink;
-};
 
 export const getAllSharedLinksQuery = ({ albumId }: { albumId?: string } = {}) =>
   queryOptions({
@@ -32,7 +23,7 @@ export const getAllSharedLinksQuery = ({ albumId }: { albumId?: string } = {}) =
 export const getSharedLinkQuery = (id: string) =>
   queryOptions({
     ...getAllSharedLinksQuery(),
-    select: (sharedLinks) => findOrFail(sharedLinks, id),
+    select: findOrFail(id),
   });
 
 export const getMySharedLinkQuery = (params: Parameters<typeof getMySharedLink>[0]) =>

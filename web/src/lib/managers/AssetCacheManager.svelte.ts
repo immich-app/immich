@@ -2,7 +2,6 @@ import { authManager } from '#lib/managers/auth-manager.svelte.ts';
 import { eventManager } from '#lib/managers/event-manager.svelte.ts';
 import { getAssetInfoQuery, type AssetInfoParams } from '#lib/queries/asset.query.ts';
 import { queryClient } from '#lib/queries/client.ts';
-import { getFaces } from '@immich/sdk';
 
 const defaultSerializer = <K>(params: K) => JSON.stringify(params);
 
@@ -39,7 +38,6 @@ class AsyncCache<K, V> {
 
 class AssetCacheManager {
   #assetCache = new AsyncCache((params: AssetInfoParams) => queryClient.query(getAssetInfoQuery(params)));
-  #faceCache = new AsyncCache(getFaces);
 
   constructor() {
     eventManager.on({
@@ -56,27 +54,17 @@ class AssetCacheManager {
     return this.#assetCache.getOrFetch({ id, key, slug }, updateCache);
   }
 
-  async getAssetFaces(id: string) {
-    return this.#faceCache.getOrFetch({ id }, true);
-  }
-
   invalidateAsset(id: string) {
     const { key, slug } = authManager.params;
     this.#assetCache.clearKey({ id, key, slug });
-    this.#faceCache.clearKey({ id });
   }
 
   clearAssetCache() {
     this.#assetCache.clear();
   }
 
-  clearFaceCache() {
-    this.#faceCache.clear();
-  }
-
   invalidate() {
     this.clearAssetCache();
-    this.clearFaceCache();
   }
 }
 

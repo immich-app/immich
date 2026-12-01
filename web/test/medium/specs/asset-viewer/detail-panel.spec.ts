@@ -126,6 +126,66 @@ test.describe('detail panel', () => {
     await expect(app.viewer.detailPanel).toHaveCount(0);
   });
 
+  test('people are looked up once when opening an asset', async ({ page, data, api, app }) => {
+    const asset = factory.asset();
+    const alice = factory.person({ name: 'Alice Johnson' });
+    data
+      .addAssets(asset)
+      .addPeople(alice)
+      .addFaces(asset.id, factory.face({ person: alice }));
+    await page.goto(Route.viewAsset({ id: asset.id }));
+    await app.viewer.waitForAsset(asset);
+
+    await app.viewer.openDetailPanel();
+
+    await expect(app.viewer.personThumbnail(alice.name)).toBeVisible();
+    expect(api.getFaces.calls).toEqual([{ params: { id: asset.id } }]);
+  });
+
+  test('a shared link never looks up people', async ({ page, context, data, api, app }) => {
+    const asset = factory.asset();
+    const alice = factory.person({ name: 'Alice Johnson' });
+    const link = factory.sharedLink({ type: SharedLinkType.Individual, assets: [asset, factory.asset()] });
+    data
+      .addSharedLinks(link)
+      .addPeople(alice)
+      .addFaces(asset.id, factory.face({ person: alice }));
+    await context.clearCookies();
+    await page.goto(`${Route.viewSharedLink({ key: link.key })}/photos/${asset.id}`);
+    await app.viewer.waitForAsset(asset);
+
+    await app.viewer.openDetailPanel();
+
+    await expect(app.viewer.detailPanel).toBeVisible();
+    expect(api.getFaces).not.toHaveBeenCalled();
+  });
+
+  test('people follow the asset when moving away and back', async ({ page, data, app }) => {
+    const [first, second] = [
+      factory.asset({ fileCreatedAt: '2024-06-02T12:00:00.000Z' }),
+      factory.asset({ fileCreatedAt: '2024-06-01T12:00:00.000Z' }),
+    ];
+    const [alice, bob] = [factory.person({ name: 'Alice Johnson' }), factory.person({ name: 'Bob Smith' })];
+    data
+      .addAssets([first, second])
+      .addPeople([alice, bob])
+      .addFaces(first.id, factory.face({ person: alice }))
+      .addFaces(second.id, factory.face({ person: bob }));
+    await page.goto(Route.viewAsset({ id: first.id }));
+    await app.viewer.waitForAsset(first);
+    await app.viewer.openDetailPanel();
+    await expect(app.viewer.personThumbnail(alice.name)).toBeVisible();
+    await app.viewer.nextButton.click();
+    await app.viewer.waitForAsset(second);
+    await expect(app.viewer.personThumbnail(bob.name)).toBeVisible();
+
+    await app.viewer.previousButton.click();
+
+    await app.viewer.waitForAsset(first);
+    await expect(app.viewer.personThumbnail(alice.name)).toBeVisible();
+    await expect(app.viewer.personThumbnail(bob.name)).toHaveCount(0);
+  });
+
   test('description follows the asset and a draft is saved, not carried over', async ({ page, data, api, app }) => {
     const [first, second] = [
       factory.asset({ fileCreatedAt: '2024-06-02T12:00:00.000Z', exifInfo: { description: 'first description' } }),

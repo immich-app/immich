@@ -6,7 +6,7 @@
   import { CommandPaletteDefaultProvider, Container, type ActionItem } from '@immich/ui';
   import { t } from 'svelte-i18n';
   import type { PageData } from './$types';
-  import JobsPanel from './QueuePanel.svelte';
+  import QueuePanel from './QueuePanel.svelte';
 
   type Props = {
     data: PageData;
@@ -25,6 +25,6 @@
 
 <AdminPageLayout breadcrumbs={[{ title: data.meta.title }]} actions={[ResumePaused, CreateJob, ManageConcurrency]}>
   <Container size="medium" center>
-    <JobsPanel {queues} />
+    <QueuePanel {queues} />
   </Container>
 </AdminPageLayout>
