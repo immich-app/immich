@@ -30,6 +30,7 @@ export class UserFactory {
       oauthId: null,
       updatedAt: newDate(),
       storageLabel: null,
+      uploadRoot: null,
       name: 'Test User',
       quotaSizeInBytes: null,
       quotaUsageInBytes: 0,

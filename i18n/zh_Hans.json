@@ -494,6 +494,8 @@
     "user_settings": "用户设置",
     "user_settings_description": "管理用户设置",
     "user_successfully_removed": "用户 {email} 已成功删除。",
+    "user_upload_root": "上传根目录",
+    "user_upload_root_description": "新上传文件存放的绝对路径。仅影响新上传，已有文件不会被移动。",
     "users_page_description": "管理用户页面",
     "version_check_channel": "更新通道",
     "version_check_channel_description": "选择您想要接收版本更新公告的发布渠道",

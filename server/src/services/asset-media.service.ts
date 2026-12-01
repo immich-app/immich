@@ -27,14 +27,14 @@ import {
   Permission,
   StorageFolder,
 } from 'src/enum.js';
-import { AuthRequest } from 'src/middleware/auth.guard.js';
 import { BaseService } from 'src/services/base.service.js';
 import type { UploadFile, UploadRequest } from 'src/types.js';
 import { requireUploadAccess } from 'src/utils/access.js';
-import { asUploadRequest, onBeforeLink } from 'src/utils/asset.util.js';
+import { onBeforeLink } from 'src/utils/asset.util.js';
 import { isAssetChecksumConstraint } from 'src/utils/database.js';
 import { ImmichFileResponse, getFileNameWithoutExtension, getFilenameExtension } from 'src/utils/file.js';
 import { mimeTypes } from 'src/utils/mime-types.js';
+import { validateAbsoluteDir } from 'src/utils/path.js';
 import { fromChecksum } from 'src/utils/request.js';
 
 export interface AssetMediaRedirectResponse {
@@ -103,24 +103,33 @@ export class AssetMediaService extends BaseService {
     return sanitize(`${file.uuid}${lookup[fieldName]}`);
   }
 
-  getUploadFolder({ auth, fieldName, file }: UploadRequest): string {
+  async getUploadFolder({ auth, fieldName, file }: UploadRequest): Promise<string> {
     auth = requireUploadAccess(auth);
 
-    let folder = StorageCore.getNestedFolder(StorageFolder.Upload, auth.user.id, file.uuid);
-    if (fieldName === UploadFieldName.PROFILE_DATA) {
-      folder = StorageCore.getFolderLocation(StorageFolder.Profile, auth.user.id);
+    if (fieldName !== UploadFieldName.PROFILE_DATA) {
+      const user = await this.userRepository.get(auth.user.id, {});
+      if (user?.uploadRoot) {
+        const { isValid, message } = await validateAbsoluteDir({
+          path: user.uploadRoot,
+          storageRepository: this.storageRepository,
+          requireWrite: true,
+        });
+        if (!isValid) {
+          throw new BadRequestException(`Upload directory is unavailable: ${message}`);
+        }
+        return user.uploadRoot;
+      }
     }
 
+    const folder =
+      fieldName === UploadFieldName.PROFILE_DATA
+        ? StorageCore.getFolderLocation(StorageFolder.Profile, auth.user.id)
+        : StorageCore.getNestedFolder(StorageFolder.Upload, auth.user.id, file.uuid);
     this.storageRepository.mkdirSync(folder);
-
     return folder;
   }
 
-  async onUploadError(request: AuthRequest, file: Express.Multer.File) {
-    const uploadFilename = this.getUploadFilename(asUploadRequest(request, file));
-    const uploadFolder = this.getUploadFolder(asUploadRequest(request, file));
-    const uploadPath = `${uploadFolder}/${uploadFilename}`;
-
+  async onUploadError(uploadPath: string) {
     await this.jobRepository.queue({ name: JobName.FileDelete, data: { files: [uploadPath] } });
   }
 

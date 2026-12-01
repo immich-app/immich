@@ -1,8 +1,7 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { Insertable } from 'kysely';
-import { R_OK } from 'node:constants';
 import { Stats } from 'node:fs';
-import path, { isAbsolute, parse } from 'node:path';
+import path, { parse } from 'node:path';
 import picomatch from 'picomatch';
 import { JOBS_LIBRARY_PAGINATION_SIZE } from 'src/constants.js';
 import { StorageCore } from 'src/cores/storage.core.js';
@@ -35,6 +34,24 @@ import { BaseService } from 'src/services/base.service.js';
 import type { JobOf } from 'src/types.js';
 import { mimeTypes } from 'src/utils/mime-types.js';
 import { batched, createLibraryMatcher, findOrFail, handlePromiseError } from 'src/utils/misc.js';
+import { validateAbsoluteDir } from 'src/utils/path.js';
+
+const getLegacyImportPathMessage = (message: string | undefined, importPath: string): string => {
+  switch (message) {
+    case 'Path must be outside the Immich media location': {
+      return 'Cannot use media upload folder for external libraries';
+    }
+    case 'Import path must be absolute': {
+      return `Import path must be absolute, try ${path.resolve(importPath)}`;
+    }
+    case 'Path does not exist': {
+      return 'Path does not exist (ENOENT)';
+    }
+    default: {
+      return message ?? 'Invalid import path';
+    }
+  }
+};
 
 @Injectable()
 export class LibraryService extends BaseService {
@@ -302,35 +319,23 @@ export class LibraryService extends BaseService {
     validation.importPath = importPath;
     validation.isValid = false;
 
+    // Keep the historical check order: the media location check takes
+    // precedence over the absolute path check, as it did before the shared
+    // validation logic was extracted to `validateAbsoluteDir`
     if (StorageCore.isImmichPath(importPath)) {
       validation.message = 'Cannot use media upload folder for external libraries';
       return validation;
     }
 
-    if (!isAbsolute(importPath)) {
-      validation.message = `Import path must be absolute, try ${path.resolve(importPath)}`;
-      return validation;
-    }
+    const result = await validateAbsoluteDir({
+      path: importPath,
+      storageRepository: this.storageRepository,
+      requireWrite: false,
+      requireRead: true,
+    });
 
-    try {
-      const stat = await this.storageRepository.stat(importPath);
-      if (!stat.isDirectory()) {
-        validation.message = 'Not a directory';
-        return validation;
-      }
-    } catch (error: any) {
-      if (error.code === 'ENOENT') {
-        validation.message = 'Path does not exist (ENOENT)';
-        return validation;
-      }
-      validation.message = String(error);
-      return validation;
-    }
-
-    const isAccess = await this.storageRepository.checkFileExists(importPath, R_OK);
-
-    if (!isAccess) {
-      validation.message = 'Lacking read permission for folder';
+    if (!result.isValid) {
+      validation.message = getLegacyImportPathMessage(result.message, importPath);
       return validation;
     }
 

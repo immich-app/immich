@@ -18,6 +18,7 @@ import { UserFindOptions } from 'src/repositories/user.repository.js';
 import { BaseService } from 'src/services/base.service.js';
 import { getCalendarHeatmap } from 'src/services/shared/user-methods.js';
 import { findOrFail } from 'src/utils/misc.js';
+import { validateAbsoluteDir } from 'src/utils/path.js';
 import { getPreferences, getPreferencesPartial, mergePreferences } from 'src/utils/preferences.js';
 
 @Injectable()
@@ -37,6 +38,14 @@ export class UserAdminService extends BaseService {
       throw new BadRequestException('password is required');
     }
 
+    if (userDto.uploadRoot === '') {
+      userDto.uploadRoot = null;
+    }
+
+    if (userDto.uploadRoot) {
+      await this.validateUploadRoot(userDto.uploadRoot);
+    }
+
     const user = await this.createUser(userDto);
 
     await this.eventRepository.emit('UserSignup', {
@@ -53,7 +62,7 @@ export class UserAdminService extends BaseService {
     return mapUserAdmin(user);
   }
 
-  async update(auth: AuthDto, id: string, dto: UserAdminUpdateDto): Promise<UserAdminResponseDto> {
+  async update(auth: AuthDto, id: string, { uploadRoot, ...dto }: UserAdminUpdateDto): Promise<UserAdminResponseDto> {
     const user = await this.findOrFail(id, {});
 
     if (dto.isAdmin !== undefined && dto.isAdmin !== auth.user.isAdmin && auth.user.id === id) {
@@ -79,6 +88,12 @@ export class UserAdminService extends BaseService {
       }
     }
 
+    const nextUploadRoot = uploadRoot === '' ? null : uploadRoot;
+    const uploadRootChanged = nextUploadRoot !== undefined && nextUploadRoot !== user.uploadRoot;
+    if (uploadRootChanged && nextUploadRoot !== null) {
+      await this.validateUploadRoot(nextUploadRoot);
+    }
+
     if (dto.password) {
       dto.password = await this.cryptoRepository.hashBcrypt(dto.password, SALT_ROUNDS);
     }
@@ -91,9 +106,8 @@ export class UserAdminService extends BaseService {
       dto.storageLabel = null;
     }
 
-    const updatedUser = await this.userRepository.update(id, { ...dto, updatedAt: new Date() });
-
-    return mapUserAdmin(updatedUser);
+    const update = { ...dto, ...(uploadRootChanged ? { uploadRoot: nextUploadRoot } : {}), updatedAt: new Date() };
+    return mapUserAdmin(await this.userRepository.update(id, update));
   }
 
   async delete(auth: AuthDto, id: string, dto: UserAdminDeleteDto): Promise<UserAdminResponseDto> {
@@ -157,6 +171,18 @@ export class UserAdminService extends BaseService {
     });
 
     return mapPreferences(newPreferences);
+  }
+
+  private async validateUploadRoot(uploadRoot: string): Promise<void> {
+    const validation = await validateAbsoluteDir({
+      path: uploadRoot,
+      storageRepository: this.storageRepository,
+      requireWrite: true,
+    });
+
+    if (!validation.isValid) {
+      throw new BadRequestException(`Invalid upload root: ${validation.message}`);
+    }
   }
 
   private findOrFail(id: string, options: UserFindOptions) {

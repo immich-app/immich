@@ -94,25 +94,13 @@ export class FileUploadInterceptor implements NestInterceptor {
     }
   }
 
-  private handleFile(request: AuthRequest, file: Express.Multer.File, callback: Callback<Partial<ImmichFile>>) {
-    request.on('error', (error) => {
-      if ('code' in error && error.code === 'ECONNRESET') {
-        this.logger.debug('Upload was cancelled');
-      } else {
-        this.logger.error(`Upload failed with: ${error}`);
-      }
-      this.assetService.onUploadError(request, file).catch(this.logger.error);
-    });
-
+  private async handleFile(request: AuthRequest, file: Express.Multer.File, callback: Callback<Partial<ImmichFile>>) {
     try {
       (file as ImmichMulterFile).uuid = randomUUID();
 
       const uploadRequest = asUploadRequest(request, file);
-
-      const path = join(
-        this.assetService.getUploadFolder(uploadRequest),
-        this.assetService.getUploadFilename(uploadRequest),
-      );
+      const filename = this.assetService.getUploadFilename(uploadRequest);
+      const path = join(await this.assetService.getUploadFolder(uploadRequest), filename);
 
       const writeStream = this.storageRepository.createWriteStream(path);
       const hash = file.fieldname === UploadFieldName.ASSET_DATA ? createHash('sha1') : null;
@@ -125,12 +113,10 @@ export class FileUploadInterceptor implements NestInterceptor {
       });
 
       pipeline(file.stream, writeStream, (error) => {
-        if (error) {
+        if (error || size === 0) {
           hash?.destroy();
-          return callback(error);
-        }
-        if (size === 0) {
-          return callback(new BadRequestException('File is empty'));
+          this.assetService.onUploadError(path).catch((error) => this.logger.error(`Upload cleanup failed: ${error}`));
+          return callback(error ?? new BadRequestException('File is empty'));
         }
         callback(null, {
           path,

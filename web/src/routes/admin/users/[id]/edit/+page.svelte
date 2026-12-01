@@ -5,7 +5,8 @@
   import { getUserAdminQuery, updateUserAdminMutation } from '#lib/queries/user-admin.query.ts';
   import { Route } from '#lib/route.ts';
   import { ByteUnit, convertFromBytes, convertToBytes } from '#lib/utils/byte-units.ts';
-  import { Field, FormModal, Input, Link, NumberInput, Switch, Text } from '@immich/ui';
+  import { getServerErrorMessage } from '#lib/utils/handle-error.ts';
+  import { Field, FormModal, HelperText, Input, Link, NumberInput, Switch, Text } from '@immich/ui';
   import { mdiAccountEditOutline } from '@mdi/js';
   import { createQuery } from '@tanstack/svelte-query';
   import { t } from 'svelte-i18n';
@@ -23,6 +24,7 @@
   const serverInfo = $derived(queries.storage.data);
   let { isAdmin, name, email } = $derived(user);
   let storageLabel = $derived(user.storageLabel || '');
+  let uploadRoot = $derived(user.uploadRoot || '');
   const previousQuota = $derived(user.quotaSizeInBytes);
 
   let quotaSize = $derived(
@@ -30,6 +32,8 @@
   );
 
   const quotaSizeBytes = $derived(typeof quotaSize === 'number' ? convertToBytes(quotaSize, ByteUnit.GiB) : null);
+
+  let uploadRootError = $state('');
 
   let quotaSizeWarning = $derived(
     previousQuota !== quotaSizeBytes && !!quotaSizeBytes && serverInfo && quotaSizeBytes > serverInfo.diskSizeRaw,
@@ -40,10 +44,30 @@
   const onSubmit = async (event: Event) => {
     event.preventDefault();
 
+    uploadRootError = '';
+    const uploadRootChanged = uploadRoot !== (user.uploadRoot ?? '');
+
     await executeMutation(
       updateUserAdminMutation,
-      [{ id: user.id, userAdminUpdateDto: { email, name, storageLabel, quotaSizeInBytes: quotaSizeBytes, isAdmin } }],
-      { onSuccess: onClose },
+      [
+        {
+          id: user.id,
+          userAdminUpdateDto: {
+            email,
+            name,
+            storageLabel,
+            ...(uploadRootChanged ? { uploadRoot: uploadRoot || null } : {}),
+            quotaSizeInBytes: quotaSizeBytes,
+            isAdmin,
+          },
+        },
+      ],
+      {
+        onSuccess: onClose,
+        onError: (error) => {
+          uploadRootError = getServerErrorMessage(error) || $t('errors.something_went_wrong');
+        },
+      },
     );
   };
 </script>
@@ -74,6 +98,18 @@
       {$t('admin.storage_template_migration_job')}
     </Link>
   </Text>
+
+  <Field
+    label={$t('admin.user_upload_root')}
+    description={$t('admin.user_upload_root_description')}
+    invalid={!!uploadRootError}
+    class="mt-4"
+  >
+    <Input bind:value={uploadRoot} />
+    {#if uploadRootError}
+      <HelperText color="danger">{uploadRootError}</HelperText>
+    {/if}
+  </Field>
 
   {#if user.id !== authManager.user.id}
     <Field label={$t('admin.admin_user')}>

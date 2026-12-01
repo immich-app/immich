@@ -1,4 +1,7 @@
 import { Stats } from 'node:fs';
+import path from 'node:path';
+import { vitest } from 'vitest';
+import { StorageCore } from 'src/cores/storage.core.js';
 import { SystemConfig, defaults } from 'src/dtos/config.dto.js';
 import { AssetPathType, AssetType, JobStatus } from 'src/enum.js';
 import { StorageTemplateService } from 'src/services/storage-template.service.js';
@@ -273,6 +276,27 @@ describe(StorageTemplateService.name, () => {
       expect(await sut.handleMigrationSingle({ id: asset.id })).toBe(JobStatus.Success);
 
       expect(mocks.move.create).not.toHaveBeenCalled();
+      expect(mocks.asset.update).not.toHaveBeenCalled();
+    });
+
+    it('should not move an asset whose original path is outside of the media location', async () => {
+      const mediaLocation = path.resolve('/data');
+      StorageCore.setMediaLocation(mediaLocation);
+
+      const user = UserFactory.create();
+      const asset = AssetFactory.from({ originalPath: path.resolve('/external/photos/IMG_1.jpg') })
+        .owner(user)
+        .exif()
+        .build();
+
+      const moveFile = vitest.spyOn(sut['storageCore'], 'moveFile');
+
+      mocks.user.get.mockResolvedValue(user);
+      mocks.assetJob.getForStorageTemplateJob.mockResolvedValueOnce(getForStorageTemplate(asset));
+
+      expect(await sut.handleMigrationSingle({ id: asset.id })).toBe(JobStatus.Success);
+
+      expect(moveFile).not.toHaveBeenCalled();
       expect(mocks.asset.update).not.toHaveBeenCalled();
     });
 
@@ -592,6 +616,35 @@ describe(StorageTemplateService.name, () => {
   });
 
   describe('handle template migration', () => {
+    it('should keep managed assets in the managed library when an upload root is configured', async () => {
+      const uploadRoot = path.resolve('/external/photos');
+      const user = UserFactory.create({ uploadRoot });
+      const asset = AssetFactory.from({ fileCreatedAt: new Date('2022-06-19T23:41:36.910Z') })
+        .owner(user)
+        .exif()
+        .build();
+
+      mocks.assetJob.streamForStorageTemplateJob.mockReturnValue(makeStream([getForStorageTemplate(asset)]));
+      mocks.user.getList.mockResolvedValue([user]);
+      const moveFile = vitest.spyOn(sut['storageCore'], 'moveFile').mockResolvedValue();
+
+      await expect(sut.handleMigration()).resolves.toBe(JobStatus.Success);
+
+      expect(moveFile).toHaveBeenCalledWith(
+        expect.objectContaining({
+          oldPath: asset.originalPath,
+          newPath: path.join(
+            StorageCore.getMediaLocation(),
+            'library',
+            user.id,
+            '2022',
+            '2022-06-19',
+            asset.originalFileName,
+          ),
+        }),
+      );
+    });
+
     it('should handle no assets', async () => {
       mocks.assetJob.streamForStorageTemplateJob.mockReturnValue(makeStream([]));
       mocks.user.getList.mockResolvedValue([]);
@@ -734,7 +787,7 @@ describe(StorageTemplateService.name, () => {
     it('should copy the file if rename fails due to EXDEV (rename across filesystems)', async () => {
       const asset = AssetFactory.from({
         fileCreatedAt: new Date('2022-06-19T23:41:36.910Z'),
-        originalPath: '/path/to/original.jpg',
+        originalPath: '/data/upload/original.jpg',
       })
         .exif({ fileSizeInByte: 5000 })
         .build();

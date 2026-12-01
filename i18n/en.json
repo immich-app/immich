@@ -500,6 +500,8 @@
     "user_settings": "User Settings",
     "user_settings_description": "Manage user settings",
     "user_successfully_removed": "User {email} has been successfully removed.",
+    "user_upload_root": "Upload root",
+    "user_upload_root_description": "Absolute path where new uploads are stored. Only new uploads are affected; existing assets are not moved.",
     "users_page_description": "Admin users page",
     "version_check_channel": "Release channel",
     "version_check_channel_description": "Pick the release channel you want to get version announcements for",

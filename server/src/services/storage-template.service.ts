@@ -231,6 +231,12 @@ export class StorageTemplateService extends BaseService {
       return;
     }
 
+    // Assets that live outside the managed media location are laid out by the
+    // administrator (or by external tooling). Never re-organise them.
+    if (!StorageCore.isImmichPath(asset.originalPath)) {
+      return;
+    }
+
     return this.databaseRepository.withLock(DatabaseLock.StorageTemplateMigration, async () => {
       const { id, originalPath, checksum, fileSizeInByte } = asset;
       const oldPath = originalPath;

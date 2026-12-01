@@ -15,6 +15,13 @@ import {
 } from '@immich/sdk';
 import { queryOptions } from '@tanstack/svelte-query';
 
+// Settings provided by this server fork. Keep them local to Web admin queries.
+type UserAdminSettings = {
+  uploadRoot?: string | null;
+};
+
+type UserAdminUpdateRequest = Parameters<typeof updateUserAdmin>[0] & { userAdminUpdateDto: UserAdminSettings };
+
 const findOrFail = (users: UserAdminResponseDto[], id: string) => {
   const user = users.find((user) => user.id === id);
   if (!user) {
@@ -33,7 +40,13 @@ export const searchUsersAdminQuery = ({ withDeleted = false }: { withDeleted?: b
 export const getUserAdminQuery = (id: string) =>
   queryOptions({
     ...searchUsersAdminQuery({ withDeleted: true }),
-    select: (users) => findOrFail(users, id),
+    select: (users): UserAdminResponseDto & UserAdminSettings => {
+      const user = findOrFail(users, id);
+      return {
+        ...user,
+        uploadRoot: 'uploadRoot' in user && typeof user.uploadRoot === 'string' ? user.uploadRoot : null,
+      };
+    },
   });
 
 export const getUserPreferencesAdminQuery = (id: string) =>
@@ -72,7 +85,10 @@ export const createUserAdminMutation = () =>
   });
 
 export const updateUserAdminMutation = () =>
-  asMutation(updateUserAdmin, { onSuccess: onUpdateSuccess, meta: { success: { toast: true } } });
+  asMutation<[UserAdminUpdateRequest, options?: Parameters<typeof updateUserAdmin>[1]], UserAdminResponseDto>(
+    updateUserAdmin,
+    { onSuccess: onUpdateSuccess, meta: { success: { toast: true } } },
+  );
 
 export const deleteUserAdminMutation = () =>
   asMutation(deleteUserAdmin, {

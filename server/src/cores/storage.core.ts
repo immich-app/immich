@@ -1,4 +1,4 @@
-import { dirname, join, resolve } from 'node:path';
+import { dirname, isAbsolute, join, relative, sep } from 'node:path';
 import { StorageAsset } from 'src/database.js';
 import {
   AssetFileType,
@@ -109,7 +109,11 @@ export class StorageCore {
     return join(StorageCore.getBaseFolder(folder), userId);
   }
 
-  static getLibraryFolder(user: { storageLabel: string | null; id: string }) {
+  static getLibraryFolder(user: { storageLabel: string | null; id: string; uploadRoot?: string | null }) {
+    if (user.uploadRoot) {
+      return user.uploadRoot;
+    }
+
     return join(StorageCore.getBaseFolder(StorageFolder.Library), user.storageLabel || user.id);
   }
 
@@ -150,13 +154,8 @@ export class StorageCore {
   }
 
   static isImmichPath(path: string) {
-    const resolvedPath = resolve(path);
-    const resolvedAppMediaLocation = StorageCore.getMediaLocation();
-    const normalizedPath = resolvedPath.endsWith('/') ? resolvedPath : resolvedPath + '/';
-    const normalizedAppMediaLocation = resolvedAppMediaLocation.endsWith('/')
-      ? resolvedAppMediaLocation
-      : resolvedAppMediaLocation + '/';
-    return normalizedPath.startsWith(normalizedAppMediaLocation);
+    const relativePath = relative(StorageCore.getMediaLocation(), path);
+    return relativePath !== '..' && !relativePath.startsWith(`..${sep}`) && !isAbsolute(relativePath);
   }
 
   async moveAssetImage(asset: StorageAsset, fileType: AssetFileType, format: ImageFormat) {
