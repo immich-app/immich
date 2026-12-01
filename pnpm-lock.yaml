@@ -189,8 +189,6 @@ overrides:
 
 packageExtensionsChecksum: sha256-W6pFzyf+6QXnV91iA6oob0OGVkergPXDN1afLgoF53k=
 
-pnpmfileChecksum: sha256-un98do36L0wZyqsjcLozQ3YUadCAn2yz5bXcBbOuyDA=
-
 importers:
 
   .:
@@ -844,8 +842,8 @@ importers:
         specifier: ^6.0.0
         version: 6.0.0
       '@types/body-parser':
-        specifier: ^1.19.6
-        version: 1.19.6
+        specifier: ^2.0.0
+        version: 2.2.0
       '@types/compression':
         specifier: ^1.7.5
         version: 1.8.1
@@ -5471,8 +5469,8 @@ packages:
   '@types/bcrypt@6.0.0':
     resolution: {integrity: sha512-/oJGukuH3D2+D+3H4JWLaAsJ/ji86dhRidzZ/Od7H/i8g+aCmvkeCc6Ni/f9uxGLSQVCRZkX2/lqEFG2BvWtlQ==}
 
-  '@types/body-parser@1.19.6':
-    resolution: {integrity: sha512-HLFeCYgz89uk22N5Qg3dvGvsv46B8GLvKKo1zKG4NybA8U2DiEO3w9lqGg29t/tfLRJpJ6iQxnVw4OnB7MoM9g==}
+  '@types/body-parser@2.2.0':
+    resolution: {integrity: sha512-2xqOfKcCjEVvPzOqRa3Db4+CzY45+urO0ib+EvtV5G8z2SRhjVsEI8C6fXZjd0gLEszk27Z3UTpSgTI5Nh5QTg==}
 
   '@types/bonjour@3.5.13':
     resolution: {integrity: sha512-z9fJ5Im06zvUL548KvYNecEVlA7cVDkGUi6kZusb04mpyEFKCIZJvloCcmpmLaIahDpOQGHaHmG6imtPMmPXGQ==}
@@ -7331,10 +7329,6 @@ packages:
 
   cron@4.4.0:
     resolution: {integrity: sha512-fkdfq+b+AHI4cKdhZlppHveI/mgz2qpiYxcm+t5E5TsxX7QrLS1VE0+7GENEk9z0EeGPcpSciGv6ez24duWhwQ==}
-    engines: {node: '>=18.x'}
-
-  cron@4.4.2:
-    resolution: {integrity: sha512-sXlg/D5CdX7M4q3isDCbBD3XCHXExr3yBFwfZ1xaSe/IUVd3DmsnVzeSRjLlJeohbK+j4UtdKmY9k735RMl5XQ==}
     engines: {node: '>=18.x'}
 
   cronstrue@3.38.0:
@@ -16225,7 +16219,7 @@ snapshots:
       '@nestjs/websockets': 12.6.2(@nestjs/common@12.6.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@7.2.0))(@nestjs/core@12.6.2)(@nestjs/platform-socket.io@12.6.2)(reflect-metadata@0.2.2)(rxjs@7.8.2)
       better-sqlite3: 12.11.1
       cookie: 1.1.1
-      cron: 4.4.2
+      cron: 4.4.0
       express: 5.3.0(supports-color@7.2.0)
       kysely: 0.29.9
       nestjs-kysely: 3.1.5(@nestjs/common@12.6.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@7.2.0))(@nestjs/core@12.6.2)(kysely@0.29.9)(reflect-metadata@0.2.2)
@@ -16249,7 +16243,7 @@ snapshots:
       '@mdi/js': 7.4.47
       '@oazapfts/runtime': 1.2.0
       '@tanstack/svelte-query': 6.4.7(svelte@5.59.2(@typescript-eslint/types@8.74.0))
-      cron: 4.4.2
+      cron: 4.4.0
       cronstrue: 3.38.0
       lodash.debounce: 4.0.8
       luxon: 3.7.2
@@ -16275,7 +16269,7 @@ snapshots:
       '@mdi/js': 7.4.47
       '@oazapfts/runtime': 1.2.0
       '@tanstack/svelte-query': 6.4.7(svelte@5.59.2(@typescript-eslint/types@8.74.0))
-      cron: 4.4.2
+      cron: 4.4.0
       cronstrue: 3.38.0
       lodash.debounce: 4.0.8
       luxon: 3.7.2
@@ -18801,7 +18795,7 @@ snapshots:
     dependencies:
       '@types/node': 26.6.6
 
-  '@types/body-parser@1.19.6':
+  '@types/body-parser@2.2.0':
     dependencies:
       '@types/connect': 3.4.38
       '@types/node': 26.6.6
@@ -19027,14 +19021,14 @@ snapshots:
 
   '@types/express@4.17.25':
     dependencies:
-      '@types/body-parser': 1.19.6
+      '@types/body-parser': 2.2.0
       '@types/express-serve-static-core': 4.19.9
       '@types/qs': 6.15.1
       '@types/serve-static': 1.15.10
 
   '@types/express@5.0.6':
     dependencies:
-      '@types/body-parser': 1.19.6
+      '@types/body-parser': 2.2.0
       '@types/express-serve-static-core': 5.1.3
       '@types/serve-static': 2.2.0
 
@@ -20977,11 +20971,6 @@ snapshots:
       '@types/luxon': 3.7.6
       luxon: 3.7.2
 
-  cron@4.4.2:
-    dependencies:
-      '@types/luxon': 3.7.6
-      luxon: 3.7.2
-
   cronstrue@3.38.0: {}
 
   cross-spawn@7.0.6:
@@ -22279,18 +22268,19 @@ snapshots:
   exiftool-vendored.exe@13.61.0:
     optional: true
 
-  exiftool-vendored.pl@13.61.0: {}
+  exiftool-vendored.pl@13.61.0:
+    optional: true
 
   exiftool-vendored@39.2.0:
     dependencies:
       '@photostructure/tz-lookup': 11.8.0
       '@types/luxon': 3.7.6
       batch-cluster: 19.6.0
-      exiftool-vendored.pl: 13.61.0
       he: 1.2.0
       luxon: 3.7.2
     optionalDependencies:
       exiftool-vendored.exe: 13.61.0
+      exiftool-vendored.pl: 13.61.0
 
   expand-template@2.0.3: {}
 
