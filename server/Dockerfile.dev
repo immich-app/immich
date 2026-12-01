@@ -18,6 +18,7 @@ ENV CI=1
 ENV PNPM_HOME=/buildcache/pnpm-store
 ENV MISE_DATA_DIR=/buildcache/mise
 ENV MISE_TRUSTED_CONFIG_PATHS=/usr/src/app/mise.toml:/usr/src/app/native/mise.toml
+ENV MISE_ENV=ci
 ENV RUSTUP_HOME=/buildcache/rustup
 ENV CARGO_HOME=/buildcache/cargo
 ENV CARGO_TARGET_DIR=/buildcache/native-target
