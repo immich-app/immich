@@ -32,7 +32,7 @@
   const element = $derived(href ? 'a' : onClick ? 'button' : 'div');
   const elementProps = $derived({
     ...(href && { href }),
-    ...(onClick && { onClick }),
+    ...(onClick && { onclick: onClick }),
   });
 </script>
 
