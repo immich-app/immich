@@ -33,9 +33,11 @@ jobs:
               - 'packages/scripts/**'
               - 'pnpm-lock.yaml'
               - 'mise.toml'
+              - 'mise.lock'
             i18n:
               - 'i18n/**'
               - 'mise.toml'
+              - 'mise.lock'
             web:
               - 'web/**'
               - 'i18n/**'
@@ -44,11 +46,13 @@ jobs:
               - 'server/src/utils/helmet.ts'
               - 'pnpm-lock.yaml'
               - 'mise.toml'
+              - 'mise.lock'
             server:
               - 'server/**'
               - 'native/**'
               - 'pnpm-lock.yaml'
               - 'mise.toml'
+              - 'mise.lock'
               - 'packages/plugin-core/**'
               - 'packages/plugin-sdk/**'
             cli:
@@ -56,22 +60,27 @@ jobs:
               - 'packages/sdk/**'
               - 'pnpm-lock.yaml'
               - 'mise.toml'
+              - 'mise.lock'
             e2e:
               - 'e2e/**'
               - 'pnpm-lock.yaml'
               - 'mise.toml'
+              - 'mise.lock'
             mobile:
               - 'mobile/**'
               - 'open-api/**'
               - 'i18n/**'
               - 'native/**'
               - 'mise.toml'
+              - 'mise.lock'
             native:
               - 'native/**'
               - 'mise.toml'
+              - 'mise.lock'
             machine-learning:
               - 'machine-learning/**'
               - 'mise.toml'
+              - 'mise.lock'
             .github:
               - '.github/**'
           force-filters: |
@@ -113,7 +122,7 @@ jobs:
             ~/.cargo/registry
             ~/.cargo/git
             native/target
-          key: native-rust-${{ runner.os }}-${{ hashFiles('native/crates/native_core_ffi/rust-toolchain.toml', 'native/mise.lock', 'native/Cargo.lock') }}
+          key: native-rust-${{ runner.os }}-${{ hashFiles('native/crates/native_core_ffi/rust-toolchain.toml', 'native/Cargo.lock') }}
           restore-keys: |
             native-rust-${{ runner.os }}-
 
@@ -756,7 +765,7 @@ jobs:
             ~/.cargo/bin
             ~/.cargo/registry
             ~/.cargo/git
-          key: mobile-rust-${{ runner.os }}-${{ hashFiles('native/crates/native_core_ffi/rust-toolchain.toml', 'mobile/mise.lock', 'native/Cargo.lock') }}
+          key: mobile-rust-${{ runner.os }}-${{ hashFiles('native/crates/native_core_ffi/rust-toolchain.toml', 'native/Cargo.lock') }}
           restore-keys: |
             mobile-rust-${{ runner.os }}-
 
