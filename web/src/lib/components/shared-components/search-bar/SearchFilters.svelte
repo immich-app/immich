@@ -1,6 +1,7 @@
 <script lang="ts">
   import { authManager } from '#lib/managers/auth-manager.svelte.ts';
   import { searchManager } from '#lib/managers/search-manager.svelte.ts';
+  import { createQuery } from '#lib/queries/client.ts';
   import { getAllTagsQuery } from '#lib/queries/tag.query.ts';
   import { type PersonResponseDto } from '@immich/sdk';
   import { Button, Text } from '@immich/ui';
@@ -15,7 +16,6 @@
     mdiTagMultiple,
     mdiTune,
   } from '@mdi/js';
-  import { createQuery } from '@tanstack/svelte-query';
   import { onMount } from 'svelte';
   import { t } from 'svelte-i18n';
   import { fly } from 'svelte/transition';
@@ -136,7 +136,10 @@
     searchManager.filter.display.isArchive ||
       searchManager.filter.display.isFavorite ||
       searchManager.filter.display.isNotInAlbum ||
-      searchManager.filter.rating,
+      searchManager.filter.camera.make !== undefined ||
+      searchManager.filter.camera.model !== undefined ||
+      searchManager.filter.camera.lensModel !== undefined ||
+      searchManager.filter.rating !== undefined,
   );
 
   const clear = () => {
@@ -253,8 +256,10 @@
           variant={advancedFiltersSet ? 'outline' : 'ghost'}
           leadingIcon={mdiTune}
           trailingIcon={showAdvanced ? mdiChevronUp : mdiChevronDown}
-          onclick={() => (showAdvanced = !showAdvanced)}>{$t('advanced_filters')}</Button
+          onclick={() => (showAdvanced = !showAdvanced)}
         >
+          {$t('advanced_filters')}
+        </Button>
         <div class="flex-1"></div>
         <Button
           size="small"
@@ -262,8 +267,10 @@
           variant="outline"
           color="secondary"
           class="bg-transparent"
-          onclick={() => clear()}>{$t('clear_all')}</Button
+          onclick={() => clear()}
         >
+          {$t('clear_all')}
+        </Button>
         <Button size="small" shape="round" onclick={() => onSearch()}>{$t('search')}</Button>
       </div>
     </div>

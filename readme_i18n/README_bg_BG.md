@@ -9,7 +9,13 @@
 </p>
 
 <p align="center">
-<img src="../design/immich-logo-stacked-light.svg" width="300" title="Вход с персонализиран URL">
+  <picture>
+    <img
+      src="../design/immich-logo-stacked-light.svg"
+      alt="Immich Logo"
+      width="300"
+    />
+  </picture>
 </p>
 <h3 align="center">Високопроизводително самостоятелно хоствано решение за управление на снимки и видеа</h3>
 <br/>

@@ -1,5 +1,4 @@
 <script lang="ts">
-  import { shortcuts, type ShortcutOptions } from '#lib/actions/shortcut.ts';
   import {
     setFocusToAsset as setFocusAssetInit,
     setFocusTo as setFocusToInit,
@@ -13,7 +12,7 @@
   import NavigateToDateModal from '#lib/modals/NavigateToDateModal.svelte';
   import ShortcutsModal from '#lib/modals/ShortcutsModal.svelte';
   import { Route } from '#lib/route.ts';
-  import { toggleFavoriteAssets } from '#lib/services/asset.service.ts';
+  import { handleFavoriteAssets } from '#lib/services/asset.service.ts';
   import { handleStack } from '#lib/services/stack.service.ts';
   import { keyboardManager } from '#lib/stores/keyboard-manager.svelte.ts';
   import { showDeleteModal } from '#lib/stores/preferences.store.ts';
@@ -21,7 +20,7 @@
   import { handlePromiseError } from '#lib/utils.ts';
   import { deleteAssets } from '#lib/utils/actions.ts';
   import { selectAllAssets } from '#lib/utils/asset-utils.ts';
-  import { isModalOpen, modalManager } from '@immich/ui';
+  import { modalManager, shortcuts, type ShortcutOptions } from '@immich/ui';
   import { goto } from '$app/navigation';
 
   type Props = {
@@ -64,10 +63,11 @@
   };
 
   const toggleFavoriteSelected = async () => {
-    const allAssets = assetInteraction.ownedAssets;
-    const isFavorite = allAssets.some((a) => !a.isFavorite);
-    const assetsToUpdate = allAssets.filter((asset) => asset.isFavorite !== isFavorite);
-    await toggleFavoriteAssets(assetsToUpdate, isFavorite);
+    const assets = assetInteraction.ownedAssets;
+    await handleFavoriteAssets(
+      assets,
+      assets.some((asset) => !asset.isFavorite),
+    );
     assetInteraction.clear();
   };
 
@@ -107,7 +107,7 @@
   };
 
   const shortcutList = $derived.by(() => {
-    if (searchStore.isSearchEnabled || assetViewerManager.isViewing || isModalOpen()) {
+    if (searchStore.isSearchEnabled || assetViewerManager.isViewing || modalManager.isOpen()) {
       return [];
     }
 
@@ -145,4 +145,4 @@
   });
 </script>
 
-<svelte:document onselectstart={onSelectStart} use:shortcuts={shortcutList} />
+<svelte:window onselectstart={onSelectStart} {@attach shortcuts(shortcutList)} />

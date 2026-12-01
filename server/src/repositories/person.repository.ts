@@ -20,7 +20,7 @@ import { AssetFaceTable } from 'src/schema/tables/asset-face.table.js';
 import { FaceSearchTable } from 'src/schema/tables/face-search.table.js';
 import { PersonGroupTable } from 'src/schema/tables/person-group.table.js';
 import { PersonTable } from 'src/schema/tables/person.table.js';
-import { anyUuid, dummy, inSharedAlbum, removeUndefinedKeys, withFilePath } from 'src/utils/database.js';
+import { anyUuid, dummy, inSharedAlbum, removeUndefinedKeys, withEdits, withFilePath } from 'src/utils/database.js';
 import { isLeapDayObserved } from 'src/utils/date.js';
 import { paginationHelper, type PaginationOptions } from 'src/utils/pagination.js';
 
@@ -562,6 +562,7 @@ export class PersonRepository {
       .leftJoin('asset_exif', 'asset_exif.assetId', 'asset.id')
       .select([
         'person.ownerId',
+        'person.thumbnailPath',
         'asset_face.boundingBoxX1 as x1',
         'asset_face.boundingBoxY1 as y1',
         'asset_face.boundingBoxX2 as x2',
@@ -573,6 +574,7 @@ export class PersonRepository {
         'asset_exif.orientation as exifOrientation',
       ])
       .select((eb) => withFilePath(eb, AssetFileType.Preview).as('previewPath'))
+      .select(withEdits)
       .where('person.ownerId', '=', ownerId)
       .where('person.personGroupId', '=', personGroupId)
       .where('asset_face.deletedAt', 'is', null)
@@ -797,7 +799,7 @@ export class PersonRepository {
     });
   }
 
-  @GenerateSql({ params: [DummyValue.UUID, 2] })
+  @GenerateSql({ params: [[{ clusterGroupId: DummyValue.UUID }]] })
   async createGroups(personGroups: Insertable<PersonGroupTable>[]) {
     if (personGroups.length === 0) {
       return [];

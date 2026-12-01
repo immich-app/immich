@@ -1,5 +1,6 @@
 import { CallHandler, ExecutionContext } from '@nestjs/common';
-import { contextBase, core } from '@opentelemetry/sdk-node';
+import { INVALID_SPAN_CONTEXT, ROOT_CONTEXT, context, trace } from '@opentelemetry/api';
+import { RPCMetadata, RPCType, setRPCMetadata } from '@opentelemetry/core';
 import { of } from 'rxjs';
 import { HttpRouteInterceptor } from 'src/middleware/http-route.interceptor.js';
 
@@ -22,13 +23,11 @@ describe(HttpRouteInterceptor.name, () => {
   });
 
   it('should set the matched route on the http rpc metadata', () => {
-    const rpcMetadata: core.RPCMetadata = {
-      type: core.RPCType.HTTP,
-      span: contextBase.trace.wrapSpanContext(contextBase.INVALID_SPAN_CONTEXT),
+    const rpcMetadata: RPCMetadata = {
+      type: RPCType.HTTP,
+      span: trace.wrapSpanContext(INVALID_SPAN_CONTEXT),
     };
-    vitest
-      .spyOn(contextBase.context, 'active')
-      .mockReturnValue(core.setRPCMetadata(contextBase.ROOT_CONTEXT, rpcMetadata));
+    vitest.spyOn(context, 'active').mockReturnValue(setRPCMetadata(ROOT_CONTEXT, rpcMetadata));
 
     sut.intercept(contextFor({ path: '/api/albums/:id' }), next);
 

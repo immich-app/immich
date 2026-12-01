@@ -1,7 +1,7 @@
 <script lang="ts">
   import UserPageLayout from '#lib/components/layouts/UserPageLayout.svelte';
-  import LicenseActivationSuccess from '#lib/components/shared-components/purchasing/PurchaseActivationSuccess.svelte';
-  import LicenseContent from '#lib/components/shared-components/purchasing/PurchaseContent.svelte';
+  import PurchaseActivationSuccess from '#lib/components/shared-components/purchasing/PurchaseActivationSuccess.svelte';
+  import PurchaseContent from '#lib/components/shared-components/purchasing/PurchaseContent.svelte';
   import { authManager } from '#lib/managers/auth-manager.svelte.ts';
   import { Route } from '#lib/route.ts';
   import { Alert, Container, Stack } from '@immich/ui';
@@ -31,9 +31,9 @@
       {/if}
 
       {#if showLicenseActivated || data.isActivated === true}
-        <LicenseActivationSuccess onDone={() => goto(Route.photos(), { replaceState: false })} />
+        <PurchaseActivationSuccess onDone={() => goto(Route.photos(), { replaceState: false })} />
       {:else}
-        <LicenseContent
+        <PurchaseContent
           onActivate={() => {
             showLicenseActivated = true;
           }}

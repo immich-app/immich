@@ -17,12 +17,43 @@ export const createApp = (page: Page, data: MockData) => {
   const card = (link: { key: string }) => page.locator(`a[href="${Route.viewSharedLink(link)}"]`);
   const memoryRoot = page.getByTestId('memory-viewer');
   const memoryGallery = page.getByTestId('memory-gallery');
+  const dialog = page.getByRole('dialog');
+  const sidebar = page.getByTestId('sidebar-parent');
+  const accountButton = page.getByRole('button').and(page.getByTitle(/\(.+@.+\)$/));
+  const purchasePanel = dialog.filter({
+    has: page.getByRole('heading', { name: 'purchase_panel_title', exact: true }),
+  });
 
   return {
-    dialog: page.getByRole('dialog'),
-    dialogButton: (name: string) => page.getByRole('dialog').getByRole('button', { name, exact: true }),
-    toast: (key: string) => page.getByText(key),
+    dialog,
+    dialogButton: (name: string) => dialog.getByRole('button', { name, exact: true }),
+    dialogCheckbox: (name: string) => dialog.getByLabel(name, { exact: true }),
+    toast: (text: string | RegExp) => page.getByText(text),
+    text: (text: string | RegExp) => page.getByText(text, { exact: true }),
+    undoButton: page.getByRole('button', { name: 'undo', exact: true }),
 
+    commandPalette: {
+      open: () => page.keyboard.press('Control+k'),
+      search: (query: string) => dialog.getByRole('textbox').fill(query),
+      item: (title: string) => dialog.getByRole('button').filter({ has: page.getByText(title, { exact: true }) }),
+      pressEnterOn: async (title: string) => {
+        const titles = await dialog.getByRole('button').allInnerTexts();
+        const index = titles.findIndex((text) => text.split('\n', 1)[0] === title);
+        for (let step = 0; step < index; step++) {
+          await page.keyboard.press('ArrowDown');
+        }
+        await page.keyboard.press('Enter');
+      },
+    },
+
+    errorPage: {
+      title: page.getByRole('heading', { name: 'error_title' }),
+    },
+
+    maintenanceMode: {
+      title: page.getByRole('heading', { name: 'maintenance_title', exact: true }),
+      restoreTask: page.getByText('maintenance_task_restore', { exact: true }),
+    },
     admin: {
       maintenance: {
         checkAllButton: button('admin.maintenance_integrity_check_all'),
@@ -31,6 +62,12 @@ export const createApp = (page: Page, data: MockData) => {
             .getByTestId('statistic-card')
             .filter({ hasText: `admin.maintenance_integrity_${report}` })
             .getByTestId('statistic-value'),
+      },
+      integrityReport: {
+        downloadCsvButton: button('admin.download_csv'),
+        rowMenuButton: (path: string) =>
+          page.getByRole('row').filter({ hasText: path }).getByRole('button', { name: 'open', exact: true }),
+        downloadMenuItem: page.getByRole('menuitem', { name: 'download', exact: true }),
       },
       users: {
         createUserButton: button('create_user'),
@@ -55,6 +92,36 @@ export const createApp = (page: Page, data: MockData) => {
       createAlbumButton: button('create_album'),
     },
 
+    workflows: {
+      emptyPlaceholder: page.getByText('create_first_workflow', { exact: true }),
+      openLogs: async () => {
+        await button('open').first().click();
+        await page.getByRole('menuitem', { name: 'check_logs', exact: true }).click();
+      },
+      logs: {
+        run: (date: string) => dialog.getByRole('cell', { name: date, exact: true }),
+        loadingRow: dialog.getByText('...', { exact: true }),
+      },
+    },
+
+    settings: {
+      openSection: async (title: string) => {
+        const toggle = page.getByRole('button', { name: new RegExp(`^${title}`) });
+        if ((await toggle.getAttribute('aria-expanded')) !== 'true') {
+          await toggle.click();
+        }
+      },
+      apiKeys: {
+        name: (name: string) => page.getByRole('cell', { name, exact: true }),
+      },
+      purchase: {
+        productKeyInput: page.getByPlaceholder(/^IMCL-/),
+        activateButton: button('purchase_button_activate'),
+        removeKeyButton: button('purchase_button_remove_key'),
+        title: (title: string) => page.getByText(title, { exact: true }),
+      },
+    },
+
     library: {
       deleteButton: button('delete').filter({ hasText: 'delete' }),
       rowDeleteButton: (text: string) =>
@@ -65,23 +132,47 @@ export const createApp = (page: Page, data: MockData) => {
       child: (name: string) => page.getByRole('main').getByRole('button', { name, exact: true }),
     },
 
+    folders: createFolders(page),
+
+    workflow: {
+      nameInput: labelled('name'),
+    },
+
     album: {
+      backButton: page.getByTestId('control-bar').getByLabel('Close'),
       summary: page.getByTestId('album-details'),
       selectPhotosButton: button('select_photos'),
       mapButton: labelled('map'),
+      slideshowButton: labelled('slideshow'),
       mapDialog: page.getByRole('dialog'),
       mapMarkers: page.getByRole('dialog').locator('.maplibregl-marker'),
       optionsMenuButton: labelled('album_options'),
       optionsMenuItem: page.getByRole('menuitem', { name: 'options', exact: true }),
       userRoleSelect: (role: string) => page.getByRole('dialog').getByText(role, { exact: true }),
       removeUserOption: page.getByRole('option', { name: 'remove_user', exact: true }),
+      option: (name: string) => page.getByRole('option', { name, exact: true }),
+      orderSelect: dialog.getByRole('button', { name: 'display_order', exact: true }),
+      activitySwitch: dialog.getByRole('switch', { name: 'comments_and_likes', exact: true }),
+      removeUserConfirmButton: page
+        .getByRole('dialog')
+        .filter({ hasText: 'album_remove_user' })
+        .getByRole('button', { name: 'remove_user', exact: true }),
       activity: {
         commentsButton: page.getByRole('button', { name: 'activity', exact: true }),
       },
     },
 
+    map: {
+      markers: page.locator('.maplibregl-marker'),
+    },
+
     memories: {
       card: () => page.getByTestId('memory-card'),
+      cover: (index: number) => page.getByTestId('memory-card').nth(index).getByRole('img'),
+      filtersButton: labelled('filters'),
+      onlyFavoritesSwitch: dialog.getByRole('switch', { name: 'only_favorites' }),
+      showUpcomingSwitch: dialog.getByRole('switch', { name: 'memories_show_upcoming' }),
+      saveFiltersButton: dialog.getByRole('button', { name: 'save', exact: true }),
     },
 
     person: {
@@ -89,10 +180,38 @@ export const createApp = (page: Page, data: MockData) => {
       nameInput: page.getByPlaceholder('name_or_nickname'),
       doneButton: page.getByRole('button', { name: 'done', exact: true }),
       mergeDialog: (name: string) => page.getByRole('dialog').getByText(`merge_people - ${name}`, { exact: true }),
+      menuButton: button('open'),
+      menuItem: (name: string) => page.getByRole('menuitem', { name, exact: true }),
+      asset: (asset: Asset) => page.locator(`[data-thumbnail-focus-container][data-asset="${asset.id}"]`),
+      thumbnail: (name: string) => page.getByRole('img', { name, exact: true }),
+      dialogThumbnail: (name: string) => dialog.getByRole('img', { name, exact: true }),
+      face: (name: string) => page.getByRole('button').filter({ has: page.getByText(name, { exact: true }) }),
+      swapMergeDirectionButton: button('swap_merge_direction'),
+      backButton: page.getByTestId('control-bar').getByLabel('Close'),
+    },
+
+    people: {
+      searchInput: page.getByPlaceholder('search_people'),
+      thumbnail: (name: string) => page.getByRole('main').getByRole('img', { name, exact: true }),
     },
 
     memory: {
       root: memoryRoot,
+      photo: memoryRoot.locator('.main-view img'),
+      progressSteps: memoryRoot.getByRole('link', { name: 'view', exact: true }),
+      favoriteButton: memoryRoot.getByRole('button', { name: 'favorite', exact: true }),
+      unfavoriteButton: memoryRoot.getByRole('button', { name: 'unfavorite', exact: true }),
+      viewInTimelineLink: memoryRoot.getByRole('link', { name: 'view_in_timeline', exact: true }),
+      place: (name: string) => memoryRoot.getByText(name),
+      removeMemory: async () => {
+        await memoryRoot.getByRole('button', { name: 'menu', exact: true }).click();
+        await page.getByRole('menuitem', { name: 'remove_memory', exact: true }).click();
+      },
+      removePhoto: async () => {
+        await memoryRoot.getByRole('button', { name: 'menu', exact: true }).click();
+        await page.getByRole('menuitem', { name: 'remove_photo_from_memory', exact: true }).click();
+      },
+      currentMemoryId: () => /\/memories\/([^/]+)/.exec(new URL(page.url()).pathname)?.[1],
       gallery: {
         root: memoryGallery,
         thumbnail: (asset: Asset) =>
@@ -110,7 +229,7 @@ export const createApp = (page: Page, data: MockData) => {
       },
       currentAssetId: () => {
         const url = new URL(page.url());
-        return url.pathname.match(/\/memories\/[^/]+\/photos\/([^/]+)/)?.[1] ?? url.searchParams.get('assetId');
+        return /\/memories\/[^/]+\/photos\/([^/]+)/.exec(url.pathname)?.[1] ?? url.searchParams.get('assetId');
       },
     },
 
@@ -140,12 +259,63 @@ export const createApp = (page: Page, data: MockData) => {
       favoritesLink: link('favorites'),
       archiveLink: link('archive'),
       trashLink: link('trash'),
+      purchaseInfo: {
+        buyButton: sidebar.getByRole('button', { name: 'purchase_button_buy_immich' }),
+        panel: purchasePanel,
+        neverShowAgainButton: purchasePanel.getByRole('button', { name: 'purchase_button_never_show_again' }),
+        remindMeButton: purchasePanel.getByRole('button', { name: 'purchase_button_reminder' }),
+      },
+    },
+
+    navbar: {
+      logoLink: link('Immich logo'),
+      avatar: accountButton,
+      avatarImage: accountButton.getByRole('img'),
+      editAvatarButton: button('edit_avatar'),
+      openAvatarEditor: async () => {
+        await accountButton.click();
+        await button('edit_avatar').click();
+      },
+      signOut: async () => {
+        await accountButton.click();
+        await link('sign_out').click();
+      },
+    },
+
+    login: {
+      oauthButton: button(data.publicConfig.oauth.buttonText),
+      passkeyButton: button('login_with_passkey'),
+    },
+
+    userPicker: {
+      searchInput: dialog.getByPlaceholder('search', { exact: true }),
+      user: (name: string) => dialog.getByText(name, { exact: true }),
+      addButton: dialog.getByRole('button', { name: 'add', exact: true }),
     },
 
     timeline: createTimeline(page, data),
 
+    trash: {
+      emptyTrashButton: button('empty_trash'),
+      restoreAllButton: button('restore_all'),
+    },
+
+    largeFiles: {
+      thumbnails: page.locator('[data-asset]'),
+      thumbnail: (asset: { id: string }) => page.locator(`[data-asset="${asset.id}"]`),
+    },
     duplicates: {
       viewButton: button('view'),
+    },
+    geolocation: {
+      allButton: button('all'),
+      noGpsButton: button('no_gps'),
+      selectedLocation: page.getByText('selected_gps_location', { exact: true }).locator('..'),
+      chooseOnMapButton: button('location_picker_choose_on_map'),
+      applyButton: button('apply_count'),
+      unselectAllButton: button('unselect_all'),
+      gpsBadge: (asset: Asset) => page.locator(`[data-asset-id="${asset.id}"]`).getByText('gps', { exact: true }),
+      locationPicker: createLocationPicker(page),
     },
 
     viewer,
@@ -154,10 +324,23 @@ export const createApp = (page: Page, data: MockData) => {
 
 export type App = ReturnType<typeof createApp>;
 
+const createLocationPicker = (page: Page) => ({
+  latitudeInput: page.getByRole('dialog').getByLabel('latitude', { exact: true }),
+  longitudeInput: page.getByRole('dialog').getByLabel('longitude', { exact: true }),
+  confirmButton: page.getByRole('dialog').getByRole('button', { name: 'confirm', exact: true }),
+  searchInput: page.getByRole('dialog').getByPlaceholder('search_places'),
+  place: (label: string) => page.getByRole('dialog').getByRole('button', { name: label, exact: true }),
+});
+
 const createTimeline = (page: Page, data: MockData) => {
   const grid = page.locator('#asset-grid');
   const thumbnails = page.locator('[data-thumbnail-focus-container]');
   const thumbnail = (asset: Asset) => page.locator(`[data-thumbnail-focus-container][data-asset="${asset.id}"]`);
+  const currentScrollTop = () => grid.evaluate((element) => element.scrollTop);
+  const menuItem = async (name: string) => {
+    await page.getByLabel('menu', { exact: true }).click();
+    await page.getByRole('menuitem', { name, exact: true }).click();
+  };
 
   const alignedWith = (asset: Asset, edge: 'top' | 'bottom') =>
     expect(async () => {
@@ -174,6 +357,7 @@ const createTimeline = (page: Page, data: MockData) => {
     grid,
     thumbnails,
     thumbnail,
+    thumbnailImage: (asset: Asset) => thumbnail(asset).locator('img').first(),
     selected: page.locator('[data-thumbnail-focus-container][data-selected]'),
     addPhotosButton: page.getByLabel('add_photos', { exact: true }),
     albumPicker: {
@@ -187,32 +371,31 @@ const createTimeline = (page: Page, data: MockData) => {
       unfavoriteButton: page.getByLabel('remove_from_favorites', { exact: true }),
       unarchiveButton: page.getByLabel('unarchive', { exact: true }),
       restoreButton: page.getByRole('button', { name: 'restore', exact: true }),
+      selectAllButton: page.getByLabel('select_all', { exact: true }),
+      permanentlyDeleteButton: page.getByLabel('permanently_delete', { exact: true }),
       // TODO: wire the app translations into the @immich/ui ControlBar so this can target the `close` key
       closeButton: page.getByTestId('control-bar').getByLabel('Close'),
 
-      archive: async () => {
-        await page.getByLabel('menu', { exact: true }).click();
-        await page.getByRole('menuitem', { name: 'to_archive', exact: true }).click();
+      archive: () => menuItem('to_archive'),
+      unarchive: () => menuItem('unarchive'),
+      trash: () => menuItem('delete'),
+      changeDate: () => menuItem('change_date'),
+      changeDescription: () => menuItem('change_description'),
+      changeLocation: () => menuItem('change_location'),
+      download: () => menuItem('download'),
+      linkLivePhoto: () => menuItem('link_motion_video'),
+      unlinkLivePhoto: () => menuItem('unlink_motion_video'),
+      stack: () => menuItem('stack'),
+      unstack: () => menuItem('unstack'),
+
+      moveOffLockedFolder: async () => {
+        await page.getByRole('button', { name: 'move_off_locked_folder', exact: true }).click();
+        await page.getByRole('dialog').getByRole('button', { name: 'move', exact: true }).click();
       },
 
-      trash: async () => {
-        await page.getByLabel('menu', { exact: true }).click();
-        await page.getByRole('menuitem', { name: 'delete', exact: true }).click();
-      },
-
-      changeDate: async () => {
-        await page.getByLabel('menu', { exact: true }).click();
-        await page.getByRole('menuitem', { name: 'change_date', exact: true }).click();
-      },
-
-      stack: async () => {
-        await page.getByLabel('menu', { exact: true }).click();
-        await page.getByRole('menuitem', { name: 'stack', exact: true }).click();
-      },
-
-      unstack: async () => {
-        await page.getByLabel('menu', { exact: true }).click();
-        await page.getByRole('menuitem', { name: 'unstack', exact: true }).click();
+      moveToLockedFolder: async () => {
+        await menuItem('move_to_locked_folder');
+        await page.getByRole('dialog').getByRole('button', { name: 'move', exact: true }).click();
       },
 
       openRemoveFromAlbum: async () => {
@@ -220,8 +403,7 @@ const createTimeline = (page: Page, data: MockData) => {
         await page.getByRole('menuitem', { name: 'remove_from_album', exact: true }).click();
       },
       removeFromAlbum: async () => {
-        await page.getByLabel('menu', { exact: true }).click();
-        await page.getByRole('menuitem', { name: 'remove_from_album', exact: true }).click();
+        await menuItem('remove_from_album');
         await page.getByRole('dialog').getByRole('button', { name: 'confirm', exact: true }).click();
       },
     },
@@ -234,6 +416,11 @@ const createTimeline = (page: Page, data: MockData) => {
       minutesInput: page.getByPlaceholder('minutes', { exact: true }),
       confirmButton: page.getByRole('button', { name: 'confirm', exact: true }),
     },
+    changeDescription: {
+      input: page.getByRole('dialog').getByLabel('description', { exact: true }),
+      saveButton: page.getByRole('dialog').getByRole('button', { name: 'save', exact: true }),
+    },
+    changeLocation: createLocationPicker(page),
     disabledSelection: (asset: Asset) => thumbnail(asset).and(page.locator('[data-selected][data-disabled]')),
     favoriteIcon: (asset: Asset) => thumbnail(asset).getByTestId('favorite-icon'),
     thumbhash: (asset: Asset) => thumbnail(asset).getByTestId('thumbhash'),
@@ -265,10 +452,11 @@ const createTimeline = (page: Page, data: MockData) => {
       await page.getByRole('button', { name: 'confirm', exact: true }).click();
     },
 
+    currentScrollTop,
+
     scrollTop: async () => {
-      const read = () => grid.evaluate((element) => element.scrollTop);
-      await expect.poll(read).toBeGreaterThan(0);
-      return read();
+      await expect.poll(currentScrollTop).toBeGreaterThan(0);
+      return currentScrollTop();
     },
 
     renderedMonths: async () => {
@@ -293,6 +481,20 @@ const createTimeline = (page: Page, data: MockData) => {
 
     expectAtTop: (asset: Asset) => alignedWith(asset, 'top'),
     expectAtBottom: (asset: Asset) => alignedWith(asset, 'bottom'),
+  };
+};
+
+const createFolders = (page: Page) => {
+  const content = page.locator('section', { has: page.locator('[data-thumbnail-focus-container]') }).last();
+  const currentScrollTop = () => content.evaluate((element) => element.scrollTop);
+
+  return {
+    currentScrollTop,
+
+    scrollTop: async () => {
+      await expect.poll(currentScrollTop).toBeGreaterThan(0);
+      return currentScrollTop();
+    },
   };
 };
 
@@ -331,27 +533,41 @@ const createViewer = (page: Page) => {
     unfavoriteButton: page.getByRole('button', { name: 'unfavorite', exact: true }),
     infoButton: page.getByLabel('info', { exact: true }),
     moreButton: page.getByLabel('more', { exact: true }),
+    menuItem: (name: string) => page.getByRole('menuitem', { name, exact: true }),
     exitSlideshowButton: page.getByLabel('exit_slideshow', { exact: true }),
+    slideshowPlayPauseButton: page
+      .getByRole('navigation')
+      .filter({ has: page.getByLabel('exit_slideshow', { exact: true }) })
+      .getByRole('button', { name: /^(play|pause)$/ }),
+    slideshowNextButton: page.getByLabel('next', { exact: true }),
     description: page.getByPlaceholder('add_a_description'),
     rating: page.getByTestId('star-container'),
     editDateButton: page.getByTestId('detail-panel-edit-date-button'),
     editLocationButton: page.getByTitle('edit_location'),
     addLocationButton: page.getByTitle('add_location'),
+    ratingStar: (count: number) =>
+      page
+        .getByTestId('star-container')
+        .getByTestId('star')
+        .nth(count - 1),
     changeDate: {
       dateInput: page.getByLabel('date_and_time', { exact: true }),
       timezoneInput: page.getByRole('combobox', { name: 'timezone' }),
-    },
-    changeLocation: {
-      latitudeInput: page.getByRole('dialog').getByLabel('latitude', { exact: true }),
-      longitudeInput: page.getByRole('dialog').getByLabel('longitude', { exact: true }),
       confirmButton: page.getByRole('dialog').getByRole('button', { name: 'confirm', exact: true }),
-      searchInput: page.getByRole('dialog').getByPlaceholder('search_places'),
-      place: (label: string) => page.getByRole('dialog').getByRole('button', { name: label, exact: true }),
     },
+    changeLocation: createLocationPicker(page),
     navbarActions: page.getByTestId('asset-viewer-navbar-actions'),
     tags: page.getByTestId('detail-panel-tags').getByRole('link'),
     editPeopleButton: page.getByLabel('edit_people', { exact: true }),
+    editPeopleHeading: page.getByText('edit_faces', { exact: true }),
+    editPeopleBackButton: page.getByLabel('back', { exact: true }),
     deleteFaceButton: page.getByLabel('delete_face', { exact: true }),
+    selectNewFaceButton: page.getByLabel('select_new_face', { exact: true }),
+    createNewPersonButton: page.getByLabel('create_new_person', { exact: true }),
+    searchExistingPersonButton: page.getByLabel('search_for_existing_person', { exact: true }),
+    facePickerSearch: page.getByPlaceholder('name_or_nickname'),
+    facePickerPerson: (name: string) => page.getByRole('button').filter({ has: page.getByText(name, { exact: true }) }),
+    editFacesDoneButton: page.getByRole('button', { name: 'done', exact: true }),
     tag: (value: string) => page.getByTestId('detail-panel-tags').getByRole('link', { name: value, exact: true }),
     addTagButton: page.getByTestId('detail-panel-tags').getByRole('button', { name: 'add_tag', exact: true }),
     removeTagButton: page.getByTestId('detail-panel-tags').getByRole('button', { name: 'remove_tag', exact: true }),
@@ -364,6 +580,8 @@ const createViewer = (page: Page) => {
       },
     },
     media,
+    video: content.locator('video'),
+    isVideoPaused: () => content.locator('video').evaluate((element: HTMLVideoElement) => element.paused),
     image: (quality: 'thumbnail' | 'preview' | 'original') => content.getByTestId(quality).filter({ visible: true }),
     stackThumbnail: (asset: Asset) => stack.locator(`[data-asset="${asset.id}"]`),
     stackAssets: stack.locator('[data-asset]'),
@@ -373,12 +591,26 @@ const createViewer = (page: Page) => {
     ocr: {
       button: page.getByLabel('text_recognition', { exact: true }),
       boxes: content.getByTestId('ocr-box'),
+      panoramaBoxes: root.locator('[id^="psv-marker-box_"]'),
       image: ocrImage,
       imageTransform: () =>
         ocrImage.evaluate((element) => getComputedStyle(element.closest('[style*="transform"]') ?? element).transform),
     },
 
     faceEditor: createFaceEditor(page),
+
+    editor: {
+      openButton: page.getByRole('button', { name: 'editor', exact: true }),
+      rotateRightButton: page.getByLabel('editor_rotate_right', { exact: true }),
+      saveButton: root.getByRole('button', { name: 'save', exact: true }),
+      resetButton: root.getByRole('button', { name: 'editor_reset_all_changes', exact: true }),
+      closeButton: root.getByRole('button', { name: 'close', exact: true }),
+    },
+
+    profilePicture: {
+      saveButton: page.getByRole('dialog').getByRole('button', { name: 'save', exact: true }),
+      cancelButton: page.getByRole('dialog').getByRole('button', { name: 'cancel', exact: true }),
+    },
 
     activity: {
       likeButton: root.getByRole('button', { name: 'like', exact: true, pressed: false }),
@@ -391,11 +623,36 @@ const createViewer = (page: Page) => {
 
     openSlideshow: () => moreMenuItem('slideshow'),
     download: () => moreMenuItem('download'),
+    viewInTimeline: () => moreMenuItem('view_in_timeline'),
     archive: () => moreMenuItem('to_archive'),
     unarchive: () => moreMenuItem('unarchive'),
     unstack: () => moreMenuItem('unstack'),
     setStackPrimary: () => moreMenuItem('set_stack_primary_asset'),
     removeFromStack: () => moreMenuItem('viewer_remove_from_stack'),
+    keepThisDeleteOthers: async () => {
+      await moreMenuItem('keep_this_delete_others');
+      await page.getByRole('dialog').getByRole('button', { name: 'delete_others', exact: true }).click();
+    },
+    restore: () => moreMenuItem('restore'),
+    setFeaturedPhoto: () => moreMenuItem('set_as_featured_photo'),
+    personThumbnail: (name: string) => detailPanel.getByRole('img', { name, exact: true }),
+    setProfilePicture: () => moreMenuItem('set_as_profile_picture'),
+    runJob: (name: string) => moreMenuItem(name),
+
+    moveToLockedFolder: async () => {
+      await moreMenuItem('move_to_locked_folder');
+      await page.getByRole('dialog').getByRole('button', { name: 'move', exact: true }).click();
+    },
+
+    moveOffLockedFolder: async () => {
+      await moreMenuItem('move_off_locked_folder');
+      await page.getByRole('dialog').getByRole('button', { name: 'move', exact: true }).click();
+    },
+
+    permanentlyDeleteWithShortcut: async () => {
+      await page.keyboard.press('Shift+Delete');
+      await page.getByRole('dialog').getByRole('button', { name: 'delete', exact: true }).click();
+    },
 
     permanentlyDelete: async () => {
       await page.getByLabel('permanently_delete', { exact: true }).click();
@@ -443,6 +700,9 @@ const createFaceEditor = (page: Page) => {
     confirmButton: page.getByRole('button', { name: 'confirm', exact: true }),
     cancelButton: page.getByRole('button', { name: 'cancel', exact: true }),
     person: (name: string) => selector.getByText(name),
+    createPersonButton: selector.getByRole('button', { name: 'create_person', exact: true }),
+    newPersonNameInput: page.getByRole('dialog').getByLabel('name', { exact: true }),
+    tagFaceButton: page.getByRole('dialog').getByRole('button', { name: 'tag_face', exact: true }),
     boxRect,
     selectorRect,
 

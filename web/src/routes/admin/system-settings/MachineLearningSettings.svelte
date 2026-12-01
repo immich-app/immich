@@ -2,7 +2,7 @@
   import SettingAccordion from '#lib/components/shared-components/settings/SettingAccordion.svelte';
   import SettingInputField from '#lib/components/shared-components/settings/SettingInputField.svelte';
   import SettingSwitch from '#lib/components/shared-components/settings/SettingSwitch.svelte';
-  import SettingButtonsRow from '#lib/components/shared-components/settings/SystemConfigButtonRow.svelte';
+  import SystemConfigButtonRow from '#lib/components/shared-components/settings/SystemConfigButtonRow.svelte';
   import { SettingInputFieldType } from '#lib/constants.ts';
   import FormatMessage from '#lib/elements/FormatMessage.svelte';
   import { featureFlagsManager } from '#lib/managers/feature-flags-manager.svelte.ts';
@@ -67,8 +67,10 @@
             shape="round"
             leadingIcon={mdiPlus}
             onclick={() => void configToEdit.machineLearning.urls.push('')}
-            disabled={disabled || !configToEdit.machineLearning.enabled}>{$t('add_url')}</Button
+            disabled={disabled || !configToEdit.machineLearning.enabled}
           >
+            {$t('add_url')}
+          </Button>
         </div>
       </div>
 
@@ -337,7 +339,7 @@
           />
         </div>
       </SettingAccordion>
-      <SettingButtonsRow bind:configToEdit keys={['machineLearning']} {disabled} />
+      <SystemConfigButtonRow bind:configToEdit keys={['machineLearning']} {disabled} />
     </form>
   </div>
 </div>

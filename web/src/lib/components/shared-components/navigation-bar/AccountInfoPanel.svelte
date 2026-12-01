@@ -3,11 +3,11 @@
   import { authManager } from '#lib/managers/auth-manager.svelte.ts';
   import AvatarEditModal from '#lib/modals/AvatarEditModal.svelte';
   import HelpAndFeedbackModal from '#lib/modals/HelpAndFeedbackModal.svelte';
+  import { createQuery } from '#lib/queries/client.ts';
   import { getAboutInfoQuery } from '#lib/queries/server-info.query.ts';
   import { Route } from '#lib/route.ts';
   import { Button, Icon, IconButton, modalManager } from '@immich/ui';
   import { mdiCog, mdiLogout, mdiPencil, mdiWrench } from '@mdi/js';
-  import { createQuery } from '@tanstack/svelte-query';
   import { t } from 'svelte-i18n';
   import { fade } from 'svelte/transition';
   import { page } from '$app/state';
@@ -97,8 +97,10 @@
       href={Route.logout()}
       leadingIcon={mdiLogout}
       variant="ghost"
-      color="secondary">{$t('sign_out')}</Button
+      color="secondary"
     >
+      {$t('sign_out')}
+    </Button>
 
     <button
       type="button"

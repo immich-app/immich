@@ -42,7 +42,7 @@
   const isFilter = $derived(method?.uiHints?.includes('Filter') ?? false);
   const schema = $derived(method?.schema as JSONSchemaProperty | undefined);
   const configEntries = $derived(
-    Object.entries(step.config ?? {}).filter(([, value]) => value !== null && value !== undefined && value !== ''),
+    Object.entries(step.config ?? {}).filter(([, value]) => ![null, undefined, ''].includes(value)),
   );
   const isGhost = $derived(step.id === 'ghost');
 
@@ -240,6 +240,10 @@
                   {:catch}
                     {@render badge($t('tag'), `"${truncate(tagId)}"`)}
                   {/await}
+                {/each}
+              {:else if getUiHint(key) === 'TagValue'}
+                {#each toIds(value) as tagValue (tagValue)}
+                  {@render badge($t('tag_name'), `"${truncate(tagValue)}"`)}
                 {/each}
               {:else}
                 {@render badge(key, formatConfigValue(value))}

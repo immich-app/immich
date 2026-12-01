@@ -1,9 +1,9 @@
 <script lang="ts">
-  import { shortcuts } from '#lib/actions/shortcut.ts';
   import UserPageLayout from '#lib/components/layouts/UserPageLayout.svelte';
   import { assetViewerManager } from '#lib/managers/asset-viewer-manager.svelte.ts';
   import { languageManager } from '#lib/managers/language-manager.svelte.ts';
   import ShortcutsModal from '#lib/modals/ShortcutsModal.svelte';
+  import { updateAssetsMutation } from '#lib/queries/asset.query.ts';
   import { createPreloadedQuery, executeMutation } from '#lib/queries/client.ts';
   import { getUserConfigQuery } from '#lib/queries/config-user.query.ts';
   import {
@@ -16,8 +16,8 @@
   import { Route } from '#lib/route.ts';
   import { locale } from '#lib/stores/preferences.store.ts';
   import { handleError } from '#lib/utils/handle-error.ts';
-  import { updateAssets, type AssetResponseDto } from '@immich/sdk';
-  import { Button, HStack, IconButton, Text, modalManager, toastManager } from '@immich/ui';
+  import type { AssetResponseDto } from '@immich/sdk';
+  import { Button, HStack, IconButton, Text, modalManager, shortcuts, toastManager } from '@immich/ui';
   import {
     mdiCheckOutline,
     mdiChevronLeft,
@@ -141,11 +141,17 @@
     });
   };
 
-  const handleStacked = async (duplicateId: string, assetIds: string[]) => {
-    await updateAssets({ assetBulkUpdateDto: { ids: assetIds, duplicateId: null } });
-    removeDuplicateGroups([duplicateId]);
-    await navigateToIndex(duplicatesIndex);
-  };
+  const handleStacked = (duplicateId: string, assetIds: string[]) =>
+    executeMutation(
+      () => updateAssetsMutation({ error: { toast: 'errors.unable_to_resolve_duplicate' } }),
+      [{ assetBulkUpdateDto: { ids: assetIds, duplicateId: null } }],
+      {
+        onSuccess: () => {
+          removeDuplicateGroups([duplicateId]);
+          void navigateToIndex(duplicatesIndex);
+        },
+      },
+    );
 
   const handleDeduplicateAll = async () => {
     // Use server-provided suggestedKeepAssetIds from each group
@@ -212,13 +218,15 @@
     goto(Route.duplicatesUtility({ index: correctDuplicatesIndex(index) }));
 </script>
 
-<svelte:document
-  use:shortcuts={assetViewerManager.isViewing
-    ? []
-    : [
-        { shortcut: { key: 'ArrowLeft' }, onShortcut: handlePrevious },
-        { shortcut: { key: 'ArrowRight' }, onShortcut: handleNext },
-      ]}
+<svelte:window
+  {@attach shortcuts(
+    assetViewerManager.isViewing
+      ? []
+      : [
+          { shortcut: { key: 'ArrowLeft' }, onShortcut: handlePrevious },
+          { shortcut: { key: 'ArrowRight' }, onShortcut: handleNext },
+        ],
+  )}
 />
 
 <UserPageLayout title={data.meta.title + ` (${duplicates.length.toLocaleString($locale)})`} scrollbar={true}>

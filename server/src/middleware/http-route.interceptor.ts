@@ -1,5 +1,6 @@
 import { CallHandler, ExecutionContext, Injectable, NestInterceptor } from '@nestjs/common';
-import { contextBase, core } from '@opentelemetry/sdk-node';
+import { context as otelContext } from '@opentelemetry/api';
+import { RPCType, getRPCMetadata } from '@opentelemetry/core';
 import { Request } from 'express';
 import { Observable } from 'rxjs';
 
@@ -7,8 +8,8 @@ import { Observable } from 'rxjs';
 @Injectable()
 export class HttpRouteInterceptor implements NestInterceptor {
   intercept(context: ExecutionContext, next: CallHandler<any>): Observable<any> {
-    const rpcMetadata = core.getRPCMetadata(contextBase.context.active());
-    if (rpcMetadata?.type === core.RPCType.HTTP) {
+    const rpcMetadata = getRPCMetadata(otelContext.active());
+    if (rpcMetadata?.type === RPCType.HTTP) {
       rpcMetadata.route = context.switchToHttp().getRequest<Request>().route?.path;
     }
 
