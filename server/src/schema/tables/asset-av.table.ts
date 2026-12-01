@@ -1,4 +1,4 @@
-import { Column, ForeignKeyColumn, Table, type Generated, type Int8 } from '@immich/sql-tools';
+import { Column, ForeignKeyColumn, Table, type Generated } from '@immich/sql-tools';
 import { AssetTable } from 'src/schema/tables/asset.table.js';
 
 @Table('asset_audio')
@@ -25,7 +25,7 @@ export class AssetVideoTable {
   assetId!: string;
 
   @Column({ type: 'bigint' })
-  bitrate!: Int8;
+  bitrate!: number;
 
   @Column({ type: 'integer' })
   frameCount!: number;
@@ -91,7 +91,7 @@ export class AssetKeyframeTable {
   ownDuration!: number[];
 
   @Column({ type: 'bigint' })
-  totalDuration!: Int8;
+  totalDuration!: number;
 
   @Column({ type: 'integer' })
   packetCount!: number;
