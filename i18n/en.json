@@ -711,6 +711,7 @@
   "cannot_undo_this_action": "You cannot undo this action!",
   "cannot_update_the_description": "Cannot update the description",
   "cast": "Cast",
+  "cast_airplay_hint": "For AirPlay, turn on Screen Mirroring in Control Center",
   "cast_description": "Configure available cast destinations",
   "change": "Change",
   "change_date": "Change date",
