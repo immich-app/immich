@@ -163,7 +163,7 @@ export class UpdateAlbumDto extends createZodDto({
   isActivityEnabled: z.boolean().optional().describe('Enable activity feed'),
   isPinned: z.boolean().optional().describe('Is album pinned'),
   order: AssetOrderSchema.optional(),
-  }) {}
+}) {}
 
 export class GetAlbumsDto extends createZodDto({
   id: z.uuidv4().optional().describe('Album ID'),

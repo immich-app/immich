@@ -8977,7 +8977,8 @@ export enum ReleaseType {
 export enum ServerFeatureLevel {
     FeatureLevel = 1,
     Passkeys = 2,
-    SyncPendingReset = 3
+    SyncPendingReset = 3,
+    AlbumPinning = 4
 }
 export enum UserMetadataKey {
     Preferences = "preferences",

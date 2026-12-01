@@ -52,7 +52,7 @@ class SyncApiRepository {
           SyncRequestType.partnersV1,
           SyncRequestType.partnerAssetsV2,
           SyncRequestType.partnerAssetExifsV1,
-          serverVersion.supports(.syncAlbumsV3) ? SyncRequestType.albumsV3 : SyncRequestType.albumsV2,
+          serverVersion.supportsAlbumPinning ? SyncRequestType.albumsV3 : SyncRequestType.albumsV2,
           SyncRequestType.albumUsersV1,
           SyncRequestType.albumAssetsV2,
           SyncRequestType.albumAssetExifsV1,

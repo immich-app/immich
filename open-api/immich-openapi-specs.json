@@ -29111,13 +29111,15 @@
         "enum": [
           1,
           2,
-          3
+          3,
+          4
         ],
         "type": "integer",
         "x-enum-varnames": [
           "FeatureLevel",
           "Passkeys",
-          "SyncPendingReset"
+          "SyncPendingReset",
+          "AlbumPinning"
         ]
       },
       "ServerFeaturesDto": {

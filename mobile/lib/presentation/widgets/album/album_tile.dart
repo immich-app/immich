@@ -34,7 +34,6 @@ class AlbumTile extends ConsumerWidget {
       onTap: () => onAlbumSelected?.call(album),
       leadingPadding: const EdgeInsets.only(right: 16),
       leading: Stack(
-        clipBehavior: Clip.none,
         children: [
           FutureBuilder(
             future: albumThumbnailAsset,
