@@ -21212,7 +21212,7 @@
             "type": "boolean"
           },
           "tag": {
-            "description": "Tag to notify in that configuration; empty notifies its untagged services",
+            "description": "Tag to notify in that configuration",
             "type": "string"
           },
           "urls": {
@@ -21252,7 +21252,7 @@
             "type": "boolean"
           },
           "tag": {
-            "description": "Tag to notify in that configuration; empty notifies its untagged services",
+            "description": "Tag to notify in that configuration",
             "pattern": "^((?!all$)[\\da-z][\\w-]*)?$",
             "type": "string"
           },

@@ -5,7 +5,8 @@
   import { getUserConfigQuery } from '#lib/queries/config-user.query.ts';
   import { getAppriseTagsQuery } from '#lib/queries/notification.query.ts';
   import { updateMyPreferencesMutation } from '#lib/queries/user.query.ts';
-  import { Button, Field, Heading, PasswordInput, Select, Switch } from '@immich/ui';
+  import { Button, Field, Heading, IconButton, PasswordInput, Select, Switch } from '@immich/ui';
+  import { mdiPlus, mdiTrashCanOutline } from '@mdi/js';
   import { t } from 'svelte-i18n';
   import { fade } from 'svelte/transition';
 
@@ -16,7 +17,11 @@
   let appriseEnabled = $state(authManager.preferences.appriseNotifications?.enabled ?? false);
   let appriseAlbumInviteEnabled = $state(authManager.preferences.appriseNotifications?.albumInvite ?? true);
   let appriseAlbumUpdateEnabled = $state(authManager.preferences.appriseNotifications?.albumUpdate ?? true);
-  let appriseUrls = $state(authManager.preferences.appriseNotifications?.urls.join(' ') ?? '');
+  let appriseUrls = $state(
+    authManager.preferences.appriseNotifications?.urls.length
+      ? [...authManager.preferences.appriseNotifications.urls]
+      : [''],
+  );
   let appriseUseServerConfig = $state(authManager.preferences.appriseNotifications?.useServerConfig ?? false);
   let appriseTag = $state(authManager.preferences.appriseNotifications?.tag ?? '');
 
@@ -44,7 +49,7 @@
             enabled: appriseEnabled,
             albumInvite: appriseEnabled && appriseAlbumInviteEnabled,
             albumUpdate: appriseEnabled && appriseAlbumUpdateEnabled,
-            urls: appriseUrls.split(/\s+/).filter(Boolean),
+            urls: appriseUrls.map((url) => url.trim()).filter(Boolean),
             useServerConfig: appriseUseServerConfig,
             tag: appriseTag,
           },
@@ -121,13 +126,44 @@
               defaultFirstOption
               options={asComboboxOptions(appriseTags.data.tags)}
               selectedOption={appriseTag ? { label: appriseTag, value: appriseTag } : undefined}
-              placeholder={$t('apprise_tag_untagged')}
+              placeholder={$t('search_tags')}
               onSelect={(option) => (appriseTag = option?.value ?? '')}
             />
           {:else}
-            <Field label={$t('apprise_urls')} description={$t('apprise_urls_description')} disabled={!appriseEnabled}>
-              <PasswordInput bind:value={appriseUrls} autocomplete="off" />
-            </Field>
+            <div class="flex flex-col gap-2">
+              {#each appriseUrls as _, i (i)}
+                <div class="flex items-end gap-2">
+                  <Field
+                    label={i === 0 ? $t('apprise_urls') : undefined}
+                    description={i === 0 ? $t('apprise_urls_description') : undefined}
+                    disabled={!appriseEnabled}
+                  >
+                    <PasswordInput bind:value={appriseUrls[i]} autocomplete="off" />
+                  </Field>
+                  {#if appriseUrls.length > 1}
+                    <IconButton
+                      aria-label={$t('remove')}
+                      onclick={() => appriseUrls.splice(i, 1)}
+                      icon={mdiTrashCanOutline}
+                      color="danger"
+                      disabled={!appriseEnabled}
+                    />
+                  {/if}
+                </div>
+              {/each}
+
+              <div class="flex justify-end">
+                <Button
+                  size="small"
+                  shape="round"
+                  leadingIcon={mdiPlus}
+                  onclick={() => void appriseUrls.push('')}
+                  disabled={!appriseEnabled || !appriseUrls.at(-1)?.trim()}
+                >
+                  {$t('add_url')}
+                </Button>
+              </div>
+            </div>
           {/if}
         {/if}
       </div>

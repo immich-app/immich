@@ -684,18 +684,15 @@ describe(NotificationService.name, () => {
       });
     });
 
-    it('queues an untagged notification when no tag is chosen', async () => {
+    it('does not queue apprise when no tag is chosen', async () => {
       mocks.user.get.mockResolvedValue(
-        withPreferences({ appriseNotifications: { enabled: true, useServerConfig: true } }),
+        withPreferences({ appriseNotifications: { enabled: true, urls: ['json://alice'], useServerConfig: true } }),
       );
       mocks.systemMetadata.get.mockResolvedValue(appriseConfig());
 
       await sut.handleAlbumInvite({ id: '', recipientId: '', senderName: 'foo' });
 
-      expect(mocks.job.queue).toHaveBeenCalledWith({
-        name: JobName.SendApprise,
-        data: expect.objectContaining({ tag: '' }),
-      });
+      expect(mocks.job.queue).not.toHaveBeenCalledWith(expect.objectContaining({ name: JobName.SendApprise }));
     });
 
     it('sends only to the tag when the user chose one', async () => {

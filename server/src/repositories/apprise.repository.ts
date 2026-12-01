@@ -117,7 +117,7 @@ export class AppriseRepository {
 
   async notifyTag(options: AppriseOptions, { title, body, tag, type = 'info' }: AppriseTagNotification): Promise<void> {
     await this.request(options, `notify/${encodeURIComponent(options.configId)}`, {
-      tag: tag || undefined,
+      tag,
       title,
       body,
       type,

@@ -150,13 +150,8 @@ describe(AppriseRepository.name, () => {
       });
     });
 
-    it('leaves out the tag to reach untagged services', async () => {
-      await sut.notifyTag(options, { title: 'title', body: 'body', tag: '' });
-      expect(JSON.parse(lastRequest().init.body as string)).not.toHaveProperty('tag');
-    });
-
     it('encodes the config ID in the path', async () => {
-      await sut.notifyTag({ ...options, configId: 'a/b c' }, { title: 'title', body: 'body', tag: '' });
+      await sut.notifyTag({ ...options, configId: 'a/b c' }, { title: 'title', body: 'body', tag: 'family' });
       expect(lastRequest().url).toBe('http://apprise.local/notify/a%2Fb%20c');
     });
 

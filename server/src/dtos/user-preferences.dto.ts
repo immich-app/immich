@@ -89,11 +89,7 @@ const AppriseNotificationsUpdateSchema = z
       .boolean()
       .optional()
       .describe('Whether to notify through the Apprise configuration set by the administrator instead of the URLs'),
-    tag: z
-      .string()
-      .regex(appriseTagRegex)
-      .optional()
-      .describe('Tag to notify in that configuration; empty notifies its untagged services'),
+    tag: z.string().regex(appriseTagRegex).optional().describe('Tag to notify in that configuration'),
   })
   .optional()
   .meta({ id: 'AppriseNotificationsUpdate' });
@@ -195,7 +191,7 @@ const AppriseNotificationsResponseSchema = z
     useServerConfig: z
       .boolean()
       .describe('Whether to notify through the Apprise configuration set by the administrator instead of the URLs'),
-    tag: z.string().describe('Tag to notify in that configuration; empty notifies its untagged services'),
+    tag: z.string().describe('Tag to notify in that configuration'),
   })
   .meta({ id: 'AppriseNotificationsResponse' });
 

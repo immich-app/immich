@@ -584,7 +584,7 @@ export class NotificationService extends BaseService {
     if (
       !notifications.apprise.enabled ||
       !preferences.enabled ||
-      (!useServerConfig && preferences.urls.length === 0) ||
+      (useServerConfig ? !preferences.tag : preferences.urls.length === 0) ||
       !(isInvite ? preferences.albumInvite : preferences.albumUpdate)
     ) {
       return;
