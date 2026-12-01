@@ -13,7 +13,6 @@
   import { t } from 'svelte-i18n';
   import { SvelteDate } from 'svelte/reactivity';
   import { fade } from 'svelte/transition';
-  import { goto } from '$app/navigation';
 
   let showMessage = $state(false);
   let hoverMessage = $state(false);

@@ -266,6 +266,7 @@ export const createApp = () => {
       signUpButton: button('sign_up'),
       changePasswordButton: button('to_change_password'),
       button,
+      link: (name: string) => page.getByRole('link', { name, exact: true }),
       text: (text: string) => page.getByText(text, { exact: true }),
     },
     settings: {

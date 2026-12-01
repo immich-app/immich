@@ -33,7 +33,6 @@ import {
   mdiWrench,
 } from '@mdi/js';
 import type { MessageFormatter } from 'svelte-i18n';
-import { goto } from '$app/navigation';
 import { page } from '$app/state';
 
 export const getPagesProvider = ($t: MessageFormatter) => {

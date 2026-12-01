@@ -47,9 +47,7 @@
     rest.onClick?.(event);
   };
 
-  if (shortcut && !shortcutLabel) {
-    shortcutLabel = computeShortcutLabel(shortcut);
-  }
+  const computedShortcutLabel = $derived(shortcutLabel || (shortcut ? computeShortcutLabel(shortcut) : ''));
 
   const handleShortcut = (event: KeyboardEvent & { currentTarget: Window | HTMLElement }) => {
     if ('href' in rest) {
@@ -70,9 +68,9 @@
   <div class="w-full">
     <div class="flex justify-between">
       {text}
-      {#if shortcutLabel}
+      {#if computedShortcutLabel}
         <span class="ps-4 text-gray-500">
-          {shortcutLabel}
+          {computedShortcutLabel}
         </span>
       {/if}
     </div>

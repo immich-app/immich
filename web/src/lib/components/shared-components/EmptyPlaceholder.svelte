@@ -23,16 +23,17 @@
 
   let width = $derived(fullWidth ? 'w-full' : 'w-1/2');
 
-  const hoverClasses =
+  const hoverClasses = $derived(
     href || onClick
       ? `border dark:border-immich-dark-gray hover:bg-immich-primary/5 dark:hover:bg-immich-dark-primary/25`
-      : '';
+      : '',
+  );
 
-  const element = href ? 'a' : onClick ? 'button' : 'div';
-  const elementProps = {
+  const element = $derived(href ? 'a' : onClick ? 'button' : 'div');
+  const elementProps = $derived({
     ...(href && { href }),
     ...(onClick && { onClick }),
-  };
+  });
 </script>
 
 <svelte:element
