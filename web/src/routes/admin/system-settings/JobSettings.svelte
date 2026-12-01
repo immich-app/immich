@@ -1,6 +1,6 @@
 <script lang="ts">
   import SettingInputField from '#lib/components/shared-components/settings/SettingInputField.svelte';
-  import SettingButtonsRow from '#lib/components/shared-components/settings/SystemConfigButtonRow.svelte';
+  import SystemConfigButtonRow from '#lib/components/shared-components/settings/SystemConfigButtonRow.svelte';
   import { SettingInputFieldType } from '#lib/constants.ts';
   import { createPreloadedQuery } from '#lib/queries/client.ts';
   import { getAdminConfigQuery } from '#lib/queries/config-admin.query.ts';
@@ -84,7 +84,7 @@
       {/each}
 
       <div class="ms-4">
-        <SettingButtonsRow bind:configToEdit keys={['job']} />
+        <SystemConfigButtonRow bind:configToEdit keys={['job']} />
       </div>
     </form>
   </div>

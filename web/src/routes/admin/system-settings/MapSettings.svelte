@@ -2,7 +2,7 @@
   import SettingAccordion from '#lib/components/shared-components/settings/SettingAccordion.svelte';
   import SettingInputField from '#lib/components/shared-components/settings/SettingInputField.svelte';
   import SettingSwitch from '#lib/components/shared-components/settings/SettingSwitch.svelte';
-  import SettingButtonsRow from '#lib/components/shared-components/settings/SystemConfigButtonRow.svelte';
+  import SystemConfigButtonRow from '#lib/components/shared-components/settings/SystemConfigButtonRow.svelte';
   import { SettingInputFieldType } from '#lib/constants.ts';
   import FormatMessage from '#lib/elements/FormatMessage.svelte';
   import { createPreloadedQuery } from '#lib/queries/client.ts';
@@ -51,8 +51,8 @@
               disabled={!configToEdit.map.enabled}
               isEdited={configToEdit.map.darkStyle !== config.map.darkStyle}
             />
-          </div></SettingAccordion
-        >
+          </div>
+        </SettingAccordion>
 
         <SettingAccordion key="reverse-geocoding" title={$t('admin.map_reverse_geocoding_settings')}>
           {#snippet subtitleSnippet()}
@@ -70,10 +70,10 @@
               key="reverseGeocoding.enabled"
               bind:checked={configToEdit.reverseGeocoding.enabled}
             />
-          </div></SettingAccordion
-        >
+          </div>
+        </SettingAccordion>
 
-        <SettingButtonsRow bind:configToEdit keys={['map', 'reverseGeocoding']} />
+        <SystemConfigButtonRow bind:configToEdit keys={['map', 'reverseGeocoding']} />
       </div>
     </form>
   </div>

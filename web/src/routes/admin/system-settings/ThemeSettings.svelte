@@ -1,5 +1,5 @@
 <script lang="ts">
-  import SettingButtonsRow from '#lib/components/shared-components/settings/SystemConfigButtonRow.svelte';
+  import SystemConfigButtonRow from '#lib/components/shared-components/settings/SystemConfigButtonRow.svelte';
   import { createPreloadedQuery } from '#lib/queries/client.ts';
   import { getAdminConfigQuery } from '#lib/queries/config-admin.query.ts';
   import { cloneDeep } from 'lodash-es';
@@ -25,7 +25,7 @@
           isEdited={configToEdit.theme.customCss !== config.theme.customCss}
         />
 
-        <SettingButtonsRow bind:configToEdit keys={['theme']} />
+        <SystemConfigButtonRow bind:configToEdit keys={['theme']} />
       </div>
     </form>
   </div>

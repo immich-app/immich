@@ -1,13 +1,12 @@
 <script lang="ts">
   import { OpenQueryParam } from '#lib/constants.ts';
   import { authManager } from '#lib/managers/auth-manager.svelte.ts';
-  import { createPreloadedQuery, executeMutation } from '#lib/queries/client.ts';
+  import { createMutation, createPreloadedQuery, executeMutation } from '#lib/queries/client.ts';
   import { getUserConfigQuery } from '#lib/queries/config-user.query.ts';
   import { linkOAuthAccountMutation, unlinkOAuthAccountMutation } from '#lib/queries/oauth.query.ts';
   import { Route } from '#lib/route.ts';
   import { oauth } from '#lib/utils.ts';
   import { Button, LoadingSpinner } from '@immich/ui';
-  import { createMutation } from '@tanstack/svelte-query';
   import { onMount } from 'svelte';
   import { t } from 'svelte-i18n';
   import { fade } from 'svelte/transition';
@@ -40,9 +39,9 @@
       {:else if config.oauth.enabled}
         {#if authManager.user.oauthId}
           {#if config.oauth.accountManagementUrl}
-            <Button shape="round" size="small" href={config.oauth.accountManagementUrl}
-              >{$t('manage_oauth_account')}</Button
-            >
+            <Button shape="round" size="small" href={config.oauth.accountManagementUrl}>
+              {$t('manage_oauth_account')}
+            </Button>
           {/if}
           <Button shape="round" size="small" onclick={() => unlink.mutate([])}>{$t('unlink_oauth')}</Button>
         {:else}

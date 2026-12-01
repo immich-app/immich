@@ -3,7 +3,7 @@
   import { activateProduct, getActivationKey } from '#lib/utils/license-utils.ts';
   import { Button, Heading, LoadingSpinner, Text } from '@immich/ui';
   import { t } from 'svelte-i18n';
-  import UserPurchaseOptionCard from './IndividualPurchaseOptionCard.svelte';
+  import IndividualPurchaseOptionCard from './IndividualPurchaseOptionCard.svelte';
   import ServerPurchaseOptionCard from './ServerPurchaseOptionCard.svelte';
 
   interface Props {
@@ -57,7 +57,7 @@
 
   <div class="mt-4 flex flex-col justify-between gap-6 sm:flex-row">
     <ServerPurchaseOptionCard />
-    <UserPurchaseOptionCard />
+    <IndividualPurchaseOptionCard />
   </div>
 
   <div class="mt-6">
@@ -72,13 +72,13 @@
         placeholder="IMCL-0KEY-0CAN-00BE-FOUD-FROM-YOUR-EMAIL-INBX"
         disabled={isLoading}
       />
-      <Button type="submit"
-        >{#if isLoading}
+      <Button type="submit">
+        {#if isLoading}
           <LoadingSpinner />
         {:else}
           {$t('purchase_button_activate')}
-        {/if}</Button
-      >
+        {/if}
+      </Button>
     </form>
   </div>
 </section>

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { createPreloadedQuery, queryClient } from '#lib/queries/client.ts';
+  import { createMutation, createPreloadedQuery, createQuery } from '#lib/queries/client.ts';
   import {
     getAdminConfigDefaultsQuery,
     getAdminConfigFieldsQuery,
@@ -8,7 +8,6 @@
   } from '#lib/queries/config-admin.query.ts';
   import type { AdminConfigDto } from '@immich/sdk';
   import { Button, toastManager } from '@immich/ui';
-  import { createMutation, createQuery } from '@tanstack/svelte-query';
   import { cloneDeep, get, has, isEqual, pick, set } from 'lodash-es';
   import { t } from 'svelte-i18n';
 
@@ -25,7 +24,7 @@
     defaults: createPreloadedQuery(getAdminConfigDefaultsQuery),
   };
 
-  const fields = createQuery(getAdminConfigFieldsQuery, () => queryClient);
+  const fields = createQuery(getAdminConfigFieldsQuery);
 
   const config = $derived(queries.config.data);
   const editableDefaults = $derived.by(() => {

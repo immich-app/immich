@@ -6,7 +6,7 @@
   import ClusterGroupUserSelectionModal from '#lib/modals/ClusterGroupUserSelectionModal.svelte';
   import ClusterGroupUsersModal from '#lib/modals/ClusterGroupUsersModal.svelte';
   import PartnerSelectionModal from '#lib/modals/PartnerSelectionModal.svelte';
-  import { executeMutation, queryClient } from '#lib/queries/client.ts';
+  import { createQuery, executeMutation } from '#lib/queries/client.ts';
   import {
     acceptClusterGroupRequestMutation,
     clusterGroupRegeneratePeopleMutation,
@@ -35,7 +35,6 @@
   } from '@immich/sdk';
   import { ActionButton, Button, Card, CardBody, HStack, Icon, IconButton, Text, modalManager } from '@immich/ui';
   import { mdiCheck, mdiClose } from '@mdi/js';
-  import { createQuery } from '@tanstack/svelte-query';
   import { onMount } from 'svelte';
   import { t } from 'svelte-i18n';
 
@@ -48,23 +47,11 @@
   let candidates: Record<string, UserResponseDto> = $state({});
 
   const queries = {
-    users: createQuery(
-      () => getClusterGroupUsersQuery(authManager.user.clusterGroupId),
-      () => queryClient,
-    ),
-    sentRequests: createQuery(
-      () => getClusterGroupRequestsForGroupQuery(authManager.user.clusterGroupId),
-      () => queryClient,
-    ),
-    receivedRequests: createQuery(getClusterGroupRequestsQuery, () => queryClient),
-    sharedBy: createQuery(
-      () => getPartnersQuery(PartnerDirection.SharedBy),
-      () => queryClient,
-    ),
-    sharedWith: createQuery(
-      () => getPartnersQuery(PartnerDirection.SharedWith),
-      () => queryClient,
-    ),
+    users: createQuery(() => getClusterGroupUsersQuery(authManager.user.clusterGroupId)),
+    sentRequests: createQuery(() => getClusterGroupRequestsForGroupQuery(authManager.user.clusterGroupId)),
+    receivedRequests: createQuery(getClusterGroupRequestsQuery),
+    sharedBy: createQuery(() => getPartnersQuery(PartnerDirection.SharedBy)),
+    sharedWith: createQuery(() => getPartnersQuery(PartnerDirection.SharedWith)),
   };
 
   const users = $derived(queries.users.data ?? []);
@@ -237,9 +224,9 @@
       {/if}
 
       <HStack fullWidth class="mt-5 justify-end">
-        <Button shape="round" size="small" onclick={() => handleRerunFacialRecognition()}
-          >{$t('cluster_group_facial_recognition')}</Button
-        >
+        <Button shape="round" size="small" onclick={() => handleRerunFacialRecognition()}>
+          {$t('cluster_group_facial_recognition')}
+        </Button>
         <Button shape="round" size="small" onclick={() => handleAddUsers()}>{$t('add_user')}</Button>
       </HStack>
     </SettingAccordion>
@@ -281,9 +268,9 @@
                 <Text class="my-4" size="small" fontWeight="medium">
                   {$t('shared_with_partner', { values: { partner: partner.user.name } })}
                 </Text>
-                <Text size="tiny" fontWeight="medium"
-                  >{$t('partner_can_access', { values: { partner: partner.user.name } })}</Text
-                >
+                <Text size="tiny" fontWeight="medium">
+                  {$t('partner_can_access', { values: { partner: partner.user.name } })}
+                </Text>
                 <ul class="text-sm">
                   <li class="mt-2 flex place-items-center gap-2 py-1">
                     <Icon icon={mdiCheck} />

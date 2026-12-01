@@ -1,6 +1,6 @@
 <script lang="ts">
   import SettingSwitch from '#lib/components/shared-components/settings/SettingSwitch.svelte';
-  import SettingButtonsRow from '#lib/components/shared-components/settings/SystemConfigButtonRow.svelte';
+  import SystemConfigButtonRow from '#lib/components/shared-components/settings/SystemConfigButtonRow.svelte';
   import { createPreloadedQuery } from '#lib/queries/client.ts';
   import { getAdminConfigQuery } from '#lib/queries/config-admin.query.ts';
   import { ReleaseChannel } from '@immich/sdk';
@@ -39,7 +39,7 @@
           ]}
           isEdited={configToEdit.newVersionCheck.channel !== config.newVersionCheck.channel}
         />
-        <SettingButtonsRow bind:configToEdit keys={['newVersionCheck']} />
+        <SystemConfigButtonRow bind:configToEdit keys={['newVersionCheck']} />
       </div>
     </form>
   </div>

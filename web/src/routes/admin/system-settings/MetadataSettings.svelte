@@ -1,6 +1,6 @@
 <script lang="ts">
   import SettingSwitch from '#lib/components/shared-components/settings/SettingSwitch.svelte';
-  import SettingButtonsRow from '#lib/components/shared-components/settings/SystemConfigButtonRow.svelte';
+  import SystemConfigButtonRow from '#lib/components/shared-components/settings/SystemConfigButtonRow.svelte';
   import { createPreloadedQuery } from '#lib/queries/client.ts';
   import { getAdminConfigQuery } from '#lib/queries/config-admin.query.ts';
   import { cloneDeep } from 'lodash-es';
@@ -24,7 +24,7 @@
         />
       </div>
 
-      <SettingButtonsRow bind:configToEdit keys={['metadata']} />
+      <SystemConfigButtonRow bind:configToEdit keys={['metadata']} />
     </form>
   </div>
 </div>

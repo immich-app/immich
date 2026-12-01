@@ -1,10 +1,10 @@
 <script lang="ts">
   import { assetMultiSelectManager } from '#lib/managers/asset-multi-select-manager.svelte.ts';
+  import { createMutation } from '#lib/queries/client.ts';
   import { restoreAssetsMutation } from '#lib/queries/trash.query.ts';
   import type { OnRestore } from '#lib/utils/actions.ts';
   import { Button, toastManager } from '@immich/ui';
   import { mdiHistory } from '@mdi/js';
-  import { createMutation } from '@tanstack/svelte-query';
   import { noop } from 'lodash-es';
   import { t } from 'svelte-i18n';
 

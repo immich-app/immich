@@ -1,5 +1,5 @@
 import { featureFlagsManager } from '#lib/managers/feature-flags-manager.svelte.ts';
-import { queryClient } from '#lib/queries/client.ts';
+import { createQuery, queryClient } from '#lib/queries/client.ts';
 import { QueryKeys } from '#lib/queries/query-keys.ts';
 import {
   getAdminConfig,
@@ -10,7 +10,7 @@ import {
   updateAdminConfig,
   type AdminConfigDto,
 } from '@immich/sdk';
-import { createQuery, mutationOptions, queryOptions } from '@tanstack/svelte-query';
+import { mutationOptions, queryOptions } from '@tanstack/svelte-query';
 import { isEqual } from 'lodash-es';
 
 export const getAdminConfigQuery = () =>
@@ -48,10 +48,7 @@ export const getAdminConfigFieldQuery = (key?: AdminConfigKey) =>
   });
 
 export const createAdminConfigField = (key: () => AdminConfigKey | undefined) => {
-  const query = createQuery(
-    () => getAdminConfigFieldQuery(key()),
-    () => queryClient,
-  );
+  const query = createQuery(() => getAdminConfigFieldQuery(key()));
 
   return {
     get field() {

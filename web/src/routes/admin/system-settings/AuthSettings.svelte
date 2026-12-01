@@ -3,7 +3,7 @@
   import SettingInputField from '#lib/components/shared-components/settings/SettingInputField.svelte';
   import SettingSourceHint from '#lib/components/shared-components/settings/SettingSourceHint.svelte';
   import SettingSwitch from '#lib/components/shared-components/settings/SettingSwitch.svelte';
-  import SettingButtonsRow from '#lib/components/shared-components/settings/SystemConfigButtonRow.svelte';
+  import SystemConfigButtonRow from '#lib/components/shared-components/settings/SystemConfigButtonRow.svelte';
   import { SettingInputFieldType } from '#lib/constants.ts';
   import FormatMessage from '#lib/elements/FormatMessage.svelte';
   import AuthDisableLoginConfirmModal from '#lib/modals/AuthDisableLoginConfirmModal.svelte';
@@ -88,9 +88,9 @@
 
               <div class="flex items-center justify-between gap-2">
                 <Text size="small">{$t('admin.unlink_all_oauth_accounts_description')}</Text>
-                <Button size="small" onclick={handleUnlinkAllOAuthAccounts}
-                  >{$t('admin.unlink_all_oauth_accounts')}</Button
-                >
+                <Button size="small" onclick={handleUnlinkAllOAuthAccounts}>
+                  {$t('admin.unlink_all_oauth_accounts')}
+                </Button>
               </div>
 
               <SettingInputField
@@ -376,8 +376,10 @@
                 shape="round"
                 leadingIcon={mdiPlus}
                 onclick={() => void configToEdit.passkey.additionalDomains.push('')}
-                disabled={additionalDomainsDisabled}>{$t('add_url')}</Button
+                disabled={additionalDomainsDisabled}
               >
+                {$t('add_url')}
+              </Button>
             </div>
           </div>
         </SettingAccordion>
@@ -398,7 +400,7 @@
           </div>
         </SettingAccordion>
 
-        <SettingButtonsRow bind:configToEdit keys={['passkey', 'passwordLogin', 'oauth']} {onBeforeSave} />
+        <SystemConfigButtonRow bind:configToEdit keys={['passkey', 'passwordLogin', 'oauth']} {onBeforeSave} />
       </div>
     </form>
   </div>

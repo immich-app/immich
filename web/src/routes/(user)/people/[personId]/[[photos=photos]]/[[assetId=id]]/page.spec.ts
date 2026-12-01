@@ -321,6 +321,8 @@ test('grants a cluster group user access', async ({ data, router, render, settle
   expect(api.upsertPeopleUsers).toHaveBeenCalledWith({
     body: { personIds: [person.id], sharedWithIds: [bob.id], role: PersonUserRole.Admin },
   });
+  expect(api.getClusterGroupUsers.calls).toHaveLength(1);
+  expect(api.searchUsers).not.toHaveBeenCalled();
   await expect.element(app.person.access.removeButton).toBeVisible();
   await app.person.access.closeButton.click();
 });

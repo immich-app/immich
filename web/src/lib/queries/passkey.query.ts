@@ -1,5 +1,6 @@
 import { MutationCancelledError, asMutation, queryClient } from '#lib/queries/client.ts';
 import { QueryKeys } from '#lib/queries/query-keys.ts';
+import { removeById, replaceById } from '#lib/utils/array-utils.ts';
 import {
   deletePasskey,
   finishAuthentication,
@@ -17,7 +18,7 @@ import {
 } from '@simplewebauthn/browser';
 import { mutationOptions, queryOptions } from '@tanstack/svelte-query';
 
-const isPasskeyCancelled = (error: unknown) => error instanceof Error && error.name === 'NotAllowedError';
+export const isPasskeyCancelled = (error: unknown) => error instanceof Error && error.name === 'NotAllowedError';
 
 const withPasskeyPrompt = async <T>(flow: () => Promise<T>) => {
   try {
@@ -61,17 +62,11 @@ export const loginWithPasskeyMutation = () =>
 
 export const updatePasskeyMutation = () =>
   asMutation(updatePasskey, {
-    onSuccess: (passkey) =>
-      queryClient.setQueryData(searchPasskeysQuery().queryKey, (passkeys) =>
-        passkeys?.map((item) => (item.id === passkey.id ? passkey : item)),
-      ),
+    onSuccess: (passkey) => queryClient.setQueryData(searchPasskeysQuery().queryKey, replaceById(passkey)),
     meta: { success: { toast: true } },
   });
 
 export const deletePasskeyMutation = () =>
   asMutation(deletePasskey, {
-    onSuccess: (_, [{ id }]) =>
-      queryClient.setQueryData(searchPasskeysQuery().queryKey, (passkeys) =>
-        passkeys?.filter((passkey) => passkey.id !== id),
-      ),
+    onSuccess: (_, [{ id }]) => queryClient.setQueryData(searchPasskeysQuery().queryKey, removeById(id)),
   });
