@@ -43,15 +43,6 @@ class RemoteImageApiImpl: NSObject, RemoteImageApi {
     kCGImageSourceCreateThumbnailFromImageAlways: true
   ]
   private static let imageIOReadsAvif = (CGImageSourceCopyTypeIdentifiers() as? [String])?.contains("public.avif") == true
-  private static let largeImageThreshold = 100 * 1024 * 1024
-  // ImageIO can't stop a decode once it starts, and a few big ones at once can go over the app's memory limit.
-  private static let largeImageQueue = {
-    let q = OperationQueue()
-    q.name = "large.image.processing"
-    q.qualityOfService = .userInitiated
-    q.maxConcurrentOperationCount = 1
-    return q
-  }()
 
   func requestImage(url: String, requestId: Int64, preferEncoded: Bool, width: Int64?, height: Int64?, completion: @escaping (Result<[String : Int64]?, any Error>) -> Void) {
     var urlRequest = URLRequest(url: URL(string: url)!)
@@ -146,7 +137,7 @@ class RemoteImageApiImpl: NSObject, RemoteImageApi {
       return request.completion(.failure(PigeonError(code: "", message: "Failed to decode image for request", details: nil)))
     }
 
-    let queue = width == nil && height == nil && isLargeImage(imageSource) ? largeImageQueue : ImageProcessing.queue
+    let queue = width == nil && height == nil && isLargeImage(imageSource) ? ImageProcessing.largeImageQueue : ImageProcessing.queue
     queue.addOperation {
       if request.isCancelled {
         return request.completion(ImageProcessing.cancelledResult)
@@ -195,7 +186,7 @@ class RemoteImageApiImpl: NSObject, RemoteImageApi {
           let height = properties[kCGImagePropertyPixelHeight] as? Double else {
       return false
     }
-    return width * height * 4 > Double(largeImageThreshold)
+    return width * height * 4 > Double(ImageProcessing.largeImageThreshold)
   }
 
   /// Returns the longest rendered edge needed to cover the requested size.
