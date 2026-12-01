@@ -84,7 +84,7 @@ Invalid config environment variables:
 ```
 
 :::info
-If you have any `microservices` workers, set the same variables on those containers.
+When running multiple immich-server containers (e.g., a separate microservices worker), ensure that all get the same environment variables.
 :::
 
 ### Deprecated variables
