@@ -132,14 +132,15 @@ class RemoteImageApiImpl: NSObject, RemoteImageApi {
         ]))
     }
 
-    ImageProcessing.queue.addOperation {
+    guard let imageSource = CGImageSourceCreateWithData(data as CFData, nil) else {
+      registry.remove(requestId: request.id)
+      return request.completion(.failure(PigeonError(code: "", message: "Failed to decode image for request", details: nil)))
+    }
+
+    let queue = width == nil && height == nil && isLargeImage(imageSource) ? ImageProcessing.largeImageQueue : ImageProcessing.queue
+    queue.addOperation {
       if request.isCancelled {
         return request.completion(ImageProcessing.cancelledResult)
-      }
-
-      guard let imageSource = CGImageSourceCreateWithData(data as CFData, nil) else {
-        registry.remove(requestId: request.id)
-        return request.completion(.failure(PigeonError(code: "", message: "Failed to decode image for request", details: nil)))
       }
 
       var options: [NSString: Any] = decodeOptions
@@ -177,6 +178,15 @@ class RemoteImageApiImpl: NSObject, RemoteImageApi {
         return request.completion(.failure(PigeonError(code: "", message: "Failed to convert image for request: \(error)", details: nil)))
       }
     }
+  }
+
+  private static func isLargeImage(_ imageSource: CGImageSource) -> Bool {
+    guard let properties = CGImageSourceCopyPropertiesAtIndex(imageSource, 0, nil) as? [CFString: Any],
+          let width = properties[kCGImagePropertyPixelWidth] as? Double,
+          let height = properties[kCGImagePropertyPixelHeight] as? Double else {
+      return false
+    }
+    return width * height * 4 > Double(ImageProcessing.largeImageThreshold)
   }
 
   /// Returns the longest rendered edge needed to cover the requested size.
