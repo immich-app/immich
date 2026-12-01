@@ -2,7 +2,6 @@ import { BadRequestException, Injectable, NotFoundException } from '@nestjs/comm
 import { Updateable } from 'kysely';
 import { DateTime } from 'luxon';
 import { SALT_ROUNDS } from 'src/constants.js';
-import { StorageCore } from 'src/cores/storage.core.js';
 import { OnEvent, OnJob } from 'src/decorators.js';
 import { AuthDto } from 'src/dtos/auth.dto.js';
 import { CalendarHeatmapDto, CalendarHeatmapResponseDto } from 'src/dtos/calendar-heatmap.dto.js';
@@ -11,7 +10,7 @@ import { OnboardingDto, OnboardingResponseDto } from 'src/dtos/onboarding.dto.js
 import { UserPreferencesResponseDto, UserPreferencesUpdateDto, mapPreferences } from 'src/dtos/user-preferences.dto.js';
 import { CreateProfileImageResponseDto } from 'src/dtos/user-profile.dto.js';
 import { UserAdminResponseDto, UserResponseDto, UserUpdateMeDto, mapUser, mapUserAdmin } from 'src/dtos/user.dto.js';
-import { CacheControl, JobName, JobStatus, QueueName, StorageFolder, UserMetadataKey } from 'src/enum.js';
+import { CacheControl, JobName, JobStatus, QueueName, UserMetadataKey } from 'src/enum.js';
 import type { ArgOf } from 'src/repositories/event.repository.js';
 import { UserFindOptions } from 'src/repositories/user.repository.js';
 import { UserTable } from 'src/schema/tables/user.table.js';
@@ -273,22 +272,8 @@ export class UserService extends BaseService {
       return;
     }
 
-    this.logger.log(`Deleting user: ${user.id}`);
-
-    const folders = [
-      StorageCore.getLibraryFolder(user),
-      StorageCore.getFolderLocation(StorageFolder.Upload, user.id),
-      StorageCore.getFolderLocation(StorageFolder.Profile, user.id),
-      StorageCore.getFolderLocation(StorageFolder.Thumbnails, user.id),
-      StorageCore.getFolderLocation(StorageFolder.EncodedVideo, user.id),
-    ];
-
-    for (const folder of folders) {
-      this.logger.warn(`Removing user from filesystem: ${folder}`);
-      await this.storageRepository.unlinkDir(folder, { recursive: true, force: true });
-    }
-
-    this.logger.warn(`Removing user from database: ${user.id}`);
+    // Keep account files on disk, including motion-photo originals stored under encoded-video.
+    this.logger.warn(`Removing user records and retaining files: ${user.id}`);
     await this.albumRepository.deleteAll(user.id);
     await this.userRepository.delete(user, true);
 

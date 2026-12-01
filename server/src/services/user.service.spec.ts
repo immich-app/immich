@@ -255,49 +255,26 @@ describe(UserService.name, () => {
       expect(mocks.user.delete).not.toHaveBeenCalled();
     });
 
-    it('should delete the user and associated assets', async () => {
-      const user = { id: 'deleted-user', deletedAt: makeDeletedAt(10) } as UserAdmin;
-      const options = { force: true, recursive: true };
+    it.each([
+      { storageLabel: null, uploadRoot: null, force: false },
+      { storageLabel: 'family', uploadRoot: null, force: true },
+      { storageLabel: 'family', uploadRoot: '/external/photos', force: true },
+    ])(
+      'should delete account records and preserve files with settings %j',
+      async ({ storageLabel, uploadRoot, force }) => {
+        const user = UserFactory.create({ deletedAt: makeDeletedAt(force ? 1 : 10), storageLabel, uploadRoot });
+        mocks.user.get.mockResolvedValue(user);
 
-      mocks.user.get.mockResolvedValue(user);
+        await sut.handleUserDelete({ id: user.id, force });
 
-      await sut.handleUserDelete({ id: user.id });
-
-      expect(mocks.storage.unlinkDir).toHaveBeenCalledWith(
-        expect.stringContaining('/data/library/deleted-user'),
-        options,
-      );
-      expect(mocks.storage.unlinkDir).toHaveBeenCalledWith(
-        expect.stringContaining('/data/upload/deleted-user'),
-        options,
-      );
-      expect(mocks.storage.unlinkDir).toHaveBeenCalledWith(
-        expect.stringContaining('/data/profile/deleted-user'),
-        options,
-      );
-      expect(mocks.storage.unlinkDir).toHaveBeenCalledWith(
-        expect.stringContaining('/data/thumbs/deleted-user'),
-        options,
-      );
-      expect(mocks.storage.unlinkDir).toHaveBeenCalledWith(
-        expect.stringContaining('/data/encoded-video/deleted-user'),
-        options,
-      );
-      expect(mocks.album.deleteAll).toHaveBeenCalledWith(user.id);
-      expect(mocks.user.delete).toHaveBeenCalledWith(user, true);
-    });
-
-    it('should delete the library path for a storage label', async () => {
-      const user = { id: 'deleted-user', deletedAt: makeDeletedAt(10), storageLabel: 'admin' } as UserAdmin;
-
-      mocks.user.get.mockResolvedValue(user);
-
-      await sut.handleUserDelete({ id: user.id });
-
-      const options = { force: true, recursive: true };
-
-      expect(mocks.storage.unlinkDir).toHaveBeenCalledWith(expect.stringContaining('data/library/admin'), options);
-    });
+        expect(mocks.album.deleteAll).toHaveBeenCalledWith(user.id);
+        expect(mocks.user.delete).toHaveBeenCalledWith(user, true);
+        expect(mocks.event.emit).toHaveBeenCalledWith('UserDelete', user);
+        expect(mocks.storage.unlinkDir).not.toHaveBeenCalled();
+        expect(mocks.storage.unlink).not.toHaveBeenCalled();
+        expect(mocks.job.queue).not.toHaveBeenCalled();
+      },
+    );
   });
 
   describe('setLicense', () => {
