@@ -39,7 +39,7 @@ import { getAllLibrariesQuery, getLibraryQuery, getLibraryStatisticsQuery } from
 import { detectPriorInstallQuery, getMaintenanceStatusQuery } from '#lib/queries/maintenance.query.ts';
 import { getMapMarkersQuery, reverseGeocodeQuery } from '#lib/queries/map.query.ts';
 import { memoriesStatisticsQuery, searchMemoriesQuery } from '#lib/queries/memory.query.ts';
-import { getNotificationsQuery } from '#lib/queries/notification.query.ts';
+import { getAppriseTagsQuery, getNotificationsQuery } from '#lib/queries/notification.query.ts';
 import { getPartnersQuery } from '#lib/queries/partner.query.ts';
 import { searchPasskeysQuery } from '#lib/queries/passkey.query.ts';
 import {
@@ -167,6 +167,7 @@ const queries: Record<string, QueryFactory> = {
   getMapMarkersQuery: () => getMapMarkersQuery({ isFavorite: true }),
   reverseGeocodeQuery: () => reverseGeocodeQuery({ lat: 48.8566, lon: 2.3522 }),
   getNotificationsQuery: () => getNotificationsQuery(),
+  getAppriseTagsQuery: () => getAppriseTagsQuery(),
   getPartnersQuery: () => getPartnersQuery(PartnerDirection.SharedBy),
   searchPasskeysQuery: () => searchPasskeysQuery(),
   getAllPeopleQuery: () => getAllPeopleQuery({ withHidden: true }),

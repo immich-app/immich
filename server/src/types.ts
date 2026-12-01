@@ -239,12 +239,11 @@ export interface IEmailJob {
   imageAttachments?: EmailImageAttachment[];
 }
 
-export interface IAppriseJob {
+export type IAppriseJob = {
   title: string;
   body: string;
-  urls: string[];
   type?: 'info' | 'success' | 'warning' | 'failure';
-}
+} & ({ urls: string[] } | { tag: string });
 
 export interface INotifySignupJob extends IEntityJob {
   password?: string;
@@ -565,6 +564,8 @@ export type UserPreferences = {
     albumInvite: boolean;
     albumUpdate: boolean;
     urls: string[];
+    useServerConfig: boolean;
+    tag: string;
   };
   download: {
     archiveSize: number;

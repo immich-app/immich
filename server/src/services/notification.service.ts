@@ -5,6 +5,7 @@ import { mapAsset } from 'src/dtos/asset-response.dto.js';
 import { AuthDto } from 'src/dtos/auth.dto.js';
 import { SystemConfigSmtpDto } from 'src/dtos/config.dto.js';
 import {
+  AppriseTagsResponseDto,
   NotificationDeleteAllDto,
   NotificationDto,
   NotificationSearchDto,
@@ -79,6 +80,22 @@ export class NotificationService extends BaseService {
     await this.requireAccess({ auth, ids: [id], permission: Permission.NotificationDelete });
     await this.notificationRepository.delete(id);
     this.resourceRepository.send({ userIds: [auth.user.id], deleted: [Resource.notification({ id })] });
+  }
+
+  async getAppriseTags(): Promise<AppriseTagsResponseDto> {
+    const {
+      notifications: { apprise },
+    } = await this.getConfig({ withCache: false });
+    if (!apprise.enabled || !apprise.configId) {
+      return { enabled: false, tags: [] };
+    }
+
+    try {
+      return { enabled: true, tags: await this.appriseRepository.getTags(apprise) };
+    } catch (error) {
+      this.logger.warn(`Unable to load Apprise tags: ${error}`);
+      return { enabled: true, tags: [] };
+    }
   }
 
   @OnJob({ name: JobName.NotificationsCleanup, queue: QueueName.BackgroundTask })
@@ -496,7 +513,14 @@ export class NotificationService extends BaseService {
       return JobStatus.Skipped;
     }
 
-    await this.appriseRepository.notify(apprise, data);
+    if ('tag' in data) {
+      if (!apprise.configId) {
+        return JobStatus.Skipped;
+      }
+      await this.appriseRepository.notifyTag(apprise, data);
+    } else {
+      await this.appriseRepository.notify(apprise, data);
+    }
 
     this.logger.log('Sent Apprise notification');
 
@@ -556,10 +580,11 @@ export class NotificationService extends BaseService {
     const { notifications, server } = await this.getConfig({ withCache: false });
     const { appriseNotifications: preferences } = getPreferences(recipient.metadata);
     const isInvite = type === NotificationType.AlbumInvite;
+    const useServerConfig = preferences.useServerConfig && !!notifications.apprise.configId;
     if (
       !notifications.apprise.enabled ||
       !preferences.enabled ||
-      preferences.urls.length === 0 ||
+      (!useServerConfig && preferences.urls.length === 0) ||
       !(isInvite ? preferences.albumInvite : preferences.albumUpdate)
     ) {
       return;
@@ -574,7 +599,7 @@ export class NotificationService extends BaseService {
       data: {
         title: isInvite ? 'Shared Album Invitation' : 'Shared Album Update',
         body: `${description}\n${getExternalDomain(server)}/albums/${album.id}`,
-        urls: preferences.urls,
+        ...(useServerConfig ? { tag: preferences.tag } : { urls: preferences.urls }),
       },
     });
   }

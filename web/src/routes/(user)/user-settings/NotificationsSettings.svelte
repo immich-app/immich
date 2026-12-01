@@ -1,9 +1,11 @@
 <script lang="ts">
+  import Combobox, { asComboboxOptions } from '#lib/components/shared-components/Combobox.svelte';
   import { authManager } from '#lib/managers/auth-manager.svelte.ts';
-  import { createMutation, readPreloadedQuery } from '#lib/queries/client.ts';
+  import { createMutation, createQuery, readPreloadedQuery } from '#lib/queries/client.ts';
   import { getUserConfigQuery } from '#lib/queries/config-user.query.ts';
+  import { getAppriseTagsQuery } from '#lib/queries/notification.query.ts';
   import { updateMyPreferencesMutation } from '#lib/queries/user.query.ts';
-  import { Button, Field, Heading, PasswordInput, Switch } from '@immich/ui';
+  import { Button, Field, Heading, PasswordInput, Select, Switch } from '@immich/ui';
   import { t } from 'svelte-i18n';
   import { fade } from 'svelte/transition';
 
@@ -15,8 +17,17 @@
   let appriseAlbumInviteEnabled = $state(authManager.preferences.appriseNotifications?.albumInvite ?? true);
   let appriseAlbumUpdateEnabled = $state(authManager.preferences.appriseNotifications?.albumUpdate ?? true);
   let appriseUrls = $state(authManager.preferences.appriseNotifications?.urls.join(' ') ?? '');
+  let appriseUseServerConfig = $state(authManager.preferences.appriseNotifications?.useServerConfig ?? false);
+  let appriseTag = $state(authManager.preferences.appriseNotifications?.tag ?? '');
 
   const config = readPreloadedQuery(getUserConfigQuery());
+
+  const appriseTags = createQuery(() => ({ ...getAppriseTagsQuery(), enabled: config.notifications.apprise.enabled }));
+
+  const appriseSendToOptions = $derived([
+    { label: $t('apprise_urls'), value: 'urls' },
+    { label: $t('tag'), value: 'tag' },
+  ]);
 
   const updatePreferences = createMutation(() => updateMyPreferencesMutation());
 
@@ -34,6 +45,8 @@
             albumInvite: appriseEnabled && appriseAlbumInviteEnabled,
             albumUpdate: appriseEnabled && appriseAlbumUpdateEnabled,
             urls: appriseUrls.split(/\s+/).filter(Boolean),
+            useServerConfig: appriseUseServerConfig,
+            tag: appriseTag,
           },
         },
       },
@@ -62,7 +75,6 @@
           <Switch bind:checked={albumUpdateNotificationEnabled} />
         </Field>
 
-        <!-- Only shown when the administrator has turned on Apprise -->
         {#if config.notifications.apprise.enabled}
           <Heading size="tiny" class="mt-2">{$t('apprise_notifications')}</Heading>
 
@@ -86,9 +98,37 @@
             <Switch bind:checked={appriseAlbumUpdateEnabled} />
           </Field>
 
-          <Field label={$t('apprise_urls')} description={$t('apprise_urls_description')} disabled={!appriseEnabled}>
-            <PasswordInput bind:value={appriseUrls} autocomplete="off" />
-          </Field>
+          {#if appriseTags.data?.enabled}
+            <Field
+              label={$t('apprise_send_to')}
+              description={$t('apprise_send_to_description')}
+              disabled={!appriseEnabled}
+            >
+              <Select
+                options={appriseSendToOptions}
+                value={appriseUseServerConfig ? 'tag' : 'urls'}
+                onChange={(value) => (appriseUseServerConfig = value === 'tag')}
+              />
+            </Field>
+          {/if}
+
+          {#if appriseUseServerConfig && appriseTags.data?.enabled}
+            <Combobox
+              label={$t('tag')}
+              hideLabel
+              disabled={!appriseEnabled}
+              allowCreate
+              defaultFirstOption
+              options={asComboboxOptions(appriseTags.data.tags)}
+              selectedOption={appriseTag ? { label: appriseTag, value: appriseTag } : undefined}
+              placeholder={$t('apprise_tag_untagged')}
+              onSelect={(option) => (appriseTag = option?.value ?? '')}
+            />
+          {:else}
+            <Field label={$t('apprise_urls')} description={$t('apprise_urls_description')} disabled={!appriseEnabled}>
+              <PasswordInput bind:value={appriseUrls} autocomplete="off" />
+            </Field>
+          {/if}
         {/if}
       </div>
 

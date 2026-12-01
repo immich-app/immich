@@ -16,7 +16,11 @@ export type AppriseNotification = {
   type?: 'info' | 'success' | 'warning' | 'failure';
 };
 
-type AppriseRequest = Required<AppriseNotification> & { format: 'text' };
+export type AppriseTagNotification = Omit<AppriseNotification, 'urls'> & { tag: string };
+
+type AppriseRequest = Omit<Required<AppriseNotification>, 'urls'> & { urls?: string[]; tag?: string; format: 'text' };
+
+type AppriseRoute = 'status' | 'auth' | 'notify' | `notify/${string}` | `json/urls/${string}`;
 
 type AppriseResponse = {
   error?: unknown;
@@ -24,6 +28,7 @@ type AppriseResponse = {
   stateless_enabled?: boolean;
   privilege?: string;
   access?: string;
+  tags?: unknown;
 };
 
 const parseResponse = (text: string): AppriseResponse => {
@@ -89,7 +94,6 @@ export class AppriseRepository {
     this.logger.setContext(AppriseRepository.name);
   }
 
-  /** Checks the server is reachable and accepts the credentials, without sending a notification. */
   async verify(options: AppriseOptions): Promise<void> {
     const response = await this.request(options, 'status');
     if (response.stateless_enabled === false) {
@@ -107,14 +111,28 @@ export class AppriseRepository {
     }
   }
 
-  /** Sends to the given Apprise URLs (stateless), so each user's notifications go to their own services. */
   async notify(options: AppriseOptions, { title, body, urls, type = 'info' }: AppriseNotification): Promise<void> {
     await this.request(options, 'notify', { urls, title, body, type, format: 'text' });
   }
 
+  async notifyTag(options: AppriseOptions, { title, body, tag, type = 'info' }: AppriseTagNotification): Promise<void> {
+    await this.request(options, `notify/${encodeURIComponent(options.configId)}`, {
+      tag: tag || undefined,
+      title,
+      body,
+      type,
+      format: 'text',
+    });
+  }
+
+  async getTags(options: AppriseOptions): Promise<string[]> {
+    const { tags } = await this.request(options, `json/urls/${encodeURIComponent(options.configId)}?privacy=1`);
+    return Array.isArray(tags) ? tags.map(String) : [];
+  }
+
   private async request(
     options: AppriseOptions,
-    route: 'status' | 'auth' | 'notify',
+    route: AppriseRoute,
     payload?: AppriseRequest,
   ): Promise<AppriseResponse> {
     const { url, configId, username, password, timeout } = options;

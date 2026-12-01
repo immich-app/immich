@@ -33,7 +33,7 @@ Apprise sends notifications when a user is added to a shared album and when new 
 The administrator sets up the Apprise API server once, under Apprise in `Administration -> Settings -> Notification settings`:
 
 - **URL**: address of the Apprise API server, such as `http://apprise:8000` or `https://example.com/apprise`.
-- **Config ID**: optional. The Apprise configuration that the username and password belong to. Not needed for an admin login.
+- **Config ID**: optional. The Apprise configuration that the username and password belong to. Not needed for an admin login. When set, users can choose to send to a tag saved in this configuration instead of their own URLs.
 - **Username** and **Password**: optional, for an Apprise API server that requires a login. A password can be used without a username.
 - **Timeout**: how many seconds to wait for the Apprise API server before giving up.
 
@@ -43,7 +43,11 @@ The administrator sets up the Apprise API server once, under Apprise in `Adminis
 
 Once Apprise is turned on, each user sees an Apprise section on their account settings page. To receive notifications, a user turns it on and enters their own [Apprise URLs](https://appriseit.com/services/), separated by spaces. Notifications for that user are sent only to those URLs.
 
-Users who leave it off, or enter no URLs, do not receive Apprise notifications. Administrators cannot see the URLs a user enters.
+If the administrator set a **Config ID**, a **Send to** list lets each user choose between their own **Apprise URLs** and a **Tag** in that configuration. The tag field suggests the tags saved in that configuration, and a user can also type one. Choosing a tag sends their notifications to the services with that tag instead of their URLs, and leaving it empty sends to the services without a tag. Every user can choose any tag in that configuration.
+
+If the configuration is locked, its tags cannot be listed, so users type the tag themselves. Unless the login is an Apprise administrator, a locked configuration also requires a tag.
+
+Users who leave it off, or send to their own URLs without entering any, do not receive Apprise notifications. Administrators cannot see the URLs a user enters.
 
 ## Notification templates
 

@@ -32,6 +32,8 @@ final Map<String, Map<String, Object?>> openApiPatches = {
       albumInvite: true,
       albumUpdate: true,
       urls: const [],
+      useServerConfig: false,
+      tag: '',
     ).toJson(),
   },
   'PublicConfigDto': {

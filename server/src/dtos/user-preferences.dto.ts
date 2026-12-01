@@ -77,12 +77,23 @@ const EmailNotificationsUpdateSchema = z
   .optional()
   .meta({ id: 'EmailNotificationsUpdate' });
 
+const appriseTagRegex = /^((?!all$)[\da-z][\w-]*)?$/i;
+
 const AppriseNotificationsUpdateSchema = z
   .object({
     enabled: z.boolean().optional().describe('Whether Apprise notifications are enabled'),
     albumInvite: z.boolean().optional().describe('Whether to receive Apprise notifications for album invites'),
     albumUpdate: z.boolean().optional().describe('Whether to receive Apprise notifications for album updates'),
     urls: z.array(z.string().min(1)).optional().describe('Apprise URLs to notify'),
+    useServerConfig: z
+      .boolean()
+      .optional()
+      .describe('Whether to notify through the Apprise configuration set by the administrator instead of the URLs'),
+    tag: z
+      .string()
+      .regex(appriseTagRegex)
+      .optional()
+      .describe('Tag to notify in that configuration; empty notifies its untagged services'),
   })
   .optional()
   .meta({ id: 'AppriseNotificationsUpdate' });
@@ -181,6 +192,10 @@ const AppriseNotificationsResponseSchema = z
     albumInvite: z.boolean().describe('Whether to receive Apprise notifications for album invites'),
     albumUpdate: z.boolean().describe('Whether to receive Apprise notifications for album updates'),
     urls: z.array(z.string()).describe('Apprise URLs to notify'),
+    useServerConfig: z
+      .boolean()
+      .describe('Whether to notify through the Apprise configuration set by the administrator instead of the URLs'),
+    tag: z.string().describe('Tag to notify in that configuration; empty notifies its untagged services'),
   })
   .meta({ id: 'AppriseNotificationsResponse' });
 

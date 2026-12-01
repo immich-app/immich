@@ -739,8 +739,12 @@ export type AppriseNotificationsResponse = {
     albumUpdate: boolean;
     /** Whether Apprise notifications are enabled */
     enabled: boolean;
+    /** Tag to notify in that configuration; empty notifies its untagged services */
+    tag: string;
     /** Apprise URLs to notify */
     urls: string[];
+    /** Whether to notify through the Apprise configuration set by the administrator instead of the URLs */
+    useServerConfig: boolean;
 };
 export type CastResponse = {
     /** Whether Google Cast is enabled */
@@ -834,8 +838,12 @@ export type AppriseNotificationsUpdate = {
     albumUpdate?: boolean;
     /** Whether Apprise notifications are enabled */
     enabled?: boolean;
+    /** Tag to notify in that configuration; empty notifies its untagged services */
+    tag?: string;
     /** Apprise URLs to notify */
     urls?: string[];
+    /** Whether to notify through the Apprise configuration set by the administrator instead of the URLs */
+    useServerConfig?: boolean;
 };
 export type AvatarUpdate = {
     color?: UserAvatarColor;
@@ -2074,6 +2082,12 @@ export type NotificationUpdateAllDto = {
     ids: string[];
     /** Date when notifications were read */
     readAt?: string | null;
+};
+export type AppriseTagsResponseDto = {
+    /** Whether the Apprise configuration set by the administrator can be used */
+    enabled: boolean;
+    /** Tags in that configuration */
+    tags: string[];
 };
 export type NotificationUpdateDto = {
     /** Date when notification was read */
@@ -6216,6 +6230,17 @@ export function updateNotifications({ notificationUpdateAllDto }: {
         method: "PUT",
         body: notificationUpdateAllDto
     })));
+}
+/**
+ * Retrieve Apprise tags
+ */
+export function getAppriseTags(opts?: Oazapfts.RequestOpts) {
+    return oazapfts.ok(oazapfts.fetchJson<{
+        status: 200;
+        data: AppriseTagsResponseDto;
+    }>("/notifications/apprise/tags", {
+        ...opts
+    }));
 }
 /**
  * Delete a notification

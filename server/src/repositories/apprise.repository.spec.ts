@@ -136,6 +136,44 @@ describe(AppriseRepository.name, () => {
     });
   });
 
+  describe('tags', () => {
+    it('sends to a tag in the saved configuration', async () => {
+      await sut.notifyTag(options, { title: 'title', body: 'body', tag: 'family' });
+
+      expect(lastRequest().url).toBe('http://apprise.local/notify/secret-key');
+      expect(JSON.parse(lastRequest().init.body as string)).toEqual({
+        tag: 'family',
+        title: 'title',
+        body: 'body',
+        type: 'info',
+        format: 'text',
+      });
+    });
+
+    it('leaves out the tag to reach untagged services', async () => {
+      await sut.notifyTag(options, { title: 'title', body: 'body', tag: '' });
+      expect(JSON.parse(lastRequest().init.body as string)).not.toHaveProperty('tag');
+    });
+
+    it('encodes the config ID in the path', async () => {
+      await sut.notifyTag({ ...options, configId: 'a/b c' }, { title: 'title', body: 'body', tag: '' });
+      expect(lastRequest().url).toBe('http://apprise.local/notify/a%2Fb%20c');
+    });
+
+    it('lists tags without exposing the saved URLs', async () => {
+      fetchMock.mockResolvedValue(respond(200, { tags: ['family', 'me'], urls: [{ url: 'tgram://***', tags: [] }] }));
+
+      await expect(sut.getTags(options)).resolves.toEqual(['family', 'me']);
+      expect(lastRequest().url).toBe('http://apprise.local/json/urls/secret-key?privacy=1');
+      expect(lastRequest().init.method).toBe('GET');
+    });
+
+    it('returns no tags for an empty configuration', async () => {
+      fetchMock.mockResolvedValue(new Response(null, { status: 204 }));
+      await expect(sut.getTags(options)).resolves.toEqual([]);
+    });
+  });
+
   describe('errors', () => {
     it.each([
       [302, {}, 'Unexpected redirect'],

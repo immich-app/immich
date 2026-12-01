@@ -9328,6 +9328,52 @@
         "x-immich-state": "Stable"
       }
     },
+    "/notifications/apprise/tags": {
+      "get": {
+        "description": "Retrieve the tags in the Apprise configuration set by the administrator.",
+        "operationId": "getAppriseTags",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppriseTagsResponseDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          },
+          {
+            "api_key": []
+          }
+        ],
+        "summary": "Retrieve Apprise tags",
+        "tags": [
+          "Notifications"
+        ],
+        "x-immich-history": [
+          {
+            "state": "Added",
+            "version": "v4.0.0"
+          },
+          {
+            "state": "Beta",
+            "version": "v4.0.0"
+          }
+        ],
+        "x-immich-permission": "notification.read",
+        "x-immich-state": "Beta"
+      }
+    },
     "/notifications/{id}": {
       "delete": {
         "description": "Delete a specific notification.",
@@ -21165,19 +21211,29 @@
             "description": "Whether Apprise notifications are enabled",
             "type": "boolean"
           },
+          "tag": {
+            "description": "Tag to notify in that configuration; empty notifies its untagged services",
+            "type": "string"
+          },
           "urls": {
             "description": "Apprise URLs to notify",
             "items": {
               "type": "string"
             },
             "type": "array"
+          },
+          "useServerConfig": {
+            "description": "Whether to notify through the Apprise configuration set by the administrator instead of the URLs",
+            "type": "boolean"
           }
         },
         "required": [
           "albumInvite",
           "albumUpdate",
           "enabled",
-          "urls"
+          "tag",
+          "urls",
+          "useServerConfig"
         ],
         "type": "object"
       },
@@ -21195,6 +21251,11 @@
             "description": "Whether Apprise notifications are enabled",
             "type": "boolean"
           },
+          "tag": {
+            "description": "Tag to notify in that configuration; empty notifies its untagged services",
+            "pattern": "^((?!all$)[\\da-z][\\w-]*)?$",
+            "type": "string"
+          },
           "urls": {
             "description": "Apprise URLs to notify",
             "items": {
@@ -21202,8 +21263,32 @@
               "type": "string"
             },
             "type": "array"
+          },
+          "useServerConfig": {
+            "description": "Whether to notify through the Apprise configuration set by the administrator instead of the URLs",
+            "type": "boolean"
           }
         },
+        "type": "object"
+      },
+      "AppriseTagsResponseDto": {
+        "properties": {
+          "enabled": {
+            "description": "Whether the Apprise configuration set by the administrator can be used",
+            "type": "boolean"
+          },
+          "tags": {
+            "description": "Tags in that configuration",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "enabled",
+          "tags"
+        ],
         "type": "object"
       },
       "AssetBulkDeleteDto": {

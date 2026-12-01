@@ -669,6 +669,103 @@ describe(NotificationService.name, () => {
       expect(mocks.job.queue).not.toHaveBeenCalledWith(expect.objectContaining({ name: JobName.SendApprise }));
       expect(mocks.job.queue).toHaveBeenCalledWith(expect.objectContaining({ name: JobName.SendMail }));
     });
+
+    it("queues a notification to the user's tag in the server configuration", async () => {
+      mocks.user.get.mockResolvedValue(
+        withPreferences({ appriseNotifications: { enabled: true, useServerConfig: true, tag: 'family' } }),
+      );
+      mocks.systemMetadata.get.mockResolvedValue(appriseConfig());
+
+      await sut.handleAlbumInvite({ id: '', recipientId: '', senderName: 'foo' });
+
+      expect(mocks.job.queue).toHaveBeenCalledWith({
+        name: JobName.SendApprise,
+        data: { title: 'Shared Album Invitation', body: expect.stringContaining('foo shared an album'), tag: 'family' },
+      });
+    });
+
+    it('queues an untagged notification when no tag is chosen', async () => {
+      mocks.user.get.mockResolvedValue(
+        withPreferences({ appriseNotifications: { enabled: true, useServerConfig: true } }),
+      );
+      mocks.systemMetadata.get.mockResolvedValue(appriseConfig());
+
+      await sut.handleAlbumInvite({ id: '', recipientId: '', senderName: 'foo' });
+
+      expect(mocks.job.queue).toHaveBeenCalledWith({
+        name: JobName.SendApprise,
+        data: expect.objectContaining({ tag: '' }),
+      });
+    });
+
+    it('sends only to the tag when the user chose one', async () => {
+      mocks.user.get.mockResolvedValue(
+        withPreferences({
+          appriseNotifications: { enabled: true, urls: ['json://alice'], useServerConfig: true, tag: 'family' },
+        }),
+      );
+      mocks.systemMetadata.get.mockResolvedValue(appriseConfig());
+
+      await sut.handleAlbumInvite({ id: '', recipientId: '', senderName: 'foo' });
+
+      const appriseJobs = mocks.job.queue.mock.calls.filter(([job]) => job.name === JobName.SendApprise);
+      expect(appriseJobs).toEqual([[{ name: JobName.SendApprise, data: expect.objectContaining({ tag: 'family' }) }]]);
+      expect(appriseJobs[0][0].data).not.toHaveProperty('urls');
+    });
+
+    it("falls back to the user's URLs when the administrator has no config ID set", async () => {
+      mocks.user.get.mockResolvedValue(
+        withPreferences({
+          appriseNotifications: { enabled: true, urls: ['json://alice'], useServerConfig: true, tag: 'family' },
+        }),
+      );
+      mocks.systemMetadata.get.mockResolvedValue(appriseConfig({ configId: '' }));
+
+      await sut.handleAlbumInvite({ id: '', recipientId: '', senderName: 'foo' });
+
+      expect(mocks.job.queue).toHaveBeenCalledWith({
+        name: JobName.SendApprise,
+        data: expect.objectContaining({ urls: ['json://alice'] }),
+      });
+    });
+
+    it('does not queue apprise for a tag when the administrator has no config ID set', async () => {
+      mocks.user.get.mockResolvedValue(
+        withPreferences({ appriseNotifications: { enabled: true, useServerConfig: true, tag: 'family' } }),
+      );
+      mocks.systemMetadata.get.mockResolvedValue(appriseConfig({ configId: '' }));
+
+      await sut.handleAlbumInvite({ id: '', recipientId: '', senderName: 'foo' });
+
+      expect(mocks.job.queue).not.toHaveBeenCalledWith(expect.objectContaining({ name: JobName.SendApprise }));
+    });
+  });
+
+  describe('getAppriseTags', () => {
+    it('lists the tags in the server configuration', async () => {
+      mocks.systemMetadata.get.mockResolvedValue(appriseConfig());
+      mocks.apprise.getTags.mockResolvedValue(['family', 'me']);
+
+      await expect(sut.getAppriseTags()).resolves.toEqual({ enabled: true, tags: ['family', 'me'] });
+      expect(mocks.apprise.getTags).toHaveBeenCalledWith(expect.objectContaining({ configId: 'immich' }));
+    });
+
+    it.each([
+      ['apprise is disabled', { enabled: false }],
+      ['no config ID is set', { configId: '' }],
+    ])('is not available when %s', async (_, apprise) => {
+      mocks.systemMetadata.get.mockResolvedValue(appriseConfig(apprise));
+
+      await expect(sut.getAppriseTags()).resolves.toEqual({ enabled: false, tags: [] });
+      expect(mocks.apprise.getTags).not.toHaveBeenCalled();
+    });
+
+    it('lists no tags when the configuration is locked', async () => {
+      mocks.systemMetadata.get.mockResolvedValue(appriseConfig());
+      mocks.apprise.getTags.mockRejectedValue(new Error('Access denied'));
+
+      await expect(sut.getAppriseTags()).resolves.toEqual({ enabled: true, tags: [] });
+    });
   });
 
   describe('handleAlbumUpdate', () => {
@@ -820,6 +917,25 @@ describe(NotificationService.name, () => {
       mocks.apprise.notify.mockRejectedValue(new Error('boom'));
 
       await expect(sut.handleSendApprise(job)).rejects.toThrow('boom');
+    });
+
+    it('sends to a tag through the server configuration', async () => {
+      const tagJob = { title: 'title', body: 'body', tag: 'family' };
+      mocks.systemMetadata.get.mockResolvedValue(appriseConfig());
+      mocks.apprise.notifyTag.mockResolvedValue();
+
+      await expect(sut.handleSendApprise(tagJob)).resolves.toBe(JobStatus.Success);
+      expect(mocks.apprise.notifyTag).toHaveBeenCalledWith(expect.objectContaining({ configId: 'immich' }), tagJob);
+      expect(mocks.apprise.notify).not.toHaveBeenCalled();
+    });
+
+    it('skips a tag when the config ID was removed', async () => {
+      mocks.systemMetadata.get.mockResolvedValue(appriseConfig({ configId: '' }));
+
+      await expect(sut.handleSendApprise({ title: 'title', body: 'body', tag: 'family' })).resolves.toBe(
+        JobStatus.Skipped,
+      );
+      expect(mocks.apprise.notifyTag).not.toHaveBeenCalled();
     });
   });
 });
