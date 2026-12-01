@@ -838,6 +838,17 @@ describe(PersonService.name, () => {
       ]);
     });
 
+    it('should not queue assets of users excluded from machine learning', async () => {
+      const excluded = AssetFactory.create();
+      const kept = AssetFactory.create();
+      mocks.assetJob.streamForDetectFacesJob.mockReturnValue(makeStream([excluded, kept]));
+      mocks.user.getExcludedFromMlIds.mockResolvedValue([excluded.ownerId]);
+
+      await sut.handleQueueDetectFaces({ force: false });
+
+      expect(mocks.job.queueAll).toHaveBeenCalledWith([{ name: JobName.AssetDetectFaces, data: { id: kept.id } }]);
+    });
+
     it('should queue all assets', async () => {
       const asset = AssetFactory.create();
       const person = PersonFactory.create();

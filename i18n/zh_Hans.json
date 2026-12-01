@@ -486,6 +486,8 @@
     "user_delete_immediately": "<b>{user}</b>的账户及资产将被<b>立即</b>永久删除。",
     "user_delete_immediately_checkbox": "将用户及其文件加入立即删除队列",
     "user_details": "用户详情",
+    "user_exclude_from_ml": "排除 AI 分析",
+    "user_exclude_from_ml_description": "启用后会清除该账号已有的智能搜索、人脸识别、OCR 和重复检测结果，并跳过后续分析。照片和视频会保留。",
     "user_management": "用户管理",
     "user_password_has_been_reset": "用户的密码已重置：",
     "user_password_reset_description": "请将临时密码提供给用户，并告知他们需在下次登录时更改密码。",

@@ -458,15 +458,23 @@ export class DatabaseRepository {
     });
   }
 
-  async withLock<R>(lock: DatabaseLock, callback: () => Promise<R>): Promise<R> {
+  async withLock<R>(lock: DatabaseLock, callback: () => Promise<R>, scope?: string): Promise<R> {
     let res;
     await this.asyncLock.acquire(DatabaseLock[lock], async () => {
       await this.db.connection().execute(async (connection) => {
         try {
-          await this.acquireLock(lock, connection);
+          if (scope === undefined) {
+            await this.acquireLock(lock, connection);
+          } else {
+            await sql`SELECT pg_advisory_lock(${lock}::integer, hashtext(${scope}))`.execute(connection);
+          }
           res = await callback();
         } finally {
-          await this.releaseLock(lock, connection);
+          if (scope === undefined) {
+            await this.releaseLock(lock, connection);
+          } else {
+            await sql`SELECT pg_advisory_unlock(${lock}::integer, hashtext(${scope}))`.execute(connection);
+          }
         }
       });
     });

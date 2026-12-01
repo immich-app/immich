@@ -25,6 +25,7 @@
   let { isAdmin, name, email } = $derived(user);
   let storageLabel = $derived(user.storageLabel || '');
   let uploadRoot = $derived(user.uploadRoot || '');
+  let excludeFromMl = $derived(user.excludeFromMl ?? false);
   const previousQuota = $derived(user.quotaSizeInBytes);
 
   let quotaSize = $derived(
@@ -57,6 +58,7 @@
             name,
             storageLabel,
             ...(uploadRootChanged ? { uploadRoot: uploadRoot || null } : {}),
+            excludeFromMl,
             quotaSizeInBytes: quotaSizeBytes,
             isAdmin,
           },
@@ -116,4 +118,12 @@
       <Switch bind:checked={isAdmin} class="mt-4" />
     </Field>
   {/if}
+
+  <Field
+    label={$t('admin.user_exclude_from_ml')}
+    description={$t('admin.user_exclude_from_ml_description')}
+    class="mt-4"
+  >
+    <Switch bind:checked={excludeFromMl} />
+  </Field>
 </FormModal>

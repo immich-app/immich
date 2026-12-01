@@ -463,8 +463,25 @@ export class AssetService extends BaseService {
     await this.requireAccess({ auth, permission: Permission.AssetUpdate, ids: dto.assetIds });
 
     const jobs: JobItem[] = [];
+    const excludedFromMl =
+      dto.name === AssetJobName.REFRESH_FACES
+        ? new Set(await this.userRepository.getExcludedFromMlIds())
+        : new Set<string>();
+    const excludedAssetIds = new Set<string>();
+
+    if (excludedFromMl.size > 0) {
+      for (const asset of await this.assetRepository.getByIds(dto.assetIds)) {
+        if (excludedFromMl.has(asset.ownerId)) {
+          excludedAssetIds.add(asset.id);
+        }
+      }
+    }
 
     for (const id of dto.assetIds) {
+      if (excludedAssetIds.has(id)) {
+        continue;
+      }
+
       switch (dto.name) {
         case AssetJobName.REFRESH_FACES: {
           jobs.push({ name: JobName.AssetDetectFaces, data: { id } });

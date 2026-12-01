@@ -18,6 +18,7 @@ import { queryOptions } from '@tanstack/svelte-query';
 // Settings provided by this server fork. Keep them local to Web admin queries.
 type UserAdminSettings = {
   uploadRoot?: string | null;
+  excludeFromMl?: boolean;
 };
 
 type UserAdminUpdateRequest = Parameters<typeof updateUserAdmin>[0] & { userAdminUpdateDto: UserAdminSettings };
@@ -45,6 +46,7 @@ export const getUserAdminQuery = (id: string) =>
       return {
         ...user,
         uploadRoot: 'uploadRoot' in user && typeof user.uploadRoot === 'string' ? user.uploadRoot : null,
+        excludeFromMl: 'excludeFromMl' in user && user.excludeFromMl === true,
       };
     },
   });

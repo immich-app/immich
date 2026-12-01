@@ -13,7 +13,7 @@ import {
   UserAdminUpdateDto,
   mapUserAdmin,
 } from 'src/dtos/user.dto.js';
-import { JobName, UserMetadataKey, UserStatus } from 'src/enum.js';
+import { DatabaseLock, JobName, UserMetadataKey, UserStatus } from 'src/enum.js';
 import { UserFindOptions } from 'src/repositories/user.repository.js';
 import { BaseService } from 'src/services/base.service.js';
 import { getCalendarHeatmap } from 'src/services/shared/user-methods.js';
@@ -107,6 +107,18 @@ export class UserAdminService extends BaseService {
     }
 
     const update = { ...dto, ...(uploadRootChanged ? { uploadRoot: nextUploadRoot } : {}), updatedAt: new Date() };
+    if (dto.excludeFromMl === true) {
+      const { user: updatedUser, thumbnails } = await this.databaseRepository.withLock(
+        DatabaseLock.UserMlResults,
+        () => this.userRepository.updateAndClearMlResults(user.id, update),
+        user.id,
+      );
+      if (thumbnails.length > 0) {
+        await this.jobRepository.queue({ name: JobName.FileDelete, data: { files: thumbnails } });
+      }
+      return mapUserAdmin(updatedUser);
+    }
+
     return mapUserAdmin(await this.userRepository.update(id, update));
   }
 

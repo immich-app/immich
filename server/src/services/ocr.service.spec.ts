@@ -60,9 +60,37 @@ describe(OcrService.name, () => {
       expect(mocks.job.queueAll).toHaveBeenCalledWith([{ name: JobName.Ocr, data: { id: asset.id } }]);
       expect(mocks.assetJob.streamForOcrJob).toHaveBeenCalledWith(true);
     });
+
+    it('should not queue assets of users excluded from machine learning', async () => {
+      const excluded = AssetFactory.create();
+      const kept = AssetFactory.create();
+      mocks.assetJob.streamForOcrJob.mockReturnValue(makeStream([excluded, kept]));
+      mocks.user.getExcludedFromMlIds.mockResolvedValue([excluded.ownerId]);
+
+      await sut.handleQueueOcr({ force: false });
+
+      expect(mocks.job.queueAll).toHaveBeenCalledWith([{ name: JobName.Ocr, data: { id: kept.id } }]);
+    });
   });
 
   describe('handleOcr', () => {
+    it('should discard finished OCR results if the account was excluded during inference', async () => {
+      const asset = AssetFactory.create();
+      mocks.assetJob.getForOcr.mockResolvedValue({
+        ownerId: asset.ownerId,
+        visibility: AssetVisibility.Timeline,
+        previewFile: 'preview.jpg',
+      });
+      mocks.user.isExcludedFromMl.mockResolvedValueOnce(false).mockResolvedValueOnce(true);
+      mocks.machineLearning.ocr.mockResolvedValue({ box: [], boxScore: [], text: [], textScore: [] });
+
+      await expect(sut.handleOcr({ id: asset.id })).resolves.toBe(JobStatus.Skipped);
+
+      expect(mocks.machineLearning.ocr).toHaveBeenCalled();
+      expect(mocks.ocr.upsert).not.toHaveBeenCalled();
+      expect(mocks.asset.upsertJobStatus).not.toHaveBeenCalled();
+    });
+
     it('should do nothing if machine learning is disabled', async () => {
       mocks.systemMetadata.get.mockResolvedValue(systemConfigStub.machineLearningDisabled);
 

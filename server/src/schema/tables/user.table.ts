@@ -69,6 +69,9 @@ export class UserTable {
   @Column({ nullable: true })
   uploadRoot!: string | null;
 
+  @Column({ type: 'boolean', default: false })
+  excludeFromMl!: Generated<boolean>;
+
   // TODO remove default, make nullable, and convert empty spaces to null
   @Column({ default: '' })
   name!: string;

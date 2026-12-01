@@ -129,6 +129,22 @@ describe(UserAdminService.name, () => {
       expect(mocks.user.update).toHaveBeenCalledWith(user.id, { uploadRoot, updatedAt: expect.any(Date) });
     });
 
+    it('should clear only this account’s machine learning results when exclusion is enabled', async () => {
+      const user = { ...userStub.user1, excludeFromMl: true };
+      const thumbnailPath = '/data/thumbs/person.jpg';
+      mocks.user.updateAndClearMlResults.mockResolvedValue({ user, thumbnails: [thumbnailPath] });
+
+      await expect(sut.update(authStub.admin, user.id, { excludeFromMl: true })).resolves.toMatchObject({
+        excludeFromMl: true,
+      });
+
+      expect(mocks.user.updateAndClearMlResults).toHaveBeenCalledWith(user.id, {
+        excludeFromMl: true,
+        updatedAt: expect.any(Date),
+      });
+      expect(mocks.job.queue).toHaveBeenCalledWith({ name: JobName.FileDelete, data: { files: [thumbnailPath] } });
+    });
+
     it('should update the user', async () => {
       const update = {
         shouldChangePassword: true,

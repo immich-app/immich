@@ -306,9 +306,16 @@ export class DuplicateService extends BaseService {
       return JobStatus.Skipped;
     }
 
+    const excludedFromMl = new Set(await this.userRepository.getExcludedFromMlIds());
+
     for await (const assets of batched(this.assetJobRepository.streamForSearchDuplicates(force))) {
+      const eligible = assets.filter((asset) => !excludedFromMl.has(asset.ownerId));
+      if (eligible.length === 0) {
+        continue;
+      }
+
       await this.jobRepository.queueAll(
-        assets.map((asset) => ({ name: JobName.AssetDetectDuplicates, data: { id: asset.id } })),
+        eligible.map((asset) => ({ name: JobName.AssetDetectDuplicates, data: { id: asset.id } })),
       );
     }
 
@@ -344,34 +351,36 @@ export class DuplicateService extends BaseService {
         return JobStatus.Skipped;
       }
 
-      if (!asset.embedding) {
-        this.logger.debug(`Asset ${id} is missing embedding`);
-        return JobStatus.Failed;
-      }
+      return this.withMlEnabled(asset.ownerId, async () => {
+        if (!asset.embedding) {
+          this.logger.debug(`Asset ${id} is missing embedding`);
+          return JobStatus.Failed;
+        }
 
-      const duplicateAssets = await this.duplicateRepository.search({
-        assetId: asset.id,
-        embedding: asset.embedding,
-        maxDistance: machineLearning.duplicateDetection.maxDistance,
-        type: asset.type,
-        userIds: [asset.ownerId],
+        const duplicateAssets = await this.duplicateRepository.search({
+          assetId: asset.id,
+          embedding: asset.embedding,
+          maxDistance: machineLearning.duplicateDetection.maxDistance,
+          type: asset.type,
+          userIds: [asset.ownerId],
+        });
+
+        let assetIds = [asset.id];
+        if (duplicateAssets.length > 0) {
+          this.logger.debug(
+            `Found ${duplicateAssets.length} duplicate${duplicateAssets.length === 1 ? '' : 's'} for asset ${asset.id}`,
+          );
+          assetIds = await this.updateDuplicates(asset, duplicateAssets);
+        } else if (asset.duplicateId) {
+          this.logger.debug(`No duplicates found for asset ${asset.id}, removing duplicateId`);
+          await this.assetRepository.update({ id: asset.id, duplicateId: null });
+        }
+
+        const duplicatesDetectedAt = new Date();
+        await this.assetRepository.upsertJobStatus(...assetIds.map((assetId) => ({ assetId, duplicatesDetectedAt })));
+
+        return JobStatus.Success;
       });
-
-      let assetIds = [asset.id];
-      if (duplicateAssets.length > 0) {
-        this.logger.debug(
-          `Found ${duplicateAssets.length} duplicate${duplicateAssets.length === 1 ? '' : 's'} for asset ${asset.id}`,
-        );
-        assetIds = await this.updateDuplicates(asset, duplicateAssets);
-      } else if (asset.duplicateId) {
-        this.logger.debug(`No duplicates found for asset ${asset.id}, removing duplicateId`);
-        await this.assetRepository.update({ id: asset.id, duplicateId: null });
-      }
-
-      const duplicatesDetectedAt = new Date();
-      await this.assetRepository.upsertJobStatus(...assetIds.map((assetId) => ({ assetId, duplicatesDetectedAt })));
-
-      return JobStatus.Success;
     });
   }
 

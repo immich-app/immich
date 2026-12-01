@@ -731,6 +731,17 @@ describe(AssetService.name, () => {
       expect(mocks.job.queueAll).toHaveBeenCalledWith([{ name: JobName.AssetDetectFaces, data: { id: 'asset-1' } }]);
     });
 
+    it('should not run the refresh faces job for a user excluded from machine learning', async () => {
+      const asset = AssetFactory.create({ id: 'asset-1' });
+      mocks.access.asset.checkOwnerAccess.mockResolvedValue(new Set(['asset-1']));
+      mocks.asset.getByIds.mockResolvedValue([asset]);
+      mocks.user.getExcludedFromMlIds.mockResolvedValue([asset.ownerId]);
+
+      await sut.run(authStub.admin, { assetIds: ['asset-1'], name: AssetJobName.REFRESH_FACES });
+
+      expect(mocks.job.queueAll).toHaveBeenCalledWith([]);
+    });
+
     it('should run the refresh metadata job', async () => {
       mocks.access.asset.checkOwnerAccess.mockResolvedValue(new Set(['asset-1']));
 

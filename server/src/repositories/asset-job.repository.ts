@@ -197,7 +197,7 @@ export class AssetJobRepository {
   streamForSearchDuplicates(force?: boolean) {
     return this.db
       .selectFrom('asset')
-      .select(['asset.id'])
+      .select(['asset.id', 'asset.ownerId'])
       .where('asset.deletedAt', 'is', null)
       .innerJoin('smart_search', 'asset.id', 'smart_search.assetId')
       .$call(withDefaultVisibility)
@@ -212,7 +212,7 @@ export class AssetJobRepository {
   @GenerateSql({ params: [], stream: true })
   streamForEncodeClip(force?: boolean) {
     return this.assetsWithPreviews()
-      .select(['asset.id'])
+      .select(['asset.id', 'asset.ownerId'])
       .$if(!force, (qb) =>
         qb.where((eb) => eb.not((eb) => eb.exists(eb.selectFrom('smart_search').whereRef('assetId', '=', 'asset.id')))),
       )
@@ -223,7 +223,7 @@ export class AssetJobRepository {
   getForClipEncoding(id: string) {
     return this.db
       .selectFrom('asset')
-      .select(['asset.id', 'asset.visibility'])
+      .select(['asset.id', 'asset.ownerId', 'asset.visibility'])
       .select((eb) => withFiles(eb, AssetFileType.Preview))
       .where('asset.id', '=', id)
       .executeTakeFirst();
@@ -233,7 +233,7 @@ export class AssetJobRepository {
   getForDetectFacesJob(id: string) {
     return this.db
       .selectFrom('asset')
-      .select(['asset.id', 'asset.visibility'])
+      .select(['asset.id', 'asset.ownerId', 'asset.visibility'])
       .$call(withExifInner)
       .select((eb) => withFaces(eb, true, true))
       .select((eb) =>
@@ -446,7 +446,7 @@ export class AssetJobRepository {
   streamForDetectFacesJob(force?: boolean) {
     return this.assetsWithPreviews()
       .$if(force === false, (qb) => qb.where('job_status.facesRecognizedAt', 'is', null))
-      .select(['asset.id'])
+      .select(['asset.id', 'asset.ownerId'])
       .orderBy('asset.fileCreatedAt', 'desc')
       .stream();
   }
@@ -455,7 +455,7 @@ export class AssetJobRepository {
   streamForOcrJob(force?: boolean) {
     return this.db
       .selectFrom('asset')
-      .select(['asset.id'])
+      .select(['asset.id', 'asset.ownerId'])
       .$if(!force, (qb) =>
         qb
           .innerJoin('asset_job_status', 'asset_job_status.assetId', 'asset.id')

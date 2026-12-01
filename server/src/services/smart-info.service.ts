@@ -76,8 +76,17 @@ export class SmartInfoService extends BaseService {
       await this.databaseRepository.setDimensionSize(dimSize);
     }
 
+    const excludedFromMl = new Set(await this.userRepository.getExcludedFromMlIds());
+
     for await (const assets of batched(this.assetJobRepository.streamForEncodeClip(force))) {
-      await this.jobRepository.queueAll(assets.map((asset) => ({ name: JobName.SmartSearch, data: { id: asset.id } })));
+      const eligible = assets.filter((asset) => !excludedFromMl.has(asset.ownerId));
+      if (eligible.length === 0) {
+        continue;
+      }
+
+      await this.jobRepository.queueAll(
+        eligible.map((asset) => ({ name: JobName.SmartSearch, data: { id: asset.id } })),
+      );
     }
 
     return JobStatus.Success;
@@ -96,7 +105,7 @@ export class SmartInfoService extends BaseService {
       return JobStatus.Failed;
     }
 
-    if (asset.visibility === AssetVisibility.Hidden) {
+    if (asset.visibility === AssetVisibility.Hidden || (await this.userRepository.isExcludedFromMl(asset.ownerId))) {
       return JobStatus.Skipped;
     }
 
@@ -113,8 +122,9 @@ export class SmartInfoService extends BaseService {
       return JobStatus.Skipped;
     }
 
-    await this.searchRepository.upsert(asset.id, embedding);
-
-    return JobStatus.Success;
+    return this.withMlEnabled(asset.ownerId, async () => {
+      await this.searchRepository.upsert(asset.id, embedding);
+      return JobStatus.Success;
+    });
   }
 }

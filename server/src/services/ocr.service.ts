@@ -20,8 +20,15 @@ export class OcrService extends BaseService {
       await this.ocrRepository.deleteAll();
     }
 
+    const excludedFromMl = new Set(await this.userRepository.getExcludedFromMlIds());
+
     for await (const assets of batched(this.assetJobRepository.streamForOcrJob(force))) {
-      await this.jobRepository.queueAll(assets.map((asset) => ({ name: JobName.Ocr, data: { id: asset.id } })));
+      const eligible = assets.filter((asset) => !excludedFromMl.has(asset.ownerId));
+      if (eligible.length === 0) {
+        continue;
+      }
+
+      await this.jobRepository.queueAll(eligible.map((asset) => ({ name: JobName.Ocr, data: { id: asset.id } })));
     }
 
     return JobStatus.Success;
@@ -39,15 +46,19 @@ export class OcrService extends BaseService {
       return JobStatus.Failed;
     }
 
-    if (asset.visibility === AssetVisibility.Hidden) {
+    if (asset.visibility === AssetVisibility.Hidden || (await this.userRepository.isExcludedFromMl(asset.ownerId))) {
       return JobStatus.Skipped;
     }
 
     const ocrResults = await this.machineLearningRepository.ocr(asset.previewFile, machineLearning.ocr);
     const { ocrDataList, searchText } = this.parseOcrResults(id, ocrResults);
-    await this.ocrRepository.upsert(id, ocrDataList, searchText);
-
-    await this.assetRepository.upsertJobStatus({ assetId: id, ocrAt: new Date() });
+    const saved = await this.withMlEnabled(asset.ownerId, async () => {
+      await this.ocrRepository.upsert(id, ocrDataList, searchText);
+      await this.assetRepository.upsertJobStatus({ assetId: id, ocrAt: new Date() });
+    });
+    if (saved === JobStatus.Skipped) {
+      return saved;
+    }
 
     await this.eventRepository.emit('AssetOcrExtracted', {
       userId: asset.ownerId,

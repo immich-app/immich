@@ -148,6 +148,7 @@ export type UserAdmin = User & {
   clusterGroupId: string;
   storageLabel: string | null;
   uploadRoot: string | null;
+  excludeFromMl: boolean;
   shouldChangePassword: boolean;
   isAdmin: boolean;
   createdAt: Date;
@@ -417,6 +418,7 @@ export const columns = {
     'shouldChangePassword',
     'storageLabel',
     'uploadRoot',
+    'excludeFromMl',
     'quotaSizeInBytes',
     'quotaUsageInBytes',
   ],
