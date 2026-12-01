@@ -693,8 +693,8 @@ importers:
         specifier: ^1.4.7
         version: 1.4.7
       cron:
-        specifier: 4.4.2
-        version: 4.4.2
+        specifier: 4.4.0
+        version: 4.4.0
       exiftool-vendored:
         specifier: ^39.0.0
         version: 39.2.0
