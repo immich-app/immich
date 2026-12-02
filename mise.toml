@@ -19,7 +19,7 @@ lockfile = true
 [tools]
 node = "26.13.1"
 pnpm = "12.23.0"
-terragrunt = "1.2.2"
+terragrunt = "1.2.3"
 opentofu = "1.13.9"
 "npm:@openapitools/openapi-generator-cli" = "2.43.0"
 "npm:oazapfts" = "7.5.0"
