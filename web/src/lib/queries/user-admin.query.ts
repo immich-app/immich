@@ -1,6 +1,7 @@
 import { getHeatmapRange } from '#lib';
 import { asMutation, queryClient } from '#lib/queries/client.ts';
 import { QueryKeys } from '#lib/queries/query-keys.ts';
+import { findOrFail, replaceById } from '#lib/utils/array-utils.ts';
 import {
   CalendarHeatmapType,
   createUserAdmin,
@@ -16,14 +17,6 @@ import {
 } from '@immich/sdk';
 import { queryOptions } from '@tanstack/svelte-query';
 
-const findOrFail = (users: UserAdminResponseDto[], id: string) => {
-  const user = users.find((user) => user.id === id);
-  if (!user) {
-    throw new Error(`User ${id} not found`);
-  }
-  return user;
-};
-
 export const searchUsersAdminQuery = ({ withDeleted = false }: { withDeleted?: boolean } = {}) =>
   queryOptions({
     queryKey: QueryKeys.adminUsers({ withDeleted: true }),
@@ -34,7 +27,7 @@ export const searchUsersAdminQuery = ({ withDeleted = false }: { withDeleted?: b
 export const getUserAdminQuery = (id: string) =>
   queryOptions({
     ...searchUsersAdminQuery({ withDeleted: true }),
-    select: (users) => findOrFail(users, id),
+    select: findOrFail(id),
   });
 
 export const getUserPreferencesAdminQuery = (id: string) =>
@@ -87,6 +80,4 @@ export const restoreUserAdminMutation = () =>
   });
 
 const onUpdateSuccess = (user: UserAdminResponseDto) =>
-  queryClient.setQueryData(searchUsersAdminQuery().queryKey, (users) =>
-    users?.map((item) => (item.id === user.id ? user : item)),
-  );
+  queryClient.setQueryData(searchUsersAdminQuery().queryKey, replaceById(user));
