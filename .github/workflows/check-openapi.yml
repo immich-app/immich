@@ -13,6 +13,9 @@ concurrency:
 
 permissions: {}
 
+env:
+  MISE_ENV: ci
+
 jobs:
   check-openapi:
     runs-on: ubuntu-latest

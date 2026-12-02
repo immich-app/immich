@@ -54,6 +54,7 @@ permissions: {}
 
 env:
   DEPLOY: ${{ inputs.environment == 'production' || github.ref == 'refs/heads/main' }}
+  MISE_ENV: ci
 
 jobs:
   pre-job:
