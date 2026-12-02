@@ -53,6 +53,7 @@
   const templateField = createAdminConfigField(() => 'storageTemplate.template');
   const optionsDisabled = $derived(enabledField.isLocked || templateField.isLocked);
 
+  // TODO remove once we changed the default value on the server and got a migration for existing installations
   if (preselectDate && !untrack(() => optionsDisabled) && !configToEdit.storageTemplate.enabled) {
     configToEdit.storageTemplate.enabled = true;
     configToEdit.storageTemplate.template = DATE_TEMPLATE;
