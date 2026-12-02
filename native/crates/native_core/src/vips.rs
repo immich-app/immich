@@ -2,7 +2,7 @@ use std::ffi::{CStr, CString};
 use std::fmt;
 use std::sync::OnceLock;
 
-use rs_vips::enums::BandFormat;
+use rs_vips::enums::{BandFormat, FailOn};
 use rs_vips::voption::{Setter, VOption, call};
 use rs_vips::{Vips, VipsImage as Image, bindings};
 
@@ -122,17 +122,33 @@ fn failure(what: &str) -> Error {
     Error(format!("{what}: {detail}"))
 }
 
-pub(crate) fn loader(path: &str) -> Option<&'static CStr> {
+pub(crate) fn loader(path: &str) -> Option<&'static str> {
     // The suffix keeps brackets in the file's own name from being read as options.
     let path = CString::new(format!("{path}[]")).ok()?;
-    // SAFETY: the path is a C string, and libvips returns the name of a class, which is never freed.
-    let loader = unsafe { bindings::vips_foreign_find_load(path.as_ptr()) };
-    if loader.is_null() {
-        Vips::error_clear();
-        return None;
+    // SAFETY: the path is a C string, and libvips returns the name of a class and its nickname,
+    // which are never freed.
+    unsafe {
+        let class = bindings::vips_foreign_find_load(path.as_ptr());
+        if class.is_null() {
+            Vips::error_clear();
+            return None;
+        }
+        CStr::from_ptr(bindings::vips_nickname_find(bindings::g_type_from_name(class)))
+            .to_str()
+            .ok()
     }
-    // SAFETY: as above.
-    Some(unsafe { CStr::from_ptr(loader) })
+}
+
+pub(crate) fn load(path: &str, loader: Option<&str>, strict: bool) -> Result<Image> {
+    let loader = loader.ok_or_else(|| Error(format!("{path} is not a known file format")))?;
+    let fail_on = if strict { FailOn::Error } else { FailOn::None };
+    operation(
+        loader,
+        VOption::new()
+            .set("filename", path)
+            .set("memory", true)
+            .set("fail_on", fail_on as i32),
+    )
 }
 
 /// A share of an image's pixels are no brighter than this, in the unit of its linear light.

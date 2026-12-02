@@ -1,21 +1,26 @@
+use std::fmt::Display;
+use std::panic::catch_unwind;
 use std::path::Path;
+use std::sync::Arc;
 
 use moxcms::ColorProfile;
 use rawler::decoders::dng::DngDecoder;
 use rawler::decoders::{Decoder, RawDecodeParams};
 use rawler::dng::profile_render::GainTable;
 use rawler::formats::tiff::GenericTiffReader;
-use rawler::formats::tiff::reader::TiffReader;
+use rawler::imgop::color::OutputSpace;
+use rawler::imgop::develop::{ProcessingStep, RawDevelop};
+use rawler::imgop::render::{BayerDemosaic, RenderedImage};
+use rawler::imgop::{Dim2, Point, Rect};
 use rawler::rawsource::RawSource;
-use rawler::tags::DngTag;
 use rs_vips::VipsImage as Image;
-use rs_vips::enums::Interpretation;
+use rs_vips::enums::{BandFormat, Interpretation};
 use rs_vips::voption::{Setter, VOption};
 
 use crate::colour::{Linear, REFERENCE_WHITE_NITS};
 use crate::ictcp::{self, Adjust};
 use crate::image::Fit;
-use crate::vips::{self, Result};
+use crate::vips::{self, Error, Result};
 
 /// Puts an 18% grey card at 18% of reference white after the contrast, given ISO 12232's headroom.
 const GAIN: f64 = 2.37;
@@ -34,15 +39,112 @@ const WHITE_PERCENTILE: f64 = 75.0;
 
 const UNIFORM_PERCENTILE: f64 = 1.0;
 
-pub(crate) fn is_raw(path: &str) -> bool {
-    vips::loader(path).is_some_and(|loader| loader.to_bytes().starts_with(b"VipsForeignLoadDcRaw"))
+/// The exposure and gain table are left to the adjustments.
+const STEPS: [ProcessingStep; 10] = [
+    ProcessingStep::OpcodeList1,
+    ProcessingStep::Rescale,
+    ProcessingStep::OpcodeList2,
+    ProcessingStep::Demosaic,
+    ProcessingStep::FujiRotate,
+    ProcessingStep::CropActiveArea,
+    ProcessingStep::WhiteBalance,
+    ProcessingStep::Calibrate,
+    ProcessingStep::CropDefault,
+    ProcessingStep::DefaultScale,
+];
+
+struct Raw {
+    linear: Linear,
+    baseline: f64,
+    /// The rest of the DNG gain table map is ProRAW's local tone map.
+    uniform: f64,
 }
 
-fn load(path: &str) -> Result<Image> {
-    Ok(Image::dcrawload_with_opts(
-        path,
-        VOption::new().set("bitdepth", 16),
-    )?)
+/// libvips' colourspace copies a monochrome sensor's one band into all three.
+fn libraw(path: &str) -> Result<Raw> {
+    let decoded = Image::dcrawload_with_opts(path, VOption::new().set("bitdepth", 16))?;
+    let image = decoded
+        .colourspace(Interpretation::Rgb16)?
+        .linear(&[1.0 / 65535.0], &[0.0])?;
+    Ok(Raw {
+        linear: Linear::with_primaries(image, ColorProfile::new_bt2020()),
+        baseline: decoded.get_double("raw-baseline-exposure").unwrap_or(0.0),
+        uniform: 1.0,
+    })
+}
+
+fn rawler(path: &str) -> Result<Raw> {
+    fn failed(error: impl Display) -> Error {
+        Error(format!("rawler: {error}"))
+    }
+    let file = Arc::new(std::fs::read(path).map_err(failed)?);
+    catch_unwind(|| {
+        // The file is freed before the develop allocates.
+        let mut raw = {
+            let source = RawSource::new_from_shared_vec(file);
+            let tiff =
+                GenericTiffReader::new(&mut source.reader(), 0, 0, None, &[]).map_err(failed)?;
+            DngDecoder::new(&source, tiff, rawler::global_loader())
+                .map_err(failed)?
+                .raw_image(&source, &RawDecodeParams::default(), false)
+                .map_err(failed)?
+        };
+        // Merges and panoramas are transparent where no frame reaches.
+        let whole = Rect::new(Point::zero(), Dim2::new(raw.width, raw.height));
+        let frame = raw.crop_area.or(raw.active_area).unwrap_or(whole);
+        if let Some(opaque) = raw
+            .transparency_mask
+            .as_ref()
+            .and_then(|mask| mask.largest_opaque_rect(frame))
+        {
+            raw.crop_area = Some(opaque);
+        }
+        let orientation = raw
+            .orientation
+            .map_or(1, |orientation| orientation.to_u16());
+        let baseline = f64::from(
+            raw.baseline_exposure
+                .map_or(0.0, |exposure| exposure.as_f32())
+                + raw.baseline_exposure_offset().unwrap_or(0.0),
+        );
+        let table = raw.effective_gain_table_map(0).and_then(GainTable::new);
+        let develop = RawDevelop {
+            color_space: OutputSpace::ProPhotoRgb,
+            bayer_demosaic: BayerDemosaic::Ahd,
+            ..RawDevelop::new_with(&STEPS)
+        };
+        let developed = develop.develop_image(raw).map_err(failed)?;
+        let uniform = table.map_or(1.0, |table| {
+            uniform_gain(&table, &developed, baseline.exp2() as f32)
+        });
+        let mut image = vips::owned(
+            developed.data,
+            developed.width as i32,
+            developed.height as i32,
+            developed.channels as i32,
+            BandFormat::Float,
+        )?;
+        if developed.channels == 1 {
+            image = Image::bandjoin(&[image.clone(), image.clone(), image])?
+                .copy_with_opts(VOption::new().set("interpretation", Interpretation::Srgb as i32))?;
+        }
+        image.set_int("orientation", i32::from(orientation))?;
+        Ok(Raw {
+            linear: Linear::with_primaries(image, ColorProfile::new_pro_photo_rgb()),
+            baseline,
+            uniform,
+        })
+    })
+    .unwrap_or_else(|panic| {
+        let message = panic
+            .downcast_ref::<String>()
+            .map(String::as_str)
+            .or_else(|| panic.downcast_ref::<&str>().copied());
+        Err(Error(format!(
+            "rawler panicked: {}",
+            message.unwrap_or_default()
+        )))
+    })
 }
 
 /// Integers keep shares of a pixel count exact.
@@ -63,44 +165,23 @@ fn percentile(histogram: &[u32], luminance: &[f64], percent: f64) -> f64 {
     luminance[bin]
 }
 
-fn gain_table(path: &str) -> Option<GainTable> {
-    // A file rawler can't read, even one it panics on, has no table.
-    std::panic::catch_unwind(|| {
-        let source = RawSource::new_lazy(Path::new(path)).ok()?;
-        let tiff = GenericTiffReader::new(&mut source.reader(), 0, 0, None, &[]).ok()?;
-        // Only DNG carries one.
-        if !tiff.has_entry(DngTag::DNGVersion) {
-            return None;
-        }
-        let image = DngDecoder::new(&source, tiff, rawler::global_loader())
-            .and_then(|decoder| decoder.raw_image(&source, &RawDecodeParams::default(), true))
-            .ok()?;
-        GainTable::new(image.effective_gain_table_map(0)?)
-    })
-    .ok()
-    .flatten()
-}
-
 /// The DNG specification applies the table in RIMM.
-fn uniform_gain(table: &GainTable, linear: &Linear, baseline: f64) -> Result<f64> {
-    let rimm = linear
-        .to(&ColorProfile::new_pro_photo_rgb())?
-        .linear(&[baseline], &[0.0])?;
-    let (width, height) = (rimm.get_width() as usize, rimm.get_height() as usize);
-    let mut gains: Vec<f32> = vips::read::<f32>(&rimm)?
-        .as_chunks::<3>()
-        .0
-        .iter()
+fn uniform_gain(table: &GainTable, rimm: &RenderedImage, exposure: f32) -> f64 {
+    let (width, height) = (rimm.width as f32, rimm.height as f32);
+    let mut gains: Vec<f32> = rimm
+        .data
+        .chunks_exact(rimm.channels)
         .enumerate()
-        .map(|(index, &rgb)| {
-            let u = ((index % width) as f32 + 0.5) / width as f32;
-            let v = ((index / width) as f32 + 0.5) / height as f32;
+        .map(|(index, pixel)| {
+            let rgb = std::array::from_fn(|channel| pixel[channel % rimm.channels] * exposure);
+            let u = ((index % rimm.width) as f32 + 0.5) / width;
+            let v = ((index / rimm.width) as f32 + 0.5) / height;
             table.gain(rgb, u, v)
         })
         .collect();
     let rank = (gains.len() as u64 * parts_per_100k(UNIFORM_PERCENTILE) / 100_000) as usize;
     let (_, gain, _) = gains.select_nth_unstable_by(rank, f32::total_cmp);
-    Ok(f64::from(*gain).max(1.0))
+    f64::from(*gain).max(1.0)
 }
 
 pub fn analyse(histogram: &[u32], luminance: &[f64], applied_gain: f64) -> Adjust {
@@ -130,47 +211,41 @@ pub fn analyse(histogram: &[u32], luminance: &[f64], applied_gain: f64) -> Adjus
     }
 }
 
-pub(crate) fn develop(path: &str, size: Option<u32>) -> Result<(Linear, Adjust)> {
-    let decoded = load(path)?;
-    // The loader's own tag reads as upright once it has decoded the pixels.
-    let orientation = decoded.get_int("orientation")?;
-    // libvips' colourspace copies a monochrome sensor's one band into all three.
-    let mut linear = Linear::with_primaries(
-        decoded
-            .colourspace(Interpretation::Rgb16)?
-            .linear(&[1.0 / 65535.0], &[0.0])?,
-        ColorProfile::new_bt2020(),
-    );
-    let baseline = decoded
-        .get_double("raw-baseline-exposure")
-        .unwrap_or(0.0)
-        .exp2();
-    // Only the gain table's uniform part joins the exposure: the rest is ProRAW's local tone map.
-    let uniform = match gain_table(path) {
-        Some(table) => uniform_gain(&table, &linear, baseline)?,
-        None => 1.0,
+fn is_dng(path: &str) -> bool {
+    Path::new(path)
+        .extension()
+        .is_some_and(|extension| extension.eq_ignore_ascii_case("dng"))
+}
+
+pub(crate) fn develop(
+    path: &str,
+    loader: Option<&str>,
+    size: Option<u32>,
+) -> Result<Option<(Linear, Adjust)>> {
+    let raw = if is_dng(path) {
+        rawler(path)
+            .or_else(|cause| libraw(path).map_err(|error| Error(format!("{cause}; {error}"))))?
+    } else if loader == Some("dcrawload") {
+        libraw(path)?
+    } else {
+        return Ok(None);
     };
-    let gain = GAIN * baseline * uniform;
+    let gain = GAIN * raw.baseline.exp2() * raw.uniform;
     let adjust = analyse(
-        &ictcp::histogram_by_code(&linear, gain)?,
+        &ictcp::histogram_by_code(&raw.linear, gain)?,
         &ictcp::luminance_by_code()?,
         gain,
     );
-    if let Some(scale) = Fit::Outside.scale(&decoded, size) {
-        linear = linear.resize(scale)?;
-    }
-    let linear = linear.map(|image| {
-        let mut image = image.copy()?;
-        image.set_int("orientation", orientation)?;
-        Ok(image)
-    })?;
-    Ok((linear, adjust))
+    let linear = match Fit::Outside.scale(raw.linear.image(), size) {
+        Some(scale) => raw.linear.resize(scale)?,
+        None => raw.linear,
+    };
+    Ok(Some((linear, adjust)))
 }
 
 #[cfg(test)]
 mod tests {
     use rawler::camera_profile::{GainData, GainTableMap};
-    use rs_vips::enums::BandFormat;
 
     use super::*;
 
@@ -188,75 +263,90 @@ mod tests {
         .unwrap()
     }
 
-    fn ramp(top: f32) -> Linear {
+    fn asset(name: &str) -> String {
         vips::init().unwrap();
-        let samples = (0..100).flat_map(|x| [x as f32 / 99.0 * top; 3]).collect();
-        Linear::with_primaries(
-            vips::owned(samples, 100, 1, 3, BandFormat::Float).unwrap(),
-            ColorProfile::new_pro_photo_rgb(),
+        format!(
+            "{}/../../../e2e/test-assets/formats/raw/{name}",
+            env!("CARGO_MANIFEST_DIR")
         )
+    }
+
+    fn means(raw: Raw) -> Vec<f64> {
+        let image = raw.linear.to(&ColorProfile::new_bt2020()).unwrap();
+        (0..3)
+            .map(|band| image.extract_band(band).unwrap().avg().unwrap())
+            .collect()
+    }
+
+    #[test]
+    fn develops_a_dng_as_libraw_does() {
+        let path = asset("Ricoh/GR3/Ricoh_GR3-450.DNG");
+        let developed = means(rawler(&path).unwrap());
+        let reference = means(libraw(&path).unwrap());
+        for (developed, reference) in developed.iter().zip(&reference) {
+            assert!(
+                (developed / reference).log2().abs() < 0.05,
+                "{developed:?} against {reference:?}"
+            );
+        }
+    }
+
+    fn ramp(top: f32) -> RenderedImage {
+        RenderedImage {
+            data: (0..100).flat_map(|x| [x as f32 / 99.0 * top; 3]).collect(),
+            width: 100,
+            height: 1,
+            channels: 3,
+            ..Default::default()
+        }
     }
 
     #[test]
     fn takes_the_gain_every_pixel_gets() {
         // The upper half of the ramp is past the end of the table.
         let table = table([3.0, 2.0], [3.0, 2.0]);
-        assert_eq!(uniform_gain(&table, &ramp(1.0), 1.0).unwrap(), 2.0);
+        assert_eq!(uniform_gain(&table, &ramp(1.0), 1.0), 2.0);
     }
 
     #[test]
     fn reads_the_table_after_the_exposure() {
         let table = table([3.0, 2.0], [3.0, 2.0]);
-        assert_eq!(uniform_gain(&table, &ramp(0.5), 2.0).unwrap(), 2.0);
-        assert!(uniform_gain(&table, &ramp(0.5), 1.0).unwrap() > 2.0);
-    }
-
-    #[test]
-    fn reads_the_table_in_rimm() {
-        // sRGB red 0.6 is about 0.32 in RIMM's wider red.
-        vips::init().unwrap();
-        let red = Linear::with_primaries(
-            vips::owned(vec![0.6f32, 0.0, 0.0], 1, 1, 3, BandFormat::Float).unwrap(),
-            ColorProfile::new_srgb(),
-        );
-        let gain = uniform_gain(&table([3.0, 2.0], [3.0, 2.0]), &red, 1.0).unwrap();
-        assert!((gain - 2.365).abs() < 0.01, "{gain}");
+        assert_eq!(uniform_gain(&table, &ramp(0.5), 2.0), 2.0);
+        assert!(uniform_gain(&table, &ramp(0.5), 1.0) > 2.0);
     }
 
     #[test]
     fn follows_the_table_across_the_image() {
         // The second pixel from the right is at 98.5%.
-        let gain = uniform_gain(&table([4.0, 4.0], [2.0, 2.0]), &ramp(1.0), 1.0).unwrap();
+        let gain = uniform_gain(&table([4.0, 4.0], [2.0, 2.0]), &ramp(1.0), 1.0);
         assert!((gain - 2.03).abs() < 1e-4, "{gain}");
     }
 
     #[test]
     fn never_darkens() {
         let table = table([0.5, 0.5], [0.5, 0.5]);
-        assert_eq!(uniform_gain(&table, &ramp(1.0), 1.0).unwrap(), 1.0);
+        assert_eq!(uniform_gain(&table, &ramp(1.0), 1.0), 1.0);
     }
 
     #[test]
     fn derives_the_same_adjustments_at_every_size() {
-        vips::init().unwrap();
         for name in ["Panasonic/DMC-GH4/4_3.rw2", "Ricoh/GR3/Ricoh_GR3-450.DNG"] {
-            let path = format!(
-                "{}/../../../e2e/test-assets/formats/raw/{name}",
-                env!("CARGO_MANIFEST_DIR")
-            );
-            let (_, full) = develop(&path, None).unwrap();
+            let path = asset(name);
+            let adjust = |size| develop(&path, vips::loader(&path), size).unwrap().unwrap().1;
+            let full = adjust(None);
             for size in [Some(256), Some(1440)] {
-                assert_eq!(develop(&path, size).unwrap().1, full, "{name} at {size:?}");
+                assert_eq!(adjust(size), full, "{name} at {size:?}");
             }
         }
     }
 
     #[test]
-    fn finds_no_table_in_a_dng_without_one() {
-        let path = concat!(
-            env!("CARGO_MANIFEST_DIR"),
-            "/../../../e2e/test-assets/formats/raw/Ricoh/GR3/Ricoh_GR3-450.DNG"
+    fn adds_no_gain_to_a_dng_without_a_table() {
+        assert_eq!(
+            rawler(&asset("Ricoh/GR3/Ricoh_GR3-450.DNG"))
+                .unwrap()
+                .uniform,
+            1.0
         );
-        assert!(gain_table(path).is_none());
     }
 }

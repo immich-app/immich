@@ -131,20 +131,22 @@ impl Bitmap {
             linear.image().getpoint(0, 0)?;
             linear.map(|image| Ok(image.copy_memory()?))
         };
-        // rawler reads the gain table from a path, so camera RAW is developed from files alone.
-        if let Source::File(path) = source
-            && raw::is_raw(path)
-        {
-            let (linear, adjust) = raw::develop(path, options.size)?;
-            return Ok(Self {
-                linear: load(adjust.apply(&linear)?)?,
-                restored: None,
-                colour: Colour::Pq,
-                profile: options.profile,
-                headroom: Arc::default(),
-            });
-        }
-        let image = source.open(options.strict)?;
+        let image = match source {
+            Source::File(path) => {
+                let loader = vips::loader(path);
+                if let Some((linear, adjust)) = raw::develop(path, loader, options.size)? {
+                    return Ok(Self {
+                        linear: load(adjust.apply(&linear)?)?,
+                        restored: None,
+                        colour: Colour::Pq,
+                        profile: options.profile,
+                        headroom: Arc::default(),
+                    });
+                }
+                vips::load(path, loader, options.strict)?
+            }
+            Source::Buffer(_) => source.open(options.strict)?,
+        };
         let colour = Colour::of(&image, options.profile)?;
         let gained = image.get_typeof("gainmap-data")? != 0;
         let linear = Linear::new(&image)?;
