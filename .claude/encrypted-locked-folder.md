@@ -200,6 +200,21 @@ recovery-key model shown once to the user (the "textbook correct" fix, but requi
 out of scope for this pass). **Recommendation, not yet acted on:** ship (A) for now — no regression, nothing
 new required — and revisit (B)/(C)/(D) as a deliberate, separate decision later.
 
+### Passkey login has the same gap (added with the upstream v3.4.1 merge)
+
+Upstream v3.4 added passkey login (`server/src/services/passkey.service.ts`, `loginWithPasskey`-style flow). It
+ends with `this.createLoginResponse(user, loginDetails)` and never passes a `dek`, exactly like the OAuth
+`callback()` path. A passkey login has no password, so there is nothing to derive the KEK from, and the session is
+created with `wrappedDek: null` / `dekNonce: null`.
+
+- **Effect:** `resolveSessionDek()` returns `null` for passkey-created sessions, so reading an *encrypted* locked
+  asset (original, thumbnail/preview/fullsize, video) throws `ForbiddenException` ("encrypted at rest and cannot be
+  decrypted for this session"). Login itself, and everything not in the Locked Folder, is unaffected.
+- **Same options as OAuth population 1 apply** (A: accept; B: admin bootstrap; C: PIN-derived KEK; D: recovery key).
+  A passkey user who also has a password can work around it by logging in once with the password form.
+- **Status:** not implemented, accepted limitation for now. The maintainer of this fork does not use passkeys.
+  Revisit alongside the OAuth decision above; any fix should cover both `callback()` and passkey login.
+
 ## Implemented: TODO #3 — encrypting/decrypting asset bytes at rest
 
 The biggest open item was "nothing actually encrypts/decrypts asset bytes yet." Implementing it surfaced a new
