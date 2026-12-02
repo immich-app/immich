@@ -198,6 +198,16 @@ void main() {
     expect(websocket.connectCount, 0);
   });
 
+  test('local sync does not wait for a slow server and survives a pause', () async {
+    await startResume();
+    verify(() => backgroundSync.syncLocal(full: false)).called(1);
+
+    await lifeCycle.handleAppPause();
+    await releaseResume();
+
+    verifyNever(() => backgroundSync.syncRemote());
+  });
+
   test('inactive resume retries when the app resumes again', () async {
     await startResume();
     lifeCycle.handleAppInactivity();
@@ -286,8 +296,9 @@ void main() {
     when(() => fgService.wasLaunchedInBackground()).thenAnswer((_) async => true);
     websocket.throwOnConnect = false;
     unawaited(lifeCycle.handleAppResume());
-    await untilCalled(() => serverInfoService.getServerVersion());
+    await untilCalled(() => lockService.lock());
     await lifeCycle.handleAppPause();
+    await untilCalled(() => serverInfoService.getServerVersion());
     await releaseResume();
 
     await lifeCycle.handleAppResume();

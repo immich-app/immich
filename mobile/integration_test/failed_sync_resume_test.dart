@@ -81,7 +81,7 @@ void main() {
         .timeout(const Duration(seconds: 30), onTimeout: () => fail('first sync isolate never opened /sync/stream'));
 
     // Resume drops the stale task then immediately starts a fresh one, exactly as
-    // _handleBetaTimelineResume does. cancelResumeSyncs cancels the first task; its
+    // _performResume does. cancelResumeSyncs cancels the first task; its
     // completion chain then fires and must NOT null the fresh task's slot.
     unawaited(manager.cancelResumeSyncs());
     unawaited(manager.syncRemote());
