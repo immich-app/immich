@@ -27,7 +27,7 @@ opentofu = "1.13.9"
 "github:webassembly/binaryen" = "version_124"
 "github:extism/js-pdk" = "v1.7.0"
 restic = "0.19.1"
-java = "21.0.13+9.0.LTS"
+java = "25.0.5+100000002.0.LTS"
 # RUSTUP_TOOLCHAIN makes rustup ignore the targets in rust-toolchain.toml, so the cross targets are listed here too.
 rust = { version = "1.99.1", components = "rustfmt,clippy", profile = "minimal", targets = "aarch64-linux-android,armv7-linux-androideabi,x86_64-linux-android,aarch64-apple-ios,aarch64-apple-ios-sim,x86_64-apple-ios" } # keep in sync with native/crates/native_core_ffi/rust-toolchain.toml and server/Dockerfile
 
