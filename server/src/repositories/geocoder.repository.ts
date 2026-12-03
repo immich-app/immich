@@ -52,6 +52,11 @@ export class GeocoderRepository {
     return { name, path, source, stamp, bytes };
   }
 
+  async reverse(latitude: number, longitude: number) {
+    const answer = await this.reader?.handle.reverse(latitude, longitude);
+    return answer ? geocoder.immichLine(answer) : null;
+  }
+
   async readStamp(path: string): Promise<geocoder.Stamp> {
     return JSON.parse(await readFile(join(path, '.generation.json'), 'utf8'));
   }

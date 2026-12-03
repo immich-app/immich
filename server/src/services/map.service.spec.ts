@@ -1,3 +1,4 @@
+import { defaults } from 'src/dtos/config.dto.js';
 import { MapService } from 'src/services/map.service.js';
 import { AlbumFactory } from 'test/factories/album.factory.js';
 import { AssetFactory } from 'test/factories/asset.factory.js';
@@ -96,7 +97,38 @@ describe(MapService.name, () => {
   });
 
   describe('reverseGeocode', () => {
+    it('queries the open dataset reader while the new geocoder is enabled', async () => {
+      const config = structuredClone(defaults);
+      config.reverseGeocoding.geocoder.enabled = true;
+      vi.spyOn(sut, 'getConfig').mockResolvedValue(config);
+      mocks.geocoder.reverse.mockResolvedValueOnce({
+        city: 'Fixture Crossing',
+        state: null,
+        country: null,
+        countryCode: null,
+        landmark: null,
+        landmarkSource: null,
+      });
+      mocks.geocoder.reverse.mockResolvedValueOnce({
+        city: null,
+        state: null,
+        country: null,
+        countryCode: null,
+        landmark: null,
+        landmarkSource: null,
+      });
+      mocks.geocoder.reverse.mockResolvedValueOnce(null);
+      await expect(sut.reverseGeocode({ lat: 39, lon: -108 })).resolves.toEqual([
+        { city: 'Fixture Crossing', state: null, country: null },
+      ]);
+      await expect(sut.reverseGeocode({ lat: 0, lon: 0 })).resolves.toEqual([]);
+      await expect(sut.reverseGeocode({ lat: 1, lon: 0 })).resolves.toEqual([]);
+      expect(mocks.geocoder.reverse).toHaveBeenCalledWith(39, -108);
+      expect(mocks.map.reverseGeocode).not.toHaveBeenCalled();
+    });
+
     it('should reverse geocode a location', async () => {
+      vi.spyOn(sut, 'getConfig').mockResolvedValue(defaults);
       mocks.map.reverseGeocode.mockResolvedValue({ city: 'foo', state: 'bar', country: 'baz' });
 
       await expect(sut.reverseGeocode({ lat: 42, lon: 69 })).resolves.toEqual([

@@ -20,7 +20,15 @@ export class MapService extends BaseService {
 
   async reverseGeocode(dto: MapReverseGeocodeDto) {
     const { lat: latitude, lon: longitude } = dto;
-    // eventually this should probably return an array of results
+    const { reverseGeocoding } = await this.getConfig({ withCache: true });
+    if (reverseGeocoding.geocoder.enabled) {
+      const line = await this.geocoderRepository.reverse(latitude, longitude);
+      if (!line || !(line.city || line.state || line.country)) {
+        return [];
+      }
+      const { city, state, country } = line;
+      return [{ city, state, country }];
+    }
     const result = await this.mapRepository.reverseGeocode({ latitude, longitude });
     return result ? [result] : [];
   }
