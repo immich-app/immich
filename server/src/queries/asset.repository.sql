@@ -73,7 +73,6 @@ from
   jsonb_populate_recordset(null::asset_exif, $1::text::jsonb) as answer
 where
   stored."assetId" = answer."assetId"
-  and stored."updateId" = answer."updateId"
   and stored.latitude = answer.latitude
   and stored.longitude = answer.longitude
   and (

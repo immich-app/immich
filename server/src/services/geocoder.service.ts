@@ -350,7 +350,6 @@ export class GeocoderService extends BaseService {
     const locations: AssetGeocodeUpdate[] = [];
     for (const {
       assetId,
-      updateId,
       latitude,
       longitude,
       geocodeDatasetBuild,
@@ -372,7 +371,7 @@ export class GeocoderService extends BaseService {
         }
         return JobStatus.Skipped;
       }
-      locations.push({ ...location, assetId, updateId, latitude, longitude });
+      locations.push({ ...location, assetId, latitude, longitude });
     }
     if (locations.length > 0) {
       if (!(await this.isCurrentGeocodingRequest(request))) {

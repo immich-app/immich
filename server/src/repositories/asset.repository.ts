@@ -141,7 +141,6 @@ interface GetByIdsRelations {
 
 export type AssetGeocodeUpdate = LocationColumns & {
   assetId: string;
-  updateId: string;
   latitude: number;
   longitude: number;
 };
@@ -226,7 +225,7 @@ export class AssetRepository {
       .execute();
   }
 
-  @GenerateSql({ params: [[{ assetId: DummyValue.UUID, updateId: DummyValue.UUID }]] })
+  @GenerateSql({ params: [[{ assetId: DummyValue.UUID }]] })
   async updateGeocodeLocations(locations: AssetGeocodeUpdate[]) {
     const keys = ['city', 'state', 'country', ...geocodeKeys];
     const compared = keys.filter((key) => key !== 'geocodeDatasetBuild' && key !== 'geocodeDatasetVersion');
@@ -234,7 +233,7 @@ export class AssetRepository {
     const { rows } = await sql<{ assetId: string }>`update asset_exif as stored set
       ${sql.join(keys.map((key) => sql`${sql.id(key)} = ${sql.ref(`answer.${key}`)}`))}
       from jsonb_populate_recordset(null::asset_exif, ${JSON.stringify(locations)}::text::jsonb) as answer
-      where stored."assetId" = answer."assetId" and stored."updateId" = answer."updateId"
+      where stored."assetId" = answer."assetId"
       and stored.latitude = answer.latitude and stored.longitude = answer.longitude
       and (stored."geocodeDatasetBuild" is null or stored."geocodeDatasetBuild" <= answer."geocodeDatasetBuild"
            or (stored."geocodePreset", stored."geocodeSelection") is distinct from (answer."geocodePreset", answer."geocodeSelection"))

@@ -121,7 +121,7 @@ it('retains quarantine across a failed repair and clears it after a worker publi
   expect(persisted).not.toHaveProperty('error');
 });
 
-it('runs Missing and All using only stored coordinates and changes only distinct answers', async () => {
+const newGeocodingService = () => {
   const { sut, ctx } = newMediumService(GeocoderService, {
     database,
     real: [AssetRepository, AssetJobRepository, LoggingRepository],
@@ -137,6 +137,14 @@ it('runs Missing and All using only stored coordinates and changes only distinct
   reader.cachedManifest.mockResolvedValue(null);
   reader.serving.mockReturnValue({ name: 'fixture', source: 'bundled', path: 'seed', bytes: 1, stamp: geocoderStamp });
   reader.matchesStamp.mockReturnValue(true);
+  return { sut, ctx, reader };
+};
+
+const readExif = (id: string) =>
+  database.selectFrom('asset_exif').selectAll().where('assetId', '=', id).executeTakeFirstOrThrow();
+
+it('runs Missing and All using only stored coordinates and changes only distinct answers', async () => {
+  const { sut, ctx, reader } = newGeocodingService();
   let stamp = geocoderStamp;
   let village = 'Fixture Crossing';
   reader.reverse.mockImplementation((lat) =>
@@ -157,8 +165,6 @@ it('runs Missing and All using only stored coordinates and changes only distinct
   const crossing = await add(39, -108);
   const ocean = await add(0, -10);
   const noGps = await add(null, null);
-  const read = (id: string) =>
-    database.selectFrom('asset_exif').selectAll().where('assetId', '=', id).executeTakeFirstOrThrow();
   const request = {
     requestId: 'request',
     target: { preset: 'cities', selection: selectionFingerprint(stamp.selection) },
@@ -173,8 +179,8 @@ it('runs Missing and All using only stored coordinates and changes only distinct
     }
   };
   await rerun(false);
-  const first = await read(crossing);
-  const empty = await read(ocean);
+  const first = await readExif(crossing);
+  const empty = await readExif(ocean);
   expect(first).toMatchObject({
     city: village,
     geocodeAddressVillage: village,
@@ -187,13 +193,34 @@ it('runs Missing and All using only stored coordinates and changes only distinct
   stamp = { ...stamp, buildDate: '2026-12-03' };
   village = 'Fixture Junction';
   await rerun(true);
-  const changed = await read(crossing);
+  const changed = await readExif(crossing);
   expect(changed.city).toBe(village);
   expect(changed.updateId).not.toBe(first.updateId);
-  expect(await read(ocean)).toMatchObject({ updateId: empty.updateId });
+  expect(await readExif(ocean)).toMatchObject({ updateId: empty.updateId });
   await rerun(true);
-  expect(await read(crossing)).toMatchObject({ updateId: changed.updateId });
-  expect(await read(noGps)).toMatchObject({ geocodeDatasetBuild: null });
+  expect(await readExif(crossing)).toMatchObject({ updateId: changed.updateId });
+  expect(await readExif(noGps)).toMatchObject({ geocodeDatasetBuild: null });
+});
+
+it('keeps an answer when an unrelated exif edit lands during the lookup', async () => {
+  const { sut, ctx, reader } = newGeocodingService();
+  const { user } = await ctx.newUser();
+  const { asset } = await ctx.newAsset({ ownerId: user.id });
+  await ctx.newExif({ assetId: asset.id, latitude: 39, longitude: -108 });
+  reader.reverse.mockImplementation(async () => {
+    await ctx.get(AssetRepository).updateAllExif([asset.id], { description: 'Caption' });
+    return { stamp: geocoderStamp, answer: { licence: 'ODbL', address: { village: 'Fixture Crossing' } } };
+  });
+  const target = { preset: 'cities', selection: selectionFingerprint(geocoderStamp.selection) };
+
+  await expect(sut.geocodeAssets({ requestId: 'request', target, force: true, ids: [asset.id] })).resolves.toBe(
+    JobStatus.Success,
+  );
+  expect(await readExif(asset.id)).toMatchObject({
+    description: 'Caption',
+    geocodeAddressVillage: 'Fixture Crossing',
+    geocodePreset: 'cities',
+  });
 });
 
 it('guards batch writes against concurrent coordinate edits and stale dataset generations', async () => {
@@ -209,7 +236,7 @@ it('guards batch writes against concurrent coordinate edits and stale dataset ge
     lockedPropertiesBehavior: 'override',
   });
   const [before] = await repo.getExifLocations([asset.id]);
-  const stale = { ...location, assetId: asset.id, updateId: before.updateId, latitude, longitude, city: 'Stale' };
+  const stale = { ...location, assetId: asset.id, latitude, longitude, city: 'Stale' };
   expect(await repo.updateGeocodeLocations([{ ...stale, geocodeDatasetBuild: '2026-12-01' }])).toBe(0);
   expect(await repo.updateGeocodeLocations([{ ...stale, latitude: 40 }])).toBe(0);
   expect(await repo.getExifLocations([asset.id])).toMatchObject([{ updateId: before.updateId }]);
