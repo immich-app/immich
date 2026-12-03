@@ -12,6 +12,7 @@ import {
   realpath,
   rename,
   rm,
+  stat,
   statfs,
   writeFile,
 } from 'node:fs/promises';
@@ -348,9 +349,23 @@ export class GeocoderRepository {
   async retiredAt(root: string, name: string) {
     const marker = await open(join(root, 'retired', name), 'a');
     try {
-      return (await marker.stat()).mtimeMs;
+      const { mtimeMs } = await marker.stat();
+      return mtimeMs;
     } finally {
       await marker.close();
+    }
+  }
+
+  async lastGenerationTime(root: string, name: string) {
+    try {
+      const { mtimeMs } = await stat(join(root, 'retired', name));
+      return mtimeMs;
+    } catch (error) {
+      if (!isMissing(error)) {
+        throw error;
+      }
+      const { mtimeMs } = await stat(join(root, 'generations', name));
+      return mtimeMs;
     }
   }
 

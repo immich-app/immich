@@ -254,7 +254,8 @@ describe(GeocoderService.name, () => {
     await sut.update({});
     expect(mocks.geocoder.removeGeneration).toHaveBeenCalledExactlyOnceWith('/datasets', 'previous');
     expect(mocks.geocoder.publish.mock.calls[0].at(-1)).toEqual(['current']);
-    expect((await sut.getStatus()).error).toContain('current and previous');
+    const status = await sut.getStatus();
+    expect(status.error).toContain('current and previous');
   });
 
   it('checks for an update without auditing on a manual request', async () => {

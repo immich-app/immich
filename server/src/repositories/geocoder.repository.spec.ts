@@ -107,9 +107,11 @@ describe(GeocoderRepository.name, () => {
       await service['retainedForPublish'](root, true);
       await mkdir(join(dir, name));
       await writeFile(join(root, 'current'), name);
-      expect((await readdir(dir)).length).toBeLessThanOrEqual(2);
+      const generations = await readdir(dir);
+      expect(generations.length).toBeLessThanOrEqual(2);
     }
-    expect((await readdir(dir)).sort()).toEqual(['four', 'three']);
+    const remaining = await readdir(dir);
+    expect(remaining.sort()).toEqual(['four', 'three']);
   });
 
   it('defers publication on an unsafe mount when a reader still uses the previous generation', async () => {
@@ -128,6 +130,21 @@ describe(GeocoderRepository.name, () => {
     }
     expect(await service['retainedForPublish'](root, true)).toEqual(['current']);
     expect(await datasets.generations(root)).toEqual(['current']);
+  });
+
+  it('keeps the actual predecessor when an older generation has no retirement marker', async () => {
+    await datasets.init(root);
+    vi.spyOn(datasets, 'disk').mockResolvedValue({ availableBytes: 0, network: true, unsafeLocks: true });
+    for (const name of ['old', 'previous', 'current']) {
+      await mkdir(join(root, 'generations', name));
+    }
+    await writeFile(join(root, 'current'), 'current');
+    await writeFile(join(root, 'retired', 'previous'), '');
+    await utimes(join(root, 'retired', 'previous'), 2, 2);
+    await utimes(join(root, 'generations', 'old'), 1, 1);
+    await service['sweepRetired'](root);
+    const remaining = await datasets.generations(root);
+    expect(remaining.sort()).toEqual(['current', 'previous']);
   });
 
   it('treats a truncated manifest cache as a miss', async () => {
@@ -173,7 +190,8 @@ describe(GeocoderRepository.name, () => {
         .spyOn(datasets, 'disk')
         .mockResolvedValue({ availableBytes: 0, network: true, unsafeLocks: true });
       expect(await service['sweepRetired'](root)).toBe(false);
-      expect((await readdir(join(root, 'generations'))).sort()).toEqual(['current', 'recent']);
+      const remaining = await datasets.generations(root);
+      expect(remaining.sort()).toEqual(['current', 'recent']);
       disk.mockRestore();
       expect(await service['sweepRetired'](root)).toBe(true);
       expect(await datasets.leasedGenerations(root)).toEqual([]);

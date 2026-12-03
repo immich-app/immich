@@ -226,8 +226,11 @@ export class GeocoderService extends BaseService {
       let warning: string | undefined;
       try {
         const name = await datasets.current(root);
-        if (!name && (await datasets.generations(root)).length > 0) {
-          throw new Error('The current geocoder generation pointer is missing');
+        if (!name) {
+          const generations = await datasets.generations(root);
+          if (generations.length > 0) {
+            throw new Error('The current geocoder generation pointer is missing');
+          }
         }
         if (name && !this.quarantined.has(name)) {
           const stamp =
@@ -248,8 +251,11 @@ export class GeocoderService extends BaseService {
         }
       }
       if (serving?.source !== 'bundled') {
-        if (this.quarantined.size && this.quarantined.has(`bundled-${(await datasets.readStamp(seed)).buildDate}`)) {
-          throw new Error('The bundled geocoder dataset failed its integrity audit');
+        if (this.quarantined.size > 0) {
+          const { buildDate } = await datasets.readStamp(seed);
+          if (this.quarantined.has(`bundled-${buildDate}`)) {
+            throw new Error('The bundled geocoder dataset failed its integrity audit');
+          }
         }
         await datasets.openSeed(seed);
       }
@@ -313,13 +319,17 @@ export class GeocoderService extends BaseService {
     await datasets.resetStaging(root);
     await datasets.remove(join(root, 'mirror-cache', 'manifest.json.new'));
     const current = await datasets.current(root);
-    const names = (await datasets.generations(root)).filter((name) => name !== current);
+    const generations = await datasets.generations(root);
+    const names = generations.filter((name) => name !== current);
     if (!current || names.length === 0) {
       return names.length > 0;
     }
     const { unsafeLocks } = await datasets.disk(root);
     const retired = await Promise.all(
-      names.map(async (name) => ({ name, retired: await datasets.retiredAt(root, name) })),
+      names.map(async (name) => ({
+        name,
+        retired: unsafeLocks ? await datasets.lastGenerationTime(root, name) : await datasets.retiredAt(root, name),
+      })),
     );
     retired.sort((a, b) => b.retired - a.retired);
     const cutoff = Date.now() - GeocoderCleanupDelay;
