@@ -723,7 +723,7 @@ const newRealRepository = <T extends BaseServiceDeps[number]>(key: T, db: Kysely
     }
 
     case GeocoderRepository: {
-      return new key(new ProcessRepository()) as InstanceType<T>;
+      return new key(new ProcessRepository(), LoggingRepository.create()) as InstanceType<T>;
     }
 
     case AppriseRepository:
@@ -767,7 +767,6 @@ const newMockRepository = <T>(key: ClassConstructor<T>) => {
     case AuthChallengeRepository:
     case ConfigRepository:
     case CryptoRepository:
-    case GeocoderRepository:
     case GeocoderMirrorRepository:
     case LibraryRepository:
     case MemoryRepository:
@@ -786,6 +785,10 @@ const newMockRepository = <T>(key: ClassConstructor<T>) => {
     case TagRepository:
     case WorkflowRepository: {
       return automock(key);
+    }
+
+    case GeocoderRepository: {
+      return automock(GeocoderRepository, { args: [undefined, { setContext: () => {} }] });
     }
 
     case MapRepository: {
