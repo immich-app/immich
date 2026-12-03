@@ -2,6 +2,7 @@ import { createZodDto } from '@immich/nestjs-standard-schema/zod';
 import { CronExpression } from '@nestjs/schedule';
 import { validateCronExpression } from 'cron';
 import z from 'zod';
+import { GeocoderHostOnlyPoiTier } from 'src/constants.js';
 import {
   AudioCodec,
   AudioCodecSchema,
@@ -56,6 +57,19 @@ const geocoderAxis = z
   .min(1)
   .refine((value) => value !== 'null', 'Use null to inherit the preset')
   .nullable();
+
+export const GeocoderCustomizeSchema = z
+  .object({
+    region: geocoderAxis.describe('Region override'),
+    mode: geocoderAxis.describe('Coverage override'),
+    quality: geocoderAxis.describe('Precision override'),
+    poiTier: geocoderAxis
+      .refine((value) => value !== GeocoderHostOnlyPoiTier, 'This POI tier is only built for hosted search')
+      .describe('POI tier override'),
+    water: geocoderAxis.describe('Water override'),
+    names: geocoderAxis.describe('Names override'),
+  })
+  .meta({ id: 'AdminConfigGeocoderCustomizeDto' });
 
 const cronExpressionSchema = z
   .string()
@@ -319,16 +333,7 @@ const AdminConfigSchemaWithVisibility = z
                 return !!url && !url.username && !url.password && !/[?#]/.test(value);
               }, 'A dataset mirror URL cannot contain credentials, a query or a fragment')
               .describe('Trusted dataset mirror base URL'),
-            customize: z
-              .object({
-                region: geocoderAxis.describe('Region override'),
-                mode: geocoderAxis.describe('Coverage override'),
-                quality: geocoderAxis.describe('Precision override'),
-                poiTier: geocoderAxis.describe('POI tier override'),
-                water: geocoderAxis.describe('Water override'),
-                names: geocoderAxis.describe('Names override'),
-              })
-              .meta({ id: 'AdminConfigGeocoderCustomizeDto' }),
+            customize: GeocoderCustomizeSchema,
           })
           .meta({ id: 'AdminConfigGeocoderDto' }),
       })

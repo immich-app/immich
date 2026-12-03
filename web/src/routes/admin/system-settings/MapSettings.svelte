@@ -1,12 +1,16 @@
 <script lang="ts">
+  import GeocoderSettings from '#lib/components/admin-settings/GeocoderSettings.svelte';
   import SettingAccordion from '#lib/components/shared-components/settings/SettingAccordion.svelte';
   import SettingInputField from '#lib/components/shared-components/settings/SettingInputField.svelte';
   import SettingSwitch from '#lib/components/shared-components/settings/SettingSwitch.svelte';
   import SystemConfigButtonRow from '#lib/components/shared-components/settings/SystemConfigButtonRow.svelte';
   import { SettingInputFieldType } from '#lib/constants.ts';
   import FormatMessage from '#lib/elements/FormatMessage.svelte';
-  import { createPreloadedQuery } from '#lib/queries/client.ts';
+  import { createPreloadedQuery, executeMutation } from '#lib/queries/client.ts';
   import { getAdminConfigQuery } from '#lib/queries/config-admin.query.ts';
+  import { createGeocodeRequestMutation } from '#lib/queries/geocoder.query.ts';
+  import { isGeocoderSelectionChanged, newRequestId } from '#lib/utils/geocoder.ts';
+  import type { AdminConfigDto } from '@immich/sdk';
   import { Link } from '@immich/ui';
   import { cloneDeep } from 'lodash-es';
   import { t } from 'svelte-i18n';
@@ -16,6 +20,31 @@
   const config = $derived(query.data);
 
   let configToEdit = $state(cloneDeep(config));
+  let regeocode = $state(false);
+  let regeocodeOnSave = false;
+
+  const handleBeforeSave = () => {
+    const { enabled, geocoder } = configToEdit.reverseGeocoding;
+    regeocodeOnSave =
+      regeocode &&
+      enabled &&
+      geocoder.enabled &&
+      isGeocoderSelectionChanged(geocoder, config.reverseGeocoding.geocoder);
+    return Promise.resolve(true);
+  };
+
+  const handleSave = async ({ reverseGeocoding }: AdminConfigDto) => {
+    regeocode = false;
+    if (!regeocodeOnSave) {
+      return;
+    }
+
+    regeocodeOnSave = false;
+    const { preset, customize } = reverseGeocoding.geocoder;
+    await executeMutation(createGeocodeRequestMutation, [
+      { geocodeRequestCreateDto: { requestId: newRequestId(), preset, customize } },
+    ]);
+  };
 </script>
 
 <div class="mt-2">
@@ -70,10 +99,24 @@
               key="reverseGeocoding.enabled"
               bind:checked={configToEdit.reverseGeocoding.enabled}
             />
+
+            <hr />
+
+            <GeocoderSettings
+              bind:geocoder={configToEdit.reverseGeocoding.geocoder}
+              saved={config.reverseGeocoding.geocoder}
+              reverseGeocodingEnabled={configToEdit.reverseGeocoding.enabled}
+              bind:regeocode
+            />
           </div>
         </SettingAccordion>
 
-        <SystemConfigButtonRow bind:configToEdit keys={['map', 'reverseGeocoding']} />
+        <SystemConfigButtonRow
+          bind:configToEdit
+          keys={['map', 'reverseGeocoding']}
+          onBeforeSave={handleBeforeSave}
+          onSave={handleSave}
+        />
       </div>
     </form>
   </div>

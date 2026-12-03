@@ -15,9 +15,10 @@
     keys: Array<keyof AdminConfigDto>;
     configToEdit: AdminConfigDto;
     onBeforeSave?: () => Promise<boolean>;
+    onSave?: (config: AdminConfigDto) => Promise<void> | void;
   };
 
-  let { keys, configToEdit = $bindable(), onBeforeSave }: Props = $props();
+  let { keys, configToEdit = $bindable(), onBeforeSave, onSave }: Props = $props();
 
   const queries = {
     config: createPreloadedQuery(getAdminConfigQuery),
@@ -51,11 +52,17 @@
     toastManager.info($t('admin.reset_settings_to_default'));
   };
 
+  const handleSaved = (config?: AdminConfigDto) => {
+    if (config) {
+      void onSave?.(config);
+    }
+  };
+
   const handleSave = async () => {
     const shouldSave = await onBeforeSave?.();
 
     if (shouldSave ?? true) {
-      save.mutate(pick(configToEdit, keys));
+      save.mutate(pick(configToEdit, keys), { onSuccess: handleSaved });
     }
   };
 </script>

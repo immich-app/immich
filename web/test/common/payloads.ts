@@ -117,6 +117,51 @@ const storageTemplateOptions = (): ResponseOf<'getAdminStorageTemplateOptions'> 
   ],
 });
 
+const geocoderSelection = {
+  region: 'planet',
+  mode: 'admin-minimal',
+  quality: 'simplified',
+  poiTier: 'none',
+  water: 'none',
+  names: 'en',
+};
+
+const geocoderStatus = (): ResponseOf<'getGeocoderStatus'> => ({
+  enabled: false,
+  desiredPreset: GeocoderPreset.Cities,
+  desiredSelection: null,
+  serving: null,
+  networkFilesystem: false,
+  credits: [],
+});
+
+const geocoderPresets = (): ResponseOf<'getGeocoderPresets'> => ({
+  catalogDate: null,
+  seedDate: '2026-12-02',
+  presets: Object.values(GeocoderPreset).map((preset) =>
+    preset === GeocoderPreset.Cities
+      ? {
+          preset,
+          available: true,
+          bundled: true,
+          selection: geocoderSelection,
+          downloadBytes: null,
+          diskBytes: 201 * 1024 ** 2,
+          updateBytes: null,
+        }
+      : {
+          preset,
+          available: false,
+          bundled: false,
+          selection: null,
+          downloadBytes: null,
+          diskBytes: null,
+          updateBytes: null,
+        },
+  ),
+  axes: { region: [], mode: [], quality: [], poiTier: [], water: [], names: [] },
+});
+
 const aboutInfo = (overrides: Partial<ResponseOf<'getAboutInfo'>> = {}): ResponseOf<'getAboutInfo'> => ({
   version: 'v2.2.3',
   versionUrl: 'https://github.com/immich-app/immich/releases/tag/v2.2.3',
@@ -361,6 +406,8 @@ const futoBackupsIntegrations = (): IntegrationsResponseDto => ({});
 const futoBackupsStatus = (): ImmichBackupStatusDto => ({ resticAvailable: true });
 
 export const payload = {
+  geocoderPresets,
+  geocoderStatus,
   serverConfig,
   publicConfig,
   userConfig,

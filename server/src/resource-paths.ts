@@ -40,6 +40,8 @@ export const Resource = {
 
   faces: () => '/faces',
 
+  geocoderStatus: () => '/admin/geocoder/status',
+
   jobs: () => '/jobs',
 
   libraries: () => '/libraries',

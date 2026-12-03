@@ -8,6 +8,7 @@ import type {
   WorkflowTrigger,
   getAllPeople,
   getAssetStatistics,
+  getGeocoderPresets,
   getMapMarkers,
   getMySharedLink,
   getSearchSuggestions,
@@ -92,6 +93,11 @@ export const QueryKeys = {
 
   // faces
   faces: (...params: [IdParams?]) => ['faces', ...params],
+
+  // geocoder
+  geocoder: () => ['admin', 'geocoder'],
+  geocoderStatus: () => [...QueryKeys.geocoder(), 'status'],
+  geocoderPresets: (params: Parameters<typeof getGeocoderPresets>[0]) => [...QueryKeys.geocoder(), 'presets', params],
 
   // jobs
   jobs: () => ['jobs'],

@@ -872,6 +872,171 @@
         "x-immich-state": "Alpha"
       }
     },
+    "/admin/geocoder/geocode-requests": {
+      "post": {
+        "description": "Re-geocode every photo with GPS against the saved dataset selection, now or once that selection is installed.",
+        "operationId": "createGeocodeRequest",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GeocodeRequestCreateDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GeocodeRequestResponseDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          },
+          {
+            "api_key": []
+          }
+        ],
+        "summary": "Request re-geocoding of all photos",
+        "tags": [
+          "System metadata"
+        ],
+        "x-immich-admin-only": true,
+        "x-immich-history": [
+          {
+            "state": "Added",
+            "version": "v3.5.0"
+          },
+          {
+            "state": "Alpha",
+            "version": "v3.5.0"
+          }
+        ],
+        "x-immich-permission": "job.create",
+        "x-immich-state": "Alpha"
+      }
+    },
+    "/admin/geocoder/presets": {
+      "get": {
+        "description": "List the dataset presets with their sizes for the given Customise overrides, from the cached dataset catalog or the bundled dataset.",
+        "operationId": "getGeocoderPresets",
+        "parameters": [
+          {
+            "description": "Coverage override",
+            "in": "query",
+            "name": "mode",
+            "required": false,
+            "schema": {
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          {
+            "description": "Names override",
+            "in": "query",
+            "name": "names",
+            "required": false,
+            "schema": {
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          {
+            "description": "POI tier override",
+            "in": "query",
+            "name": "poiTier",
+            "required": false,
+            "schema": {
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          {
+            "description": "Precision override",
+            "in": "query",
+            "name": "quality",
+            "required": false,
+            "schema": {
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          {
+            "description": "Region override",
+            "in": "query",
+            "name": "region",
+            "required": false,
+            "schema": {
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          {
+            "description": "Water override",
+            "in": "query",
+            "name": "water",
+            "required": false,
+            "schema": {
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GeocoderPresetsResponseDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          },
+          {
+            "api_key": []
+          }
+        ],
+        "summary": "Get geocoder presets",
+        "tags": [
+          "System metadata"
+        ],
+        "x-immich-admin-only": true,
+        "x-immich-history": [
+          {
+            "state": "Added",
+            "version": "v3.5.0"
+          },
+          {
+            "state": "Alpha",
+            "version": "v3.5.0"
+          }
+        ],
+        "x-immich-permission": "systemMetadata.read",
+        "x-immich-state": "Alpha"
+      }
+    },
     "/admin/geocoder/status": {
       "get": {
         "description": "Read the serving dataset and the last dataset update status.",
@@ -24616,6 +24781,186 @@
         ],
         "type": "object"
       },
+      "GeocodeRequestCreateDto": {
+        "properties": {
+          "customize": {
+            "$ref": "#/components/schemas/AdminConfigGeocoderCustomizeDto"
+          },
+          "preset": {
+            "$ref": "#/components/schemas/GeocoderPreset"
+          },
+          "requestId": {
+            "description": "Request ID that deduplicates repeated submissions",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "customize",
+          "preset",
+          "requestId"
+        ],
+        "type": "object"
+      },
+      "GeocodeRequestDto": {
+        "description": "Re-geocode request that waits for its dataset",
+        "properties": {
+          "preset": {
+            "$ref": "#/components/schemas/GeocoderPreset"
+          },
+          "requestId": {
+            "description": "Request ID that deduplicates repeated submissions",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
+            "type": "string"
+          },
+          "requestedAt": {
+            "description": "When the request was recorded",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "preset",
+          "requestId",
+          "requestedAt"
+        ],
+        "type": "object"
+      },
+      "GeocodeRequestResponseDto": {
+        "properties": {
+          "queued": {
+            "description": "Whether the run started, or waits for the selected dataset to be ready",
+            "type": "boolean"
+          },
+          "requestId": {
+            "description": "Request ID",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "queued",
+          "requestId"
+        ],
+        "type": "object"
+      },
+      "GeocoderAxesDto": {
+        "description": "Customise values the catalog offers",
+        "properties": {
+          "mode": {
+            "description": "Values offered for this axis",
+            "items": {
+              "$ref": "#/components/schemas/GeocoderAxisValueDto"
+            },
+            "type": "array"
+          },
+          "names": {
+            "description": "Values offered for this axis",
+            "items": {
+              "$ref": "#/components/schemas/GeocoderAxisValueDto"
+            },
+            "type": "array"
+          },
+          "poiTier": {
+            "description": "Values offered for this axis",
+            "items": {
+              "$ref": "#/components/schemas/GeocoderAxisValueDto"
+            },
+            "type": "array"
+          },
+          "quality": {
+            "description": "Values offered for this axis",
+            "items": {
+              "$ref": "#/components/schemas/GeocoderAxisValueDto"
+            },
+            "type": "array"
+          },
+          "region": {
+            "description": "Values offered for this axis",
+            "items": {
+              "$ref": "#/components/schemas/GeocoderAxisValueDto"
+            },
+            "type": "array"
+          },
+          "water": {
+            "description": "Values offered for this axis",
+            "items": {
+              "$ref": "#/components/schemas/GeocoderAxisValueDto"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "mode",
+          "names",
+          "poiTier",
+          "quality",
+          "region",
+          "water"
+        ],
+        "type": "object"
+      },
+      "GeocoderAxisValueDto": {
+        "properties": {
+          "label": {
+            "description": "Label from the dataset catalog",
+            "type": "string"
+          },
+          "value": {
+            "description": "Axis value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "label",
+          "value"
+        ],
+        "type": "object"
+      },
+      "GeocoderCreditDto": {
+        "description": "Data source credit",
+        "properties": {
+          "id": {
+            "description": "Source identifier",
+            "type": "string"
+          },
+          "licence": {
+            "description": "Licence name",
+            "type": "string"
+          },
+          "licenceUrl": {
+            "description": "Licence URL",
+            "type": "string"
+          },
+          "notices": {
+            "description": "Notices the licence requires",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "text": {
+            "description": "Attribution text",
+            "type": "string"
+          },
+          "url": {
+            "description": "Source URL",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "licence",
+          "notices",
+          "text",
+          "url"
+        ],
+        "type": "object"
+      },
       "GeocoderGenerationDto": {
         "properties": {
           "buildDate": {
@@ -24685,6 +25030,111 @@
         ],
         "type": "string"
       },
+      "GeocoderPresetDto": {
+        "properties": {
+          "available": {
+            "description": "Whether the dataset catalog offers this preset",
+            "type": "boolean"
+          },
+          "bundled": {
+            "description": "Whether the bundled dataset holds this selection",
+            "type": "boolean"
+          },
+          "diskBytes": {
+            "description": "Bytes the installed dataset uses, including search",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "downloadBytes": {
+            "description": "Bytes a full install downloads",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "error": {
+            "description": "Why this selection cannot be installed",
+            "type": "string"
+          },
+          "preset": {
+            "$ref": "#/components/schemas/GeocoderPreset"
+          },
+          "selection": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/GeocoderSelectionDto"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Selection with the overrides applied"
+          },
+          "updateBytes": {
+            "description": "Free bytes a full install needs while the current data serves",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "available",
+          "bundled",
+          "diskBytes",
+          "downloadBytes",
+          "preset",
+          "selection",
+          "updateBytes"
+        ],
+        "type": "object"
+      },
+      "GeocoderPresetsResponseDto": {
+        "properties": {
+          "axes": {
+            "$ref": "#/components/schemas/GeocoderAxesDto"
+          },
+          "catalogDate": {
+            "description": "Build date of the cached dataset catalog",
+            "format": "date",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "presets": {
+            "items": {
+              "$ref": "#/components/schemas/GeocoderPresetDto"
+            },
+            "type": "array"
+          },
+          "seedDate": {
+            "description": "Build date of the bundled dataset",
+            "format": "date",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "axes",
+          "catalogDate",
+          "presets",
+          "seedDate"
+        ],
+        "type": "object"
+      },
       "GeocoderSelectionDto": {
         "description": "Resolved dataset selection",
         "properties": {
@@ -24737,6 +25187,13 @@
             "description": "Generation quarantined after an integrity failure",
             "type": "string"
           },
+          "credits": {
+            "description": "Credits for the serving dataset",
+            "items": {
+              "$ref": "#/components/schemas/GeocoderCreditDto"
+            },
+            "type": "array"
+          },
           "desiredPreset": {
             "$ref": "#/components/schemas/GeocoderPreset"
           },
@@ -24758,6 +25215,10 @@
           "error": {
             "description": "Dataset error or filesystem warning",
             "type": "string"
+          },
+          "geocodeRequest": {
+            "$ref": "#/components/schemas/GeocodeRequestDto",
+            "description": "Re-geocode request waiting for the selected dataset"
           },
           "lastAudit": {
             "description": "Start of the latest completed integrity audit",
@@ -24804,6 +25265,7 @@
           }
         },
         "required": [
+          "credits",
           "desiredPreset",
           "desiredSelection",
           "enabled",

@@ -32,6 +32,7 @@ import {
   TranscodeTarget,
   UserMetadataKey,
   type GeocoderPhase,
+  type GeocoderPreset,
 } from 'src/enum.js';
 
 export type DeepPartial<T> = T extends Date
@@ -532,6 +533,12 @@ export interface SystemMetadata extends Record<SystemMetadataKey, Record<string,
     error?: string;
     requiredBytes?: number;
     shortfall?: number;
+  };
+  [SystemMetadataKey.GeocodeRequest]: {
+    requestId: string;
+    preset: GeocoderPreset;
+    customize: SystemConfig['reverseGeocoding']['geocoder']['customize'];
+    requestedAt: string;
   };
   [SystemMetadataKey.AdminOnboarding]: { isOnboarded: boolean };
   [SystemMetadataKey.FacialRecognitionState]: { lastRun?: string };

@@ -1,5 +1,10 @@
 import { AdminConfigDto, defaults } from 'src/dtos/config.dto.js';
-import { GeocoderStatusResponseDto, mapGeocoderStatus } from 'src/dtos/geocoder.dto.js';
+import {
+  GeocodeRequestCreateDto,
+  GeocoderStatusResponseDto,
+  mapGeocoderCredit,
+  mapGeocoderStatus,
+} from 'src/dtos/geocoder.dto.js';
 import { GeocoderPhase, GeocoderPreset } from 'src/enum.js';
 
 it.each([
@@ -21,7 +26,7 @@ it('maps the status to the public selection and excludes private metadata', () =
   const selection = { region: 'test', mode: 'admin', poi_tier: 'major', water: 'none', quality: 'full', names: 'en' };
   const state = { private: true, phase: GeocoderPhase.Downloading };
   const result = mapGeocoderStatus(
-    { enabled: true, desiredPreset: GeocoderPreset.Cities },
+    { enabled: true, desiredPreset: GeocoderPreset.Cities, credits: [] },
     selection,
     null,
     state,
@@ -39,7 +44,7 @@ it('maps the status to the public selection and excludes private metadata', () =
 it('reports a serving generation with a retired publisher preset', () => {
   const selection = { region: 'test', mode: 'admin', poi_tier: 'none', water: 'none', quality: 'full', names: 'en' };
   const result = mapGeocoderStatus(
-    { enabled: true, desiredPreset: GeocoderPreset.Cities },
+    { enabled: true, desiredPreset: GeocoderPreset.Cities, credits: [] },
     selection,
     {
       name: 'old',
@@ -53,4 +58,27 @@ it('reports a serving generation with a retired publisher preset', () => {
   );
   expect(result.serving?.preset).toBeNull();
   expect(GeocoderStatusResponseDto.schema.safeParse(result).success).toBe(true);
+});
+
+it.each([
+  [null, true],
+  ['major', true],
+  ['everything', false],
+])('validates the customised POI tier %s', (poiTier, valid) => {
+  const config = structuredClone(defaults);
+  config.reverseGeocoding.geocoder.customize.poiTier = poiTier;
+  expect(AdminConfigDto.schema.safeParse(config).success).toBe(valid);
+  const request = { requestId: '5f6c1b7e-3b0a-4c39-9a3e-0f7d6b8a1c2d', preset: GeocoderPreset.Cities };
+  const customize = config.reverseGeocoding.geocoder.customize;
+  expect(GeocodeRequestCreateDto.schema.safeParse({ ...request, customize }).success).toBe(valid);
+});
+
+it('maps dataset credits to camel case with their notices', () => {
+  const credit = { id: 'osm', text: '© OpenStreetMap contributors', url: 'https://osm.org/copyright', licence: 'ODbL' };
+  expect(mapGeocoderCredit({ ...credit, licence_url: 'https://odbl', notices: ['Derivative database'] })).toEqual({
+    ...credit,
+    licenceUrl: 'https://odbl',
+    notices: ['Derivative database'],
+  });
+  expect(mapGeocoderCredit(credit)).toEqual({ ...credit, licenceUrl: undefined, notices: [] });
 });

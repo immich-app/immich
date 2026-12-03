@@ -49,6 +49,8 @@ type Reader = ServingGeneration & {
 };
 type CachedManifest = { mirror: string; manifest: DatasetManifest };
 const isMissing = (error: unknown) => (error as NodeJS.ErrnoException).code === 'ENOENT';
+const generationBytes = (files: Record<string, { size: number }>) =>
+  Object.values(files).reduce((total, file) => total + file.size, 0);
 const exitCode = (child: ChildProcess) =>
   new Promise<number | null>((resolve, reject) => {
     child.once('error', reject);
@@ -73,6 +75,10 @@ export class GeocoderRepository {
     }
     const { name, path, source, stamp, bytes } = this.reader;
     return { name, path, source, stamp, bytes };
+  }
+
+  credits(): geocoder.DataCredit[] {
+    return this.reader?.handle.credits() ?? [];
   }
 
   async reverse(latitude: number, longitude: number) {
@@ -111,6 +117,11 @@ export class GeocoderRepository {
       }
       throw error;
     }
+  }
+
+  async seedBytes(seed: string) {
+    const { files } = JSON.parse(await readFile(join(seed, '.generation.json'), 'utf8'));
+    return generationBytes(files);
   }
 
   async cacheManifest(root: string, mirror: string, manifest: DatasetManifest) {
@@ -235,7 +246,7 @@ export class GeocoderRepository {
       ) {
         throw new Error('Incomplete geocoder generation stamp');
       }
-      const bytes = Object.values<{ size: number }>(files).reduce((total, file) => total + file.size, 0);
+      const bytes = generationBytes(files);
       handle = await geocoder.open(path);
       let searchEngine: Reader['searchEngine'];
       try {
