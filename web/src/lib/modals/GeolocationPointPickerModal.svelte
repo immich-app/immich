@@ -8,7 +8,7 @@
   import SearchBar from '#lib/elements/SearchBar.svelte';
   import { geolocationManager } from '#lib/managers/geolocation.manager.svelte.ts';
   import { queryClient } from '#lib/queries/client.ts';
-  import { searchPlacesQuery } from '#lib/queries/search.query.ts';
+  import { formatPlaceLabel, searchPlacesQuery } from '#lib/queries/search.query.ts';
   import type { LatLng } from '#lib/types.ts';
   import { delay } from '#lib/utils/asset-utils.ts';
   import { handleError } from '#lib/utils/handle-error.ts';
@@ -64,10 +64,6 @@
     } else {
       onClose();
     }
-  };
-
-  const getLocation = (name: string, admin1Name?: string, admin2Name?: string): string => {
-    return [name, admin1Name, admin2Name].filter(Boolean).join(', ');
   };
 
   const handleSearchPlaces = () => {
@@ -173,14 +169,14 @@
           bind:this={suggestionContainer}
         >
           {#if !hideSuggestion}
-            {#each suggestedPlaces as place (place.latitude + place.longitude)}
+            {#each suggestedPlaces as place (place)}
               <button
                 type="button"
                 class="flex h-12 w-full place-items-center border-t border-gray-400 px-5 last:rounded-b-lg last:border-b hover:bg-gray-300 focus:bg-gray-300 dark:border-immich-dark-gray hover:dark:bg-[#232932] focus:dark:bg-[#232932]"
                 onclick={() => handleUseSuggested(place.latitude, place.longitude)}
               >
                 <p class="truncate text-sm text-gray-700 dark:text-gray-100">
-                  {getLocation(place.name, place.admin1name, place.admin2name)}
+                  {formatPlaceLabel(place)}
                 </p>
               </button>
             {/each}

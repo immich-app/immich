@@ -1,5 +1,5 @@
 import { geocoder } from '@immich/native-core';
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import type { ChildProcess } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import {
@@ -19,6 +19,7 @@ import {
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { GeocoderNetworkFilesystems, GeocoderSmokeCities } from 'src/constants.js';
+import type { GeocoderPlace } from 'src/dtos/search.dto.js';
 import { type DatasetManifest, type GeocoderConfig } from 'src/repositories/geocoder-mirror.repository.js';
 import { ProcessRepository } from 'src/repositories/process.repository.js';
 import { hasSharedGeocoderLocks } from 'src/utils/geocoder-filesystem.js';
@@ -31,7 +32,12 @@ export type ServingGeneration = {
   stamp: geocoder.Stamp;
   bytes: number;
 };
-type Reader = ServingGeneration & { handle: geocoder.Geocoder; lease?: FileHandle };
+type Reader = ServingGeneration & {
+  handle: geocoder.Geocoder;
+  searchEngine?: geocoder.DatasetInfo['searchEngine'];
+  lease?: FileHandle;
+};
+const PLACE_SEARCH_LIMIT = 20;
 const isMissing = (error: unknown) => (error as NodeJS.ErrnoException).code === 'ENOENT';
 const exitCode = (child: ChildProcess) =>
   new Promise<number | null>((resolve, reject) => {
@@ -41,6 +47,7 @@ const exitCode = (child: ChildProcess) =>
 
 @Injectable()
 export class GeocoderRepository {
+  private logger = new Logger(GeocoderRepository.name);
   private reader?: Reader;
   private writer?: FileHandle;
   constructor(private processRepository: ProcessRepository) {}
@@ -56,6 +63,20 @@ export class GeocoderRepository {
   async reverse(latitude: number, longitude: number) {
     const answer = await this.reader?.handle.reverse(latitude, longitude);
     return answer ? geocoder.immichLine(answer) : null;
+  }
+
+  async searchPlaces(name: string, options: geocoder.SearchPlacesOptions): Promise<GeocoderPlace[] | null> {
+    const reader = this.reader;
+    if (!reader?.searchEngine) {
+      return null;
+    }
+
+    const response = await reader.handle.searchPlaces(
+      name,
+      PLACE_SEARCH_LIMIT,
+      reader.searchEngine === 'v3' ? options : undefined,
+    );
+    return JSON.parse(response);
   }
 
   async readStamp(path: string): Promise<geocoder.Stamp> {
@@ -191,7 +212,13 @@ export class GeocoderRepository {
       }
       const bytes = Object.values<{ size: number }>(files).reduce((total, file) => total + file.size, 0);
       handle = await geocoder.open(path);
-      await handle.openPlaceSearch({ build: 'never' });
+      let searchEngine: Reader['searchEngine'];
+      try {
+        await handle.openPlaceSearch({ build: 'never' });
+        searchEngine = handle.info().searchEngine;
+      } catch (error) {
+        this.logger.warn(`Opening geocoder place search at ${path}: ${error}`);
+      }
       return {
         name: source === 'bundled' ? `bundled-${buildDate}` : name,
         source,
@@ -199,6 +226,7 @@ export class GeocoderRepository {
         bytes,
         stamp: { buildDate, buildVersion, patchVersion, preset, selection },
         handle,
+        searchEngine,
         lease,
       };
     } catch (error) {

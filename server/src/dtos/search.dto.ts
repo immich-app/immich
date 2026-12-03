@@ -11,7 +11,7 @@ import {
   SearchOrderField,
   SearchOrderFieldSchema,
 } from 'src/enum.js';
-import { isoDatetimeToDate, nonEmptyPartial, stringToBool } from 'src/validation.js';
+import { isoDatetimeToDate, latitudeSchema, longitudeSchema, nonEmptyPartial, stringToBool } from 'src/validation.js';
 
 const ADDED_V3_2 = new HistoryBuilder().added('v3.2.0').getExtensions();
 
@@ -370,9 +370,27 @@ export class StatisticsSearchDto extends createZodDto(StatisticsSearchSchema) {}
 
 export class SmartSearchDto extends createZodDto(SmartSearchSchema) {}
 
-export class SearchPlacesDto extends createZodDto({
-  name: z.string().describe('Place name to search for'),
-}) {}
+const placeSearchLanguage = /^[a-z_-]+(?:\s*;\s*q\s*=\s*[01](?:\.\d+)?)?$/i;
+
+const SearchPlacesSchema = z
+  .object({
+    name: z.string().describe('Place name to search for'),
+    lang: z
+      .string()
+      .refine((value) => value.split(',').every((part) => !part.trim() || placeSearchLanguage.test(part.trim())), {
+        message: 'Invalid language preference',
+      })
+      .optional()
+      .describe('Accept-Language preferences, used when the serving search engine supports them'),
+    lat: z.coerce.number().pipe(latitudeSchema).optional().describe('Bias latitude, used together with lon'),
+    lon: z.coerce.number().pipe(longitudeSchema).optional().describe('Bias longitude, used together with lat'),
+    zoom: z.coerce.number().pipe(z.int().min(0).max(18)).optional().describe('Bias zoom, used with lat and lon'),
+  })
+  .refine(({ lat, lon, zoom }) => (lat === undefined ? lon === undefined && zoom === undefined : lon !== undefined), {
+    message: 'Location bias requires both lat and lon',
+  });
+
+export class SearchPlacesDto extends createZodDto(SearchPlacesSchema) {}
 
 export class SearchPeopleDto extends createZodDto({
   name: z.string().describe('Person name to search for'),
@@ -385,6 +403,9 @@ export class PlacesResponseDto extends createZodDto({
   longitude: z.number().meta({ format: 'double' }).describe('Longitude coordinate'),
   admin1name: z.string().optional().describe('Administrative level 1 name (state/province)'),
   admin2name: z.string().optional().describe('Administrative level 2 name (county/district)'),
+  country: z.string().optional().describe('Country name'),
+  countryCode: z.string().optional().describe('ISO alpha-2 country code'),
+  type: z.string().optional().describe('Place type'),
 }) {}
 
 export class SearchSuggestionRequestDto extends createZodDto({
@@ -407,6 +428,30 @@ export function mapPlaces(place: Place): PlacesResponseDto {
     longitude: place.longitude,
     admin1name: place.admin1Name ?? undefined,
     admin2name: place.admin2Name ?? undefined,
+  };
+}
+
+export type GeocoderPlace = {
+  name: string;
+  latitude: number;
+  longitude: number;
+  admin1name: string;
+  admin2name: string;
+  country: string;
+  country_code: string;
+  type: string;
+};
+
+export function mapGeocoderPlace(place: GeocoderPlace): PlacesResponseDto {
+  return {
+    name: place.name,
+    latitude: place.latitude,
+    longitude: place.longitude,
+    admin1name: place.admin1name || undefined,
+    admin2name: place.admin2name || undefined,
+    country: place.country || undefined,
+    countryCode: /^[a-z]{2}$/i.test(place.country_code) ? place.country_code : undefined,
+    type: place.type,
   };
 }
 

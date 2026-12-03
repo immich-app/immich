@@ -1,6 +1,7 @@
 import { BadRequestException, UnauthorizedException } from '@nestjs/common';
 import { beforeEach, vitest } from 'vitest';
 import { mapAsset } from 'src/dtos/asset-response.dto.js';
+import { defaults } from 'src/dtos/config.dto.js';
 import { SearchSuggestionType } from 'src/dtos/search.dto.js';
 import { AssetOrder, AssetVisibility, SearchOrderField } from 'src/enum.js';
 import { SearchService } from 'src/services/search.service.js';
@@ -44,7 +45,16 @@ describe(SearchService.name, () => {
   });
 
   describe('searchPlaces', () => {
-    it('should search places', async () => {
+    const name = 'place';
+    const options = { lang: 'en-GB', lat: 0, lon: -108, zoom: 0 };
+
+    it.each([false, true])('uses GeoNames when geocoder enabled is %s and search is unavailable', async (enabled) => {
+      const config = structuredClone(defaults);
+      config.reverseGeocoding.geocoder.enabled = enabled;
+      vi.spyOn(sut, 'getConfig').mockResolvedValue(config);
+      if (enabled) {
+        mocks.geocoder.searchPlaces.mockResolvedValue(null);
+      }
       mocks.search.searchPlaces.mockResolvedValue([
         {
           id: 42,
@@ -61,8 +71,65 @@ describe(SearchService.name, () => {
         },
       ]);
 
-      await sut.searchPlaces({ name: 'place' });
-      expect(mocks.search.searchPlaces).toHaveBeenCalledWith('place');
+      await expect(sut.searchPlaces({ name, ...options })).resolves.toEqual([
+        { name: 'my place', latitude: 420, longitude: 69 },
+      ]);
+      expect(mocks.search.searchPlaces).toHaveBeenCalledWith(name);
+      if (!enabled) {
+        expect(mocks.geocoder.searchPlaces).not.toHaveBeenCalled();
+      }
+    });
+
+    it('returns the eight place fields from the geocoder', async () => {
+      const config = structuredClone(defaults);
+      config.reverseGeocoding.geocoder.enabled = true;
+      vi.spyOn(sut, 'getConfig').mockResolvedValue(config);
+      const place = {
+        name: 'Fixture Crossing',
+        latitude: 39,
+        longitude: -108,
+        admin1name: 'Colorado',
+        admin2name: 'Mesa County',
+        country: 'United States',
+        country_code: 'US',
+        type: 'town',
+      };
+      mocks.geocoder.searchPlaces.mockResolvedValue([{ ...place, osm_id: 1, importance: 0.5 } as typeof place]);
+      const { country_code: countryCode, ...fields } = place;
+      await expect(sut.searchPlaces({ name, ...options })).resolves.toEqual([{ ...fields, countryCode }]);
+      expect(mocks.geocoder.searchPlaces).toHaveBeenCalledWith(name, options);
+      expect(mocks.search.searchPlaces).not.toHaveBeenCalled();
+    });
+
+    it('omits an unknown country code from the geocoder', async () => {
+      const config = structuredClone(defaults);
+      config.reverseGeocoding.geocoder.enabled = true;
+      vi.spyOn(sut, 'getConfig').mockResolvedValue(config);
+      mocks.geocoder.searchPlaces.mockResolvedValue([
+        {
+          name: 'Island',
+          latitude: 0,
+          longitude: 0,
+          admin1name: '',
+          admin2name: '',
+          country: '',
+          country_code: '\0\0',
+          type: 'island',
+        },
+      ]);
+      await expect(sut.searchPlaces({ name })).resolves.toEqual([
+        { name: 'Island', latitude: 0, longitude: 0, type: 'island' },
+      ]);
+    });
+
+    it('preserves an empty result from the serving generation', async () => {
+      const config = structuredClone(defaults);
+      config.reverseGeocoding.geocoder.enabled = true;
+      vi.spyOn(sut, 'getConfig').mockResolvedValue(config);
+      mocks.geocoder.searchPlaces.mockResolvedValue([]);
+
+      await expect(sut.searchPlaces({ name })).resolves.toEqual([]);
+      expect(mocks.search.searchPlaces).not.toHaveBeenCalled();
     });
   });
 

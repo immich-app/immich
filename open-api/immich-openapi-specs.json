@@ -13447,12 +13447,48 @@
         "operationId": "searchPlaces",
         "parameters": [
           {
+            "description": "Accept-Language preferences, used when the serving search engine supports them",
+            "in": "query",
+            "name": "lang",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Bias latitude, used together with lon",
+            "in": "query",
+            "name": "lat",
+            "required": false,
+            "schema": {
+              "type": "number"
+            }
+          },
+          {
+            "description": "Bias longitude, used together with lat",
+            "in": "query",
+            "name": "lon",
+            "required": false,
+            "schema": {
+              "type": "number"
+            }
+          },
+          {
             "description": "Place name to search for",
             "in": "query",
             "name": "name",
             "required": true,
             "schema": {
               "type": "string"
+            }
+          },
+          {
+            "description": "Bias zoom, used with lat and lon",
+            "in": "query",
+            "name": "zoom",
+            "required": false,
+            "schema": {
+              "type": "number"
             }
           }
         ],
@@ -27969,6 +28005,14 @@
             "description": "Administrative level 2 name (county/district)",
             "type": "string"
           },
+          "country": {
+            "description": "Country name",
+            "type": "string"
+          },
+          "countryCode": {
+            "description": "ISO alpha-2 country code",
+            "type": "string"
+          },
           "latitude": {
             "description": "Latitude coordinate",
             "format": "double",
@@ -27981,6 +28025,10 @@
           },
           "name": {
             "description": "Place name",
+            "type": "string"
+          },
+          "type": {
+            "description": "Place type",
             "type": "string"
           }
         },

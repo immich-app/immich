@@ -34,4 +34,17 @@ assert.equal(status.serving?.source, seed ? 'bundled' : 'live');
 if (!seed) assert.equal(status.phase, 'ready');
 const [place] = await request('/map/reverse-geocode?lat=39&lon=-108');
 console.log('API reverse lookup', place);
-assert.equal(place?.city, seed ? 'Fixture Crossing' : 'Fixture Junction');
+const expected = seed ? 'Fixture Crossing' : 'Fixture Junction';
+assert.equal(place?.city, expected);
+
+const matches = await request('/search/places?name=Fixture&lang=en&lat=39&lon=-108&zoom=10');
+console.log('API place search', matches);
+assert.deepEqual(
+  matches.filter(({ name }) => name === 'Fixture Crossing' || name === 'Fixture Junction').map(({ name }) => name),
+  [expected],
+);
+const match = matches.find(({ name }) => name === expected);
+assert.equal(match.admin1name, 'Colorado');
+assert.equal(match.country, 'United States');
+assert.equal(match.countryCode, 'US');
+assert.ok(match.type);

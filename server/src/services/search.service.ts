@@ -21,6 +21,7 @@ import {
   StatisticsSearchDto,
   isFullyAlbumConfined,
   isNewShapeRequest,
+  mapGeocoderPlace,
   mapPlaces,
 } from 'src/dtos/search.dto.js';
 import { AssetOrder, AssetVisibility, Permission } from 'src/enum.js';
@@ -46,8 +47,16 @@ export class SearchService extends BaseService {
     return people.map((person) => mapPerson(person));
   }
 
-  async searchPlaces(dto: SearchPlacesDto): Promise<PlacesResponseDto[]> {
-    const places = await this.searchRepository.searchPlaces(dto.name);
+  async searchPlaces({ name, ...options }: SearchPlacesDto): Promise<PlacesResponseDto[]> {
+    const { reverseGeocoding } = await this.getConfig({ withCache: true });
+    if (reverseGeocoding.geocoder.enabled) {
+      const places = await this.geocoderRepository.searchPlaces(name, options);
+      if (places) {
+        return places.map((place) => mapGeocoderPlace(place));
+      }
+    }
+
+    const places = await this.searchRepository.searchPlaces(name);
     return places.map((place) => mapPlaces(place));
   }
 
