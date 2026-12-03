@@ -1,3 +1,4 @@
+import { initialOnboardingSteps, legacyAdminOnboardingStepIds } from '#lib/constants.ts';
 import { authManager } from '#lib/managers/auth-manager.svelte.ts';
 import { queryClient } from '#lib/queries/client.ts';
 import { getServerConfigQuery } from '#lib/queries/server-info.query.ts';
@@ -6,32 +7,23 @@ import { Route } from '#lib/route.ts';
 import type { AdminOnboardingProgressResponseDto } from '@immich/sdk';
 import { redirect } from '@sveltejs/kit';
 
-const legacyAdminSteps = ['server_privacy', 'storage_template', 'backup'] as const;
-const initialStepOrder: readonly string[] = [
-  'hello',
-  'theme',
-  'language',
-  'server_privacy',
-  'user_privacy',
-  'storage_template',
-  'backup',
-  'mobile_app',
-];
+const initialStepIds = new Set(initialOnboardingSteps.map(({ id }) => id));
 
-export const adminOnboardingStepIds: readonly string[] = legacyAdminSteps;
+export const adminOnboardingStepIds: readonly string[] = legacyAdminOnboardingStepIds;
 
 export const getPendingAdminSteps = (
   progress: AdminOnboardingProgressResponseDto | null,
   isServerOnboarded: boolean,
   supportedSteps = adminOnboardingStepIds,
 ): readonly string[] =>
-  progress?.pendingSteps.filter((id) => supportedSteps.includes(id)) ?? (isServerOnboarded ? [] : legacyAdminSteps);
+  progress?.pendingSteps.filter((id) => supportedSteps.includes(id)) ??
+  (isServerOnboarded ? [] : legacyAdminOnboardingStepIds);
 
 export const getOnboardingSteps = (isUserOnboarded: boolean, pendingAdminSteps: readonly string[]): string[] => [
-  ...initialStepOrder.filter((id) =>
-    adminOnboardingStepIds.includes(id) ? pendingAdminSteps.includes(id) : !isUserOnboarded,
-  ),
-  ...pendingAdminSteps.filter((id) => !initialStepOrder.includes(id)),
+  ...initialOnboardingSteps
+    .filter(({ admin, id }) => (admin ? pendingAdminSteps.includes(id) : !isUserOnboarded))
+    .map(({ id }) => id),
+  ...pendingAdminSteps.filter((id) => !initialStepIds.has(id)),
 ];
 
 export const getOnboardingContinue = (url: string | URL): string => {

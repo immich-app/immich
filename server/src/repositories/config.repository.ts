@@ -29,6 +29,7 @@ export interface EnvData {
   host?: string;
   port: number;
   environment: ImmichEnvironment;
+  testNewAdminOnboardingStep?: string;
   configFile?: string;
   configOverrides: Record<string, string>;
   deprecatedConfigVariables: { name: string; replacement: string }[];
@@ -286,6 +287,8 @@ const getEnv = (): EnvData => {
     host: dto.IMMICH_HOST,
     port: dto.IMMICH_PORT || 2283,
     environment,
+    testNewAdminOnboardingStep:
+      environment === ImmichEnvironment.Testing ? dto.IMMICH_TEST_NEW_ADMIN_ONBOARDING_STEP : undefined,
     configFile: dto.IMMICH_CONFIG_FILE,
     configOverrides,
     deprecatedConfigVariables,

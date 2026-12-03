@@ -35,6 +35,7 @@ import {
   getAssetInfo,
   getConfig,
   getConfigDefaults,
+  getMyAdminOnboarding,
   getQueuesLegacy,
   listDatabaseBackups,
   login,
@@ -50,6 +51,7 @@ import {
   updateAssets,
   updateConfig,
   updateLibrary,
+  updateMyAdminOnboarding,
   updateMyPreferences,
   upsertTags,
   validate,
@@ -78,7 +80,7 @@ export type { Emitter } from '@socket.io/component-emitter';
 type CommandResponse = { stdout: string; stderr: string; exitCode: number | null };
 type EventType = 'assetUpload' | 'assetUpdate' | 'assetDelete' | 'userDelete' | 'assetHidden';
 type WaitOptions = { event: EventType; id?: string; total?: number; timeout?: number };
-type AdminSetupOptions = { onboarding?: boolean };
+type AdminSetupOptions = { onboarding?: boolean; completeAdminSteps?: boolean };
 type FileData = { bytes?: Buffer; filename: string };
 
 const dbUrl = `postgres://postgres:postgres@${playwrightDbHost}:5435/immich`;
@@ -313,10 +315,14 @@ export const utils = {
     await signUpAdmin({ signUpDto: signupDto.admin });
     const response = await login({ loginCredentialDto: loginDto.admin });
     if (options.onboarding) {
-      await updateAdminOnboarding(
-        { adminOnboardingUpdateDto: { isOnboarded: true } },
-        { headers: asBearerAuth(response.accessToken) },
-      );
+      const headers = asBearerAuth(response.accessToken);
+      await updateAdminOnboarding({ adminOnboardingUpdateDto: { isOnboarded: true } }, { headers });
+      if (options.completeAdminSteps !== false) {
+        const { pendingSteps } = await getMyAdminOnboarding({ headers });
+        for (const stepId of pendingSteps) {
+          await updateMyAdminOnboarding({ adminOnboardingProgressUpdateDto: { stepId } }, { headers });
+        }
+      }
     }
     return response;
   },

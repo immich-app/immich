@@ -1,6 +1,7 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { Updateable } from 'kysely';
 import { DateTime } from 'luxon';
+import { ADMIN_ONBOARDING_STEPS, LEGACY_ADMIN_ONBOARDING_STEPS } from 'src/constants.js';
 import { StorageCore } from 'src/cores/storage.core.js';
 import { OnEvent, OnJob } from 'src/decorators.js';
 import { AuthDto } from 'src/dtos/auth.dto.js';
@@ -31,7 +32,6 @@ import { UserTable } from 'src/schema/tables/user.table.js';
 import { BaseService } from 'src/services/base.service.js';
 import { getCalendarHeatmap } from 'src/services/shared/user-methods.js';
 import type { JobOf, UserMetadataItem } from 'src/types.js';
-import { adminOnboardingSteps, legacyAdminOnboardingSteps } from 'src/utils/admin-onboarding.js';
 import { ImmichFileResponse } from 'src/utils/file.js';
 import { mimeTypes } from 'src/utils/mime-types.js';
 import { findOrFail } from 'src/utils/misc.js';
@@ -262,12 +262,15 @@ export class UserService extends BaseService {
     const progress = metadata.find(
       (item): item is UserMetadataItem<UserMetadataKey.AdminOnboarding> => item.key === UserMetadataKey.AdminOnboarding,
     )?.value;
-    const seen = new Set(setup?.isOnboarded ? legacyAdminOnboardingSteps : []);
-    return { pendingSteps: adminOnboardingSteps.filter((id) => !seen.has(id) && !Object.hasOwn(progress ?? {}, id)) };
+    const { testNewAdminOnboardingStep } = this.configRepository.getEnv();
+    const seen = new Set<string>(
+      setup?.isOnboarded ? LEGACY_ADMIN_ONBOARDING_STEPS.filter((id) => id !== testNewAdminOnboardingStep) : [],
+    );
+    return { pendingSteps: ADMIN_ONBOARDING_STEPS.filter((id) => !seen.has(id) && !Object.hasOwn(progress ?? {}, id)) };
   }
 
   async updateAdminOnboardingProgress({ user }: AuthDto, { stepId }: AdminOnboardingProgressUpdateDto): Promise<void> {
-    if (!adminOnboardingSteps.includes(stepId)) {
+    if (!ADMIN_ONBOARDING_STEPS.includes(stepId)) {
       throw new BadRequestException('Unknown admin onboarding step');
     }
 

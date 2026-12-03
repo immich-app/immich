@@ -89,6 +89,9 @@ export const reverseGeocodeMaxDistance = 25_000;
 export const MOBILE_REDIRECT = 'app.immich:///oauth-callback';
 export const LOGIN_URL = '/auth/login?autoLaunch=0';
 
+export const LEGACY_ADMIN_ONBOARDING_STEPS = ['server_privacy', 'storage_template', 'backup'] as const;
+export const ADMIN_ONBOARDING_STEPS: readonly string[] = [...LEGACY_ADMIN_ONBOARDING_STEPS];
+
 export const excludePaths = ['/.well-known/immich', '/.well-known/webauthn', '/custom.css', '/favicon.ico'];
 
 export const FACE_THUMBNAIL_SIZE = 250;

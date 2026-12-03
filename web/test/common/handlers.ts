@@ -1,3 +1,4 @@
+import { legacyAdminOnboardingStepIds } from '#lib/constants.ts';
 import type { MockData } from '#test/common/data.ts';
 import { factory } from '#test/common/factories.ts';
 import { fromBase64, minimalMp4, opaquePng, placeholderImage } from '#test/common/helpers.ts';
@@ -103,7 +104,7 @@ export const createHandlers = (data: MockData): Handlers => {
       return { json: body };
     },
     getMyAdminOnboarding: () => {
-      const legacySteps = data.serverConfig.isOnboarded ? [] : ['server_privacy', 'storage_template', 'backup'];
+      const legacySteps = data.serverConfig.isOnboarded ? [] : legacyAdminOnboardingStepIds;
       return {
         json: {
           pendingSteps: [...legacySteps, ...data.adminOnboardingSteps].filter(

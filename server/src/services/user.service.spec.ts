@@ -9,11 +9,12 @@ import { UserFactory } from 'test/factories/user.factory.js';
 import { authStub } from 'test/fixtures/auth.stub.js';
 import { systemConfigStub } from 'test/fixtures/system-config.stub.js';
 import { userStub } from 'test/fixtures/user.stub.js';
+import { mockEnvData } from 'test/repositories/config.repository.mock.js';
 import { ServiceMocks, expectResourceEvents, newTestService } from 'test/utils.js';
 
-vi.mock('src/utils/admin-onboarding.js', async (importOriginal) => {
-  const registry = await importOriginal<typeof import('src/utils/admin-onboarding.js')>();
-  return { ...registry, adminOnboardingSteps: [...registry.adminOnboardingSteps, 'synthetic_step'] };
+vi.mock('src/constants.js', async (importOriginal) => {
+  const constants = await importOriginal<typeof import('src/constants.js')>();
+  return { ...constants, ADMIN_ONBOARDING_STEPS: [...constants.ADMIN_ONBOARDING_STEPS, 'synthetic_step'] };
 });
 
 const makeDeletedAt = (daysAgo: number) => {
@@ -77,6 +78,16 @@ describe(UserService.name, () => {
       ]);
 
       await expect(sut.getAdminOnboardingProgress(authStub.admin)).resolves.toEqual({ pendingSteps: [] });
+    });
+
+    it('treats the configured test step as newly shipped', async () => {
+      mocks.config.getEnv.mockReturnValue(mockEnvData({ testNewAdminOnboardingStep: 'backup' }));
+      mocks.systemMetadata.get.mockResolvedValue({ isOnboarded: true });
+      mocks.user.getMetadata.mockResolvedValue([]);
+
+      await expect(sut.getAdminOnboardingProgress(authStub.admin)).resolves.toEqual({
+        pendingSteps: ['backup', 'synthetic_step'],
+      });
     });
   });
 

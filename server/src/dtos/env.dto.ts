@@ -1,4 +1,5 @@
 import z from 'zod';
+import { LEGACY_ADMIN_ONBOARDING_STEPS } from 'src/constants.js';
 import { ImmichEnvironmentSchema, LogFormatSchema, LogLevelSchema } from 'src/enum.js';
 import { IsIPRange } from 'src/validation.js';
 
@@ -62,6 +63,7 @@ export const EnvSchema = z
     IMMICH_SOURCE_URL: z.string().optional(),
     IMMICH_TELEMETRY_INCLUDE: z.string().optional(),
     IMMICH_TELEMETRY_EXCLUDE: z.string().optional(),
+    IMMICH_TEST_NEW_ADMIN_ONBOARDING_STEP: z.enum(LEGACY_ADMIN_ONBOARDING_STEPS).optional(),
     IMMICH_THIRD_PARTY_SOURCE_URL: z.string().optional(),
     IMMICH_THIRD_PARTY_BUG_FEATURE_URL: z.string().optional(),
     IMMICH_THIRD_PARTY_DOCUMENTATION_URL: z.string().optional(),
