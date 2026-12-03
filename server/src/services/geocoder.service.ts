@@ -290,7 +290,9 @@ export class GeocoderService extends BaseService {
           return await this.reconcile(config, nightly, repair, state, save, cancel.signal);
         } catch (error) {
           if (cancel.signal.aborted) {
-            await save({ phase: GeocoderPhase.Ready, error: undefined });
+            await save(state.badGeneration
+              ? { phase: GeocoderPhase.Error, error: previous?.error ?? 'Serving dataset failed the integrity audit' }
+              : { phase: GeocoderPhase.Ready, error: undefined });
             return JobStatus.Skipped;
           }
           await save({ phase: GeocoderPhase.Error, error: String(error) });

@@ -477,6 +477,20 @@ describe(GeocoderService.name, () => {
     );
   });
 
+  it('keeps the integrity error visible when a repair is interrupted', async () => {
+    const { sut, config, mocks } = setup();
+    mocks.systemMetadata.get.mockResolvedValue({ badGeneration: 'damaged', phase: GeocoderPhase.Error, error: 'integrity' });
+    mocks.geocoder.current.mockResolvedValue('damaged');
+    mocks.geocoderMirror.download.mockImplementation(async (_base, _manifest, _files, _dest, signal) => {
+      await sut.onConfigUpdate({ oldConfig: config, newConfig: structuredClone(defaults) });
+      signal.throwIfAborted();
+    });
+    expect(await sut.install({ repair: 'damaged' })).toBe(JobStatus.Skipped);
+    expect(mocks.systemMetadata.set).toHaveBeenLastCalledWith(key, expect.objectContaining({
+      phase: GeocoderPhase.Error, badGeneration: 'damaged', error: 'integrity',
+    }));
+  });
+
   it('rechecks persisted config before replacing the pointer', async () => {
     const { sut, mocks, config } = setup();
     const changed = structuredClone(config);
