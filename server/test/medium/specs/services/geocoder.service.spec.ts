@@ -21,25 +21,7 @@ afterAll(async () => {
   await database.destroy();
 });
 
-it('preserves an audit failure across readers and clears it after a successful install', async () => {
-  const writer = new SystemMetadataRepository(database);
-  const reader = new SystemMetadataRepository(database);
-  const key = SystemMetadataKey.GeocoderState;
-  const failure = {
-    lastCheck: new Date().toISOString(),
-    phase: 'error' as const,
-    error: 'integrity',
-    badGeneration: 'retired',
-  };
-  expect(await reader.get(key)).toBeNull();
-  await writer.set(key, failure);
-  expect(await reader.get(key)).toEqual(failure);
-  const ready = { phase: 'ready' as const, lastCheck: failure.lastCheck };
-  await writer.set(key, ready);
-  expect(await reader.get(key)).toEqual(ready);
-});
-
-it('persists a failed update from the worker for a separate status reader', async () => {
+it('retains a quarantined generation across a failed repair and a separate status reader', async () => {
   const createService = () => {
     const service = newMediumService(GeocoderService, {
       database,
@@ -62,7 +44,11 @@ it('persists a failed update from the worker for a separate status reader', asyn
   geocoder.reload.mockResolvedValue(undefined);
   geocoder.serving.mockReturnValue(null);
   ctx.getMock(GeocoderMirrorRepository).target.mockRejectedValue(new Error('mirror offline'));
-  await expect(worker.update({})).rejects.toThrow('mirror offline');
+  const badGeneration = 'damaged';
+  await new SystemMetadataRepository(database).set(SystemMetadataKey.GeocoderState, { badGeneration, phase: 'error' });
+  geocoder.current.mockResolvedValue(badGeneration);
+  await expect(worker.install({ repair: badGeneration })).rejects.toThrow('mirror offline');
+  expect(geocoder.reload).toHaveBeenCalledWith(expect.anything(), undefined, badGeneration);
 
   const { sut: reader, ctx: readerCtx } = createService();
   vi.spyOn(reader, 'getConfig').mockResolvedValue(config);
@@ -75,6 +61,7 @@ it('persists a failed update from the worker for a separate status reader', asyn
     lastCheck: expect.any(String),
     phase: 'error',
     error: 'Error: mirror offline',
+    badGeneration,
     serving: null,
   });
 });

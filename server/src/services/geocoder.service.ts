@@ -138,12 +138,13 @@ export class GeocoderService extends BaseService {
     if (!this.enabled) {
       return;
     }
-    await this.openServing(this.offlineSeed);
+    const state = await this.systemMetadataRepository.get(stateKey);
+    await this.openServing(state?.badGeneration, this.offlineSeed);
   }
 
-  private async openServing(offlineSeed?: geocoder.Selection) {
+  private async openServing(badGeneration?: string, offlineSeed?: geocoder.Selection) {
     try {
-      this.openError = await this.geocoderRepository.reload(this.paths, offlineSeed);
+      this.openError = await this.geocoderRepository.reload(this.paths, offlineSeed, badGeneration);
     } catch (error) {
       this.openError = String(error);
       this.logger.error(`Opening geocoder dataset: ${error}`);
@@ -265,10 +266,11 @@ export class GeocoderService extends BaseService {
     signal: AbortSignal,
   ) {
     const { root } = this.paths;
-    await this.openServing();
+    await this.openServing(state.badGeneration);
     const serving = this.geocoderRepository.serving();
-    const bad = !!serving && state.badGeneration === serving.name;
-    if (repair && !(bad && repair === serving?.name)) {
+    const pointer = state.badGeneration && (await this.geocoderRepository.current(root));
+    const bad = !!state.badGeneration && (pointer ? pointer === state.badGeneration : state.badGeneration.startsWith('bundled-'));
+    if (repair && !(bad && repair === state.badGeneration)) {
       await save({ phase: 'ready' });
       return JobStatus.Skipped;
     }
@@ -314,6 +316,8 @@ export class GeocoderService extends BaseService {
     }
     if (plan.kind === 'fresh' && plan.reason === 'integrity' && serving) {
       await save({ phase: 'error', badGeneration: serving.name, error: 'Serving dataset failed the integrity audit' });
+      await this.openServing(serving.name);
+      await this.eventRepository.emit('GeocoderDatasetSwapped');
       await this.jobRepository.queue({ name: JobName.GeocoderInstall, data: { repair: serving.name } });
       return JobStatus.Success;
     }

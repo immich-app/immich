@@ -229,6 +229,8 @@ describe(GeocoderService.name, () => {
       data: { repair: serving.name },
     });
     expect(mocks.geocoder.publish).not.toHaveBeenCalled();
+    expect(mocks.geocoder.reload).toHaveBeenLastCalledWith(expect.anything(), undefined, serving.name);
+    expect(mocks.event.emit).toHaveBeenCalledWith('GeocoderDatasetSwapped');
     mocks.systemMetadata.get.mockResolvedValue({ badGeneration: serving.name });
     mocks.geocoder.plan.mockReturnValue(fresh);
     await sut.install({ repair: serving.name });

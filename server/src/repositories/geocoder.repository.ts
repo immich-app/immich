@@ -66,9 +66,13 @@ export class GeocoderRepository {
     return this.reader.handle.reverse(lat, lon);
   }
 
+  private async readStamp(path: string): Promise<geocoder.Stamp> {
+    return JSON.parse(await readFile(join(path, '.generation.json'), 'utf8'));
+  }
+
   async seedSelection(seed: string, config: GeocoderConfig) {
     try {
-      const stamp: geocoder.Stamp = JSON.parse(await readFile(join(seed, '.generation.json'), 'utf8'));
+      const stamp = await this.readStamp(seed);
       return matchesStamp(config, stamp) ? stamp.selection : null;
     } catch (error) {
       if (isMissing(error)) {
@@ -147,7 +151,7 @@ export class GeocoderRepository {
     }
   }
 
-  private async current(root: string) {
+  async current(root: string) {
     try {
       const pointer = await readFile(join(root, 'current'), 'utf8');
       const name = pointer.trimEnd();
@@ -197,12 +201,23 @@ export class GeocoderRepository {
     }
   }
 
-  async reload({ root, seed }: DatasetPaths, offlineSeed?: geocoder.Selection) {
+  async reload({ root, seed }: DatasetPaths, offlineSeed?: geocoder.Selection, badGeneration?: string) {
     return this.readerLock.acquire('reader', async () => {
+      if (this.reader && this.reader.name === badGeneration) {
+        const bad = this.reader;
+        this.reader = undefined;
+        await this.release(bad);
+      }
       let next: Reader | undefined;
       let warning: string | undefined;
       try {
         let name = await this.current(root);
+        if (!name && (await this.generations(root)).length > 0) {
+          throw new Error('The current geocoder generation pointer is missing');
+        }
+        if (name && name === badGeneration) {
+          name = null;
+        }
         if (name && offlineSeed) {
           const stamp =
             this.reader?.name === name
@@ -227,6 +242,10 @@ export class GeocoderRepository {
         }
       }
       if (!next && this.reader?.source !== 'bundled') {
+        const stamp = await this.readStamp(seed);
+        if (`bundled-${stamp.buildDate}` === badGeneration) {
+          throw new Error('The bundled geocoder dataset failed its integrity audit');
+        }
         next = await this.openReader(seed, 'bundled', 'bundled');
       }
       if (next) {
@@ -404,12 +423,27 @@ export class GeocoderRepository {
     }
   }
 
+  private async generations(root: string) {
+    try {
+      return await readdir(join(root, 'generations'));
+    } catch (error) {
+      if (isMissing(error)) {
+        return [];
+      }
+      throw error;
+    }
+  }
+
   async cleanup(root: string) {
     await this.resetStaging(root);
     await rm(join(root, 'mirror-cache', 'manifest.json.new'), { force: true });
     const current = await this.current(root);
+    const names = await this.generations(root);
+    if (!current) {
+      return names.length > 0;
+    }
     let pending = false;
-    for (const name of await readdir(join(root, 'generations'))) {
+    for (const name of names) {
       if (name === current) {
         continue;
       }
