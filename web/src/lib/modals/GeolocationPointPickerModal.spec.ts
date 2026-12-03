@@ -51,7 +51,6 @@ test('skips missing and repeated parts of a geocoder label', async ({ data }) =>
     admin2name: 'Paris',
     admin1name: '',
     country: 'France',
-    type: 'city',
   });
   await render(GeolocationPointPickerModal, { onClose: vi.fn() });
 

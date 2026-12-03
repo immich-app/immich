@@ -11,6 +11,7 @@ import {
   SearchOrderField,
   SearchOrderFieldSchema,
 } from 'src/enum.js';
+import type { GeocoderPlace } from 'src/repositories/geocoder.repository.js';
 import { isoDatetimeToDate, latitudeSchema, longitudeSchema, nonEmptyPartial, stringToBool } from 'src/validation.js';
 
 const ADDED_V3_2 = new HistoryBuilder().added('v3.2.0').getExtensions();
@@ -436,17 +437,6 @@ export function mapPlaces(place: Place): PlacesResponseDto {
   };
 }
 
-export type GeocoderPlace = {
-  name: string;
-  latitude: number;
-  longitude: number;
-  admin1name: string;
-  admin2name: string;
-  country: string;
-  country_code: string;
-  type: string;
-};
-
 export function mapGeocoderPlace(place: GeocoderPlace): PlacesResponseDto {
   return {
     name: place.name,
@@ -456,7 +446,7 @@ export function mapGeocoderPlace(place: GeocoderPlace): PlacesResponseDto {
     admin2name: place.admin2name || undefined,
     country: place.country || undefined,
     countryCode: /^[a-z]{2}$/i.test(place.country_code) ? place.country_code : undefined,
-    type: place.type,
+    type: place.type || undefined,
   };
 }
 

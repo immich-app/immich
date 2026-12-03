@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { defaults } from 'src/dtos/config.dto.js';
 import { GeocoderRepository } from 'src/repositories/geocoder.repository.js';
+import { LoggingRepository } from 'src/repositories/logging.repository.js';
 import { ProcessRepository } from 'src/repositories/process.repository.js';
 import { GeocoderService } from 'src/services/geocoder.service.js';
 import { newTestService } from 'test/utils.js';
@@ -29,11 +30,13 @@ describe(GeocoderRepository.name, () => {
   let service: GeocoderService;
   let root: string;
   let processes: ProcessRepository;
+  let logger: LoggingRepository;
   let datasets: GeocoderRepository;
   beforeEach(async () => {
     root = await mkdtemp(join(tmpdir(), 'geocoder-'));
     processes = new ProcessRepository();
-    datasets = new GeocoderRepository(processes);
+    logger = LoggingRepository.create();
+    datasets = new GeocoderRepository(processes, logger);
     service = newTestService(GeocoderService, { geocoder: datasets }).sut;
   });
 

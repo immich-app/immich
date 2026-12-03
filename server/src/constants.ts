@@ -13,6 +13,7 @@ import {
 import { Resource } from 'src/resource-paths.js';
 
 const mebibyte = 1024 ** 2;
+export const GeocoderPlaceSearchLimit = 20;
 export const GeocoderSearchBudget = {
   cities: { searchBytes: 64 * mebibyte, searchScratch: 160 * mebibyte },
   streets: { searchBytes: 128 * mebibyte, searchScratch: 256 * mebibyte },

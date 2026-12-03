@@ -1,5 +1,5 @@
 import { geocoder } from '@immich/native-core';
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import type { ChildProcess } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import {
@@ -18,12 +18,22 @@ import {
 } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { GeocoderNetworkFilesystems, GeocoderSmokeCities } from 'src/constants.js';
-import type { GeocoderPlace } from 'src/dtos/search.dto.js';
+import { GeocoderNetworkFilesystems, GeocoderPlaceSearchLimit, GeocoderSmokeCities } from 'src/constants.js';
 import { type DatasetManifest, type GeocoderConfig } from 'src/repositories/geocoder-mirror.repository.js';
+import { LoggingRepository } from 'src/repositories/logging.repository.js';
 import { ProcessRepository } from 'src/repositories/process.repository.js';
 import { hasSharedGeocoderLocks } from 'src/utils/geocoder-filesystem.js';
 
+export type GeocoderPlace = {
+  name: string;
+  latitude: number;
+  longitude: number;
+  admin1name: string;
+  admin2name: string;
+  country: string;
+  country_code: string;
+  type: string;
+};
 export type DatasetPaths = { root: string; seed: string };
 export type ServingGeneration = {
   name: string;
@@ -37,7 +47,6 @@ type Reader = ServingGeneration & {
   searchEngine?: geocoder.DatasetInfo['searchEngine'];
   lease?: FileHandle;
 };
-const PLACE_SEARCH_LIMIT = 20;
 const isMissing = (error: unknown) => (error as NodeJS.ErrnoException).code === 'ENOENT';
 const exitCode = (child: ChildProcess) =>
   new Promise<number | null>((resolve, reject) => {
@@ -47,10 +56,14 @@ const exitCode = (child: ChildProcess) =>
 
 @Injectable()
 export class GeocoderRepository {
-  private logger = new Logger(GeocoderRepository.name);
   private reader?: Reader;
   private writer?: FileHandle;
-  constructor(private processRepository: ProcessRepository) {}
+  constructor(
+    private processRepository: ProcessRepository,
+    private logger: LoggingRepository,
+  ) {
+    this.logger.setContext(GeocoderRepository.name);
+  }
 
   serving(): ServingGeneration | null {
     if (!this.reader) {
@@ -73,7 +86,7 @@ export class GeocoderRepository {
 
     const response = await reader.handle.searchPlaces(
       name,
-      PLACE_SEARCH_LIMIT,
+      GeocoderPlaceSearchLimit,
       reader.searchEngine === 'v3' ? options : undefined,
     );
     return JSON.parse(response);

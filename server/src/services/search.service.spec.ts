@@ -101,7 +101,7 @@ describe(SearchService.name, () => {
       expect(mocks.search.searchPlaces).not.toHaveBeenCalled();
     });
 
-    it('omits an unknown country code from the geocoder', async () => {
+    it('omits empty place fields and an unknown country code from the geocoder', async () => {
       const config = structuredClone(defaults);
       config.reverseGeocoding.geocoder.enabled = true;
       vi.spyOn(sut, 'getConfig').mockResolvedValue(config);
@@ -114,12 +114,10 @@ describe(SearchService.name, () => {
           admin2name: '',
           country: '',
           country_code: '\0\0',
-          type: 'island',
+          type: '',
         },
       ]);
-      await expect(sut.searchPlaces({ name })).resolves.toEqual([
-        { name: 'Island', latitude: 0, longitude: 0, type: 'island' },
-      ]);
+      await expect(sut.searchPlaces({ name })).resolves.toEqual([{ name: 'Island', latitude: 0, longitude: 0 }]);
     });
 
     it('preserves an empty result from the serving generation', async () => {

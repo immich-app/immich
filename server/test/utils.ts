@@ -363,7 +363,7 @@ export const getMocks = () => {
     email: automock(EmailRepository, { args: [loggerMock] }),
     // eslint-disable-next-line no-sparse-arrays
     event: automock(EventRepository, { args: [, , loggerMock], strict: false }),
-    geocoder: automock(GeocoderRepository, { strict: false }),
+    geocoder: automock(GeocoderRepository, { args: [undefined, loggerMock], strict: false }),
     geocoderMirror: automock(GeocoderMirrorRepository, { strict: false }),
     integrityReport: automock(IntegrityRepository, { strict: false }),
     job: newJobRepositoryMock(),

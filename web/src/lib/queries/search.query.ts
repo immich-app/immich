@@ -42,8 +42,8 @@ export const searchPlacesQuery = (params: SearchPlacesParams) =>
     staleTime: 0,
   });
 
-export const formatPlaceLabel = ({ name, admin1name, admin2name, country, type }: PlacesResponseDto) =>
-  type === undefined
+export const formatPlaceLabel = ({ name, admin1name, admin2name, country, countryCode, type }: PlacesResponseDto) =>
+  country === undefined && countryCode === undefined && type === undefined
     ? [name, admin1name, admin2name].filter(Boolean).join(', ')
     : [...new Set([name, admin2name, admin1name, country].filter(Boolean))].join(', ');
 
