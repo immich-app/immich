@@ -3,10 +3,10 @@
   import { getServerConfigQuery } from '#lib/queries/server-info.query.ts';
   import { updateAdminOnboardingMutation } from '#lib/queries/system-metadata.query.ts';
   import {
-    updateMyAdminOnboardingMutation,
     getMyAdminOnboardingQuery,
     getUserOnboardingQuery,
     setUserOnboardingMutation,
+    updateMyAdminOnboardingMutation,
   } from '#lib/queries/user.query.ts';
   import { getOnboardingSteps, getPendingAdminSteps, onboardingRoute } from '#lib/utils/onboarding.ts';
   import {
@@ -59,7 +59,7 @@
   const server = createPreloadedQuery(getServerConfigQuery);
   const user = createPreloadedQuery(getUserOnboardingQuery);
   const progress = createQuery(() => ({ ...getMyAdminOnboardingQuery(), enabled: data.isAdmin }));
-  const acknowledge = createMutation(updateMyAdminOnboardingMutation);
+  const updateProgress = createMutation(updateMyAdminOnboardingMutation);
   const finishServer = createMutation(updateAdminOnboardingMutation);
   const finishUser = createMutation(setUserOnboardingMutation);
 
@@ -93,16 +93,21 @@
     }
   });
 
-  const advance = async (skip: boolean) => {
+  const navigate = async (action: 'previous' | 'next' | 'skip') => {
     const currentStep = stepId;
     const next = nextStep;
+    const previous = previousStep;
     saving = true;
     try {
-      if (!skip) {
+      if (action !== 'skip') {
         await stepActions?.save?.();
       }
+      if (action === 'previous') {
+        await goto(onboardingRoute(data.continueUrl, previous));
+        return;
+      }
       if (currentStep && pendingAdminSteps.includes(currentStep) && progress.data) {
-        await acknowledge.mutateAsync([{ adminOnboardingProgressUpdateDto: { stepId: currentStep } }]);
+        await updateProgress.mutateAsync([{ adminOnboardingProgressUpdateDto: { stepId: currentStep } }]);
       }
       if (!next && needsServerSetup) {
         await finishServer.mutateAsync([{ adminOnboardingUpdateDto: { isOnboarded: true } }]);
@@ -134,9 +139,9 @@
         title={stepTitle(stepId)}
         icon={step?.icon}
         disabled={saving}
-        onNext={() => advance(false)}
-        onSkip={isAdminStep && stepActions?.save ? () => advance(true) : undefined}
-        onPrevious={() => goto(onboardingRoute(data.continueUrl, previousStep))}
+        onNext={() => navigate('next')}
+        onSkip={isAdminStep && stepActions?.save ? () => navigate('skip') : undefined}
+        onPrevious={() => navigate('previous')}
         previousTitle={stepTitle(previousStep)}
         nextTitle={stepTitle(nextStep)}
       >

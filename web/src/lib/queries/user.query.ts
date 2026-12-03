@@ -2,7 +2,6 @@ import { getHeatmapRange } from '#lib';
 import { asMutation, queryClient } from '#lib/queries/client.ts';
 import { QueryKeys } from '#lib/queries/query-keys.ts';
 import {
-  updateMyAdminOnboarding,
   createProfileImage,
   deleteProfileImage,
   deleteUserLicense,
@@ -16,6 +15,7 @@ import {
   searchUsers,
   setUserLicense,
   setUserOnboarding,
+  updateMyAdminOnboarding,
   updateMyPreferences,
   updateMyUser,
   type CalendarHeatmapType,

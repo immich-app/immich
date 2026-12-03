@@ -182,3 +182,27 @@ test('skips settings and acknowledges the step without saving', async ({ data, a
   expect(api.updateAdminConfig).not.toHaveBeenCalled();
   expect(router.url.pathname).toBe(Route.photos());
 });
+
+test('saves settings when going back and keeps the admin step pending', async ({
+  data,
+  api,
+  router,
+  render,
+  settle,
+}) => {
+  data.isOnboarded = false;
+  data.adminOnboardingSteps = ['server_privacy'];
+  const wasEnabled = data.adminConfig.map.enabled;
+  await router.goto(Route.onboarding({ step: 'server_privacy' }));
+  await render(Page, load);
+
+  await page.getByRole('switch').first().click();
+  await page.getByRole('button', { name: 'language', exact: true }).click();
+  await settle();
+
+  expect(api.updateAdminConfig).toHaveBeenCalledWith({
+    body: expect.objectContaining({ map: expect.objectContaining({ enabled: !wasEnabled }) }),
+  });
+  expect(api.updateMyAdminOnboarding).not.toHaveBeenCalled();
+  expect(router.url.searchParams.get('step')).toBe('language');
+});
