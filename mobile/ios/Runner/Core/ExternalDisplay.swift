@@ -1,3 +1,4 @@
+import AVFoundation
 import UIKit
 
 enum ExternalDisplay {
@@ -48,8 +49,26 @@ enum ExternalDisplay {
   }
 
   static func show(_ photo: UIImage) {
+    currentAssetView.transform = .identity
     currentAssetView.image = photo
     replaceMirrorWithContent()
+  }
+
+  static func zoomCurrentAsset(zoom: Double, centerX: Double, centerY: Double) {
+    guard let fittedAssetSize else {
+      return
+    }
+
+    currentAssetView.transform = CGAffineTransform(
+      translationX: (0.5 - centerX) * fittedAssetSize.width * zoom,
+      y: (0.5 - centerY) * fittedAssetSize.height * zoom
+    ).scaledBy(x: zoom, y: zoom)
+  }
+
+  private static var fittedAssetSize: CGSize? {
+    return currentAssetView.image.map {
+      AVMakeRect(aspectRatio: $0.size, insideRect: currentAssetView.bounds).size
+    }
   }
 
   private static func embed(_ subviews: [UIView], in containerView: UIView) {

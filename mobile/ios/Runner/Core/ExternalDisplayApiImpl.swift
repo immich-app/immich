@@ -26,6 +26,10 @@ class ExternalDisplayApiImpl: ExternalDisplayApi {
     }
   }
 
+  func setZoom(zoom: Double, centerX: Double, centerY: Double) throws {
+    ExternalDisplay.zoomCurrentAsset(zoom: zoom, centerX: centerX, centerY: centerY)
+  }
+
   private static func key(of photo: ExternalDisplayPhoto) -> String? {
     photo.remoteUrl ?? photo.localAssetId
   }

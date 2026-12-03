@@ -10,10 +10,12 @@ import 'package:immich_mobile/domain/models/events.model.dart';
 import 'package:immich_mobile/domain/services/timeline.service.dart';
 import 'package:immich_mobile/domain/utils/event_stream.dart';
 import 'package:immich_mobile/extensions/build_context_extensions.dart';
+import 'package:immich_mobile/extensions/platform_extensions.dart';
 import 'package:immich_mobile/extensions/scroll_extensions.dart';
 import 'package:immich_mobile/presentation/widgets/asset_viewer/asset_details.widget.dart';
 import 'package:immich_mobile/presentation/widgets/asset_viewer/asset_stack.provider.dart';
 import 'package:immich_mobile/presentation/widgets/asset_viewer/asset_stack.widget.dart';
+import 'package:immich_mobile/presentation/widgets/asset_viewer/external_display_photo.dart';
 import 'package:immich_mobile/presentation/widgets/asset_viewer/ocr_overlay.widget.dart';
 import 'package:immich_mobile/presentation/widgets/asset_viewer/video_viewer.widget.dart';
 import 'package:immich_mobile/presentation/widgets/images/image_provider.dart';
@@ -21,6 +23,7 @@ import 'package:immich_mobile/presentation/widgets/images/progressive_image.widg
 import 'package:immich_mobile/presentation/widgets/images/thumbnail.widget.dart';
 import 'package:immich_mobile/providers/asset_viewer/asset_viewer.provider.dart';
 import 'package:immich_mobile/providers/asset_viewer/is_motion_video_playing.provider.dart';
+import 'package:immich_mobile/providers/infrastructure/platform.provider.dart';
 import 'package:immich_mobile/providers/infrastructure/settings.provider.dart';
 import 'package:immich_mobile/providers/infrastructure/timeline.provider.dart';
 import 'package:immich_mobile/providers/view_intent/view_intent_file_path.provider.dart';
@@ -43,6 +46,8 @@ class AssetPage extends ConsumerStatefulWidget {
 class _AssetPageState extends ConsumerState<AssetPage> {
   PhotoViewControllerBase? _viewController;
   StreamSubscription? _scaleBoundarySub;
+  StreamSubscription? _externalDisplayZoomSub;
+  ExternalDisplayZoom _zoomSentToExternalDisplay = unzoomed;
   StreamSubscription? _eventSubscription;
 
   AssetViewerStateNotifier get _viewer => ref.read(assetViewerProvider.notifier);
@@ -94,6 +99,7 @@ class _AssetPageState extends ConsumerState<AssetPage> {
   void dispose() {
     _scrollController.dispose();
     unawaited(_scaleBoundarySub?.cancel());
+    unawaited(_externalDisplayZoomSub?.cancel());
     unawaited(_eventSubscription?.cancel());
     super.dispose();
   }
@@ -346,7 +352,31 @@ class _AssetPageState extends ConsumerState<AssetPage> {
     return math.min(maxWidth / r, maxHeight);
   }
 
+  void _listenForExternalDisplayZoom(PhotoViewControllerBase controller) {
+    if (!CurrentPlatform.isIOS || (controller == _viewController && _externalDisplayZoomSub != null)) {
+      return;
+    }
+    unawaited(_externalDisplayZoomSub?.cancel());
+    _externalDisplayZoomSub = controller.outputStateStream.listen((viewerState) {
+      final scaleBoundaries = controller.scaleBoundaries;
+      if (scaleBoundaries == null) {
+        return;
+      }
+      final zoom = externalDisplayZoom(
+        viewerState,
+        fittedScale: scaleBoundaries.initialScale,
+        photoSize: scaleBoundaries.childSize,
+      );
+      if (zoom == _zoomSentToExternalDisplay) {
+        return;
+      }
+      _zoomSentToExternalDisplay = zoom;
+      unawaited(ref.read(externalDisplayApiProvider).setZoom(zoom.zoom, zoom.centerX, zoom.centerY));
+    });
+  }
+
   void _onPageBuild(PhotoViewControllerBase controller) {
+    _listenForExternalDisplayZoom(controller);
     _viewController = controller;
     _listenForScaleBoundaries(controller);
   }
