@@ -40,6 +40,7 @@ describe(QueueService.name, () => {
     it.each([true, false])('checks the dataset when nightly updates are %s', async (enabled) => {
       const config = structuredClone(defaults);
       config.reverseGeocoding.geocoder.enabled = true;
+      config.reverseGeocoding.geocoder.updates = 'mirror';
       config.nightlyTasks.geocoderUpdate = enabled;
       vi.spyOn(sut, 'getConfig').mockResolvedValue(config);
       await sut.handleNightlyJobs();

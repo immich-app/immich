@@ -31,6 +31,7 @@ import {
   SystemMetadataKey,
   TranscodeTarget,
   UserMetadataKey,
+  type GeocoderPhase,
 } from 'src/enum.js';
 
 export type DeepPartial<T> = T extends Date
@@ -519,7 +520,7 @@ export type MediaLocation = { location: string };
 
 export interface SystemMetadata extends Record<SystemMetadataKey, Record<string, any>> {
   [SystemMetadataKey.GeocoderState]: {
-    phase?: 'checking' | 'downloading' | 'patching' | 'verifying' | 'ready' | 'error';
+    phase?: GeocoderPhase;
     lastCheck?: string;
     lastAudit?: string;
     badGeneration?: string;

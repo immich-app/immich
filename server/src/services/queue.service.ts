@@ -284,7 +284,11 @@ export class QueueService extends BaseService {
     const config = await this.getConfig({ withCache: false });
     const jobs: JobItem[] = [];
 
-    if (config.reverseGeocoding.geocoder.enabled && config.nightlyTasks.geocoderUpdate) {
+    if (
+      config.reverseGeocoding.geocoder.enabled &&
+      config.reverseGeocoding.geocoder.updates === 'mirror' &&
+      config.nightlyTasks.geocoderUpdate
+    ) {
       jobs.push({ name: JobName.GeocoderUpdate, data: { nightly: true } });
     }
 

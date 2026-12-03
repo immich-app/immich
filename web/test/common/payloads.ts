@@ -6,6 +6,7 @@ import {
   CQMode,
   Colorspace,
   GeocoderPreset,
+  GeocoderUpdates,
   ImageEffort,
   ImageFormat,
   LogLevel,
@@ -239,8 +240,9 @@ const adminConfig = (overrides: Partial<ResponseOf<'getAdminConfig'>> = {}): Res
     geocoder: {
       enabled: false,
       preset: GeocoderPreset.Cities,
+      updates: GeocoderUpdates.Off,
       mirrorUrl: 'https://geoshenanigans-reverse-geocoding.t3.tigrisfiles.io/geocoder',
-      customise: { region: null, mode: null, quality: null, poiTier: null, water: null, names: null },
+      customize: { region: null, mode: null, quality: null, poiTier: null, water: null, names: null },
     },
   },
   metadata: { faces: { import: false } },

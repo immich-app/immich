@@ -26,7 +26,6 @@ type EventMap = {
   // app events
   AppBootstrap: [];
   AppShutdown: [];
-  GeocoderDatasetSwapped: [];
   AppRestart: [AppRestartEvent];
 
   ConfigInit: [{ newConfig: SystemConfig }];
@@ -115,6 +114,7 @@ type EventMap = {
 
   MaintenanceStatus: [MaintenanceStatusResponseDto];
   MaintenanceWebsocketConnect: [{ clientId: string; isAuthenticated: boolean }];
+  GeocoderDatasetSwapped: [];
 };
 
 export type AppRestartEvent = {

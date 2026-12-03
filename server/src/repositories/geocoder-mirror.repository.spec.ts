@@ -5,13 +5,11 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { defaults } from 'src/dtos/config.dto.js';
-import {
-  GeocoderMirrorRepository,
-  type DatasetManifest,
-} from 'src/repositories/geocoder-mirror.repository.js';
+import { GeocoderPreset } from 'src/enum.js';
+import { GeocoderMirrorRepository, type DatasetManifest } from 'src/repositories/geocoder-mirror.repository.js';
 import { GeocoderRepository } from 'src/repositories/geocoder.repository.js';
-import { assemblyCopyBytes, loadGeocoderChain } from 'src/services/geocoder-update.js';
 import { ProcessRepository } from 'src/repositories/process.repository.js';
+import { assemblyCopyBytes, loadGeocoderChain } from 'src/services/geocoder-update.js';
 
 const wanted = { region: 'test', mode: 'admin', quality: 'exact', poi_tier: 'none', water: 'none', names: 'en' };
 const source = 'test/admin/places.bin';
@@ -57,7 +55,7 @@ describe(GeocoderMirrorRepository.name, () => {
       latest: target.latest,
       wanted: datasets.resolveSelection(target.manifest, config),
       builds: { [latest]: { manifest: target.manifest } },
-      local: { selection: wanted, preset: 'cities', buildDate: first, patchVersion: 3, buildVersion: 2 },
+      local: { selection: wanted, preset: GeocoderPreset.Cities, buildDate: first, patchVersion: 3, buildVersion: 2 },
       searchBytes: 0,
       searchScratch: 0,
       availableBytes: 128 * GiB,
@@ -136,13 +134,13 @@ describe(GeocoderMirrorRepository.name, () => {
 
   it('rejects an overridden axis absent from the manifest', () => {
     const config = structuredClone(defaults.reverseGeocoding.geocoder);
-    config.customise.region = 'unknown';
+    config.customize.region = 'unknown';
     expect(() => datasets.resolveSelection(manifest(latest, second), config)).toThrow('Invalid geocoder region');
   });
 
   it('limits hosted presets to Cities and rejects an invalid native selection', () => {
     const config = structuredClone(defaults.reverseGeocoding.geocoder);
-    config.preset = 'max';
+    config.preset = GeocoderPreset.Max;
     const data = manifest(latest, second);
     data.presets[0].id = 'max';
     expect(() => datasets.resolveSelection(data, config)).toThrow('Unavailable geocoder preset');

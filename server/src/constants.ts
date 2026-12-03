@@ -349,4 +349,5 @@ export const GeocoderSmokeCities: Record<string, [number, number, string]> = {
 };
 
 export const GeocoderNetworkFilesystems = new Set([0x69_69, 0xff_53_4d_42, 0xfe_53_4d_42]);
-export const GeocoderLockWarning = 'The geocoder volume needs server-side file locks. Retired generations will be retained.';
+export const GeocoderLockWarning =
+  'The geocoder volume needs server-side file locks. Retired generations will be retained.';

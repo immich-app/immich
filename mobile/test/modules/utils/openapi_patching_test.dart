@@ -30,7 +30,18 @@ void main() {
       expect(config.enabled, isTrue);
       expect(config.geocoder.enabled, isFalse);
       expect(config.geocoder.preset, GeocoderPreset.cities);
-      expect(config.geocoder.customise.region, isNull);
+      expect(config.geocoder.updates, GeocoderUpdates.off);
+      expect(config.geocoder.customize.region, isNull);
+    });
+
+    test('preserves older geocoder selection and configuration values', () {
+      final selection = <String, dynamic>{'poi_tier': 'major'};
+      upgradeDto(selection, 'GeocoderSelectionDto');
+      expect(selection['poiTier'], 'major');
+      final config = <String, dynamic>{'customise': {'region': 'test'}};
+      upgradeDto(config, 'AdminConfigGeocoderDto');
+      expect(config['customize']['region'], 'test');
+      expect(config['updates'], 'off');
     });
 
     test('reads nightly settings with and without an explicit geocoder preference', () {

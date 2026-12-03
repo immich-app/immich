@@ -78,6 +78,16 @@ describe(GeocoderRepository.name, () => {
     expect(datasets.serving()?.path).toBe(live);
   });
 
+  it('preserves an unleased generation after the pointer is lost, even past the grace period', async () => {
+    await datasets.init(root);
+    await mkdir(join(root, 'generations', 'restored'));
+    const marker = join(root, 'retired', 'restored');
+    await writeFile(marker, 'recoverable');
+    await utimes(marker, new Date(0), new Date(0));
+    expect(await datasets.cleanup(root)).toBe(true);
+    await expect(readFile(marker, 'utf8')).resolves.toBe('recoverable');
+  });
+
   it('treats a truncated manifest cache as a miss', async () => {
     await datasets.init(root);
     await writeFile(join(root, 'mirror-cache', 'manifest.json'), '{');
@@ -117,7 +127,9 @@ describe(GeocoderRepository.name, () => {
       await writeFile(join(root, 'current'), 'current\n');
       await writeFile(join(root, 'retired', 'old'), '');
       await utimes(join(root, 'retired', 'old'), new Date(0), new Date(0));
-      const disk = vi.spyOn(datasets, 'disk').mockResolvedValue({ availableBytes: 0, network: true, unsafeLocks: true });
+      const disk = vi
+        .spyOn(datasets, 'disk')
+        .mockResolvedValue({ availableBytes: 0, network: true, unsafeLocks: true });
       expect(await datasets.cleanup(root)).toBe(false);
       expect(await datasets.retained(root)).toContain('old');
       disk.mockRestore();

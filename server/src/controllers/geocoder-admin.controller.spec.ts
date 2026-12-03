@@ -1,6 +1,6 @@
 import request from 'supertest';
 import { GeocoderAdminController } from 'src/controllers/geocoder-admin.controller.js';
-import { Permission } from 'src/enum.js';
+import { GeocoderPreset, Permission } from 'src/enum.js';
 import { GeocoderService } from 'src/services/geocoder.service.js';
 import { controllerSetup, mockBaseService } from 'test/utils.js';
 
@@ -10,7 +10,7 @@ it('requires admin system metadata access to read geocoder status', async () => 
   try {
     service.getStatus.mockResolvedValue({
       enabled: false,
-      desiredPreset: 'cities',
+      desiredPreset: GeocoderPreset.Cities,
       desiredSelection: null,
       serving: null,
       networkFilesystem: false,

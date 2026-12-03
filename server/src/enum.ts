@@ -395,7 +395,6 @@ export const ConfigSourceSchema = z
   .meta({ id: 'ConfigSource' });
 
 export enum SystemMetadataKey {
-  GeocoderState = 'geocoder-state',
   MediaLocation = 'MediaLocation',
   ReverseGeocodingState = 'reverse-geocoding-state',
   FacialRecognitionState = 'facial-recognition-state',
@@ -408,6 +407,7 @@ export enum SystemMetadataKey {
   VersionCheckState = 'version-check-state',
   License = 'license',
   IntegrityChecksumCheckpoint = 'integrity-checksum-checkpoint',
+  GeocoderState = 'geocoder-state',
 }
 
 export enum UserMetadataKey {
@@ -494,7 +494,6 @@ export const IntegrityReportSchema = z
   .meta({ id: 'IntegrityReport' });
 
 export enum ManualJobName {
-  GeocoderUpdate = 'geocoder-update',
   PersonCleanup = 'person-cleanup',
   TagCleanup = 'tag-cleanup',
   UserCleanup = 'user-cleanup',
@@ -510,6 +509,7 @@ export enum ManualJobName {
   IntegrityMissingFilesDeleteAll = `integrity-missing-files-delete-all`,
   IntegrityUntrackedFilesDeleteAll = `integrity-untracked-files-delete-all`,
   IntegrityChecksumFilesDeleteAll = `integrity-checksum-mismatch-delete-all`,
+  GeocoderUpdate = 'geocoder-update',
 }
 
 export const ManualJobNameSchema = z.enum(ManualJobName).describe('Manual job name').meta({ id: 'ManualJobName' });
@@ -918,9 +918,6 @@ export enum QueueJobStatus {
 export const QueueJobStatusSchema = z.enum(QueueJobStatus).describe('Queue job status').meta({ id: 'QueueJobStatus' });
 
 export enum JobName {
-  GeocoderInstall = 'GeocoderInstall',
-  GeocoderUpdate = 'GeocoderUpdate',
-  GeocoderCleanup = 'GeocoderCleanup',
   AssetDelete = 'AssetDelete',
   AssetDeleteCheck = 'AssetDeleteCheck',
   AssetDetectFacesQueueAll = 'AssetDetectFacesQueueAll',
@@ -1012,6 +1009,9 @@ export enum JobName {
   IntegrityChecksumFilesRefresh = 'IntegrityChecksumFilesRefresh',
   IntegrityDeleteReportType = 'IntegrityDeleteReportType',
   IntegrityDeleteReports = 'IntegrityDeleteReports',
+  GeocoderInstall = 'GeocoderInstall',
+  GeocoderUpdate = 'GeocoderUpdate',
+  GeocoderCleanup = 'GeocoderCleanup',
 }
 
 export const JobNameSchema = z.enum(JobName).describe('Job name').meta({ id: 'JobName' });
@@ -1049,7 +1049,6 @@ export enum VectorIndex {
 }
 
 export enum DatabaseLock {
-  GeocoderDataset = 950,
   GeodataImport = 100,
   Migrations = 200,
   SystemFileMounts = 300,
@@ -1069,6 +1068,7 @@ export enum DatabaseLock {
   HlsSessionCleanup = 850,
   FacialRecognition = 900,
   DuplicateDetection = 1000,
+  GeocoderDataset = 950,
 }
 
 export enum MaintenanceAction {
@@ -1386,3 +1386,27 @@ export const ServerFeatureLevelSchema = z
     id: 'ServerFeatureLevel',
     ...asIntegerEnum(ServerFeatureLevel),
   });
+
+export enum GeocoderPreset {
+  Cities = 'cities',
+  Standard = 'standard',
+  Streets = 'streets',
+  Addresses = 'addresses',
+  Max = 'max',
+}
+
+export const GeocoderPresetSchema = z
+  .enum(GeocoderPreset)
+  .describe('Geocoder dataset preset')
+  .meta({ id: 'GeocoderPreset' });
+
+export enum GeocoderPhase {
+  Checking = 'checking',
+  Downloading = 'downloading',
+  Patching = 'patching',
+  Verifying = 'verifying',
+  Ready = 'ready',
+  Error = 'error',
+}
+
+export const GeocoderPhaseSchema = z.enum(GeocoderPhase).describe('Dataset job phase').meta({ id: 'GeocoderPhase' });

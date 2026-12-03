@@ -388,7 +388,7 @@ export type AdminConfigPasswordLoginDto = {
     /** Enabled */
     enabled: boolean;
 };
-export type AdminConfigGeocoderCustomiseDto = {
+export type AdminConfigGeocoderCustomizeDto = {
     /** Coverage override */
     mode: string | null;
     /** Names override */
@@ -403,12 +403,13 @@ export type AdminConfigGeocoderCustomiseDto = {
     water: string | null;
 };
 export type AdminConfigGeocoderDto = {
-    customise: AdminConfigGeocoderCustomiseDto;
+    customize: AdminConfigGeocoderCustomizeDto;
     /** Serve the geocoder dataset */
     enabled: boolean;
-    /** Dataset mirror URL (empty for offline use) */
+    /** Trusted dataset mirror base URL */
     mirrorUrl: string;
     preset: GeocoderPreset;
+    updates: GeocoderUpdates;
 };
 export type AdminConfigReverseGeocodingDto = {
     /** Enabled */
@@ -551,33 +552,53 @@ export type DatabaseBackupUploadDto = {
     file?: Blob;
 };
 export type GeocoderSelectionDto = {
+    /** Coverage mode */
     mode: string;
+    /** Place name coverage */
     names: string;
-    poi_tier: string;
+    /** Point of interest tier */
+    poiTier: string;
+    /** Geometry precision */
     quality: string;
+    /** Region identifier */
     region: string;
+    /** Water coverage */
     water: string;
 };
 export type GeocoderGenerationDto = {
+    /** Dataset publication date */
     buildDate: string;
+    /** Uncompressed dataset size in bytes */
     bytes: number;
+    /** Serving generation identifier */
     name: string;
-    preset: string;
+    preset: GeocoderPreset;
     selection: GeocoderSelectionDto;
     source: GeocoderSource;
 };
 export type GeocoderStatusResponseDto = {
+    /** Generation quarantined after an integrity failure */
     badGeneration?: string;
-    desiredPreset: string;
+    desiredPreset: GeocoderPreset;
+    /** Requested selection, when it can be resolved */
     desiredSelection: GeocoderSelectionDto | null;
+    /** Whether this worker serves geocoder data */
     enabled: boolean;
+    /** Dataset error or filesystem warning */
     error?: string;
+    /** Start of the latest completed integrity audit */
     lastAudit?: string;
+    /** Start of the latest update check */
     lastCheck?: string;
+    /** Whether the dataset is on a network filesystem */
     networkFilesystem: boolean;
-    phase?: string;
+    /** Latest dataset job phase */
+    phase?: GeocoderPhase;
+    /** Bytes required to stage the update */
     requiredBytes?: number;
+    /** Generation currently open on this worker */
     serving: GeocoderGenerationDto | null;
+    /** Additional free bytes required to stage the update */
     shortfall?: number;
 };
 export type IntegrityReportResponseDto = {
@@ -8577,11 +8598,23 @@ export enum GeocoderPreset {
     Addresses = "addresses",
     Max = "max"
 }
+export enum GeocoderUpdates {
+    Off = "off",
+    Mirror = "mirror"
+}
 export enum ConfigSource {
     Default = "default",
     Database = "database",
     File = "file",
     Env = "env"
+}
+export enum GeocoderPhase {
+    Checking = "checking",
+    Downloading = "downloading",
+    Patching = "patching",
+    Verifying = "verifying",
+    Ready = "ready",
+    Error = "error"
 }
 export enum GeocoderSource {
     Bundled = "bundled",
@@ -8894,7 +8927,6 @@ export enum SourceType {
     Manual = "manual"
 }
 export enum ManualJobName {
-    GeocoderUpdate = "geocoder-update",
     PersonCleanup = "person-cleanup",
     TagCleanup = "tag-cleanup",
     UserCleanup = "user-cleanup",
@@ -8909,7 +8941,8 @@ export enum ManualJobName {
     IntegrityChecksumMismatchRefresh = "integrity-checksum-mismatch-refresh",
     IntegrityMissingFilesDeleteAll = "integrity-missing-files-delete-all",
     IntegrityUntrackedFilesDeleteAll = "integrity-untracked-files-delete-all",
-    IntegrityChecksumMismatchDeleteAll = "integrity-checksum-mismatch-delete-all"
+    IntegrityChecksumMismatchDeleteAll = "integrity-checksum-mismatch-delete-all",
+    GeocoderUpdate = "geocoder-update"
 }
 export enum QueueName {
     ThumbnailGeneration = "thumbnailGeneration",
@@ -8977,9 +9010,6 @@ export enum QueueJobStatus {
     Waiting = "waiting"
 }
 export enum JobName {
-    GeocoderInstall = "GeocoderInstall",
-    GeocoderUpdate = "GeocoderUpdate",
-    GeocoderCleanup = "GeocoderCleanup",
     AssetDelete = "AssetDelete",
     AssetDeleteCheck = "AssetDeleteCheck",
     AssetDetectFacesQueueAll = "AssetDetectFacesQueueAll",
@@ -9045,7 +9075,10 @@ export enum JobName {
     IntegrityChecksumFiles = "IntegrityChecksumFiles",
     IntegrityChecksumFilesRefresh = "IntegrityChecksumFilesRefresh",
     IntegrityDeleteReportType = "IntegrityDeleteReportType",
-    IntegrityDeleteReports = "IntegrityDeleteReports"
+    IntegrityDeleteReports = "IntegrityDeleteReports",
+    GeocoderInstall = "GeocoderInstall",
+    GeocoderUpdate = "GeocoderUpdate",
+    GeocoderCleanup = "GeocoderCleanup"
 }
 export enum SearchOrderField {
     FileCreatedAt = "fileCreatedAt",

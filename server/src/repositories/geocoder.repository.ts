@@ -4,16 +4,25 @@ import AsyncLock from 'async-lock';
 import { isEqual } from 'lodash-es';
 import type { ChildProcess } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
-import { FileHandle, link, mkdir, open, readFile, readdir, realpath, rename, rm, statfs, writeFile } from 'node:fs/promises';
+import {
+  FileHandle,
+  link,
+  mkdir,
+  open,
+  readFile,
+  readdir,
+  realpath,
+  rename,
+  rm,
+  statfs,
+  writeFile,
+} from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { hasSharedGeocoderLocks } from 'src/utils/geocoder-filesystem.js';
 import { GeocoderCleanupDelay, GeocoderNetworkFilesystems, GeocoderSmokeCities } from 'src/constants.js';
-import {
-  type DatasetManifest,
-  type GeocoderConfig,
-} from 'src/repositories/geocoder-mirror.repository.js';
+import { type DatasetManifest, type GeocoderConfig } from 'src/repositories/geocoder-mirror.repository.js';
 import { ProcessRepository } from 'src/repositories/process.repository.js';
+import { hasSharedGeocoderLocks } from 'src/utils/geocoder-filesystem.js';
 
 export type DatasetPaths = { root: string; seed: string };
 export type ServingGeneration = {
@@ -77,7 +86,7 @@ export class GeocoderRepository {
   }
 
   private overrides(config: GeocoderConfig) {
-    const { poiTier, ...axes } = config.customise;
+    const { poiTier, ...axes } = config.customize;
     return Object.fromEntries(Object.entries({ ...axes, poi_tier: poiTier }).filter(([, value]) => value !== null));
   }
 
@@ -203,8 +212,11 @@ export class GeocoderRepository {
       let warning: string | undefined;
       try {
         let name = await this.current(root);
-        if (!name && (await this.generations(root)).length > 0) {
-          throw new Error('The current geocoder generation pointer is missing');
+        if (!name) {
+          const generations = await this.generations(root);
+          if (generations.length > 0) {
+            throw new Error('The current geocoder generation pointer is missing');
+          }
         }
         if (name && name === badGeneration) {
           name = null;
@@ -265,7 +277,9 @@ export class GeocoderRepository {
     try {
       const { type, bsize, bavail } = await statfs(root);
       const network = GeocoderNetworkFilesystems.has(type >>> 0);
-      const unsafeLocks = network && !hasSharedGeocoderLocks(await realpath(root), await readFile('/proc/self/mountinfo', 'utf8').catch(() => ''));
+      const unsafeLocks =
+        network &&
+        !hasSharedGeocoderLocks(await realpath(root), await readFile('/proc/self/mountinfo', 'utf8').catch(() => ''));
       return { availableBytes: bsize * bavail, network, unsafeLocks };
     } catch (error) {
       if (isMissing(error) && dirname(root) !== root) {
@@ -341,7 +355,8 @@ export class GeocoderRepository {
 
   async retained(root: string) {
     const generations = await this.generations(root);
-    if ((await this.disk(root)).unsafeLocks) {
+    const { unsafeLocks } = await this.disk(root);
+    if (unsafeLocks) {
       return generations;
     }
     const names: string[] = [];
@@ -419,7 +434,8 @@ export class GeocoderRepository {
     await rm(join(root, 'mirror-cache', 'manifest.json.new'), { force: true });
     const current = await this.current(root);
     const names = await this.generations(root);
-    if ((await this.disk(root)).unsafeLocks) {
+    const { unsafeLocks } = await this.disk(root);
+    if (unsafeLocks) {
       return false;
     }
     if (!current) {

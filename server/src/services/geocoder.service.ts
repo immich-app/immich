@@ -2,15 +2,30 @@ import type { geocoder } from '@immich/native-core';
 import { Injectable } from '@nestjs/common';
 import { isEqual } from 'lodash-es';
 import { dirname, join } from 'node:path';
-import { GeocoderAuditInterval, GeocoderWeeklyAuditBytes, GeocoderLockWarning, GeocoderReconcileCron, GeocoderValidationTimeout, GeocoderSearchBudget } from 'src/constants.js';
+import {
+  GeocoderAuditInterval,
+  GeocoderLockWarning,
+  GeocoderReconcileCron,
+  GeocoderSearchBudget,
+  GeocoderValidationTimeout,
+  GeocoderWeeklyAuditBytes,
+} from 'src/constants.js';
 import { StorageCore } from 'src/cores/storage.core.js';
 import { OnEvent, OnJob } from 'src/decorators.js';
-import type { GeocoderStatusResponseDto } from 'src/dtos/geocoder.dto.js';
-import { DatabaseLock, ImmichWorker, JobName, JobStatus, QueueName, SystemMetadataKey } from 'src/enum.js';
+import { mapGeocoderStatus, type GeocoderStatusResponseDto } from 'src/dtos/geocoder.dto.js';
+import {
+  DatabaseLock,
+  GeocoderPhase,
+  ImmichWorker,
+  JobName,
+  JobStatus,
+  QueueName,
+  SystemMetadataKey,
+} from 'src/enum.js';
 import type { ArgOf } from 'src/repositories/event.repository.js';
 import type { GeocoderConfig } from 'src/repositories/geocoder-mirror.repository.js';
-import { loadGeocoderChain, assemblyCopyBytes } from 'src/services/geocoder-update.js';
 import { BaseService } from 'src/services/base.service.js';
+import { assemblyCopyBytes, loadGeocoderChain } from 'src/services/geocoder-update.js';
 import type { JobOf, SystemMetadata } from 'src/types.js';
 import { handlePromiseError } from 'src/utils/misc.js';
 
@@ -46,8 +61,12 @@ export class GeocoderService extends BaseService {
       return;
     }
     const wanted = await this.knownSelection(config);
-    if (config.mirrorUrl) {
-      if (!wanted) {
+    if (config.updates === 'mirror') {
+      if (
+        !wanted ||
+        oldConfig.reverseGeocoding.geocoder.updates === 'off' ||
+        oldConfig.reverseGeocoding.geocoder.mirrorUrl !== config.mirrorUrl
+      ) {
         await this.target(config, AbortSignal.timeout(GeocoderValidationTimeout));
       }
     } else if (
@@ -66,24 +85,26 @@ export class GeocoderService extends BaseService {
 
   private async knownSelection(config: GeocoderConfig) {
     const serving = this.geocoderRepository.serving();
-    if (!config.mirrorUrl) {
+    if (config.updates === 'off') {
       const seed = await this.geocoderRepository.seedSelection(this.paths.seed, config);
       if (seed) {
         return seed;
       }
     }
     const cached = await this.geocoderRepository.cachedManifest(this.paths.root);
-    if (cached && (!config.mirrorUrl || cached.mirror === config.mirrorUrl)) {
+    if (cached && (config.updates === 'off' || cached.mirror === config.mirrorUrl)) {
       try {
         return this.geocoderRepository.resolveSelection(cached.manifest, config);
       } catch {
-        return null;
+        if (config.updates === 'mirror') {
+          return null;
+        }
       }
     }
     if (serving && this.geocoderRepository.matchesStamp(config, serving.stamp)) {
       return serving.stamp.selection;
     }
-    return config.mirrorUrl ? this.geocoderRepository.seedSelection(this.paths.seed, config) : null;
+    return config.updates === 'mirror' ? this.geocoderRepository.seedSelection(this.paths.seed, config) : null;
   }
 
   @OnEvent({ name: 'ConfigUpdate', server: true })
@@ -108,31 +129,40 @@ export class GeocoderService extends BaseService {
       await this.geocoderRepository.close();
       return;
     }
-    if (!config.mirrorUrl) {
+    if (config.updates === 'off') {
       try {
         this.offlineSeed = (await this.geocoderRepository.seedSelection(this.paths.seed, config)) ?? undefined;
       } catch (error) {
         this.selectionError = String(error);
       }
     }
-    if ((await this.geocoderRepository.disk(this.paths.root)).unsafeLocks) {
-      this.logger.warn(GeocoderLockWarning);
+    try {
+      const { unsafeLocks } = await this.geocoderRepository.disk(this.paths.root);
+      if (unsafeLocks) {
+        this.logger.warn(GeocoderLockWarning);
+      }
+    } catch (error) {
+      this.logger.warn(`Checking geocoder volume: ${error}`);
     }
     await this.reload();
     if (this.scheduled) {
       this.cronRepository.update({ name: 'geocoder-reconcile', start: true });
     } else {
-      this.cronRepository.create({ name: 'geocoder-reconcile', expression: GeocoderReconcileCron, onTick: () => handlePromiseError(this.reload(), this.logger) });
+      this.cronRepository.create({
+        name: 'geocoder-reconcile',
+        expression: GeocoderReconcileCron,
+        onTick: () => handlePromiseError(this.reload(), this.logger),
+      });
       this.scheduled = true;
     }
     if (this.worker === ImmichWorker.Microservices) {
       await this.jobRepository.queue({ name: JobName.GeocoderCleanup });
-      if (config.mirrorUrl) {
+      if (config.updates === 'mirror') {
         const selectionKey = this.cryptoRepository.hashSha256(JSON.stringify(config)).toString('hex');
         await this.jobRepository.queue({ name: JobName.GeocoderInstall, data: { selectionKey } });
       }
     }
-    if (!config.mirrorUrl) {
+    if (config.updates === 'off') {
       try {
         const desired = await this.knownSelection(config);
         if (!desired || !isEqual(desired, this.geocoderRepository.serving()?.stamp.selection)) {
@@ -196,22 +226,14 @@ export class GeocoderService extends BaseService {
         error = String(error_);
       }
     }
-    return {
-      ...state,
-      enabled: config.enabled,
-      desiredPreset: config.preset,
+    return mapGeocoderStatus(
+      { enabled: config.enabled, desiredPreset: config.preset },
       desiredSelection,
-      serving: serving && {
-        name: serving.name,
-        source: serving.source,
-        bytes: serving.bytes,
-        preset: serving.stamp.preset,
-        buildDate: serving.stamp.buildDate,
-        selection: serving.stamp.selection,
-      },
+      serving,
+      state,
       networkFilesystem,
       error,
-    };
+    );
   }
 
   @OnJob({ name: JobName.GeocoderCleanup, queue: QueueName.GeocoderDataset })
@@ -252,13 +274,13 @@ export class GeocoderService extends BaseService {
       this.geocoderRepository.withWriter(this.paths.root, async () => {
         const previous = await this.systemMetadataRepository.get(stateKey);
         const config = await this.datasetConfig(false);
-        if (!config.enabled || !config.mirrorUrl) {
+        if (!config.enabled || config.updates === 'off') {
           return JobStatus.Skipped;
         }
         const state: State = {
           ...previous,
           lastCheck: new Date().toISOString(),
-          phase: 'checking',
+          phase: GeocoderPhase.Checking,
           error: undefined,
           shortfall: undefined,
           requiredBytes: undefined,
@@ -272,10 +294,10 @@ export class GeocoderService extends BaseService {
           return await this.reconcile(config, nightly, repair, state, save, cancel.signal);
         } catch (error) {
           if (cancel.signal.aborted) {
-            await save({ phase: 'ready', error: undefined });
+            await save({ phase: GeocoderPhase.Ready, error: undefined });
             return JobStatus.Skipped;
           }
-          await save({ phase: 'error', error: String(error) });
+          await save({ phase: GeocoderPhase.Error, error: String(error) });
           throw error;
         } finally {
           this.active = undefined;
@@ -296,9 +318,10 @@ export class GeocoderService extends BaseService {
     await this.openServing(state.badGeneration);
     const serving = this.geocoderRepository.serving();
     const pointer = state.badGeneration && (await this.geocoderRepository.current(root));
-    const bad = !!state.badGeneration && (pointer ? pointer === state.badGeneration : state.badGeneration.startsWith('bundled-'));
+    const bad =
+      !!state.badGeneration && (pointer ? pointer === state.badGeneration : state.badGeneration.startsWith('bundled-'));
     if (repair && !(bad && repair === state.badGeneration)) {
-      await save({ phase: 'ready' });
+      await save({ phase: GeocoderPhase.Ready });
       return JobStatus.Skipped;
     }
     const { manifest, latest, wanted } = await this.target(config, signal);
@@ -335,21 +358,26 @@ export class GeocoderService extends BaseService {
       serving &&
       !bad &&
       !this.openError &&
-      (!state.lastAudit || utcDay(started.getTime()) - utcDay(Date.parse(state.lastAudit)) >= auditInterval / GeocoderAuditInterval.daily);
+      (!state.lastAudit ||
+        utcDay(started.getTime()) - utcDay(Date.parse(state.lastAudit)) >= auditInterval / GeocoderAuditInterval.daily);
     const plan = await this.geocoderRepository.plan(request, audit ? serving.path : undefined);
     signal.throwIfAborted();
     if (audit) {
       state.lastAudit = started.toISOString();
     }
     if (plan.kind === 'fresh' && plan.reason === 'integrity' && serving) {
-      await save({ phase: 'error', badGeneration: serving.name, error: 'Serving dataset failed the integrity audit' });
+      await save({
+        phase: GeocoderPhase.Error,
+        badGeneration: serving.name,
+        error: 'Serving dataset failed the integrity audit',
+      });
       await this.openServing(serving.name);
       await this.eventRepository.emit('GeocoderDatasetSwapped');
       await this.jobRepository.queue({ name: JobName.GeocoderInstall, data: { repair: serving.name } });
       return JobStatus.Success;
     }
     if (plan.kind === 'current' || plan.kind === 'ahead') {
-      await save({ phase: 'ready', badGeneration: undefined });
+      await save({ phase: GeocoderPhase.Ready, badGeneration: undefined });
       return JobStatus.Success;
     }
     const copyBytes = await assemblyCopyBytes(this.geocoderRepository, root, request, plan);
@@ -363,10 +391,10 @@ export class GeocoderService extends BaseService {
     const shipped = plan.kind === 'fresh';
     try {
       if (plan.kind === 'patch') {
-        await save({ phase: 'patching' });
+        await save({ phase: GeocoderPhase.Patching });
         await this.patch(config.mirrorUrl, serving!.path, stage, request, plan, signal);
       } else {
-        await save({ phase: 'downloading' });
+        await save({ phase: GeocoderPhase.Downloading });
         const files = this.geocoderRepository.resolve(manifest, wanted, true);
         const parts = join(root, 'staging', 'download');
         await this.geocoderMirrorRepository.download(config.mirrorUrl, manifest, files, parts, signal);
@@ -375,13 +403,13 @@ export class GeocoderService extends BaseService {
         await this.geocoderRepository.verify(stage, files);
       }
       signal.throwIfAborted();
-      await save({ phase: 'verifying' });
+      await save({ phase: GeocoderPhase.Verifying });
       await this.geocoderRepository.buildSearch(stage);
       const retained = await this.geocoderRepository.retained(root);
       const desired = await this.datasetConfig(false);
       signal.throwIfAborted();
       if (!isEqual(config, desired)) {
-        await save({ phase: 'ready' });
+        await save({ phase: GeocoderPhase.Ready });
         return JobStatus.Skipped;
       }
       const stamp = {
@@ -394,7 +422,7 @@ export class GeocoderService extends BaseService {
       await this.geocoderRepository.publish(root, stage, stamp, manifest, shipped, retained);
       await this.eventRepository.emit('GeocoderDatasetSwapped');
       await this.jobRepository.queue({ name: JobName.GeocoderCleanup });
-      await save({ phase: 'ready', badGeneration: undefined });
+      await save({ phase: GeocoderPhase.Ready, badGeneration: undefined });
       return JobStatus.Success;
     } finally {
       await this.geocoderRepository.resetStaging(root);

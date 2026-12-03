@@ -11,6 +11,8 @@ import {
   ColorspaceSchema,
   ConfigSourceSchema,
   ConfigVisibility,
+  GeocoderPreset,
+  GeocoderPresetSchema,
   HlsVideoResolution,
   HlsVideoResolutionSchema,
   ImageEffort,
@@ -305,18 +307,16 @@ const AdminConfigSchemaWithVisibility = z
         geocoder: z
           .object({
             enabled: configBool.describe('Serve the geocoder dataset'),
-            preset: z
-              .enum(['cities', 'standard', 'streets', 'addresses', 'max'])
-              .describe('Dataset preset')
-              .meta({ id: 'GeocoderPreset' }),
+            preset: GeocoderPresetSchema,
+            updates: z.enum(['off', 'mirror']).describe('Source of dataset updates').meta({ id: 'GeocoderUpdates' }),
             mirrorUrl: z
-              .string()
-              .refine(
-                (value) => value === '' || z.url({ protocol: /^(https?|file)$/ }).safeParse(value).success,
-                'Expected an HTTP, HTTPS or file mirror',
-              )
-              .describe('Dataset mirror URL (empty for offline use)'),
-            customise: z
+              .url({ protocol: /^(https?|file)$/ })
+              .refine((value) => {
+                const url = URL.parse(value);
+                return !!url && !url.username && !url.password && !/[?#]/.test(value);
+              }, 'A dataset mirror URL cannot contain credentials, a query or a fragment')
+              .describe('Trusted dataset mirror base URL'),
+            customize: z
               .object({
                 region: geocoderAxis.describe('Region override'),
                 mode: geocoderAxis.describe('Coverage override'),
@@ -325,7 +325,7 @@ const AdminConfigSchemaWithVisibility = z
                 water: geocoderAxis.describe('Water override'),
                 names: geocoderAxis.describe('Names override'),
               })
-              .meta({ id: 'AdminConfigGeocoderCustomiseDto' }),
+              .meta({ id: 'AdminConfigGeocoderCustomizeDto' }),
           })
           .meta({ id: 'AdminConfigGeocoderDto' }),
       })
@@ -820,9 +820,10 @@ export const defaults = Object.freeze<SystemConfig>({
     enabled: true,
     geocoder: {
       enabled: false,
-      preset: 'cities',
+      preset: GeocoderPreset.Cities,
+      updates: 'off',
       mirrorUrl: 'https://geoshenanigans-reverse-geocoding.t3.tigrisfiles.io/geocoder',
-      customise: { region: null, mode: null, quality: null, poiTier: null, water: null, names: null },
+      customize: { region: null, mode: null, quality: null, poiTier: null, water: null, names: null },
     },
   },
   metadata: {

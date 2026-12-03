@@ -66,6 +66,11 @@ final Map<String, Map<String, Object?>> openApiPatches = {
   'ServerVersionResponseDto': {'featureLevel': 0},
   'WorkflowResponseDto': {'logging': false},
   'AdminConfigNightlyTasksDto': {'geocoderUpdate': true},
+  'AdminConfigGeocoderDto': {
+    'updates': 'off',
+    'customize': {'region': null, 'mode': null, 'quality': null, 'poiTier': null, 'water': null, 'names': null},
+  },
+  'GeocoderSelectionDto': {'poiTier': 'none'},
   'QueuesResponseLegacyDto': {
     'geocoderDataset': {
       'queueStatus': {'isActive': false, 'isPaused': false},
@@ -75,9 +80,10 @@ final Map<String, Map<String, Object?>> openApiPatches = {
   'AdminConfigReverseGeocodingDto': {
     'geocoder': {
       'enabled': false,
+      'updates': 'off',
       'preset': 'cities',
       'mirrorUrl': 'https://geoshenanigans-reverse-geocoding.t3.tigrisfiles.io/geocoder',
-      'customise': {'region': null, 'mode': null, 'quality': null, 'poiTier': null, 'water': null, 'names': null},
+      'customize': {'region': null, 'mode': null, 'quality': null, 'poiTier': null, 'water': null, 'names': null},
     },
   },
   'AdminConfigDto': {
@@ -104,6 +110,12 @@ final Map<String, Map<String, Object?>> openApiPatches = {
 void upgradeDto(dynamic value, String targetType) {
   if (value is! Map) {
     return;
+  }
+  if (targetType == 'GeocoderSelectionDto' && value.containsKey('poi_tier')) {
+    value['poiTier'] ??= value['poi_tier'];
+  }
+  if (targetType == 'AdminConfigGeocoderDto' && value.containsKey('customise')) {
+    value['customize'] ??= value['customise'];
   }
   final fields = openApiPatches[targetType];
   if (fields == null) {

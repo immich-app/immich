@@ -6,6 +6,7 @@ import {
   CQMode,
   Colorspace,
   ConfigSource,
+  GeocoderPreset,
   HlsVideoResolution,
   ImageEffort,
   ImageFormat,
@@ -161,9 +162,10 @@ const updatedConfig = Object.freeze<SystemConfig>({
     enabled: true,
     geocoder: {
       enabled: false,
-      preset: 'cities',
+      preset: GeocoderPreset.Cities,
+      updates: 'off',
       mirrorUrl: 'https://geoshenanigans-reverse-geocoding.t3.tigrisfiles.io/geocoder',
-      customise: { region: null, mode: null, quality: null, poiTier: null, water: null, names: null },
+      customize: { region: null, mode: null, quality: null, poiTier: null, water: null, names: null },
     },
   },
   oauth: {
@@ -707,23 +709,23 @@ describe(SystemConfigService.name, () => {
   });
 
   describe('updateConfig', () => {
-    it('persists an empty geocoder mirror for offline operation', async () => {
+    it('persists mirror updates independently of the default mirror URL', async () => {
       const config = structuredClone(defaults);
-      config.reverseGeocoding.geocoder.mirrorUrl = '';
+      config.reverseGeocoding.geocoder.updates = 'mirror';
       await sut.updateAdminConfig(config);
       expect(mocks.systemMetadata.set).toHaveBeenCalledWith(SystemMetadataKey.SystemConfig, {
-        reverseGeocoding: { geocoder: { mirrorUrl: '' } },
+        reverseGeocoding: { geocoder: { updates: 'mirror' } },
       });
     });
 
     it('locks the configured geocoder axis independently of the preset', async () => {
       mocks.config.getEnv.mockReturnValue(
-        mockEnvData({ configOverrides: { IMMICH_CONFIG_REVERSE_GEOCODING_GEOCODER_CUSTOMISE_REGION: 'test' } }),
+        mockEnvData({ configOverrides: { IMMICH_CONFIG_REVERSE_GEOCODING_GEOCODER_CUSTOMIZE_REGION: 'test' } }),
       );
       const fields = await sut.getAdminConfigFields();
       expect(fields).toContainEqual(
         expect.objectContaining({
-          key: 'reverseGeocoding.geocoder.customise.region',
+          key: 'reverseGeocoding.geocoder.customize.region',
           value: 'test',
           isEditable: false,
         }),

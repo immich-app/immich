@@ -20090,7 +20090,7 @@
         ],
         "type": "object"
       },
-      "AdminConfigGeocoderCustomiseDto": {
+      "AdminConfigGeocoderCustomizeDto": {
         "properties": {
           "mode": {
             "description": "Coverage override",
@@ -20153,26 +20153,31 @@
       },
       "AdminConfigGeocoderDto": {
         "properties": {
-          "customise": {
-            "$ref": "#/components/schemas/AdminConfigGeocoderCustomiseDto"
+          "customize": {
+            "$ref": "#/components/schemas/AdminConfigGeocoderCustomizeDto"
           },
           "enabled": {
             "description": "Serve the geocoder dataset",
             "type": "boolean"
           },
           "mirrorUrl": {
-            "description": "Dataset mirror URL (empty for offline use)",
+            "description": "Trusted dataset mirror base URL",
+            "format": "uri",
             "type": "string"
           },
           "preset": {
             "$ref": "#/components/schemas/GeocoderPreset"
+          },
+          "updates": {
+            "$ref": "#/components/schemas/GeocoderUpdates"
           }
         },
         "required": [
-          "customise",
+          "customize",
           "enabled",
           "mirrorUrl",
-          "preset"
+          "preset",
+          "updates"
         ],
         "type": "object"
       },
@@ -24139,18 +24144,23 @@
       "GeocoderGenerationDto": {
         "properties": {
           "buildDate": {
+            "description": "Dataset publication date",
+            "format": "date",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
             "type": "string"
           },
           "bytes": {
+            "description": "Uncompressed dataset size in bytes",
             "maximum": 9007199254740991,
             "minimum": -9007199254740991,
             "type": "integer"
           },
           "name": {
+            "description": "Serving generation identifier",
             "type": "string"
           },
           "preset": {
-            "type": "string"
+            "$ref": "#/components/schemas/GeocoderPreset"
           },
           "selection": {
             "$ref": "#/components/schemas/GeocoderSelectionDto"
@@ -24169,8 +24179,20 @@
         ],
         "type": "object"
       },
+      "GeocoderPhase": {
+        "description": "Dataset job phase",
+        "enum": [
+          "checking",
+          "downloading",
+          "patching",
+          "verifying",
+          "ready",
+          "error"
+        ],
+        "type": "string"
+      },
       "GeocoderPreset": {
-        "description": "Dataset preset",
+        "description": "Geocoder dataset preset",
         "enum": [
           "cities",
           "standard",
@@ -24181,30 +24203,37 @@
         "type": "string"
       },
       "GeocoderSelectionDto": {
+        "description": "Resolved dataset selection",
         "properties": {
           "mode": {
+            "description": "Coverage mode",
             "type": "string"
           },
           "names": {
+            "description": "Place name coverage",
             "type": "string"
           },
-          "poi_tier": {
+          "poiTier": {
+            "description": "Point of interest tier",
             "type": "string"
           },
           "quality": {
+            "description": "Geometry precision",
             "type": "string"
           },
           "region": {
+            "description": "Region identifier",
             "type": "string"
           },
           "water": {
+            "description": "Water coverage",
             "type": "string"
           }
         },
         "required": [
           "mode",
           "names",
-          "poi_tier",
+          "poiTier",
           "quality",
           "region",
           "water"
@@ -24212,6 +24241,7 @@
         "type": "object"
       },
       "GeocoderSource": {
+        "description": "Origin of the serving generation",
         "enum": [
           "bundled",
           "live"
@@ -24221,10 +24251,11 @@
       "GeocoderStatusResponseDto": {
         "properties": {
           "badGeneration": {
+            "description": "Generation quarantined after an integrity failure",
             "type": "string"
           },
           "desiredPreset": {
-            "type": "string"
+            "$ref": "#/components/schemas/GeocoderPreset"
           },
           "desiredSelection": {
             "anyOf": [
@@ -24234,27 +24265,39 @@
               {
                 "type": "null"
               }
-            ]
+            ],
+            "description": "Requested selection, when it can be resolved"
           },
           "enabled": {
+            "description": "Whether this worker serves geocoder data",
             "type": "boolean"
           },
           "error": {
+            "description": "Dataset error or filesystem warning",
             "type": "string"
           },
           "lastAudit": {
+            "description": "Start of the latest completed integrity audit",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
             "type": "string"
           },
           "lastCheck": {
+            "description": "Start of the latest update check",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
             "type": "string"
           },
           "networkFilesystem": {
+            "description": "Whether the dataset is on a network filesystem",
             "type": "boolean"
           },
           "phase": {
-            "type": "string"
+            "$ref": "#/components/schemas/GeocoderPhase",
+            "description": "Latest dataset job phase"
           },
           "requiredBytes": {
+            "description": "Bytes required to stage the update",
             "maximum": 9007199254740991,
             "minimum": -9007199254740991,
             "type": "integer"
@@ -24267,9 +24310,11 @@
               {
                 "type": "null"
               }
-            ]
+            ],
+            "description": "Generation currently open on this worker"
           },
           "shortfall": {
+            "description": "Additional free bytes required to stage the update",
             "maximum": 9007199254740991,
             "minimum": -9007199254740991,
             "type": "integer"
@@ -24283,6 +24328,14 @@
           "serving"
         ],
         "type": "object"
+      },
+      "GeocoderUpdates": {
+        "description": "Source of dataset updates",
+        "enum": [
+          "off",
+          "mirror"
+        ],
+        "type": "string"
       },
       "HlsVideoResolution": {
         "description": "HLS video resolution",
@@ -24467,9 +24520,6 @@
       "JobName": {
         "description": "Job name",
         "enum": [
-          "GeocoderInstall",
-          "GeocoderUpdate",
-          "GeocoderCleanup",
           "AssetDelete",
           "AssetDeleteCheck",
           "AssetDetectFacesQueueAll",
@@ -24535,7 +24585,10 @@
           "IntegrityChecksumFiles",
           "IntegrityChecksumFilesRefresh",
           "IntegrityDeleteReportType",
-          "IntegrityDeleteReports"
+          "IntegrityDeleteReports",
+          "GeocoderInstall",
+          "GeocoderUpdate",
+          "GeocoderCleanup"
         ],
         "type": "string"
       },
@@ -24898,7 +24951,6 @@
       "ManualJobName": {
         "description": "Manual job name",
         "enum": [
-          "geocoder-update",
           "person-cleanup",
           "tag-cleanup",
           "user-cleanup",
@@ -24913,7 +24965,8 @@
           "integrity-checksum-mismatch-refresh",
           "integrity-missing-files-delete-all",
           "integrity-untracked-files-delete-all",
-          "integrity-checksum-mismatch-delete-all"
+          "integrity-checksum-mismatch-delete-all",
+          "geocoder-update"
         ],
         "type": "string"
       },
