@@ -12,7 +12,6 @@ import { fileURLToPath } from 'node:url';
 import { createZstdDecompress } from 'node:zlib';
 import { GeocoderConcurrentDownloads } from 'src/constants.js';
 import type { SystemConfig } from 'src/dtos/config.dto.js';
-import { asNativeGeocoderJson } from 'src/utils/geocoder.js';
 
 export type GeocoderConfig = SystemConfig['reverseGeocoding']['geocoder'];
 export type DatasetManifest = geocoder.Manifest & {
@@ -59,7 +58,7 @@ export const resolveSelection = (manifest: DatasetManifest, { preset, customise 
     }
     selection[key] = value;
   }
-  geocoder.resolveFiles(asNativeGeocoderJson(manifest), selection, false);
+  geocoder.resolveFiles(manifest, selection, false);
   return selection;
 };
 
@@ -128,7 +127,7 @@ export class GeocoderMirrorRepository {
     let date = request.latest.latest;
     for (;;) {
       signal.throwIfAborted();
-      const decision = geocoder.planUpdate(asNativeGeocoderJson(request));
+      const decision = geocoder.planUpdate(request);
       if (decision.kind !== 'fresh') {
         return;
       }
@@ -150,7 +149,7 @@ export class GeocoderMirrorRepository {
           if (build.patchSizes) {
             return;
           }
-          const files = geocoder.resolveFiles(asNativeGeocoderJson(build.manifest), request.wanted, false);
+          const files = geocoder.resolveFiles(build.manifest, request.wanted, false);
           build.patchSizes = {};
           for (const dir of new Set(Object.values(files.files).map(({ source }) => dirname(source)))) {
             const path = `${dir}/patch.gcpatch`;

@@ -432,7 +432,7 @@ dependencies = [
 [[package]]
 name = "geocoder-client"
 version = "0.1.0"
-source = "git+https://github.com/immich-app/geoshenanigans?rev=ae2a0ddb1e84b2578f595acf9ce00ee777386e3b#ae2a0ddb1e84b2578f595acf9ce00ee777386e3b"
+source = "git+https://github.com/immich-app/geoshenanigans?rev=c54cfe712651c7d9acc5d8a7a80b806c12b12468#c54cfe712651c7d9acc5d8a7a80b806c12b12468"
 dependencies = [
  "cc",
  "hex",
@@ -447,7 +447,7 @@ dependencies = [
 [[package]]
 name = "geocoder-node"
 version = "0.1.0"
-source = "git+https://github.com/immich-app/geoshenanigans?rev=ae2a0ddb1e84b2578f595acf9ce00ee777386e3b#ae2a0ddb1e84b2578f595acf9ce00ee777386e3b"
+source = "git+https://github.com/immich-app/geoshenanigans?rev=c54cfe712651c7d9acc5d8a7a80b806c12b12468#c54cfe712651c7d9acc5d8a7a80b806c12b12468"
 dependencies = [
  "geocoder-client",
  "libc",
@@ -926,7 +926,7 @@ checksum = "f6b464fbc74e149a392436b17d523f769e057cb6877f6a5c4618bc6f11800548"
 [[package]]
 name = "place-search"
 version = "0.2.0"
-source = "git+https://github.com/immich-app/geoshenanigans?rev=ae2a0ddb1e84b2578f595acf9ce00ee777386e3b#ae2a0ddb1e84b2578f595acf9ce00ee777386e3b"
+source = "git+https://github.com/immich-app/geoshenanigans?rev=c54cfe712651c7d9acc5d8a7a80b806c12b12468#c54cfe712651c7d9acc5d8a7a80b806c12b12468"
 dependencies = [
  "fst",
  "geocoder-client",
@@ -957,7 +957,7 @@ checksum = "d55d956fa96f5ec02be2e13af0e20391a5aa83d6a074e3ad368959d0fab299ea"
 [[package]]
 name = "query-server"
 version = "0.1.0"
-source = "git+https://github.com/immich-app/geoshenanigans?rev=ae2a0ddb1e84b2578f595acf9ce00ee777386e3b#ae2a0ddb1e84b2578f595acf9ce00ee777386e3b"
+source = "git+https://github.com/immich-app/geoshenanigans?rev=c54cfe712651c7d9acc5d8a7a80b806c12b12468#c54cfe712651c7d9acc5d8a7a80b806c12b12468"
 dependencies = [
  "arc-swap",
  "geocoder-client",

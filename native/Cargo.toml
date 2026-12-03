@@ -14,7 +14,7 @@ license = "AGPL-3.0-only"
 
 [workspace.dependencies]
 cbindgen = { version = "0.29", default-features = false }
-geocoder-node = { git = "https://github.com/immich-app/geoshenanigans", rev = "ae2a0ddb1e84b2578f595acf9ce00ee777386e3b", features = ["native-core"] }
+geocoder-node = { git = "https://github.com/immich-app/geoshenanigans", rev = "c54cfe712651c7d9acc5d8a7a80b806c12b12468", features = ["native-core"] }
 jni = { version = "0.22", default-features = false }
 # For tone mapping from a peak, which no release has yet.
 jxl = { git = "https://github.com/libjxl/jxl-rs", rev = "ec28da9a904112d1838a0a838a054c61e8d9cea2", default-features = false, features = [
@@ -39,7 +39,7 @@ mp4parse = { version = "0.17", git = "https://github.com/mozilla/mp4parse-rust",
     "missing-pixi-permitted",
 ] }
 napi = { version = "3.8", default-features = false, features = [
-    "napi6",
+    "napi4",
     "dyn-symbols",
 ] }
 napi-build = { version = "2.3", default-features = false }

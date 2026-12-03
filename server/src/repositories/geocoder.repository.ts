@@ -15,7 +15,6 @@ import {
   type GeocoderConfig,
 } from 'src/repositories/geocoder-mirror.repository.js';
 import { ProcessRepository } from 'src/repositories/process.repository.js';
-import { asNativeGeocoderJson } from 'src/utils/geocoder.js';
 
 export type DatasetPaths = { root: string; seed: string };
 export type ServingGeneration = {
@@ -293,20 +292,19 @@ export class GeocoderRepository {
   }
 
   plan(request: geocoder.PlanRequest, auditPath?: string) {
-    const input = asNativeGeocoderJson(request);
-    return auditPath ? geocoder.planDailyUpdate(auditPath, input) : geocoder.planUpdate(input);
+    return auditPath ? geocoder.planDailyUpdate(auditPath, request) : geocoder.planUpdate(request);
   }
 
   resolve(manifest: geocoder.Manifest, wanted: geocoder.Selection, shipped: boolean) {
-    return geocoder.resolveFiles(asNativeGeocoderJson(manifest), wanted, shipped);
+    return geocoder.resolveFiles(manifest, wanted, shipped);
   }
   prepareBase = geocoder.preparePatchBase;
   assemble(source: string, stage: string, files: geocoder.SelectionFiles) {
-    return geocoder.assemble(source, stage, asNativeGeocoderJson(files));
+    return geocoder.assemble(source, stage, files);
   }
 
   verify(stage: string, files: geocoder.SelectionFiles) {
-    return geocoder.verifyFiles(stage, asNativeGeocoderJson(files));
+    return geocoder.verifyFiles(stage, files);
   }
 
   async buildSearch(stage: string) {
@@ -374,7 +372,7 @@ export class GeocoderRepository {
       stage,
       `${stamp.buildDate}-${randomUUID()}`,
       stamp,
-      asNativeGeocoderJson(manifest),
+      manifest,
       shipped,
       { landLat, landLon, oceanLat: 0, oceanLon: 0, query },
       retained,
