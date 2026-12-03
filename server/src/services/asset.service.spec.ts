@@ -586,6 +586,10 @@ describe(AssetService.name, () => {
     it('should tell the owner about the trashed assets', async () => {
       const auth = AuthFactory.create();
       const [asset1, asset2] = [AssetFactory.create(), AssetFactory.create()];
+      mocks.asset.getVisibilityByIds.mockResolvedValue([
+        { id: asset1.id, visibility: AssetVisibility.Timeline },
+        { id: asset2.id, visibility: AssetVisibility.Locked },
+      ]);
       mocks.access.asset.checkOwnerAccess.mockResolvedValue(new Set([asset1.id, asset2.id]));
 
       await sut.deleteAll(auth, { ids: [asset1.id, asset2.id] });
@@ -595,7 +599,10 @@ describe(AssetService.name, () => {
 
     it('should force delete a batch of assets', async () => {
       mocks.access.asset.checkOwnerAccess.mockResolvedValue(new Set(['asset1', 'asset2']));
-
+      mocks.asset.getVisibilityByIds.mockResolvedValue([
+        { id: 'asset1', visibility: AssetVisibility.Timeline },
+        { id: 'asset2', visibility: AssetVisibility.Timeline },
+      ]);
       await sut.deleteAll(authStub.user1, { ids: ['asset1', 'asset2'], force: true });
 
       expect(mocks.event.emit).toHaveBeenCalledWith('AssetDeleteAll', {
@@ -606,7 +613,10 @@ describe(AssetService.name, () => {
 
     it('should soft delete a batch of assets', async () => {
       mocks.access.asset.checkOwnerAccess.mockResolvedValue(new Set(['asset1', 'asset2']));
-
+      mocks.asset.getVisibilityByIds.mockResolvedValue([
+        { id: 'asset1', visibility: AssetVisibility.Timeline },
+        { id: 'asset2', visibility: AssetVisibility.Timeline },
+      ]);
       await sut.deleteAll(authStub.user1, { ids: ['asset1', 'asset2'], force: false });
 
       expect(mocks.asset.updateAll).toHaveBeenCalledWith(['asset1', 'asset2'], {
@@ -614,6 +624,32 @@ describe(AssetService.name, () => {
         status: AssetStatus.Trashed,
       });
       expect(mocks.job.queue.mock.calls).toEqual([]);
+    });
+
+    it('should permanently delete locked assets', async () => {
+      mocks.access.asset.checkOwnerAccess.mockResolvedValue(new Set(['asset1', 'asset2']));
+      mocks.asset.getVisibilityByIds.mockResolvedValue([
+        { id: 'asset1', visibility: AssetVisibility.Timeline },
+        { id: 'asset2', visibility: AssetVisibility.Locked },
+      ]);
+      await sut.deleteAll(authStub.user1, { ids: ['asset1', 'asset2'], force: false });
+
+      expect(mocks.asset.updateAll).toHaveBeenCalledWith(['asset1'], {
+        deletedAt: expect.any(Date),
+        status: AssetStatus.Trashed,
+      });
+      expect(mocks.asset.updateAll).toHaveBeenCalledWith(['asset2'], {
+        deletedAt: expect.any(Date),
+        status: AssetStatus.Deleted,
+      });
+      expect(mocks.event.emit).toHaveBeenCalledWith('AssetTrashAll', {
+        assetIds: ['asset1'],
+        userId: 'user-id',
+      });
+      expect(mocks.event.emit).toHaveBeenCalledWith('AssetDeleteAll', {
+        assetIds: ['asset2'],
+        userId: 'user-id',
+      });
     });
   });
 

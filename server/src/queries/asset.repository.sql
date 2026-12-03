@@ -173,6 +173,15 @@ from
 where
   "asset"."id" = any ($1::uuid[])
 
+-- AssetRepository.getVisibilityByIds
+select
+  "asset"."id",
+  "asset"."visibility"
+from
+  "asset"
+where
+  "asset"."id" = any ($1::uuid[])
+
 -- AssetRepository.getByIdsWithAllRelationsButStacks
 select
   "asset".*,
