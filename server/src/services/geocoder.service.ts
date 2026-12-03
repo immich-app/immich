@@ -3,7 +3,7 @@ import { Injectable } from '@nestjs/common';
 import { isEqual } from 'lodash-es';
 import { createHash } from 'node:crypto';
 import { dirname, join } from 'node:path';
-import { GeocoderAuditInterval, GeocoderReconcileInterval, GeocoderSearchBudget } from 'src/constants.js';
+import { GeocoderAuditInterval, GeocoderWeeklyAuditBytes, GeocoderReconcileInterval, GeocoderSearchBudget } from 'src/constants.js';
 import { StorageCore } from 'src/cores/storage.core.js';
 import { OnEvent, OnJob } from 'src/decorators.js';
 import type { GeocoderStatusResponseDto } from 'src/dtos/geocoder.dto.js';
@@ -243,10 +243,11 @@ export class GeocoderService extends BaseService {
           await save({});
           return await this.reconcile(config, nightly, repair, state, save, cancel.signal);
         } catch (error) {
-          await save({ phase: 'error', error: String(error) });
           if (cancel.signal.aborted) {
+            await save({ phase: 'ready', error: undefined });
             return JobStatus.Skipped;
           }
+          await save({ phase: 'error', error: String(error) });
           throw error;
         } finally {
           this.active = undefined;
@@ -295,19 +296,21 @@ export class GeocoderService extends BaseService {
     };
     await this.geocoderMirrorRepository.chain(config.mirrorUrl, request, signal);
     const auditInterval =
-      serving?.stamp.preset === 'addresses' || serving?.stamp.preset === 'max'
+      serving && serving.bytes >= GeocoderWeeklyAuditBytes
         ? GeocoderAuditInterval.weeklyForMultiGigabyteReads
         : GeocoderAuditInterval.daily;
+    const started = new Date();
+    const utcDay = (time: number) => Math.floor(time / GeocoderAuditInterval.daily);
     const audit =
       nightly &&
       serving &&
       !bad &&
       !this.openError &&
-      (!state.lastAudit || Date.now() - Date.parse(state.lastAudit) >= auditInterval);
+      (!state.lastAudit || utcDay(started.getTime()) - utcDay(Date.parse(state.lastAudit)) >= auditInterval / GeocoderAuditInterval.daily);
     const plan = await this.geocoderRepository.plan(request, audit ? serving.path : undefined);
     signal.throwIfAborted();
     if (audit) {
-      state.lastAudit = new Date().toISOString();
+      state.lastAudit = started.toISOString();
     }
     if (plan.kind === 'fresh' && plan.reason === 'integrity' && serving) {
       await save({ phase: 'error', badGeneration: serving.name, error: 'Serving dataset failed the integrity audit' });

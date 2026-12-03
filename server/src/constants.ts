@@ -21,6 +21,7 @@ export const GeocoderSearchBudget = {
 export const GeocoderConcurrentDownloads = 4;
 export const GeocoderReconcileInterval = Duration.fromObject({ minutes: 5 }).as('milliseconds');
 export const GeocoderCleanupDelay = Duration.fromObject({ hours: 1 }).as('milliseconds');
+export const GeocoderWeeklyAuditBytes = 1024 ** 3;
 export const GeocoderAuditInterval = {
   daily: Duration.fromObject({ days: 1 }).as('milliseconds'),
   weeklyForMultiGigabyteReads: Duration.fromObject({ weeks: 1 }).as('milliseconds'),

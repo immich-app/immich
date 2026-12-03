@@ -190,15 +190,30 @@ describe(GeocoderService.name, () => {
   });
 
   it.each([
-    ['cities', 2, true],
-    ['addresses', 2, false],
-    ['max', 8, true],
-  ] as const)('schedules a %s audit after %i days', async (preset, days, expected) => {
+    [1024 ** 3 - 1, 1, true],
+    [1024 ** 3, 6, false],
+    [1024 ** 3, 7, true],
+  ])('schedules an audit of %i bytes after %i calendar days', async (bytes, days, expected) => {
     const { sut, mocks } = setup();
-    mocks.geocoder.serving.mockReturnValue({ ...serving, stamp: { ...stamp, preset } });
-    mocks.systemMetadata.get.mockResolvedValue({ lastAudit: new Date(Date.now() - days * 86_400_000).toISOString() });
-    await sut.update({ nightly: true });
-    expect(mocks.geocoder.plan).toHaveBeenCalledWith(expect.anything(), expected ? serving.path : undefined);
+    mocks.geocoder.serving.mockReturnValue({ ...serving, bytes });
+    const start = new Date('2026-12-01T00:00:00Z');
+    vi.useFakeTimers();
+    try {
+      vi.setSystemTime(start.getTime() + days * 86_400_000);
+      mocks.systemMetadata.get.mockResolvedValue({ lastAudit: '2026-12-01T00:05:00.000Z' });
+      mocks.geocoder.plan.mockImplementation(() => {
+        vi.setSystemTime(Date.now() + 300_000);
+        return fresh;
+      });
+      const auditStarted = new Date().toISOString();
+      await sut.update({ nightly: true });
+      expect(mocks.geocoder.plan).toHaveBeenCalledWith(expect.anything(), expected ? serving.path : undefined);
+      if (expected) {
+        expect(mocks.systemMetadata.set).toHaveBeenLastCalledWith(key, expect.objectContaining({ lastAudit: auditStarted }));
+      }
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('persists the failed audit and queues a fresh install for the bad generation', async () => {
@@ -328,6 +343,7 @@ describe(GeocoderService.name, () => {
     expect(await sut.update({})).toBe(JobStatus.Skipped);
     expect(mocks.geocoder.publish).not.toHaveBeenCalled();
     expect(mocks.geocoder.resetStaging).toHaveBeenCalledTimes(2);
+    expect(mocks.systemMetadata.set).toHaveBeenLastCalledWith(key, expect.objectContaining({ phase: 'ready', error: undefined }));
   });
 
   it('rechecks persisted config before replacing the pointer', async () => {
