@@ -133,9 +133,11 @@ pub(crate) fn loader(path: &str) -> Option<&'static str> {
             Vips::error_clear();
             return None;
         }
-        CStr::from_ptr(bindings::vips_nickname_find(bindings::g_type_from_name(class)))
-            .to_str()
-            .ok()
+        CStr::from_ptr(bindings::vips_nickname_find(bindings::g_type_from_name(
+            class,
+        )))
+        .to_str()
+        .ok()
     }
 }
 

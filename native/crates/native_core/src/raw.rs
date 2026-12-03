@@ -125,8 +125,9 @@ fn rawler(path: &str) -> Result<Raw> {
             BandFormat::Float,
         )?;
         if developed.channels == 1 {
-            image = Image::bandjoin(&[image.clone(), image.clone(), image])?
-                .copy_with_opts(VOption::new().set("interpretation", Interpretation::Srgb as i32))?;
+            image = Image::bandjoin(&[image.clone(), image.clone(), image])?.copy_with_opts(
+                VOption::new().set("interpretation", Interpretation::Srgb as i32),
+            )?;
         }
         image.set_int("orientation", i32::from(orientation))?;
         Ok(Raw {
@@ -332,7 +333,12 @@ mod tests {
     fn derives_the_same_adjustments_at_every_size() {
         for name in ["Panasonic/DMC-GH4/4_3.rw2", "Ricoh/GR3/Ricoh_GR3-450.DNG"] {
             let path = asset(name);
-            let adjust = |size| develop(&path, vips::loader(&path), size).unwrap().unwrap().1;
+            let adjust = |size| {
+                develop(&path, vips::loader(&path), size)
+                    .unwrap()
+                    .unwrap()
+                    .1
+            };
             let full = adjust(None);
             for size in [Some(256), Some(1440)] {
                 assert_eq!(adjust(size), full, "{name} at {size:?}");
