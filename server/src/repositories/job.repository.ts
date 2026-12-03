@@ -277,6 +277,7 @@ export class JobRepository {
           jobId: `geocode-${item.data.requestId}`,
           ...GeocodingRetry,
           removeOnComplete: { count: GeocodingRequestHistorySize },
+          removeOnFail: true,
         };
       }
       case JobName.AssetGeocode: {
