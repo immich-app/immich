@@ -6,11 +6,24 @@ import { OnEvent, OnJob } from 'src/decorators.js';
 import { AuthDto } from 'src/dtos/auth.dto.js';
 import { CalendarHeatmapDto, CalendarHeatmapResponseDto } from 'src/dtos/calendar-heatmap.dto.js';
 import { LicenseKeyDto, LicenseResponseDto } from 'src/dtos/license.dto.js';
-import { OnboardingDto, OnboardingResponseDto } from 'src/dtos/onboarding.dto.js';
+import {
+  AdminOnboardingProgressResponseDto,
+  AdminOnboardingStepDto,
+  OnboardingDto,
+  OnboardingResponseDto,
+} from 'src/dtos/onboarding.dto.js';
 import { UserPreferencesResponseDto, UserPreferencesUpdateDto, mapPreferences } from 'src/dtos/user-preferences.dto.js';
 import { CreateProfileImageResponseDto } from 'src/dtos/user-profile.dto.js';
 import { UserAdminResponseDto, UserResponseDto, UserUpdateMeDto, mapUser, mapUserAdmin } from 'src/dtos/user.dto.js';
-import { CacheControl, JobName, JobStatus, QueueName, StorageFolder, UserMetadataKey } from 'src/enum.js';
+import {
+  CacheControl,
+  JobName,
+  JobStatus,
+  QueueName,
+  StorageFolder,
+  SystemMetadataKey,
+  UserMetadataKey,
+} from 'src/enum.js';
 import type { ArgOf } from 'src/repositories/event.repository.js';
 import { UserFindOptions } from 'src/repositories/user.repository.js';
 import { Resource } from 'src/resource-paths.js';
@@ -18,6 +31,7 @@ import { UserTable } from 'src/schema/tables/user.table.js';
 import { BaseService } from 'src/services/base.service.js';
 import { getCalendarHeatmap } from 'src/services/shared/user-methods.js';
 import type { JobOf, UserMetadataItem } from 'src/types.js';
+import { adminOnboardingSteps, legacyAdminOnboardingSteps } from 'src/utils/admin-onboarding.js';
 import { ImmichFileResponse } from 'src/utils/file.js';
 import { mimeTypes } from 'src/utils/mime-types.js';
 import { findOrFail } from 'src/utils/misc.js';
@@ -238,6 +252,28 @@ export class UserService extends BaseService {
     return {
       isOnboarded: onboarding.isOnboarded,
     };
+  }
+
+  async getAdminOnboardingProgress({ user }: AuthDto): Promise<AdminOnboardingProgressResponseDto> {
+    const [setup, metadata] = await Promise.all([
+      this.systemMetadataRepository.get(SystemMetadataKey.AdminOnboarding),
+      this.userRepository.getMetadata(user.id),
+    ]);
+    const progress = metadata.find(
+      (item): item is UserMetadataItem<UserMetadataKey.AdminOnboarding> => item.key === UserMetadataKey.AdminOnboarding,
+    )?.value;
+    const seen = new Set(setup?.isOnboarded ? legacyAdminOnboardingSteps : []);
+    return { pendingSteps: adminOnboardingSteps.filter((id) => !seen.has(id) && !Object.hasOwn(progress ?? {}, id)) };
+  }
+
+  async acknowledgeAdminOnboardingStep({ user }: AuthDto, { stepId }: AdminOnboardingStepDto): Promise<void> {
+    if (!adminOnboardingSteps.includes(stepId)) {
+      throw new BadRequestException('Unknown admin onboarding step');
+    }
+
+    if (await this.userRepository.markAdminOnboardingStepSeen(user.id, stepId)) {
+      this.resourceRepository.send({ userIds: [user.id], changed: [Resource.myAdminOnboarding()] });
+    }
   }
 
   @OnEvent({ name: 'AssetCreate' })

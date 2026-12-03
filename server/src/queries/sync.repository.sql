@@ -1201,6 +1201,7 @@ where
   "user_metadata_audit"."id" < $1
   and "user_metadata_audit"."id" > $2
   and "userId" = $3
+  and "key" in ($4, $5, $6)
 order by
   "user_metadata_audit"."id" asc
 
@@ -1216,5 +1217,6 @@ where
   "user_metadata"."updateId" < $1
   and "user_metadata"."updateId" > $2
   and "userId" = $3
+  and "key" in ($4, $5, $6)
 order by
   "user_metadata"."updateId" asc

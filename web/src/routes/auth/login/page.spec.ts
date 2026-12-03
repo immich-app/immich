@@ -5,11 +5,14 @@ import { getServerConfigQuery } from '#lib/queries/server-info.query.ts';
 import { Route } from '#lib/route.ts';
 import type { App } from '#test/unit/app.ts';
 import { test } from '#test/unit/fixtures.ts';
-import { expect } from 'vitest';
+import { browserSupportsWebAuthn, startAuthentication } from '@simplewebauthn/browser';
+import { expect, vi } from 'vitest';
 import Page from './+page.svelte';
 import { load } from './+page.ts';
 
 const credentials = { email: 'admin@immich.cloud', password: 'password' };
+
+vi.mock('@simplewebauthn/browser', { spy: true });
 
 const submitLogin = async (app: App) => {
   await app.auth.input('email').fill(credentials.email);
@@ -101,7 +104,82 @@ test('redirects an authenticated user to the continue url', async ({ router, ren
   await authManager.load();
   await router.goto(Route.login({ continue: '/albums' }));
 
-  await expect(render(Page, load)).rejects.toThrow(`redirected to ${location.origin}${Route.albums()}`);
+  await expect(render(Page, load)).rejects.toThrow(`redirected to ${Route.albums()}`);
+});
+
+test('redirects an authenticated admin to a pending step and retains the destination', async ({
+  data,
+  router,
+  render,
+}) => {
+  data.adminOnboardingSteps = ['backup'];
+  await authManager.load();
+  await router.goto(Route.login({ continue: '/albums?view=grid' }));
+
+  await expect(render(Page, load)).rejects.toThrow(
+    'redirected to /auth/onboarding?step=backup&continue=%2Falbums%3Fview%3Dgrid',
+  );
+});
+
+test('routes an onboarded admin after password login', async ({ data, router, render, settle, app, api }) => {
+  data.adminOnboardingSteps = ['backup'];
+  await router.goto(Route.login({ continue: '/albums' }));
+  await render(Page, load);
+
+  await submitLogin(app);
+  await settle();
+
+  expect(api.login).toHaveBeenCalledWith({ body: credentials });
+  expect(api.getMyAdminOnboarding).toHaveBeenCalled();
+  expect(router.url.searchParams.get('step')).toBe('backup');
+  expect(router.url.search).toBe('?step=backup&continue=%2Falbums');
+});
+
+test('routes an onboarded admin after passkey login', async ({ data, router, render, settle, app, api }) => {
+  const supported = vi.mocked(browserSupportsWebAuthn).mockReturnValue(true);
+  const start = vi.mocked(startAuthentication).mockResolvedValue({
+    id: 'credential',
+    rawId: 'credential',
+    type: 'public-key',
+    response: { authenticatorData: '', clientDataJSON: '', signature: '' },
+    clientExtensionResults: {},
+  });
+  data.publicConfig.passkey.enabled = true;
+  data.adminOnboardingSteps = ['backup'];
+  api.on({
+    startAuthentication: () => ({ status: 201, json: { challenge: 'challenge' } }),
+    finishAuthentication: () => ({ status: 201, json: data.loginResponse() }),
+  });
+  await queryClient.refetchQueries({ queryKey: getPublicConfigQuery().queryKey, exact: true });
+
+  try {
+    await router.goto(Route.login());
+    await render(Page, load);
+    await app.auth.button('login_with_passkey').click();
+    await settle();
+
+    expect(api.startAuthentication).toHaveBeenCalled();
+    expect(api.finishAuthentication).toHaveBeenCalled();
+    expect(router.url.searchParams.get('step')).toBe('backup');
+  } finally {
+    supported.mockRestore();
+    start.mockRestore();
+  }
+});
+
+test('falls back to server setup on an older server', async ({ api, data, router, render, settle, app }) => {
+  api.on({ getMyAdminOnboarding: () => ({ status: 404, json: { message: 'Not found', statusCode: 404 } }) });
+  data.serverConfig.isOnboarded = false;
+  await queryClient.refetchQueries({ queryKey: getServerConfigQuery().queryKey, exact: true });
+  await router.goto(Route.login());
+  await render(Page, load);
+
+  await submitLogin(app);
+  await settle();
+
+  expect(api.login).toHaveBeenCalledWith({ body: credentials });
+  expect(api.getMyAdminOnboarding).toHaveBeenCalled();
+  expect(router.url.pathname).toBe(Route.onboarding());
 });
 
 test('finishes an OAuth login from the callback url', async ({ data, router, render, settle, api }) => {
@@ -118,6 +196,35 @@ test('finishes an OAuth login from the callback url', async ({ data, router, ren
     expect(api.finishOAuth).toHaveBeenCalledWith({ body: { url: location.href } });
     expect(router.url.pathname).toBe(Route.photos());
   } finally {
+    history.replaceState({}, '', path);
+  }
+});
+
+test('routes an onboarded admin after OAuth and retains the pre-login destination', async ({
+  data,
+  router,
+  render,
+  settle,
+  api,
+}) => {
+  data.publicConfig.oauth.enabled = true;
+  data.adminOnboardingSteps = ['backup'];
+  await queryClient.refetchQueries({ queryKey: getPublicConfigQuery().queryKey, exact: true });
+  const path = location.pathname;
+  sessionStorage.setItem('oauth-continue', '/albums');
+  history.replaceState({}, '', '?code=oauth-code&state=oauth-state');
+
+  try {
+    await router.goto(Route.login());
+    await render(Page, load);
+    await settle();
+
+    expect(api.finishOAuth).toHaveBeenCalled();
+    expect(router.url.searchParams.get('step')).toBe('backup');
+    expect(router.url.search).toBe('?step=backup&continue=%2Falbums');
+    expect(sessionStorage.getItem('oauth-continue')).toBeNull();
+  } finally {
+    sessionStorage.removeItem('oauth-continue');
     history.replaceState({}, '', path);
   }
 });

@@ -413,10 +413,11 @@ export enum UserMetadataKey {
   Preferences = 'preferences',
   License = 'license',
   Onboarding = 'onboarding',
+  AdminOnboarding = 'admin-onboarding',
 }
 
 export const UserMetadataKeySchema = z
-  .enum(UserMetadataKey)
+  .enum([UserMetadataKey.Preferences, UserMetadataKey.License, UserMetadataKey.Onboarding])
   .describe('User metadata key')
   .meta({ id: 'UserMetadataKey' });
 

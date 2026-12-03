@@ -1,6 +1,6 @@
 import { BadRequestException, InternalServerErrorException, NotFoundException } from '@nestjs/common';
 import { UserAdmin } from 'src/database.js';
-import { CacheControl, JobName, UserMetadataKey } from 'src/enum.js';
+import { CacheControl, JobName, SystemMetadataKey, UserMetadataKey } from 'src/enum.js';
 import { Resource } from 'src/resource-paths.js';
 import { UserService } from 'src/services/user.service.js';
 import { ImmichFileResponse } from 'src/utils/file.js';
@@ -10,6 +10,11 @@ import { authStub } from 'test/fixtures/auth.stub.js';
 import { systemConfigStub } from 'test/fixtures/system-config.stub.js';
 import { userStub } from 'test/fixtures/user.stub.js';
 import { ServiceMocks, expectResourceEvents, newTestService } from 'test/utils.js';
+
+vi.mock('src/utils/admin-onboarding.js', async (importOriginal) => {
+  const registry = await importOriginal<typeof import('src/utils/admin-onboarding.js')>();
+  return { ...registry, adminOnboardingSteps: [...registry.adminOnboardingSteps, 'synthetic_step'] };
+});
 
 const makeDeletedAt = (daysAgo: number) => {
   const deletedAt = new Date();
@@ -26,6 +31,80 @@ describe(UserService.name, () => {
     mocks.user.get.mockImplementation((userId) =>
       Promise.resolve([userStub.admin, userStub.user1].find((user) => user.id === userId) ?? undefined),
     );
+  });
+
+  describe('getAdminOnboardingProgress', () => {
+    it('lists all steps in order on a new server', async () => {
+      mocks.systemMetadata.get.mockResolvedValue(null);
+      mocks.user.getMetadata.mockResolvedValue([]);
+
+      await expect(sut.getAdminOnboardingProgress(authStub.admin)).resolves.toEqual({
+        pendingSteps: ['server_privacy', 'storage_template', 'backup', 'synthetic_step'],
+      });
+      expect(mocks.systemMetadata.get).toHaveBeenCalledWith(SystemMetadataKey.AdminOnboarding);
+      expect(mocks.user.getMetadata).toHaveBeenCalledWith(authStub.admin.user.id);
+    });
+
+    it('resumes an interrupted setup with just the unfinished steps', async () => {
+      mocks.systemMetadata.get.mockResolvedValue({ isOnboarded: false });
+      mocks.user.getMetadata.mockResolvedValue([
+        { key: UserMetadataKey.AdminOnboarding, value: { server_privacy: true, retired_step: true } },
+      ]);
+
+      await expect(sut.getAdminOnboardingProgress(authStub.admin)).resolves.toEqual({
+        pendingSteps: ['storage_template', 'backup', 'synthetic_step'],
+      });
+    });
+
+    it.each([true, false])(
+      'shows only newly shipped steps on a configured server when personal onboarding is %s',
+      async (isOnboarded) => {
+        mocks.systemMetadata.get.mockResolvedValue({ isOnboarded: true });
+        mocks.user.getMetadata.mockResolvedValue(
+          isOnboarded ? [{ key: UserMetadataKey.Onboarding, value: { isOnboarded } }] : [],
+        );
+
+        await expect(sut.getAdminOnboardingProgress(authStub.admin)).resolves.toEqual({
+          pendingSteps: ['synthetic_step'],
+        });
+      },
+    );
+
+    it('keeps newly shipped steps hidden after acknowledgement', async () => {
+      mocks.systemMetadata.get.mockResolvedValue({ isOnboarded: true });
+      mocks.user.getMetadata.mockResolvedValue([
+        { key: UserMetadataKey.AdminOnboarding, value: { synthetic_step: true } },
+      ]);
+
+      await expect(sut.getAdminOnboardingProgress(authStub.admin)).resolves.toEqual({ pendingSteps: [] });
+    });
+  });
+
+  describe('acknowledgeAdminOnboardingStep', () => {
+    it('rejects an unregistered step', async () => {
+      await expect(sut.acknowledgeAdminOnboardingStep(authStub.admin, { stepId: 'unknown' })).rejects.toThrow(
+        BadRequestException,
+      );
+      expect(mocks.user.markAdminOnboardingStepSeen).not.toHaveBeenCalled();
+    });
+
+    it('records the step for the current admin and invalidates their progress', async () => {
+      mocks.user.markAdminOnboardingStepSeen.mockResolvedValue(true);
+
+      await sut.acknowledgeAdminOnboardingStep(authStub.admin, { stepId: 'synthetic_step' });
+
+      const id = authStub.admin.user.id;
+      expect(mocks.user.markAdminOnboardingStepSeen).toHaveBeenCalledWith(id, 'synthetic_step');
+      expectResourceEvents(mocks, { userIds: [id], changed: [Resource.myAdminOnboarding()] });
+    });
+
+    it('accepts duplicate acknowledgements without notifying other tabs again', async () => {
+      mocks.user.markAdminOnboardingStepSeen.mockResolvedValue(false);
+
+      await sut.acknowledgeAdminOnboardingStep(authStub.admin, { stepId: 'synthetic_step' });
+
+      expect(mocks.resource.send).not.toHaveBeenCalled();
+    });
   });
 
   describe('getAll', () => {

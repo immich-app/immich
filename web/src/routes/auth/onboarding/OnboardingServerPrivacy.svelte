@@ -1,20 +1,19 @@
 <script lang="ts">
   import SettingSwitch from '#lib/components/shared-components/settings/SettingSwitch.svelte';
-  import { createPreloadedQuery, executeMutation } from '#lib/queries/client.ts';
+  import { createMutation, createPreloadedQuery } from '#lib/queries/client.ts';
   import { getAdminConfigQuery, updateAdminConfigMutation } from '#lib/queries/config-admin.query.ts';
   import { cloneDeep } from 'lodash-es';
-  import { onDestroy } from 'svelte';
   import { t } from 'svelte-i18n';
 
   const query = createPreloadedQuery(getAdminConfigQuery);
   const configToEdit = $state(cloneDeep(query.data));
+  const updateConfig = createMutation(updateAdminConfigMutation);
 
-  onDestroy(() => {
-    void executeMutation(updateAdminConfigMutation, {
+  export const save = () =>
+    updateConfig.mutateAsync({
       map: configToEdit.map,
       newVersionCheck: configToEdit.newVersionCheck,
     });
-  });
 </script>
 
 <div class="flex flex-col gap-4">

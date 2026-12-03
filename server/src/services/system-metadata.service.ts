@@ -22,7 +22,7 @@ export class SystemMetadataService extends BaseService {
     });
     this.resourceRepository.send({
       userIds: await this.userRepository.getAdminIds(),
-      changed: [Resource.adminOnboarding()],
+      changed: [Resource.adminOnboarding(), Resource.myAdminOnboarding(), Resource.serverConfig()],
     });
   }
 

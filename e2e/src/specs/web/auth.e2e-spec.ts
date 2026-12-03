@@ -1,5 +1,6 @@
+import { acknowledgeAdminOnboardingStep, getMyAdminOnboarding, setUserOnboarding } from '@immich/sdk';
 import { expect, test } from '@playwright/test';
-import { utils } from 'src/utils.js';
+import { asBearerAuth, utils } from 'src/utils.js';
 
 test.describe('Registration', () => {
   test.beforeAll(() => {
@@ -8,6 +9,59 @@ test.describe('Registration', () => {
 
   test.beforeEach(async () => {
     await utils.resetDatabase();
+  });
+
+  test('resumes a pending admin step once for an onboarded admin', async ({ baseURL, browser, context, page }) => {
+    const shippedAfterSetup = process.env.PLAYWRIGHT_NEW_ADMIN_STEP === 'backup';
+    const admin = await utils.adminSetup({ onboarding: shippedAfterSetup });
+    const headers = asBearerAuth(admin.accessToken);
+    await setUserOnboarding({ onboardingDto: { isOnboarded: true } }, { headers });
+
+    if (!shippedAfterSetup) {
+      for (const stepId of ['server_privacy', 'storage_template']) {
+        await acknowledgeAdminOnboardingStep({ adminOnboardingStepDto: { stepId } }, { headers });
+      }
+    }
+    await expect(getMyAdminOnboarding({ headers })).resolves.toEqual({ pendingSteps: ['backup'] });
+    await utils.setAuthCookies(context, admin.accessToken);
+
+    await page.goto('/albums');
+    await expect(page).toHaveURL(/\/auth\/onboarding/);
+    await expect(page.getByText('Backups', { exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Theme' })).toHaveCount(0);
+    const secondTab = await context.newPage();
+    await secondTab.goto('/albums');
+    await expect(secondTab.getByText('Backups', { exact: true })).toBeVisible();
+
+    await page.getByRole('button', { name: 'Done' }).click();
+    await expect(page).toHaveURL('/albums');
+    await expect(secondTab).toHaveURL('/albums');
+    await expect(getMyAdminOnboarding({ headers })).resolves.toEqual({ pendingSteps: [] });
+
+    await page.goto('/admin/user-management');
+    await expect(page).toHaveURL('/admin/user-management');
+    await page.goto('/auth/onboarding?step=backup&continue=%2Falbums');
+    await expect(page).toHaveURL('/albums');
+
+    if (shippedAfterSetup) {
+      const other = await utils.userSetup(admin.accessToken, {
+        email: 'second-admin@immich.app',
+        name: 'Second Admin',
+        password: 'password',
+        isAdmin: true,
+      });
+      await setUserOnboarding({ onboardingDto: { isOnboarded: true } }, { headers: asBearerAuth(other.accessToken) });
+      const otherContext = await browser.newContext({ baseURL });
+      try {
+        await utils.setAuthCookies(otherContext, other.accessToken);
+        const otherPage = await otherContext.newPage();
+        await otherPage.goto('/albums');
+        await expect(otherPage).toHaveURL(/\/auth\/onboarding\?step=backup/);
+        await expect(otherPage.getByText('Backups', { exact: true })).toBeVisible();
+      } finally {
+        await otherContext.close();
+      }
+    }
   });
 
   test('admin registration', async ({ page }) => {

@@ -97,9 +97,27 @@ export const createHandlers = (data: MockData): Handlers => {
       return partner ? { json: partner } : notFound;
     },
     getNotifications: () => ({ json: data.notifications }),
-    setUserOnboarding: ({ body }) => ({ json: body }),
-    updateAdminOnboarding: () => {
-      data.isOnboarded = true;
+    getUserOnboarding: () => ({ json: { isOnboarded: data.isOnboarded } }),
+    setUserOnboarding: ({ body }) => {
+      data.isOnboarded = body.isOnboarded;
+      return { json: body };
+    },
+    getMyAdminOnboarding: () => {
+      const legacySteps = data.serverConfig.isOnboarded ? [] : ['server_privacy', 'storage_template', 'backup'];
+      return {
+        json: {
+          pendingSteps: [...legacySteps, ...data.adminOnboardingSteps].filter(
+            (step) => !data.seenAdminOnboardingSteps.has(step),
+          ),
+        },
+      };
+    },
+    acknowledgeAdminOnboardingStep: ({ body }) => {
+      data.seenAdminOnboardingSteps.add(body.stepId);
+      return { status: 204 };
+    },
+    updateAdminOnboarding: ({ body }) => {
+      data.serverConfig.isOnboarded = body.isOnboarded;
       return { status: 204 };
     },
     deleteProfileImage: () => {

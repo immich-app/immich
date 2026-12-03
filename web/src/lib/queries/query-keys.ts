@@ -181,6 +181,8 @@ export const QueryKeys = {
   myUser: () => [...QueryKeys.users(), 'me'],
   myCalendarHeatmap: (params: { type: CalendarHeatmapType }) => [...QueryKeys.myUser(), 'calendar-heatmap', params],
   myPreferences: () => [...QueryKeys.myUser(), 'preferences'],
+  myOnboarding: () => [...QueryKeys.myUser(), 'onboarding'],
+  myAdminOnboarding: () => [...QueryKeys.myUser(), 'admin-onboarding'],
   user: ({ id }: IdParams) => [...QueryKeys.users(), id],
 
   // folders
