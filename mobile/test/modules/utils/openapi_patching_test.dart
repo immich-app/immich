@@ -141,6 +141,13 @@ void main() {
       expect(exif.geocodeDatasetBuild.isPresent, isFalse);
     });
 
+    test('ignores keys it does not know', () {
+      final exif = decode(', "geocodeLandmark": "Big Ben", "geocodeFutureField": [1, 2]');
+
+      expect(exif.geocodeLandmark.value, 'Big Ben');
+      expect(exif.toJson().containsKey('geocodeFutureField'), isFalse);
+    });
+
     test('decodes the stamp and landmark flags', () {
       final exif = decode(
         ', "geocodeDatasetBuild": "2026-12-02", "geocodeDatasetVersion": 3, "geocodeWaterLandmark": true, "geocodeIslandLandmark": false',

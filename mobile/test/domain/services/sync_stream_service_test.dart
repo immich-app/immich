@@ -751,6 +751,30 @@ void main() {
       expect(storedTasks(), contains(replayTask.name));
     });
 
+    test('keeps a completed reset when the replayed stream is interrupted', () async {
+      var streams = 0;
+      when(
+        () => mockSyncApiRepo.streamChanges(
+          any(),
+          onReset: any(named: 'onReset'),
+          serverVersion: any(named: 'serverVersion'),
+          abortSignal: any(named: 'abortSignal'),
+        ),
+      ).thenAnswer((_) async {
+        streams++;
+        if (streams == 1) {
+          throw Exception('connection lost');
+        }
+      });
+
+      await expectLater(syncWith(withGeocode), throwsException);
+      await syncWith(withGeocode);
+
+      expect(streams, 2);
+      verify(() => mockSyncApiRepo.deleteSyncAck(exifTypes)).called(1);
+      expect(storedTasks(), contains(replayTask.name));
+    });
+
     test('retries the replay when resetting the checkpoints fails', () async {
       var attempts = 0;
       when(() => mockSyncApiRepo.deleteSyncAck(exifTypes)).thenAnswer((_) async {
