@@ -50,7 +50,7 @@ dependencies:
   native_video_player:
     git:
       url: https://github.com/sifferman/native_video_player
-      ref: '08f0decb863b931fa461d9fcd52460d5f44caa0c'
+      ref: 'b0fc2ab0377bdd8ff9e35f4c8352c1c98d2bf5d5'
   network_info_plus: ^6.1.4
   octo_image: ^2.1.0
   openapi:

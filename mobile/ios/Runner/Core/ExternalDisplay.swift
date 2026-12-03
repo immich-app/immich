@@ -99,6 +99,9 @@ enum ExternalDisplay {
   }
 
   static func showVideo(player: AVPlayer) {
+    if player === keptPlayer {
+      keptPlayer = nil
+    }
     guard videoView?.playerLayer.player !== player else {
       return
     }
