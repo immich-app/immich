@@ -73,7 +73,13 @@ export const redirectToAdminOnboarding = async (url: URL) => {
   if (!authManager.user.isAdmin) {
     return;
   }
-  const target = await getAdminOnboardingRoute(getOnboardingContinue(new URL(url.href)));
+  let target: string | undefined;
+  try {
+    target = await getAdminOnboardingRoute(getOnboardingContinue(new URL(url.href)));
+  } catch (error) {
+    console.error('Failed to check admin onboarding', error);
+    return;
+  }
   if (target) {
     redirect(307, target);
   }

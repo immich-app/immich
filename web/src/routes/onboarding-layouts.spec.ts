@@ -49,3 +49,20 @@ test('leaves a public shared link reachable for an admin with pending steps', as
   await expect(loadUserLayout(event as Parameters<typeof loadUserLayout>[0])).resolves.toEqual({ asset: undefined });
   expect(api.getMyAdminOnboarding).not.toHaveBeenCalled();
 });
+
+test('keeps the user layout accessible when loading admin progress fails', async ({ api, logger }) => {
+  api.on({ getMyAdminOnboarding: () => ({ status: 500, json: { message: 'Server error', statusCode: 500 } }) });
+  const event = { url: new URL('/albums', location.origin), params: {}, route: { id: '/(user)/albums' } };
+
+  await expect(loadUserLayout(event as Parameters<typeof loadUserLayout>[0])).resolves.toEqual({ asset: undefined });
+  expect(logger.error).toHaveBeenCalledWith(/Failed to check admin onboarding/);
+});
+
+test('keeps the admin layout accessible when loading personal onboarding fails', async ({ api, data, logger }) => {
+  data.adminOnboardingSteps = ['backup'];
+  api.on({ getUserOnboarding: () => ({ status: 500, json: { message: 'Server error', statusCode: 500 } }) });
+  const event = { url: new URL('/admin/user-management', location.origin) };
+
+  await expect(loadAdminLayout(event as Parameters<typeof loadAdminLayout>[0])).resolves.toBeUndefined();
+  expect(logger.error).toHaveBeenCalledWith(/Failed to check admin onboarding/);
+});
