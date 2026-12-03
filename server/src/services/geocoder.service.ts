@@ -1,9 +1,11 @@
 import type { geocoder } from '@immich/native-core';
 import { Injectable } from '@nestjs/common';
+import AsyncLock from 'async-lock';
 import { isEqual } from 'lodash-es';
 import { dirname, join } from 'node:path';
 import {
   GeocoderAuditInterval,
+  GeocoderCleanupDelay,
   GeocoderLockWarning,
   GeocoderReconcileCron,
   GeocoderSearchBudget,
@@ -24,6 +26,7 @@ import {
 } from 'src/enum.js';
 import type { ArgOf } from 'src/repositories/event.repository.js';
 import type { GeocoderConfig } from 'src/repositories/geocoder-mirror.repository.js';
+import type { DatasetPaths } from 'src/repositories/geocoder.repository.js';
 import { BaseService } from 'src/services/base.service.js';
 import { assemblyCopyBytes, loadGeocoderChain } from 'src/services/geocoder-update.js';
 import type { JobOf, SystemMetadata } from 'src/types.js';
@@ -35,6 +38,8 @@ const stateKey = SystemMetadataKey.GeocoderState;
 
 @Injectable()
 export class GeocoderService extends BaseService {
+  private readerLock = new AsyncLock();
+  private quarantined = new Set<string>();
   private active?: AbortController;
   private scheduled = false;
   private openError?: string;
@@ -125,12 +130,14 @@ export class GeocoderService extends BaseService {
     this.offlineSeed = undefined;
     this.openError = undefined;
     if (!this.enabled) {
-      await this.geocoderRepository.close();
+      await this.readerLock.acquire('reader', () => this.geocoderRepository.close());
       return;
     }
     if (config.updates === 'off') {
       try {
-        this.offlineSeed = (await this.geocoderRepository.seedSelection(this.paths.seed, config, await this.cachedManifest(config))) ?? undefined;
+        this.offlineSeed =
+          (await this.geocoderRepository.seedSelection(this.paths.seed, config, await this.cachedManifest(config))) ??
+          undefined;
       } catch (error) {
         this.selectionError = String(error);
       }
@@ -180,7 +187,7 @@ export class GeocoderService extends BaseService {
     if (this.scheduled) {
       this.cronRepository.update({ name: 'geocoder-reconcile', start: false });
     }
-    await this.geocoderRepository.close();
+    await this.readerLock.acquire('reader', () => this.geocoderRepository.close());
   }
 
   @OnEvent({ name: 'GeocoderDatasetSwapped', server: true })
@@ -194,11 +201,56 @@ export class GeocoderService extends BaseService {
 
   private async openServing(badGeneration?: string, offlineSeed?: geocoder.Selection) {
     try {
-      this.openError = await this.geocoderRepository.reload(this.paths, offlineSeed, badGeneration);
+      this.openError = await this.reloadReader(this.paths, offlineSeed, badGeneration);
     } catch (error) {
       this.openError = String(error);
       this.logger.error(`Opening geocoder dataset: ${error}`);
     }
+  }
+
+  private reloadReader({ root, seed }: DatasetPaths, offlineSeed?: geocoder.Selection, badGeneration?: string) {
+    return this.readerLock.acquire('reader', async () => {
+      const datasets = this.geocoderRepository;
+      if (badGeneration) {
+        this.quarantined.add(badGeneration);
+      }
+      let serving = datasets.serving();
+      if (serving && this.quarantined.has(serving.name)) {
+        await datasets.close();
+        serving = null;
+      }
+      let warning: string | undefined;
+      try {
+        const name = await datasets.current(root);
+        if (!name && (await datasets.generations(root)).length > 0) {
+          throw new Error('The current geocoder generation pointer is missing');
+        }
+        if (name && !this.quarantined.has(name)) {
+          const stamp =
+            serving?.name === name
+              ? serving.stamp
+              : offlineSeed && (await datasets.readStamp(join(root, 'generations', name)));
+          if (!offlineSeed || isEqual(stamp?.selection, offlineSeed)) {
+            if (serving?.name !== name) {
+              await datasets.openLive(root, name);
+            }
+            return;
+          }
+        }
+      } catch (error) {
+        warning = String(error);
+        if (serving) {
+          return warning;
+        }
+      }
+      if (serving?.source !== 'bundled') {
+        if (this.quarantined.size && this.quarantined.has(`bundled-${(await datasets.readStamp(seed)).buildDate}`)) {
+          throw new Error('The bundled geocoder dataset failed its integrity audit');
+        }
+        await datasets.openSeed(seed);
+      }
+      return warning;
+    });
   }
 
   private async datasetConfig(withCache: boolean) {
@@ -212,13 +264,14 @@ export class GeocoderService extends BaseService {
     const state = await this.systemMetadataRepository.get(stateKey);
     let desiredSelection = null;
     let networkFilesystem = false;
+    let mountWarning: string | undefined;
     let error = this.openError ?? this.selectionError ?? state?.error;
     if (config.enabled) {
       try {
         const { network, unsafeLocks } = await this.geocoderRepository.disk(this.paths.root);
         networkFilesystem = network;
         if (unsafeLocks) {
-          error ??= GeocoderLockWarning;
+          mountWarning = GeocoderLockWarning;
         }
         desiredSelection = await this.knownSelection(config, await this.cachedManifest(config));
       } catch (error_) {
@@ -231,7 +284,7 @@ export class GeocoderService extends BaseService {
       serving,
       state,
       networkFilesystem,
-      error,
+      [error, mountWarning].filter(Boolean).join(' ') || undefined,
     );
   }
 
@@ -243,12 +296,55 @@ export class GeocoderService extends BaseService {
     }
     const { root } = this.paths;
     const pending = await this.databaseRepository.withLock(DatabaseLock.GeocoderDataset, () =>
-      this.geocoderRepository.withWriter(root, () => this.geocoderRepository.cleanup(root)),
+      this.geocoderRepository.withWriter(root, () => this.sweepRetired(root)),
     );
     if (pending) {
       await this.jobRepository.queue({ name: JobName.GeocoderCleanup });
     }
     return JobStatus.Success;
+  }
+
+  private async sweepRetired(root: string) {
+    const datasets = this.geocoderRepository;
+    await datasets.resetStaging(root);
+    await datasets.remove(join(root, 'mirror-cache', 'manifest.json.new'));
+    const current = await datasets.current(root);
+    const names = (await datasets.generations(root)).filter((name) => name !== current);
+    if (!current || names.length === 0) {
+      return names.length > 0;
+    }
+    const { unsafeLocks } = await datasets.disk(root);
+    const retired = await Promise.all(
+      names.map(async (name) => ({ name, retired: await datasets.retiredAt(root, name) })),
+    );
+    retired.sort((a, b) => b.retired - a.retired);
+    const cutoff = Date.now() - GeocoderCleanupDelay;
+    let pending = false;
+    for (const generation of unsafeLocks ? retired.slice(1) : retired) {
+      if ((!unsafeLocks && generation.retired > cutoff) || !(await datasets.removeGeneration(root, generation.name))) {
+        pending = true;
+      }
+    }
+    return pending;
+  }
+
+  private async retainedForPublish(root: string, unsafeLocks?: boolean) {
+    const datasets = this.geocoderRepository;
+    if (!unsafeLocks) {
+      return datasets.leasedGenerations(root);
+    }
+    const current = await datasets.current(root);
+    for (const name of await datasets.generations(root)) {
+      if (!current) {
+        throw new Error('Restore the missing current geocoder generation pointer before publishing');
+      }
+      if (name !== current && !(await datasets.removeGeneration(root, name))) {
+        throw new Error(
+          `A geocoder reader still holds ${name}. Publication will retry after it releases the generation.`,
+        );
+      }
+    }
+    return current ? [current] : [];
   }
 
   @OnJob({ name: JobName.GeocoderInstall, queue: QueueName.GeocoderDataset })
@@ -290,9 +386,11 @@ export class GeocoderService extends BaseService {
           return await this.reconcile(config, nightly, repair, state, save, cancel.signal);
         } catch (error) {
           if (cancel.signal.aborted) {
-            await save(state.badGeneration
-              ? { phase: GeocoderPhase.Error, error: previous?.error ?? 'Serving dataset failed the integrity audit' }
-              : { phase: GeocoderPhase.Ready, error: undefined });
+            await save(
+              state.badGeneration
+                ? { phase: GeocoderPhase.Error, error: previous?.error ?? 'Serving dataset failed the integrity audit' }
+                : { phase: GeocoderPhase.Ready, error: undefined },
+            );
             return JobStatus.Skipped;
           }
           await save({ phase: GeocoderPhase.Error, error: String(error) });
@@ -331,7 +429,7 @@ export class GeocoderService extends BaseService {
           ? GeocoderSearchBudget.cities
           : GeocoderSearchBudget.streets;
     await this.geocoderRepository.resetStaging(root);
-    const { availableBytes } = await this.geocoderRepository.disk(root);
+    const { availableBytes, unsafeLocks } = await this.geocoderRepository.disk(root);
     const request: geocoder.PlanRequest = {
       latest,
       wanted,
@@ -403,7 +501,6 @@ export class GeocoderService extends BaseService {
       signal.throwIfAborted();
       await save({ phase: GeocoderPhase.Verifying });
       await this.geocoderRepository.buildSearch(stage);
-      const retained = await this.geocoderRepository.retained(root);
       const desired = await this.datasetConfig(false);
       signal.throwIfAborted();
       if (!isEqual(config, desired)) {
@@ -417,6 +514,8 @@ export class GeocoderService extends BaseService {
         selection: wanted,
         preset: config.preset,
       };
+      const retained = await this.retainedForPublish(root, unsafeLocks);
+      signal.throwIfAborted();
       await this.geocoderRepository.publish(root, stage, stamp, manifest, shipped, retained);
       await this.eventRepository.emit('GeocoderDatasetSwapped');
       await this.jobRepository.queue({ name: JobName.GeocoderCleanup });

@@ -8,7 +8,7 @@ When `reverseGeocoding.geocoder.enabled` is enabled, each server worker opens th
 
 The cache defaults to `<media>/geocoder`. Use `IMMICH_GEOCODER_LOCATION` to place it on a dedicated volume shared by the API and microservices workers. FUTO backups and the media integrity crawl exclude this cache. Allow space for the serving generation, its replacement and patch or search-index scratch files.
 
-When multiple hosts share a geocoder volume, its file locks must be visible to all hosts. On NFS, enable server locks and avoid `nolock`, `local_lock=all` and `local_lock=flock`. On SMB, enable byte-range locking and avoid `nobrl`. Workers report a warning and retain retired generations on network mounts where shared leases cannot be established.
+When multiple hosts share a geocoder volume, its file locks must be visible to all hosts. On NFS, enable server locks and avoid `nolock`, `local_lock=all` and `local_lock=flock`. On SMB, enable byte-range locking and avoid `nobrl`. On mounts without shared locks, workers report a warning and keep only the current and previous generations. Use these mounts with a single Docker host. A reader on that host that still holds the older generation delays the next publication until it releases its lease.
 
 ## Extraction
 

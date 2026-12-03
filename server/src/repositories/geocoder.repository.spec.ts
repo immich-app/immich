@@ -1,10 +1,12 @@
 import { geocoder } from '@immich/native-core';
 import { fork, type ChildProcess } from 'node:child_process';
-import { mkdir, mkdtemp, readFile, rm, utimes, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, readdir, rm, utimes, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { GeocoderRepository } from 'src/repositories/geocoder.repository.js';
 import { ProcessRepository } from 'src/repositories/process.repository.js';
+import { GeocoderService } from 'src/services/geocoder.service.js';
+import { newTestService } from 'test/utils.js';
 
 vi.mock(import('@immich/native-core'), async (importOriginal) => {
   const addon = await importOriginal();
@@ -12,6 +14,7 @@ vi.mock(import('@immich/native-core'), async (importOriginal) => {
 });
 
 describe(GeocoderRepository.name, () => {
+  let service: GeocoderService;
   let root: string;
   let processes: ProcessRepository;
   let datasets: GeocoderRepository;
@@ -19,6 +22,7 @@ describe(GeocoderRepository.name, () => {
     root = await mkdtemp(join(tmpdir(), 'geocoder-'));
     processes = new ProcessRepository();
     datasets = new GeocoderRepository(processes);
+    service = newTestService(GeocoderService, { geocoder: datasets }).sut;
   });
 
   afterEach(async () => {
@@ -52,36 +56,36 @@ describe(GeocoderRepository.name, () => {
       JSON.stringify({ ...stamp, selection: { ...selection, mode: 'full' } }),
     );
     await writeFile(join(root, 'current'), 'latest');
-    await datasets.reload({ root, seed });
+    await service['reloadReader']({ root, seed });
     expect(datasets.serving()?.path).toBe(live);
-    await datasets.reload({ root, seed }, selection);
+    await service['reloadReader']({ root, seed }, selection);
     expect(datasets.serving()?.path).toBe(seed);
-    await datasets.reload({ root, seed }, selection);
+    await service['reloadReader']({ root, seed }, selection);
     expect(close).toHaveBeenCalledOnce();
-    await datasets.reload({ root, seed });
+    await service['reloadReader']({ root, seed });
     expect(datasets.serving()?.path).toBe(live);
     await rm(join(root, 'current'));
-    expect(await datasets.reload({ root, seed })).toContain('missing');
-    expect(await datasets.cleanup(root)).toBe(true);
+    expect(await service['reloadReader']({ root, seed })).toContain('missing');
+    expect(await service['sweepRetired'](root)).toBe(true);
     await expect(readFile(join(live, '.generation.json'))).resolves.toBeDefined();
     await writeFile(join(root, 'current'), 'latest');
-    await datasets.reload({ root, seed });
+    await service['reloadReader']({ root, seed });
     await writeFile(join(root, 'current'), '../interrupted');
-    expect(await datasets.reload({ root, seed })).toContain('Invalid current');
+    expect(await service['reloadReader']({ root, seed })).toContain('Invalid current');
     expect(datasets.serving()?.path).toBe(live);
     await writeFile(join(root, 'current'), 'latest');
-    await datasets.reload({ root, seed }, undefined, 'latest');
+    await service['reloadReader']({ root, seed }, undefined, 'latest');
     expect(datasets.serving()?.path).toBe(seed);
-    await datasets.reload({ root, seed });
+    await service['reloadReader']({ root, seed });
     expect(datasets.serving()?.path).toBe(seed);
     await datasets.close();
     await rm(join(seed, '.generation.json'));
-    await expect(datasets.reload({ root, seed })).rejects.toThrow();
+    await expect(service['reloadReader']({ root, seed })).rejects.toThrow();
     expect(datasets.serving()).toBeNull();
     await mkdir(join(root, 'generations', 'repaired'));
     await writeFile(join(root, 'generations', 'repaired', '.generation.json'), JSON.stringify(stamp));
     await writeFile(join(root, 'current'), 'repaired');
-    await datasets.reload({ root, seed });
+    await service['reloadReader']({ root, seed });
     expect(datasets.serving()?.name).toBe('repaired');
   });
 
@@ -91,8 +95,39 @@ describe(GeocoderRepository.name, () => {
     const marker = join(root, 'retired', 'restored');
     await writeFile(marker, 'recoverable');
     await utimes(marker, new Date(0), new Date(0));
-    expect(await datasets.cleanup(root)).toBe(true);
+    expect(await service['sweepRetired'](root)).toBe(true);
     await expect(readFile(marker, 'utf8')).resolves.toBe('recoverable');
+  });
+
+  it('bounds generations between publications on an unsafe mount', async () => {
+    await datasets.init(root);
+    vi.spyOn(datasets, 'disk').mockResolvedValue({ availableBytes: 1000, network: true, unsafeLocks: true });
+    const dir = join(root, 'generations');
+    for (const name of ['one', 'two', 'three', 'four']) {
+      await service['retainedForPublish'](root, true);
+      await mkdir(join(dir, name));
+      await writeFile(join(root, 'current'), name);
+      expect((await readdir(dir)).length).toBeLessThanOrEqual(2);
+    }
+    expect((await readdir(dir)).sort()).toEqual(['four', 'three']);
+  });
+
+  it('defers publication on an unsafe mount when a reader still uses the previous generation', async () => {
+    await datasets.init(root);
+    for (const name of ['old', 'current']) {
+      await mkdir(join(root, 'generations', name));
+    }
+    await expect(service['retainedForPublish'](root, true)).rejects.toThrow('missing current');
+    await writeFile(join(root, 'current'), 'current');
+    const lease = await datasets['lock'](join(root, 'readers', 'old'), '-s');
+    try {
+      await expect(service['retainedForPublish'](root, true)).rejects.toThrow('still holds old');
+      expect(await datasets.generations(root)).toHaveLength(2);
+    } finally {
+      await lease!.close();
+    }
+    expect(await service['retainedForPublish'](root, true)).toEqual(['current']);
+    expect(await datasets.generations(root)).toEqual(['current']);
   });
 
   it('treats a truncated manifest cache as a miss', async () => {
@@ -137,11 +172,11 @@ describe(GeocoderRepository.name, () => {
       const disk = vi
         .spyOn(datasets, 'disk')
         .mockResolvedValue({ availableBytes: 0, network: true, unsafeLocks: true });
-      expect(await datasets.cleanup(root)).toBe(false);
-      expect(await datasets.retained(root)).toContain('old');
+      expect(await service['sweepRetired'](root)).toBe(false);
+      expect((await readdir(join(root, 'generations'))).sort()).toEqual(['current', 'recent']);
       disk.mockRestore();
-      expect(await datasets.cleanup(root)).toBe(true);
-      expect(await datasets.retained(root)).toEqual([]);
+      expect(await service['sweepRetired'](root)).toBe(true);
+      expect(await datasets.leasedGenerations(root)).toEqual([]);
       await expect(readFile(join(root, 'retired', 'recent'))).resolves.toHaveLength(0);
       await expect(readFile(join(root, 'retired', 'old'))).rejects.toThrow('ENOENT');
       await expect(readFile(join(root, 'scratch', 'interrupted'))).rejects.toThrow('ENOENT');

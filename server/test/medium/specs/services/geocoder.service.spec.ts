@@ -1,7 +1,6 @@
-import { GeocoderUpdates } from 'src/enum.js';
 import type { Kysely } from 'kysely';
 import { defaults } from 'src/dtos/config.dto.js';
-import { GeocoderPhase, SystemMetadataKey } from 'src/enum.js';
+import { GeocoderPhase, GeocoderUpdates, SystemMetadataKey } from 'src/enum.js';
 import { ConfigRepository } from 'src/repositories/config.repository.js';
 import { DatabaseRepository } from 'src/repositories/database.repository.js';
 import { EventRepository } from 'src/repositories/event.repository.js';
@@ -45,7 +44,6 @@ it('retains quarantine across a failed repair and clears it after a worker publi
   vi.spyOn(worker, 'getConfig').mockResolvedValue(config);
   const geocoder = ctx.getMock(GeocoderRepository);
   geocoder.withWriter.mockImplementation((_root, work) => work());
-  geocoder.reload.mockResolvedValue(undefined);
   const selection = { region: 'test', mode: 'admin', quality: 'exact', poi_tier: 'none', water: 'none', names: 'en' };
   const seed = {
     source: 'bundled' as const,
@@ -63,7 +61,7 @@ it('retains quarantine across a failed repair and clears it after a worker publi
   });
   geocoder.current.mockResolvedValue(badGeneration);
   await expect(worker.install({ repair: badGeneration })).rejects.toThrow('mirror offline');
-  expect(geocoder.reload).toHaveBeenCalledWith(expect.anything(), undefined, badGeneration);
+  expect(geocoder.openLive).not.toHaveBeenCalled();
 
   const { sut: reader, ctx: readerCtx } = createService();
   vi.spyOn(reader, 'getConfig').mockResolvedValue(config);
@@ -92,7 +90,7 @@ it('retains quarantine across a failed repair and clears it after a worker publi
   geocoder.remove.mockResolvedValue();
   geocoder.verify.mockResolvedValue({});
   geocoder.buildSearch.mockResolvedValue();
-  geocoder.retained.mockResolvedValue([]);
+  geocoder.leasedGenerations.mockResolvedValue([]);
   geocoder.publish.mockResolvedValue();
   ctx.getMock(GeocoderMirrorRepository).download.mockResolvedValue();
   geocoder.canLink.mockResolvedValue(true);

@@ -1,7 +1,5 @@
 import { geocoder } from '@immich/native-core';
 import { Injectable } from '@nestjs/common';
-import AsyncLock from 'async-lock';
-import { isEqual } from 'lodash-es';
 import type { ChildProcess } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import {
@@ -19,7 +17,7 @@ import {
 } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { GeocoderCleanupDelay, GeocoderNetworkFilesystems, GeocoderSmokeCities } from 'src/constants.js';
+import { GeocoderNetworkFilesystems, GeocoderSmokeCities } from 'src/constants.js';
 import { type DatasetManifest, type GeocoderConfig } from 'src/repositories/geocoder-mirror.repository.js';
 import { ProcessRepository } from 'src/repositories/process.repository.js';
 import { hasSharedGeocoderLocks } from 'src/utils/geocoder-filesystem.js';
@@ -43,8 +41,6 @@ const exitCode = (child: ChildProcess) =>
 @Injectable()
 export class GeocoderRepository {
   private reader?: Reader;
-  private readerLock = new AsyncLock();
-  private quarantined = new Set<string>();
   private writer?: FileHandle;
   constructor(private processRepository: ProcessRepository) {}
 
@@ -56,7 +52,7 @@ export class GeocoderRepository {
     return { name, path, source, stamp, bytes };
   }
 
-  private async readStamp(path: string): Promise<geocoder.Stamp> {
+  async readStamp(path: string): Promise<geocoder.Stamp> {
     return JSON.parse(await readFile(join(path, '.generation.json'), 'utf8'));
   }
 
@@ -202,79 +198,28 @@ export class GeocoderRepository {
     }
   }
 
-  async reload({ root, seed }: DatasetPaths, offlineSeed?: geocoder.Selection, badGeneration?: string) {
-    return this.readerLock.acquire('reader', async () => {
-      if (badGeneration) {
-        this.quarantined.add(badGeneration);
-      }
-      if (this.reader && this.quarantined.has(this.reader.name)) {
-        const bad = this.reader;
-        this.reader = undefined;
-        await this.release(bad);
-      }
-      let next: Reader | undefined;
-      let warning: string | undefined;
-      try {
-        let name = await this.current(root);
-        if (!name) {
-          const generations = await this.generations(root);
-          if (generations.length > 0) {
-            throw new Error('The current geocoder generation pointer is missing');
-          }
-        }
-        if (name && this.quarantined.has(name)) {
-          name = null;
-        }
-        if (name && offlineSeed) {
-          const stamp =
-            this.reader?.name === name
-              ? this.reader.stamp
-              : JSON.parse(await readFile(join(root, 'generations', name, '.generation.json'), 'utf8'));
-          if (!isEqual(stamp.selection, offlineSeed)) {
-            name = null;
-          }
-        }
-        if (name && this.reader?.name !== name) {
-          await mkdir(join(root, 'readers'), { recursive: true });
-          const lease = (await this.lock(join(root, 'readers', name), '-s'))!;
-          next = await this.openReader(join(root, 'generations', name), name, 'live', lease);
-        }
-        if (name && !next) {
-          return;
-        }
-      } catch (error) {
-        warning = String(error);
-        if (this.reader) {
-          return warning;
-        }
-      }
-      if (!next && this.reader?.source !== 'bundled') {
-        const stamp = await this.readStamp(seed);
-        if (this.quarantined.has(`bundled-${stamp.buildDate}`)) {
-          throw new Error('The bundled geocoder dataset failed its integrity audit');
-        }
-        next = await this.openReader(seed, 'bundled', 'bundled');
-      }
-      if (next) {
-        const previous = this.reader;
-        this.reader = next;
-        await this.release(previous);
-      }
-      return warning;
-    });
+  async openLive(root: string, name: string) {
+    await mkdir(join(root, 'readers'), { recursive: true });
+    const lease = (await this.lock(join(root, 'readers', name), '-s'))!;
+    await this.replaceReader(await this.openReader(join(root, 'generations', name), name, 'live', lease));
   }
 
-  private async release(reader?: Reader) {
-    await reader?.handle.close();
-    await reader?.lease?.close();
+  async openSeed(seed: string) {
+    await this.replaceReader(await this.openReader(seed, 'bundled', 'bundled'));
   }
 
-  async close() {
-    await this.readerLock.acquire('reader', async () => {
-      const previous = this.reader;
-      this.reader = undefined;
-      await this.release(previous);
-    });
+  private async replaceReader(reader?: Reader) {
+    const previous = this.reader;
+    this.reader = reader;
+    try {
+      await previous?.handle.close();
+    } finally {
+      await previous?.lease?.close();
+    }
+  }
+
+  close() {
+    return this.replaceReader();
   }
 
   async disk(root: string): Promise<{ availableBytes: number; network: boolean; unsafeLocks?: boolean }> {
@@ -357,12 +302,8 @@ export class GeocoderRepository {
     }
   }
 
-  async retained(root: string) {
+  async leasedGenerations(root: string) {
     const generations = await this.generations(root);
-    const { unsafeLocks } = await this.disk(root);
-    if (unsafeLocks) {
-      return generations;
-    }
     const names: string[] = [];
     for (const name of generations) {
       const lock = await this.lock(join(root, 'readers', name), '-x', true);
@@ -384,7 +325,7 @@ export class GeocoderRepository {
     retained: string[],
   ) {
     const [landLat, landLon, query] = GeocoderSmokeCities[stamp.selection.region] ?? GeocoderSmokeCities.planet;
-    const previous = this.reader?.source === 'live' ? this.reader.name : undefined;
+    const previous = await this.current(root);
     await geocoder.publish(
       root,
       stage,
@@ -396,14 +337,14 @@ export class GeocoderRepository {
       retained,
     );
     if (previous) {
-      await this.retirement(join(root, 'retired', previous));
+      await this.retiredAt(root, previous);
     }
   }
 
-  private async retirement(path: string) {
-    const marker = await open(path, 'a');
+  async retiredAt(root: string, name: string) {
+    const marker = await open(join(root, 'retired', name), 'a');
     try {
-      return await marker.stat();
+      return (await marker.stat()).mtimeMs;
     } finally {
       await marker.close();
     }
@@ -422,7 +363,7 @@ export class GeocoderRepository {
     }
   }
 
-  private async generations(root: string) {
+  async generations(root: string) {
     try {
       return await readdir(join(root, 'generations'));
     } catch (error) {
@@ -433,43 +374,19 @@ export class GeocoderRepository {
     }
   }
 
-  async cleanup(root: string) {
-    await this.resetStaging(root);
-    await rm(join(root, 'mirror-cache', 'manifest.json.new'), { force: true });
-    const current = await this.current(root);
-    const names = await this.generations(root);
-    const { unsafeLocks } = await this.disk(root);
-    if (unsafeLocks) {
+  async removeGeneration(root: string, name: string) {
+    const leasePath = join(root, 'readers', name);
+    const lock = await this.lock(leasePath, '-x', true);
+    if (!lock) {
       return false;
     }
-    if (!current) {
-      return names.length > 0;
+    try {
+      await this.remove(join(root, 'generations', name));
+      await rm(join(root, 'retired', name), { force: true });
+      await rm(leasePath);
+      return true;
+    } finally {
+      await lock.close();
     }
-    let pending = false;
-    for (const name of names) {
-      if (name === current) {
-        continue;
-      }
-      const marker = join(root, 'retired', name);
-      const { mtimeMs } = await this.retirement(marker);
-      if (Date.now() - mtimeMs < GeocoderCleanupDelay) {
-        pending = true;
-        continue;
-      }
-      const leasePath = join(root, 'readers', name);
-      const lock = await this.lock(leasePath, '-x', true);
-      if (!lock) {
-        pending = true;
-        continue;
-      }
-      try {
-        await this.remove(join(root, 'generations', name));
-        await rm(marker);
-        await rm(leasePath);
-      } finally {
-        await lock.close();
-      }
-    }
-    return pending;
   }
 }

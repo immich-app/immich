@@ -1,10 +1,10 @@
-import { GeocoderUpdates } from 'src/enum.js';
 import type { geocoder } from '@immich/native-core';
 import { defaults } from 'src/dtos/config.dto.js';
 import {
   DatabaseLock,
   GeocoderPhase,
   GeocoderPreset,
+  GeocoderUpdates,
   ImmichWorker,
   JobName,
   JobStatus,
@@ -65,6 +65,9 @@ const setup = () => {
   mocks.config.getWorker.mockReturnValue(ImmichWorker.Microservices);
   mocks.geocoder.withWriter.mockImplementation((_root, work) => work());
   mocks.geocoder.serving.mockReturnValue(serving);
+  mocks.geocoder.current.mockResolvedValue(null);
+  mocks.geocoder.generations.mockResolvedValue([]);
+  mocks.geocoder.readStamp.mockResolvedValue(stamp);
   mocks.geocoder.disk.mockResolvedValue({ availableBytes: 1000, network: false });
   mocks.geocoderMirror.target.mockResolvedValue({ latest, manifest });
   mocks.geocoder.resolveSelection.mockReturnValue(wanted);
@@ -75,7 +78,7 @@ const setup = () => {
   mocks.crypto.hashSha256.mockReturnValue(Buffer.from('key'));
   mocks.geocoder.resolve.mockReturnValue({ files: {}, objects: [] });
   mocks.geocoder.canLink.mockResolvedValue(true);
-  mocks.geocoder.retained.mockResolvedValue(['lagging-worker']);
+  mocks.geocoder.leasedGenerations.mockResolvedValue(['lagging-worker']);
   mocks.geocoder.plan.mockReturnValue(fresh);
   return { sut, mocks, config };
 };
@@ -92,7 +95,7 @@ describe(GeocoderService.name, () => {
     const { sut, config, mocks } = setup();
     config.reverseGeocoding.geocoder.updates = GeocoderUpdates.Off;
     await sut.onBootstrap({ newConfig: config });
-    expect(mocks.geocoder.reload).toHaveBeenCalled();
+    expect(mocks.geocoder.current).toHaveBeenCalled();
     expect(mocks.job.queue).toHaveBeenCalledExactlyOnceWith({ name: JobName.GeocoderCleanup });
     expect(await sut.getStatus()).toMatchObject({ serving: { source: 'bundled' } });
     expect(await sut.update({})).toBe(JobStatus.Skipped);
@@ -131,7 +134,7 @@ describe(GeocoderService.name, () => {
       expect(mocks.job.queue).not.toHaveBeenCalled();
       mocks.cron.create.mock.calls[0][0].onTick();
       await vi.advanceTimersByTimeAsync(0);
-      expect(mocks.geocoder.reload).toHaveBeenCalledTimes(2);
+      expect(mocks.geocoder.current).toHaveBeenCalledTimes(2);
     } finally {
       await sut.onShutdown();
       vi.useRealTimers();
@@ -143,7 +146,7 @@ describe(GeocoderService.name, () => {
     mocks.geocoder.disk.mockRejectedValueOnce(new Error('volume unavailable'));
     await sut.onBootstrap({ newConfig: config });
     expect(mocks.logger.warn).toHaveBeenCalledWith(expect.stringContaining('volume unavailable'));
-    expect(mocks.geocoder.reload).toHaveBeenCalledOnce();
+    expect(mocks.geocoder.current).toHaveBeenCalledOnce();
   });
 
   it('keeps an early update running when the worker finishes bootstrap', async () => {
@@ -221,12 +224,24 @@ describe(GeocoderService.name, () => {
   it('opens the seed for jobs received before the worker finishes bootstrap', async () => {
     const { sut, mocks } = setup();
     mocks.geocoder.serving.mockReturnValue(null);
-    mocks.geocoder.reload.mockImplementation(() => {
+    mocks.geocoder.openSeed.mockImplementation(() => {
       mocks.geocoder.serving.mockReturnValue(serving);
       return Promise.resolve(undefined);
     });
     await sut.update({});
     expect(mocks.geocoder.plan).toHaveBeenCalledWith(expect.objectContaining({ local: stamp }), undefined);
+  });
+
+  it('keeps the current generation through publication on a mount with local-only locks', async () => {
+    const { sut, mocks } = setup();
+    mocks.geocoder.current.mockResolvedValue('current');
+    mocks.geocoder.generations.mockResolvedValue(['current', 'previous']);
+    mocks.geocoder.disk.mockResolvedValue({ network: true, unsafeLocks: true, availableBytes: 1000 });
+    mocks.geocoder.removeGeneration.mockResolvedValue(true);
+    await sut.update({});
+    expect(mocks.geocoder.removeGeneration).toHaveBeenCalledExactlyOnceWith('/datasets', 'previous');
+    expect(mocks.geocoder.publish.mock.calls[0].at(-1)).toEqual(['current']);
+    expect((await sut.getStatus()).error).toContain('current and previous');
   });
 
   it('checks for an update without auditing on a manual request', async () => {
@@ -301,7 +316,8 @@ describe(GeocoderService.name, () => {
       data: { repair: serving.name },
     });
     expect(mocks.geocoder.publish).not.toHaveBeenCalled();
-    expect(mocks.geocoder.reload).toHaveBeenLastCalledWith(expect.anything(), undefined, serving.name);
+    expect(mocks.geocoder.close).toHaveBeenCalledOnce();
+    expect(mocks.geocoder.openSeed).not.toHaveBeenCalled();
     expect(mocks.event.emit).toHaveBeenCalledWith('GeocoderDatasetSwapped');
     mocks.systemMetadata.get.mockResolvedValue({ badGeneration: serving.name });
     mocks.geocoder.plan.mockReturnValue(fresh);
@@ -431,7 +447,7 @@ describe(GeocoderService.name, () => {
     'assemble',
     'verify',
     'buildSearch',
-    'retained',
+    'leasedGenerations',
     'publish',
     'plan',
   ] as const)('records a failed %s and keeps the previous generation', async (step) => {
@@ -480,16 +496,25 @@ describe(GeocoderService.name, () => {
 
   it('keeps the integrity error visible when a repair is interrupted', async () => {
     const { sut, config, mocks } = setup();
-    mocks.systemMetadata.get.mockResolvedValue({ badGeneration: 'damaged', phase: GeocoderPhase.Error, error: 'integrity' });
+    mocks.systemMetadata.get.mockResolvedValue({
+      badGeneration: 'damaged',
+      phase: GeocoderPhase.Error,
+      error: 'integrity',
+    });
     mocks.geocoder.current.mockResolvedValue('damaged');
     mocks.geocoderMirror.download.mockImplementation(async (_base, _manifest, _files, _dest, signal) => {
       await sut.onConfigUpdate({ oldConfig: config, newConfig: structuredClone(defaults) });
       signal.throwIfAborted();
     });
     expect(await sut.install({ repair: 'damaged' })).toBe(JobStatus.Skipped);
-    expect(mocks.systemMetadata.set).toHaveBeenLastCalledWith(key, expect.objectContaining({
-      phase: GeocoderPhase.Error, badGeneration: 'damaged', error: 'integrity',
-    }));
+    expect(mocks.systemMetadata.set).toHaveBeenLastCalledWith(
+      key,
+      expect.objectContaining({
+        phase: GeocoderPhase.Error,
+        badGeneration: 'damaged',
+        error: 'integrity',
+      }),
+    );
   });
 
   it('rechecks persisted config before replacing the pointer', async () => {
@@ -506,7 +531,7 @@ describe(GeocoderService.name, () => {
 
   it.each([true, false])('schedules another delayed cleanup when pending is %s', async (pending) => {
     const { sut, mocks } = setup();
-    mocks.geocoder.cleanup.mockResolvedValue(pending);
+    mocks.geocoder.generations.mockResolvedValue(pending ? ['orphan'] : []);
     await sut.cleanup();
     expect(mocks.job.queue).toHaveBeenCalledTimes(pending ? 1 : 0);
   });
