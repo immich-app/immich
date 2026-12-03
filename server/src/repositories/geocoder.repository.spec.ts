@@ -60,13 +60,6 @@ describe(GeocoderRepository.name, () => {
     expect(close).toHaveBeenCalledOnce();
     await datasets.reload({ root, seed });
     expect(datasets.serving()?.path).toBe(live);
-    await datasets.reload({ root, seed }, undefined, 'latest');
-    expect(datasets.serving()?.path).toBe(seed);
-    await datasets.reload({ root, seed });
-    await rm(join(seed, '.generation.json'));
-    await expect(datasets.reload({ root, seed }, undefined, 'latest')).rejects.toThrow();
-    expect(datasets.serving()).toBeNull();
-    await datasets.reload({ root, seed });
     await rm(join(root, 'current'));
     expect(await datasets.reload({ root, seed })).toContain('missing');
     expect(await datasets.cleanup(root)).toBe(true);
@@ -76,6 +69,20 @@ describe(GeocoderRepository.name, () => {
     await writeFile(join(root, 'current'), '../interrupted');
     expect(await datasets.reload({ root, seed })).toContain('Invalid current');
     expect(datasets.serving()?.path).toBe(live);
+    await writeFile(join(root, 'current'), 'latest');
+    await datasets.reload({ root, seed }, undefined, 'latest');
+    expect(datasets.serving()?.path).toBe(seed);
+    await datasets.reload({ root, seed });
+    expect(datasets.serving()?.path).toBe(seed);
+    await datasets.close();
+    await rm(join(seed, '.generation.json'));
+    await expect(datasets.reload({ root, seed })).rejects.toThrow();
+    expect(datasets.serving()).toBeNull();
+    await mkdir(join(root, 'generations', 'repaired'));
+    await writeFile(join(root, 'generations', 'repaired', '.generation.json'), JSON.stringify(stamp));
+    await writeFile(join(root, 'current'), 'repaired');
+    await datasets.reload({ root, seed });
+    expect(datasets.serving()?.name).toBe('repaired');
   });
 
   it('preserves an unleased generation after the pointer is lost, even past the grace period', async () => {

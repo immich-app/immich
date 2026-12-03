@@ -44,6 +44,7 @@ const exitCode = (child: ChildProcess) =>
 export class GeocoderRepository {
   private reader?: Reader;
   private readerLock = new AsyncLock();
+  private quarantined = new Set<string>();
   private writer?: FileHandle;
   constructor(private processRepository: ProcessRepository) {}
 
@@ -203,7 +204,10 @@ export class GeocoderRepository {
 
   async reload({ root, seed }: DatasetPaths, offlineSeed?: geocoder.Selection, badGeneration?: string) {
     return this.readerLock.acquire('reader', async () => {
-      if (this.reader && this.reader.name === badGeneration) {
+      if (badGeneration) {
+        this.quarantined.add(badGeneration);
+      }
+      if (this.reader && this.quarantined.has(this.reader.name)) {
         const bad = this.reader;
         this.reader = undefined;
         await this.release(bad);
@@ -218,7 +222,7 @@ export class GeocoderRepository {
             throw new Error('The current geocoder generation pointer is missing');
           }
         }
-        if (name && name === badGeneration) {
+        if (name && this.quarantined.has(name)) {
           name = null;
         }
         if (name && offlineSeed) {
@@ -246,7 +250,7 @@ export class GeocoderRepository {
       }
       if (!next && this.reader?.source !== 'bundled') {
         const stamp = await this.readStamp(seed);
-        if (`bundled-${stamp.buildDate}` === badGeneration) {
+        if (this.quarantined.has(`bundled-${stamp.buildDate}`)) {
           throw new Error('The bundled geocoder dataset failed its integrity audit');
         }
         next = await this.openReader(seed, 'bundled', 'bundled');
