@@ -178,6 +178,27 @@ describe(TagService.name, () => {
   });
 
   describe('bulkTagAssets', () => {
+    it('should only untag the requested tags from the requested assets', async () => {
+      const { sut, ctx } = setup();
+      ctx.getMock(EventRepository).emit.mockResolvedValue();
+      const { user } = await ctx.newUser();
+      const auth = factory.auth({ user });
+      const { asset: assetA } = await ctx.newAsset({ ownerId: user.id });
+      const { asset: assetB } = await ctx.newAsset({ ownerId: user.id });
+      const [tagX, tagY] = await upsertTags(ctx.get(TagRepository), { userId: user.id, tags: ['tag-x', 'tag-y'] });
+      await sut.bulkTagAssets(auth, { tagIds: [tagX.id, tagY.id], assetIds: [assetA.id, assetB.id] });
+
+      await expect(sut.bulkUntagAssets(auth, { tagIds: [tagX.id], assetIds: [assetA.id] })).resolves.toEqual({
+        count: 1,
+      });
+
+      const tagRepository = ctx.get(TagRepository);
+      await expect(tagRepository.getAssetIds(tagX.id, [assetA.id, assetB.id])).resolves.toEqual(new Set([assetB.id]));
+      await expect(tagRepository.getAssetIds(tagY.id, [assetA.id, assetB.id])).resolves.toEqual(
+        new Set([assetA.id, assetB.id]),
+      );
+    });
+
     it('should tag and untag more pairs than fit in one query', async () => {
       const { sut, ctx } = setup();
       ctx.getMock(EventRepository).emit.mockResolvedValue();

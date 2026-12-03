@@ -16496,12 +16496,12 @@
             "version": "v4.0.0"
           },
           {
-            "state": "Alpha",
+            "state": "Stable",
             "version": "v4.0.0"
           }
         ],
         "x-immich-permission": "tag.asset",
-        "x-immich-state": "Alpha"
+        "x-immich-state": "Stable"
       },
       "put": {
         "description": "Add multiple tags to multiple assets in a single request.",
@@ -16613,12 +16613,12 @@
             "version": "v4.0.0"
           },
           {
-            "state": "Alpha",
+            "state": "Stable",
             "version": "v4.0.0"
           }
         ],
         "x-immich-permission": "tag.read",
-        "x-immich-state": "Alpha"
+        "x-immich-state": "Stable"
       }
     },
     "/tags/{id}": {

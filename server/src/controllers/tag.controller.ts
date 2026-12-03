@@ -72,7 +72,7 @@ export class TagController {
   @Endpoint({
     summary: 'Untag assets',
     description: 'Remove multiple tags from multiple assets in a single request.',
-    history: HistoryBuilder.v4().alpha('v4.0.0'),
+    history: HistoryBuilder.v4().stable('v4.0.0'),
   })
   bulkUntagAssets(@Auth() auth: AuthDto, @Body() dto: TagBulkAssetsDto): Promise<TagBulkAssetsResponseDto> {
     return this.service.bulkUntagAssets(auth, dto);
@@ -84,7 +84,7 @@ export class TagController {
   @Endpoint({
     summary: 'Retrieve tags for assets',
     description: 'Retrieve all tags associated with the specified assets.',
-    history: HistoryBuilder.v4().alpha('v4.0.0'),
+    history: HistoryBuilder.v4().stable('v4.0.0'),
   })
   queryTagsForAssets(@Auth() auth: AuthDto, @Body() dto: TagsForAssetsDto): Promise<TagsForAssetsResponseDto[]> {
     return this.service.getAllForAssets(auth, dto.assetIds);
