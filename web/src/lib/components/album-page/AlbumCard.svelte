@@ -35,7 +35,7 @@
   {#if contextMenuItems}
     <div
       id="icon-{album.id}"
-      class="absolute inset-e-6 top-6 opacity-0 group-hover:opacity-100 focus-within:opacity-100"
+      class="absolute inset-e-6 top-6 z-20 opacity-0 group-hover:opacity-100 focus-within:opacity-100"
       data-testid="context-button-parent"
     >
       <ContextMenuButton
