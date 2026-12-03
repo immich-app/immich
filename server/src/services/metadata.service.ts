@@ -33,7 +33,13 @@ import type { JobOf } from 'src/types.js';
 import { getAssetFiles } from 'src/utils/asset.util.js';
 import { isAssetChecksumConstraint } from 'src/utils/database.js';
 import { asDateString, mergeTimeZone } from 'src/utils/date.js';
-import { emptyLocation, geocodingTarget, resolveLocation } from 'src/utils/geocode.js';
+import {
+  emptyLocation,
+  geocodingTarget,
+  isSameGeocodingTarget,
+  resolveLocation,
+  type LocationColumns,
+} from 'src/utils/geocode.js';
 import { mimeTypes } from 'src/utils/mime-types.js';
 import { batched, isFaceImportEnabled } from 'src/utils/misc.js';
 import { upsertTags } from 'src/utils/tag.js';
@@ -413,6 +419,14 @@ export class MetadataService extends BaseService {
     });
   }
 
+  private async isGeocodingTarget(
+    config: SystemConfig['reverseGeocoding'],
+    { geocodePreset: preset, geocodeSelection: selection }: LocationColumns,
+  ) {
+    const { target } = await geocodingTarget(this.geocoderRepository, this.configRepository, config);
+    return !!target && isSameGeocodingTarget(target, { preset, selection });
+  }
+
   private async saveExtractedExif(config: SystemConfig['reverseGeocoding'], options: UpsertExifOptions) {
     const { exif } = options;
     for (;;) {
@@ -441,8 +455,7 @@ export class MetadataService extends BaseService {
           !location.geocodeDatasetBuild ||
           (sameSelection
             ? previousBuild > location.geocodeDatasetBuild
-            : (await geocodingTarget(this.geocoderRepository, this.configRepository, config)) !==
-              `${location.geocodePreset}/${location.geocodeSelection}`);
+            : !(await this.isGeocodingTarget(config, location)));
       }
       const saved = await this.assetRepository.upsertExif({
         ...options,

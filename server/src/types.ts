@@ -187,7 +187,8 @@ export type ConcurrentQueueName = Exclude<
 export type Jobs = { [K in JobItem['name']]: (JobItem & { name: K })['data'] };
 export type JobOf<T extends JobName> = Jobs[T];
 
-export type GeocodingRequest = { requestId: string; target: string; force?: boolean };
+export type GeocodingTarget = { preset: string; selection: string };
+export type GeocodingRequest = { requestId: string; target: GeocodingTarget; force?: boolean };
 
 export interface IBaseJob {
   force?: boolean;

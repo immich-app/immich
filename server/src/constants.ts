@@ -22,6 +22,10 @@ export const GeocoderConcurrentDownloads = 4;
 export const GeocoderReconcileCron = '*/5 * * * *';
 export const GeocoderValidationTimeout = 30_000;
 export const GeocodingRequestHistorySize = 1000;
+export const GeocodingRetry = {
+  attempts: 6,
+  backoff: { type: 'exponential', delay: Duration.fromObject({ seconds: 10 }).as('milliseconds') },
+} as const;
 export const GeocoderCleanupDelay = Duration.fromObject({ hours: 1 }).as('milliseconds');
 export const GeocoderWeeklyAuditBytes = 1024 ** 3;
 export const GeocoderAuditInterval = {

@@ -32,15 +32,16 @@ const newJobRepository = (queue: Pick<Queue, 'clean'>) => {
 describe(JobRepository.name, () => {
   it('deduplicates a geocoding request and its pending batches independently', () => {
     const sut = newJobRepository(newFailedQueue(0));
-    const data = { requestId: 'abc', target: 'cities/test' };
+    const data = { requestId: 'abc', target: { preset: 'cities', selection: 'test' } };
+    const retry = { attempts: 6, backoff: { type: 'exponential', delay: 10_000 } };
     expect(sut['getJobOptions']({ name: JobName.AssetGeocodeQueueAll, data })).toEqual({
       jobId: 'geocode-abc',
       removeOnComplete: { count: GeocodingRequestHistorySize },
-      attempts: 3,
+      ...retry,
     });
     expect(sut['getJobOptions']({ name: JobName.AssetGeocode, data: { ...data, ids: ['asset'] } })).toEqual({
       deduplication: { id: 'geocode-abc-asset' },
-      attempts: 3,
+      ...retry,
     });
   });
 

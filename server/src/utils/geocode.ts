@@ -9,6 +9,7 @@ import { GeocodeLandmarkSourceSchema, GeocoderPresetSchema } from 'src/enum.js';
 import type { ConfigRepository } from 'src/repositories/config.repository.js';
 import type { GeocoderRepository } from 'src/repositories/geocoder.repository.js';
 import type { GeoPoint, MapRepository } from 'src/repositories/map.repository.js';
+import type { GeocodingTarget } from 'src/types.js';
 import { asDateString } from 'src/utils/date.js';
 
 const addressColumns = {
@@ -61,19 +62,35 @@ export async function cachedGeocoderManifest(reader: GeocoderRepository, root: s
   return cached?.mirror === mirror ? cached.manifest : null;
 }
 
+export const asGeocodingTarget = ({ preset, selection }: geocoder.Stamp): GeocodingTarget => ({
+  preset,
+  selection: selectionFingerprint(selection),
+});
+
+export const isSameGeocodingTarget = (
+  target: GeocodingTarget,
+  { preset, selection }: { preset: string | null; selection: string | null },
+) => target.preset === preset && target.selection === selection;
+
+type GeocodingReadiness =
+  { target: GeocodingTarget; reason?: undefined } | { target?: undefined; reason: 'disabled' | 'not-ready' };
+
 export async function geocodingTarget(
   reader: GeocoderRepository,
   env: ConfigRepository,
   config: SystemConfig['reverseGeocoding'],
-) {
+): Promise<GeocodingReadiness> {
   if (!config.enabled || !config.geocoder.enabled) {
-    return null;
+    return { reason: 'disabled' };
+  }
+  const serving = reader.serving();
+  if (!serving) {
+    return { reason: 'not-ready' };
   }
   const manifest = await cachedGeocoderManifest(reader, geocoderPaths(env).root, config.geocoder.mirrorUrl);
-  const serving = reader.serving();
-  return serving && reader.matchesStamp(config.geocoder, serving.stamp, manifest)
-    ? `${serving.stamp.preset}/${selectionFingerprint(serving.stamp.selection)}`
-    : null;
+  return reader.matchesStamp(config.geocoder, serving.stamp, manifest)
+    ? { target: asGeocodingTarget(serving.stamp) }
+    : { reason: 'not-ready' };
 }
 
 export function mapGeocode(answer: geocoder.ReverseAnswer, stamp: geocoder.Stamp | null) {

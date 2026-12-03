@@ -234,7 +234,11 @@ describe(QueueService.name, () => {
       await sut.runCommandLegacy(QueueName.Geocoding, { command: QueueCommand.Start, force });
       expect(mocks.job.queue).toHaveBeenCalledWith({
         name: JobName.AssetGeocodeQueueAll,
-        data: { force, requestId: 'request', target: `cities/${selectionFingerprint(geocoderStamp.selection)}` },
+        data: {
+          force,
+          requestId: 'request',
+          target: { preset: 'cities', selection: selectionFingerprint(geocoderStamp.selection) },
+        },
       });
     });
 

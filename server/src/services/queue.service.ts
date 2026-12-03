@@ -235,7 +235,7 @@ export class QueueService extends BaseService {
 
       case QueueName.Geocoding: {
         const { reverseGeocoding } = await this.getConfig({ withCache: false });
-        const target = await geocodingTarget(this.geocoderRepository, this.configRepository, reverseGeocoding);
+        const { target } = await geocodingTarget(this.geocoderRepository, this.configRepository, reverseGeocoding);
         if (!target) {
           throw new BadRequestException('Enable reverse geocoding and wait for the selected dataset to be ready');
         }

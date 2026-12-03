@@ -28,8 +28,15 @@ import type { ArgOf } from 'src/repositories/event.repository.js';
 import type { GeocoderConfig } from 'src/repositories/geocoder-mirror.repository.js';
 import type { DatasetPaths } from 'src/repositories/geocoder.repository.js';
 import { BaseService } from 'src/services/base.service.js';
-import type { JobOf, SystemMetadata } from 'src/types.js';
-import { cachedGeocoderManifest, geocoderPaths, geocodingTarget, resolveLocation } from 'src/utils/geocode.js';
+import type { GeocodingRequest, JobOf, SystemMetadata } from 'src/types.js';
+import {
+  asGeocodingTarget,
+  cachedGeocoderManifest,
+  geocoderPaths,
+  geocodingTarget,
+  isSameGeocodingTarget,
+  resolveLocation,
+} from 'src/utils/geocode.js';
 import { batched, handlePromiseError } from 'src/utils/misc.js';
 
 type OfflineSeed = { config: GeocoderConfig; selection: geocoder.Selection };
@@ -305,7 +312,7 @@ export class GeocoderService extends BaseService {
   @OnJob({ name: JobName.AssetGeocodeQueueAll, queue: QueueName.Geocoding })
   async queueGeocoding(request: JobOf<JobName.AssetGeocodeQueueAll>) {
     for await (const batch of batched(this.assetJobRepository.streamForGeocoding(request.force))) {
-      if (!(await this.isGeocodingTarget(request.target))) {
+      if (!(await this.isCurrentGeocodingRequest(request))) {
         return JobStatus.Skipped;
       }
       await this.jobRepository.queue({
@@ -316,14 +323,28 @@ export class GeocoderService extends BaseService {
     return JobStatus.Success;
   }
 
-  private async isGeocodingTarget(target: string) {
-    const { reverseGeocoding } = await this.getConfig({ withCache: true });
-    return (await geocodingTarget(this.geocoderRepository, this.configRepository, reverseGeocoding)) === target;
+  private async isCurrentGeocodingRequest({ requestId, target }: GeocodingRequest) {
+    const { reverseGeocoding } = await this.getConfig({ withCache: false });
+    const current = await geocodingTarget(this.geocoderRepository, this.configRepository, reverseGeocoding);
+    if (current.target) {
+      if (isSameGeocodingTarget(current.target, target)) {
+        return true;
+      }
+    } else if (current.reason === 'not-ready') {
+      const serving = this.geocoderRepository.serving();
+      if (!serving || !isSameGeocodingTarget(target, asGeocodingTarget(serving.stamp))) {
+        throw new Error(`Geocoding request ${requestId} waits for this worker to open the selected dataset`);
+      }
+    }
+    const reason = current.reason === 'disabled' ? 'reverse geocoding is disabled' : 'another dataset is selected';
+    this.logger.log(`Abandoning geocoding request ${requestId} for ${target.preset} (${target.selection}): ${reason}`);
+    return false;
   }
 
   @OnJob({ name: JobName.AssetGeocode, queue: QueueName.Geocoding })
-  async geocodeAssets({ ids, target, force }: JobOf<JobName.AssetGeocode>) {
-    if (!(await this.isGeocodingTarget(target))) {
+  async geocodeAssets(request: JobOf<JobName.AssetGeocode>) {
+    const { ids, target, force, requestId } = request;
+    if (!(await this.isCurrentGeocodingRequest(request))) {
       return JobStatus.Skipped;
     }
     const locations: AssetGeocodeUpdate[] = [];
@@ -341,13 +362,16 @@ export class GeocoderService extends BaseService {
         latitude,
         longitude,
       });
-      if (`${location.geocodePreset}/${location.geocodeSelection}` !== target) {
+      if (!isSameGeocodingTarget(target, { preset: location.geocodePreset, selection: location.geocodeSelection })) {
+        if (await this.isCurrentGeocodingRequest(request)) {
+          throw new Error(`Geocoding request ${requestId} read a dataset that was swapped during the batch`);
+        }
         return JobStatus.Skipped;
       }
       locations.push({ ...location, assetId, updateId, latitude, longitude });
     }
     if (locations.length > 0) {
-      if (!(await this.isGeocodingTarget(target))) {
+      if (!(await this.isCurrentGeocodingRequest(request))) {
         return JobStatus.Skipped;
       }
       await this.assetRepository.upsertExif({ locations });

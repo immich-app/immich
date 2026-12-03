@@ -157,7 +157,10 @@ it('runs Missing and All using only stored coordinates and changes only distinct
   const noGps = await add(null, null);
   const read = (id: string) =>
     database.selectFrom('asset_exif').selectAll().where('assetId', '=', id).executeTakeFirstOrThrow();
-  const request = { requestId: 'request', target: `cities/${selectionFingerprint(stamp.selection)}` };
+  const request = {
+    requestId: 'request',
+    target: { preset: 'cities', selection: selectionFingerprint(stamp.selection) },
+  };
   const rerun = async (force: boolean) => {
     jobs.queue.mockClear();
     expect(await sut.queueGeocoding({ ...request, force })).toBe(JobStatus.Success);

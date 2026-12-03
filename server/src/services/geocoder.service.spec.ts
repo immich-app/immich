@@ -85,23 +85,72 @@ const setup = () => {
 };
 
 describe(GeocoderService.name, () => {
-  const geocoding = { requestId: 'abc', target: `cities/${selectionFingerprint(wanted)}`, force: true };
+  const geocoding = {
+    requestId: 'abc',
+    target: { preset: 'cities', selection: selectionFingerprint(wanted) },
+    force: true,
+  };
+  const pending = {
+    assetId: 'asset',
+    latitude: 39,
+    longitude: -108,
+    geocodeDatasetBuild: null,
+    geocodeSelection: null,
+    geocodePreset: null,
+    updateId: 'before',
+    lockedProperties: null,
+  };
 
   it('streams a thousand IDs per job and stops a superseded scan', async () => {
     const { sut, mocks } = setup();
     const assets = Array.from({ length: 1001 }, (_, i) => ({ id: String(i) }));
     mocks.assetJob.streamForGeocoding.mockReturnValue(makeStream(assets));
-    mocks.geocoder.serving.mockReturnValueOnce(serving).mockReturnValueOnce(null);
+    mocks.geocoder.matchesStamp.mockReturnValueOnce(true).mockReturnValueOnce(false);
     expect(await sut.queueGeocoding(geocoding)).toBe(JobStatus.Skipped);
     expect(mocks.job.queue).toHaveBeenCalledExactlyOnceWith({
       name: JobName.AssetGeocode,
       data: { ...geocoding, ids: assets.slice(0, 1000).map(({ id }) => id) },
     });
+    expect(mocks.logger.log).toHaveBeenCalledWith(
+      expect.stringContaining('Abandoning geocoding request abc for cities'),
+    );
+  });
+
+  it('retries a run until this worker opens the selected dataset', async () => {
+    const { sut, mocks } = setup();
+    mocks.assetJob.streamForGeocoding.mockReturnValue(makeStream([{ id: 'asset' }]));
+    mocks.geocoder.serving.mockReturnValue(null);
+    await expect(sut.queueGeocoding(geocoding)).rejects.toThrow('waits for this worker');
+    expect(mocks.job.queue).not.toHaveBeenCalled();
+    expect(mocks.logger.log).not.toHaveBeenCalled();
+  });
+
+  it('retries a batch while this worker still serves the previous selection', async () => {
+    const { sut, mocks } = setup();
+    mocks.geocoder.serving.mockReturnValue({ ...serving, stamp: { ...stamp, preset: GeocoderPreset.Standard } });
+    await expect(sut.geocodeAssets({ ...geocoding, ids: ['asset'] })).rejects.toThrow('waits for this worker');
+    expect(mocks.asset.getExifLocations).not.toHaveBeenCalled();
+  });
+
+  it('reads the saved configuration when checking a request', async () => {
+    const { sut, mocks } = setup();
+    mocks.assetJob.streamForGeocoding.mockReturnValue(makeStream([{ id: 'asset' }]));
+    await sut.queueGeocoding(geocoding);
+    expect(sut.getConfig).toHaveBeenCalledWith({ withCache: false });
+  });
+
+  it('abandons a request once reverse geocoding is disabled', async () => {
+    const { sut, mocks, config } = setup();
+    config.reverseGeocoding.enabled = false;
+    expect(await sut.geocodeAssets({ ...geocoding, ids: ['asset'] })).toBe(JobStatus.Skipped);
+    expect(mocks.asset.getExifLocations).not.toHaveBeenCalled();
+    expect(mocks.logger.log).toHaveBeenCalledWith(expect.stringContaining('reverse geocoding is disabled'));
   });
 
   it('drops a queued batch when its preset is superseded', async () => {
     const { sut, mocks } = setup();
-    expect(await sut.geocodeAssets({ ...geocoding, target: 'different', ids: ['asset'] })).toBe(JobStatus.Skipped);
+    const target = { preset: 'standard', selection: geocoding.target.selection };
+    expect(await sut.geocodeAssets({ ...geocoding, target, ids: ['asset'] })).toBe(JobStatus.Skipped);
     expect(mocks.asset.getExifLocations).not.toHaveBeenCalled();
   });
 
@@ -116,40 +165,28 @@ describe(GeocoderService.name, () => {
 
   it('skips assets that lost a coordinate or gained a stamp since the Missing scan', async () => {
     const { sut, mocks } = setup();
-    const row = {
-      assetId: 'asset',
-      updateId: 'before',
-      lockedProperties: null,
-      latitude: 39,
-      longitude: -108,
-      geocodeDatasetBuild: null,
-      geocodeSelection: null,
-      geocodePreset: null,
-    };
     mocks.asset.getExifLocations.mockResolvedValue([
-      { ...row, latitude: null },
-      { ...row, longitude: null },
-      { ...row, geocodeDatasetBuild: new Date() },
+      { ...pending, latitude: null },
+      { ...pending, longitude: null },
+      { ...pending, geocodeDatasetBuild: new Date() },
     ]);
     expect(await sut.geocodeAssets({ ...geocoding, force: false, ids: ['asset'] })).toBe(JobStatus.Success);
     expect(mocks.geocoder.reverse).not.toHaveBeenCalled();
     expect(mocks.asset.upsertExif).not.toHaveBeenCalled();
   });
 
-  it('discards the batch when a lookup returns a different selection', async () => {
+  it('retries a batch whose lookup raced a dataset swap', async () => {
     const { sut, mocks } = setup();
-    mocks.asset.getExifLocations.mockResolvedValue([
-      {
-        assetId: 'asset',
-        latitude: 39,
-        longitude: -108,
-        geocodeDatasetBuild: null,
-        geocodeSelection: null,
-        geocodePreset: null,
-        updateId: 'before',
-        lockedProperties: null,
-      },
-    ]);
+    mocks.asset.getExifLocations.mockResolvedValue([pending]);
+    mocks.geocoder.reverse.mockResolvedValue({ answer: {}, stamp: { ...stamp, preset: 'addresses' } });
+    await expect(sut.geocodeAssets({ ...geocoding, ids: ['asset'] })).rejects.toThrow('swapped during the batch');
+    expect(mocks.asset.upsertExif).not.toHaveBeenCalled();
+  });
+
+  it('discards the batch when its lookup came from a newly selected dataset', async () => {
+    const { sut, mocks } = setup();
+    mocks.asset.getExifLocations.mockResolvedValue([pending]);
+    mocks.geocoder.matchesStamp.mockReturnValueOnce(true).mockReturnValueOnce(false);
     mocks.geocoder.reverse.mockResolvedValue({ answer: {}, stamp: { ...stamp, preset: 'addresses' } });
     expect(await sut.geocodeAssets({ ...geocoding, ids: ['asset'] })).toBe(JobStatus.Skipped);
     expect(mocks.asset.upsertExif).not.toHaveBeenCalled();
@@ -157,19 +194,8 @@ describe(GeocoderService.name, () => {
 
   it('rechecks the selected preset before committing the batch', async () => {
     const { sut, mocks } = setup();
-    mocks.geocoder.serving.mockReturnValueOnce(serving).mockReturnValueOnce(null);
-    mocks.asset.getExifLocations.mockResolvedValue([
-      {
-        assetId: 'asset',
-        latitude: 39,
-        longitude: -108,
-        geocodeDatasetBuild: null,
-        geocodeSelection: null,
-        geocodePreset: null,
-        updateId: 'before',
-        lockedProperties: null,
-      },
-    ]);
+    mocks.geocoder.matchesStamp.mockReturnValueOnce(true).mockReturnValueOnce(false);
+    mocks.asset.getExifLocations.mockResolvedValue([pending]);
     mocks.geocoder.reverse.mockResolvedValue({ answer: {}, stamp });
     expect(await sut.geocodeAssets({ ...geocoding, ids: ['asset'] })).toBe(JobStatus.Skipped);
     expect(mocks.asset.upsertExif).not.toHaveBeenCalled();
