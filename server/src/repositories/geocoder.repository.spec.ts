@@ -4,6 +4,7 @@ import { mkdir, mkdtemp, readFile, readdir, rm, utimes, writeFile } from 'node:f
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { defaults } from 'src/dtos/config.dto.js';
+import type { DatasetManifest } from 'src/repositories/geocoder-mirror.repository.js';
 import { GeocoderRepository } from 'src/repositories/geocoder.repository.js';
 import { ProcessRepository } from 'src/repositories/process.repository.js';
 import { GeocoderService } from 'src/services/geocoder.service.js';
@@ -152,6 +153,18 @@ describe(GeocoderRepository.name, () => {
     await datasets.init(root);
     await writeFile(join(root, 'mirror-cache', 'manifest.json'), '{');
     expect(await datasets.cachedManifest(root)).toBeNull();
+  });
+
+  it('parses the cached manifest once per written version', async () => {
+    await datasets.init(root);
+    const manifest = { build: { date: '2026-12-02' }, components: {}, files: {} } as DatasetManifest;
+    await datasets.cacheManifest(root, 'https://mirror', manifest);
+    const first = await datasets.cachedManifest(root);
+    expect(first).toEqual({ mirror: 'https://mirror', manifest });
+    expect(await datasets.cachedManifest(root)).toBe(first);
+    const next = { ...manifest, build: { date: '2026-12-03' } } as DatasetManifest;
+    await datasets.cacheManifest(root, 'https://mirror', next);
+    expect(await datasets.cachedManifest(root)).toEqual({ mirror: 'https://mirror', manifest: next });
   });
 
   it('kills and reaps an aborted patch child before releasing the dataset lock', async () => {

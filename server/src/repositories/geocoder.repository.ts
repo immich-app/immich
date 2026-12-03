@@ -32,6 +32,7 @@ export type ServingGeneration = {
   bytes: number;
 };
 type Reader = ServingGeneration & { handle: geocoder.Geocoder; lease?: FileHandle };
+type CachedManifest = { mirror: string; manifest: DatasetManifest };
 const isMissing = (error: unknown) => (error as NodeJS.ErrnoException).code === 'ENOENT';
 const exitCode = (child: ChildProcess) =>
   new Promise<number | null>((resolve, reject) => {
@@ -43,6 +44,7 @@ const exitCode = (child: ChildProcess) =>
 export class GeocoderRepository {
   private reader?: Reader;
   private writer?: FileHandle;
+  private parsedManifest?: { file: string; version: string; value: CachedManifest };
   constructor(private processRepository: ProcessRepository) {}
 
   serving(): ServingGeneration | null {
@@ -83,9 +85,15 @@ export class GeocoderRepository {
     await rename(file + '.new', file);
   }
 
-  async cachedManifest(root: string): Promise<{ mirror: string; manifest: DatasetManifest } | null> {
+  async cachedManifest(root: string): Promise<CachedManifest | null> {
+    const file = join(root, 'mirror-cache', 'manifest.json');
     try {
-      return JSON.parse(await readFile(join(root, 'mirror-cache', 'manifest.json'), 'utf8'));
+      const { ino, size, mtimeMs } = await stat(file);
+      const version = `${ino}:${size}:${mtimeMs}`;
+      if (this.parsedManifest?.file !== file || this.parsedManifest.version !== version) {
+        this.parsedManifest = { file, version, value: JSON.parse(await readFile(file, 'utf8')) };
+      }
+      return this.parsedManifest.value;
     } catch {
       return null;
     }
