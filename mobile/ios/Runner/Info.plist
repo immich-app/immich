@@ -170,6 +170,17 @@
             <string>Main</string>
           </dict>
         </array>
+        <key>UIWindowSceneSessionRoleExternalDisplay</key>
+        <array>
+          <dict>
+            <key>UISceneClassName</key>
+            <string>UIWindowScene</string>
+            <key>UISceneConfigurationName</key>
+            <string>external-display</string>
+            <key>UISceneDelegateClassName</key>
+            <string>$(PRODUCT_MODULE_NAME).ExternalDisplaySceneDelegate</string>
+          </dict>
+        </array>
         <key>UIWindowSceneSessionRoleExternalDisplayNonInteractive</key>
         <array>
           <dict>
