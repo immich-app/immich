@@ -13,6 +13,7 @@ import { urlencoded } from 'body-parser';
 import type { Response } from 'express';
 import { contentSecurityPolicy } from 'helmet';
 import { chunk, flatten } from 'lodash-es';
+import { SemVer } from 'semver';
 import type { TransactionHandle } from 'src/database.js';
 import { ApiCustomExtension, ApiTag, ImmichWorker, JobName, MetadataKey, QueueName } from 'src/enum.js';
 import type { AuthRequest } from 'src/middleware/auth.guard.js';
@@ -303,12 +304,12 @@ export class HistoryBuilder {
     return this.push({ version, state: ApiState.Deprecated, replacementId });
   }
 
-  v3PatchMigration() {
+  patchMigration(rawVersion: string) {
+    const version = new SemVer(rawVersion);
     return this.push({
-      version: 'v3.0.0',
+      version: `v${version}`,
       state: 'Updated',
-      description:
-        'This endpoint now also supports PATCH, in addition to PUT. PATCH will become the default in v4, and then PUT will be dropped in v5. Please migrate accordingly.',
+      description: `This endpoint now also supports PATCH, in addition to PUT. PATCH will become the default in v${version.inc('major').major}, and then PUT will be dropped in v${version.inc('major').major}. Please migrate accordingly.`,
     });
   }
 

@@ -106,4 +106,5 @@
 1795460399401-AddSessionSyncCheckpointIsPendingReset
 1795463242422-AddAuthChallengeCodeChallenge
 1795654396198-AssetOriginalPathByteOrder
-1795706033392-AddAlbumIsPinnedColumn
+1796032388298-ChangeKeyframeTimesAndVideoBitrateToBigint
+1796321788275-AddAlbumIsPinnedColumn
