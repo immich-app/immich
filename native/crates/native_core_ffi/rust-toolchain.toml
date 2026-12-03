@@ -1,4 +1,4 @@
-# Keep the channel in sync with the rust entries in native/mise.toml and mobile/mise.toml.
+# Keep the channel in sync with the rust entry in the root mise.toml.
 [toolchain]
 channel = "1.99.1"
 targets = [

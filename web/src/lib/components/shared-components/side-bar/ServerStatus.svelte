@@ -2,13 +2,13 @@
   import { authManager } from '#lib/managers/auth-manager.svelte.ts';
   import { releaseManager } from '#lib/managers/release-manager.svelte.ts';
   import ServerAboutModal from '#lib/modals/ServerAboutModal.svelte';
+  import { createQuery } from '#lib/queries/client.ts';
   import { getAboutInfoQuery, getVersionHistoryQuery } from '#lib/queries/server-info.query.ts';
   import { websocketStore } from '#lib/stores/websocket.ts';
   import { semverToName } from '#lib/utils.ts';
   import { type ReleaseEventV1 } from '@immich/sdk';
   import { Icon, Text, modalManager } from '@immich/ui';
   import { mdiAlert, mdiNewBox } from '@mdi/js';
-  import { createQuery } from '@tanstack/svelte-query';
   import { t } from 'svelte-i18n';
 
   const { serverVersion, connected } = websocketStore;

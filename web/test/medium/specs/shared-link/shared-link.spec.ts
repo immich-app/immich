@@ -14,7 +14,38 @@ const setup = (data: MockData, overrides = {}) => {
   return { link, album, assets };
 };
 
+const linkParams = [
+  { field: 'key', slug: null },
+  { field: 'slug', slug: 'summer-trip' },
+] as const;
+
 test.describe('shared link', () => {
+  for (const { field, slug } of linkParams) {
+    test(`guest viewer loads every asset with the link ${field}`, async ({ page, context, data, api, app }) => {
+      const [first, second] = [
+        factory.asset({ fileCreatedAt: '2025-06-02T12:00:00.000Z' }),
+        factory.asset({ fileCreatedAt: '2025-06-01T12:00:00.000Z' }),
+      ];
+      data.addAssets([first, second]);
+      const album = factory.album();
+      data.addAlbums(album).addToAlbum(album.id, [first, second]);
+      const link = factory.sharedLink({ type: SharedLinkType.Album, album, slug });
+      data.addSharedLinks(link);
+      await context.clearCookies();
+      await page.goto(Route.viewSharedLink(link));
+      await app.timeline.thumbnail(first).click();
+      await app.viewer.waitForAsset(first);
+
+      await app.viewer.nextButton.click();
+
+      await app.viewer.waitForAsset(second);
+      const value = link[field]!;
+      expect(api.getAssetInfo).toHaveBeenCalledWith({ params: { id: first.id, [field]: value } });
+      expect(api.getAssetInfo).toHaveBeenCalledWith({ params: { id: second.id, [field]: value } });
+      expect(api.getAssetInfo.calls.filter(({ params }) => params[field] !== value)).toEqual([]);
+    });
+  }
+
   test('shows new shared links from another source', async ({ page, data, api, app }) => {
     const [existing, added] = [
       factory.sharedLink({ assets: [factory.asset()] }),
@@ -52,6 +83,18 @@ test.describe('shared link', () => {
       params: expect.objectContaining({ key: link.key }),
       body: { albumId: album.id },
     });
+  });
+
+  test('guest loads the album timeline with the link key', async ({ page, context, data, api, app }) => {
+    const { link, album, assets } = setup(data);
+    await context.clearCookies();
+
+    await page.goto(Route.viewSharedLink({ key: link.key }));
+
+    await expect(app.timeline.thumbnail(assets[0])).toBeVisible();
+    const params = expect.objectContaining({ albumId: album.id, key: link.key });
+    expect(api.getTimeBuckets).toHaveBeenCalledWith({ params });
+    expect(api.getTimeBucket).toHaveBeenCalledWith({ params });
   });
 
   test('password link asks for it and can show or hide it', async ({ page, context, data, api, logger, app }) => {
@@ -176,6 +219,76 @@ test.describe('shared link', () => {
       params: { id: link.id },
       body: { assetIds: [first.id] },
     });
+  });
+
+  test('a link to a single asset opens it in the viewer', async ({ page, context, data, api, app }) => {
+    const asset = factory.asset();
+    const link = factory.sharedLink({ type: SharedLinkType.Individual, assets: [asset] });
+    data.addSharedLinks(link);
+    await context.clearCookies();
+
+    await page.goto(Route.viewSharedLink({ key: link.key }));
+
+    await app.viewer.waitForAsset(asset);
+    expect(api.getAssetInfo).toHaveBeenCalledWith({ params: expect.objectContaining({ id: asset.id, key: link.key }) });
+  });
+
+  test('a single asset link that fails to load shows an error', async ({ page, context, data, api, logger, app }) => {
+    const asset = factory.asset();
+    const link = factory.sharedLink({ type: SharedLinkType.Individual, assets: [asset] });
+    data.addSharedLinks(link);
+    api.on({ getAssetInfo: () => ({ networkError: true }) });
+    await context.clearCookies();
+
+    await page.goto(Route.viewSharedLink({ key: link.key }));
+
+    await expect(app.toast('error_retrieving_asset_information')).toBeVisible();
+    await expect(app.viewer.root).toHaveCount(0);
+    expect(api.getAssetInfo).toHaveBeenCalledWith({ params: expect.objectContaining({ id: asset.id, key: link.key }) });
+    expect(logger.error).toHaveBeenCalledWith(/handleError/);
+    expect(logger.error).toHaveBeenCalledWith(/ERR_FAILED/);
+  });
+
+  test('the owner trashing the asset of a single asset link goes to the timeline', async ({ page, data, api, app }) => {
+    const asset = factory.asset();
+    const link = factory.sharedLink({ type: SharedLinkType.Individual, assets: [asset] });
+    data.addSharedLinks(link);
+    await page.goto(Route.viewSharedLink({ key: link.key }));
+    await app.viewer.waitForAsset(asset);
+
+    await app.viewer.deleteButton.click();
+
+    await expect(page).toHaveURL(Route.photos());
+    expect(api.deleteAssets).toHaveBeenCalledWith({ body: { ids: [asset.id], force: false } });
+  });
+
+  test('the owner sees full metadata after opening the asset from a link without it', async ({ page, data, app }) => {
+    const asset = factory.asset({ exifInfo: { make: 'Canon', model: 'EOS R5' } });
+    const other = factory.asset();
+    const link = factory.sharedLink({ type: SharedLinkType.Individual, assets: [asset, other], showMetadata: false });
+    data.addSharedLinks(link);
+    await page.goto(Route.viewSharedLink({ key: link.key }));
+    await app.timeline.thumbnail(asset).click();
+    await app.viewer.waitForAsset(asset);
+    await app.viewer.backButton.click();
+    await expect(app.viewer.root).toHaveCount(0);
+    await app.sharedLink.homeLink.click();
+    await page.waitForURL(Route.photos());
+
+    await app.timeline.thumbnail(asset).click();
+    await app.viewer.openDetailPanel();
+
+    await expect(app.viewer.detailPanel.getByText('Canon EOS R5')).toBeVisible();
+  });
+
+  test('individual link renders only the thumbnails near the viewport', async ({ page, data, app }) => {
+    const assets = Array.from({ length: 200 }, () => factory.asset());
+    const link = factory.sharedLink({ type: SharedLinkType.Individual, assets });
+    data.addSharedLinks(link);
+    await page.goto(Route.viewSharedLink({ key: link.key }));
+    await expect(app.timeline.thumbnail(assets[0])).toBeVisible();
+
+    await expect(app.timeline.thumbnail(assets.at(-1)!)).toHaveCount(0);
   });
 
   test('deletes a shared link', async ({ page, data, api, app }) => {

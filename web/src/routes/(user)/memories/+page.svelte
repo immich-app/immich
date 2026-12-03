@@ -5,6 +5,7 @@
   import { memoryManager } from '#lib/managers/memory-manager.svelte.ts';
   import { userPreferencesManager } from '#lib/managers/user-preferences-manager.svelte.ts';
   import MemoriesSettingsModal from '#lib/modals/MemoriesSettingsModal.svelte';
+  import { createQuery } from '#lib/queries/client.ts';
   import { memoriesStatisticsQuery, searchMemoriesQuery } from '#lib/queries/memory.query.ts';
   import { Route } from '#lib/route.ts';
   import { locale } from '#lib/stores/preferences.store.ts';
@@ -14,7 +15,6 @@
   import type { MemoryResponseDto } from '@immich/sdk';
   import { IconButton, LoadingSpinner, modalManager } from '@immich/ui';
   import { mdiTune } from '@mdi/js';
-  import { createQuery } from '@tanstack/svelte-query';
   import { t } from 'svelte-i18n';
   import type { PageData } from './$types';
 

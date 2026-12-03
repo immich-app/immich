@@ -1,7 +1,7 @@
 <script lang="ts">
   import { setupPinCodeMutation } from '#lib/queries/auth.query.ts';
+  import { createMutation } from '#lib/queries/client.ts';
   import { Button, Field, Heading, PinInput } from '@immich/ui';
-  import { createMutation } from '@tanstack/svelte-query';
   import { t } from 'svelte-i18n';
 
   interface Props {

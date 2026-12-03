@@ -230,7 +230,7 @@ class PhotoViewCoreState extends State<PhotoViewCore>
     // animate velocity only if there is no scale change and a significant magnitude
     if (_scaleBefore! / s == 1.0 && magnitude >= 400.0) {
       final Offset direction = details.velocity.pixelsPerSecond / magnitude;
-      unawaited(animatePosition(p, clampPosition(position: p + direction * 100.0)));
+      unawaited(animatePosition(p, clampPosition(position: p + direction * 100.0), animationBehavior: .preserve));
     }
   }
 
@@ -248,13 +248,13 @@ class PhotoViewCoreState extends State<PhotoViewCore>
     return _scaleAnimationController.fling(velocity: 0.4);
   }
 
-  Future<void> animatePosition(Offset from, Offset to) {
+  Future<void> animatePosition(Offset from, Offset to, {AnimationBehavior? animationBehavior}) {
     if (!mounted) {
       return Future.value();
     }
     _positionAnimation = Tween<Offset>(begin: from, end: to).animate(_positionAnimationController);
     _positionAnimationController.value = 0.0;
-    return _positionAnimationController.fling(velocity: 0.4);
+    return _positionAnimationController.fling(velocity: 0.4, animationBehavior: animationBehavior);
   }
 
   Future<void> animateRotation(double from, double to) {

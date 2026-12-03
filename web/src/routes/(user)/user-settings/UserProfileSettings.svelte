@@ -1,14 +1,14 @@
 <script lang="ts">
   import { authManager } from '#lib/managers/auth-manager.svelte.ts';
+  import { createMutation } from '#lib/queries/client.ts';
   import { updateMyUserMutation } from '#lib/queries/user.query.ts';
   import { Button, Field, Input } from '@immich/ui';
-  import { createMutation } from '@tanstack/svelte-query';
   import { cloneDeep } from 'lodash-es';
   import { t } from 'svelte-i18n';
   import { createBubbler, preventDefault } from 'svelte/legacy';
   import { fade } from 'svelte/transition';
 
-  let editedUser = $state(cloneDeep(authManager.user));
+  let editedUser = $state({ ...cloneDeep(authManager.user), name: authManager.user.name ?? '' });
   const bubble = createBubbler();
 
   const updateMyUser = createMutation(updateMyUserMutation);

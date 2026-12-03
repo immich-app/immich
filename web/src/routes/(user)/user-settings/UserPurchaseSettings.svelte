@@ -3,7 +3,7 @@
   import SettingSwitch from '#lib/components/shared-components/settings/SettingSwitch.svelte';
   import { dateFormats } from '#lib/constants.ts';
   import { authManager } from '#lib/managers/auth-manager.svelte.ts';
-  import { executeMutation } from '#lib/queries/client.ts';
+  import { createQuery, executeMutation } from '#lib/queries/client.ts';
   import { getAboutInfoQuery } from '#lib/queries/server-info.query.ts';
   import { deleteServerLicenseMutation, getServerLicenseQuery } from '#lib/queries/server-license.query.ts';
   import { deleteUserLicenseMutation } from '#lib/queries/user.query.ts';
@@ -11,7 +11,6 @@
   import { setSupportBadgeVisibility } from '#lib/utils/purchase-utils.ts';
   import { Button, Icon } from '@immich/ui';
   import { mdiKey } from '@mdi/js';
-  import { createQuery } from '@tanstack/svelte-query';
   import { t } from 'svelte-i18n';
   import { fade } from 'svelte/transition';
 
@@ -83,9 +82,9 @@
 
         {#if authManager.user.isAdmin}
           <div class="mt-4 text-right">
-            <Button shape="round" size="small" color="danger" onclick={removeServerProductKey}
-              >{$t('purchase_button_remove_key')}</Button
-            >
+            <Button shape="round" size="small" color="danger" onclick={removeServerProductKey}>
+              {$t('purchase_button_remove_key')}
+            </Button>
           </div>
         {/if}
       {:else}
@@ -111,9 +110,9 @@
         </div>
 
         <div class="mt-4 text-right">
-          <Button shape="round" size="small" color="danger" onclick={removeIndividualProductKey}
-            >{$t('purchase_button_remove_key')}</Button
-          >
+          <Button shape="round" size="small" color="danger" onclick={removeIndividualProductKey}>
+            {$t('purchase_button_remove_key')}
+          </Button>
         </div>
       {/if}
     {:else}
