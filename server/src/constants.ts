@@ -334,3 +334,18 @@ export const AV1_LEVELS: CodecLevel[] = [
   { maxFrame: 35_651_584, maxRate: 2_139_095_040, token: '17M' }, // 6.1
   { maxFrame: 35_651_584, maxRate: 4_278_190_080, token: '18M' }, // 6.2
 ];
+
+export const GeocoderSmokeCities: Record<string, [number, number, string]> = {
+  africa: [-33.92, 18.42, 'Cape Town'],
+  antarctica: [-77.85, 166.67, 'McMurdo'],
+  asia: [35.68, 139.69, 'Tokyo'],
+  'central-america': [9.93, -84.08, 'San José'],
+  europe: [48.86, 2.35, 'Paris'],
+  oceania: [-33.87, 151.21, 'Sydney'],
+  'south-america': [-34.6, -58.38, 'Buenos Aires'],
+  'north-america': [40.71, -74.01, 'New York'],
+  planet: [48.86, 2.35, 'Paris'],
+};
+
+export const GeocoderNetworkFilesystems = new Set([0x69_69, 0xff_53_4d_42, 0xfe_53_4d_42]);
+export const GeocoderLockWarning = 'The geocoder volume needs server-side file locks. Retired generations will be retained.';

@@ -111,6 +111,10 @@ describe(GeocoderRepository.name, () => {
       await writeFile(join(root, 'current'), 'current\n');
       await writeFile(join(root, 'retired', 'old'), '');
       await utimes(join(root, 'retired', 'old'), new Date(0), new Date(0));
+      const disk = vi.spyOn(datasets, 'disk').mockResolvedValue({ availableBytes: 0, network: true, unsafeLocks: true });
+      expect(await datasets.cleanup(root)).toBe(false);
+      expect(await datasets.retained(root)).toContain('old');
+      disk.mockRestore();
       expect(await datasets.cleanup(root)).toBe(true);
       expect(await datasets.retained(root)).toEqual([]);
       await expect(readFile(join(root, 'retired', 'recent'))).resolves.toHaveLength(0);

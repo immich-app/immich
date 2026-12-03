@@ -3,7 +3,7 @@ import { Injectable } from '@nestjs/common';
 import { isEqual } from 'lodash-es';
 import { createHash } from 'node:crypto';
 import { dirname, join } from 'node:path';
-import { GeocoderAuditInterval, GeocoderWeeklyAuditBytes, GeocoderReconcileInterval, GeocoderSearchBudget } from 'src/constants.js';
+import { GeocoderAuditInterval, GeocoderWeeklyAuditBytes, GeocoderLockWarning, GeocoderReconcileInterval, GeocoderSearchBudget } from 'src/constants.js';
 import { StorageCore } from 'src/cores/storage.core.js';
 import { OnEvent, OnJob } from 'src/decorators.js';
 import type { GeocoderStatusResponseDto } from 'src/dtos/geocoder.dto.js';
@@ -104,6 +104,9 @@ export class GeocoderService extends BaseService {
         this.selectionError = String(error);
       }
     }
+    if ((await this.geocoderRepository.disk(this.paths.root)).unsafeLocks) {
+      this.logger.warn(GeocoderLockWarning);
+    }
     await this.reload();
     this.timer = setInterval(() => handlePromiseError(this.reload(), this.logger), GeocoderReconcileInterval).unref();
     if (this.worker === ImmichWorker.Microservices) {
@@ -165,8 +168,11 @@ export class GeocoderService extends BaseService {
     let error = this.openError ?? this.selectionError ?? state?.error;
     if (config.enabled) {
       try {
-        const { network } = await this.geocoderRepository.disk(this.paths.root);
+        const { network, unsafeLocks } = await this.geocoderRepository.disk(this.paths.root);
         networkFilesystem = network;
+        if (unsafeLocks) {
+          error ??= GeocoderLockWarning;
+        }
         desiredSelection = await this.knownSelection(config);
       } catch (error_) {
         error = String(error_);

@@ -4,10 +4,11 @@ import AsyncLock from 'async-lock';
 import { isEqual } from 'lodash-es';
 import type { ChildProcess } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
-import { FileHandle, link, mkdir, open, readFile, readdir, rename, rm, statfs, writeFile } from 'node:fs/promises';
+import { FileHandle, link, mkdir, open, readFile, readdir, realpath, rename, rm, statfs, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { GeocoderCleanupDelay } from 'src/constants.js';
+import { hasSharedGeocoderLocks } from 'src/utils/geocoder-filesystem.js';
+import { GeocoderCleanupDelay, GeocoderNetworkFilesystems, GeocoderSmokeCities } from 'src/constants.js';
 import {
   matchesStamp,
   resolveSelection,
@@ -31,18 +32,6 @@ const exitCode = (child: ChildProcess) =>
     child.once('error', reject);
     child.once('close', resolve);
   });
-
-const smokeCities: Record<string, [number, number, string]> = {
-  africa: [-33.92, 18.42, 'Cape Town'],
-  antarctica: [-77.85, 166.67, 'McMurdo'],
-  asia: [35.68, 139.69, 'Tokyo'],
-  'central-america': [9.93, -84.08, 'San José'],
-  europe: [48.86, 2.35, 'Paris'],
-  oceania: [-33.87, 151.21, 'Sydney'],
-  'south-america': [-34.6, -58.38, 'Buenos Aires'],
-  'north-america': [40.71, -74.01, 'New York'],
-  planet: [48.86, 2.35, 'Paris'],
-};
 
 @Injectable()
 export class GeocoderRepository {
@@ -270,10 +259,12 @@ export class GeocoderRepository {
     });
   }
 
-  async disk(root: string): Promise<{ availableBytes: number; network: boolean }> {
+  async disk(root: string): Promise<{ availableBytes: number; network: boolean; unsafeLocks?: boolean }> {
     try {
       const { type, bsize, bavail } = await statfs(root);
-      return { availableBytes: bsize * bavail, network: [0x69_69, 0xff_53_4d_42, 0xfe_53_4d_42].includes(type >>> 0) };
+      const network = GeocoderNetworkFilesystems.has(type >>> 0);
+      const unsafeLocks = network && !hasSharedGeocoderLocks(await realpath(root), await readFile('/proc/self/mountinfo', 'utf8').catch(() => ''));
+      return { availableBytes: bsize * bavail, network, unsafeLocks };
     } catch (error) {
       if (isMissing(error) && dirname(root) !== root) {
         return this.disk(dirname(root));
@@ -364,8 +355,12 @@ export class GeocoderRepository {
   }
 
   async retained(root: string) {
+    const generations = await this.generations(root);
+    if ((await this.disk(root)).unsafeLocks) {
+      return generations;
+    }
     const names: string[] = [];
-    for (const name of await readdir(join(root, 'generations'))) {
+    for (const name of generations) {
       const lock = await this.lock(join(root, 'readers', name), '-x', true);
       if (lock) {
         await lock.close();
@@ -384,7 +379,7 @@ export class GeocoderRepository {
     shipped: boolean,
     retained: string[],
   ) {
-    const [landLat, landLon, query] = smokeCities[stamp.selection.region] ?? smokeCities.planet;
+    const [landLat, landLon, query] = GeocoderSmokeCities[stamp.selection.region] ?? GeocoderSmokeCities.planet;
     const previous = this.reader?.source === 'live' ? this.reader.name : undefined;
     await geocoder.publish(
       root,
@@ -439,6 +434,9 @@ export class GeocoderRepository {
     await rm(join(root, 'mirror-cache', 'manifest.json.new'), { force: true });
     const current = await this.current(root);
     const names = await this.generations(root);
+    if ((await this.disk(root)).unsafeLocks) {
+      return false;
+    }
     if (!current) {
       return names.length > 0;
     }
