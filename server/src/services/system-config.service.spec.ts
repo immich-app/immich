@@ -1,4 +1,3 @@
-import { GeocoderUpdates } from 'src/enum.js';
 import { BadRequestException } from '@nestjs/common';
 import { get, snakeCase } from 'lodash-es';
 import { SystemConfig, configFields, defaults } from 'src/dtos/config.dto.js';
@@ -8,6 +7,7 @@ import {
   Colorspace,
   ConfigSource,
   GeocoderPreset,
+  GeocoderUpdates,
   HlsVideoResolution,
   ImageEffort,
   ImageFormat,

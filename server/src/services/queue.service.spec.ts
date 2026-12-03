@@ -1,7 +1,6 @@
-import { GeocoderUpdates } from 'src/enum.js';
 import { BadRequestException } from '@nestjs/common';
 import { SystemConfig, defaults } from 'src/dtos/config.dto.js';
-import { ImmichWorker, JobName, QueueCommand, QueueName } from 'src/enum.js';
+import { GeocoderUpdates, ImmichWorker, JobName, QueueCommand, QueueName } from 'src/enum.js';
 import { Resource } from 'src/resource-paths.js';
 import { QueueService } from 'src/services/queue.service.js';
 import { AuthFactory } from 'test/factories/auth.factory.js';

@@ -1,4 +1,3 @@
-import { GeocoderDefaultUpdates, GeocoderUpdates } from 'src/enum.js';
 import z from 'zod';
 import { CONFIG_SECRET_KEYS } from 'src/constants.js';
 import {
@@ -10,6 +9,7 @@ import {
   mapPublicConfig,
   mapUserConfig,
 } from 'src/dtos/config.dto.js';
+import { GeocoderDefaultUpdates, GeocoderUpdates } from 'src/enum.js';
 import { getKeysDeep } from 'src/utils/misc.js';
 
 const PUBLIC_PROPERTIES = [
@@ -137,9 +137,10 @@ describe('passkey config', () => {
   });
 });
 
-
 it('keeps the bundled dataset offline until the default publisher is ready', () => {
   expect(GeocoderDefaultUpdates).toBe(GeocoderUpdates.Off);
   expect(defaults.reverseGeocoding.geocoder.updates).toBe(GeocoderDefaultUpdates);
-  expect(defaults.reverseGeocoding.geocoder.mirrorUrl).toBe('https://geoshenanigans-reverse-geocoding.t3.tigrisfiles.io/geocoder');
+  expect(defaults.reverseGeocoding.geocoder.mirrorUrl).toBe(
+    'https://geoshenanigans-reverse-geocoding.t3.tigrisfiles.io/geocoder',
+  );
 });

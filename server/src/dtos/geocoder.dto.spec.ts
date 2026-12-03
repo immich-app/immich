@@ -36,13 +36,21 @@ it('maps the status to the public selection and excludes private metadata', () =
   }
 });
 
-
 it('reports a serving generation with a retired publisher preset', () => {
   const selection = { region: 'test', mode: 'admin', poi_tier: 'none', water: 'none', quality: 'full', names: 'en' };
-  const result = mapGeocoderStatus({ enabled: true, desiredPreset: GeocoderPreset.Cities }, selection, {
-    name: 'old', path: '/old', source: 'live', bytes: 4,
-    stamp: { preset: 'smallest', buildDate: '2026-12-02', buildVersion: 26, patchVersion: 1, selection },
-  }, null, false);
+  const result = mapGeocoderStatus(
+    { enabled: true, desiredPreset: GeocoderPreset.Cities },
+    selection,
+    {
+      name: 'old',
+      path: '/old',
+      source: 'live',
+      bytes: 4,
+      stamp: { preset: 'smallest', buildDate: '2026-12-02', buildVersion: 26, patchVersion: 1, selection },
+    },
+    null,
+    false,
+  );
   expect(result.serving?.preset).toBeNull();
   expect(GeocoderStatusResponseDto.schema.safeParse(result).success).toBe(true);
 });
