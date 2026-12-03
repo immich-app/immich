@@ -58,9 +58,113 @@ class RemoteExifEntity extends Table with DriftDefaultsMixin {
 
   TextColumn get projectionType => text().nullable()();
 
+  TextColumn get geocodeLicence => text().nullable()();
+
+  TextColumn get geocodeDisplayName => text().nullable()();
+
+  TextColumn get geocodeAddressLandmark => text().nullable()();
+
+  TextColumn get geocodeAddressHouseNumber => text().nullable()();
+
+  TextColumn get geocodeAddressRoad => text().nullable()();
+
+  TextColumn get geocodeAddressCity => text().nullable()();
+
+  TextColumn get geocodeAddressTown => text().nullable()();
+
+  TextColumn get geocodeAddressVillage => text().nullable()();
+
+  TextColumn get geocodeAddressHamlet => text().nullable()();
+
+  TextColumn get geocodeAddressMunicipality => text().nullable()();
+
+  TextColumn get geocodeAddressState => text().nullable()();
+
+  TextColumn get geocodeAddressProvince => text().nullable()();
+
+  TextColumn get geocodeAddressRegion => text().nullable()();
+
+  TextColumn get geocodeAddressStateDistrict => text().nullable()();
+
+  TextColumn get geocodeAddressCounty => text().nullable()();
+
+  TextColumn get geocodeAddressDistrict => text().nullable()();
+
+  TextColumn get geocodeAddressBorough => text().nullable()();
+
+  TextColumn get geocodeAddressSuburb => text().nullable()();
+
+  TextColumn get geocodeAddressQuarter => text().nullable()();
+
+  TextColumn get geocodeAddressCityDistrict => text().nullable()();
+
+  TextColumn get geocodeAddressNeighbourhood => text().nullable()();
+
+  TextColumn get geocodeAddressCityBlock => text().nullable()();
+
+  TextColumn get geocodeAddressLocality => text().nullable()();
+
+  TextColumn get geocodeAddressIsolatedDwelling => text().nullable()();
+
+  TextColumn get geocodeAddressFarm => text().nullable()();
+
+  TextColumn get geocodeAddressSquare => text().nullable()();
+
+  TextColumn get geocodeAddressPostcode => text().nullable()();
+
+  TextColumn get geocodeAddressPostalCity => text().nullable()();
+
+  TextColumn get geocodeAddressCountry => text().nullable()();
+
+  TextColumn get geocodeAddressCountryCode => text().nullable()();
+
+  BlobColumn get geocodePlaceNames => blob().map(geocodeTextListConverter).nullable()();
+
+  BlobColumn get geocodePlaceCategories => blob().map(geocodeTextListConverter).nullable()();
+
+  BlobColumn get geocodePlaceDistancesM => blob().map(geocodeDistanceListConverter).nullable()();
+
+  TextColumn get geocodeWaterName => text().nullable()();
+
+  TextColumn get geocodeWaterClass => text().nullable()();
+
+  TextColumn get geocodeWaterType => text().nullable()();
+
+  BoolColumn get geocodeWaterLandmark => boolean().nullable()();
+
+  TextColumn get geocodeIslandName => text().nullable()();
+
+  TextColumn get geocodeIslandClass => text().nullable()();
+
+  TextColumn get geocodeIslandType => text().nullable()();
+
+  BoolColumn get geocodeIslandLandmark => boolean().nullable()();
+
+  TextColumn get geocodeCountryCode => text().nullable()();
+
+  TextColumn get geocodeLandmark => text().nullable()();
+
+  TextColumn get geocodeLandmarkSource => text().nullable()();
+
+  TextColumn get geocodePreset => text().nullable()();
+
+  TextColumn get geocodeSelection => text().nullable()();
+
+  TextColumn get geocodeDatasetBuild => text().nullable()();
+
+  IntColumn get geocodeDatasetVersion => integer().nullable()();
+
   @override
   Set<Column> get primaryKey => {assetId};
 }
+
+final JsonTypeConverter2<List<String>, Uint8List, Object?> geocodeTextListConverter = TypeConverter.jsonb(
+  fromJson: (json) => (json! as List).cast<String>(),
+);
+
+final JsonTypeConverter2<List<double>, Uint8List, Object?> geocodeDistanceListConverter = TypeConverter.jsonb(
+  fromJson: (json) => [for (final distance in json! as List) (distance as num).toDouble()],
+);
 
 extension RemoteExifEntityDataDomainEx on RemoteExifEntityData {
   domain.ExifInfo toDto() => domain.ExifInfo(

@@ -160,7 +160,7 @@ class Drift extends $Drift {
   }
 
   @override
-  int get schemaVersion => 37;
+  int get schemaVersion => 38;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -385,6 +385,12 @@ class Drift extends $Drift {
               },
               from36To37: (m, v37) async {
                 await m.addColumn(v37.remoteAlbumEntity, v37.remoteAlbumEntity.isPinned);
+              },
+              from37To38: (m, v38) async {
+                final exif = v38.remoteExifEntity;
+                for (final column in exif.$columns.where((column) => column.name.startsWith('geocode_'))) {
+                  await m.addColumn(exif, column);
+                }
               },
             ),
           );
