@@ -20,7 +20,7 @@ import { AssetExifTable } from 'src/schema/tables/asset-exif.table.js';
 import { AssetTable } from 'src/schema/tables/asset.table.js';
 import { PluginTable } from 'src/schema/tables/plugin.table.js';
 import type { UserMetadataItem } from 'src/types.js';
-import { geocodeKeys } from 'src/utils/geocode.js';
+import type { GeocodeKey } from 'src/utils/geocode.js';
 
 export class TransactionHandle {
   constructor(private trx: ControlledTransaction<DB>) {}
@@ -273,7 +273,8 @@ export type Session = {
   isPendingSyncReset: boolean;
 };
 
-export type Exif = Omit<Selectable<AssetExifTable>, 'updatedAt' | 'updateId' | 'lockedProperties'>;
+export type Exif = Omit<Selectable<AssetExifTable>, 'updatedAt' | 'updateId' | 'lockedProperties' | GeocodeKey>;
+export type ExifLocation = Pick<Selectable<AssetExifTable>, GeocodeKey>;
 
 export type Person = {
   createdAt: Date;
@@ -327,8 +328,6 @@ const user2Columns = [
   'user2.profileImagePath',
   'user2.profileChangedAt',
 ] as const;
-
-const geocodeColumns = geocodeKeys.map((key) => `asset_exif.${key}` as const);
 
 export const columns = {
   asset: [
@@ -591,7 +590,6 @@ export const columns = {
     'asset_edit.parameters',
   ],
   exif: [
-    ...geocodeColumns,
     'asset_exif.assetId',
     'asset_exif.autoStackId',
     'asset_exif.bitsPerSample',

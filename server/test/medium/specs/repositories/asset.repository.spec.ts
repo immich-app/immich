@@ -1,6 +1,7 @@
 import { Insertable, Kysely, type Updateable } from 'kysely';
 import { chunk } from 'lodash-es';
 import { JOBS_LIBRARY_PAGINATION_SIZE } from 'src/constants.js';
+import { mapAsset } from 'src/dtos/asset-response.dto.js';
 import { AssetFileType, AssetOrder, AssetOrderBy, AssetStatus, AssetType, AssetVisibility } from 'src/enum.js';
 import { AssetRepository } from 'src/repositories/asset.repository.js';
 import { LibraryRepository } from 'src/repositories/library.repository.js';
@@ -342,6 +343,23 @@ describe(AssetRepository.name, () => {
           id: [time1DSC0001Asset.id, time1DSC0002Asset.id, time2DSC0003Asset.id, time2DSC0004Asset.id],
         }),
       );
+    });
+  });
+
+  describe('getById', () => {
+    it('should map the stored geocoder answer for asset details', async () => {
+      const { ctx, sut } = setup();
+      const { user } = await ctx.newUser();
+      const { asset } = await ctx.newAsset({ ownerId: user.id });
+      await ctx.newExif({
+        assetId: asset.id,
+        latitude: 39,
+        longitude: -108,
+        ...mapGeocode(reverseAnswer, geocoderStamp),
+      });
+
+      const detail = await sut.getById(asset.id, { exifInfo: true });
+      expect(mapAsset(detail!).exifInfo?.location).toMatchObject({ datasetBuild: geocoderStamp.buildDate });
     });
   });
 

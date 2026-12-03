@@ -109,7 +109,7 @@ export function mapGeocode(answer: geocoder.ReverseAnswer, stamp: geocoder.Stamp
 
 export const emptyLocation = mapGeocode({}, null);
 export type LocationColumns = typeof emptyLocation;
-type GeocodeKey = Extract<keyof LocationColumns, `geocode${string}`>;
+export type GeocodeKey = Extract<keyof LocationColumns, `geocode${string}`>;
 export const geocodeKeys = Object.keys(emptyLocation).filter((key): key is GeocodeKey => key.startsWith('geocode'));
 
 type StoredLocation = Omit<LocationColumns, 'geocodeDatasetBuild' | 'geocodeLandmarkSource'> & {
@@ -117,8 +117,10 @@ type StoredLocation = Omit<LocationColumns, 'geocodeDatasetBuild' | 'geocodeLand
   geocodeLandmarkSource: string | null;
 };
 
-export function mapStoredLocation(row: StoredLocation) {
-  if (!row.geocodeDatasetBuild) {
+const isStoredLocation = (row: Partial<StoredLocation>): row is StoredLocation => !!row.geocodeDatasetBuild;
+
+export function mapStoredLocation(row: Partial<StoredLocation>) {
+  if (!isStoredLocation(row)) {
     return;
   }
   const answer: geocoder.ReverseAnswer = {};

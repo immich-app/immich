@@ -4,6 +4,8 @@ import { AssetJobRepository } from 'src/repositories/asset-job.repository.js';
 import { LoggingRepository } from 'src/repositories/logging.repository.js';
 import { DB } from 'src/schema/index.js';
 import { BaseService } from 'src/services/base.service.js';
+import { mapGeocode } from 'src/utils/geocode.js';
+import { geocoderStamp, reverseAnswer } from 'test/fixtures/geocoder.stub.js';
 import { newMediumService } from 'test/medium.factory.js';
 import { getKyselyDB } from 'test/utils.js';
 
@@ -110,6 +112,24 @@ describe(AssetJobRepository.name, () => {
       await expect(consume(stream)).resolves.not.toEqual(
         expect.arrayContaining([expect.objectContaining({ id: asset.id })]),
       );
+    });
+  });
+
+  describe('getForGenerateThumbnailJob', () => {
+    it('should leave geocoder answers out of the exif it loads', async () => {
+      const { ctx, sut } = setup();
+      const { user } = await ctx.newUser();
+      const { asset } = await ctx.newAsset({ ownerId: user.id });
+      await ctx.newExif({
+        assetId: asset.id,
+        latitude: 39,
+        longitude: -108,
+        ...mapGeocode(reverseAnswer, geocoderStamp),
+      });
+
+      const { exifInfo } = (await sut.getForGenerateThumbnailJob(asset.id))!;
+      expect(exifInfo).toMatchObject({ latitude: 39, longitude: -108 });
+      expect(Object.keys(exifInfo).filter((key) => key.startsWith('geocode'))).toEqual([]);
     });
   });
 

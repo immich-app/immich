@@ -1,6 +1,6 @@
 import { createZodDto } from '@immich/nestjs-standard-schema/zod';
 import z from 'zod';
-import { Exif } from 'src/database.js';
+import { Exif, ExifLocation } from 'src/database.js';
 import { locationSchema } from 'src/dtos/location.dto.js';
 import type { MaybeDehydrated } from 'src/types.js';
 import { asDateTimeString } from 'src/utils/date.js';
@@ -39,7 +39,7 @@ export const ExifResponseSchema = z
 
 class ExifResponseDto extends createZodDto(ExifResponseSchema) {}
 
-export function mapExif(entity: MaybeDehydrated<Exif>): ExifResponseDto {
+export function mapExif(entity: MaybeDehydrated<Exif & Partial<ExifLocation>>): ExifResponseDto {
   return {
     location: mapStoredLocation(entity),
     make: entity.make,
