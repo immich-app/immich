@@ -370,7 +370,12 @@ export class StatisticsSearchDto extends createZodDto(StatisticsSearchSchema) {}
 
 export class SmartSearchDto extends createZodDto(SmartSearchSchema) {}
 
-const placeSearchLanguage = /^[a-z_-]+(?:\s*;\s*q\s*=\s*[01](?:\.\d+)?)?$/i;
+const placeSearchLanguage = /^[a-z_-]+(?:;\s*q\s*=\s*[01](?:\.\d+)?)?$/i;
+
+const placeSearchNumber = z.preprocess(
+  (value) => (typeof value === 'string' && value.trim() !== '' ? Number(value) : value),
+  z.number(),
+);
 
 const SearchPlacesSchema = z
   .object({
@@ -382,9 +387,9 @@ const SearchPlacesSchema = z
       })
       .optional()
       .describe('Accept-Language preferences, used when the serving search engine supports them'),
-    lat: z.coerce.number().pipe(latitudeSchema).optional().describe('Bias latitude, used together with lon'),
-    lon: z.coerce.number().pipe(longitudeSchema).optional().describe('Bias longitude, used together with lat'),
-    zoom: z.coerce.number().pipe(z.int().min(0).max(18)).optional().describe('Bias zoom, used with lat and lon'),
+    lat: placeSearchNumber.pipe(latitudeSchema).optional().describe('Bias latitude, used together with lon'),
+    lon: placeSearchNumber.pipe(longitudeSchema).optional().describe('Bias longitude, used together with lat'),
+    zoom: placeSearchNumber.pipe(z.int().min(0).max(18)).optional().describe('Bias zoom, used with lat and lon'),
   })
   .refine(({ lat, lon, zoom }) => (lat === undefined ? lon === undefined && zoom === undefined : lon !== undefined), {
     message: 'Location bias requires both lat and lon',

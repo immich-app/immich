@@ -38,6 +38,9 @@ describe(SearchController.name, () => {
       { lat: 0 },
       { lon: 0 },
       { zoom: 0 },
+      { lat: '', lon: '' },
+      { lat: ' ', lon: 0 },
+      { lat: 0, lon: 0, zoom: '' },
       { lat: 91, lon: 0 },
       { lat: 0, lon: 181 },
       { lat: 0, lon: 0, zoom: 19 },
@@ -49,8 +52,8 @@ describe(SearchController.name, () => {
       expect(service.searchPlaces).not.toHaveBeenCalled();
     });
 
-    it('rejects an invalid language preference', async () => {
-      await request(ctx.getHttpServer()).get('/search/places').query({ name: 'Fixture', lang: 'en;q=bad' }).expect(400);
+    it.each(['en;q=bad', 'en ;q=0.5'])('rejects an invalid language preference %j', async (lang) => {
+      await request(ctx.getHttpServer()).get('/search/places').query({ name: 'Fixture', lang }).expect(400);
       expect(service.searchPlaces).not.toHaveBeenCalled();
     });
   });
