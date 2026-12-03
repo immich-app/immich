@@ -25,3 +25,8 @@ run = "pnpm --filter @immich/native-core install --frozen-lockfile"
 description = "Build the Node addon for the server"
 depends = ["node:install"]
 run = "pnpm --filter @immich/native-core build"
+
+[tasks."node:test"]
+description = "Test the release Node addon"
+depends = ["node:build"]
+run = "pnpm --filter @immich/native-core test"

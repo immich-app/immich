@@ -143,6 +143,9 @@ jobs:
       - name: Run tests
         run: mise //native:test
 
+      - name: Test the release Node addon
+        run: mise //native:node:test
+
       - name: Save Rust Cache
         id: cache-rust-save
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
