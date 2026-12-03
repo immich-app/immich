@@ -10,8 +10,6 @@ import { fileURLToPath } from 'node:url';
 import { hasSharedGeocoderLocks } from 'src/utils/geocoder-filesystem.js';
 import { GeocoderCleanupDelay, GeocoderNetworkFilesystems, GeocoderSmokeCities } from 'src/constants.js';
 import {
-  matchesStamp,
-  resolveSelection,
   type DatasetManifest,
   type GeocoderConfig,
 } from 'src/repositories/geocoder-mirror.repository.js';
@@ -48,13 +46,6 @@ export class GeocoderRepository {
     return { name, path, source, stamp, bytes };
   }
 
-  reverse(lat: number, lon: number) {
-    if (!this.reader) {
-      throw new Error('Geocoder has no serving dataset');
-    }
-    return this.reader.handle.reverse(lat, lon);
-  }
-
   private async readStamp(path: string): Promise<geocoder.Stamp> {
     return JSON.parse(await readFile(join(path, '.generation.json'), 'utf8'));
   }
@@ -62,7 +53,7 @@ export class GeocoderRepository {
   async seedSelection(seed: string, config: GeocoderConfig) {
     try {
       const stamp = await this.readStamp(seed);
-      return matchesStamp(config, stamp) ? stamp.selection : null;
+      return this.matchesStamp(config, stamp) ? stamp.selection : null;
     } catch (error) {
       if (isMissing(error)) {
         return null;
@@ -73,24 +64,35 @@ export class GeocoderRepository {
 
   async cacheManifest(root: string, mirror: string, manifest: DatasetManifest) {
     const file = join(root, 'mirror-cache', 'manifest.json');
-    await writeFile(file + '.new', JSON.stringify({ mirror, manifest }));
+    await writeFile(file + '.new', JSON.stringify({ mirror, manifest }), { flush: true });
     await rename(file + '.new', file);
   }
 
-  async cachedSelection(root: string, config: GeocoderConfig) {
-    let cached;
+  async cachedManifest(root: string): Promise<{ mirror: string; manifest: DatasetManifest } | null> {
     try {
-      cached = JSON.parse(await readFile(join(root, 'mirror-cache', 'manifest.json'), 'utf8'));
-    } catch (error) {
-      if (isMissing(error)) {
-        return null;
-      }
-      throw error;
-    }
-    if (config.mirrorUrl && cached.mirror !== config.mirrorUrl) {
+      return JSON.parse(await readFile(join(root, 'mirror-cache', 'manifest.json'), 'utf8'));
+    } catch {
       return null;
     }
-    return resolveSelection(cached.manifest, config);
+  }
+
+  private overrides(config: GeocoderConfig) {
+    const { poiTier, ...axes } = config.customise;
+    return Object.fromEntries(Object.entries({ ...axes, poi_tier: poiTier }).filter(([, value]) => value !== null));
+  }
+
+  matchesStamp(config: GeocoderConfig, stamp: geocoder.Stamp) {
+    return geocoder.matchesStamp(stamp.preset, stamp.selection, config.preset, this.overrides(config));
+  }
+
+  resolveSelection(manifest: DatasetManifest, config: GeocoderConfig) {
+    const wanted = geocoder.resolveSelection(manifest.presets, manifest.axes, config.preset, this.overrides(config));
+    geocoder.resolveFiles(manifest, wanted, false);
+    return wanted;
+  }
+
+  planUpdate(request: geocoder.PlanRequest) {
+    return geocoder.planUpdate(request);
   }
 
   async init(root: string) {
@@ -282,23 +284,6 @@ export class GeocoderRepository {
     }
     await rm(probe);
     return true;
-  }
-
-  async assemblyCopyBytes(
-    root: string,
-    request: geocoder.PlanRequest,
-    plan: Extract<geocoder.UpdatePlan, { kind: 'patch' | 'fresh' }>,
-  ) {
-    if (await this.canLink(root, join(root, '.lock'))) {
-      return 0;
-    }
-    const dates = plan.kind === 'patch' ? plan.dates : [request.latest.latest];
-    return Math.max(
-      ...dates.map((date) => {
-        const { files } = this.resolve(request.builds[date].manifest, request.wanted, plan.kind === 'fresh');
-        return Object.values(files).reduce((bytes, file) => bytes + file.size, 0);
-      }),
-    );
   }
 
   plan(request: geocoder.PlanRequest, auditPath?: string) {

@@ -26,3 +26,16 @@ test('the resolver accepts dataset files larger than four gibibytes', () => {
   const resolved = geocoder.resolveFiles(manifest, selection, false);
   assert.equal(resolved.files['places.bin'].size, size);
 });
+
+test('the resolver selects Immich presets, applies overrides and recognizes a serving stamp', () => {
+  const selection = { region: 'planet', mode: 'admin', quality: 'exact', poi_tier: 'none', water: 'none', names: 'en' };
+  const presets = [{ id: 'cities', selections: selection }, { id: 'max', audience: 'host', selections: selection }];
+  const axes = { region: { values: { test: {} } } };
+  const resolved = geocoder.resolveSelection(presets, axes, 'cities', { region: 'test' });
+  assert.deepEqual(resolved, { ...selection, region: 'test' });
+  assert.throws(() => geocoder.resolveSelection(presets, axes, 'max', {}), /Unavailable/);
+  assert.throws(() => geocoder.resolveSelection(presets, axes, 'cities', { region: 'unknown' }), /Invalid/);
+  assert.ok(geocoder.matchesStamp('cities', resolved, 'cities', { region: 'test' }));
+  assert.equal(geocoder.matchesStamp('cities', resolved, 'cities', { region: 'planet' }), false);
+  assert.equal(geocoder.matchesStamp('cities', resolved, 'max', {}), false);
+});

@@ -28,40 +28,6 @@ const mirrorUrl = (base: string, path: string) => {
 
 const missing = (error: unknown) => (error as NodeJS.ErrnoException).code === 'ENOENT';
 
-export function matchesStamp(config: GeocoderConfig, stamp?: geocoder.Stamp) {
-  if (!stamp || config.preset !== stamp.preset) {
-    return false;
-  }
-  const { poiTier, ...axes } = config.customise;
-  return Object.entries({ ...axes, poi_tier: poiTier }).every(
-    ([key, value]) => value === null || stamp.selection[key as keyof geocoder.Selection] === value,
-  );
-}
-
-export const resolveSelection = (manifest: DatasetManifest, { preset, customise }: GeocoderConfig) => {
-  const entry = manifest.presets.find(
-    ({ id, audience }) => id === preset && (id === 'cities' || audience === 'immich'),
-  );
-  if (!entry) {
-    throw new Error(`Unavailable geocoder preset: ${preset}`);
-  }
-  const selection = { ...entry.selections };
-  const { poiTier, ...axes } = customise;
-  for (const [axis, value] of Object.entries({ ...axes, poi_tier: poiTier })) {
-    const key = axis as keyof geocoder.Selection;
-    if (value === null) {
-      continue;
-    }
-
-    if (!Object.hasOwn(manifest.axes[key].values, value)) {
-      throw new Error(`Invalid geocoder ${axis}: ${value}`);
-    }
-    selection[key] = value;
-  }
-  geocoder.resolveFiles(manifest, selection, false);
-  return selection;
-};
-
 @Injectable()
 export class GeocoderMirrorRepository {
   private async object(base: string, path: string, signal: AbortSignal, optional = false): Promise<Readable | null> {
@@ -89,7 +55,7 @@ export class GeocoderMirrorRepository {
     return Readable.fromWeb(response.body as ReadableStream<Uint8Array>);
   }
 
-  private async size(base: string, path: string, signal: AbortSignal) {
+  async size(base: string, path: string, signal: AbortSignal) {
     const url = mirrorUrl(base, path);
     if (url.protocol === 'file:') {
       try {
@@ -113,71 +79,19 @@ export class GeocoderMirrorRepository {
     return length === null ? undefined : Number(length);
   }
 
-  async target(config: GeocoderConfig, signal: AbortSignal) {
+  async target(base: string, signal: AbortSignal) {
     const latest: geocoder.PlanRequest['latest'] = JSON.parse(
-      await text((await this.object(config.mirrorUrl, 'builds/latest.json', signal))!),
+      await text((await this.object(base, 'builds/latest.json', signal))!),
     );
     const manifest: DatasetManifest = JSON.parse(
-      await text((await this.object(config.mirrorUrl, `builds/${latest.latest}/configurations.json`, signal))!),
+      await text((await this.object(base, `builds/${latest.latest}/configurations.json`, signal))!),
     );
-    return { latest, manifest, wanted: resolveSelection(manifest, config) };
+    return { latest, manifest };
   }
 
-  async chain(base: string, request: geocoder.PlanRequest, signal: AbortSignal) {
-    let date = request.latest.latest;
-    for (;;) {
-      signal.throwIfAborted();
-      const decision = geocoder.planUpdate(request);
-      if (decision.kind !== 'fresh') {
-        return;
-      }
-      const build = request.builds[date];
-      const prefix = `builds/${date}/`;
-      switch (decision.reason) {
-        case 'checksum': {
-          if (build.checksums !== undefined) {
-            return;
-          }
-          const stream = await this.object(base, prefix + 'checksums.sha256', signal, true);
-          if (!stream) {
-            return;
-          }
-          build.checksums = await text(stream);
-          break;
-        }
-        case 'patch': {
-          if (build.patchSizes) {
-            return;
-          }
-          const files = geocoder.resolveFiles(build.manifest, request.wanted, false);
-          build.patchSizes = {};
-          for (const dir of new Set(Object.values(files.files).map(({ source }) => dirname(source)))) {
-            const path = `${dir}/patch.gcpatch`;
-            const size = await this.size(base, prefix + path, signal);
-            if (size !== undefined) {
-              build.patchSizes[path] = size;
-            }
-          }
-          break;
-        }
-        case 'chain': {
-          const previous = build.manifest.build.previous;
-          if (!previous || previous <= request.local!.buildDate || previous >= date || request.builds[previous]) {
-            return;
-          }
-          const stream = await this.object(base, `builds/${previous}/configurations.json`, signal, true);
-          if (!stream) {
-            return;
-          }
-          request.builds[previous] = { manifest: JSON.parse(await text(stream)) };
-          date = previous;
-          break;
-        }
-        default: {
-          return;
-        }
-      }
-    }
+  async readText(base: string, path: string, signal: AbortSignal) {
+    const stream = await this.object(base, path, signal, true);
+    return stream ? text(stream) : null;
   }
 
   async downloadPatch(

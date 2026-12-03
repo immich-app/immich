@@ -55,7 +55,7 @@ it('retains a quarantined generation across a failed repair and a separate statu
   const disk = readerCtx.getMock(GeocoderRepository);
   disk.serving.mockReturnValue(null);
   disk.disk.mockResolvedValue({ availableBytes: 0, network: false });
-  disk.cachedSelection.mockResolvedValue(null);
+  disk.cachedManifest.mockResolvedValue(null);
   disk.seedSelection.mockResolvedValue(null);
   expect(await reader.getStatus()).toMatchObject({
     lastCheck: expect.any(String),

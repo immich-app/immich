@@ -1,15 +1,15 @@
 import type { geocoder } from '@immich/native-core';
 import { Injectable } from '@nestjs/common';
 import { isEqual } from 'lodash-es';
-import { createHash } from 'node:crypto';
 import { dirname, join } from 'node:path';
-import { GeocoderAuditInterval, GeocoderWeeklyAuditBytes, GeocoderLockWarning, GeocoderReconcileInterval, GeocoderSearchBudget } from 'src/constants.js';
+import { GeocoderAuditInterval, GeocoderWeeklyAuditBytes, GeocoderLockWarning, GeocoderReconcileCron, GeocoderValidationTimeout, GeocoderSearchBudget } from 'src/constants.js';
 import { StorageCore } from 'src/cores/storage.core.js';
 import { OnEvent, OnJob } from 'src/decorators.js';
 import type { GeocoderStatusResponseDto } from 'src/dtos/geocoder.dto.js';
 import { DatabaseLock, ImmichWorker, JobName, JobStatus, QueueName, SystemMetadataKey } from 'src/enum.js';
 import type { ArgOf } from 'src/repositories/event.repository.js';
-import { matchesStamp, type GeocoderConfig } from 'src/repositories/geocoder-mirror.repository.js';
+import type { GeocoderConfig } from 'src/repositories/geocoder-mirror.repository.js';
+import { loadGeocoderChain, assemblyCopyBytes } from 'src/services/geocoder-update.js';
 import { BaseService } from 'src/services/base.service.js';
 import type { JobOf, SystemMetadata } from 'src/types.js';
 import { handlePromiseError } from 'src/utils/misc.js';
@@ -21,7 +21,7 @@ const stateKey = SystemMetadataKey.GeocoderState;
 @Injectable()
 export class GeocoderService extends BaseService {
   private active?: AbortController;
-  private timer?: NodeJS.Timeout;
+  private scheduled = false;
   private openError?: string;
   private selectionError?: string;
   private offlineSeed?: geocoder.Selection;
@@ -48,7 +48,7 @@ export class GeocoderService extends BaseService {
     const wanted = await this.knownSelection(config);
     if (config.mirrorUrl) {
       if (!wanted) {
-        await this.geocoderMirrorRepository.target(config, AbortSignal.timeout(30_000));
+        await this.target(config, AbortSignal.timeout(GeocoderValidationTimeout));
       }
     } else if (
       !wanted ||
@@ -59,6 +59,11 @@ export class GeocoderService extends BaseService {
     }
   }
 
+  private async target(config: GeocoderConfig, signal: AbortSignal) {
+    const { latest, manifest } = await this.geocoderMirrorRepository.target(config.mirrorUrl, signal);
+    return { latest, manifest, wanted: this.geocoderRepository.resolveSelection(manifest, config) };
+  }
+
   private async knownSelection(config: GeocoderConfig) {
     const serving = this.geocoderRepository.serving();
     if (!config.mirrorUrl) {
@@ -67,11 +72,15 @@ export class GeocoderService extends BaseService {
         return seed;
       }
     }
-    const cached = await this.geocoderRepository.cachedSelection(this.paths.root, config);
-    if (cached) {
-      return cached;
+    const cached = await this.geocoderRepository.cachedManifest(this.paths.root);
+    if (cached && (!config.mirrorUrl || cached.mirror === config.mirrorUrl)) {
+      try {
+        return this.geocoderRepository.resolveSelection(cached.manifest, config);
+      } catch {
+        return null;
+      }
     }
-    if (serving && matchesStamp(config, serving.stamp)) {
+    if (serving && this.geocoderRepository.matchesStamp(config, serving.stamp)) {
       return serving.stamp.selection;
     }
     return config.mirrorUrl ? this.geocoderRepository.seedSelection(this.paths.seed, config) : null;
@@ -88,7 +97,9 @@ export class GeocoderService extends BaseService {
   }
 
   private async configure(config: GeocoderConfig) {
-    clearInterval(this.timer);
+    if (this.scheduled) {
+      this.cronRepository.update({ name: 'geocoder-reconcile', start: false });
+    }
     this.enabled = config.enabled;
     this.selectionError = undefined;
     this.offlineSeed = undefined;
@@ -108,11 +119,16 @@ export class GeocoderService extends BaseService {
       this.logger.warn(GeocoderLockWarning);
     }
     await this.reload();
-    this.timer = setInterval(() => handlePromiseError(this.reload(), this.logger), GeocoderReconcileInterval).unref();
+    if (this.scheduled) {
+      this.cronRepository.update({ name: 'geocoder-reconcile', start: true });
+    } else {
+      this.cronRepository.create({ name: 'geocoder-reconcile', expression: GeocoderReconcileCron, onTick: () => handlePromiseError(this.reload(), this.logger) });
+      this.scheduled = true;
+    }
     if (this.worker === ImmichWorker.Microservices) {
       await this.jobRepository.queue({ name: JobName.GeocoderCleanup });
       if (config.mirrorUrl) {
-        const selectionKey = createHash('sha256').update(JSON.stringify(config)).digest('hex');
+        const selectionKey = this.cryptoRepository.hashSha256(JSON.stringify(config)).toString('hex');
         await this.jobRepository.queue({ name: JobName.GeocoderInstall, data: { selectionKey } });
       }
     }
@@ -132,7 +148,9 @@ export class GeocoderService extends BaseService {
   async onShutdown() {
     this.enabled = false;
     this.active?.abort();
-    clearInterval(this.timer);
+    if (this.scheduled) {
+      this.cronRepository.update({ name: 'geocoder-reconcile', start: false });
+    }
     await this.geocoderRepository.close();
   }
 
@@ -280,7 +298,7 @@ export class GeocoderService extends BaseService {
       await save({ phase: 'ready' });
       return JobStatus.Skipped;
     }
-    const { manifest, latest, wanted } = await this.geocoderMirrorRepository.target(config, signal);
+    const { manifest, latest, wanted } = await this.target(config, signal);
     await this.geocoderRepository.cacheManifest(root, config.mirrorUrl, manifest);
     const searchBudget =
       wanted.mode === 'full' || wanted.poi_tier === 'all'
@@ -302,7 +320,7 @@ export class GeocoderService extends BaseService {
           : 0,
       availableBytes,
     };
-    await this.geocoderMirrorRepository.chain(config.mirrorUrl, request, signal);
+    await loadGeocoderChain(this.geocoderMirrorRepository, this.geocoderRepository, config.mirrorUrl, request, signal);
     const auditInterval =
       serving && serving.bytes >= GeocoderWeeklyAuditBytes
         ? GeocoderAuditInterval.weeklyForMultiGigabyteReads
@@ -331,7 +349,7 @@ export class GeocoderService extends BaseService {
       await save({ phase: 'ready', badGeneration: undefined });
       return JobStatus.Success;
     }
-    const copyBytes = await this.geocoderRepository.assemblyCopyBytes(root, request, plan);
+    const copyBytes = await assemblyCopyBytes(this.geocoderRepository, root, request, plan);
     const requiredBytes = plan.disk.total + copyBytes;
     const shortfall = Math.max(0, requiredBytes - availableBytes);
     await save({ requiredBytes, shortfall });

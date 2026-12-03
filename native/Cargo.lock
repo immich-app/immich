@@ -808,6 +808,7 @@ dependencies = [
  "napi-build",
  "napi-derive",
  "native_core",
+ "serde_json",
 ]
 
 [[package]]

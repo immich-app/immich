@@ -78,6 +78,12 @@ describe(GeocoderRepository.name, () => {
     expect(datasets.serving()?.path).toBe(live);
   });
 
+  it('treats a truncated manifest cache as a miss', async () => {
+    await datasets.init(root);
+    await writeFile(join(root, 'mirror-cache', 'manifest.json'), '{');
+    expect(await datasets.cachedManifest(root)).toBeNull();
+  });
+
   it('kills and reaps an aborted patch child before releasing the dataset lock', async () => {
     const scratch = join(root, 'scratch');
     const script = join(root, 'patch.cjs');

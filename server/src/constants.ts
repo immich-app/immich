@@ -19,7 +19,8 @@ export const GeocoderSearchBudget = {
   addresses: { searchBytes: 1280 * mebibyte, searchScratch: 2048 * mebibyte },
 };
 export const GeocoderConcurrentDownloads = 4;
-export const GeocoderReconcileInterval = Duration.fromObject({ minutes: 5 }).as('milliseconds');
+export const GeocoderReconcileCron = '*/5 * * * *';
+export const GeocoderValidationTimeout = 30_000;
 export const GeocoderCleanupDelay = Duration.fromObject({ hours: 1 }).as('milliseconds');
 export const GeocoderWeeklyAuditBytes = 1024 ** 3;
 export const GeocoderAuditInterval = {

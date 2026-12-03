@@ -49,9 +49,15 @@ const setup = () => {
   mocks.geocoder.withWriter.mockImplementation((_root, work) => work());
   mocks.geocoder.serving.mockReturnValue(serving);
   mocks.geocoder.disk.mockResolvedValue({ availableBytes: 1000, network: false });
-  mocks.geocoderMirror.target.mockResolvedValue({ latest, manifest, wanted });
+  mocks.geocoderMirror.target.mockResolvedValue({ latest, manifest });
+  mocks.geocoder.resolveSelection.mockReturnValue(wanted);
+  mocks.geocoder.matchesStamp.mockImplementation((config, stamp) => config.preset === stamp.preset);
+  mocks.geocoder.planUpdate.mockReturnValue(fresh);
+  mocks.cron.create.mockReturnValue(undefined);
+  mocks.cron.update.mockReturnValue(undefined);
+  mocks.crypto.hashSha256.mockReturnValue(Buffer.from('key'));
   mocks.geocoder.resolve.mockReturnValue({ files: {}, objects: [] });
-  mocks.geocoder.assemblyCopyBytes.mockResolvedValue(0);
+  mocks.geocoder.canLink.mockResolvedValue(true);
   mocks.geocoder.retained.mockResolvedValue(['lagging-worker']);
   mocks.geocoder.plan.mockReturnValue(fresh);
   return { sut, mocks, config };
@@ -81,7 +87,16 @@ describe(GeocoderService.name, () => {
     config.reverseGeocoding.geocoder.preset = 'addresses';
     await sut.validate({ newConfig: config, oldConfig: structuredClone(defaults) });
     expect(mocks.geocoderMirror.target).toHaveBeenCalledOnce();
-    mocks.geocoder.cachedSelection.mockResolvedValue(wanted);
+    mocks.geocoder.cachedManifest.mockResolvedValue({ mirror: config.reverseGeocoding.geocoder.mirrorUrl, manifest });
+    await sut.validate({ newConfig: config, oldConfig: structuredClone(defaults) });
+    expect(mocks.geocoderMirror.target).toHaveBeenCalledOnce();
+  });
+
+  it('consults the mirror when a cached manifest cannot resolve a new preset', async () => {
+    const { sut, config, mocks } = setup();
+    config.reverseGeocoding.geocoder.preset = 'max';
+    mocks.geocoder.cachedManifest.mockResolvedValue({ mirror: config.reverseGeocoding.geocoder.mirrorUrl, manifest });
+    mocks.geocoder.resolveSelection.mockImplementationOnce(() => { throw new Error('absent from cache'); });
     await sut.validate({ newConfig: config, oldConfig: structuredClone(defaults) });
     expect(mocks.geocoderMirror.target).toHaveBeenCalledOnce();
   });
@@ -93,7 +108,8 @@ describe(GeocoderService.name, () => {
       mocks.config.getWorker.mockReturnValue(ImmichWorker.Api);
       await sut.onBootstrap({ newConfig: config });
       expect(mocks.job.queue).not.toHaveBeenCalled();
-      await vi.advanceTimersByTimeAsync(5 * 60 * 1000);
+      mocks.cron.create.mock.calls[0][0].onTick();
+      await vi.advanceTimersByTimeAsync(0);
       expect(mocks.geocoder.reload).toHaveBeenCalledTimes(2);
     } finally {
       await sut.onShutdown();
@@ -137,7 +153,8 @@ describe(GeocoderService.name, () => {
   it('checks for the copy fallback on filesystems without hard links', async () => {
     const { sut, mocks } = setup();
     mocks.geocoder.disk.mockResolvedValue({ availableBytes: disk.total + 3, network: true });
-    mocks.geocoder.assemblyCopyBytes.mockResolvedValue(10);
+    mocks.geocoder.canLink.mockResolvedValue(false);
+    mocks.geocoder.resolve.mockReturnValue({ files: { data: { size: 10, source: 'data', sha256: '' } }, objects: [] });
     await expect(sut.update({})).rejects.toThrow('7 more bytes');
     expect(mocks.geocoderMirror.download).not.toHaveBeenCalled();
     expect(await sut.getStatus()).toMatchObject({ networkFilesystem: true });
@@ -280,10 +297,10 @@ describe(GeocoderService.name, () => {
     const { sut, mocks } = setup();
     const first = '2026-12-02';
     const earlier = { ...manifest, build: { ...manifest.build, date: first } };
-    mocks.geocoderMirror.chain.mockImplementation((_mirror, request) => {
-      request.builds[first] = { manifest: earlier };
-      return Promise.resolve();
-    });
+    mocks.geocoderMirror.target.mockResolvedValue({ latest, manifest: { ...manifest, build: { ...manifest.build, previous: first } } });
+    mocks.geocoder.serving.mockReturnValue({ ...serving, stamp: { ...stamp, buildDate: '2026-12-01' } });
+    mocks.geocoder.planUpdate.mockReturnValueOnce({ ...fresh, reason: 'chain' });
+    mocks.geocoderMirror.readText.mockResolvedValue(JSON.stringify(earlier));
     mocks.geocoder.plan.mockReturnValue({
       ...patch,
       dates: [first, latest.latest],
@@ -306,10 +323,10 @@ describe(GeocoderService.name, () => {
     'resetStaging',
     'disk',
     'canLink',
-    'assemblyCopyBytes',
+    'readText',
     'remove',
     'target',
-    'chain',
+    'size',
     'download',
     'downloadPatch',
     'prepareBase',
@@ -323,7 +340,11 @@ describe(GeocoderService.name, () => {
   ] as const)('records a failed %s and keeps the previous generation', async (step) => {
     const { sut, mocks } = setup();
     mocks.geocoder.plan.mockReturnValue(step === 'download' ? fresh : patch);
-    if (step === 'target' || step === 'chain' || step === 'downloadPatch' || step === 'download') {
+    if (step === 'readText' || step === 'size') {
+      mocks.geocoder.planUpdate.mockReturnValue({ ...fresh, reason: step === 'size' ? 'patch' : 'checksum' });
+      mocks.geocoder.resolve.mockReturnValue({ files: { x: { source: 'dir/x', size: 1, sha256: 'abc' } }, objects: [] });
+    }
+    if (step === 'target' || step === 'readText' || step === 'size' || step === 'downloadPatch' || step === 'download') {
       mocks.geocoderMirror[step].mockRejectedValue(new Error(step));
     } else {
       mocks.geocoder[step].mockRejectedValue(new Error(step));
