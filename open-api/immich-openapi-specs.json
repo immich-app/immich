@@ -24160,7 +24160,15 @@
             "type": "string"
           },
           "preset": {
-            "$ref": "#/components/schemas/GeocoderPreset"
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/GeocoderPreset"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Serving preset, or null for an unrecognized publisher preset"
           },
           "selection": {
             "$ref": "#/components/schemas/GeocoderSelectionDto"

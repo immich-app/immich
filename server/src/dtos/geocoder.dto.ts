@@ -26,7 +26,7 @@ export class GeocoderStatusResponseDto extends createZodDto({
       name: z.string().describe('Serving generation identifier'),
       source: z.enum(['bundled', 'live']).describe('Origin of the serving generation').meta({ id: 'GeocoderSource' }),
       buildDate: z.iso.date().describe('Dataset publication date'),
-      preset: GeocoderPresetSchema,
+      preset: GeocoderPresetSchema.nullable().describe('Serving preset, or null for an unrecognized publisher preset'),
       selection,
       bytes: z.int().describe('Uncompressed dataset size in bytes'),
     })
@@ -63,7 +63,7 @@ export function mapGeocoderStatus(
       source: serving.source,
       bytes: serving.bytes,
       buildDate: serving.stamp.buildDate,
-      preset: GeocoderPresetSchema.parse(serving.stamp.preset),
+      preset: GeocoderPresetSchema.safeParse(serving.stamp.preset).data ?? null,
       selection: mapSelection(serving.stamp.selection),
     },
     networkFilesystem,

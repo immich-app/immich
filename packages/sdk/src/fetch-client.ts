@@ -572,7 +572,8 @@ export type GeocoderGenerationDto = {
     bytes: number;
     /** Serving generation identifier */
     name: string;
-    preset: GeocoderPreset;
+    /** Serving preset, or null for an unrecognized publisher preset */
+    preset: GeocoderPreset | null;
     selection: GeocoderSelectionDto;
     source: GeocoderSource;
 };
