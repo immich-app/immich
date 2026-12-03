@@ -269,13 +269,16 @@ export const createHandlers = (data: MockData): Handlers => {
         return assetIds.length > 0 ? { tagId: tag.id, assetIds } : [];
       }),
     }),
-    bulkTagUntagAssets: ({ body }) => ({
+    bulkUntagAssets: ({ body }) => ({
       json: {
-        addedCount: data.tagAssets(body.assetIds, body.tagIdsToAdd),
-        removedCount: body.tagIdsToRemove.reduce(
-          (count, id) => count + data.untagAssets(id, body.assetIds).filter(({ success }) => success).length,
-          0,
-        ),
+        count: new Set(
+          body.tagIds.flatMap((id) =>
+            data
+              .untagAssets(id, body.assetIds)
+              .filter(({ success }) => success)
+              .map(({ id }) => id),
+          ),
+        ).size,
       },
     }),
     untagAssets: ({ params, body }) => ({ json: data.untagAssets(params.id, body.ids) }),

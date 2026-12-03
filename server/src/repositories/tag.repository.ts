@@ -2,11 +2,19 @@ import { Injectable } from '@nestjs/common';
 import type { InsertQueryBuilder, Insertable, Kysely, QueryCreator, Selectable, Updateable } from 'kysely';
 import { InjectKysely } from 'nestjs-kysely';
 import { columns } from 'src/database.js';
-import { Chunked, ChunkedSet, DummyValue, GenerateSql } from 'src/decorators.js';
+import {
+  Chunked,
+  ChunkedArray,
+  ChunkedSet,
+  DATABASE_PARAMETER_CHUNK_SIZE,
+  DummyValue,
+  GenerateSql,
+} from 'src/decorators.js';
 import { LoggingRepository } from 'src/repositories/logging.repository.js';
 import { DB } from 'src/schema/index.js';
 import { TagAssetTable } from 'src/schema/tables/tag-asset.table.js';
 import { TagTable } from 'src/schema/tables/tag.table.js';
+import { anyUuid } from 'src/utils/database.js';
 
 @Injectable()
 export class TagRepository {
@@ -188,7 +196,7 @@ export class TagRepository {
   }
 
   @GenerateSql({ params: [[{ assetId: DummyValue.UUID, tagId: DummyValue.UUID }]] })
-  @Chunked()
+  @ChunkedArray({ chunkSize: DATABASE_PARAMETER_CHUNK_SIZE / 2 })
   upsertAssetIds(items: Insertable<TagAssetTable>[]) {
     if (items.length === 0) {
       return Promise.resolve([]);
@@ -202,22 +210,16 @@ export class TagRepository {
       .execute();
   }
 
-  @GenerateSql({ params: [[{ tagId: DummyValue.UUID, assetId: DummyValue.UUID }]] })
-  @Chunked()
-  deleteAssetIds(items: Insertable<TagAssetTable>[]) {
-    if (items.length === 0) {
+  @GenerateSql({ params: [[DummyValue.UUID], [DummyValue.UUID]] })
+  deleteAssetIds(tagIds: string[], assetIds: string[]) {
+    if (tagIds.length === 0 || assetIds.length === 0) {
       return Promise.resolve([]);
     }
 
     return this.db
       .deleteFrom('tag_asset')
-      .where(({ eb, refTuple, tuple }) =>
-        eb(
-          refTuple('tagId', 'assetId'),
-          'in',
-          items.map(({ tagId, assetId }) => tuple(tagId, assetId)),
-        ),
-      )
+      .where('tagId', '=', anyUuid(tagIds))
+      .where('assetId', '=', anyUuid(assetIds))
       .returningAll()
       .execute();
   }

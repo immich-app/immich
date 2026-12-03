@@ -176,7 +176,8 @@ returning
 -- TagRepository.deleteAssetIds
 delete from "tag_asset"
 where
-  ("tagId", "assetId") in (($1, $2))
+  "tagId" = any ($1::uuid[])
+  and "assetId" = any ($2::uuid[])
 returning
   *
 

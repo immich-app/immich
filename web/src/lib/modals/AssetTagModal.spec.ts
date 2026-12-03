@@ -21,7 +21,7 @@ const tags = [simpleTag, parentTag, childTag];
 const pills = () => page.getByTestId('tag-pill-label');
 const options = () => page.getByRole('option');
 const combobox = () => page.getByRole('combobox');
-const save = () => page.getByRole('button', { name: 'save tags' });
+const save = () => page.getByRole('button', { name: 'save_tags' });
 const saveChanges = async () => {
   (save().element() as HTMLElement).focus();
   await tick();
@@ -86,6 +86,17 @@ test('renders existing tags and returns removed tags to the combobox', async ({ 
   ).toEqual([parentTag.value]);
   await openOptions();
   expectOptions([simpleTag.value, childTag.value]);
+});
+
+test('focuses the tag input when the assets have no tags', async ({ api, settle }) => {
+  await setup(api, settle);
+  await expect.element(combobox()).toHaveFocus();
+});
+
+test('keeps the tag list closed over existing tags', async ({ api, settle }) => {
+  await setup(api, settle, ['asset-id'], [{ tagId: simpleTag.id, assetIds: ['asset-id'] }]);
+  await expect.element(combobox()).not.toHaveFocus();
+  expect(options().elements()).toHaveLength(0);
 });
 
 test('moves selected options into pills', async ({ api, settle }) => {
@@ -173,12 +184,10 @@ for (const { count, confirmed } of [
         expect(showDialog).not.toHaveBeenCalled();
       }
       if (confirmed) {
-        expect(api.bulkTagUntagAssets).toHaveBeenCalledWith({
-          body: { assetIds, tagIdsToAdd: [simpleTag.id], tagIdsToRemove: [] },
-        });
+        expect(api.bulkTagAssets).toHaveBeenCalledWith({ body: { assetIds, tagIds: [simpleTag.id] } });
         await vi.waitFor(() => expect(onClose).toHaveBeenCalledExactlyOnceWith(true));
       } else {
-        expect(api.bulkTagUntagAssets).not.toHaveBeenCalled();
+        expect(api.bulkTagAssets).not.toHaveBeenCalled();
         expect(onClose).not.toHaveBeenCalled();
       }
     } finally {
@@ -194,23 +203,21 @@ test('saves a promoted partial tag', async ({ api, settle }) => {
   await options().first().click();
   await saveChanges();
   await settle();
-  expect(api.bulkTagUntagAssets).toHaveBeenCalledWith({
-    body: { assetIds, tagIdsToAdd: [simpleTag.id], tagIdsToRemove: [] },
-  });
+  expect(api.bulkTagAssets).toHaveBeenCalledWith({ body: { assetIds, tagIds: [simpleTag.id] } });
+  expect(api.bulkUntagAssets).not.toHaveBeenCalled();
   await vi.waitFor(() => expect(onClose).toHaveBeenCalledExactlyOnceWith(true));
 });
 
 test('keeps the modal open when saving a promoted partial tag fails', async ({ api, settle, logger }) => {
   const assetIds = ['asset-id', 'asset-id2'];
   const onClose = await setup(api, settle, assetIds, [{ tagId: simpleTag.id, assetIds: ['asset-id'] }]);
-  api.on({ bulkTagUntagAssets: () => ({ status: 500, json: { message: 'Failed', statusCode: 500 } }) });
+  api.on({ bulkTagAssets: () => ({ status: 500, json: { message: 'Failed', statusCode: 500 } }) });
   await openOptions();
   await options().first().click();
   await saveChanges();
   await settle();
-  expect(api.bulkTagUntagAssets).toHaveBeenCalledWith({
-    body: { assetIds, tagIdsToAdd: [simpleTag.id], tagIdsToRemove: [] },
-  });
+  expect(api.bulkTagAssets).toHaveBeenCalledWith({ body: { assetIds, tagIds: [simpleTag.id] } });
+  expect(api.bulkUntagAssets).not.toHaveBeenCalled();
   expect(onClose).not.toHaveBeenCalled();
   expect(logger.error).toHaveBeenCalledWith(/\[handleError\].*500/);
 });
@@ -222,7 +229,8 @@ test('closes without updating when full and partial tags are unchanged', async (
     { tagId: parentTag.id, assetIds: ['asset-id'] },
   ]);
   await save().click();
-  expect(api.bulkTagUntagAssets).not.toHaveBeenCalled();
+  expect(api.bulkTagAssets).not.toHaveBeenCalled();
+  expect(api.bulkUntagAssets).not.toHaveBeenCalled();
   expect(onClose).toHaveBeenCalledExactlyOnceWith(false);
 });
 
@@ -251,8 +259,23 @@ test('saves only added and removed tag ids, leaving unchanged partial tags alone
   await page.getByRole('option', { name: addedTag1.value }).click();
   await saveChanges();
   await settle();
-  expect(api.bulkTagUntagAssets).toHaveBeenCalledWith({
-    body: { assetIds, tagIdsToAdd: [addedTag2.id, addedTag1.id], tagIdsToRemove: [simpleTag.id, parentTag.id] },
-  });
+  expect(api.bulkTagAssets).toHaveBeenCalledWith({ body: { assetIds, tagIds: [addedTag2.id, addedTag1.id] } });
+  expect(api.bulkUntagAssets).toHaveBeenCalledWith({ body: { assetIds, tagIds: [simpleTag.id, parentTag.id] } });
   await vi.waitFor(() => expect(onClose).toHaveBeenCalledExactlyOnceWith(true));
+});
+
+test('keeps the modal open when untagging fails after tagging', async ({ api, settle, logger }) => {
+  const addedTag = factory.tag({ id: 'tag-id-added', name: 'TagAdded', value: 'TagAdded' });
+  const assetIds = ['asset-id'];
+  const onClose = await setup(api, settle, assetIds, [{ tagId: simpleTag.id, assetIds }], [...tags, addedTag]);
+  api.on({ bulkUntagAssets: () => ({ status: 500, json: { message: 'Failed', statusCode: 500 } }) });
+  await page.getByTestId('tag-pill-remove-button').nth(0).click();
+  await openOptions();
+  await page.getByRole('option', { name: addedTag.value }).click();
+  await saveChanges();
+  await settle();
+  expect(api.bulkTagAssets).toHaveBeenCalledWith({ body: { assetIds, tagIds: [addedTag.id] } });
+  expect(api.bulkUntagAssets).toHaveBeenCalledWith({ body: { assetIds, tagIds: [simpleTag.id] } });
+  expect(onClose).not.toHaveBeenCalled();
+  expect(logger.error).toHaveBeenCalledWith(/\[handleError\].*500/);
 });

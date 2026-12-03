@@ -50,17 +50,6 @@ export class TagBulkAssetsResponseDto extends createZodDto({
   count: z.int().describe('Number of assets tagged/untagged'),
 }) {}
 
-export class TagBulkAddRemoveAssetsDto extends createZodDto({
-  tagIdsToAdd: z.array(z.uuidv4()).describe('Tag IDs to add to assets'),
-  tagIdsToRemove: z.array(z.uuidv4()).describe('Tag IDs to remove from assets'),
-  assetIds: z.array(z.uuidv4()).min(1).describe('Asset IDs to tag/untag'),
-}) {}
-
-export class TagBulkAddRemoveAssetsResponseDto extends createZodDto({
-  addedCount: z.int().describe('Number of assets tagged'),
-  removedCount: z.int().describe('Number of assets untagged'),
-}) {}
-
 export class TagsForAssetsDto extends createZodDto({
   assetIds: z.array(z.uuidv4()).min(1).max(10_000).describe('Asset IDs to retrieve tags for'),
 }) {}

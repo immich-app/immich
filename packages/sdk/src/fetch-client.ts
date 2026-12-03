@@ -3277,20 +3277,6 @@ export type TagBulkAssetsResponseDto = {
     /** Number of assets tagged/untagged */
     count: number;
 };
-export type TagBulkAddRemoveAssetsDto = {
-    /** Asset IDs to tag/untag */
-    assetIds: string[];
-    /** Tag IDs to add to assets */
-    tagIdsToAdd: string[];
-    /** Tag IDs to remove from assets */
-    tagIdsToRemove: string[];
-};
-export type TagBulkAddRemoveAssetsResponseDto = {
-    /** Number of assets tagged */
-    addedCount: number;
-    /** Number of assets untagged */
-    removedCount: number;
-};
 export type TagsForAssetsDto = {
     /** Asset IDs to retrieve tags for */
     assetIds: string[];
@@ -7753,21 +7739,6 @@ export function bulkUntagAssets({ tagBulkAssetsDto }: {
     })));
 }
 /**
- * Tag/Untag assets
- */
-export function bulkTagUntagAssets({ tagBulkAddRemoveAssetsDto }: {
-    tagBulkAddRemoveAssetsDto: TagBulkAddRemoveAssetsDto;
-}, opts?: Oazapfts.RequestOpts) {
-    return oazapfts.ok(oazapfts.fetchJson<{
-        status: 201;
-        data: TagBulkAddRemoveAssetsResponseDto;
-    }>("/tags/assets", oazapfts.json({
-        ...opts,
-        method: "POST",
-        body: tagBulkAddRemoveAssetsDto
-    })));
-}
-/**
  * Tag assets
  */
 export function bulkTagAssets({ tagBulkAssetsDto }: {
@@ -7791,7 +7762,7 @@ export function queryTagsForAssets({ tagsForAssetsDto }: {
     return oazapfts.ok(oazapfts.fetchJson<{
         status: 200;
         data: TagsForAssetsResponseDto[];
-    }>("/tags/assets/queryTags", oazapfts.json({
+    }>("/tags/assets/search", oazapfts.json({
         ...opts,
         method: "POST",
         body: tagsForAssetsDto

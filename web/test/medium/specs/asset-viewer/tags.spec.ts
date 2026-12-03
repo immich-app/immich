@@ -21,9 +21,7 @@ test.describe('detail panel tags', () => {
 
     await expect(app.viewer.tag('Travel')).toBeVisible();
     expect(api.upsertTags).not.toHaveBeenCalled();
-    expect(api.bulkTagUntagAssets).toHaveBeenCalledWith({
-      body: { assetIds: [asset.id], tagIdsToAdd: [travel.id], tagIdsToRemove: [] },
-    });
+    expect(api.bulkTagAssets).toHaveBeenCalledWith({ body: { assetIds: [asset.id], tagIds: [travel.id] } });
   });
 
   test('tagging with a new tag creates it and shows it in the panel', async ({ page, data, api, app }) => {
@@ -40,9 +38,7 @@ test.describe('detail panel tags', () => {
     await expect(app.viewer.tag('Japan')).toBeVisible();
     expect(api.upsertTags).toHaveBeenCalledWith({ body: { tags: ['Japan'] } });
     const [japan] = data.tagList();
-    expect(api.bulkTagUntagAssets).toHaveBeenCalledWith({
-      body: { assetIds: [asset.id], tagIdsToAdd: [japan.id], tagIdsToRemove: [] },
-    });
+    expect(api.bulkTagAssets).toHaveBeenCalledWith({ body: { assetIds: [asset.id], tagIds: [japan.id] } });
   });
 
   test('removing a tag drops it from the panel', async ({ page, data, api, app }) => {

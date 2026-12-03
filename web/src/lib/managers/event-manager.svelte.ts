@@ -28,7 +28,6 @@ export type Events = {
   AssetsRestore: [string[]];
   AssetEditsApplied: [string];
   AssetsTag: [string[]];
-  AssetsUntag: [string[]];
 
   AlbumAddAssets: [{ assetIds: string[]; albumIds: string[] }];
   AlbumRemoveAssets: [{ assetIds: string[]; albumIds: string[] }];

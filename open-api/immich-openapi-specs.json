@@ -16493,77 +16493,15 @@
         "x-immich-history": [
           {
             "state": "Added",
-            "version": "v2"
+            "version": "v4.0.0"
           },
           {
-            "state": "Beta",
-            "version": "v2"
-          },
-          {
-            "state": "Stable",
-            "version": "v2"
+            "state": "Alpha",
+            "version": "v4.0.0"
           }
         ],
         "x-immich-permission": "tag.asset",
-        "x-immich-state": "Stable"
-      },
-      "post": {
-        "description": "Add or remove multiple tags from multiple assets in a single request.",
-        "operationId": "bulkTagUntagAssets",
-        "parameters": [],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/TagBulkAddRemoveAssetsDto"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "201": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/TagBulkAddRemoveAssetsResponseDto"
-                }
-              }
-            },
-            "description": ""
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          },
-          {
-            "cookie": []
-          },
-          {
-            "api_key": []
-          }
-        ],
-        "summary": "Tag/Untag assets",
-        "tags": [
-          "Tags"
-        ],
-        "x-immich-history": [
-          {
-            "state": "Added",
-            "version": "v2"
-          },
-          {
-            "state": "Beta",
-            "version": "v2"
-          },
-          {
-            "state": "Stable",
-            "version": "v2"
-          }
-        ],
-        "x-immich-permission": "tag.asset",
-        "x-immich-state": "Stable"
+        "x-immich-state": "Alpha"
       },
       "put": {
         "description": "Add multiple tags to multiple assets in a single request.",
@@ -16624,7 +16562,7 @@
         "x-immich-state": "Stable"
       }
     },
-    "/tags/assets/queryTags": {
+    "/tags/assets/search": {
       "post": {
         "description": "Retrieve all tags associated with the specified assets.",
         "operationId": "queryTagsForAssets",
@@ -16672,19 +16610,15 @@
         "x-immich-history": [
           {
             "state": "Added",
-            "version": "v2"
+            "version": "v4.0.0"
           },
           {
-            "state": "Beta",
-            "version": "v2"
-          },
-          {
-            "state": "Stable",
-            "version": "v2"
+            "state": "Alpha",
+            "version": "v4.0.0"
           }
         ],
         "x-immich-permission": "tag.read",
-        "x-immich-state": "Stable"
+        "x-immich-state": "Alpha"
       }
     },
     "/tags/{id}": {
@@ -34181,65 +34115,6 @@
           "secondOptions",
           "weekOptions",
           "yearOptions"
-        ],
-        "type": "object"
-      },
-      "TagBulkAddRemoveAssetsDto": {
-        "properties": {
-          "assetIds": {
-            "description": "Asset IDs to tag/untag",
-            "items": {
-              "format": "uuid",
-              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
-              "type": "string"
-            },
-            "minItems": 1,
-            "type": "array"
-          },
-          "tagIdsToAdd": {
-            "description": "Tag IDs to add to assets",
-            "items": {
-              "format": "uuid",
-              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
-              "type": "string"
-            },
-            "type": "array"
-          },
-          "tagIdsToRemove": {
-            "description": "Tag IDs to remove from assets",
-            "items": {
-              "format": "uuid",
-              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
-              "type": "string"
-            },
-            "type": "array"
-          }
-        },
-        "required": [
-          "assetIds",
-          "tagIdsToAdd",
-          "tagIdsToRemove"
-        ],
-        "type": "object"
-      },
-      "TagBulkAddRemoveAssetsResponseDto": {
-        "properties": {
-          "addedCount": {
-            "description": "Number of assets tagged",
-            "maximum": 9007199254740991,
-            "minimum": -9007199254740991,
-            "type": "integer"
-          },
-          "removedCount": {
-            "description": "Number of assets untagged",
-            "maximum": 9007199254740991,
-            "minimum": -9007199254740991,
-            "type": "integer"
-          }
-        },
-        "required": [
-          "addedCount",
-          "removedCount"
         ],
         "type": "object"
       },

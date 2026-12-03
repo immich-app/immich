@@ -4,7 +4,7 @@ import { QueryKeys } from '#lib/queries/query-keys.ts';
 import { findOrFail } from '#lib/utils/array-utils.ts';
 import {
   bulkTagAssets,
-  bulkTagUntagAssets,
+  bulkUntagAssets,
   deleteTag,
   getAllTags,
   queryTagsForAssets,
@@ -37,26 +37,36 @@ export const updateTagMutation = () => asMutation(updateTag, { onSuccess: invali
 export const deleteTagMutation = () =>
   asMutation(deleteTag, { onSuccess: invalidateTags, meta: { success: { toast: true } } });
 
-export const bulkTagAssetsMutation = () =>
-  asMutation(bulkTagAssets, {
-    onSuccess: (_, [{ tagBulkAssetsDto }]) => eventManager.emit('AssetsTag', tagBulkAssetsDto.assetIds),
-    meta: { error: { toast: 'errors.failed_to_tag_assets' } },
-  });
-
 export const untagAssetsMutation = () => asMutation(untagAssets);
 
 export const getTagsForAssetsQuery = (assetIds: string[]) =>
   queryOptions({
     queryKey: QueryKeys.tagsForAssets({ assetIds: [...assetIds].sort() }),
     queryFn: ({ signal }) => queryTagsForAssets({ tagsForAssetsDto: { assetIds } }, { signal }),
-    staleTime: 0,
+    gcTime: 0,
   });
 
-export const bulkTagUntagAssetsMutation = () =>
-  asMutation(bulkTagUntagAssets, {
-    onSuccess: async (_, [{ tagBulkAddRemoveAssetsDto }]) => {
-      eventManager.emit('AssetsTag', tagBulkAddRemoveAssetsDto.assetIds);
-      await invalidateTags();
+const updateAssetTags = async ({
+  assetIds,
+  tagIds,
+  untagIds,
+}: {
+  assetIds: string[];
+  tagIds: string[];
+  untagIds: string[];
+}) => {
+  const { count: taggedCount } =
+    tagIds.length > 0 ? await bulkTagAssets({ tagBulkAssetsDto: { assetIds, tagIds } }) : { count: 0 };
+  const { count: untaggedCount } =
+    untagIds.length > 0 ? await bulkUntagAssets({ tagBulkAssetsDto: { assetIds, tagIds: untagIds } }) : { count: 0 };
+  return { taggedCount, untaggedCount };
+};
+
+export const updateAssetTagsMutation = () =>
+  asMutation(updateAssetTags, {
+    onSettled: (_data, _error, [{ assetIds }]) => {
+      eventManager.emit('AssetsTag', assetIds);
+      void invalidateTags();
     },
     meta: { error: { toast: 'errors.failed_to_tag_assets' } },
   });
