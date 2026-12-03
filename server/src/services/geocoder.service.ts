@@ -378,7 +378,7 @@ export class GeocoderService extends BaseService {
       if (!(await this.isCurrentGeocodingRequest(request))) {
         return JobStatus.Skipped;
       }
-      await this.assetRepository.upsertExif({ locations });
+      await this.assetRepository.updateGeocodeLocations(locations);
     }
     return JobStatus.Success;
   }

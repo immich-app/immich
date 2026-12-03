@@ -1,4 +1,6 @@
 import type { Kysely } from 'kysely';
+import { randomUUID } from 'node:crypto';
+import { DATABASE_PARAMETER_CHUNK_SIZE } from 'src/decorators.js';
 import { defaults } from 'src/dtos/config.dto.js';
 import { GeocoderPhase, GeocoderUpdates, JobName, JobStatus, SystemMetadataKey } from 'src/enum.js';
 import { AssetJobRepository } from 'src/repositories/asset-job.repository.js';
@@ -208,12 +210,23 @@ it('guards batch writes against concurrent coordinate edits and stale dataset ge
   });
   const [before] = await repo.getExifLocations([asset.id]);
   const stale = { ...location, assetId: asset.id, updateId: before.updateId, latitude, longitude, city: 'Stale' };
-  await repo.upsertExif({ locations: [{ ...stale, geocodeDatasetBuild: '2026-12-01' }] });
-  await repo.upsertExif({ locations: [{ ...stale, latitude: 40 }] });
+  expect(await repo.updateGeocodeLocations([{ ...stale, geocodeDatasetBuild: '2026-12-01' }])).toBe(0);
+  expect(await repo.updateGeocodeLocations([{ ...stale, latitude: 40 }])).toBe(0);
   expect(await repo.getExifLocations([asset.id])).toMatchObject([{ updateId: before.updateId }]);
-  await repo.upsertExif({ locations: [{ ...stale, geocodePreset: 'standard', geocodeDatasetBuild: '2026-12-01' }] });
+  const switched = { ...stale, geocodePreset: 'standard', geocodeDatasetBuild: '2026-12-01' };
+  expect(await repo.updateGeocodeLocations([switched])).toBe(1);
   expect(await repo.getExifLocations([asset.id])).toMatchObject([{ geocodePreset: 'standard' }]);
   await repo.updateAllExif([asset.id], { longitude: -109 });
-  await repo.upsertExif({ locations: [stale] });
+  expect(await repo.updateGeocodeLocations([stale])).toBe(0);
   expect(await repo.getExifLocations([asset.id])).toMatchObject([{ geocodeDatasetBuild: null }]);
+});
+
+it('reads stored points for more IDs than one query can bind', async () => {
+  const { ctx } = newMediumService(GeocoderService, { database, real: [AssetRepository, LoggingRepository], mock: [] });
+  const repo = ctx.get(AssetRepository);
+  const { user } = await ctx.newUser();
+  const { asset } = await ctx.newAsset({ ownerId: user.id });
+  await ctx.newExif({ assetId: asset.id, latitude: 39, longitude: -108 });
+  const ids = [...Array.from({ length: 2 * DATABASE_PARAMETER_CHUNK_SIZE }, () => randomUUID()), asset.id];
+  expect(await repo.getExifLocations(ids)).toMatchObject([{ assetId: asset.id, latitude: 39 }]);
 });

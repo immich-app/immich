@@ -208,6 +208,7 @@ export class AssetRepository {
   constructor(@InjectKysely() private db: Kysely<DB>) {}
 
   @GenerateSql({ params: [[DummyValue.UUID]] })
+  @ChunkedArray()
   getExifLocations(ids: string[]) {
     return this.db
       .selectFrom('asset_exif')
@@ -225,38 +226,33 @@ export class AssetRepository {
       .execute();
   }
 
-  @GenerateSql(
-    {
-      params: [
-        {
-          exif: { assetId: DummyValue.UUID, dateTimeOriginal: DummyValue.DATE, lockedProperties: ['dateTimeOriginal'] },
-          lockedPropertiesBehavior: 'append',
-        },
-      ],
-    },
-    {
-      name: 'geocoding batch',
-      params: [{ locations: [{ assetId: DummyValue.UUID, updateId: DummyValue.UUID }] }],
-    },
-  )
-  async upsertExif(options: UpsertExifOptions | { locations: AssetGeocodeUpdate[] }) {
+  @GenerateSql({ params: [[{ assetId: DummyValue.UUID, updateId: DummyValue.UUID }]] })
+  async updateGeocodeLocations(locations: AssetGeocodeUpdate[]) {
+    const keys = ['city', 'state', 'country', ...geocodeKeys];
+    const compared = keys.filter((key) => key !== 'geocodeDatasetBuild' && key !== 'geocodeDatasetVersion');
+    const refs = (alias: string) => sql.join(compared.map((key) => sql.ref(`${alias}.${key}`)));
+    const { rows } = await sql<{ assetId: string }>`update asset_exif as stored set
+      ${sql.join(keys.map((key) => sql`${sql.id(key)} = ${sql.ref(`answer.${key}`)}`))}
+      from jsonb_populate_recordset(null::asset_exif, ${JSON.stringify(locations)}::text::jsonb) as answer
+      where stored."assetId" = answer."assetId" and stored."updateId" = answer."updateId"
+      and stored.latitude = answer.latitude and stored.longitude = answer.longitude
+      and (stored."geocodeDatasetBuild" is null or stored."geocodeDatasetBuild" <= answer."geocodeDatasetBuild"
+           or (stored."geocodePreset", stored."geocodeSelection") is distinct from (answer."geocodePreset", answer."geocodeSelection"))
+      and (stored."geocodeDatasetBuild" is null or row(${refs('stored')}) is distinct from row(${refs('answer')}))
+      returning stored."assetId"`.execute(this.db);
+    return rows.length;
+  }
+
+  @GenerateSql({
+    params: [
+      {
+        exif: { assetId: DummyValue.UUID, dateTimeOriginal: DummyValue.DATE, lockedProperties: ['dateTimeOriginal'] },
+        lockedPropertiesBehavior: 'append',
+      },
+    ],
+  })
+  async upsertExif(options: UpsertExifOptions) {
     return this.db.transaction().execute(async (tx) => {
-      if ('locations' in options) {
-        const keys = ['city', 'state', 'country', ...geocodeKeys];
-        const compared = keys.filter((key) => key !== 'geocodeDatasetBuild' && key !== 'geocodeDatasetVersion');
-        const refs = (alias: string) => sql.join(compared.map((key) => sql.ref(`${alias}.${key}`)));
-        await sql`update asset_exif as stored set
-          ${sql.join(keys.map((key) => sql`${sql.id(key)} = ${sql.ref(`answer.${key}`)}`))}
-          from jsonb_populate_recordset(null::asset_exif, ${JSON.stringify(options.locations)}::text::jsonb) as answer
-          where stored."assetId" = answer."assetId" and stored."updateId" = answer."updateId"
-          and stored.latitude = answer.latitude and stored.longitude = answer.longitude
-          and (stored."geocodeDatasetBuild" is null or stored."geocodeDatasetBuild" <= answer."geocodeDatasetBuild"
-               or (stored."geocodePreset", stored."geocodeSelection") is distinct from (answer."geocodePreset", answer."geocodeSelection"))
-          and (stored."geocodeDatasetBuild" is null or row(${refs('stored')}) is distinct from row(${refs('answer')}))`.execute(
-          tx,
-        );
-        return true;
-      }
       const { assetId } = options.exif;
       await tx.selectFrom('asset').select('id').where('id', '=', assetId).forNoKeyUpdate().executeTakeFirst();
       if (options.expectedUpdateId !== undefined) {

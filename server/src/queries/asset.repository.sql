@@ -15,44 +15,7 @@ from
 where
   "assetId" in ($1)
 
--- AssetRepository.upsertExif
-begin
-select
-  "id"
-from
-  "asset"
-where
-  "id" = $1
-for no key update
-insert into
-  "asset_exif" ("assetId", "dateTimeOriginal", "lockedProperties")
-values
-  ($1, $2, $3)
-on conflict ("assetId") do update
-set
-  "dateTimeOriginal" = "excluded"."dateTimeOriginal",
-  "lockedProperties" = nullif(
-    array(
-      select distinct
-        unnest("asset_exif"."lockedProperties" || $4)
-    ),
-    '{}'
-  )
-where
-  (
-    "asset_exif"."dateTimeOriginal" is distinct from "excluded"."dateTimeOriginal"
-    or "asset_exif"."lockedProperties" is distinct from nullif(
-      array(
-        select distinct
-          unnest("asset_exif"."lockedProperties" || $5)
-      ),
-      '{}'
-    )
-  )
-rollback
-
--- AssetRepository.upsertExif (geocoding batch)
-begin
+-- AssetRepository.updateGeocodeLocations
 update asset_exif as stored
 set
   "city" = "answer"."city",
@@ -222,7 +185,44 @@ where
       "answer"."geocodeSelection"
     )
   )
-commit
+returning
+  stored."assetId"
+
+-- AssetRepository.upsertExif
+begin
+select
+  "id"
+from
+  "asset"
+where
+  "id" = $1
+for no key update
+insert into
+  "asset_exif" ("assetId", "dateTimeOriginal", "lockedProperties")
+values
+  ($1, $2, $3)
+on conflict ("assetId") do update
+set
+  "dateTimeOriginal" = "excluded"."dateTimeOriginal",
+  "lockedProperties" = nullif(
+    array(
+      select distinct
+        unnest("asset_exif"."lockedProperties" || $4)
+    ),
+    '{}'
+  )
+where
+  (
+    "asset_exif"."dateTimeOriginal" is distinct from "excluded"."dateTimeOriginal"
+    or "asset_exif"."lockedProperties" is distinct from nullif(
+      array(
+        select distinct
+          unnest("asset_exif"."lockedProperties" || $5)
+      ),
+      '{}'
+    )
+  )
+rollback
 
 -- AssetRepository.updateAllExif
 update "asset_exif"
