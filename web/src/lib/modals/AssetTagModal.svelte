@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { executeMutation, queryClient } from '#lib/queries/client.ts';
+  import { createQuery, executeMutation } from '#lib/queries/client.ts';
   import {
     bulkTagUntagAssetsMutation,
     getAllTagsQuery,
@@ -9,7 +9,6 @@
   import type { TagsForAssetsResponseDto } from '@immich/sdk';
   import { FormModal, toastManager } from '@immich/ui';
   import { mdiTag } from '@mdi/js';
-  import { createQuery } from '@tanstack/svelte-query';
   import { t } from 'svelte-i18n';
   import { SvelteSet } from 'svelte/reactivity';
   import Combobox, { type ComboBoxOption } from '../components/shared-components/Combobox.svelte';
@@ -22,11 +21,8 @@
 
   let { onClose, assetIds }: Props = $props();
 
-  const query = createQuery(getAllTagsQuery, () => queryClient);
-  const assignmentsQuery = createQuery(
-    () => getTagsForAssetsQuery(assetIds),
-    () => queryClient,
-  );
+  const query = createQuery(getAllTagsQuery);
+  const assignmentsQuery = createQuery(() => getTagsForAssetsQuery(assetIds));
   const allTags = $derived(query.data ?? []);
   const tagMap = $derived(Object.fromEntries(allTags.map((tag) => [tag.id, tag])));
   const selectedTags = new SvelteSet<{ id: string; count: number; partial: boolean }>();

@@ -1,5 +1,7 @@
 import { eventManager } from '#lib/managers/event-manager.svelte.ts';
 import { asMutation, queryClient } from '#lib/queries/client.ts';
+import { QueryKeys } from '#lib/queries/query-keys.ts';
+import { findOrFail } from '#lib/utils/array-utils.ts';
 import {
   bulkTagAssets,
   bulkTagUntagAssets,
@@ -9,25 +11,14 @@ import {
   untagAssets,
   updateTag,
   upsertTags,
-  type TagResponseDto,
 } from '@immich/sdk';
 import { queryOptions } from '@tanstack/svelte-query';
 
-const findOrFail = (tags: TagResponseDto[], id: string) => {
-  const tag = tags.find((tag) => tag.id === id);
-  if (!tag) {
-    throw new Error(`Tag ${id} not found`);
-  }
-  return tag;
-};
-
-export const tagsQueryKey = ['tags'];
-
-const invalidateTags = () => queryClient.invalidateQueries({ queryKey: tagsQueryKey });
+const invalidateTags = () => queryClient.invalidateQueries({ queryKey: QueryKeys.tags() });
 
 export const getAllTagsQuery = () =>
   queryOptions({
-    queryKey: tagsQueryKey,
+    queryKey: QueryKeys.tags(),
     queryFn: ({ signal }) => getAllTags({ signal }),
     // TODO: invalidate from a server websocket event when tags change, then drop staleTime: 0
     staleTime: 0,
@@ -36,7 +27,7 @@ export const getAllTagsQuery = () =>
 export const getTagByIdQuery = (id: string) =>
   queryOptions({
     ...getAllTagsQuery(),
-    select: (tags) => findOrFail(tags, id),
+    select: findOrFail(id),
   });
 
 export const upsertTagsMutation = () => asMutation(upsertTags, { onSuccess: invalidateTags });
@@ -56,7 +47,7 @@ export const untagAssetsMutation = () => asMutation(untagAssets);
 
 export const getTagsForAssetsQuery = (assetIds: string[]) =>
   queryOptions({
-    queryKey: [...tagsQueryKey, 'assets', [...assetIds].sort()],
+    queryKey: QueryKeys.tagsForAssets({ assetIds: [...assetIds].sort() }),
     queryFn: ({ signal }) => queryTagsForAssets({ tagsForAssetsDto: { assetIds } }, { signal }),
     staleTime: 0,
   });

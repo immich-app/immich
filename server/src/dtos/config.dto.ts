@@ -1,3 +1,4 @@
+import { createZodDto } from '@immich/nestjs-standard-schema/zod';
 import { CronExpression } from '@nestjs/schedule';
 import { validateCronExpression } from 'cron';
 import z from 'zod';
@@ -8,9 +9,12 @@ import {
   CQModeSchema,
   Colorspace,
   ColorspaceSchema,
+  ConfigSourceSchema,
   ConfigVisibility,
   HlsVideoResolution,
   HlsVideoResolutionSchema,
+  ImageEffort,
+  ImageEffortSchema,
   ImageFormat,
   ImageFormatSchema,
   LogLevel,
@@ -31,7 +35,6 @@ import {
   VideoContainerSchema,
 } from 'src/enum.js';
 import type { DeepPartial } from 'src/types.js';
-import { createZodDto } from 'src/zod.js';
 
 const { Admin, User, Public } = ConfigVisibility;
 
@@ -98,6 +101,7 @@ const AdminConfigGeneratedImageSchema = z
     quality: z.int().min(1).max(100).describe('Quality'),
     size: z.int().min(1).describe('Size').meta({ visibility: User }),
     progressive: configBool.default(false).optional().describe('Progressive'),
+    effort: ImageEffortSchema,
   })
   .meta({ id: 'AdminConfigGeneratedImageDto' });
 
@@ -378,6 +382,7 @@ const AdminConfigSchemaWithVisibility = z
             format: ImageFormatSchema,
             quality: z.int().min(1).max(100).describe('Quality'),
             progressive: configBool.default(false).optional().describe('Progressive'),
+            effort: ImageEffortSchema,
           })
           .meta({ id: 'AdminConfigGeneratedFullsizeImageDto' }),
         colorspace: ColorspaceSchema,
@@ -546,6 +551,19 @@ const PublicConfigSchema = applyVisibility(Public)! as z.ZodType<DeepPartial<Sys
 // prevent visibility metadata from leaking to openapi spec
 stripVisibilityMetadata(AdminConfigSchemaWithVisibility);
 
+const getConfigFields = (schema: z.ZodType, path: string[] = []): { key: string; schema: z.ZodType }[] => {
+  const object = unwrap(schema);
+  if (!(object instanceof z.ZodObject)) {
+    return [{ key: path.join('.'), schema }];
+  }
+
+  return Object.entries(object.shape as Record<string, z.ZodType>).flatMap(([key, value]) =>
+    getConfigFields(value, [...path, key]),
+  );
+};
+
+export const configFields = getConfigFields(AdminConfigSchemaWithVisibility);
+
 const ConfigTemplateStorageOptionSchema = z
   .object({
     yearOptions: z.array(z.string()).describe('Available year format options for storage template'),
@@ -559,12 +577,67 @@ const ConfigTemplateStorageOptionSchema = z
   })
   .meta({ id: 'SystemConfigTemplateStorageOptionDto' });
 
+const StorageTemplatePresetSchema = z
+  .object({
+    template: z.string().describe('Preset storage template'),
+    preview: z.string().describe('Example path rendered from the preset'),
+  })
+  .meta({ id: 'StorageTemplatePresetDto' });
+
+const StorageTemplateOptionsResponseSchema = ConfigTemplateStorageOptionSchema.omit({ presetOptions: true })
+  .extend({
+    presets: z.array(StorageTemplatePresetSchema).describe('Preset storage templates with an example path'),
+  })
+  .meta({ id: 'StorageTemplateOptionsResponseDto' });
+
+const AdminConfigFieldSourceSchema = z
+  .object({
+    source: ConfigSourceSchema,
+    value: z.unknown().describe('Value defined by this source'),
+  })
+  .describe('Value of a configuration property from one source')
+  .meta({ id: 'AdminConfigFieldSourceDto' });
+
+const AdminConfigFieldSchema = z
+  .object({
+    key: z.string().describe('Dotted path of the property, for example "ffmpeg.crf"'),
+    envName: z.string().describe('Environment variable that overrides the property'),
+    value: z.unknown().describe('Effective value'),
+    sources: z
+      .array(AdminConfigFieldSourceSchema)
+      .describe('Every source that defines the property, lowest priority first'),
+    isEditable: z
+      .boolean()
+      .describe(
+        'Whether the value can be changed, which is false when the config file or an environment variable sets it',
+      ),
+  })
+  .describe('Resolution details of a configuration property')
+  .meta({ id: 'AdminConfigFieldDto' });
+
 export class AdminConfigDto extends createZodDto(AdminConfigSchema) {}
+
+export class AdminConfigFieldDto extends createZodDto(AdminConfigFieldSchema) {}
+
 export class UserConfigDto extends createZodDto(UserConfigSchema) {}
+
 export class PublicConfigDto extends createZodDto(PublicConfigSchema) {}
+
 export class ConfigFFmpegDto extends createZodDto(AdminConfigFFmpegSchema) {}
+
 export class ConfigSmtpDto extends createZodDto(AdminConfigSmtpSchema) {}
+
 export class ConfigTemplateStorageOptionDto extends createZodDto(ConfigTemplateStorageOptionSchema) {}
+
+export class StorageTemplateOptionsResponseDto extends createZodDto(StorageTemplateOptionsResponseSchema) {}
+
+export class StorageTemplatePreviewDto extends createZodDto({
+  template: z.string().describe('Storage template'),
+}) {}
+
+export class StorageTemplatePreviewResponseDto extends createZodDto({
+  preview: z.string().describe('Example path rendered from the template'),
+}) {}
 
 /** @deprecated the `/system-config` endpoints these are named after are on their way out */
 export { AdminConfigDto as SystemConfigDto, ConfigSmtpDto as SystemConfigSmtpDto };
@@ -656,8 +729,8 @@ export const defaults = Object.freeze<SystemConfig>({
     level: LogLevel.Log,
   },
   machineLearning: {
-    enabled: process.env.IMMICH_MACHINE_LEARNING_ENABLED !== 'false',
-    urls: [process.env.IMMICH_MACHINE_LEARNING_URL || 'http://immich-machine-learning:3003'],
+    enabled: true,
+    urls: ['http://immich-machine-learning:3003'],
     availabilityChecks: {
       enabled: true,
       timeout: 2000,
@@ -739,15 +812,17 @@ export const defaults = Object.freeze<SystemConfig>({
   image: {
     thumbnail: {
       format: ImageFormat.Webp,
-      size: 250,
+      size: 360,
       quality: 80,
       progressive: false,
+      effort: ImageEffort.Medium,
     },
     preview: {
       format: ImageFormat.Jpeg,
       size: 1440,
       quality: 80,
       progressive: false,
+      effort: ImageEffort.Medium,
     },
     colorspace: Colorspace.P3,
     extractEmbedded: false,
@@ -756,6 +831,7 @@ export const defaults = Object.freeze<SystemConfig>({
       format: ImageFormat.Jpeg,
       quality: 80,
       progressive: false,
+      effort: ImageEffort.Medium,
     },
   },
   newVersionCheck: {

@@ -1,16 +1,16 @@
 ---
-sidebar_position: 90
+sidebar_position: 15
 ---
 
-# Environment Variables
+# Environment variables
 
 :::caution
 
 To change environment variables, you must recreate the Immich containers.
 Just restarting the containers does not replace the environment within the container!
 
-In order to recreate the container using docker compose, run `docker compose up -d`.
-In most cases docker will recognize that the `.env` file has changed and recreate the affected containers.
+In order to recreate the container using Docker Compose, run `docker compose up -d`.
+In most cases Docker will recognize that the `.env` file has changed and recreate the affected containers.
 If this does not work, try running `docker compose up -d --force-recreate`.
 
 :::
@@ -29,30 +29,75 @@ These environment variables are used by the `docker-compose.yml` file and do **N
 
 ## General
 
-| Variable                            | Description                                                                                                                                                          |           Default            | Containers               | Workers            |
-| :---------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :--------------------------: | :----------------------- | :----------------- |
-| `TZ`                                | Timezone                                                                                                                                                             |        <sup>\*1</sup>        | server                   | microservices      |
-| `IMMICH_ENV`                        | Environment (production, development)                                                                                                                                |         `production`         | server, machine learning | api, microservices |
-| `IMMICH_LOG_LEVEL`                  | Log level (verbose, debug, log, warn, error)                                                                                                                         |            `log`             | server, machine learning | api, microservices |
-| `IMMICH_LOG_FORMAT`                 | Log output format (`console`, `json`)                                                                                                                                |          `console`           | server                   | api, microservices |
-| `IMMICH_MEDIA_LOCATION`             | Media location inside the container ⚠️**You probably shouldn't set this**<sup>\*2</sup>⚠️                                                                            |           `/data`            | server                   | api, microservices |
-| `IMMICH_CONFIG_FILE`                | Path to config file                                                                                                                                                  |                              | server                   | api, microservices |
-| `IMMICH_HELMET_FILE`                | Path to a json file with [helmet](https://www.npmjs.com/package/helmet) options. Set to `false` to disable. Set to `true` to use `server/helmet.json`<sup>\*3</sup>. |           `false`            | server                   | api                |
-| `NO_COLOR`                          | Set to `true` to disable color-coded log output                                                                                                                      |           `false`            | server, machine learning |                    |
-| `CPU_CORES`                         | Number of cores available to the Immich server                                                                                                                       | auto-detected CPU core count | server                   |                    |
-| `IMMICH_API_METRICS_PORT`           | Port for the OTEL metrics                                                                                                                                            |            `8081`            | server                   | api                |
-| `IMMICH_MICROSERVICES_METRICS_PORT` | Port for the OTEL metrics                                                                                                                                            |            `8082`            | server                   | microservices      |
-| `IMMICH_PROCESS_INVALID_IMAGES`     | When `true`, generate thumbnails for invalid images                                                                                                                  |                              | server                   | microservices      |
-| `IMMICH_TRUSTED_PROXIES`            | List of comma-separated IPs set as trusted proxies                                                                                                                   |                              | server                   | api                |
-| `IMMICH_IGNORE_MOUNT_CHECK_ERRORS`  | See [System Integrity](/administration/system-integrity)                                                                                                             |                              | server                   | api, microservices |
-| `IMMICH_ALLOW_SETUP`                | When `false` disables the `/auth/admin-sign-up` and `/admin/database-backups/start-restore` endpoints                                                                |            `true`            | server                   | api                |
+| Variable                            | Description                                                                                                                                            |           Default            | Containers               | Workers            |
+| :---------------------------------- | :----------------------------------------------------------------------------------------------------------------------------------------------------- | :--------------------------: | :----------------------- | :----------------- |
+| `TZ`                                | Timezone                                                                                                                                               |        <sup>\*1</sup>        | server                   | microservices      |
+| `IMMICH_ENV`                        | Environment (production, development)                                                                                                                  |         `production`         | server, machine learning | api, microservices |
+| `IMMICH_LOG_LEVEL`                  | Log level (verbose, debug, log, warn, error)                                                                                                           |            `log`             | server, machine learning | api, microservices |
+| `IMMICH_LOG_FORMAT`                 | Log output format (`console`, `json`)                                                                                                                  |          `console`           | server                   | api, microservices |
+| `IMMICH_MEDIA_LOCATION`             | Media location inside the container ⚠️**You probably shouldn't set this**<sup>\*2</sup>⚠️                                                              |           `/data`            | server                   | api, microservices |
+| `IMMICH_CONFIG_FILE`                | Path to config file                                                                                                                                    |                              | server                   | api, microservices |
+| `IMMICH_HELMET_FILE`                | Path to a JSON file with [helmet](https://www.npmjs.com/package/helmet) options. Set to `false` to disable. Set to `true` to use `server/helmet.json`. |           `false`            | server                   | api                |
+| `NO_COLOR`                          | Set to `true` to disable color-coded log output                                                                                                        |           `false`            | server, machine learning |                    |
+| `CPU_CORES`                         | Number of cores available to the Immich server                                                                                                         | auto-detected CPU core count | server                   |                    |
+| `IMMICH_API_METRICS_PORT`           | Port for the OTEL metrics                                                                                                                              |            `8081`            | server                   | api                |
+| `IMMICH_MICROSERVICES_METRICS_PORT` | Port for the OTEL metrics                                                                                                                              |            `8082`            | server                   | microservices      |
+| `IMMICH_PROCESS_INVALID_IMAGES`     | When `true`, generate thumbnails for invalid images                                                                                                    |                              | server                   | microservices      |
+| `IMMICH_TRUSTED_PROXIES`            | List of comma-separated IPs set as trusted proxies                                                                                                     |                              | server                   | api                |
+| `IMMICH_IGNORE_MOUNT_CHECK_ERRORS`  | See [System Integrity](/administration/system-integrity)                                                                                               |                              | server                   | api, microservices |
+| `IMMICH_ALLOW_SETUP`                | When `false` disables the `/auth/admin-sign-up` and `/admin/database-backups/start-restore` endpoints                                                  |            `true`            | server                   | api                |
 
 \*1: `TZ` should be set to a `TZ identifier` from [this list][tz-list]. For example, `TZ="Etc/UTC"`.
 `TZ` is used by `exiftool` as a fallback in case the timezone cannot be determined from the image metadata. It is also used for logfile timestamps and cron job execution.
 
-\*2: This path is where the Immich code looks for the files, which is internal to the docker container. Setting it to a path on your host will certainly break things, you should use the `UPLOAD_LOCATION` variable instead.
+\*2: This path is where the Immich code looks for the files, which is internal to the Docker container. Setting it to a path on your host will certainly break things, you should use the `UPLOAD_LOCATION` variable instead.
 
-\*3: The [default configuration](https://helmetjs.github.io/#content-security-policy) sets `upgrade-insecure-requests`, which tells the browser to upgrade all requests to HTTPS. This breaks on HTTP-only deployments. If you cannot use HTTPS, you should use a custom helmet config file with `"upgrade-insecure-requests": null`.
+## System config
+
+Every setting from the [config file](/install/config-file.md) can also be set with an environment variable. The name is `IMMICH_CONFIG_` followed by the path of the property in upper snake case:
+
+| Property                                     | Variable                                                      |
+| :------------------------------------------- | :------------------------------------------------------------ |
+| `ffmpeg.crf`                                 | `IMMICH_CONFIG_FFMPEG_CRF`                                    |
+| `trash.enabled`                              | `IMMICH_CONFIG_TRASH_ENABLED`                                 |
+| `oauth.clientSecret`                         | `IMMICH_CONFIG_OAUTH_CLIENT_SECRET`                           |
+| `machineLearning.urls`                       | `IMMICH_CONFIG_MACHINE_LEARNING_URLS`                         |
+| `machineLearning.facialRecognition.minScore` | `IMMICH_CONFIG_MACHINE_LEARNING_FACIAL_RECOGNITION_MIN_SCORE` |
+
+| Type    | Example                                                                                            |
+| :------ | :------------------------------------------------------------------------------------------------- |
+| Text    | `IMMICH_CONFIG_FFMPEG_PRESET=ultrafast`                                                            |
+| Number  | `IMMICH_CONFIG_FFMPEG_CRF=28`                                                                      |
+| Boolean | `IMMICH_CONFIG_TRASH_ENABLED=false`                                                                |
+| List    | `IMMICH_CONFIG_FFMPEG_ACCEPTED_VIDEO_CODECS=h264,hevc` or a JSON array such as `["h264","hevc"]`   |
+| Empty   | `IMMICH_CONFIG_OAUTH_DEFAULT_STORAGE_QUOTA=null` for a property that can be empty, `[]` for a list |
+
+- Environment variables override the config file, which overrides settings saved from the web UI.
+- A property set this way cannot be changed from the web UI. It is shown as locked, with the name of the variable.
+- A variable with an empty value is ignored.
+- A list of numbers must be a JSON array, for example `[480,720]`.
+- An invalid value stops the server from starting. A variable that matches no property is logged as a warning.
+
+```
+Invalid config environment variables:
+  IMMICH_CONFIG_FFMPEG_CRF=99: Too big: expected number to be <=51
+```
+
+:::info
+When running multiple immich-server containers (e.g., a separate microservices worker), ensure that all get the same environment variables.
+:::
+
+### Deprecated variables
+
+These variables still work on the server, and log a warning at startup. Use the new name instead.
+
+| Deprecated                        | Use instead                              |
+| :-------------------------------- | :--------------------------------------- |
+| `IMMICH_LOG_LEVEL`                | `IMMICH_CONFIG_LOGGING_LEVEL`            |
+| `IMMICH_MACHINE_LEARNING_ENABLED` | `IMMICH_CONFIG_MACHINE_LEARNING_ENABLED` |
+| `IMMICH_MACHINE_LEARNING_URL`     | `IMMICH_CONFIG_MACHINE_LEARNING_URLS`    |
+
+`IMMICH_LOG_LEVEL` is still the way to set the log level of the machine learning container.
 
 ## Workers
 
@@ -91,14 +136,14 @@ Information on the current workers can be found [here](/administration/jobs-work
 
 \*2: If not provided, the appropriate extension to use is auto-detected at startup by inspecting the database. When multiple extensions are installed, the order of preference is VectorChord, pgvector.
 
-\*3: Uses either [`postgresql.ssd.conf`](https://github.com/immich-app/base-images/blob/main/postgres/postgresql.ssd.conf) or [`postgresql.hdd.conf`](https://github.com/immich-app/base-images/blob/main/postgres/postgresql.hdd.conf) which mainly controls the Postgres `effective_io_concurrency` setting to allow for concurrenct IO on SSDs and sequential IO on HDDs.
+\*3: Uses either [`postgresql.ssd.conf`](https://github.com/immich-app/base-images/blob/main/postgres/postgresql.ssd.conf) or [`postgresql.hdd.conf`](https://github.com/immich-app/base-images/blob/main/postgres/postgresql.hdd.conf) which mainly controls the Postgres `effective_io_concurrency` setting to allow for concurrent IO on SSDs and sequential IO on HDDs.
 
 :::info
 
 All `DB_` variables must be provided to all Immich workers, including `api` and `microservices`.
 
 `DB_URL` must be in the format `postgresql://immichdbusername:immichdbpassword@postgreshost:postgresport/immichdatabasename`.
-You can require SSL by adding `?sslmode=require` to the end of the `DB_URL` string, or require SSL and skip certificate verification by adding `?sslmode=require&uselibpqcompat=true`. This allows both immich and `pg_dumpall` (the utility used for database backups) to [properly connect](https://github.com/brianc/node-postgres/tree/master/packages/pg-connection-string#tcp-connections) to your database.
+You can require SSL by adding `?sslmode=require` to the end of the `DB_URL` string, or require SSL and skip certificate verification by adding `?sslmode=require&uselibpqcompat=true`. This allows both Immich and `pg_dumpall` (the utility used for database backups) to [properly connect](https://github.com/brianc/node-postgres/tree/master/packages/pg-connection-string#tcp-connections) to your database.
 
 When `DB_URL` is defined, the `DB_HOSTNAME`, `DB_PORT`, `DB_USERNAME`, `DB_PASSWORD` and `DB_DATABASE_NAME` database variables are ignored.
 
@@ -152,7 +197,7 @@ Redis (Sentinel) URL example JSON before encoding:
 
 </details>
 
-## Machine Learning
+## Machine learning
 
 | Variable                                                    | Description                                                                                         |           Default           | Containers       |
 | :---------------------------------------------------------- | :-------------------------------------------------------------------------------------------------- | :-------------------------: | :--------------- |
