@@ -90,7 +90,7 @@ export class GeocoderService extends BaseService {
 
   private async cachedManifest(config: GeocoderConfig) {
     const cached = await this.geocoderRepository.cachedManifest(this.paths.root);
-    return cached && (config.updates === 'off' || cached.mirror === config.mirrorUrl) ? cached.manifest : null;
+    return cached?.mirror === config.mirrorUrl ? cached.manifest : null;
   }
 
   private async seedSelection(config: GeocoderConfig, manifest: geocoder.Manifest | null) {
@@ -104,9 +104,7 @@ export class GeocoderService extends BaseService {
       try {
         return this.geocoderRepository.resolveSelection(manifest, config);
       } catch {
-        if (config.updates === 'mirror') {
-          return null;
-        }
+        return null;
       }
     }
     if (serving && this.geocoderRepository.matchesStamp(config, serving.stamp, manifest)) {
@@ -139,7 +137,11 @@ export class GeocoderService extends BaseService {
     }
     if (config.updates === 'off') {
       try {
-        this.offlineSeed = (await this.seedSelection(config, await this.cachedManifest(config))) ?? undefined;
+        const manifest = await this.cachedManifest(config);
+        const seed = await this.seedSelection(config, manifest);
+        if (seed && (!manifest || isEqual(seed, this.geocoderRepository.resolveSelection(manifest, config)))) {
+          this.offlineSeed = seed;
+        }
       } catch (error) {
         this.selectionError = String(error);
       }

@@ -183,6 +183,20 @@ describe(GeocoderService.name, () => {
     await expect(sut.validate({ newConfig: config, oldConfig: structuredClone(defaults) })).rejects.toThrow('mirror');
   });
 
+  it('rejects a cached host-only preset offline even if its old stamp still matches', async () => {
+    const { sut, mocks, config } = setup();
+    config.reverseGeocoding.geocoder.updates = GeocoderUpdates.Off;
+    mocks.geocoder.cachedManifest.mockResolvedValue({ mirror: config.reverseGeocoding.geocoder.mirrorUrl, manifest });
+    mocks.geocoder.seedStamp.mockResolvedValue(stamp);
+    mocks.geocoder.resolveSelection.mockImplementation(() => {
+      throw new Error('Unavailable geocoder preset: cities for immich');
+    });
+    await expect(sut.validate({ newConfig: config, oldConfig: defaults })).rejects.toThrow();
+    await sut.onBootstrap({ newConfig: config });
+    expect(await sut.getStatus()).toMatchObject({ desiredSelection: null, serving: { name: serving.name } });
+    expect(mocks.geocoderMirror.target).not.toHaveBeenCalled();
+  });
+
   it('recovers offline status from the live stamp after a database restore', async () => {
     const { sut, config, mocks } = setup();
     config.reverseGeocoding.geocoder.updates = GeocoderUpdates.Off;
@@ -195,14 +209,12 @@ describe(GeocoderService.name, () => {
     });
   });
 
-  it('uses the serving stamp offline when an older cache lacks the preset', async () => {
+  it('uses the serving stamp offline when the cache belongs to a different mirror', async () => {
     const { sut, config, mocks } = setup();
     config.reverseGeocoding.geocoder.updates = GeocoderUpdates.Off;
     mocks.geocoder.cachedManifest.mockResolvedValue({ mirror: 'old', manifest });
-    mocks.geocoder.resolveSelection.mockImplementation(() => {
-      throw new Error('cached preset is absent');
-    });
     await sut.validate({ newConfig: config, oldConfig: structuredClone(defaults) });
+    expect(mocks.geocoder.resolveSelection).not.toHaveBeenCalled();
     expect(mocks.geocoderMirror.target).not.toHaveBeenCalled();
   });
 
