@@ -11,19 +11,27 @@ class ExternalDisplayApiImpl: ExternalDisplayApi {
     return localPhotoOptions
   }()
 
-  private var viewedPhotoKey: String?
-
-  func showPhoto(photo: ExternalDisplayPhoto) throws {
-    let photoKey = Self.key(of: photo)
-    viewedPhotoKey = photoKey
-    load(photo) { [weak self] loadedPhoto in
-      DispatchQueue.main.async {
-        guard self?.viewedPhotoKey == photoKey else {
-          return
+  func showPhotos(
+    previous: ExternalDisplayPhoto?,
+    current: ExternalDisplayPhoto?,
+    next: ExternalDisplayPhoto?
+  ) throws {
+    let photos = [previous, current, next]
+    let photoKeysToLoad = ExternalDisplay.show(photoKeys: photos.map { $0.flatMap(Self.key) })
+    for photo in photos.compactMap({ $0 }) {
+      guard let photoKey = Self.key(of: photo), photoKeysToLoad.contains(photoKey) else {
+        continue
+      }
+      load(photo) { loadedPhoto in
+        DispatchQueue.main.async {
+          ExternalDisplay.show(loadedPhoto, forKey: photoKey)
         }
-        ExternalDisplay.show(loadedPhoto)
       }
     }
+  }
+
+  func setPageOffset(pageOffset: Double) throws {
+    ExternalDisplay.slidePages(pageOffset: pageOffset)
   }
 
   func setZoom(zoom: Double, centerX: Double, centerY: Double) throws {

@@ -6,7 +6,10 @@ import 'package:immich_mobile/utils/image_url_builder.dart';
 import 'package:immich_mobile/widgets/photo_view/photo_view.dart';
 import 'package:openapi/api.dart' show AssetMediaSize;
 
-ExternalDisplayPhoto externalDisplayPhoto(BaseAsset asset) {
+ExternalDisplayPhoto? externalDisplayPhoto(BaseAsset? asset) {
+  if (asset == null) {
+    return null;
+  }
   final remoteId = asset.remoteId;
   if (remoteId != null) {
     return ExternalDisplayPhoto(remoteUrl: getThumbnailUrlForRemoteId(remoteId, type: AssetMediaSize.preview));

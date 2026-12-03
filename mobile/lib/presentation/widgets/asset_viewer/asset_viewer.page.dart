@@ -91,6 +91,8 @@ class _AssetViewerState extends ConsumerState<AssetViewer> {
   late final _preloader = AssetPreloader(timelineService: ref.read(timelineServiceProvider), mounted: () => mounted);
 
   late int _currentPage = widget.initialIndex;
+  late int _externalDisplayPage = widget.initialIndex;
+  double? _pageOffsetSentToExternalDisplay;
   late int _totalAssets = ref.read(timelineServiceProvider).totalAssets;
 
   StreamSubscription? _reloadSubscription;
@@ -120,6 +122,7 @@ class _AssetViewerState extends ConsumerState<AssetViewer> {
     }
 
     _reloadSubscription = EventStream.shared.listen(_onEvent);
+    _pageController.addListener(_sendPageOffsetToExternalDisplay);
 
     WidgetsBinding.instance.addPostFrameCallback(_onAssetInit);
 
@@ -204,7 +207,30 @@ class _AssetViewerState extends ConsumerState<AssetViewer> {
     if (asset == null || !CurrentPlatform.isIOS) {
       return;
     }
-    unawaited(ref.read(externalDisplayApiProvider).showPhoto(externalDisplayPhoto(asset)));
+    final timelineService = ref.read(timelineServiceProvider);
+    _externalDisplayPage = _currentPage;
+    unawaited(
+      ref
+          .read(externalDisplayApiProvider)
+          .showPhotos(
+            externalDisplayPhoto(timelineService.getAssetSafe(_currentPage - 1)),
+            externalDisplayPhoto(asset),
+            externalDisplayPhoto(timelineService.getAssetSafe(_currentPage + 1)),
+          ),
+    );
+    _sendPageOffsetToExternalDisplay();
+  }
+
+  void _sendPageOffsetToExternalDisplay() {
+    if (!CurrentPlatform.isIOS || !_pageController.hasClients) {
+      return;
+    }
+    final pageOffset = (_pageController.page ?? _externalDisplayPage.toDouble()) - _externalDisplayPage;
+    if (pageOffset == _pageOffsetSentToExternalDisplay) {
+      return;
+    }
+    _pageOffsetSentToExternalDisplay = pageOffset;
+    unawaited(ref.read(externalDisplayApiProvider).setPageOffset(pageOffset));
   }
 
   void _handleCasting() {

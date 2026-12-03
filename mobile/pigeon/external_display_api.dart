@@ -18,7 +18,9 @@ class ExternalDisplayPhoto {
 )
 @HostApi()
 abstract class ExternalDisplayApi {
-  void showPhoto(ExternalDisplayPhoto photo);
+  void showPhotos(ExternalDisplayPhoto? previous, ExternalDisplayPhoto? current, ExternalDisplayPhoto? next);
+
+  void setPageOffset(double pageOffset);
 
   void setZoom(double zoom, double centerX, double centerY);
 }

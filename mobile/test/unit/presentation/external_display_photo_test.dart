@@ -28,10 +28,10 @@ void main() {
       final photo = externalDisplayPhoto(uploadedAsset);
 
       expect(
-        photo.remoteUrl,
+        photo?.remoteUrl,
         '${PresentationContext.serverEndpoint}/assets/${uploadedAsset.id}/thumbnail?size=preview&edited=true',
       );
-      expect(photo.localAssetId, isNull);
+      expect(photo?.localAssetId, isNull);
     });
 
     test('uses the device photo of an asset that is not uploaded', () {
@@ -39,8 +39,12 @@ void main() {
 
       final photo = externalDisplayPhoto(deviceOnlyAsset);
 
-      expect(photo.localAssetId, deviceOnlyAsset.id);
-      expect(photo.remoteUrl, isNull);
+      expect(photo?.localAssetId, deviceOnlyAsset.id);
+      expect(photo?.remoteUrl, isNull);
+    });
+
+    test('has no photo past either end of the timeline', () {
+      expect(externalDisplayPhoto(null), isNull);
     });
   });
 

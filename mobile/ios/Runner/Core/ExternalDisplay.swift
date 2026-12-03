@@ -2,15 +2,20 @@ import AVFoundation
 import UIKit
 
 enum ExternalDisplay {
-  private static let currentAssetView = {
-    let currentAssetView = UIImageView()
-    currentAssetView.contentMode = .scaleAspectFit
-    return currentAssetView
+  private static let previousAssetView = buildAssetView()
+  private static let currentAssetView = buildAssetView()
+  private static let nextAssetView = buildAssetView()
+
+  private static let currentPageView = {
+    let currentPageView = UIView()
+    currentPageView.clipsToBounds = true
+    embed([currentAssetView], in: currentPageView)
+    return currentPageView
   }()
 
   private static let contentViewController = {
     let contentViewController = UIViewController()
-    embed([currentAssetView], in: contentViewController.view)
+    embed([previousAssetView, currentPageView, nextAssetView], in: contentViewController.view)
     return contentViewController
   }()
 
@@ -18,6 +23,9 @@ enum ExternalDisplay {
   private static var connectedScene: UIWindowScene?
   private static var window: UIWindow?
   private static var replacesMirror = false
+  private static var pagePhotoKeys: [String?] = [nil, nil, nil]
+  private static var photosKeptAcrossSwipes: [String: UIImage] = [:]
+  private static var pageOffset = 0.0
 
   static func registerSceneAccessory(on rootViewController: UIViewController) {
     guard #available(iOS 27.0, *),
@@ -48,10 +56,29 @@ enum ExternalDisplay {
     connectedScene = nil
   }
 
-  static func show(_ photo: UIImage) {
+  static func show(photoKeys: [String?]) -> Set<String> {
+    let photoKeysAlreadyOnPages = Set(pagePhotoKeys.compactMap { $0 })
+    let photoKeysToLoad = Set(photoKeys.compactMap { $0 }).subtracting(photoKeysAlreadyOnPages)
+    pagePhotoKeys = photoKeys
     currentAssetView.transform = .identity
-    currentAssetView.image = photo
-    replaceMirrorWithContent()
+
+    photosKeptAcrossSwipes = photosKeptAcrossSwipes.filter { photoKeys.contains($0.key) }
+    showLoadedPhotos()
+    return photoKeysToLoad
+  }
+
+  static func show(_ photo: UIImage, forKey photoKey: String) {
+    guard pagePhotoKeys.contains(photoKey) else {
+      return
+    }
+
+    photosKeptAcrossSwipes[photoKey] = photo
+    showLoadedPhotos()
+  }
+
+  static func slidePages(pageOffset: Double) {
+    self.pageOffset = pageOffset
+    slidePages()
   }
 
   static func zoomCurrentAsset(zoom: Double, centerX: Double, centerY: Double) {
@@ -71,12 +98,36 @@ enum ExternalDisplay {
     }
   }
 
+  private static func buildAssetView() -> UIImageView {
+    let assetView = UIImageView()
+    assetView.contentMode = .scaleAspectFit
+    return assetView
+  }
+
   private static func embed(_ subviews: [UIView], in containerView: UIView) {
     for subview in subviews {
       subview.frame = containerView.bounds
       subview.autoresizingMask = [.flexibleWidth, .flexibleHeight]
       subview.backgroundColor = .black
       containerView.addSubview(subview)
+    }
+  }
+
+  private static func showLoadedPhotos() {
+    let assetViews = [previousAssetView, currentAssetView, nextAssetView]
+    for (assetView, photoKey) in zip(assetViews, pagePhotoKeys) {
+      assetView.image = photoKey.flatMap { photosKeptAcrossSwipes[$0] }
+    }
+    if currentAssetView.image != nil {
+      replaceMirrorWithContent()
+    }
+  }
+
+  private static func slidePages() {
+    let pageWidth = contentViewController.view.bounds.width
+    let pageViews = [previousAssetView, currentPageView, nextAssetView]
+    for (pageNumber, pageView) in zip([-1.0, 0.0, 1.0], pageViews) {
+      pageView.transform = CGAffineTransform(translationX: (pageNumber - pageOffset) * pageWidth, y: 0)
     }
   }
 
@@ -96,6 +147,8 @@ enum ExternalDisplay {
     let contentWindow = UIWindow(windowScene: connectedScene)
     contentWindow.rootViewController = contentViewController
     contentWindow.isHidden = false
+    contentWindow.layoutIfNeeded()
     window = contentWindow
+    slidePages()
   }
 }
