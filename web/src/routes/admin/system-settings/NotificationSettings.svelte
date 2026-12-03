@@ -29,7 +29,7 @@
         toastManager.primary(
           $t('admin.notification_email_test_email_sent', { values: { email: authManager.user.email } }),
         );
-        void executeMutation(updateAdminConfigMutation, { notifications: configToEdit.notifications });
+        void executeMutation(updateAdminConfigMutation, { notifications: { ...config.notifications, smtp } });
       },
       onSettled: () => (isSending = false),
     });
@@ -45,7 +45,9 @@
       {
         onSuccess: () => {
           toastManager.primary($t('admin.notification_apprise_test_sent'));
-          void executeMutation(updateAdminConfigMutation, { notifications: configToEdit.notifications });
+          void executeMutation(updateAdminConfigMutation, {
+            notifications: { ...config.notifications, apprise: configToEdit.notifications.apprise },
+          });
         },
         onSettled: () => (isSendingApprise = false),
       },

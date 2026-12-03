@@ -505,7 +505,7 @@ export class NotificationService extends BaseService {
   }
 
   @OnJob({ name: JobName.SendApprise, queue: QueueName.Notification })
-  async handleSendApprise(data: JobOf<JobName.SendApprise>): Promise<JobStatus> {
+  async handleSendApprise({ recipientId, ...notification }: JobOf<JobName.SendApprise>): Promise<JobStatus> {
     const {
       notifications: { apprise },
     } = await this.getConfig({ withCache: false });
@@ -513,13 +513,21 @@ export class NotificationService extends BaseService {
       return JobStatus.Skipped;
     }
 
-    if ('tag' in data) {
-      if (!apprise.configId) {
-        return JobStatus.Skipped;
-      }
-      await this.appriseRepository.notifyTag(apprise, data);
+    const recipient = await this.userRepository.get(recipientId, { withDeleted: false });
+    if (!recipient) {
+      return JobStatus.Skipped;
+    }
+
+    const { appriseNotifications: preferences } = getPreferences(recipient.metadata);
+    const useServerConfig = preferences.useServerConfig && !!apprise.configId;
+    if (!preferences.enabled || (useServerConfig ? !preferences.tag : preferences.urls.length === 0)) {
+      return JobStatus.Skipped;
+    }
+
+    if (useServerConfig) {
+      await this.appriseRepository.notifyTag(apprise, { ...notification, tag: preferences.tag });
     } else {
-      await this.appriseRepository.notify(apprise, data);
+      await this.appriseRepository.notify(apprise, { ...notification, urls: preferences.urls });
     }
 
     this.logger.log('Sent Apprise notification');
@@ -573,7 +581,7 @@ export class NotificationService extends BaseService {
 
   private async queueAlbumApprise(
     album: MapAlbumDto,
-    recipient: { metadata: UserMetadataItem[] },
+    recipient: { id: string; metadata: UserMetadataItem[] },
     type: NotificationType.AlbumInvite | NotificationType.AlbumUpdate,
     senderName?: string,
   ) {
@@ -597,9 +605,9 @@ export class NotificationService extends BaseService {
     await this.jobRepository.queue({
       name: JobName.SendApprise,
       data: {
+        recipientId: recipient.id,
         title: isInvite ? 'Shared Album Invitation' : 'Shared Album Update',
         body: `${description}\n${getExternalDomain(server)}/albums/${album.id}`,
-        ...(useServerConfig ? { tag: preferences.tag } : { urls: preferences.urls }),
       },
     });
   }

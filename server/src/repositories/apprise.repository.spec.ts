@@ -37,19 +37,14 @@ describe(AppriseRepository.name, () => {
   });
 
   describe('url', () => {
-    it('adds the route to the server URL', async () => {
-      await sut.verify(options);
-      expect(lastRequest().url).toBe('http://apprise.local/status');
-    });
-
-    it('keeps a port and path prefix', async () => {
-      await sut.notify({ ...options, url: 'https://apprise.local:8443/apprise' }, message);
-      expect(lastRequest().url).toBe('https://apprise.local:8443/apprise/notify');
-    });
-
-    it('accepts a trailing slash', async () => {
-      await sut.verify({ ...options, url: 'http://apprise.local/apprise/' });
-      expect(lastRequest().url).toBe('http://apprise.local/apprise/status');
+    it.each([
+      { url: 'http://apprise.local', expected: 'http://apprise.local/notify' },
+      { url: 'http://apprise.local/', expected: 'http://apprise.local/notify' },
+      { url: 'https://apprise.local:8443/apprise/', expected: 'https://apprise.local:8443/apprise/notify' },
+      { url: 'https://apprise.local:8443/apprise', expected: 'https://apprise.local:8443/apprise/notify' },
+    ])('sends requests for $url to $expected', async ({ url, expected }) => {
+      await sut.notify({ ...options, url }, message);
+      expect(lastRequest().url).toBe(expected);
     });
 
     it('requires a URL', async () => {

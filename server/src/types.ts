@@ -240,10 +240,11 @@ export interface IEmailJob {
 }
 
 export type IAppriseJob = {
+  recipientId: string;
   title: string;
   body: string;
   type?: 'info' | 'success' | 'warning' | 'failure';
-} & ({ urls: string[] } | { tag: string });
+};
 
 export interface INotifySignupJob extends IEntityJob {
   password?: string;

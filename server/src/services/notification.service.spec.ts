@@ -579,7 +579,7 @@ describe(NotificationService.name, () => {
       mocks.email.renderEmail.mockResolvedValue({ html: '', text: '' });
     });
 
-    it("queues an invite to the user's own URLs", async () => {
+    it('queues an invite without the URLs in the job data', async () => {
       mocks.user.get.mockResolvedValue(
         withPreferences({ appriseNotifications: { enabled: true, urls: ['json://alice'] } }),
       );
@@ -590,14 +590,14 @@ describe(NotificationService.name, () => {
       expect(mocks.job.queue).toHaveBeenCalledWith({
         name: JobName.SendApprise,
         data: {
+          recipientId: userStub.user1.id,
           title: 'Shared Album Invitation',
           body: expect.stringContaining('foo shared an album'),
-          urls: ['json://alice'],
         },
       });
     });
 
-    it("queues an update to the user's own URLs", async () => {
+    it('queues an update for the recipient', async () => {
       mocks.user.get.mockResolvedValue(
         withPreferences({ appriseNotifications: { enabled: true, urls: ['json://alice'] } }),
       );
@@ -608,7 +608,7 @@ describe(NotificationService.name, () => {
 
       expect(mocks.job.queue).toHaveBeenCalledWith({
         name: JobName.SendApprise,
-        data: expect.objectContaining({ title: 'Shared Album Update', urls: ['json://alice'] }),
+        data: expect.objectContaining({ recipientId: userStub.user1.id, title: 'Shared Album Update' }),
       });
     });
 
@@ -670,7 +670,7 @@ describe(NotificationService.name, () => {
       expect(mocks.job.queue).toHaveBeenCalledWith(expect.objectContaining({ name: JobName.SendMail }));
     });
 
-    it("queues a notification to the user's tag in the server configuration", async () => {
+    it('queues a notification for a user who chose a tag', async () => {
       mocks.user.get.mockResolvedValue(
         withPreferences({ appriseNotifications: { enabled: true, useServerConfig: true, tag: 'family' } }),
       );
@@ -680,7 +680,11 @@ describe(NotificationService.name, () => {
 
       expect(mocks.job.queue).toHaveBeenCalledWith({
         name: JobName.SendApprise,
-        data: { title: 'Shared Album Invitation', body: expect.stringContaining('foo shared an album'), tag: 'family' },
+        data: {
+          recipientId: userStub.user1.id,
+          title: 'Shared Album Invitation',
+          body: expect.stringContaining('foo shared an album'),
+        },
       });
     });
 
@@ -695,22 +699,7 @@ describe(NotificationService.name, () => {
       expect(mocks.job.queue).not.toHaveBeenCalledWith(expect.objectContaining({ name: JobName.SendApprise }));
     });
 
-    it('sends only to the tag when the user chose one', async () => {
-      mocks.user.get.mockResolvedValue(
-        withPreferences({
-          appriseNotifications: { enabled: true, urls: ['json://alice'], useServerConfig: true, tag: 'family' },
-        }),
-      );
-      mocks.systemMetadata.get.mockResolvedValue(appriseConfig());
-
-      await sut.handleAlbumInvite({ id: '', recipientId: '', senderName: 'foo' });
-
-      const appriseJobs = mocks.job.queue.mock.calls.filter(([job]) => job.name === JobName.SendApprise);
-      expect(appriseJobs).toEqual([[{ name: JobName.SendApprise, data: expect.objectContaining({ tag: 'family' }) }]]);
-      expect(appriseJobs[0][0].data).not.toHaveProperty('urls');
-    });
-
-    it("falls back to the user's URLs when the administrator has no config ID set", async () => {
+    it("queues for the user's URLs when the administrator has no config ID set", async () => {
       mocks.user.get.mockResolvedValue(
         withPreferences({
           appriseNotifications: { enabled: true, urls: ['json://alice'], useServerConfig: true, tag: 'family' },
@@ -720,10 +709,7 @@ describe(NotificationService.name, () => {
 
       await sut.handleAlbumInvite({ id: '', recipientId: '', senderName: 'foo' });
 
-      expect(mocks.job.queue).toHaveBeenCalledWith({
-        name: JobName.SendApprise,
-        data: expect.objectContaining({ urls: ['json://alice'] }),
-      });
+      expect(mocks.job.queue).toHaveBeenCalledWith(expect.objectContaining({ name: JobName.SendApprise }));
     });
 
     it('does not queue apprise for a tag when the administrator has no config ID set', async () => {
@@ -885,7 +871,13 @@ describe(NotificationService.name, () => {
   });
 
   describe('handleSendApprise', () => {
-    const job = { title: 'title', body: 'body', urls: ['json://alice'] };
+    const job = { recipientId: userStub.user1.id, title: 'title', body: 'body' };
+
+    beforeEach(() => {
+      mocks.user.get.mockResolvedValue(
+        withPreferences({ appriseNotifications: { enabled: true, urls: ['json://alice'] } }),
+      );
+    });
 
     it('skips when apprise is disabled', async () => {
       mocks.systemMetadata.get.mockResolvedValue(appriseConfig({ enabled: false }));
@@ -901,12 +893,17 @@ describe(NotificationService.name, () => {
       expect(mocks.apprise.notify).not.toHaveBeenCalled();
     });
 
-    it('sends the notification', async () => {
+    it("sends to the user's URLs", async () => {
       mocks.systemMetadata.get.mockResolvedValue(appriseConfig());
       mocks.apprise.notify.mockResolvedValue();
 
       await expect(sut.handleSendApprise(job)).resolves.toBe(JobStatus.Success);
-      expect(mocks.apprise.notify).toHaveBeenCalledWith(expect.objectContaining({ url: 'http://apprise:8000' }), job);
+      expect(mocks.user.get).toHaveBeenCalledWith(userStub.user1.id, { withDeleted: false });
+      expect(mocks.apprise.notify).toHaveBeenCalledWith(expect.objectContaining({ url: 'http://apprise:8000' }), {
+        title: 'title',
+        body: 'body',
+        urls: ['json://alice'],
+      });
     });
 
     it('passes errors on to the job queue', async () => {
@@ -916,23 +913,57 @@ describe(NotificationService.name, () => {
       await expect(sut.handleSendApprise(job)).rejects.toThrow('boom');
     });
 
-    it('sends to a tag through the server configuration', async () => {
-      const tagJob = { title: 'title', body: 'body', tag: 'family' };
+    it("sends only to the user's tag through the server configuration", async () => {
+      mocks.user.get.mockResolvedValue(
+        withPreferences({
+          appriseNotifications: { enabled: true, urls: ['json://alice'], useServerConfig: true, tag: 'family' },
+        }),
+      );
       mocks.systemMetadata.get.mockResolvedValue(appriseConfig());
       mocks.apprise.notifyTag.mockResolvedValue();
 
-      await expect(sut.handleSendApprise(tagJob)).resolves.toBe(JobStatus.Success);
-      expect(mocks.apprise.notifyTag).toHaveBeenCalledWith(expect.objectContaining({ configId: 'immich' }), tagJob);
+      await expect(sut.handleSendApprise(job)).resolves.toBe(JobStatus.Success);
+      expect(mocks.apprise.notifyTag).toHaveBeenCalledWith(expect.objectContaining({ configId: 'immich' }), {
+        title: 'title',
+        body: 'body',
+        tag: 'family',
+      });
       expect(mocks.apprise.notify).not.toHaveBeenCalled();
     });
 
-    it('skips a tag when the config ID was removed', async () => {
+    it("falls back to the user's URLs when the config ID was removed", async () => {
+      mocks.user.get.mockResolvedValue(
+        withPreferences({
+          appriseNotifications: { enabled: true, urls: ['json://alice'], useServerConfig: true, tag: 'family' },
+        }),
+      );
       mocks.systemMetadata.get.mockResolvedValue(appriseConfig({ configId: '' }));
+      mocks.apprise.notify.mockResolvedValue();
 
-      await expect(sut.handleSendApprise({ title: 'title', body: 'body', tag: 'family' })).resolves.toBe(
-        JobStatus.Skipped,
+      await expect(sut.handleSendApprise(job)).resolves.toBe(JobStatus.Success);
+      expect(mocks.apprise.notify).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.objectContaining({ urls: ['json://alice'] }),
       );
       expect(mocks.apprise.notifyTag).not.toHaveBeenCalled();
+    });
+
+    it('skips when the user no longer exists', async () => {
+      mocks.user.get.mockResolvedValue(void 0);
+      mocks.systemMetadata.get.mockResolvedValue(appriseConfig());
+
+      await expect(sut.handleSendApprise(job)).resolves.toBe(JobStatus.Skipped);
+      expect(mocks.apprise.notify).not.toHaveBeenCalled();
+    });
+
+    it('skips when the user turned apprise off before it was sent', async () => {
+      mocks.user.get.mockResolvedValue(
+        withPreferences({ appriseNotifications: { enabled: false, urls: ['json://alice'] } }),
+      );
+      mocks.systemMetadata.get.mockResolvedValue(appriseConfig());
+
+      await expect(sut.handleSendApprise(job)).resolves.toBe(JobStatus.Skipped);
+      expect(mocks.apprise.notify).not.toHaveBeenCalled();
     });
   });
 });
