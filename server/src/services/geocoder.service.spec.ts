@@ -1,3 +1,4 @@
+import { GeocoderUpdates } from 'src/enum.js';
 import type { geocoder } from '@immich/native-core';
 import { defaults } from 'src/dtos/config.dto.js';
 import {
@@ -55,7 +56,7 @@ const setup = () => {
   services.push(sut);
   const config = structuredClone(defaults);
   config.reverseGeocoding.geocoder.enabled = true;
-  config.reverseGeocoding.geocoder.updates = 'mirror';
+  config.reverseGeocoding.geocoder.updates = GeocoderUpdates.Mirror;
   mocks.database.isBusy.mockReturnValue(false);
   vi.spyOn(sut, 'getConfig').mockResolvedValue(config);
   mocks.config.getEnv.mockReturnValue(
@@ -89,7 +90,7 @@ describe(GeocoderService.name, () => {
 
   it('serves the seed offline on bootstrap without enqueueing a download', async () => {
     const { sut, config, mocks } = setup();
-    config.reverseGeocoding.geocoder.updates = 'off';
+    config.reverseGeocoding.geocoder.updates = GeocoderUpdates.Off;
     await sut.onBootstrap({ newConfig: config });
     expect(mocks.geocoder.reload).toHaveBeenCalled();
     expect(mocks.job.queue).toHaveBeenCalledExactlyOnceWith({ name: JobName.GeocoderCleanup });
@@ -104,7 +105,7 @@ describe(GeocoderService.name, () => {
     await sut.validate({ newConfig: config, oldConfig: structuredClone(defaults) });
     expect(mocks.geocoderMirror.target).toHaveBeenCalledOnce();
     const oldConfig = structuredClone(defaults);
-    oldConfig.reverseGeocoding.geocoder.updates = 'mirror';
+    oldConfig.reverseGeocoding.geocoder.updates = GeocoderUpdates.Mirror;
     mocks.geocoder.cachedManifest.mockResolvedValue({ mirror: config.reverseGeocoding.geocoder.mirrorUrl, manifest });
     await sut.validate({ newConfig: config, oldConfig });
     expect(mocks.geocoderMirror.target).toHaveBeenCalledOnce();
@@ -156,7 +157,7 @@ describe(GeocoderService.name, () => {
 
   it('keeps serving when the desired offline preset is unavailable', async () => {
     const { sut, config } = setup();
-    Object.assign(config.reverseGeocoding.geocoder, { preset: GeocoderPreset.Addresses, updates: 'off' });
+    Object.assign(config.reverseGeocoding.geocoder, { preset: GeocoderPreset.Addresses, updates: GeocoderUpdates.Off });
     await sut.onBootstrap({ newConfig: config });
     expect(await sut.getStatus()).toMatchObject({
       desiredPreset: GeocoderPreset.Addresses,
@@ -168,7 +169,7 @@ describe(GeocoderService.name, () => {
 
   it('recovers offline status from the live stamp after a database restore', async () => {
     const { sut, config, mocks } = setup();
-    config.reverseGeocoding.geocoder.updates = 'off';
+    config.reverseGeocoding.geocoder.updates = GeocoderUpdates.Off;
     mocks.geocoder.serving.mockReturnValue({ ...serving, source: 'live' });
     mocks.systemMetadata.get.mockResolvedValue({ phase: GeocoderPhase.Downloading });
     await sut.onBootstrap({ newConfig: config });
@@ -180,7 +181,7 @@ describe(GeocoderService.name, () => {
 
   it('uses the serving stamp offline when an older cache lacks the preset', async () => {
     const { sut, config, mocks } = setup();
-    config.reverseGeocoding.geocoder.updates = 'off';
+    config.reverseGeocoding.geocoder.updates = GeocoderUpdates.Off;
     mocks.geocoder.cachedManifest.mockResolvedValue({ mirror: 'old', manifest });
     mocks.geocoder.resolveSelection.mockImplementation(() => {
       throw new Error('cached preset is absent');

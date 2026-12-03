@@ -1,3 +1,4 @@
+import { GeocoderUpdates } from 'src/enum.js';
 import type { Kysely } from 'kysely';
 import { defaults } from 'src/dtos/config.dto.js';
 import { GeocoderPhase, SystemMetadataKey } from 'src/enum.js';
@@ -40,7 +41,7 @@ it('retains quarantine across a failed repair and clears it after a worker publi
   const { sut: worker, ctx } = createService();
   const config = structuredClone(defaults);
   config.reverseGeocoding.geocoder.enabled = true;
-  config.reverseGeocoding.geocoder.updates = 'mirror';
+  config.reverseGeocoding.geocoder.updates = GeocoderUpdates.Mirror;
   vi.spyOn(worker, 'getConfig').mockResolvedValue(config);
   const geocoder = ctx.getMock(GeocoderRepository);
   geocoder.withWriter.mockImplementation((_root, work) => work());

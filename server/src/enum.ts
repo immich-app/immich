@@ -1400,6 +1400,15 @@ export const GeocoderPresetSchema = z
   .describe('Geocoder dataset preset')
   .meta({ id: 'GeocoderPreset' });
 
+export enum GeocoderUpdates {
+  Off = 'off',
+  Mirror = 'mirror',
+}
+
+// TODO(cutover): Switch to Mirror with the FUTO Tigris URL once it publishes the audience and names manifest.
+export const GeocoderDefaultUpdates = GeocoderUpdates.Off;
+export const GeocoderUpdatesSchema = z.enum(GeocoderUpdates).describe('Source of dataset updates').meta({ id: 'GeocoderUpdates' });
+
 export enum GeocoderPhase {
   Checking = 'checking',
   Downloading = 'downloading',

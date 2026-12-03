@@ -1,3 +1,4 @@
+import { GeocoderDefaultUpdates, GeocoderUpdates } from 'src/enum.js';
 import z from 'zod';
 import { CONFIG_SECRET_KEYS } from 'src/constants.js';
 import {
@@ -134,4 +135,11 @@ describe('passkey config', () => {
       }),
     ).toEqual(['The passkey domain is always allowed and must not be listed as an additional domain']);
   });
+});
+
+
+it('keeps the bundled dataset offline until the default publisher is ready', () => {
+  expect(GeocoderDefaultUpdates).toBe(GeocoderUpdates.Off);
+  expect(defaults.reverseGeocoding.geocoder.updates).toBe(GeocoderDefaultUpdates);
+  expect(defaults.reverseGeocoding.geocoder.mirrorUrl).toBe('https://geoshenanigans-reverse-geocoding.t3.tigrisfiles.io/geocoder');
 });

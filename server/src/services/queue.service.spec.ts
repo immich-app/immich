@@ -1,3 +1,4 @@
+import { GeocoderUpdates } from 'src/enum.js';
 import { BadRequestException } from '@nestjs/common';
 import { SystemConfig, defaults } from 'src/dtos/config.dto.js';
 import { ImmichWorker, JobName, QueueCommand, QueueName } from 'src/enum.js';
@@ -40,7 +41,7 @@ describe(QueueService.name, () => {
     it.each([true, false])('checks the dataset when nightly updates are %s', async (enabled) => {
       const config = structuredClone(defaults);
       config.reverseGeocoding.geocoder.enabled = true;
-      config.reverseGeocoding.geocoder.updates = 'mirror';
+      config.reverseGeocoding.geocoder.updates = GeocoderUpdates.Mirror;
       config.nightlyTasks.geocoderUpdate = enabled;
       vi.spyOn(sut, 'getConfig').mockResolvedValue(config);
       await sut.handleNightlyJobs();

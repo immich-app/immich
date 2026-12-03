@@ -11,6 +11,8 @@ import {
   ColorspaceSchema,
   ConfigSourceSchema,
   ConfigVisibility,
+  GeocoderDefaultUpdates,
+  GeocoderUpdatesSchema,
   GeocoderPreset,
   GeocoderPresetSchema,
   HlsVideoResolution,
@@ -308,7 +310,7 @@ const AdminConfigSchemaWithVisibility = z
           .object({
             enabled: configBool.describe('Serve the geocoder dataset'),
             preset: GeocoderPresetSchema,
-            updates: z.enum(['off', 'mirror']).describe('Source of dataset updates').meta({ id: 'GeocoderUpdates' }),
+            updates: GeocoderUpdatesSchema,
             mirrorUrl: z
               .url({ protocol: /^(https?|file)$/ })
               .refine((value) => {
@@ -821,7 +823,7 @@ export const defaults = Object.freeze<SystemConfig>({
     geocoder: {
       enabled: false,
       preset: GeocoderPreset.Cities,
-      updates: 'off',
+      updates: GeocoderDefaultUpdates,
       mirrorUrl: 'https://geoshenanigans-reverse-geocoding.t3.tigrisfiles.io/geocoder',
       customize: { region: null, mode: null, quality: null, poiTier: null, water: null, names: null },
     },

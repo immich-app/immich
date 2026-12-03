@@ -1,3 +1,4 @@
+import { GeocoderUpdates } from 'src/enum.js';
 import { BadRequestException } from '@nestjs/common';
 import { get, snakeCase } from 'lodash-es';
 import { SystemConfig, configFields, defaults } from 'src/dtos/config.dto.js';
@@ -163,7 +164,7 @@ const updatedConfig = Object.freeze<SystemConfig>({
     geocoder: {
       enabled: false,
       preset: GeocoderPreset.Cities,
-      updates: 'off',
+      updates: GeocoderUpdates.Off,
       mirrorUrl: 'https://geoshenanigans-reverse-geocoding.t3.tigrisfiles.io/geocoder',
       customize: { region: null, mode: null, quality: null, poiTier: null, water: null, names: null },
     },
@@ -711,10 +712,10 @@ describe(SystemConfigService.name, () => {
   describe('updateConfig', () => {
     it('persists mirror updates independently of the default mirror URL', async () => {
       const config = structuredClone(defaults);
-      config.reverseGeocoding.geocoder.updates = 'mirror';
+      config.reverseGeocoding.geocoder.updates = GeocoderUpdates.Mirror;
       await sut.updateAdminConfig(config);
       expect(mocks.systemMetadata.set).toHaveBeenCalledWith(SystemMetadataKey.SystemConfig, {
-        reverseGeocoding: { geocoder: { updates: 'mirror' } },
+        reverseGeocoding: { geocoder: { updates: GeocoderUpdates.Mirror } },
       });
     });
 
