@@ -10,6 +10,8 @@ import {
   TagResponseDto,
   TagUpdateDto,
   TagUpsertDto,
+  TagsForAssetsDto,
+  TagsForAssetsResponseDto,
 } from 'src/dtos/tag.dto.js';
 import { ApiTag, Permission } from 'src/enum.js';
 import { Auth, Authenticated } from 'src/middleware/auth.guard.js';
@@ -63,6 +65,29 @@ export class TagController {
   })
   bulkTagAssets(@Auth() auth: AuthDto, @Body() dto: TagBulkAssetsDto): Promise<TagBulkAssetsResponseDto> {
     return this.service.bulkTagAssets(auth, dto);
+  }
+
+  @Delete('assets')
+  @Authenticated({ permission: Permission.TagAsset })
+  @Endpoint({
+    summary: 'Untag assets',
+    description: 'Remove multiple tags from multiple assets in a single request.',
+    history: HistoryBuilder.v4().stable('v4.0.0'),
+  })
+  bulkUntagAssets(@Auth() auth: AuthDto, @Body() dto: TagBulkAssetsDto): Promise<TagBulkAssetsResponseDto> {
+    return this.service.bulkUntagAssets(auth, dto);
+  }
+
+  @Post('assets/search')
+  @HttpCode(HttpStatus.OK)
+  @Authenticated({ permission: Permission.TagRead })
+  @Endpoint({
+    summary: 'Retrieve tags for assets',
+    description: 'Retrieve all tags associated with the specified assets.',
+    history: HistoryBuilder.v4().stable('v4.0.0'),
+  })
+  queryTagsForAssets(@Auth() auth: AuthDto, @Body() dto: TagsForAssetsDto): Promise<TagsForAssetsResponseDto[]> {
+    return this.service.getAllForAssets(auth, dto.assetIds);
   }
 
   @Get(':id')

@@ -169,6 +169,7 @@ export const QueryKeys = {
 
   // tags
   tags: () => ['tags'],
+  tagsForAssets: (params: { assetIds: string[] }) => [...QueryKeys.tags(), 'assets', 'search', params],
 
   // timeline
   timeBuckets: (params: Parameters<typeof getTimeBuckets>[0]) => ['timeline', 'buckets', params],
