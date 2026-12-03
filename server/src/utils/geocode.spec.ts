@@ -1,13 +1,26 @@
 import type { geocoder } from '@immich/native-core';
+import { GeocoderSearchBudget } from 'src/constants.js';
 import { AssetLocationSchema, GeocodeAddressSchema, type GeocodeAnswerDto } from 'src/dtos/location.dto.js';
 import { GeocodeLandmarkSource } from 'src/enum.js';
-import { mapGeocode, mapStoredLocation, selectionFingerprint } from 'src/utils/geocode.js';
+import { geocoderSearchBudget, mapGeocode, mapStoredLocation, selectionFingerprint } from 'src/utils/geocode.js';
 import {
   namedFeature as feature,
   reverseAnswer as full,
   reverseAnswerDto as fullDto,
   geocoderStamp as stamp,
 } from 'test/fixtures/geocoder.stub.js';
+
+describe(geocoderSearchBudget.name, () => {
+  it.each([
+    ['admin-minimal', 'none', GeocoderSearchBudget.cities],
+    ['admin', 'major', GeocoderSearchBudget.streets],
+    ['no-addresses', 'major', GeocoderSearchBudget.streets],
+    ['admin', 'all', GeocoderSearchBudget.addresses],
+    ['full', 'major', GeocoderSearchBudget.addresses],
+  ])('budgets search for %s with %s POIs', (mode, poiTier, budget) => {
+    expect(geocoderSearchBudget({ ...stamp.selection, mode, poi_tier: poiTier })).toBe(budget);
+  });
+});
 
 describe('geocoded EXIF', () => {
   it.each<[geocoder.ReverseAnswer, GeocodeAnswerDto]>([
