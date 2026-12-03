@@ -21,6 +21,7 @@ const resetEnv = () => {
     'IMMICH_MICROSERVICES_METRICS_PORT',
     'IMMICH_TELEMETRY_INCLUDE',
     'IMMICH_TELEMETRY_EXCLUDE',
+    'IMMICH_TEST_NEW_ADMIN_ONBOARDING_STEP',
     'IMMICH_CONFIG_FILE',
     'IMMICH_HELMET_FILE',
     'IMMICH_CONFIG_FFMPEG_CRF',
@@ -91,6 +92,16 @@ describe('getEnv', () => {
     expect(config.plugins.external).toEqual({ allow: false });
     expect(config.setup).toEqual({ allow: true });
   });
+
+  it.each(['production', 'testing'])(
+    'only applies the onboarding registry fixture in the testing environment (%s)',
+    (environment) => {
+      process.env.IMMICH_ENV = environment;
+      process.env.IMMICH_TEST_NEW_ADMIN_ONBOARDING_STEP = 'backup';
+
+      expect(getEnv().testNewAdminOnboardingStep).toBe(environment === 'testing' ? 'backup' : undefined);
+    },
+  );
 
   describe('configOverrides', () => {
     it('collects IMMICH_CONFIG_ variables', () => {

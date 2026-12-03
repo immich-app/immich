@@ -2,6 +2,19 @@ export const UUID_REGEX = /^[\dA-Fa-f]{8}(?:\b-[\dA-Fa-f]{4}){3}\b-[\dA-Fa-f]{12
 
 export type SharedLinkTab = 'all' | 'album' | 'individual';
 
+export const initialOnboardingSteps: readonly { id: string; admin?: true }[] = [
+  { id: 'hello' },
+  { id: 'theme' },
+  { id: 'language' },
+  { id: 'server_privacy', admin: true },
+  { id: 'user_privacy' },
+  { id: 'storage_template', admin: true },
+  { id: 'backup', admin: true },
+  { id: 'mobile_app' },
+];
+
+export const legacyAdminOnboardingStepIds = initialOnboardingSteps.filter(({ admin }) => admin).map(({ id }) => id);
+
 export enum ProjectionType {
   EQUIRECTANGULAR = 'EQUIRECTANGULAR',
   CUBEMAP = 'CUBEMAP',

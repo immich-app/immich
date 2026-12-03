@@ -46,7 +46,10 @@ describe(SystemMetadataService.name, () => {
 
       await sut.updateAdminOnboarding({ isOnboarded: true });
 
-      expectResourceEvents(mocks, { userIds: adminIds, changed: [Resource.adminOnboarding()] });
+      expectResourceEvents(mocks, {
+        userIds: adminIds,
+        changed: [Resource.adminOnboarding(), Resource.myAdminOnboarding(), Resource.serverConfig()],
+      });
     });
   });
 

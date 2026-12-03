@@ -1,19 +1,16 @@
 <script lang="ts">
   import SettingSwitch from '#lib/components/shared-components/settings/SettingSwitch.svelte';
   import { authManager } from '#lib/managers/auth-manager.svelte.ts';
-  import { executeMutation } from '#lib/queries/client.ts';
+  import { createMutation } from '#lib/queries/client.ts';
   import { updateMyPreferencesMutation } from '#lib/queries/user.query.ts';
-  import { onDestroy } from 'svelte';
   import { t } from 'svelte-i18n';
 
   let gCastEnabled = $state(authManager.authenticated && authManager.preferences.cast.gCastEnabled);
-
-  onDestroy(() =>
-    executeMutation(
-      () => updateMyPreferencesMutation({ error: { toast: 'errors.unable_to_update_settings' } }),
-      [{ userPreferencesUpdateDto: { cast: { gCastEnabled } } }],
-    ),
+  const updatePreferences = createMutation(() =>
+    updateMyPreferencesMutation({ error: { toast: 'errors.unable_to_update_settings' } }),
   );
+
+  export const save = () => updatePreferences.mutateAsync([{ userPreferencesUpdateDto: { cast: { gCastEnabled } } }]);
 </script>
 
 <div class="flex flex-col gap-4">

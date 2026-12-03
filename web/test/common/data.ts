@@ -182,6 +182,8 @@ export class MockData {
   readonly backups = payload.backups();
   readonly storageTemplateOptions = payload.storageTemplateOptions();
   isOnboarded = true;
+  adminOnboardingSteps: string[] = [];
+  readonly seenAdminOnboardingSteps = new Set<string>();
 
   private preferences = factory.preferences();
   private serverLicense: LicenseResponseDto | null = null;

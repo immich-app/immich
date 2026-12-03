@@ -1,7 +1,9 @@
 import request from 'supertest';
 import { UserController } from 'src/controllers/user.controller.js';
+import { Permission } from 'src/enum.js';
 import { LoggingRepository } from 'src/repositories/logging.repository.js';
 import { UserService } from 'src/services/user.service.js';
+import { authStub } from 'test/fixtures/auth.stub.js';
 import { errorDto } from 'test/medium/responses.js';
 import { ControllerContext, automock, controllerSetup, mockBaseService } from 'test/utils.js';
 
@@ -20,6 +22,47 @@ describe(UserController.name, () => {
   beforeEach(() => {
     service.resetAllMocks();
     ctx.reset();
+  });
+
+  describe('/users/me/admin-onboarding', () => {
+    it('requires admin read access and returns pending steps', async () => {
+      ctx.authenticate.mockResolvedValue(authStub.admin);
+      service.getAdminOnboardingProgress.mockResolvedValue({ pendingSteps: ['backup'] });
+
+      const { status, body } = await request(ctx.getHttpServer()).get('/users/me/admin-onboarding');
+
+      expect(status).toBe(200);
+      expect(body).toEqual({ pendingSteps: ['backup'] });
+      expect(ctx.authenticate).toHaveBeenCalledWith(
+        expect.objectContaining({
+          metadata: expect.objectContaining({ adminRoute: true, permission: Permission.UserOnboardingRead }),
+        }),
+      );
+      expect(service.getAdminOnboardingProgress).toHaveBeenCalledWith(authStub.admin);
+    });
+
+    it('requires admin write access and acknowledges the supplied step', async () => {
+      ctx.authenticate.mockResolvedValue(authStub.admin);
+
+      const { status } = await request(ctx.getHttpServer())
+        .patch('/users/me/admin-onboarding')
+        .send({ stepId: 'backup' });
+
+      expect(status).toBe(204);
+      expect(ctx.authenticate).toHaveBeenCalledWith(
+        expect.objectContaining({
+          metadata: expect.objectContaining({ adminRoute: true, permission: Permission.UserOnboardingUpdate }),
+        }),
+      );
+      expect(service.updateAdminOnboardingProgress).toHaveBeenCalledWith(authStub.admin, { stepId: 'backup' });
+    });
+
+    it('rejects an empty step ID', async () => {
+      const { status } = await request(ctx.getHttpServer()).patch('/users/me/admin-onboarding').send({ stepId: '' });
+
+      expect(status).toBe(400);
+      expect(service.updateAdminOnboardingProgress).not.toHaveBeenCalled();
+    });
   });
 
   describe('PUT /users/me', () => {

@@ -92,9 +92,11 @@ import {
   searchUsersAdminQuery,
 } from '#lib/queries/user-admin.query.ts';
 import {
+  getMyAdminOnboardingQuery,
   getMyCalendarHeatmapQuery,
   getMyPreferencesQuery,
   getMyUserQuery,
+  getUserOnboardingQuery,
   getUserQuery,
   searchUsersQuery,
 } from '#lib/queries/user.query.ts';
@@ -214,6 +216,8 @@ const queries: Record<string, QueryFactory> = {
   getUserSessionsAdminQuery: () => getUserSessionsAdminQuery(id),
   getUserCalendarHeatmapAdminQuery: () => getUserCalendarHeatmapAdminQuery(id),
   getMyUserQuery: () => getMyUserQuery(),
+  getMyAdminOnboardingQuery: () => getMyAdminOnboardingQuery(),
+  getUserOnboardingQuery: () => getUserOnboardingQuery(),
   getMyPreferencesQuery: () => getMyPreferencesQuery(),
   getMyCalendarHeatmapQuery: () => getMyCalendarHeatmapQuery(CalendarHeatmapType.Upload),
   searchUsersQuery: () => searchUsersQuery(),

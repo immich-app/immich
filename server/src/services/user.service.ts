@@ -1,16 +1,30 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { Updateable } from 'kysely';
 import { DateTime } from 'luxon';
+import { ADMIN_ONBOARDING_STEPS, LEGACY_ADMIN_ONBOARDING_STEPS } from 'src/constants.js';
 import { StorageCore } from 'src/cores/storage.core.js';
 import { OnEvent, OnJob } from 'src/decorators.js';
 import { AuthDto } from 'src/dtos/auth.dto.js';
 import { CalendarHeatmapDto, CalendarHeatmapResponseDto } from 'src/dtos/calendar-heatmap.dto.js';
 import { LicenseKeyDto, LicenseResponseDto } from 'src/dtos/license.dto.js';
-import { OnboardingDto, OnboardingResponseDto } from 'src/dtos/onboarding.dto.js';
+import {
+  AdminOnboardingProgressResponseDto,
+  AdminOnboardingProgressUpdateDto,
+  OnboardingDto,
+  OnboardingResponseDto,
+} from 'src/dtos/onboarding.dto.js';
 import { UserPreferencesResponseDto, UserPreferencesUpdateDto, mapPreferences } from 'src/dtos/user-preferences.dto.js';
 import { CreateProfileImageResponseDto } from 'src/dtos/user-profile.dto.js';
 import { UserAdminResponseDto, UserResponseDto, UserUpdateMeDto, mapUser, mapUserAdmin } from 'src/dtos/user.dto.js';
-import { CacheControl, JobName, JobStatus, QueueName, StorageFolder, UserMetadataKey } from 'src/enum.js';
+import {
+  CacheControl,
+  JobName,
+  JobStatus,
+  QueueName,
+  StorageFolder,
+  SystemMetadataKey,
+  UserMetadataKey,
+} from 'src/enum.js';
 import type { ArgOf } from 'src/repositories/event.repository.js';
 import { UserFindOptions } from 'src/repositories/user.repository.js';
 import { Resource } from 'src/resource-paths.js';
@@ -238,6 +252,31 @@ export class UserService extends BaseService {
     return {
       isOnboarded: onboarding.isOnboarded,
     };
+  }
+
+  async getAdminOnboardingProgress({ user }: AuthDto): Promise<AdminOnboardingProgressResponseDto> {
+    const [setup, metadata] = await Promise.all([
+      this.systemMetadataRepository.get(SystemMetadataKey.AdminOnboarding),
+      this.userRepository.getMetadata(user.id),
+    ]);
+    const progress = metadata.find(
+      (item): item is UserMetadataItem<UserMetadataKey.AdminOnboarding> => item.key === UserMetadataKey.AdminOnboarding,
+    )?.value;
+    const { testNewAdminOnboardingStep } = this.configRepository.getEnv();
+    const seen = new Set<string>(
+      setup?.isOnboarded ? LEGACY_ADMIN_ONBOARDING_STEPS.filter((id) => id !== testNewAdminOnboardingStep) : [],
+    );
+    return { pendingSteps: ADMIN_ONBOARDING_STEPS.filter((id) => !seen.has(id) && !Object.hasOwn(progress ?? {}, id)) };
+  }
+
+  async updateAdminOnboardingProgress({ user }: AuthDto, { stepId }: AdminOnboardingProgressUpdateDto): Promise<void> {
+    if (!ADMIN_ONBOARDING_STEPS.includes(stepId)) {
+      throw new BadRequestException('Unknown admin onboarding step');
+    }
+
+    if (await this.userRepository.markAdminOnboardingStepSeen(user.id, stepId)) {
+      this.resourceRepository.send({ userIds: [user.id], changed: [Resource.myAdminOnboarding()] });
+    }
   }
 
   @OnEvent({ name: 'AssetCreate' })

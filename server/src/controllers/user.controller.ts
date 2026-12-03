@@ -21,7 +21,12 @@ import { Endpoint, HistoryBuilder } from 'src/decorators.js';
 import type { AuthDto } from 'src/dtos/auth.dto.js';
 import { CalendarHeatmapDto, CalendarHeatmapResponseDto } from 'src/dtos/calendar-heatmap.dto.js';
 import { LicenseKeyDto, LicenseResponseDto } from 'src/dtos/license.dto.js';
-import { OnboardingDto, OnboardingResponseDto } from 'src/dtos/onboarding.dto.js';
+import {
+  AdminOnboardingProgressResponseDto,
+  AdminOnboardingProgressUpdateDto,
+  OnboardingDto,
+  OnboardingResponseDto,
+} from 'src/dtos/onboarding.dto.js';
 import { UserPreferencesResponseDto, UserPreferencesUpdateDto } from 'src/dtos/user-preferences.dto.js';
 import { CreateProfileImageDto, CreateProfileImageResponseDto } from 'src/dtos/user-profile.dto.js';
 import { UserAdminResponseDto, UserResponseDto, UserUpdateMeDto } from 'src/dtos/user.dto.js';
@@ -195,6 +200,29 @@ export class UserController {
   })
   async deleteUserOnboarding(@Auth() auth: AuthDto): Promise<void> {
     await this.service.deleteOnboarding(auth);
+  }
+
+  @Get('me/admin-onboarding')
+  @Authenticated({ permission: Permission.UserOnboardingRead, admin: true })
+  @Endpoint({
+    summary: 'Get my admin onboarding progress',
+    description: 'Retrieve pending onboarding steps for the current administrator.',
+    history: new HistoryBuilder().added('v3.4.0').beta('v3.4.0'),
+  })
+  getMyAdminOnboarding(@Auth() auth: AuthDto): Promise<AdminOnboardingProgressResponseDto> {
+    return this.service.getAdminOnboardingProgress(auth);
+  }
+
+  @Patch('me/admin-onboarding')
+  @Authenticated({ permission: Permission.UserOnboardingUpdate, admin: true })
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @Endpoint({
+    summary: 'Update my admin onboarding progress',
+    description: 'Mark an onboarding step as seen by the current administrator.',
+    history: new HistoryBuilder().added('v3.4.0').beta('v3.4.0'),
+  })
+  updateMyAdminOnboarding(@Auth() auth: AuthDto, @Body() dto: AdminOnboardingProgressUpdateDto): Promise<void> {
+    return this.service.updateAdminOnboardingProgress(auth, dto);
   }
 
   @Get(':id')

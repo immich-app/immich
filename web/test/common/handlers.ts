@@ -1,3 +1,4 @@
+import { legacyAdminOnboardingStepIds } from '#lib/constants.ts';
 import type { MockData } from '#test/common/data.ts';
 import { factory } from '#test/common/factories.ts';
 import { fromBase64, minimalMp4, opaquePng, placeholderImage } from '#test/common/helpers.ts';
@@ -97,9 +98,27 @@ export const createHandlers = (data: MockData): Handlers => {
       return partner ? { json: partner } : notFound;
     },
     getNotifications: () => ({ json: data.notifications }),
-    setUserOnboarding: ({ body }) => ({ json: body }),
-    updateAdminOnboarding: () => {
-      data.isOnboarded = true;
+    getUserOnboarding: () => ({ json: { isOnboarded: data.isOnboarded } }),
+    setUserOnboarding: ({ body }) => {
+      data.isOnboarded = body.isOnboarded;
+      return { json: body };
+    },
+    getMyAdminOnboarding: () => {
+      const legacySteps = data.serverConfig.isOnboarded ? [] : legacyAdminOnboardingStepIds;
+      return {
+        json: {
+          pendingSteps: [...legacySteps, ...data.adminOnboardingSteps].filter(
+            (step) => !data.seenAdminOnboardingSteps.has(step),
+          ),
+        },
+      };
+    },
+    updateMyAdminOnboarding: ({ body }) => {
+      data.seenAdminOnboardingSteps.add(body.stepId);
+      return { status: 204 };
+    },
+    updateAdminOnboarding: ({ body }) => {
+      data.serverConfig.isOnboarded = body.isOnboarded;
       return { status: 204 };
     },
     deleteProfileImage: () => {

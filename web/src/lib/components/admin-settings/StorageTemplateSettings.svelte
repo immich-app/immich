@@ -7,7 +7,7 @@
   import FormatMessage from '#lib/elements/FormatMessage.svelte';
   import { authManager } from '#lib/managers/auth-manager.svelte.ts';
   import StorageTemplateVariablesModal from '#lib/modals/StorageTemplateVariablesModal.svelte';
-  import { createPreloadedQuery, createQuery, executeMutation } from '#lib/queries/client.ts';
+  import { createMutation, createPreloadedQuery, createQuery } from '#lib/queries/client.ts';
   import {
     createAdminConfigField,
     getAdminConfigQuery,
@@ -28,11 +28,10 @@
   type Props = {
     minified?: boolean;
     duration?: number;
-    saveOnClose?: boolean;
     preselectDate?: boolean;
   };
 
-  const { minified = false, duration = 500, saveOnClose = false, preselectDate = false }: Props = $props();
+  const { minified = false, duration = 500, preselectDate = false }: Props = $props();
 
   const DATE_TEMPLATE = '{{y}}/{{MM}}/{{dd}}/{{filename}}';
   const PREVIEW_DEBOUNCE_MS = 300;
@@ -125,12 +124,10 @@
   }));
   const customPreview = $derived(customPreviewQuery.isError ? 'error' : (customPreviewQuery.data?.preview ?? ''));
 
-  onDestroy(() => {
-    updateDebouncedTemplate.cancel();
-    if (saveOnClose) {
-      void executeMutation(updateAdminConfigMutation, { storageTemplate: configToEdit.storageTemplate });
-    }
-  });
+  onDestroy(() => updateDebouncedTemplate.cancel());
+
+  const updateConfig = createMutation(updateAdminConfigMutation);
+  export const save = () => updateConfig.mutateAsync({ storageTemplate: configToEdit.storageTemplate });
 </script>
 
 {#snippet templateOption(option: StorageTemplateOption, label: string, description: string, preview: string)}

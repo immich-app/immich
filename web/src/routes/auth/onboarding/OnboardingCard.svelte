@@ -14,7 +14,8 @@
     nextTitle?: string | undefined;
     onNext?: () => void;
     onPrevious?: () => void;
-    onLeave?: () => void;
+    onSkip?: () => void;
+    disabled: boolean;
   }
 
   let {
@@ -23,7 +24,8 @@
     children,
     previousTitle,
     nextTitle,
-    onLeave,
+    onSkip,
+    disabled,
     onNext,
     onPrevious,
   }: Props = $props();
@@ -55,24 +57,23 @@
           shape="round"
           leadingIcon={languageManager.rtl ? mdiArrowRight : mdiArrowLeft}
           class="flex place-content-center gap-2"
-          onclick={() => {
-            onLeave?.();
-            onPrevious?.();
-          }}
+          {disabled}
+          onclick={onPrevious}
         >
           <p>{previousTitle}</p>
         </Button>
       </div>
     {/if}
 
-    <div class="flex w-full place-content-end">
+    <div class="flex w-full place-content-end gap-2">
+      {#if onSkip}
+        <Button shape="round" color="secondary" {disabled} onclick={onSkip}>{$t('skip')}</Button>
+      {/if}
       <Button
         shape="round"
         trailingIcon={nextTitle ? (languageManager.rtl ? mdiArrowLeft : mdiArrowRight) : mdiCheck}
-        onclick={() => {
-          onLeave?.();
-          onNext?.();
-        }}
+        {disabled}
+        onclick={onNext}
       >
         <span class="flex place-content-center place-items-center gap-2">
           {nextTitle ?? $t('done')}

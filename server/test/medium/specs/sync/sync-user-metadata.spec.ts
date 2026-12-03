@@ -19,6 +19,17 @@ beforeAll(async () => {
 });
 
 describe(SyncEntityType.UserMetadataV1, () => {
+  it('excludes admin onboarding progress from upserts and deletes', async () => {
+    const { auth, user, ctx } = await setup();
+    const userRepo = ctx.get(UserRepository);
+
+    await userRepo.markAdminOnboardingStepSeen(user.id, 'synthetic_step');
+    await ctx.assertSyncIsComplete(auth, [SyncRequestType.UserMetadataV1]);
+
+    await userRepo.deleteMetadata(user.id, UserMetadataKey.AdminOnboarding);
+    await ctx.assertSyncIsComplete(auth, [SyncRequestType.UserMetadataV1]);
+  });
+
   it('should detect and sync new user metadata', async () => {
     const { auth, user, ctx } = await setup();
 

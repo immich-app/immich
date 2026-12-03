@@ -5,13 +5,17 @@ import {
   createProfileImage,
   deleteProfileImage,
   deleteUserLicense,
+  getMyAdminOnboarding,
   getMyCalendarHeatmap,
   getMyPreferences,
   getMyUser,
   getUser,
+  getUserOnboarding,
+  isHttpError,
   searchUsers,
   setUserLicense,
   setUserOnboarding,
+  updateMyAdminOnboarding,
   updateMyPreferences,
   updateMyUser,
   type CalendarHeatmapType,
@@ -90,7 +94,36 @@ export const deleteUserLicenseMutation = () =>
     meta: { error: { toast: 'errors.failed_to_remove_product_key' } },
   });
 
-export const setUserOnboardingMutation = () => asMutation(setUserOnboarding);
+export const getUserOnboardingQuery = () =>
+  queryOptions({
+    queryKey: QueryKeys.myOnboarding(),
+    queryFn: ({ signal }) => getUserOnboarding({ signal }),
+  });
+
+export const setUserOnboardingMutation = () =>
+  asMutation(setUserOnboarding, {
+    onSuccess: (status) => queryClient.setQueryData(getUserOnboardingQuery().queryKey, status),
+  });
+
+export const getMyAdminOnboardingQuery = () =>
+  queryOptions({
+    queryKey: QueryKeys.myAdminOnboarding(),
+    queryFn: async ({ signal }) => {
+      try {
+        return await getMyAdminOnboarding({ signal });
+      } catch (error) {
+        if (isHttpError(error) && error.status === 404) {
+          return null;
+        }
+        throw error;
+      }
+    },
+  });
+
+export const updateMyAdminOnboardingMutation = () =>
+  asMutation(updateMyAdminOnboarding, {
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: QueryKeys.myAdminOnboarding() }),
+  });
 
 const updateMyUserCache = (update: Partial<UserAdminResponseDto>) =>
   queryClient.setQueryData(getMyUserQuery().queryKey, (user) => user && { ...user, ...update });

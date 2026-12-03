@@ -1,11 +1,14 @@
 <script lang="ts">
-  import { authManager } from '#lib/managers/auth-manager.svelte.ts';
-  import { createPreloadedQuery, executeMutation } from '#lib/queries/client.ts';
+  import { createMutation, createPreloadedQuery, createQuery } from '#lib/queries/client.ts';
   import { getServerConfigQuery } from '#lib/queries/server-info.query.ts';
   import { updateAdminOnboardingMutation } from '#lib/queries/system-metadata.query.ts';
-  import { setUserOnboardingMutation } from '#lib/queries/user.query.ts';
-  import { Route } from '#lib/route.ts';
-  import { OnboardingRole } from '#lib/types.ts';
+  import {
+    getMyAdminOnboardingQuery,
+    getUserOnboardingQuery,
+    setUserOnboardingMutation,
+    updateMyAdminOnboardingMutation,
+  } from '#lib/queries/user.query.ts';
+  import { getOnboardingSteps, getPendingAdminSteps, onboardingRoute } from '#lib/utils/onboarding.ts';
   import {
     mdiCellphoneArrowDownVariant,
     mdiCloudCheckOutline,
@@ -14,9 +17,11 @@
     mdiThemeLightDark,
     mdiTranslate,
   } from '@mdi/js';
-  import { t } from 'svelte-i18n';
+  import type { Component } from 'svelte';
+  import { t, type Translations } from 'svelte-i18n';
   import { goto } from '$app/navigation';
   import { page } from '$app/state';
+  import type { PageData } from './$types';
   import OnboardingBackup from './OnboardingBackup.svelte';
   import OnboardingCard from './OnboardingCard.svelte';
   import OnboardingHello from './OnboardingHello.svelte';
@@ -27,151 +32,124 @@
   import OnboardingTheme from './OnboardingTheme.svelte';
   import OnboardingUserPrivacy from './OnboardingUserPrivacy.svelte';
 
-  const query = createPreloadedQuery(getServerConfigQuery);
-  const serverConfig = $derived(query.data);
+  let { data }: { data: PageData } = $props();
 
-  interface OnboardingStep {
-    name: string;
-    component:
-      | typeof OnboardingHello
-      | typeof OnboardingTheme
-      | typeof OnboardingStorageTemplate
-      | typeof OnboardingServerPrivacy
-      | typeof OnboardingUserPrivacy
-      | typeof OnboardingMobileApp
-      | typeof OnboardingLanguage;
-    role: OnboardingRole;
-    title?: string;
+  type StepActions = { save?: () => Promise<unknown> };
+  type Step = {
+    component: Component<Record<string, never>, StepActions>;
+    title?: Translations;
     icon?: string;
-  }
+  };
 
-  const onboardingSteps: OnboardingStep[] = $derived([
-    { name: 'hello', component: OnboardingHello, role: OnboardingRole.USER },
-    {
-      name: 'theme',
-      component: OnboardingTheme,
-      role: OnboardingRole.USER,
-      title: $t('theme'),
-      icon: mdiThemeLightDark,
-    },
-    {
-      name: 'language',
-      component: OnboardingLanguage,
-      role: OnboardingRole.USER,
-      title: $t('language'),
-      icon: mdiTranslate,
-    },
-    {
-      name: 'server_privacy',
-      component: OnboardingServerPrivacy,
-      role: OnboardingRole.SERVER,
-      title: $t('server_privacy'),
-      icon: mdiIncognito,
-    },
-    {
-      name: 'user_privacy',
-      component: OnboardingUserPrivacy,
-      role: OnboardingRole.USER,
-      title: $t('user_privacy'),
-      icon: mdiIncognito,
-    },
-    {
-      name: 'storage_template',
+  const stepDetails: Record<string, Step> = {
+    hello: { component: OnboardingHello },
+    theme: { component: OnboardingTheme, title: 'theme', icon: mdiThemeLightDark },
+    language: { component: OnboardingLanguage, title: 'language', icon: mdiTranslate },
+    server_privacy: { component: OnboardingServerPrivacy, title: 'server_privacy', icon: mdiIncognito },
+    user_privacy: { component: OnboardingUserPrivacy, title: 'user_privacy', icon: mdiIncognito },
+    storage_template: {
       component: OnboardingStorageTemplate,
-      role: OnboardingRole.SERVER,
-      title: $t('admin.storage_template_settings'),
+      title: 'admin.storage_template_settings',
       icon: mdiHarddisk,
     },
-    {
-      name: 'backup',
-      component: OnboardingBackup,
-      role: OnboardingRole.SERVER,
-      title: $t('admin.backup_onboarding_title'),
-      icon: mdiCloudCheckOutline,
-    },
-    {
-      name: 'mobile_app',
-      component: OnboardingMobileApp,
-      role: OnboardingRole.USER,
-      title: $t('mobile_app'),
-      icon: mdiCellphoneArrowDownVariant,
-    },
-  ]);
-
-  const index = $derived.by(() => {
-    const stepState = page.url.searchParams.get('step');
-    const temporaryIndex = onboardingSteps.findIndex((step) => step.name === stepState);
-    return temporaryIndex === -1 ? 0 : temporaryIndex;
-  });
-  let userRole = $derived(
-    authManager.user.isAdmin && !serverConfig.isOnboarded ? OnboardingRole.SERVER : OnboardingRole.USER,
-  );
-
-  let onboardingStepCount = $derived(onboardingSteps.filter((step) => shouldRunStep(step.role)).length);
-  let onboardingProgress = $derived(
-    onboardingSteps.filter((step, i) => shouldRunStep(step.role) && i <= index).length - 1,
-  );
-
-  const shouldRunStep = (stepRole: OnboardingRole) => {
-    return (
-      stepRole === OnboardingRole.USER ||
-      (stepRole === OnboardingRole.SERVER && userRole === OnboardingRole.SERVER && !serverConfig.isOnboarded)
-    );
+    backup: { component: OnboardingBackup, title: 'admin.backup_onboarding_title', icon: mdiCloudCheckOutline },
+    mobile_app: { component: OnboardingMobileApp, title: 'mobile_app', icon: mdiCellphoneArrowDownVariant },
   };
 
-  const previousStepIndex = $derived(onboardingSteps.findLastIndex((step, i) => shouldRunStep(step.role) && i < index));
+  const server = createPreloadedQuery(getServerConfigQuery);
+  const user = createPreloadedQuery(getUserOnboardingQuery);
+  const progress = createQuery(() => ({ ...getMyAdminOnboardingQuery(), enabled: data.isAdmin }));
+  const updateProgress = createMutation(updateMyAdminOnboardingMutation);
+  const finishServer = createMutation(updateAdminOnboardingMutation);
+  const finishUser = createMutation(setUserOnboardingMutation);
 
-  const nextStepIndex = $derived(onboardingSteps.findIndex((step, i) => shouldRunStep(step.role) && i > index));
+  let saving = $state(false);
+  let stepActions = $state<StepActions>();
+  const pendingAdminSteps = $derived(
+    data.isAdmin ? getPendingAdminSteps(progress.data ?? null, server.data.isOnboarded) : [],
+  );
+  const steps = $derived(getOnboardingSteps(user.data.isOnboarded, pendingAdminSteps));
+  const index = $derived(
+    Math.max(
+      0,
+      steps.findIndex((id) => id === page.url.searchParams.get('step')),
+    ),
+  );
+  const stepId = $derived(steps[index]);
+  const step = $derived(stepId ? stepDetails[stepId] : undefined);
+  const previousStep = $derived(steps[index - 1]);
+  const nextStep = $derived(steps[index + 1] ?? pendingAdminSteps.find((id) => id !== stepId));
+  const needsServerSetup = $derived(data.isAdmin && !server.data.isOnboarded);
+  const isAdminStep = $derived(stepId !== undefined && pendingAdminSteps.includes(stepId));
 
-  const finishUserOnboarding = () =>
-    executeMutation(setUserOnboardingMutation, [{ onboardingDto: { isOnboarded: true } }], {
-      onSuccess: () => void goto(Route.photos()),
-    });
+  const stepTitle = (id: string | undefined) => {
+    const title = id && stepDetails[id]?.title;
+    return title ? $t(title) : undefined;
+  };
 
-  const handleNextClicked = async () => {
-    if (nextStepIndex === -1) {
-      if (authManager.user.isAdmin) {
-        await executeMutation(updateAdminOnboardingMutation, [{ adminOnboardingUpdateDto: { isOnboarded: true } }], {
-          onSuccess: () => void finishUserOnboarding(),
-        });
+  $effect(() => {
+    if (!saving && !stepId && !needsServerSetup && user.data.isOnboarded) {
+      void goto(data.continueUrl, { replaceState: true });
+    }
+  });
+
+  const navigate = async (action: 'previous' | 'next' | 'skip') => {
+    const currentStep = stepId;
+    const next = nextStep;
+    const previous = previousStep;
+    saving = true;
+    try {
+      if (action !== 'skip') {
+        await stepActions?.save?.();
+      }
+      if (action === 'previous') {
+        await goto(onboardingRoute(data.continueUrl, previous));
         return;
       }
-
-      await finishUserOnboarding();
-    } else {
-      await goto(Route.onboarding({ step: onboardingSteps[nextStepIndex].name }));
-    }
-  };
-
-  const handlePrevious = async () => {
-    if (previousStepIndex === -1) {
+      if (currentStep && pendingAdminSteps.includes(currentStep) && progress.data) {
+        await updateProgress.mutateAsync([{ adminOnboardingProgressUpdateDto: { stepId: currentStep } }]);
+      }
+      if (!next && needsServerSetup) {
+        await finishServer.mutateAsync([{ adminOnboardingUpdateDto: { isOnboarded: true } }]);
+      }
+      if (!user.data.isOnboarded && (currentStep === 'mobile_app' || !next)) {
+        await finishUser.mutateAsync([{ onboardingDto: { isOnboarded: true } }]);
+      }
+      await goto(next ? onboardingRoute(data.continueUrl, next) : data.continueUrl, { replaceState: !next });
+    } catch {
       return;
+    } finally {
+      saving = false;
     }
-
-    await goto(Route.onboarding({ step: onboardingSteps[previousStepIndex].name }));
   };
-
-  const OnboardingStep = $derived(onboardingSteps[index].component);
 </script>
 
 <section id="onboarding-page" class="flex min-h-dvh min-w-dvw p-4">
   <div class="flex w-full flex-col">
-    <div class="h-2 rounded-md bg-gray-300 dark:bg-gray-600">
-      <div
-        class="progress-bar h-2 rounded-md bg-primary transition-all duration-200 ease-out"
-        style="width: {(onboardingProgress / onboardingStepCount) * 100}%"
-      ></div>
-    </div>
+    {#if steps.length > 1}
+      <div class="h-2 rounded-md bg-gray-300 dark:bg-gray-600">
+        <div
+          class="progress-bar h-2 rounded-md bg-primary transition-all duration-200 ease-out"
+          style="width: {(index / steps.length) * 100}%"
+        ></div>
+      </div>
+    {/if}
     <div class="m-auto flex w-[min(100%,800px)] place-content-center place-items-center py-8">
       <OnboardingCard
-        title={onboardingSteps[index].title}
-        icon={onboardingSteps[index].icon}
-        onNext={handleNextClicked}
-        onPrevious={handlePrevious}
-        previousTitle={onboardingSteps[previousStepIndex]?.title}
-        nextTitle={onboardingSteps[nextStepIndex]?.title}
+        title={stepTitle(stepId)}
+        icon={step?.icon}
+        disabled={saving}
+        onNext={() => navigate('next')}
+        onSkip={isAdminStep && stepActions?.save ? () => navigate('skip') : undefined}
+        onPrevious={() => navigate('previous')}
+        previousTitle={stepTitle(previousStep)}
+        nextTitle={stepTitle(nextStep)}
       >
-        <OnboardingStep />
+        {#if step}
+          {#key stepId}
+            <step.component bind:this={stepActions} />
+          {/key}
+        {/if}
       </OnboardingCard>
     </div>
   </div>

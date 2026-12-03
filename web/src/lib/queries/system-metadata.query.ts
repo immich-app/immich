@@ -4,5 +4,9 @@ import { updateAdminOnboarding } from '@immich/sdk';
 
 export const updateAdminOnboardingMutation = () =>
   asMutation(updateAdminOnboarding, {
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: QueryKeys.serverConfig() }),
+    onSuccess: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: QueryKeys.serverConfig() }),
+        queryClient.invalidateQueries({ queryKey: QueryKeys.myAdminOnboarding() }),
+      ]),
   });

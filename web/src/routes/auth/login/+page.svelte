@@ -6,10 +6,10 @@
   import { getPublicConfigQuery } from '#lib/queries/config-public.query.ts';
   import { finishOAuthMutation } from '#lib/queries/oauth.query.ts';
   import { loginWithPasskeyMutation } from '#lib/queries/passkey.query.ts';
-  import { getServerConfigQuery } from '#lib/queries/server-info.query.ts';
   import { Route } from '#lib/route.ts';
   import { oauth } from '#lib/utils.ts';
   import { getServerErrorMessage, handleError } from '#lib/utils/handle-error.ts';
+  import { getAdminOnboardingRoute, getOnboardingContinue, onboardingRoute } from '#lib/utils/onboarding.ts';
   import type { LoginResponseDto } from '@immich/sdk';
   import { Alert, Button, Field, Input, PasswordInput, Stack } from '@immich/ui';
   import { mdiShieldKeyOutline } from '@mdi/js';
@@ -30,13 +30,9 @@
   let oauthError = $state('');
   let oauthLoading = $state(true);
 
-  const queries = {
-    publicConfig: createPreloadedQuery(getPublicConfigQuery),
-    serverConfig: createPreloadedQuery(getServerConfigQuery),
-  };
-
-  const publicConfig = $derived(queries.publicConfig.data);
-  const serverConfig = $derived(queries.serverConfig.data);
+  const publicConfigQuery = createPreloadedQuery(getPublicConfigQuery);
+  const publicConfig = $derived(publicConfigQuery.data);
+  const oauthContinueKey = 'oauth-continue';
 
   const passkeySupported = browserSupportsWebAuthn();
   const passkeyEnabled = $derived(publicConfig.passkey.enabled && passkeySupported);
@@ -49,7 +45,14 @@
 
   const oauthLogin = createMutation(() => ({
     ...finishOAuthMutation(),
-    onSuccess: (user) => (user.isOnboarded ? onSuccess(user) : onOnboarding()),
+    onSuccess: (user) => {
+      const destination = sessionStorage.getItem(oauthContinueKey);
+      sessionStorage.removeItem(oauthContinueKey);
+      return onLogin(user, {
+        destination: getOnboardingContinue(Route.continue(destination ?? data.continueUrl, Route.photos())),
+        checkPassword: false,
+      });
+    },
     onError: (error) => {
       oauthError = getServerErrorMessage(error) || $t('errors.unable_to_complete_oauth_login');
       oauthLoading = false;
@@ -64,34 +67,23 @@
       : '',
   );
 
-  const onSuccess = async (user: LoginResponseDto) => {
-    await goto(data.continueUrl, { refreshAll: true });
-    eventManager.emit('AuthLogin', user);
+  const onLogin = async (user: LoginResponseDto, { destination = data.continueUrl, checkPassword = true } = {}) => {
+    if (checkPassword && !user.isAdmin && user.shouldChangePassword && publicConfig.passwordLogin.enabled) {
+      await goto(Route.changePassword());
+      return;
+    }
+
+    const adminOnboardingUrl = user.isAdmin ? await getAdminOnboardingRoute(destination, user.isOnboarded) : undefined;
+    const onboardingUrl = user.isOnboarded ? adminOnboardingUrl : onboardingRoute(destination);
+    await goto(onboardingUrl ?? destination, { refreshAll: true });
+    if (!onboardingUrl) {
+      eventManager.emit('AuthLogin', user);
+    }
   };
 
-  const onFirstLogin = () => goto(Route.changePassword());
-  const onOnboarding = () => goto(Route.onboarding());
-
-  const onLogin = async (user: LoginResponseDto) => {
-    if (user.isAdmin && !serverConfig.isOnboarded) {
-      await onOnboarding();
-      return;
-    }
-
-    // change the user password before we onboard them
-    if (!user.isAdmin && user.shouldChangePassword && publicConfig.passwordLogin.enabled) {
-      await onFirstLogin();
-      return;
-    }
-
-    // We want to onboard after the first login since their password will change
-    // and handleLogin will be called again (relogin). We then do onboarding on that next call.
-    if (!user.isOnboarded) {
-      await onOnboarding();
-      return;
-    }
-
-    await onSuccess(user);
+  const authorizeOAuth = () => {
+    sessionStorage.setItem(oauthContinueKey, data.continueUrl);
+    return oauth.authorize(location);
   };
 
   onMount(async () => {
@@ -110,8 +102,11 @@
         (publicConfig.oauth.autoLaunch && !oauth.isAutoLaunchDisabled(location)) ||
         oauth.isAutoLaunchEnabled(location)
       ) {
-        await goto(Route.login({ autoLaunch: 0 }), { replaceState: true });
-        await oauth.authorize(location);
+        const continueUrl = data.continueUrl === Route.photos() ? undefined : data.continueUrl;
+        await goto(Route.login({ autoLaunch: 0, continue: continueUrl }), {
+          replaceState: true,
+        });
+        await authorizeOAuth();
         return;
       }
     } catch (error) {
@@ -124,7 +119,7 @@
   const handleOAuthLogin = async () => {
     oauthLoading = true;
     oauthError = '';
-    const response = await oauth.authorize(location);
+    const response = await authorizeOAuth();
     if (!response) {
       oauthLoading = false;
       oauthError = $t('errors.unable_to_login_with_oauth');
