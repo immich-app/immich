@@ -2893,12 +2893,18 @@ export type PlacesResponseDto = {
     admin1name?: string;
     /** Administrative level 2 name (county/district) */
     admin2name?: string;
+    /** Country name */
+    country?: string;
+    /** ISO alpha-2 country code */
+    countryCode?: string;
     /** Latitude coordinate */
     latitude: number;
     /** Longitude coordinate */
     longitude: number;
     /** Place name */
     name: string;
+    /** Place type */
+    "type"?: string;
 };
 export type RandomSearchDto = {
     /** Filter by album IDs */
@@ -7277,14 +7283,22 @@ export function searchPerson({ name, withHidden }: {
 /**
  * Search places
  */
-export function searchPlaces({ name }: {
+export function searchPlaces({ lang, lat, lon, name, zoom }: {
+    lang?: string;
+    lat?: number;
+    lon?: number;
     name: string;
+    zoom?: number;
 }, opts?: Oazapfts.RequestOpts) {
     return oazapfts.ok(oazapfts.fetchJson<{
         status: 200;
         data: PlacesResponseDto[];
     }>(`/search/places${QS.query(QS.explode({
-        name
+        lang,
+        lat,
+        lon,
+        name,
+        zoom
     }))}`, {
         ...opts
     }));

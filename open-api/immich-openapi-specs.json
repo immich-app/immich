@@ -13447,6 +13447,51 @@
         "operationId": "searchPlaces",
         "parameters": [
           {
+            "description": "Accept-Language preferences, used when the serving search engine supports them",
+            "in": "query",
+            "name": "lang",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "x-immich-history": [
+              {
+                "state": "Added",
+                "version": "v3.5.0"
+              }
+            ]
+          },
+          {
+            "description": "Bias latitude, used together with lon",
+            "in": "query",
+            "name": "lat",
+            "required": false,
+            "schema": {
+              "type": "number"
+            },
+            "x-immich-history": [
+              {
+                "state": "Added",
+                "version": "v3.5.0"
+              }
+            ]
+          },
+          {
+            "description": "Bias longitude, used together with lat",
+            "in": "query",
+            "name": "lon",
+            "required": false,
+            "schema": {
+              "type": "number"
+            },
+            "x-immich-history": [
+              {
+                "state": "Added",
+                "version": "v3.5.0"
+              }
+            ]
+          },
+          {
             "description": "Place name to search for",
             "in": "query",
             "name": "name",
@@ -13454,6 +13499,21 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "description": "Bias zoom, used with lat and lon",
+            "in": "query",
+            "name": "zoom",
+            "required": false,
+            "schema": {
+              "type": "number"
+            },
+            "x-immich-history": [
+              {
+                "state": "Added",
+                "version": "v3.5.0"
+              }
+            ]
           }
         ],
         "responses": {
@@ -28299,6 +28359,26 @@
             "description": "Administrative level 2 name (county/district)",
             "type": "string"
           },
+          "country": {
+            "description": "Country name",
+            "type": "string",
+            "x-immich-history": [
+              {
+                "state": "Added",
+                "version": "v3.5.0"
+              }
+            ]
+          },
+          "countryCode": {
+            "description": "ISO alpha-2 country code",
+            "type": "string",
+            "x-immich-history": [
+              {
+                "state": "Added",
+                "version": "v3.5.0"
+              }
+            ]
+          },
           "latitude": {
             "description": "Latitude coordinate",
             "format": "double",
@@ -28312,6 +28392,16 @@
           "name": {
             "description": "Place name",
             "type": "string"
+          },
+          "type": {
+            "description": "Place type",
+            "type": "string",
+            "x-immich-history": [
+              {
+                "state": "Added",
+                "version": "v3.5.0"
+              }
+            ]
           }
         },
         "required": [
