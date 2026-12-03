@@ -38,8 +38,8 @@ type MetadataCursorRow = {
   id: string;
   fileCreatedAt: Date;
   localDateTime: Date;
-  fileSizeInByte: number | null;
-  rating: number | null;
+  fileSizeInByte?: number | null;
+  rating?: number | null;
 };
 
 const orderValue = (field: MetadataCursor['field'], row: MetadataCursorRow) => {

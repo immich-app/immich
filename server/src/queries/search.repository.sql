@@ -491,19 +491,15 @@ select
   "asset"."thumbhash",
   "asset"."type",
   "asset"."width",
-  "asset"."height",
-  "asset_exif"."fileSizeInByte",
-  "asset_exif"."rating"
+  "asset"."height"
 from
   "asset"
-  left join "asset_exif" on "asset"."id" = "asset_exif"."assetId"
 where
   "asset"."ownerId" = any ($1::uuid[])
   and (
     "asset"."visibility" != $2
     or "asset"."ownerId" = $3
   )
-  and true
 order by
   "asset"."fileCreatedAt" desc,
   "asset"."id" desc
@@ -539,9 +535,7 @@ select
   "asset"."thumbhash",
   "asset"."type",
   "asset"."width",
-  "asset"."height",
-  "asset_exif"."fileSizeInByte",
-  "asset_exif"."rating"
+  "asset"."height"
 from
   "asset"
   left join "asset_exif" on "asset"."id" = "asset_exif"."assetId"
@@ -599,9 +593,7 @@ select
   "asset"."thumbhash",
   "asset"."type",
   "asset"."width",
-  "asset"."height",
-  "asset_exif"."fileSizeInByte",
-  "asset_exif"."rating"
+  "asset"."height"
 from
   "asset"
   left join "asset_exif" on "asset"."id" = "asset_exif"."assetId"
@@ -647,9 +639,7 @@ select
   "asset"."thumbhash",
   "asset"."type",
   "asset"."width",
-  "asset"."height",
-  "asset_exif"."fileSizeInByte",
-  "asset_exif"."rating"
+  "asset"."height"
 from
   "asset"
   left join "asset_exif" on "asset"."id" = "asset_exif"."assetId"
@@ -695,9 +685,7 @@ select
   "asset"."thumbhash",
   "asset"."type",
   "asset"."width",
-  "asset"."height",
-  "asset_exif"."fileSizeInByte",
-  "asset_exif"."rating"
+  "asset"."height"
 from
   "asset"
   left join "asset_exif" on "asset"."id" = "asset_exif"."assetId"
@@ -743,9 +731,7 @@ select
   "asset"."thumbhash",
   "asset"."type",
   "asset"."width",
-  "asset"."height",
-  "asset_exif"."fileSizeInByte",
-  "asset_exif"."rating"
+  "asset"."height"
 from
   "asset"
   left join "asset_exif" on "asset"."id" = "asset_exif"."assetId"
@@ -791,12 +777,9 @@ select
   "asset"."thumbhash",
   "asset"."type",
   "asset"."width",
-  "asset"."height",
-  "asset_exif"."fileSizeInByte",
-  "asset_exif"."rating"
+  "asset"."height"
 from
   "asset"
-  left join "asset_exif" on "asset"."id" = "asset_exif"."assetId"
 where
   "asset"."ownerId" = any ($1::uuid[])
   and (
@@ -839,12 +822,9 @@ select
   "asset"."thumbhash",
   "asset"."type",
   "asset"."width",
-  "asset"."height",
-  "asset_exif"."fileSizeInByte",
-  "asset_exif"."rating"
+  "asset"."height"
 from
   "asset"
-  left join "asset_exif" on "asset"."id" = "asset_exif"."assetId"
 where
   "asset"."ownerId" = any ($1::uuid[])
   and (
@@ -894,12 +874,9 @@ select
   "asset"."thumbhash",
   "asset"."type",
   "asset"."width",
-  "asset"."height",
-  "asset_exif"."fileSizeInByte",
-  "asset_exif"."rating"
+  "asset"."height"
 from
   "asset"
-  left join "asset_exif" on "asset"."id" = "asset_exif"."assetId"
 where
   (
     "asset"."visibility" != $1
@@ -948,12 +925,9 @@ select
   "asset"."thumbhash",
   "asset"."type",
   "asset"."width",
-  "asset"."height",
-  "asset_exif"."fileSizeInByte",
-  "asset_exif"."rating"
+  "asset"."height"
 from
   "asset"
-  left join "asset_exif" on "asset"."id" = "asset_exif"."assetId"
 where
   "asset"."ownerId" = any ($1::uuid[])
   and (
@@ -1010,12 +984,9 @@ select
   "asset"."thumbhash",
   "asset"."type",
   "asset"."width",
-  "asset"."height",
-  "asset_exif"."fileSizeInByte",
-  "asset_exif"."rating"
+  "asset"."height"
 from
   "asset"
-  left join "asset_exif" on "asset"."id" = "asset_exif"."assetId"
 where
   (
     "asset"."visibility" != $1
@@ -1064,12 +1035,9 @@ select
   "asset"."thumbhash",
   "asset"."type",
   "asset"."width",
-  "asset"."height",
-  "asset_exif"."fileSizeInByte",
-  "asset_exif"."rating"
+  "asset"."height"
 from
   "asset"
-  left join "asset_exif" on "asset"."id" = "asset_exif"."assetId"
 where
   "asset"."ownerId" = any ($1::uuid[])
   and (
@@ -1120,12 +1088,9 @@ select
   "asset"."thumbhash",
   "asset"."type",
   "asset"."width",
-  "asset"."height",
-  "asset_exif"."fileSizeInByte",
-  "asset_exif"."rating"
+  "asset"."height"
 from
   "asset"
-  left join "asset_exif" on "asset"."id" = "asset_exif"."assetId"
 where
   "asset"."ownerId" = any ($1::uuid[])
   and (
@@ -1181,12 +1146,9 @@ select
   "asset"."thumbhash",
   "asset"."type",
   "asset"."width",
-  "asset"."height",
-  "asset_exif"."fileSizeInByte",
-  "asset_exif"."rating"
+  "asset"."height"
 from
   "asset"
-  left join "asset_exif" on "asset"."id" = "asset_exif"."assetId"
 where
   "asset"."ownerId" = any ($1::uuid[])
   and (
@@ -1235,12 +1197,9 @@ select
   "asset"."thumbhash",
   "asset"."type",
   "asset"."width",
-  "asset"."height",
-  "asset_exif"."fileSizeInByte",
-  "asset_exif"."rating"
+  "asset"."height"
 from
   "asset"
-  left join "asset_exif" on "asset"."id" = "asset_exif"."assetId"
 where
   "asset"."ownerId" = any ($1::uuid[])
   and (
@@ -1290,9 +1249,7 @@ select
   "asset"."thumbhash",
   "asset"."type",
   "asset"."width",
-  "asset"."height",
-  "asset_exif"."fileSizeInByte",
-  "asset_exif"."rating"
+  "asset"."height"
 from
   "asset"
   left join "asset_exif" on "asset"."id" = "asset_exif"."assetId"
@@ -1341,12 +1298,9 @@ select
   "asset"."thumbhash",
   "asset"."type",
   "asset"."width",
-  "asset"."height",
-  "asset_exif"."fileSizeInByte",
-  "asset_exif"."rating"
+  "asset"."height"
 from
   "asset"
-  left join "asset_exif" on "asset"."id" = "asset_exif"."assetId"
 where
   "asset"."ownerId" = any ($1::uuid[])
   and (
@@ -1389,12 +1343,9 @@ select
   "asset"."thumbhash",
   "asset"."type",
   "asset"."width",
-  "asset"."height",
-  "asset_exif"."fileSizeInByte",
-  "asset_exif"."rating"
+  "asset"."height"
 from
   "asset"
-  left join "asset_exif" on "asset"."id" = "asset_exif"."assetId"
 where
   "asset"."ownerId" = any ($1::uuid[])
   and (
@@ -1441,8 +1392,7 @@ select
   "asset"."type",
   "asset"."width",
   "asset"."height",
-  "asset_exif"."fileSizeInByte",
-  "asset_exif"."rating"
+  "asset_exif"."fileSizeInByte"
 from
   "asset"
   left join "asset_exif" on "asset"."id" = "asset_exif"."assetId"
@@ -1452,7 +1402,6 @@ where
     "asset"."visibility" != $2
     or "asset"."ownerId" = $3
   )
-  and true
 order by
   "asset_exif"."fileSizeInByte" desc nulls last,
   "asset"."id" desc
@@ -1531,7 +1480,6 @@ select
   "asset"."type",
   "asset"."width",
   "asset"."height",
-  "asset_exif"."fileSizeInByte",
   "asset_exif"."rating"
 from
   "asset"
@@ -1542,7 +1490,6 @@ where
     "asset"."visibility" != $2
     or "asset"."ownerId" = $3
   )
-  and true
 order by
   "asset_exif"."rating" asc nulls last,
   "asset"."id" asc
@@ -1578,12 +1525,9 @@ select
   "asset"."thumbhash",
   "asset"."type",
   "asset"."width",
-  "asset"."height",
-  "asset_exif"."fileSizeInByte",
-  "asset_exif"."rating"
+  "asset"."height"
 from
   "asset"
-  left join "asset_exif" on "asset"."id" = "asset_exif"."assetId"
 where
   "asset"."ownerId" = any ($1::uuid[])
   and (
@@ -1638,12 +1582,9 @@ select
   "asset"."thumbhash",
   "asset"."type",
   "asset"."width",
-  "asset"."height",
-  "asset_exif"."fileSizeInByte",
-  "asset_exif"."rating"
+  "asset"."height"
 from
   "asset"
-  left join "asset_exif" on "asset"."id" = "asset_exif"."assetId"
 where
   (
     "asset"."visibility" != $1
@@ -1702,12 +1643,9 @@ select
   "asset"."thumbhash",
   "asset"."type",
   "asset"."width",
-  "asset"."height",
-  "asset_exif"."fileSizeInByte",
-  "asset_exif"."rating"
+  "asset"."height"
 from
   "asset"
-  left join "asset_exif" on "asset"."id" = "asset_exif"."assetId"
 where
   "asset"."ownerId" = any ($1::uuid[])
   and (
@@ -1752,7 +1690,6 @@ select
   "asset"."type",
   "asset"."width",
   "asset"."height",
-  "asset_exif"."fileSizeInByte",
   "asset_exif"."rating"
 from
   "asset"
@@ -1763,7 +1700,6 @@ where
     "asset"."visibility" != $2
     or "asset"."ownerId" = $3
   )
-  and true
   and (
     ("asset_exif"."rating", "asset"."id") < ($4, $5::uuid)
     or "asset_exif"."rating" is null
@@ -1804,7 +1740,6 @@ select
   "asset"."type",
   "asset"."width",
   "asset"."height",
-  "asset_exif"."fileSizeInByte",
   "asset_exif"."rating"
 from
   "asset"
@@ -1815,7 +1750,6 @@ where
     "asset"."visibility" != $2
     or "asset"."ownerId" = $3
   )
-  and true
   and (
     "asset_exif"."rating" is null
     and "asset"."id" < $4::uuid
@@ -1858,14 +1792,12 @@ select
   "asset"."height"
 from
   "asset"
-  left join "asset_exif" on "asset"."id" = "asset_exif"."assetId"
 where
   "asset"."ownerId" = any ($1::uuid[])
   and (
     "asset"."visibility" != $2
     or "asset"."ownerId" = $3
   )
-  and true
 order by
   random()
 limit
@@ -1903,7 +1835,6 @@ select
   "asset"."height"
 from
   "asset"
-  left join "asset_exif" on "asset"."id" = "asset_exif"."assetId"
 where
   "asset"."ownerId" = any ($1::uuid[])
   and (
@@ -1952,7 +1883,6 @@ select
   smart_search.embedding <=> $1 as "distance"
 from
   "asset"
-  left join "asset_exif" on "asset"."id" = "asset_exif"."assetId"
   inner join "smart_search" on "asset"."id" = "smart_search"."assetId"
 where
   "asset"."ownerId" = any ($2::uuid[])
@@ -1960,7 +1890,6 @@ where
     "asset"."visibility" != $3
     or "asset"."ownerId" = $4
   )
-  and true
 order by
   smart_search.embedding <=> $5
 limit
@@ -2003,7 +1932,6 @@ select
   smart_search.embedding <=> $1 as "distance"
 from
   "asset"
-  left join "asset_exif" on "asset"."id" = "asset_exif"."assetId"
   inner join "smart_search" on "asset"."id" = "smart_search"."assetId"
 where
   "asset"."ownerId" = any ($2::uuid[])
@@ -2057,7 +1985,6 @@ select
   smart_search.embedding <=> $1 as "distance"
 from
   "asset"
-  left join "asset_exif" on "asset"."id" = "asset_exif"."assetId"
   inner join "smart_search" on "asset"."id" = "smart_search"."assetId"
 where
   "asset"."ownerId" = any ($2::uuid[])
@@ -2065,7 +1992,6 @@ where
     "asset"."visibility" != $3
     or "asset"."ownerId" = $4
   )
-  and true
   and smart_search.embedding <=> $5 > $6
 order by
   smart_search.embedding <=> $7
@@ -2078,14 +2004,12 @@ select
   count(*) as "total"
 from
   "asset"
-  left join "asset_exif" on "asset"."id" = "asset_exif"."assetId"
 where
   "asset"."ownerId" = any ($1::uuid[])
   and (
     "asset"."visibility" != $2
     or "asset"."ownerId" = $3
   )
-  and true
 
 -- SearchRepository.searchStatisticsV3 (with-filter)
 select
@@ -2100,9 +2024,9 @@ where
     or "asset"."ownerId" = $3
   )
   and (
-    "asset_exif"."fileSizeInByte" >= $4
-    and "asset"."fileCreatedAt" < $5
-    and "asset"."fileCreatedAt" >= $6
+    "asset"."fileCreatedAt" < $4
+    and "asset"."fileCreatedAt" >= $5
+    and "asset_exif"."fileSizeInByte" >= $6
   )
 
 -- SearchRepository.searchStatisticsV3 (with-or)
@@ -2110,7 +2034,6 @@ select
   count(*) as "total"
 from
   "asset"
-  left join "asset_exif" on "asset"."id" = "asset_exif"."assetId"
 where
   "asset"."ownerId" = any ($1::uuid[])
   and (

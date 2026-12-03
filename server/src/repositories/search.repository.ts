@@ -1,5 +1,12 @@
 import { Injectable } from '@nestjs/common';
-import { sql, type Kysely, type OrderByDirection, type Selectable, type ShallowDehydrateObject } from 'kysely';
+import {
+  expressionBuilder,
+  sql,
+  type Kysely,
+  type OrderByDirection,
+  type Selectable,
+  type ShallowDehydrateObject,
+} from 'kysely';
 import { InjectKysely } from 'nestjs-kysely';
 import z from 'zod';
 import { columns } from 'src/database.js';
@@ -210,10 +217,10 @@ export interface GetCameraLensModelsOptions {
 }
 
 const searchOrderColumns = {
-  [SearchOrderField.FileCreatedAt]: { column: 'asset.fileCreatedAt', nullable: false },
-  [SearchOrderField.LocalDateTime]: { column: 'asset.localDateTime', nullable: false },
-  [SearchOrderField.FileSizeInBytes]: { column: 'asset_exif.fileSizeInByte', nullable: true },
-  [SearchOrderField.Rating]: { column: 'asset_exif.rating', nullable: true },
+  [SearchOrderField.FileCreatedAt]: { column: 'asset.fileCreatedAt', exif: false },
+  [SearchOrderField.LocalDateTime]: { column: 'asset.localDateTime', exif: false },
+  [SearchOrderField.FileSizeInBytes]: { column: 'asset_exif.fileSizeInByte', exif: true },
+  [SearchOrderField.Rating]: { column: 'asset_exif.rating', exif: true },
 } as const;
 
 @Injectable()
@@ -556,26 +563,25 @@ export class SearchRepository {
   ) {
     const { cursor } = pagination;
     const { field, direction } = options.order ?? DEFAULT_SEARCH_ORDER;
-    const { column, nullable } = searchOrderColumns[field];
+    const { column, exif } = searchOrderColumns[field];
     const op = direction === AssetOrder.Asc ? '>' : '<';
+    const eb = expressionBuilder<DB, 'asset' | 'asset_exif'>();
     const items = await searchAssetBuilder(this.db, options, scope)
       .select(columns.searchAsset)
-      .select(['asset_exif.fileSizeInByte', 'asset_exif.rating'])
-      .$if(!!cursor, (qb) =>
-        qb.where((eb) => {
-          const { value, id } = cursor!;
-          if (value === null) {
-            return eb.and([eb(column, 'is', null), eb('asset.id', op, asUuid(id))]);
-          }
+      .$if(exif, (qb) => qb.leftJoin('asset_exif', 'asset.id', 'asset_exif.assetId').select(column))
+      .$if(!!cursor, (qb) => {
+        const { value, id } = cursor!;
+        if (value === null) {
+          return qb.where(eb.and([eb(column, 'is', null), eb('asset.id', op, asUuid(id))]));
+        }
 
-          const after = eb(eb.refTuple(column, 'asset.id'), op, eb.tuple(value, asUuid(id)));
-          return nullable ? eb.or([after, eb(column, 'is', null)]) : after;
-        }),
-      )
-      .orderBy(column, (ob) => {
+        const after = eb(eb.refTuple(column, 'asset.id'), op, eb.tuple(value, asUuid(id)));
+        return qb.where(exif ? eb.or([after, eb(column, 'is', null)]) : after);
+      })
+      .orderBy(eb.ref(column), (ob) => {
         const ordered = direction === AssetOrder.Asc ? ob.asc() : ob.desc();
         // nulls last: assets without an asset_exif row would otherwise lead descending results
-        return nullable ? ordered.nullsLast() : ordered;
+        return exif ? ordered.nullsLast() : ordered;
       })
       // id tie-break for deterministic pagination
       .orderBy('asset.id', direction)
