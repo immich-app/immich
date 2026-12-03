@@ -13453,7 +13453,13 @@
             "required": false,
             "schema": {
               "type": "string"
-            }
+            },
+            "x-immich-history": [
+              {
+                "state": "Added",
+                "version": "v3.5.0"
+              }
+            ]
           },
           {
             "description": "Bias latitude, used together with lon",
@@ -13462,7 +13468,13 @@
             "required": false,
             "schema": {
               "type": "number"
-            }
+            },
+            "x-immich-history": [
+              {
+                "state": "Added",
+                "version": "v3.5.0"
+              }
+            ]
           },
           {
             "description": "Bias longitude, used together with lat",
@@ -13471,7 +13483,13 @@
             "required": false,
             "schema": {
               "type": "number"
-            }
+            },
+            "x-immich-history": [
+              {
+                "state": "Added",
+                "version": "v3.5.0"
+              }
+            ]
           },
           {
             "description": "Place name to search for",
@@ -13489,7 +13507,13 @@
             "required": false,
             "schema": {
               "type": "number"
-            }
+            },
+            "x-immich-history": [
+              {
+                "state": "Added",
+                "version": "v3.5.0"
+              }
+            ]
           }
         ],
         "responses": {
@@ -28007,11 +28031,23 @@
           },
           "country": {
             "description": "Country name",
-            "type": "string"
+            "type": "string",
+            "x-immich-history": [
+              {
+                "state": "Added",
+                "version": "v3.5.0"
+              }
+            ]
           },
           "countryCode": {
             "description": "ISO alpha-2 country code",
-            "type": "string"
+            "type": "string",
+            "x-immich-history": [
+              {
+                "state": "Added",
+                "version": "v3.5.0"
+              }
+            ]
           },
           "latitude": {
             "description": "Latitude coordinate",
@@ -28029,7 +28065,13 @@
           },
           "type": {
             "description": "Place type",
-            "type": "string"
+            "type": "string",
+            "x-immich-history": [
+              {
+                "state": "Added",
+                "version": "v3.5.0"
+              }
+            ]
           }
         },
         "required": [

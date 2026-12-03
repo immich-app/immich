@@ -15,6 +15,7 @@ import type { GeocoderPlace } from 'src/repositories/geocoder.repository.js';
 import { isoDatetimeToDate, latitudeSchema, longitudeSchema, nonEmptyPartial, stringToBool } from 'src/validation.js';
 
 const ADDED_V3_2 = new HistoryBuilder().added('v3.2.0').getExtensions();
+const ADDED_V3_5 = new HistoryBuilder().added('v3.5.0').getExtensions();
 
 // fields deprecated in favor of the structured filter tree
 const DEPRECATED_FLAT_FIELD = {
@@ -387,10 +388,23 @@ const SearchPlacesSchema = z
         message: 'Invalid language preference',
       })
       .optional()
-      .describe('Accept-Language preferences, used when the serving search engine supports them'),
-    lat: placeSearchNumber.pipe(latitudeSchema).optional().describe('Bias latitude, used together with lon'),
-    lon: placeSearchNumber.pipe(longitudeSchema).optional().describe('Bias longitude, used together with lat'),
-    zoom: placeSearchNumber.pipe(z.int().min(0).max(18)).optional().describe('Bias zoom, used with lat and lon'),
+      .describe('Accept-Language preferences, used when the serving search engine supports them')
+      .meta(ADDED_V3_5),
+    lat: placeSearchNumber
+      .pipe(latitudeSchema)
+      .optional()
+      .describe('Bias latitude, used together with lon')
+      .meta(ADDED_V3_5),
+    lon: placeSearchNumber
+      .pipe(longitudeSchema)
+      .optional()
+      .describe('Bias longitude, used together with lat')
+      .meta(ADDED_V3_5),
+    zoom: placeSearchNumber
+      .pipe(z.int().min(0).max(18))
+      .optional()
+      .describe('Bias zoom, used with lat and lon')
+      .meta(ADDED_V3_5),
   })
   .refine(({ lat, lon, zoom }) => (lat === undefined ? lon === undefined && zoom === undefined : lon !== undefined), {
     message: 'Location bias requires both lat and lon',
@@ -409,9 +423,9 @@ export class PlacesResponseDto extends createZodDto({
   longitude: z.number().meta({ format: 'double' }).describe('Longitude coordinate'),
   admin1name: z.string().optional().describe('Administrative level 1 name (state/province)'),
   admin2name: z.string().optional().describe('Administrative level 2 name (county/district)'),
-  country: z.string().optional().describe('Country name'),
-  countryCode: z.string().optional().describe('ISO alpha-2 country code'),
-  type: z.string().optional().describe('Place type'),
+  country: z.string().optional().describe('Country name').meta(ADDED_V3_5),
+  countryCode: z.string().optional().describe('ISO alpha-2 country code').meta(ADDED_V3_5),
+  type: z.string().optional().describe('Place type').meta(ADDED_V3_5),
 }) {}
 
 export class SearchSuggestionRequestDto extends createZodDto({
