@@ -585,6 +585,11 @@ jobs:
           username: ${{ github.repository_owner }}
           password: ${{ steps.token.outputs.token }}
 
+      - name: Prepare geocoder fixture
+        env:
+          GEOCODER_FIXTURE_URL: ${{ vars.IMMICH_E2E_GEOCODER_FIXTURE_URL }}
+        run: bash prepare-geocoder-fixture.sh "$GEOCODER_FIXTURE_URL"
+
       - name: Start Docker Compose
         id: docker
         shell: bash
@@ -679,6 +684,11 @@ jobs:
           registry: ghcr.io
           username: ${{ github.repository_owner }}
           password: ${{ steps.token.outputs.token }}
+
+      - name: Prepare geocoder fixture
+        env:
+          GEOCODER_FIXTURE_URL: ${{ vars.IMMICH_E2E_GEOCODER_FIXTURE_URL }}
+        run: bash prepare-geocoder-fixture.sh "$GEOCODER_FIXTURE_URL"
 
       - name: Docker build
         id: docker

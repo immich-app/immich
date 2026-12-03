@@ -30,19 +30,45 @@ services:
       DB_PASSWORD: postgres
       DB_DATABASE_NAME: immich
       IMMICH_CONFIG_MACHINE_LEARNING_ENABLED: 'false'
+      IMMICH_CONFIG_REVERSE_GEOCODING_GEOCODER_MIRROR_URL: http://geocoder-mirror:8080
+      IMMICH_CONFIG_REVERSE_GEOCODING_GEOCODER_CUSTOMISE_REGION: test
       IMMICH_TELEMETRY_INCLUDE: all
       IMMICH_ENV: testing
       IMMICH_PORT: '2285'
       IMMICH_IGNORE_MOUNT_CHECK_ERRORS: 'true'
     volumes:
       - ./test-assets:/test-assets
+      - type: bind
+        source: ${IMMICH_E2E_GEOCODER_FIXTURE_DIR:-./geocoder-fixture}/seed/cities
+        target: /build/geocoder/cities
+        read_only: true
+        bind:
+          create_host_path: false
     depends_on:
       redis:
         condition: service_started
       database:
         condition: service_healthy
+      geocoder-mirror:
+        condition: service_healthy
     ports:
       - 2285:2285
+
+  geocoder-mirror:
+    image: busybox:1.37.0@sha256:a7dbc319b1438115a207e11930dc4bb3e643dcb3ec0bdd694bb36cd8fad289ec
+    command: [httpd, -f, -p, '8080', -h, /mirror]
+    volumes:
+      - type: bind
+        source: ${IMMICH_E2E_GEOCODER_FIXTURE_DIR:-./geocoder-fixture}/mirror
+        target: /mirror
+        read_only: true
+        bind:
+          create_host_path: false
+    healthcheck:
+      test: [CMD, wget, -qO, /dev/null, 'http://127.0.0.1:8080/builds/latest.json']
+      interval: 1s
+      timeout: 2s
+      retries: 10
 
   redis:
     container_name: immich-e2e-redis
