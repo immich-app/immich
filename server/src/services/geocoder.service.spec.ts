@@ -197,6 +197,16 @@ describe(GeocoderService.name, () => {
     expect(mocks.geocoderMirror.target).not.toHaveBeenCalled();
   });
 
+  it('requires a matching installed preset even when two catalog presets have identical axes', async () => {
+    const { sut, mocks, config } = setup();
+    config.reverseGeocoding.geocoder.updates = GeocoderUpdates.Off;
+    config.reverseGeocoding.geocoder.preset = GeocoderPreset.Streets;
+    mocks.geocoder.cachedManifest.mockResolvedValue({ mirror: config.reverseGeocoding.geocoder.mirrorUrl, manifest });
+    mocks.geocoder.seedStamp.mockResolvedValue(null);
+    await expect(sut.validate({ newConfig: config, oldConfig: defaults })).rejects.toThrow('mirror');
+    expect(mocks.geocoder.matchesStamp).toHaveBeenCalledWith(config.reverseGeocoding.geocoder, stamp, manifest);
+  });
+
   it('recovers offline status from the live stamp after a database restore', async () => {
     const { sut, config, mocks } = setup();
     config.reverseGeocoding.geocoder.updates = GeocoderUpdates.Off;

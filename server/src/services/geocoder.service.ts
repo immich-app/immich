@@ -31,6 +31,7 @@ import { BaseService } from 'src/services/base.service.js';
 import type { JobOf, SystemMetadata } from 'src/types.js';
 import { handlePromiseError } from 'src/utils/misc.js';
 
+type OfflineSeed = { config: GeocoderConfig; selection: geocoder.Selection };
 type State = SystemMetadata[SystemMetadataKey.GeocoderState];
 type Patch = Extract<geocoder.UpdatePlan, { kind: 'patch' }>;
 const stateKey = SystemMetadataKey.GeocoderState;
@@ -43,7 +44,7 @@ export class GeocoderService extends BaseService {
   private scheduled = false;
   private openError?: string;
   private selectionError?: string;
-  private offlineSeed?: geocoder.Selection;
+  private offlineSeed?: OfflineSeed;
   private enabled = false;
   private get paths() {
     const { storage, resourcePaths } = this.configRepository.getEnv();
@@ -74,11 +75,7 @@ export class GeocoderService extends BaseService {
       ) {
         await this.target(config, AbortSignal.timeout(GeocoderValidationTimeout));
       }
-    } else if (
-      !wanted ||
-      (!isEqual(wanted, this.geocoderRepository.serving()?.stamp.selection) &&
-        !isEqual(wanted, await this.seedSelection(config, manifest)))
-    ) {
+    } else if (!wanted || (!this.servingSelection(config, manifest) && !(await this.seedSelection(config, manifest)))) {
       throw new Error('Configure a dataset mirror to install this selection');
     }
   }
@@ -98,8 +95,14 @@ export class GeocoderService extends BaseService {
     return stamp && this.geocoderRepository.matchesStamp(config, stamp, manifest) ? stamp.selection : null;
   }
 
-  private async knownSelection(config: GeocoderConfig, manifest: geocoder.Manifest | null) {
+  private servingSelection(config: GeocoderConfig, manifest: geocoder.Manifest | null) {
     const serving = this.geocoderRepository.serving();
+    return serving && this.geocoderRepository.matchesStamp(config, serving.stamp, manifest)
+      ? serving.stamp.selection
+      : null;
+  }
+
+  private async knownSelection(config: GeocoderConfig, manifest: geocoder.Manifest | null) {
     if (manifest) {
       try {
         return this.geocoderRepository.resolveSelection(manifest, config);
@@ -107,10 +110,7 @@ export class GeocoderService extends BaseService {
         return null;
       }
     }
-    if (serving && this.geocoderRepository.matchesStamp(config, serving.stamp, manifest)) {
-      return serving.stamp.selection;
-    }
-    return this.seedSelection(config, manifest);
+    return this.servingSelection(config, manifest) ?? this.seedSelection(config, manifest);
   }
 
   @OnEvent({ name: 'ConfigUpdate', server: true })
@@ -138,9 +138,12 @@ export class GeocoderService extends BaseService {
     if (config.updates === 'off') {
       try {
         const manifest = await this.cachedManifest(config);
-        const seed = await this.seedSelection(config, manifest);
-        if (seed && (!manifest || isEqual(seed, this.geocoderRepository.resolveSelection(manifest, config)))) {
-          this.offlineSeed = seed;
+        if (manifest) {
+          this.geocoderRepository.resolveSelection(manifest, config);
+        }
+        const selection = await this.seedSelection(config, manifest);
+        if (selection) {
+          this.offlineSeed = { config, selection };
         }
       } catch (error) {
         this.selectionError = String(error);
@@ -174,8 +177,9 @@ export class GeocoderService extends BaseService {
     }
     if (config.updates === 'off') {
       try {
-        const desired = await this.knownSelection(config, await this.cachedManifest(config));
-        if (!desired || !isEqual(desired, this.geocoderRepository.serving()?.stamp.selection)) {
+        const manifest = await this.cachedManifest(config);
+        const desired = await this.knownSelection(config, manifest);
+        if (!desired || !this.servingSelection(config, manifest)) {
           this.selectionError = 'Configure a dataset mirror to install this selection';
         }
       } catch (error) {
@@ -205,7 +209,7 @@ export class GeocoderService extends BaseService {
     }
   }
 
-  private async openServing(badGeneration?: string, offlineSeed?: geocoder.Selection) {
+  private async openServing(badGeneration?: string, offlineSeed?: OfflineSeed) {
     try {
       this.openError = await this.reloadReader(this.paths, offlineSeed, badGeneration);
     } catch (error) {
@@ -214,7 +218,7 @@ export class GeocoderService extends BaseService {
     }
   }
 
-  private reloadReader({ root, seed }: DatasetPaths, offlineSeed?: geocoder.Selection, badGeneration?: string) {
+  private reloadReader({ root, seed }: DatasetPaths, offlineSeed?: OfflineSeed, badGeneration?: string) {
     return this.readerLock.acquire('reader', async () => {
       const datasets = this.geocoderRepository;
       if (badGeneration) {
@@ -235,11 +239,13 @@ export class GeocoderService extends BaseService {
           }
         }
         if (name && !this.quarantined.has(name)) {
-          const stamp =
-            serving?.name === name
-              ? serving.stamp
-              : offlineSeed && (await datasets.readStamp(join(root, 'generations', name)));
-          if (!offlineSeed || isEqual(stamp?.selection, offlineSeed)) {
+          let useLive = true;
+          if (offlineSeed) {
+            const stamp =
+              serving?.name === name ? serving.stamp : await datasets.readStamp(join(root, 'generations', name));
+            useLive = datasets.matchesStamp(offlineSeed.config, stamp, null, offlineSeed.selection);
+          }
+          if (useLive) {
             if (serving?.name !== name) {
               await datasets.openLive(root, name);
             }

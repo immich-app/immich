@@ -92,8 +92,13 @@ export class GeocoderRepository {
     return Object.fromEntries(Object.entries({ ...axes, poi_tier: poiTier }).filter(([, value]) => value !== null));
   }
 
-  matchesStamp(config: GeocoderConfig, stamp: geocoder.Stamp, manifest: geocoder.Manifest | null) {
-    return geocoder.stampMatches(stamp, manifest, config.preset, this.overrides(config));
+  matchesStamp(
+    config: GeocoderConfig,
+    stamp: geocoder.Stamp,
+    manifest: geocoder.Manifest | null,
+    overrides: Partial<geocoder.Selection> = this.overrides(config),
+  ) {
+    return geocoder.stampMatches(stamp, manifest, config.preset, overrides);
   }
 
   resolveSelection(manifest: DatasetManifest, config: GeocoderConfig) {
