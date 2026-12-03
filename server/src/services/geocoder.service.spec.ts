@@ -84,6 +84,11 @@ const setup = () => {
   return { sut, mocks, config };
 };
 
+const answeredBy = ({ preset, selection }: { preset: string; selection: string }) => ({
+  geocodePreset: preset,
+  geocodeSelection: selection,
+});
+
 describe(GeocoderService.name, () => {
   const geocoding = {
     requestId: 'abc',
@@ -100,10 +105,6 @@ describe(GeocoderService.name, () => {
     updateId: 'before',
     lockedProperties: null,
   };
-  const answeredBy = ({ preset, selection }: { preset: string; selection: string }) => ({
-    geocodePreset: preset,
-    geocodeSelection: selection,
-  });
 
   it('streams a thousand IDs per job and stops a superseded scan', async () => {
     const { sut, mocks } = setup();

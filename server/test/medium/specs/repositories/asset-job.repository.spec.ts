@@ -132,8 +132,10 @@ describe(AssetJobRepository.name, () => {
       const unanswered = await add(null);
       const noGps = await add(null, false);
       const created = new Set([current, otherRegion, otherPreset, unanswered, noGps]);
-      const scan = async (force: boolean) =>
-        (await consume(sut.streamForGeocoding(target, force))).map(({ id }) => id).filter((id) => created.has(id));
+      const scan = async (force: boolean) => {
+        const rows = await consume(sut.streamForGeocoding(target, force));
+        return rows.map(({ id }) => id).filter((id) => created.has(id));
+      };
 
       expect(await scan(false)).toEqual([otherRegion, otherPreset, unanswered].toSorted());
       expect(await scan(true)).toEqual([current, otherRegion, otherPreset, unanswered].toSorted());
@@ -152,7 +154,8 @@ describe(AssetJobRepository.name, () => {
         ...mapGeocode(reverseAnswer, geocoderStamp),
       });
 
-      const { exifInfo } = (await sut.getForGenerateThumbnailJob(asset.id))!;
+      const job = await sut.getForGenerateThumbnailJob(asset.id);
+      const { exifInfo } = job!;
       expect(exifInfo).toMatchObject({ latitude: 39, longitude: -108 });
       expect(Object.keys(exifInfo).filter((key) => key.startsWith('geocode'))).toEqual([]);
     });
