@@ -141,6 +141,19 @@ describe(GeocoderService.name, () => {
     }
   });
 
+  it('does not reopen a reader after disabling geocoding while a swap is loading state', async () => {
+    const { sut, mocks, config } = setup();
+    await sut.onBootstrap({ newConfig: config });
+    const metadata = Promise.withResolvers<null>();
+    mocks.systemMetadata.get.mockImplementationOnce(() => metadata.promise);
+    const reload = sut.reload();
+    await sut.onShutdown();
+    mocks.geocoder.current.mockClear();
+    metadata.resolve(null);
+    await reload;
+    expect(mocks.geocoder.current).not.toHaveBeenCalled();
+  });
+
   it('starts the bundled reader when the volume check fails', async () => {
     const { sut, mocks, config } = setup();
     mocks.geocoder.disk.mockRejectedValueOnce(new Error('volume unavailable'));

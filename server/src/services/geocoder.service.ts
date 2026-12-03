@@ -28,7 +28,6 @@ import type { ArgOf } from 'src/repositories/event.repository.js';
 import type { GeocoderConfig } from 'src/repositories/geocoder-mirror.repository.js';
 import type { DatasetPaths } from 'src/repositories/geocoder.repository.js';
 import { BaseService } from 'src/services/base.service.js';
-import { assemblyCopyBytes, loadGeocoderChain } from 'src/services/geocoder-update.js';
 import type { JobOf, SystemMetadata } from 'src/types.js';
 import { handlePromiseError } from 'src/utils/misc.js';
 
@@ -78,7 +77,7 @@ export class GeocoderService extends BaseService {
     } else if (
       !wanted ||
       (!isEqual(wanted, this.geocoderRepository.serving()?.stamp.selection) &&
-        !isEqual(wanted, await this.geocoderRepository.seedSelection(this.paths.seed, config, manifest)))
+        !isEqual(wanted, await this.seedSelection(config, manifest)))
     ) {
       throw new Error('Configure a dataset mirror to install this selection');
     }
@@ -92,6 +91,11 @@ export class GeocoderService extends BaseService {
   private async cachedManifest(config: GeocoderConfig) {
     const cached = await this.geocoderRepository.cachedManifest(this.paths.root);
     return cached && (config.updates === 'off' || cached.mirror === config.mirrorUrl) ? cached.manifest : null;
+  }
+
+  private async seedSelection(config: GeocoderConfig, manifest: geocoder.Manifest | null) {
+    const stamp = await this.geocoderRepository.seedStamp(this.paths.seed);
+    return stamp && this.geocoderRepository.matchesStamp(config, stamp, manifest) ? stamp.selection : null;
   }
 
   private async knownSelection(config: GeocoderConfig, manifest: geocoder.Manifest | null) {
@@ -108,7 +112,7 @@ export class GeocoderService extends BaseService {
     if (serving && this.geocoderRepository.matchesStamp(config, serving.stamp, manifest)) {
       return serving.stamp.selection;
     }
-    return this.geocoderRepository.seedSelection(this.paths.seed, config, manifest);
+    return this.seedSelection(config, manifest);
   }
 
   @OnEvent({ name: 'ConfigUpdate', server: true })
@@ -135,9 +139,7 @@ export class GeocoderService extends BaseService {
     }
     if (config.updates === 'off') {
       try {
-        this.offlineSeed =
-          (await this.geocoderRepository.seedSelection(this.paths.seed, config, await this.cachedManifest(config))) ??
-          undefined;
+        this.offlineSeed = (await this.seedSelection(config, await this.cachedManifest(config))) ?? undefined;
       } catch (error) {
         this.selectionError = String(error);
       }
@@ -196,7 +198,9 @@ export class GeocoderService extends BaseService {
       return;
     }
     const state = await this.systemMetadataRepository.get(stateKey);
-    await this.openServing(state?.badGeneration, this.offlineSeed);
+    if (this.enabled) {
+      await this.openServing(state?.badGeneration, this.offlineSeed);
+    }
   }
 
   private async openServing(badGeneration?: string, offlineSeed?: geocoder.Selection) {
@@ -442,7 +446,7 @@ export class GeocoderService extends BaseService {
           : 0,
       availableBytes,
     };
-    await loadGeocoderChain(this.geocoderMirrorRepository, this.geocoderRepository, config.mirrorUrl, request, signal);
+    await this.loadGeocoderChain(config.mirrorUrl, request, signal);
     const auditInterval =
       serving && serving.bytes >= GeocoderWeeklyAuditBytes
         ? GeocoderAuditInterval.weeklyForMultiGigabyteReads
@@ -476,7 +480,7 @@ export class GeocoderService extends BaseService {
       await save({ phase: GeocoderPhase.Ready, badGeneration: undefined });
       return JobStatus.Success;
     }
-    const copyBytes = await assemblyCopyBytes(this.geocoderRepository, root, request, plan);
+    const copyBytes = await this.assemblyCopyBytes(root, request, plan);
     const requiredBytes = plan.disk.total + copyBytes;
     const shortfall = Math.max(0, requiredBytes - availableBytes);
     await save({ requiredBytes, shortfall });
@@ -524,6 +528,88 @@ export class GeocoderService extends BaseService {
     } finally {
       await this.geocoderRepository.resetStaging(root);
     }
+  }
+
+  private async loadGeocoderChain(base: string, request: geocoder.PlanRequest, signal: AbortSignal) {
+    let date = request.latest.latest;
+    for (;;) {
+      signal.throwIfAborted();
+      const decision = this.geocoderRepository.planUpdate(request);
+      if (decision.kind !== 'fresh') {
+        return;
+      }
+      const build = request.builds[date];
+      const prefix = `builds/${date}/`;
+      switch (decision.reason) {
+        case 'checksum': {
+          if (build.checksums !== undefined) {
+            return;
+          }
+          const checksums = await this.geocoderMirrorRepository.readText(base, prefix + 'checksums.sha256', signal);
+          if (!checksums) {
+            return;
+          }
+          build.checksums = checksums;
+          break;
+        }
+        case 'patch': {
+          if (build.patchSizes) {
+            return;
+          }
+          const files = this.geocoderRepository.resolve(build.manifest, request.wanted, false);
+          build.patchSizes = {};
+          for (const dir of new Set(Object.values(files.files).map(({ source }) => dirname(source)))) {
+            const path = `${dir}/patch.gcpatch`;
+            const size = await this.geocoderMirrorRepository.size(base, prefix + path, signal);
+            if (size !== undefined) {
+              build.patchSizes[path] = size;
+            }
+          }
+          break;
+        }
+        case 'chain': {
+          const previous = build.manifest.build.previous;
+          if (!previous || previous <= request.local!.buildDate || previous >= date || request.builds[previous]) {
+            return;
+          }
+          const manifest = await this.geocoderMirrorRepository.readText(
+            base,
+            `builds/${previous}/configurations.json`,
+            signal,
+          );
+          if (!manifest) {
+            return;
+          }
+          request.builds[previous] = { manifest: JSON.parse(manifest) };
+          date = previous;
+          break;
+        }
+        default: {
+          return;
+        }
+      }
+    }
+  }
+
+  private async assemblyCopyBytes(
+    root: string,
+    request: geocoder.PlanRequest,
+    plan: Extract<geocoder.UpdatePlan, { kind: 'patch' | 'fresh' }>,
+  ) {
+    if (await this.geocoderRepository.canLink(root, join(root, '.lock'))) {
+      return 0;
+    }
+    const dates = plan.kind === 'patch' ? plan.dates : [request.latest.latest];
+    return Math.max(
+      ...dates.map((date) => {
+        const { files } = this.geocoderRepository.resolve(
+          request.builds[date].manifest,
+          request.wanted,
+          plan.kind === 'fresh',
+        );
+        return Object.values(files).reduce((bytes, file) => bytes + file.size, 0);
+      }),
+    );
   }
 
   private async patch(

@@ -56,10 +56,9 @@ export class GeocoderRepository {
     return JSON.parse(await readFile(join(path, '.generation.json'), 'utf8'));
   }
 
-  async seedSelection(seed: string, config: GeocoderConfig, manifest: geocoder.Manifest | null) {
+  async seedStamp(seed: string) {
     try {
-      const stamp = await this.readStamp(seed);
-      return this.matchesStamp(config, stamp, manifest) ? stamp.selection : null;
+      return await this.readStamp(seed);
     } catch (error) {
       if (isMissing(error)) {
         return null;

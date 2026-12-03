@@ -70,7 +70,7 @@ it('retains quarantine across a failed repair and clears it after a worker publi
   disk.matchesStamp.mockReturnValue(true);
   disk.disk.mockResolvedValue({ availableBytes: 0, network: false });
   disk.cachedManifest.mockResolvedValue(null);
-  disk.seedSelection.mockResolvedValue(null);
+  disk.seedStamp.mockResolvedValue(null);
   expect(await reader.getStatus()).toMatchObject({
     lastCheck: expect.any(String),
     phase: GeocoderPhase.Error,

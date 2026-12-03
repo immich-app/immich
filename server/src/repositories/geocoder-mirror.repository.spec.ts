@@ -9,7 +9,8 @@ import { GeocoderPreset } from 'src/enum.js';
 import { GeocoderMirrorRepository, type DatasetManifest } from 'src/repositories/geocoder-mirror.repository.js';
 import { GeocoderRepository } from 'src/repositories/geocoder.repository.js';
 import { ProcessRepository } from 'src/repositories/process.repository.js';
-import { assemblyCopyBytes, loadGeocoderChain } from 'src/services/geocoder-update.js';
+import { GeocoderService } from 'src/services/geocoder.service.js';
+import { newTestService } from 'test/utils.js';
 
 const wanted = { region: 'test', mode: 'admin', quality: 'exact', poi_tier: 'none', water: 'none', names: 'en' };
 const source = 'test/admin/places.bin';
@@ -25,6 +26,7 @@ describe(GeocoderMirrorRepository.name, () => {
   let base: string;
   const mirror = new GeocoderMirrorRepository();
   const datasets = new GeocoderRepository(new ProcessRepository());
+  const service = newTestService(GeocoderService, { geocoder: datasets, geocoderMirror: mirror }).sut;
   const signal = new AbortController().signal;
   const put = async (path: string, content: string) => {
     await mkdir(dirname(join(root, path)), { recursive: true });
@@ -85,7 +87,7 @@ describe(GeocoderMirrorRepository.name, () => {
 
   it('resolves multi-gigabyte manifest sizes and walks retained patches without fetching the local manifest', async () => {
     const input = await request();
-    await loadGeocoderChain(mirror, datasets, base, input, signal);
+    await service['loadGeocoderChain'](base, input, signal);
     expect(await datasets.plan(input)).toMatchObject({
       kind: 'patch',
       dates: [second, latest],
@@ -101,7 +103,7 @@ describe(GeocoderMirrorRepository.name, () => {
   ])('falls back to a full download for a pruned %s', async (file, reason) => {
     const input = await request();
     await rm(join(root, 'builds', file));
-    await loadGeocoderChain(mirror, datasets, base, input, signal);
+    await service['loadGeocoderChain'](base, input, signal);
     expect(await datasets.plan(input)).toMatchObject({ kind: 'fresh', reason });
   });
 
@@ -112,20 +114,20 @@ describe(GeocoderMirrorRepository.name, () => {
     } else {
       input.latest.oldest_patches = latest;
     }
-    await loadGeocoderChain(mirror, datasets, base, input, signal);
+    await service['loadGeocoderChain'](base, input, signal);
     expect(await datasets.plan(input)).toMatchObject({ kind: 'fresh', reason });
   });
 
   it('budgets the largest extra assembly copy when staging cannot hard-link', async () => {
     const input = await request();
-    await loadGeocoderChain(mirror, datasets, base, input, signal);
+    await service['loadGeocoderChain'](base, input, signal);
     const plan = await datasets.plan(input);
     assert.ok(plan.kind === 'patch');
     await datasets.withWriter(root, async () => {
-      expect(await assemblyCopyBytes(datasets, root, input, plan)).toBe(0);
+      expect(await service['assemblyCopyBytes'](root, input, plan)).toBe(0);
       const probe = vi.spyOn(datasets, 'canLink').mockResolvedValue(false);
       try {
-        expect(await assemblyCopyBytes(datasets, root, input, plan)).toBe(5 * GiB);
+        expect(await service['assemblyCopyBytes'](root, input, plan)).toBe(5 * GiB);
       } finally {
         probe.mockRestore();
       }
