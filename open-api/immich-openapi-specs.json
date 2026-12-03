@@ -17916,6 +17916,101 @@
         "x-immich-state": "Stable"
       }
     },
+    "/users/me/admin-onboarding": {
+      "get": {
+        "description": "Retrieve pending onboarding steps for the current administrator.",
+        "operationId": "getMyAdminOnboarding",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminOnboardingProgressResponseDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          },
+          {
+            "api_key": []
+          }
+        ],
+        "summary": "Get my admin onboarding progress",
+        "tags": [
+          "Users"
+        ],
+        "x-immich-admin-only": true,
+        "x-immich-history": [
+          {
+            "state": "Added",
+            "version": "v3.4.0"
+          },
+          {
+            "state": "Beta",
+            "version": "v3.4.0"
+          }
+        ],
+        "x-immich-permission": "userOnboarding.read",
+        "x-immich-state": "Beta"
+      },
+      "patch": {
+        "description": "Mark an onboarding step as seen by the current administrator.",
+        "operationId": "updateMyAdminOnboarding",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdminOnboardingProgressUpdateDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          },
+          {
+            "api_key": []
+          }
+        ],
+        "summary": "Update my admin onboarding progress",
+        "tags": [
+          "Users"
+        ],
+        "x-immich-admin-only": true,
+        "x-immich-history": [
+          {
+            "state": "Added",
+            "version": "v3.4.0"
+          },
+          {
+            "state": "Beta",
+            "version": "v3.4.0"
+          }
+        ],
+        "x-immich-permission": "userOnboarding.update",
+        "x-immich-state": "Beta"
+      }
+    },
     "/users/me/calendar-heatmap": {
       "get": {
         "description": "Retrieve activity counts for a specified period, in a calendar heatmap format.",
@@ -21000,6 +21095,34 @@
         },
         "required": [
           "deleteDelay"
+        ],
+        "type": "object"
+      },
+      "AdminOnboardingProgressResponseDto": {
+        "properties": {
+          "pendingSteps": {
+            "description": "Pending admin onboarding step IDs in display order",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "pendingSteps"
+        ],
+        "type": "object"
+      },
+      "AdminOnboardingProgressUpdateDto": {
+        "properties": {
+          "stepId": {
+            "description": "ID of the completed or skipped admin onboarding step",
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "stepId"
         ],
         "type": "object"
       },

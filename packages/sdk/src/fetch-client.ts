@@ -3465,6 +3465,14 @@ export type UserUpdateMeDto = {
     /** User name */
     name?: string | null;
 };
+export type AdminOnboardingProgressResponseDto = {
+    /** Pending admin onboarding step IDs in display order */
+    pendingSteps: string[];
+};
+export type AdminOnboardingProgressUpdateDto = {
+    /** ID of the completed or skipped admin onboarding step */
+    stepId: string;
+};
 export type OnboardingResponseDto = {
     /** Is user onboarded */
     isOnboarded: boolean;
@@ -8174,6 +8182,29 @@ export function updateMyUser({ userUpdateMeDto }: {
         ...opts,
         method: "PATCH",
         body: userUpdateMeDto
+    })));
+}
+/**
+ * Get my admin onboarding progress
+ */
+export function getMyAdminOnboarding(opts?: Oazapfts.RequestOpts) {
+    return oazapfts.ok(oazapfts.fetchJson<{
+        status: 200;
+        data: AdminOnboardingProgressResponseDto;
+    }>("/users/me/admin-onboarding", {
+        ...opts
+    }));
+}
+/**
+ * Update my admin onboarding progress
+ */
+export function updateMyAdminOnboarding({ adminOnboardingProgressUpdateDto }: {
+    adminOnboardingProgressUpdateDto: AdminOnboardingProgressUpdateDto;
+}, opts?: Oazapfts.RequestOpts) {
+    return oazapfts.ok(oazapfts.fetchText("/users/me/admin-onboarding", oazapfts.json({
+        ...opts,
+        method: "PATCH",
+        body: adminOnboardingProgressUpdateDto
     })));
 }
 /**
