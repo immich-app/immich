@@ -87,6 +87,7 @@ export interface EnvData {
 
   resourcePaths: {
     lockFile: string;
+    geocoderSeed: string;
     geodata: {
       dateFile: string;
       admin1: string;
@@ -365,6 +366,7 @@ const getEnv = (): EnvData => {
 
     resourcePaths: {
       lockFile: join(buildFolder, 'build-lock.json'),
+      geocoderSeed: join(buildFolder, 'geocoder', 'cities'),
       geodata: {
         dateFile: join(folders.geodata, 'geodata-date.txt'),
         admin1: join(folders.geodata, 'admin1CodesASCII.txt'),

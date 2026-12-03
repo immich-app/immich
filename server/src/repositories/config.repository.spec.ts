@@ -11,6 +11,7 @@ const resetEnv = () => {
   for (const env of [
     'IMMICH_ALLOW_EXTERNAL_PLUGINS',
     'IMMICH_ALLOW_SETUP',
+    'IMMICH_BUILD_DATA',
     'IMMICH_ENV',
     'IMMICH_WORKERS_INCLUDE',
     'IMMICH_WORKERS_EXCLUDE',
@@ -89,6 +90,13 @@ describe('getEnv', () => {
 
     expect(config.plugins.external).toEqual({ allow: false });
     expect(config.setup).toEqual({ allow: true });
+    expect(config.resourcePaths.geocoderSeed).toBe('/build/geocoder/cities');
+  });
+
+  it('resolves the Cities seed under the build data override', () => {
+    process.env.IMMICH_BUILD_DATA = '/custom/build';
+
+    expect(getEnv().resourcePaths.geocoderSeed).toBe('/custom/build/geocoder/cities');
   });
 
   describe('configOverrides', () => {
