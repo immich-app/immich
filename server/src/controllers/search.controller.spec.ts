@@ -18,6 +18,46 @@ describe(SearchController.name, () => {
     ctx.reset();
   });
 
+  describe('GET /search/places', () => {
+    it('accepts language and numeric location bias options', async () => {
+      service.searchPlaces.mockResolvedValue([]);
+      await request(ctx.getHttpServer())
+        .get('/search/places')
+        .query({ name: 'Fixture', lang: 'en-GB,fr;q=0.8', lat: 0, lon: -108, zoom: 0 })
+        .expect(200, []);
+      expect(service.searchPlaces).toHaveBeenCalledWith({
+        name: 'Fixture',
+        lang: 'en-GB,fr;q=0.8',
+        lat: 0,
+        lon: -108,
+        zoom: 0,
+      });
+    });
+
+    it.each([
+      { lat: 0 },
+      { lon: 0 },
+      { zoom: 0 },
+      { lat: '', lon: '' },
+      { lat: ' ', lon: 0 },
+      { lat: 0, lon: 0, zoom: '' },
+      { lat: 91, lon: 0 },
+      { lat: 0, lon: 181 },
+      { lat: 0, lon: 0, zoom: 19 },
+    ])('rejects an invalid location bias %j', async (bias) => {
+      await request(ctx.getHttpServer())
+        .get('/search/places')
+        .query({ name: 'Fixture', ...bias })
+        .expect(400);
+      expect(service.searchPlaces).not.toHaveBeenCalled();
+    });
+
+    it.each(['en;q=bad', 'en ;q=0.5'])('rejects an invalid language preference %j', async (lang) => {
+      await request(ctx.getHttpServer()).get('/search/places').query({ name: 'Fixture', lang }).expect(400);
+      expect(service.searchPlaces).not.toHaveBeenCalled();
+    });
+  });
+
   describe('POST /search/metadata', () => {
     it('should reject page as a string', async () => {
       const { status, body } = await request(ctx.getHttpServer()).post('/search/metadata').send({ page: 'abc' });

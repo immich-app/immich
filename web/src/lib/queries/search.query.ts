@@ -11,6 +11,7 @@ import {
   searchSmart,
   type AssetResponseDto,
   type MetadataSearchDto,
+  type PlacesResponseDto,
   type SearchResponseDto,
   type SmartSearchDto,
 } from '@immich/sdk';
@@ -40,6 +41,11 @@ export const searchPlacesQuery = (params: SearchPlacesParams) =>
     queryFn: ({ signal }) => searchPlaces(params, { signal }),
     staleTime: 0,
   });
+
+export const formatPlaceLabel = ({ name, admin1name, admin2name, country, countryCode, type }: PlacesResponseDto) =>
+  country === undefined && countryCode === undefined && type === undefined
+    ? [name, admin1name, admin2name].filter(Boolean).join(', ')
+    : [...new Set([name, admin2name, admin1name, country].filter(Boolean))].join(', ');
 
 export const getExploreDataQuery = () =>
   queryOptions({

@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import { defaults } from 'src/dtos/config.dto.js';
 import type { DatasetManifest } from 'src/repositories/geocoder-mirror.repository.js';
 import { GeocoderRepository } from 'src/repositories/geocoder.repository.js';
+import { LoggingRepository } from 'src/repositories/logging.repository.js';
 import { ProcessRepository } from 'src/repositories/process.repository.js';
 import { GeocoderService } from 'src/services/geocoder.service.js';
 import { newTestService } from 'test/utils.js';
@@ -15,21 +16,118 @@ vi.mock(import('@immich/native-core'), async (importOriginal) => {
   return { ...addon, geocoder: { ...addon.geocoder, open: vi.fn() } };
 });
 
+const placeReader = (searchEngine: geocoder.DatasetInfo['searchEngine']) => {
+  const handle = {
+    info: vi.fn().mockReturnValue({ searchEngine }),
+    openPlaceSearch: vi.fn().mockResolvedValue('current'),
+    searchPlaces: vi.fn().mockResolvedValue('[]'),
+    close: vi.fn().mockResolvedValue(undefined),
+  };
+  vi.mocked(geocoder.open).mockResolvedValueOnce(handle as unknown as geocoder.Geocoder);
+  return handle;
+};
+
 describe(GeocoderRepository.name, () => {
   let service: GeocoderService;
   let root: string;
   let processes: ProcessRepository;
+  let logger: LoggingRepository;
   let datasets: GeocoderRepository;
   beforeEach(async () => {
     root = await mkdtemp(join(tmpdir(), 'geocoder-'));
     processes = new ProcessRepository();
-    datasets = new GeocoderRepository(processes);
+    logger = LoggingRepository.create();
+    datasets = new GeocoderRepository(processes, logger);
     service = newTestService(GeocoderService, { geocoder: datasets }).sut;
   });
 
   afterEach(async () => {
     await datasets.close();
     await rm(root, { recursive: true, force: true });
+  });
+
+  const placeSearchOptions = { lang: 'en-GB', lat: 0, lon: -108, zoom: 0 };
+  const seed = () => join(root, 'seed');
+
+  const writeSeed = async () => {
+    await mkdir(seed());
+    await writeFile(
+      join(seed(), '.generation.json'),
+      JSON.stringify({
+        buildDate: '2026-12-02',
+        buildVersion: 1,
+        patchVersion: 1,
+        preset: 'cities',
+        selection: { region: 'test' },
+        files: {},
+      }),
+    );
+  };
+
+  it.each(['v2', 'v3'] as const)('passes supported options to the %s search engine', async (engine) => {
+    await writeSeed();
+    const handle = placeReader(engine);
+    await datasets.openSeed(seed());
+
+    await expect(datasets.searchPlaces('Fixture', placeSearchOptions)).resolves.toEqual([]);
+    expect(handle.openPlaceSearch).toHaveBeenCalledExactlyOnceWith({ build: 'never' });
+    expect(handle.searchPlaces).toHaveBeenCalledExactlyOnceWith(
+      'Fixture',
+      20,
+      engine === 'v3' ? placeSearchOptions : undefined,
+    );
+  });
+
+  it('reports unavailable search before a reader is ready', async () => {
+    await expect(datasets.searchPlaces('Fixture', placeSearchOptions)).resolves.toBeNull();
+  });
+
+  it.each([
+    { engine: 'v2', reason: 'search: No such file or directory (os error 2)' },
+    { engine: 'mixed', reason: 'The installed regions ship different place search engines' },
+  ] as const)('reports unavailable search if opening the $engine index fails', async ({ engine, reason }) => {
+    await writeSeed();
+    const handle = placeReader(engine);
+    const warn = vi.spyOn(logger, 'warn').mockImplementation(() => {});
+    handle.openPlaceSearch.mockRejectedValue(new Error(reason));
+    await datasets.openSeed(seed());
+
+    expect(datasets.serving()?.path).toBe(seed());
+    await expect(datasets.searchPlaces('Fixture', placeSearchOptions)).resolves.toBeNull();
+    expect(handle.searchPlaces).not.toHaveBeenCalled();
+    expect(warn).toHaveBeenCalledExactlyOnceWith(expect.stringContaining(reason));
+  });
+
+  it('searches the new reader while the previous reader closes', async () => {
+    await writeSeed();
+    const bundled = placeReader('v2');
+    const closed = Promise.withResolvers<void>();
+    await datasets.openSeed(seed());
+    await datasets.init(root);
+    await mkdir(join(root, 'generations', 'updated'));
+    await writeFile(
+      join(root, 'generations', 'updated', '.generation.json'),
+      await readFile(join(seed(), '.generation.json')),
+    );
+    const live = placeReader('v3');
+    live.searchPlaces.mockResolvedValue('[{"name":"Fixture Junction"}]');
+
+    const closing = Promise.withResolvers<void>();
+    bundled.close.mockImplementationOnce(() => {
+      closing.resolve();
+      return closed.promise;
+    });
+    const swap = datasets.openLive(root, 'updated');
+    await closing.promise;
+    try {
+      await expect(datasets.searchPlaces('Fixture', placeSearchOptions)).resolves.toEqual([
+        { name: 'Fixture Junction' },
+      ]);
+      expect(live.searchPlaces).toHaveBeenCalledExactlyOnceWith('Fixture', 20, placeSearchOptions);
+    } finally {
+      closed.resolve();
+      await swap;
+    }
   });
 
   it('prefers live, can serve the selected seed offline and reopens the pointer when the mirror returns', async () => {
@@ -47,6 +145,7 @@ describe(GeocoderRepository.name, () => {
     const close = vi.fn().mockResolvedValue(undefined);
     vi.mocked(geocoder.open).mockResolvedValue({
       close,
+      info: vi.fn().mockReturnValue({ searchEngine: 'v2' }),
       openPlaceSearch: vi.fn().mockResolvedValue('current'),
     } as unknown as geocoder.Geocoder);
     await datasets.init(root);

@@ -8,6 +8,7 @@ import { defaults } from 'src/dtos/config.dto.js';
 import { GeocoderPreset } from 'src/enum.js';
 import { GeocoderMirrorRepository, type DatasetManifest } from 'src/repositories/geocoder-mirror.repository.js';
 import { GeocoderRepository } from 'src/repositories/geocoder.repository.js';
+import { LoggingRepository } from 'src/repositories/logging.repository.js';
 import { ProcessRepository } from 'src/repositories/process.repository.js';
 import { GeocoderService } from 'src/services/geocoder.service.js';
 import { newTestService } from 'test/utils.js';
@@ -25,7 +26,7 @@ describe(GeocoderMirrorRepository.name, () => {
   let root: string;
   let base: string;
   const mirror = new GeocoderMirrorRepository();
-  const datasets = new GeocoderRepository(new ProcessRepository());
+  const datasets = new GeocoderRepository(new ProcessRepository(), LoggingRepository.create());
   const service = newTestService(GeocoderService, { geocoder: datasets, geocoderMirror: mirror }).sut;
   const signal = new AbortController().signal;
   const put = async (path: string, content: string) => {

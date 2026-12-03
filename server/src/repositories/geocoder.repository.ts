@@ -18,11 +18,22 @@ import {
 } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { GeocoderNetworkFilesystems, GeocoderSmokeCities } from 'src/constants.js';
+import { GeocoderNetworkFilesystems, GeocoderPlaceSearchLimit, GeocoderSmokeCities } from 'src/constants.js';
 import { type DatasetManifest, type GeocoderConfig } from 'src/repositories/geocoder-mirror.repository.js';
+import { LoggingRepository } from 'src/repositories/logging.repository.js';
 import { ProcessRepository } from 'src/repositories/process.repository.js';
 import { hasSharedGeocoderLocks } from 'src/utils/geocoder-filesystem.js';
 
+export type GeocoderPlace = {
+  name: string;
+  latitude: number;
+  longitude: number;
+  admin1name: string;
+  admin2name: string;
+  country: string;
+  country_code: string;
+  type: string;
+};
 export type DatasetPaths = { root: string; seed: string };
 export type ServingGeneration = {
   name: string;
@@ -31,7 +42,11 @@ export type ServingGeneration = {
   stamp: geocoder.Stamp;
   bytes: number;
 };
-type Reader = ServingGeneration & { handle: geocoder.Geocoder; lease?: FileHandle };
+type Reader = ServingGeneration & {
+  handle: geocoder.Geocoder;
+  searchEngine?: geocoder.DatasetInfo['searchEngine'];
+  lease?: FileHandle;
+};
 type CachedManifest = { mirror: string; manifest: DatasetManifest };
 const isMissing = (error: unknown) => (error as NodeJS.ErrnoException).code === 'ENOENT';
 const exitCode = (child: ChildProcess) =>
@@ -45,7 +60,12 @@ export class GeocoderRepository {
   private reader?: Reader;
   private writer?: FileHandle;
   private parsedManifest?: { file: string; version: string; value: CachedManifest };
-  constructor(private processRepository: ProcessRepository) {}
+  constructor(
+    private processRepository: ProcessRepository,
+    private logger: LoggingRepository,
+  ) {
+    this.logger.setContext(GeocoderRepository.name);
+  }
 
   serving(): ServingGeneration | null {
     if (!this.reader) {
@@ -62,6 +82,20 @@ export class GeocoderRepository {
     }
     const answer = await reader.handle.reverse(latitude, longitude);
     return { answer, stamp: reader.stamp };
+  }
+
+  async searchPlaces(name: string, options: geocoder.SearchPlacesOptions): Promise<GeocoderPlace[] | null> {
+    const reader = this.reader;
+    if (!reader?.searchEngine) {
+      return null;
+    }
+
+    const response = await reader.handle.searchPlaces(
+      name,
+      GeocoderPlaceSearchLimit,
+      reader.searchEngine === 'v3' ? options : undefined,
+    );
+    return JSON.parse(response);
   }
 
   async readStamp(path: string): Promise<geocoder.Stamp> {
@@ -203,7 +237,13 @@ export class GeocoderRepository {
       }
       const bytes = Object.values<{ size: number }>(files).reduce((total, file) => total + file.size, 0);
       handle = await geocoder.open(path);
-      await handle.openPlaceSearch({ build: 'never' });
+      let searchEngine: Reader['searchEngine'];
+      try {
+        await handle.openPlaceSearch({ build: 'never' });
+        searchEngine = handle.info().searchEngine;
+      } catch (error) {
+        this.logger.warn(`Opening geocoder place search at ${path}: ${error}`);
+      }
       return {
         name: source === 'bundled' ? `bundled-${buildDate}` : name,
         source,
@@ -211,6 +251,7 @@ export class GeocoderRepository {
         bytes,
         stamp: { buildDate, buildVersion, patchVersion, preset, selection },
         handle,
+        searchEngine,
         lease,
       };
     } catch (error) {
