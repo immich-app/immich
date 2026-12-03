@@ -122,11 +122,7 @@ class _RemoteAlbumPageState extends ConsumerState<RemoteAlbumPage> {
         return;
       }
 
-      ImmichToast.show(
-        context: context,
-        msg: context.t.errors.unable_to_update_album_info,
-        toastType: ToastType.error,
-      );
+      ImmichToast.show(context: context, msg: context.t.errors.unable_to_update_album_info, toastType: ToastType.error);
     }
   }
 
