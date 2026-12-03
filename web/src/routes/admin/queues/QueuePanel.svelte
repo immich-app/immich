@@ -1,5 +1,6 @@
 <script lang="ts">
   import { createPreloadedQuery, executeMutation } from '#lib/queries/client.ts';
+  import { getAdminConfigQuery } from '#lib/queries/config-admin.query.ts';
   import { getUserConfigQuery } from '#lib/queries/config-user.query.ts';
   import { runQueueCommandLegacyMutation } from '#lib/queries/queue.query.ts';
   import { asQueueItem } from '#lib/services/queue.service.ts';
@@ -17,6 +18,8 @@
   let { queues }: Props = $props();
   const query = createPreloadedQuery(getUserConfigQuery);
   const { machineLearning } = $derived(query.data);
+  const adminConfigQuery = createPreloadedQuery(getAdminConfigQuery);
+  const { reverseGeocoding } = $derived(adminConfigQuery.data);
 
   type QueueDetails = {
     description?: Component;
@@ -39,6 +42,7 @@
     [QueueName.Geocoding]: {
       allText: $t('all'),
       missingText: $t('missing'),
+      disabled: !reverseGeocoding.enabled || !reverseGeocoding.geocoder.enabled,
     },
     [QueueName.Library]: {
       missingText: $t('rescan'),
