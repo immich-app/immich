@@ -39,7 +39,7 @@ mp4parse = { version = "0.17", git = "https://github.com/mozilla/mp4parse-rust",
     "missing-pixi-permitted",
 ] }
 napi = { version = "3.8", default-features = false, features = [
-    "napi4",
+    "napi6",
     "dyn-symbols",
 ] }
 napi-build = { version = "2.3", default-features = false }
