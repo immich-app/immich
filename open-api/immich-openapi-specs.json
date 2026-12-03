@@ -30768,6 +30768,13 @@
             "description": "FFmpeg version",
             "type": "string"
           },
+          "geocoderCredits": {
+            "description": "Credits for the serving place data",
+            "items": {
+              "$ref": "#/components/schemas/GeocoderCreditDto"
+            },
+            "type": "array"
+          },
           "imagemagick": {
             "description": "ImageMagick version",
             "type": "string"

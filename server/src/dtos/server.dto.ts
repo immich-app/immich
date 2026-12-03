@@ -2,6 +2,7 @@ import { createZodDto } from '@immich/nestjs-standard-schema/zod';
 import type { SemVer } from 'semver';
 import z from 'zod';
 import { ExtraModel, HistoryBuilder } from 'src/decorators.js';
+import { GeocoderCreditSchema } from 'src/dtos/geocoder.dto.js';
 import { ServerFeatureLevel, ServerFeatureLevelSchema } from 'src/enum.js';
 import { isoDatetimeToDate } from 'src/validation.js';
 
@@ -75,6 +76,7 @@ export class ServerAboutResponseDto extends createZodDto({
   thirdPartyBugFeatureUrl: z.string().optional().describe('Third-party bug/feature URL'),
   thirdPartyDocumentationUrl: z.string().optional().describe('Third-party documentation URL'),
   thirdPartySupportUrl: z.string().optional().describe('Third-party support URL'),
+  geocoderCredits: z.array(GeocoderCreditSchema).optional().describe('Credits for the serving place data'),
 }) {}
 
 export class ServerApkLinksDto extends createZodDto({

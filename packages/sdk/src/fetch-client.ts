@@ -3198,6 +3198,8 @@ export type ServerAboutResponseDto = {
     exiftool?: string;
     /** FFmpeg version */
     ffmpeg?: string;
+    /** Credits for the serving place data */
+    geocoderCredits?: GeocoderCreditDto[];
     /** ImageMagick version */
     imagemagick?: string;
     /** libvips version */

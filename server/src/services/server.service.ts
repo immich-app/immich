@@ -2,6 +2,7 @@ import { BadRequestException, Injectable, NotFoundException } from '@nestjs/comm
 import { serverVersion } from 'src/constants.js';
 import { StorageCore } from 'src/cores/storage.core.js';
 import { OnEvent } from 'src/decorators.js';
+import { mapGeocoderCredit } from 'src/dtos/geocoder.dto.js';
 import { LicenseKeyDto, LicenseResponseDto } from 'src/dtos/license.dto.js';
 import {
   ServerAboutResponseDto,
@@ -46,6 +47,7 @@ export class ServerService extends BaseService {
     const { buildMetadata } = this.configRepository.getEnv();
     const buildVersions = await this.serverInfoRepository.getBuildVersions();
     const licensed = await this.systemMetadataRepository.get(SystemMetadataKey.License);
+    const credits = this.geocoderRepository.credits();
 
     return {
       version,
@@ -53,6 +55,7 @@ export class ServerService extends BaseService {
       licensed: !!licensed,
       ...buildMetadata,
       ...buildVersions,
+      ...(credits.length > 0 && { geocoderCredits: credits.map((credit) => mapGeocoderCredit(credit)) }),
     };
   }
 
