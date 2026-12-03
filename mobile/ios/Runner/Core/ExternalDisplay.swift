@@ -1,13 +1,9 @@
-import Flutter
 import UIKit
 
 enum ExternalDisplay {
   private static let currentAssetView = {
     let currentAssetView = UIImageView()
     currentAssetView.contentMode = .scaleAspectFit
-    let logoKey = FlutterDartProject.lookupKey(forAsset: "assets/immich-logo.png")
-    let logoPath = Bundle.main.path(forResource: logoKey, ofType: nil)
-    currentAssetView.image = logoPath.flatMap(UIImage.init(contentsOfFile:))
     return currentAssetView
   }()
 
@@ -17,21 +13,23 @@ enum ExternalDisplay {
     return contentViewController
   }()
 
+  private static var connectedScene: UIWindowScene?
   private static var window: UIWindow?
+  private static var replacesMirror = false
 
   static func sceneDidConnect(_ scene: UIWindowScene) {
-    let contentWindow = UIWindow(windowScene: scene)
-    contentWindow.rootViewController = contentViewController
-    contentWindow.isHidden = false
-    window = contentWindow
+    connectedScene = scene
+    showContentWindow()
   }
 
   static func sceneDidDisconnect() {
     window = nil
+    connectedScene = nil
   }
 
   static func show(_ photo: UIImage) {
     currentAssetView.image = photo
+    replaceMirrorWithContent()
   }
 
   private static func embed(_ subviews: [UIView], in containerView: UIView) {
@@ -41,5 +39,21 @@ enum ExternalDisplay {
       subview.backgroundColor = .black
       containerView.addSubview(subview)
     }
+  }
+
+  private static func replaceMirrorWithContent() {
+    replacesMirror = true
+    showContentWindow()
+  }
+
+  private static func showContentWindow() {
+    guard replacesMirror, window == nil, let connectedScene else {
+      return
+    }
+
+    let contentWindow = UIWindow(windowScene: connectedScene)
+    contentWindow.rootViewController = contentViewController
+    contentWindow.isHidden = false
+    window = contentWindow
   }
 }
