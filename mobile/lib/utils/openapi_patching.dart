@@ -66,6 +66,12 @@ final Map<String, Map<String, Object?>> openApiPatches = {
   'ServerVersionResponseDto': {'featureLevel': 0},
   'WorkflowResponseDto': {'logging': false},
   'AdminConfigNightlyTasksDto': {'geocoderUpdate': true},
+  'QueuesResponseLegacyDto': {
+    'geocoderDataset': {
+      'queueStatus': {'isActive': false, 'isPaused': false},
+      'jobCounts': {'active': 0, 'completed': 0, 'failed': 0, 'delayed': 0, 'waiting': 0, 'paused': 0},
+    },
+  },
   'AdminConfigReverseGeocodingDto': {
     'geocoder': {
       'enabled': false,

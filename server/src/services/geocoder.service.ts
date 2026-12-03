@@ -214,7 +214,7 @@ export class GeocoderService extends BaseService {
     };
   }
 
-  @OnJob({ name: JobName.GeocoderCleanup, queue: QueueName.BackgroundTask })
+  @OnJob({ name: JobName.GeocoderCleanup, queue: QueueName.GeocoderDataset })
   async cleanup() {
     const { enabled } = await this.datasetConfig(true);
     if (!enabled) {
@@ -230,14 +230,17 @@ export class GeocoderService extends BaseService {
     return JobStatus.Success;
   }
 
-  @OnJob({ name: JobName.GeocoderInstall, queue: QueueName.BackgroundTask })
+  @OnJob({ name: JobName.GeocoderInstall, queue: QueueName.GeocoderDataset })
   install(job: JobOf<JobName.GeocoderInstall>) {
     return this.run(false, job?.repair);
   }
 
-  @OnJob({ name: JobName.GeocoderUpdate, queue: QueueName.BackgroundTask })
-  update(job: JobOf<JobName.GeocoderUpdate>) {
-    return this.run(job?.nightly === true);
+  @OnJob({ name: JobName.GeocoderUpdate, queue: QueueName.GeocoderDataset })
+  async update(_job: JobOf<JobName.GeocoderUpdate>) {
+    if (this.databaseRepository.isBusy(DatabaseLock.GeocoderDataset)) {
+      return JobStatus.Skipped;
+    }
+    return this.run(true);
   }
 
   private async run(nightly: boolean, repair?: string) {

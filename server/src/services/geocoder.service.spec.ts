@@ -46,6 +46,7 @@ const setup = () => {
     mockEnvData({ storage: { geocoderLocation: '/datasets', ignoreMountCheckErrors: false } }),
   );
   mocks.config.getWorker.mockReturnValue(ImmichWorker.Microservices);
+  mocks.database.isBusy.mockReturnValue(false);
   mocks.geocoder.withWriter.mockImplementation((_root, work) => work());
   mocks.geocoder.serving.mockReturnValue(serving);
   mocks.geocoder.disk.mockResolvedValue({ availableBytes: 1000, network: false });
@@ -186,7 +187,14 @@ describe(GeocoderService.name, () => {
       return Promise.resolve(undefined);
     });
     await sut.update({});
-    expect(mocks.geocoder.plan).toHaveBeenCalledWith(expect.objectContaining({ local: stamp }), undefined);
+    expect(mocks.geocoder.plan).toHaveBeenCalledWith(expect.objectContaining({ local: stamp }), serving.path);
+  });
+
+  it('skips a redundant update while another dataset writer holds the lock', async () => {
+    const { sut, mocks } = setup();
+    mocks.database.isBusy.mockReturnValue(true);
+    expect(await sut.update({})).toBe(JobStatus.Skipped);
+    expect(mocks.database.withLock).not.toHaveBeenCalled();
   });
 
   it('does not touch serving data or the mirror while another writer holds the lock', async () => {

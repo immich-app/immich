@@ -264,6 +264,9 @@ export class JobRepository {
 
   private getJobOptions(item: JobItem): JobsOptions | null {
     switch (item.name) {
+      case JobName.GeocoderUpdate: {
+        return { jobId: 'geocoder-update', removeOnComplete: true, removeOnFail: true };
+      }
       case JobName.GeocoderInstall: {
         return {
           jobId: `geocoder-install-${item.data?.repair ?? item.data?.selectionKey ?? 'configured'}`,

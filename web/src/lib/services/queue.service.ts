@@ -191,6 +191,10 @@ export const asQueueItem = ($t: MessageFormatter, queue: { name: QueueName }): Q
       icon: mdiDatabaseOutline,
       title: $t('admin.backup_database'),
     },
+    [QueueName.GeocoderDataset]: {
+      icon: mdiDatabaseOutline,
+      title: $t('admin.map_reverse_geocoding'),
+    },
     [QueueName.Workflow]: {
       icon: mdiStateMachine,
       title: $t('workflows'),

@@ -28266,7 +28266,8 @@
           "ocr",
           "workflow",
           "integrityCheck",
-          "editor"
+          "editor",
+          "geocoderDataset"
         ],
         "type": "string"
       },
@@ -28416,6 +28417,9 @@
           "facialRecognition": {
             "$ref": "#/components/schemas/QueueResponseLegacyDto"
           },
+          "geocoderDataset": {
+            "$ref": "#/components/schemas/QueueResponseLegacyDto"
+          },
           "integrityCheck": {
             "$ref": "#/components/schemas/QueueResponseLegacyDto"
           },
@@ -28463,6 +28467,7 @@
           "editor",
           "faceDetection",
           "facialRecognition",
+          "geocoderDataset",
           "integrityCheck",
           "library",
           "metadataExtraction",

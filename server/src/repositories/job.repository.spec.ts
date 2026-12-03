@@ -43,6 +43,15 @@ describe(JobRepository.name, () => {
     });
   });
 
+  it.each([true, false])('shares the same update slot for nightly=%s', (nightly) => {
+    const sut = newJobRepository(newFailedQueue(0));
+    expect(sut['getJobOptions']({ name: JobName.GeocoderUpdate, data: { nightly } })).toEqual({
+      jobId: 'geocoder-update',
+      removeOnComplete: true,
+      removeOnFail: true,
+    });
+  });
+
   it('delays and deduplicates cleanup until after the retirement grace period', () => {
     const sut = newJobRepository(newFailedQueue(0));
     expect(sut['getJobOptions']({ name: JobName.GeocoderCleanup })).toEqual({

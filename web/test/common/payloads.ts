@@ -321,6 +321,7 @@ const serverVersion = (): ResponseOf<'getServerVersion'> => ({
 const queues = (): ResponseOf<'getQueuesLegacy'> => ({
   backgroundTask: idleQueue(),
   backupDatabase: idleQueue(),
+  geocoderDataset: idleQueue(),
   duplicateDetection: idleQueue(),
   editor: idleQueue(),
   faceDetection: idleQueue(),

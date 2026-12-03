@@ -47,6 +47,7 @@
     [QueueName.Search]: $t('search'),
     [QueueName.Library]: $t('external_libraries'),
     [QueueName.Notifications]: $t('notifications'),
+    [QueueName.GeocoderDataset]: $t('admin.map_reverse_geocoding'),
     [QueueName.BackupDatabase]: $t('admin.backup_database'),
     [QueueName.Ocr]: $t('admin.machine_learning_ocr'),
     [QueueName.Workflow]: $t('workflows'),
