@@ -1,12 +1,11 @@
 <script lang="ts">
   import ControlAppBar from '#lib/components/shared-components/ControlAppBar.svelte';
-  import { queryClient } from '#lib/queries/client.ts';
+  import { createMutation, createQuery } from '#lib/queries/client.ts';
   import { createPersonMutation, getAllPeopleQuery, reassignFacesMutation } from '#lib/queries/person.query.ts';
   import { handleError } from '#lib/utils/handle-error.ts';
   import { type AssetFaceUpdateItem, type PersonResponseDto } from '@immich/sdk';
   import { Button, toastManager } from '@immich/ui';
   import { mdiMerge, mdiPlus } from '@mdi/js';
-  import { createMutation, createQuery } from '@tanstack/svelte-query';
   import { noop } from 'lodash-es';
   import { type Snippet } from 'svelte';
   import { t } from 'svelte-i18n';
@@ -26,19 +25,10 @@
 
   let { assetIds, personAssets, onConfirm, onClose, header, merge }: Props = $props();
 
-  const query = createQuery(
-    () => ({ ...getAllPeopleQuery({ withHidden: false }), staleTime: 0 }),
-    () => queryClient,
-  );
+  const query = createQuery(() => ({ ...getAllPeopleQuery({ withHidden: false }), staleTime: 0 }));
   const people = $derived(query.data?.people ?? []);
-  const createPerson = createMutation(
-    () => createPersonMutation({ error: { toast: false } }),
-    () => queryClient,
-  );
-  const reassignFaces = createMutation(
-    () => reassignFacesMutation({ error: { toast: false } }),
-    () => queryClient,
-  );
+  const createPerson = createMutation(() => createPersonMutation({ error: { toast: false } }));
+  const reassignFaces = createMutation(() => reassignFacesMutation({ error: { toast: false } }));
   const isPending = $derived(createPerson.isPending || reassignFaces.isPending);
   let selectedPerson: PersonResponseDto | null = $state(null);
   let hasSelection = $state(false);

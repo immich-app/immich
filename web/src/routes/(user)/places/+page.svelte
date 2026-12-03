@@ -6,7 +6,7 @@
   import { type AssetResponseDto } from '@immich/sdk';
   import { t } from 'svelte-i18n';
   import PlacesControls from './PlacesControls.svelte';
-  import Places from './PlacesList.svelte';
+  import PlacesList from './PlacesList.svelte';
 
   const query = createPreloadedQuery(getAssetsByCityQuery);
   const items = $derived(query.data);
@@ -39,7 +39,7 @@
     </div>
   {/snippet}
 
-  <Places
+  <PlacesList
     {places}
     userSettings={$placesViewSettings}
     {searchQuery}

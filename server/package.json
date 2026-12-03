@@ -40,7 +40,7 @@
   },
   "dependencies": {
     "@extism/extism": "2.0.0-rc13",
-    "@futo-org/backups-orchestrator-api": "1.18.1",
+    "@futo-org/backups-orchestrator-api": "1.22.0",
     "@immich/native-core": "workspace:*",
     "@immich/nestjs-standard-schema": "^0.1.0",
     "@immich/plugin-sdk": "workspace:*",
@@ -109,7 +109,6 @@
     "rxjs": "^7.8.1",
     "sanitize-filename": "^1.6.3",
     "semver": "^7.8.1",
-    "sharp": "^0.35.3",
     "sirv": "^3.0.0",
     "socket.io": "^4.8.1",
     "tailwindcss-preset-email": "^1.4.0",
@@ -130,7 +129,7 @@
     "@types/archiver": "^8.0.0",
     "@types/async-lock": "^1.4.2",
     "@types/bcrypt": "^6.0.0",
-    "@types/body-parser": "^1.19.6",
+    "@types/body-parser": "^2.0.0",
     "@types/compression": "^1.7.5",
     "@types/cookie-parser": "^1.4.8",
     "@types/express": "^5.0.0",
@@ -167,8 +166,5 @@
     "typescript-eslint": "^8.28.0",
     "unplugin-swc": "^2.0.0",
     "vitest": "^5.0.0"
-  },
-  "overrides": {
-    "sharp": "^0.35.3"
   }
 }

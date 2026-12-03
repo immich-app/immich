@@ -5,13 +5,15 @@ use jxl::api::{
     AlphaMode, Endianness, Event, ExtraChannel, JxlColorEncoding, JxlColorProfile, JxlColorType,
     JxlDataFormat, JxlDecoder, JxlDecoderOptions, JxlOutputBuffer, JxlParallelRunner,
     JxlParallelRunnerFun, JxlPixelFormat, JxlPrimaries, JxlTransferFunction, JxlWhitePoint,
+    RenderingIntent,
 };
 use moxcms::{Layout, MatrixCoefficients, Transform16BitExecutor};
 use quick_cache::sync::Cache;
 use rayon::prelude::*;
 
 use crate::color::{
-    self, CicpColorPrimaries, CicpProfile, TRANSFORMS, Target, TransferCharacteristics, Transforms,
+    self, CicpColorPrimaries, CicpProfile, Output, SRGB_RGBA, TRANSFORMS, Target,
+    TransferCharacteristics, Transforms,
 };
 use crate::image::{self, Image, Pixels, Samples};
 use crate::resize;
@@ -80,7 +82,11 @@ impl<'a> Jxl<'a> {
         let Event::BasicInfo = decoder.process(&mut input, None, None).ok()? else {
             return None;
         };
-        let extra = decoder.basic_info()?.extra_channels.len();
+        let info = decoder.basic_info()?;
+        let (extra, intensity_target) = (
+            info.extra_channels.len(),
+            info.tone_mapping.intensity_target,
+        );
         // An integer pixel format ensures the output profile below is sRGB rather than float scRGB.
         decoder
             .set_pixel_format(JxlPixelFormat::rgba8(extra))
@@ -101,7 +107,7 @@ impl<'a> Jxl<'a> {
                 transform: None,
             });
         }
-        let (transform, layout) = srgb_transform(profile)?;
+        let (transform, layout) = srgb_transform(profile, intensity_target)?;
         decoder
             .set_pixel_format(JxlPixelFormat {
                 color_type: match layout {
@@ -243,17 +249,62 @@ fn cicp(profile: &JxlColorProfile) -> Option<CicpProfile> {
     })
 }
 
-/// [`color::to_srgb`] for `profile`, built once per distinct profile.
+fn encoding_transform(
+    encoding: &JxlColorEncoding,
+    output: Output,
+    peak_nits: f32,
+) -> Option<(Arc<Transform16BitExecutor>, Layout)> {
+    static ENCODINGS: LazyLock<Transforms<(String, Output, u32)>> =
+        LazyLock::new(|| Cache::new(TRANSFORMS));
+    let key = (
+        encoding.get_color_encoding_description(),
+        output,
+        peak_nits.to_bits(),
+    );
+    ENCODINGS
+        .get_or_insert_with(&key, || {
+            let icc = encoding
+                .maybe_create_profile(peak_nits)
+                .ok()
+                .flatten()
+                .ok_or(())?;
+            color::transform(&icc, output).ok_or(())
+        })
+        .ok()
+}
+
+/// jxl-rs writes a tone-mapping table into the profiles it makes for PQ and HLG.
+pub fn hdr_transform(
+    primaries: CicpColorPrimaries,
+    transfer: TransferCharacteristics,
+    output: Output,
+    peak_nits: f32,
+) -> Option<Arc<Transform16BitExecutor>> {
+    let encoding = JxlColorEncoding::RgbColorSpace {
+        white_point: JxlWhitePoint::D65,
+        primaries: match primaries {
+            CicpColorPrimaries::Bt709 => JxlPrimaries::SRGB,
+            CicpColorPrimaries::Smpte432 => JxlPrimaries::P3,
+            CicpColorPrimaries::Bt2020 => JxlPrimaries::BT2100,
+            _ => return None,
+        },
+        transfer_function: match transfer {
+            TransferCharacteristics::Smpte2084 => JxlTransferFunction::PQ,
+            TransferCharacteristics::Hlg => JxlTransferFunction::HLG,
+            _ => return None,
+        },
+        rendering_intent: RenderingIntent::Relative,
+    };
+    Some(encoding_transform(&encoding, output, peak_nits)?.0)
+}
+
+/// The transform from `profile` to [`color::SRGB_RGBA`], built once per distinct profile.
 pub(crate) fn srgb_transform(
     profile: &JxlColorProfile,
+    peak_nits: f32,
 ) -> Option<(Arc<Transform16BitExecutor>, Layout)> {
-    static ENCODINGS: LazyLock<Transforms<String>> = LazyLock::new(|| Cache::new(TRANSFORMS));
     match profile {
-        JxlColorProfile::Simple(encoding) => ENCODINGS
-            .get_or_insert_with(&encoding.get_color_encoding_description(), || {
-                color::to_srgb(&profile.try_as_icc().ok_or(())?).ok_or(())
-            })
-            .ok(),
+        JxlColorProfile::Simple(encoding) => encoding_transform(encoding, SRGB_RGBA, peak_nits),
         JxlColorProfile::Icc(icc) => color::icc_to_srgb(icc),
     }
 }

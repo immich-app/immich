@@ -8,9 +8,11 @@ import {
   MutationObserver,
   QueryCache,
   QueryClient,
-  createQuery,
   hashKey,
   mutationOptions,
+  createInfiniteQuery as tanstackCreateInfiniteQuery,
+  createMutation as tanstackCreateMutation,
+  createQuery as tanstackCreateQuery,
   type CreateMutationOptions,
   type DefaultError,
   type DefinedCreateQueryResult,
@@ -109,6 +111,15 @@ const createQueryClient = () => {
 
 export const queryClient = createQueryClient();
 
+export const createQuery = ((options: Parameters<typeof tanstackCreateQuery>[0]) =>
+  tanstackCreateQuery(options, () => queryClient)) as typeof tanstackCreateQuery;
+
+export const createInfiniteQuery = ((options: Parameters<typeof tanstackCreateInfiniteQuery>[0]) =>
+  tanstackCreateInfiniteQuery(options, () => queryClient)) as typeof tanstackCreateInfiniteQuery;
+
+export const createMutation = ((options: Parameters<typeof tanstackCreateMutation>[0]) =>
+  tanstackCreateMutation(options, () => queryClient)) as typeof tanstackCreateMutation;
+
 export const asMutation = <TArgs extends unknown[], TData, TError = DefaultError, TOnMutateResult = unknown>(
   fn: (...args: TArgs) => Promise<TData>,
   options?: Omit<CreateMutationOptions<TData, TError, TArgs, TOnMutateResult>, 'mutationFn'>,
@@ -135,13 +146,10 @@ export const readPreloadedQuery = <TQueryFnData, TError, TData, TQueryKey extend
 export const createPreloadedQuery = <TQueryFnData, TError, TData, TQueryKey extends QueryKey>(
   optionsFn: () => UndefinedInitialDataOptions<TQueryFnData, TError, TData, TQueryKey>,
 ): DefinedCreateQueryResult<TData, TError> =>
-  createQuery(
-    () => {
-      const options = optionsFn();
-      return { ...options, initialData: getPreloadedData<TQueryFnData>(options.queryKey) };
-    },
-    () => queryClient,
-  );
+  createQuery(() => {
+    const options = optionsFn();
+    return { ...options, initialData: getPreloadedData<TQueryFnData>(options.queryKey) };
+  });
 
 export type ConfirmOptions = Parameters<typeof modalManager.showDialog>[0];
 

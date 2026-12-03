@@ -3,6 +3,7 @@ import { eventManager } from '#lib/managers/event-manager.svelte.ts';
 import { asMutation, queryClient } from '#lib/queries/client.ts';
 import { QueryKeys } from '#lib/queries/query-keys.ts';
 import { Route } from '#lib/route.ts';
+import { findOrFail } from '#lib/utils/array-utils.ts';
 import { getFormatter } from '#lib/utils/i18n.ts';
 import {
   AlbumUserRole,
@@ -39,14 +40,6 @@ const matchesFilter = (filter: AlbumsFilter) => (album: AlbumResponseDto) =>
   (filter.isOwned === undefined || isOwned(album) === filter.isOwned) &&
   (filter.isShared === undefined || album.shared === filter.isShared);
 
-const findOrFail = (albums: AlbumResponseDto[], id: string) => {
-  const album = albums.find((album) => album.id === id);
-  if (!album) {
-    throw new Error(`Album ${id} not found`);
-  }
-  return album;
-};
-
 export const getAllAlbumsQuery = (filter: AlbumsFilter = {}) =>
   queryOptions({
     queryKey: QueryKeys.albums(),
@@ -64,7 +57,7 @@ export const getRecentAlbumsQuery = () =>
 export const getAlbumQuery = (id: string) =>
   queryOptions({
     ...getAllAlbumsQuery(),
-    select: (albums) => findOrFail(albums, id),
+    select: findOrFail(id),
   });
 
 export const getAlbumsByAssetQuery = (assetId: string) =>
