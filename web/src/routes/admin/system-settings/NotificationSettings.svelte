@@ -7,9 +7,7 @@
   import { authManager } from '#lib/managers/auth-manager.svelte.ts';
   import { createPreloadedQuery, executeMutation } from '#lib/queries/client.ts';
   import { getAdminConfigQuery, updateAdminConfigMutation } from '#lib/queries/config-admin.query.ts';
-  import { sendTestEmailAdminMutation } from '#lib/queries/notification-admin.query.ts';
-  import { handleError } from '#lib/utils/handle-error.ts';
-  import { sendTestAppriseAdmin } from '@immich/sdk';
+  import { sendTestAppriseAdminMutation, sendTestEmailAdminMutation } from '#lib/queries/notification-admin.query.ts';
   import { Button, toastManager } from '@immich/ui';
   import { cloneDeep } from 'lodash-es';
   import { t } from 'svelte-i18n';
@@ -38,28 +36,20 @@
   };
 
   let isSendingApprise = $state(false);
-  const appriseDisabled = $derived(disabled || !configToEdit.notifications.apprise.enabled);
 
-  const handleSendTestApprise = async () => {
-    if (isSendingApprise) {
-      return;
-    }
-
+  const handleSendTestApprise = () => {
     isSendingApprise = true;
-
-    try {
-      await sendTestAppriseAdmin({ adminConfigAppriseDto: configToEdit.notifications.apprise });
-
-      toastManager.primary($t('admin.notification_apprise_test_sent'));
-
-      if (!disabled) {
-        await executeMutation(updateAdminConfigMutation, { notifications: configToEdit.notifications });
-      }
-    } catch (error) {
-      handleError(error, $t('admin.notification_apprise_test_failed'));
-    } finally {
-      isSendingApprise = false;
-    }
+    return executeMutation(
+      sendTestAppriseAdminMutation,
+      [{ adminConfigAppriseDto: configToEdit.notifications.apprise }],
+      {
+        onSuccess: () => {
+          toastManager.primary($t('admin.notification_apprise_test_sent'));
+          void executeMutation(updateAdminConfigMutation, { notifications: configToEdit.notifications });
+        },
+        onSettled: () => (isSendingApprise = false),
+      },
+    );
   };
 </script>
 
@@ -172,7 +162,7 @@
           <div class="ms-4 mt-4 flex flex-col gap-4">
             <SettingSwitch
               title={$t('admin.notification_enable_apprise_notifications')}
-              {disabled}
+              key="notifications.apprise.enabled"
               bind:checked={configToEdit.notifications.apprise.enabled}
             />
 
@@ -183,7 +173,8 @@
               required
               label={$t('url')}
               description={$t('admin.notification_apprise_url_description')}
-              disabled={appriseDisabled}
+              disabled={!configToEdit.notifications.apprise.enabled}
+              key="notifications.apprise.url"
               bind:value={configToEdit.notifications.apprise.url}
               isEdited={configToEdit.notifications.apprise.url !== config.notifications.apprise.url}
             />
@@ -192,7 +183,8 @@
               inputType={SettingInputFieldType.TEXT}
               label={$t('admin.notification_apprise_config_id')}
               description={$t('admin.notification_apprise_config_id_description')}
-              disabled={appriseDisabled}
+              disabled={!configToEdit.notifications.apprise.enabled}
+              key="notifications.apprise.configId"
               bind:value={configToEdit.notifications.apprise.configId}
               isEdited={configToEdit.notifications.apprise.configId !== config.notifications.apprise.configId}
             />
@@ -201,7 +193,8 @@
               inputType={SettingInputFieldType.TEXT}
               label={$t('username')}
               description={$t('admin.notification_apprise_username_description')}
-              disabled={appriseDisabled}
+              disabled={!configToEdit.notifications.apprise.enabled}
+              key="notifications.apprise.username"
               bind:value={configToEdit.notifications.apprise.username}
               isEdited={configToEdit.notifications.apprise.username !== config.notifications.apprise.username}
             />
@@ -210,7 +203,8 @@
               inputType={SettingInputFieldType.PASSWORD}
               label={$t('password')}
               description={$t('admin.notification_apprise_password_description')}
-              disabled={appriseDisabled}
+              disabled={!configToEdit.notifications.apprise.enabled}
+              key="notifications.apprise.password"
               bind:value={configToEdit.notifications.apprise.password}
               isEdited={configToEdit.notifications.apprise.password !== config.notifications.apprise.password}
             />
@@ -222,7 +216,8 @@
               max={300}
               label={$t('admin.notification_apprise_timeout')}
               description={$t('admin.notification_apprise_timeout_description')}
-              disabled={appriseDisabled}
+              disabled={!configToEdit.notifications.apprise.enabled}
+              key="notifications.apprise.timeout"
               bind:value={configToEdit.notifications.apprise.timeout}
               isEdited={configToEdit.notifications.apprise.timeout !== config.notifications.apprise.timeout}
             />
@@ -235,11 +230,7 @@
                 disabled={!configToEdit.notifications.apprise.enabled}
                 onclick={handleSendTestApprise}
               >
-                {#if disabled}
-                  {$t('admin.notification_apprise_test')}
-                {:else}
-                  {$t('admin.notification_apprise_sent_test_button')}
-                {/if}
+                {$t('admin.notification_apprise_sent_test_button')}
               </Button>
             </div>
           </div>

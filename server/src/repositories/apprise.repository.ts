@@ -48,7 +48,7 @@ const getFailures = (details: unknown) =>
         .map((line) => String(line[2]))
     : [];
 
-const toMessage = (response: Response, { error, details }: AppriseResponse) => {
+const toErrorMessage = (response: Response, { error, details }: AppriseResponse) => {
   const { status } = response;
   const reason = typeof error === 'string' && error ? error : response.statusText;
 
@@ -162,7 +162,7 @@ export class AppriseRepository {
       });
       const body = parseResponse(await response.text());
       if (!response.ok) {
-        throw this.fail(route, toMessage(response, body));
+        throw this.fail(route, toErrorMessage(response, body));
       }
 
       this.logger.debug(`Apprise ${route} request succeeded with status ${response.status}`);

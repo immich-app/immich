@@ -293,7 +293,6 @@
     "notification_apprise_password_description": "Optional. Password for the Apprise API server. It can be used without a username.",
     "notification_apprise_sent_test_button": "Test connection and save",
     "notification_apprise_setting_description": "Settings for the Apprise API server that sends notifications to the URLs users enter in their own settings",
-    "notification_apprise_test": "Test connection",
     "notification_apprise_test_failed": "Could not connect to the Apprise server, check your values",
     "notification_apprise_test_sent": "Connected to the Apprise server",
     "notification_apprise_timeout": "Timeout",

@@ -376,7 +376,7 @@ describe('email notification settings', () => {
       body: { ...edited, replyTo: 'Immich <noreply@example.com>' },
     });
     expect(api.updateAdminConfig).toHaveBeenCalledWith({
-      body: expect.objectContaining({ notifications: { smtp: edited } }),
+      body: expect.objectContaining({ notifications: expect.objectContaining({ smtp: edited }) }),
     });
   });
 
