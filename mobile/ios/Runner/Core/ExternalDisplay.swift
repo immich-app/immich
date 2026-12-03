@@ -30,6 +30,10 @@ enum ExternalDisplay {
     window = nil
   }
 
+  static func show(_ photo: UIImage) {
+    currentAssetView.image = photo
+  }
+
   private static func embed(_ subviews: [UIView], in containerView: UIView) {
     for subview in subviews {
       subview.frame = containerView.bounds

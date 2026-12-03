@@ -17,11 +17,13 @@ import 'package:immich_mobile/presentation/widgets/action_buttons/download_statu
 import 'package:immich_mobile/presentation/widgets/asset_viewer/asset_page.widget.dart';
 import 'package:immich_mobile/presentation/widgets/asset_viewer/asset_preloader.dart';
 import 'package:immich_mobile/presentation/widgets/asset_viewer/asset_stack.provider.dart';
+import 'package:immich_mobile/presentation/widgets/asset_viewer/external_display_photo.dart';
 import 'package:immich_mobile/presentation/widgets/asset_viewer/viewer_bottom_app_bar.widget.dart';
 import 'package:immich_mobile/presentation/widgets/asset_viewer/viewer_top_app_bar.widget.dart';
 import 'package:immich_mobile/providers/asset_viewer/asset_viewer.provider.dart';
 import 'package:immich_mobile/providers/cast.provider.dart';
 import 'package:immich_mobile/providers/infrastructure/current_album.provider.dart';
+import 'package:immich_mobile/providers/infrastructure/platform.provider.dart';
 import 'package:immich_mobile/providers/infrastructure/timeline.provider.dart';
 import 'package:immich_mobile/utils/system_ui.utils.dart';
 import 'package:immich_mobile/widgets/photo_view/photo_view.dart';
@@ -165,6 +167,7 @@ class _AssetViewerState extends ConsumerState<AssetViewer> {
       thumbnailSize: ref.read(assetViewerProvider).thumbnailSize,
     );
     _handleCasting();
+    _showOnExternalDisplay();
   }
 
   void _onClosed() {
@@ -191,8 +194,17 @@ class _AssetViewerState extends ConsumerState<AssetViewer> {
     ref.read(assetViewerProvider.notifier).setAsset(asset);
     _preloader.preload(index, context.sizeData, thumbnailSize: ref.read(assetViewerProvider).thumbnailSize);
     _handleCasting();
+    _showOnExternalDisplay();
     _stackChildrenKeepAlive?.close();
     _stackChildrenKeepAlive = ref.read(stackChildrenNotifier(asset).notifier).ref.keepAlive();
+  }
+
+  void _showOnExternalDisplay() {
+    final asset = ref.read(assetViewerProvider).currentAsset;
+    if (asset == null || !CurrentPlatform.isIOS) {
+      return;
+    }
+    unawaited(ref.read(externalDisplayApiProvider).showPhoto(externalDisplayPhoto(asset)));
   }
 
   void _handleCasting() {
