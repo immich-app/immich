@@ -5,9 +5,10 @@
 
   type Props = {
     action: ActionItem;
+    disabled?: boolean;
   };
 
-  const { action }: Props = $props();
+  const { action, disabled = false }: Props = $props();
   const { title, icon } = $derived(action);
 </script>
 
@@ -15,6 +16,7 @@
   <MenuOption
     {icon}
     text={title}
+    {disabled}
     {...'href' in action ? { href: action.href } : {}}
     onClick={(event: Event) => action.onAction?.({ event, action })}
   />

@@ -23,6 +23,7 @@
     icon?: IconLike;
     activeColor?: string;
     textColor?: string;
+    disabled?: boolean;
     shortcut?: Shortcut | null;
     shortcutLabel?: string;
   };
@@ -33,6 +34,7 @@
     icon,
     activeColor = 'bg-slate-300',
     textColor = 'text-immich-fg dark:text-immich-dark-bg',
+    disabled = false,
     shortcut = null,
     shortcutLabel = '',
     ...rest
@@ -42,6 +44,10 @@
   const isActive = $derived($selectedIdStore === id);
 
   const handleClick = (event: MouseEvent) => {
+    if (disabled) {
+      return;
+    }
+
     // eslint-disable-next-line unicorn/no-optional-chaining-on-undeclared-variable
     $optionClickCallbackStore?.();
     rest.onClick?.(event);
@@ -50,6 +56,10 @@
   const computedShortcutLabel = $derived(shortcutLabel || (shortcut ? computeShortcutLabel(shortcut) : ''));
 
   const handleShortcut = (event: KeyboardEvent & { currentTarget: Window | HTMLElement }) => {
+    if (disabled) {
+      return;
+    }
+
     if ('href' in rest) {
       rest.onClick?.(event);
       void navigateTo(rest.href);
@@ -59,7 +69,7 @@
   };
 </script>
 
-<svelte:window {@attach shortcuts(shortcut ? [{ shortcut, onShortcut: handleShortcut }] : [])} />
+<svelte:window {@attach shortcuts(shortcut && !disabled ? [{ shortcut, onShortcut: handleShortcut }] : [])} />
 
 {#snippet content()}
   {#if icon}
@@ -89,12 +99,18 @@
     {id}
     onmouseover={() => ($selectedIdStore = id)}
     onmouseleave={() => ($selectedIdStore = undefined)}
-    class={isActive ? activeColor : 'bg-slate-100'}
+    class={isActive && !disabled ? activeColor : 'bg-slate-100'}
   >
     <a
-      href={rest.href}
+      href={disabled ? undefined : rest.href}
       onclick={handleClick}
-      class="w-full p-4 text-start text-sm font-medium {textColor} flex cursor-pointer items-center gap-2 border-gray-200 focus:ring-2 focus:outline-none focus:ring-inset"
+      class={[
+        'w-full p-4 text-start text-sm font-medium',
+        textColor,
+        'flex items-center gap-2 border-gray-200 focus:ring-2 focus:outline-none focus:ring-inset',
+        disabled ? 'cursor-not-allowed opacity-50' : 'cursor-pointer',
+      ]}
+      aria-disabled={disabled ? 'true' : undefined}
       role="menuitem"
     >
       {@render content()}
@@ -106,9 +122,14 @@
     onclick={handleClick}
     onmouseover={() => ($selectedIdStore = id)}
     onmouseleave={() => ($selectedIdStore = undefined)}
-    class="w-full p-4 text-start text-sm font-medium {textColor} flex cursor-pointer items-center gap-2 border-gray-200 focus:ring-2 focus:outline-none focus:ring-inset {isActive
-      ? activeColor
-      : 'bg-slate-100'}"
+    class={[
+      'w-full p-4 text-start text-sm font-medium',
+      textColor,
+      'flex items-center gap-2 border-gray-200 focus:ring-2 focus:outline-none focus:ring-inset',
+      disabled ? 'cursor-not-allowed opacity-50' : 'cursor-pointer',
+      isActive && !disabled ? activeColor : 'bg-slate-100',
+    ]}
+    aria-disabled={disabled ? 'true' : undefined}
     role="menuitem"
   >
     {@render content()}

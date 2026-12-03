@@ -151,6 +151,7 @@ class ImmichAppBarDialog extends HookConsumerWidget {
     }
 
     Widget buildStorageInformation() {
+      final hasUnlimitedQuota = user != null && !user.hasQuota && !user.isAdmin;
       var percentage = backupState.diskUsagePercentage / 100;
       var usedDiskSpace = backupState.diskUse;
       var totalDiskSpace = backupState.diskSize;
@@ -161,6 +162,10 @@ class ImmichAppBarDialog extends HookConsumerWidget {
         percentage = user.quotaUsageInBytes / user.quotaSizeInBytes;
       }
 
+      if (hasUnlimitedQuota) {
+        usedDiskSpace = formatBytes(user.quotaUsageInBytes);
+      }
+
       return Container(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
         child: Column(
@@ -168,15 +173,32 @@ class ImmichAppBarDialog extends HookConsumerWidget {
           spacing: 12,
           children: [
             Text(context.t.backup_controller_page_server_storage, style: context.textTheme.labelLarge),
-            LinearProgressIndicator(
-              minHeight: 10.0,
-              value: percentage,
-              borderRadius: const BorderRadius.all(Radius.circular(10.0)),
-            ),
-            Text(
-              context.t.backup_controller_page_storage_format(used: usedDiskSpace, total: totalDiskSpace),
-              style: context.textTheme.bodySmall,
-            ),
+            if (hasUnlimitedQuota)
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      context.t.storage_usage_unlimited(used: usedDiskSpace),
+                      style: context.textTheme.bodySmall,
+                    ),
+                  ),
+                  Semantics(
+                    label: context.t.unlimited,
+                    child: Text('∞', style: context.textTheme.titleLarge),
+                  ),
+                ],
+              )
+            else ...[
+              LinearProgressIndicator(
+                minHeight: 10.0,
+                value: percentage,
+                borderRadius: const BorderRadius.all(Radius.circular(10.0)),
+              ),
+              Text(
+                context.t.backup_controller_page_storage_format(used: usedDiskSpace, total: totalDiskSpace),
+                style: context.textTheme.bodySmall,
+              ),
+            ],
           ],
         ),
       );
