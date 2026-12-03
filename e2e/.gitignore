@@ -5,5 +5,3 @@ node_modules/
 /playwright/.cache/
 /dist
 .env
-
-/geocoder-fixture/

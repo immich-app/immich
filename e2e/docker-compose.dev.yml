@@ -25,28 +25,18 @@ services:
       DB_PASSWORD: postgres
       DB_DATABASE_NAME: immich
       IMMICH_CONFIG_MACHINE_LEARNING_ENABLED: 'false'
-      IMMICH_CONFIG_REVERSE_GEOCODING_GEOCODER_MIRROR_URL: http://geocoder-mirror:8080
-      IMMICH_CONFIG_REVERSE_GEOCODING_GEOCODER_CUSTOMISE_REGION: test
       IMMICH_TELEMETRY_INCLUDE: all
       IMMICH_ENV: testing
       IMMICH_PORT: '2285'
       IMMICH_IGNORE_MOUNT_CHECK_ERRORS: 'true'
     volumes:
       - ./test-assets:/test-assets
-      - type: bind
-        source: ${IMMICH_E2E_GEOCODER_FIXTURE_DIR:-./geocoder-fixture}/seed/cities
-        target: /build/geocoder/cities
-        read_only: true
-        bind:
-          create_host_path: false
     depends_on:
       immich-init:
         condition: service_healthy
       redis:
         condition: service_started
       database:
-        condition: service_healthy
-      geocoder-mirror:
         condition: service_healthy
 
   immich-web:
@@ -62,11 +52,6 @@ services:
       immich-init:
         condition: service_healthy
     restart: unless-stopped
-
-  geocoder-mirror:
-    extends:
-      file: ./docker-compose.yml
-      service: geocoder-mirror
 
   redis:
     extends:

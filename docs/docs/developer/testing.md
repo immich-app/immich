@@ -9,14 +9,6 @@ You need to run `mise //server:install` before _once_.
 
 ### End to end tests
 
-Prepare the pinned geocoder fixture before starting the e2e stack. The setup script accepts the fixture release URL or a local archive via `file://`.
-
-```bash
-bash e2e/prepare-geocoder-fixture.sh file:///path/to/immich-geocoder-fixture.tar.gz
-```
-
-Both Compose variants use the fixture's `test` region, mount its Cities seed read-only, and serve `mirror/` on the Compose network. Set `IMMICH_E2E_GEOCODER_FIXTURE_DIR` to use a different extraction directory. In CI, `IMMICH_E2E_GEOCODER_FIXTURE_URL` supplies the archive URL.
-
 The e2e tests can be run by first starting up a test production environment via:
 
 ```bash
