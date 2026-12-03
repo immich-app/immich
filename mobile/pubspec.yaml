@@ -49,8 +49,8 @@ dependencies:
   maplibre_gl: ^0.27.0
   native_video_player:
     git:
-      url: https://github.com/immich-app/native_video_player
-      ref: 'cdf621bdb7edaf996e118a58a48f6441187d79c6'
+      url: https://github.com/sifferman/native_video_player
+      ref: '8691fb5fd6337f568e82c54137b38c201a04ff8e'
   network_info_plus: ^6.1.4
   octo_image: ^2.1.0
   openapi:

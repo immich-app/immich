@@ -1159,9 +1159,9 @@ packages:
     dependency: "direct main"
     description:
       path: "."
-      ref: cdf621bdb7edaf996e118a58a48f6441187d79c6
-      resolved-ref: cdf621bdb7edaf996e118a58a48f6441187d79c6
-      url: "https://github.com/immich-app/native_video_player"
+      ref: 8691fb5fd6337f568e82c54137b38c201a04ff8e
+      resolved-ref: 8691fb5fd6337f568e82c54137b38c201a04ff8e
+      url: "https://github.com/sifferman/native_video_player"
     source: git
     version: "1.3.1"
   network_info_plus:

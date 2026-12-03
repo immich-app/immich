@@ -1,6 +1,12 @@
 import AVFoundation
 import UIKit
 
+private final class VideoView: UIView {
+  override class var layerClass: AnyClass { AVPlayerLayer.self }
+
+  var playerLayer: AVPlayerLayer { layer as! AVPlayerLayer }
+}
+
 enum ExternalDisplay {
   private static let previousAssetView = buildAssetView()
   private static let currentAssetView = buildAssetView()
@@ -26,6 +32,10 @@ enum ExternalDisplay {
   private static var pagePhotoKeys: [String?] = [nil, nil, nil]
   private static var photosKeptAcrossSwipes: [String: UIImage] = [:]
   private static var pageOffset = 0.0
+  private static var videoView: VideoView?
+  private static var formerVideoView: VideoView?
+  private static var videoReadinessObservation: NSKeyValueObservation?
+  private static var videoPagePhotoKey: String?
 
   static func registerSceneAccessory(on rootViewController: UIViewController) {
     guard #available(iOS 27.0, *),
@@ -57,6 +67,9 @@ enum ExternalDisplay {
   }
 
   static func show(photoKeys: [String?]) -> Set<String> {
+    if photoKeys[1] != videoPagePhotoKey {
+      removeVideoView()
+    }
     let photoKeysAlreadyOnPages = Set(pagePhotoKeys.compactMap { $0 })
     let photoKeysToLoad = Set(photoKeys.compactMap { $0 }).subtracting(photoKeysAlreadyOnPages)
     pagePhotoKeys = photoKeys
@@ -81,6 +94,13 @@ enum ExternalDisplay {
     slidePages()
   }
 
+  static func showVideo(player: AVPlayer) {
+    guard videoView?.playerLayer.player !== player else {
+      return
+    }
+    addVideoView(for: player)
+  }
+
   static func zoomCurrentAsset(zoom: Double, centerX: Double, centerY: Double) {
     guard let fittedAssetSize else {
       return
@@ -93,6 +113,9 @@ enum ExternalDisplay {
   }
 
   private static var fittedAssetSize: CGSize? {
+    if let videoView {
+      return videoView.playerLayer.videoRect.size
+    }
     return currentAssetView.image.map {
       AVMakeRect(aspectRatio: $0.size, insideRect: currentAssetView.bounds).size
     }
@@ -129,6 +152,47 @@ enum ExternalDisplay {
     for (pageNumber, pageView) in zip([-1.0, 0.0, 1.0], pageViews) {
       pageView.transform = CGAffineTransform(translationX: (pageNumber - pageOffset) * pageWidth, y: 0)
     }
+  }
+
+  private static func addVideoView(for player: AVPlayer) {
+    let newVideoView = VideoView()
+    embed([newVideoView], in: currentAssetView)
+    newVideoView.backgroundColor = .clear
+    newVideoView.playerLayer.player = player
+
+    formerVideoView?.removeFromSuperview()
+    formerVideoView = videoView
+    videoView = newVideoView
+    videoPagePhotoKey = pagePhotoKeys[1]
+    videoReadinessObservation = newVideoView.playerLayer.observe(
+      \.isReadyForDisplay,
+      options: [.initial]
+    ) { videoLayer, _ in
+      guard videoLayer.isReadyForDisplay else {
+        return
+      }
+      DispatchQueue.main.async {
+        guard videoView === newVideoView else {
+          return
+        }
+        newVideoView.backgroundColor = .black
+        removeFormerVideoView()
+      }
+    }
+    replaceMirrorWithContent()
+  }
+
+  private static func removeVideoView() {
+    removeFormerVideoView()
+    videoReadinessObservation = nil
+    videoView?.removeFromSuperview()
+    videoView = nil
+    videoPagePhotoKey = nil
+  }
+
+  private static func removeFormerVideoView() {
+    formerVideoView?.removeFromSuperview()
+    formerVideoView = nil
   }
 
   private static func replaceMirrorWithContent() {
