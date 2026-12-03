@@ -112,7 +112,7 @@ export const createHandlers = (data: MockData): Handlers => {
         },
       };
     },
-    acknowledgeAdminOnboardingStep: ({ body }) => {
+    updateMyAdminOnboarding: ({ body }) => {
       data.seenAdminOnboardingSteps.add(body.stepId);
       return { status: 204 };
     },

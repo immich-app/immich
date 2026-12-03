@@ -32,6 +32,7 @@ const ADMIN_ROUTES = new Set([
   'GET system-metadata/version-check-state',
   'GET users/me/admin-onboarding',
   'PATCH libraries/:id',
+  'PATCH users/me/admin-onboarding',
   'POST jobs',
   'POST libraries',
   'POST libraries/:id/scan',
@@ -42,7 +43,6 @@ const ADMIN_ROUTES = new Set([
   'PUT queues/:name',
   'PUT server/license',
   'PUT system-config',
-  'PUT users/me/admin-onboarding',
 ]);
 
 /** Routes a shared link (`?key=`) is allowed to reach, i.e. `@Authenticated({ sharedLink: true })` */

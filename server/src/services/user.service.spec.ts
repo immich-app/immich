@@ -80,9 +80,9 @@ describe(UserService.name, () => {
     });
   });
 
-  describe('acknowledgeAdminOnboardingStep', () => {
+  describe('updateAdminOnboardingProgress', () => {
     it('rejects an unregistered step', async () => {
-      await expect(sut.acknowledgeAdminOnboardingStep(authStub.admin, { stepId: 'unknown' })).rejects.toThrow(
+      await expect(sut.updateAdminOnboardingProgress(authStub.admin, { stepId: 'unknown' })).rejects.toThrow(
         BadRequestException,
       );
       expect(mocks.user.markAdminOnboardingStepSeen).not.toHaveBeenCalled();
@@ -91,7 +91,7 @@ describe(UserService.name, () => {
     it('records the step for the current admin and invalidates their progress', async () => {
       mocks.user.markAdminOnboardingStepSeen.mockResolvedValue(true);
 
-      await sut.acknowledgeAdminOnboardingStep(authStub.admin, { stepId: 'synthetic_step' });
+      await sut.updateAdminOnboardingProgress(authStub.admin, { stepId: 'synthetic_step' });
 
       const id = authStub.admin.user.id;
       expect(mocks.user.markAdminOnboardingStepSeen).toHaveBeenCalledWith(id, 'synthetic_step');
@@ -101,7 +101,7 @@ describe(UserService.name, () => {
     it('accepts duplicate acknowledgements without notifying other tabs again', async () => {
       mocks.user.markAdminOnboardingStepSeen.mockResolvedValue(false);
 
-      await sut.acknowledgeAdminOnboardingStep(authStub.admin, { stepId: 'synthetic_step' });
+      await sut.updateAdminOnboardingProgress(authStub.admin, { stepId: 'synthetic_step' });
 
       expect(mocks.resource.send).not.toHaveBeenCalled();
     });

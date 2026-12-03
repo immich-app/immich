@@ -3391,7 +3391,7 @@ export type AdminOnboardingProgressResponseDto = {
     /** Pending admin onboarding step IDs in display order */
     pendingSteps: string[];
 };
-export type AdminOnboardingStepDto = {
+export type AdminOnboardingProgressUpdateDto = {
     /** ID of the completed or skipped admin onboarding step */
     stepId: string;
 };
@@ -8107,15 +8107,15 @@ export function getMyAdminOnboarding(opts?: Oazapfts.RequestOpts) {
     }));
 }
 /**
- * Acknowledge an admin onboarding step
+ * Update my admin onboarding progress
  */
-export function acknowledgeAdminOnboardingStep({ adminOnboardingStepDto }: {
-    adminOnboardingStepDto: AdminOnboardingStepDto;
+export function updateMyAdminOnboarding({ adminOnboardingProgressUpdateDto }: {
+    adminOnboardingProgressUpdateDto: AdminOnboardingProgressUpdateDto;
 }, opts?: Oazapfts.RequestOpts) {
     return oazapfts.ok(oazapfts.fetchText("/users/me/admin-onboarding", oazapfts.json({
         ...opts,
-        method: "PUT",
-        body: adminOnboardingStepDto
+        method: "PATCH",
+        body: adminOnboardingProgressUpdateDto
     })));
 }
 /**

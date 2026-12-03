@@ -2,7 +2,7 @@ import { getHeatmapRange } from '#lib';
 import { asMutation, queryClient } from '#lib/queries/client.ts';
 import { QueryKeys } from '#lib/queries/query-keys.ts';
 import {
-  acknowledgeAdminOnboardingStep,
+  updateMyAdminOnboarding,
   createProfileImage,
   deleteProfileImage,
   deleteUserLicense,
@@ -120,8 +120,8 @@ export const getMyAdminOnboardingQuery = () =>
     },
   });
 
-export const acknowledgeAdminOnboardingStepMutation = () =>
-  asMutation(acknowledgeAdminOnboardingStep, {
+export const updateMyAdminOnboardingMutation = () =>
+  asMutation(updateMyAdminOnboarding, {
     onSuccess: () => queryClient.invalidateQueries({ queryKey: QueryKeys.myAdminOnboarding() }),
   });
 

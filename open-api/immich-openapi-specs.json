@@ -17905,25 +17905,25 @@
         "x-immich-history": [
           {
             "state": "Added",
-            "version": "v3"
+            "version": "v3.4.0"
           },
           {
-            "state": "Stable",
-            "version": "v3"
+            "state": "Beta",
+            "version": "v3.4.0"
           }
         ],
         "x-immich-permission": "userOnboarding.read",
-        "x-immich-state": "Stable"
+        "x-immich-state": "Beta"
       },
-      "put": {
+      "patch": {
         "description": "Mark an onboarding step as seen by the current administrator.",
-        "operationId": "acknowledgeAdminOnboardingStep",
+        "operationId": "updateMyAdminOnboarding",
         "parameters": [],
         "requestBody": {
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/AdminOnboardingStepDto"
+                "$ref": "#/components/schemas/AdminOnboardingProgressUpdateDto"
               }
             }
           },
@@ -17945,7 +17945,7 @@
             "api_key": []
           }
         ],
-        "summary": "Acknowledge an admin onboarding step",
+        "summary": "Update my admin onboarding progress",
         "tags": [
           "Users"
         ],
@@ -17953,15 +17953,15 @@
         "x-immich-history": [
           {
             "state": "Added",
-            "version": "v3"
+            "version": "v3.4.0"
           },
           {
-            "state": "Stable",
-            "version": "v3"
+            "state": "Beta",
+            "version": "v3.4.0"
           }
         ],
         "x-immich-permission": "userOnboarding.update",
-        "x-immich-state": "Stable"
+        "x-immich-state": "Beta"
       }
     },
     "/users/me/calendar-heatmap": {
@@ -20966,7 +20966,7 @@
         ],
         "type": "object"
       },
-      "AdminOnboardingStepDto": {
+      "AdminOnboardingProgressUpdateDto": {
         "properties": {
           "stepId": {
             "description": "ID of the completed or skipped admin onboarding step",

@@ -3,7 +3,7 @@
   import { getServerConfigQuery } from '#lib/queries/server-info.query.ts';
   import { updateAdminOnboardingMutation } from '#lib/queries/system-metadata.query.ts';
   import {
-    acknowledgeAdminOnboardingStepMutation,
+    updateMyAdminOnboardingMutation,
     getMyAdminOnboardingQuery,
     getUserOnboardingQuery,
     setUserOnboardingMutation,
@@ -59,7 +59,7 @@
   const server = createPreloadedQuery(getServerConfigQuery);
   const user = createPreloadedQuery(getUserOnboardingQuery);
   const progress = createQuery(() => ({ ...getMyAdminOnboardingQuery(), enabled: data.isAdmin }));
-  const acknowledge = createMutation(acknowledgeAdminOnboardingStepMutation);
+  const acknowledge = createMutation(updateMyAdminOnboardingMutation);
   const finishServer = createMutation(updateAdminOnboardingMutation);
   const finishUser = createMutation(setUserOnboardingMutation);
 
@@ -102,7 +102,7 @@
         await stepActions?.save?.();
       }
       if (currentStep && pendingAdminSteps.includes(currentStep) && progress.data) {
-        await acknowledge.mutateAsync([{ adminOnboardingStepDto: { stepId: currentStep } }]);
+        await acknowledge.mutateAsync([{ adminOnboardingProgressUpdateDto: { stepId: currentStep } }]);
       }
       if (!next && needsServerSetup) {
         await finishServer.mutateAsync([{ adminOnboardingUpdateDto: { isOnboarded: true } }]);

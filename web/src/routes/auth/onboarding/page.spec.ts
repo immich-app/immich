@@ -100,7 +100,7 @@ test('acknowledges only the pending admin step and returns to the destination', 
   await app.onboarding.doneButton.click();
   await settle();
 
-  expect(api.acknowledgeAdminOnboardingStep).toHaveBeenCalledWith({ body: { stepId: 'backup' } });
+  expect(api.updateMyAdminOnboarding).toHaveBeenCalledWith({ body: { stepId: 'backup' } });
   expect(api.updateAdminOnboarding).not.toHaveBeenCalled();
   expect(api.setUserOnboarding).not.toHaveBeenCalled();
   expect(router.url.pathname).toBe('/albums');
@@ -127,7 +127,7 @@ test('records completed personal onboarding before continuing to a pending admin
   await settle();
 
   expect(api.setUserOnboarding).toHaveBeenCalledWith({ body: { isOnboarded: true } });
-  expect(api.acknowledgeAdminOnboardingStep).not.toHaveBeenCalled();
+  expect(api.updateMyAdminOnboarding).not.toHaveBeenCalled();
   expect(router.url.searchParams.get('step')).toBe('backup');
 });
 
@@ -165,7 +165,7 @@ test('waits for settings to save before acknowledging a step', async ({
   await settle();
 
   expect(api.updateAdminConfig).toHaveBeenCalled();
-  expect(api.acknowledgeAdminOnboardingStep).not.toHaveBeenCalled();
+  expect(api.updateMyAdminOnboarding).not.toHaveBeenCalled();
   expect(router.url.pathname).toBe(Route.onboarding());
   expect(logger.error).toHaveBeenCalledWith(/handleError/);
 });
@@ -178,7 +178,7 @@ test('skips settings and acknowledges the step without saving', async ({ data, a
   await page.getByRole('button', { name: 'skip', exact: true }).click();
   await settle();
 
-  expect(api.acknowledgeAdminOnboardingStep).toHaveBeenCalledWith({ body: { stepId: 'server_privacy' } });
+  expect(api.updateMyAdminOnboarding).toHaveBeenCalledWith({ body: { stepId: 'server_privacy' } });
   expect(api.updateAdminConfig).not.toHaveBeenCalled();
   expect(router.url.pathname).toBe(Route.photos());
 });

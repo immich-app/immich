@@ -13,6 +13,6 @@ export class AdminOnboardingProgressResponseDto extends createZodDto({
   pendingSteps: z.array(z.string()).describe('Pending admin onboarding step IDs in display order'),
 }) {}
 
-export class AdminOnboardingStepDto extends createZodDto({
+export class AdminOnboardingProgressUpdateDto extends createZodDto({
   stepId: z.string().min(1).describe('ID of the completed or skipped admin onboarding step'),
 }) {}

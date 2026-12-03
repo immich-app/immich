@@ -23,7 +23,7 @@ import { CalendarHeatmapDto, CalendarHeatmapResponseDto } from 'src/dtos/calenda
 import { LicenseKeyDto, LicenseResponseDto } from 'src/dtos/license.dto.js';
 import {
   AdminOnboardingProgressResponseDto,
-  AdminOnboardingStepDto,
+  AdminOnboardingProgressUpdateDto,
   OnboardingDto,
   OnboardingResponseDto,
 } from 'src/dtos/onboarding.dto.js';
@@ -207,22 +207,22 @@ export class UserController {
   @Endpoint({
     summary: 'Get my admin onboarding progress',
     description: 'Retrieve pending onboarding steps for the current administrator.',
-    history: new HistoryBuilder().added('v3').stable('v3'),
+    history: new HistoryBuilder().added('v3.4.0').beta('v3.4.0'),
   })
   getMyAdminOnboarding(@Auth() auth: AuthDto): Promise<AdminOnboardingProgressResponseDto> {
     return this.service.getAdminOnboardingProgress(auth);
   }
 
-  @Put('me/admin-onboarding')
+  @Patch('me/admin-onboarding')
   @Authenticated({ permission: Permission.UserOnboardingUpdate, admin: true })
   @HttpCode(HttpStatus.NO_CONTENT)
   @Endpoint({
-    summary: 'Acknowledge an admin onboarding step',
+    summary: 'Update my admin onboarding progress',
     description: 'Mark an onboarding step as seen by the current administrator.',
-    history: new HistoryBuilder().added('v3').stable('v3'),
+    history: new HistoryBuilder().added('v3.4.0').beta('v3.4.0'),
   })
-  acknowledgeAdminOnboardingStep(@Auth() auth: AuthDto, @Body() dto: AdminOnboardingStepDto): Promise<void> {
-    return this.service.acknowledgeAdminOnboardingStep(auth, dto);
+  updateMyAdminOnboarding(@Auth() auth: AuthDto, @Body() dto: AdminOnboardingProgressUpdateDto): Promise<void> {
+    return this.service.updateAdminOnboardingProgress(auth, dto);
   }
 
   @Get(':id')

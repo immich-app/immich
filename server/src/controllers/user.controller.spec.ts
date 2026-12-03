@@ -45,7 +45,7 @@ describe(UserController.name, () => {
       ctx.authenticate.mockResolvedValue(authStub.admin);
 
       const { status } = await request(ctx.getHttpServer())
-        .put('/users/me/admin-onboarding')
+        .patch('/users/me/admin-onboarding')
         .send({ stepId: 'backup' });
 
       expect(status).toBe(204);
@@ -54,14 +54,14 @@ describe(UserController.name, () => {
           metadata: expect.objectContaining({ adminRoute: true, permission: Permission.UserOnboardingUpdate }),
         }),
       );
-      expect(service.acknowledgeAdminOnboardingStep).toHaveBeenCalledWith(authStub.admin, { stepId: 'backup' });
+      expect(service.updateAdminOnboardingProgress).toHaveBeenCalledWith(authStub.admin, { stepId: 'backup' });
     });
 
     it('rejects an empty step ID', async () => {
-      const { status } = await request(ctx.getHttpServer()).put('/users/me/admin-onboarding').send({ stepId: '' });
+      const { status } = await request(ctx.getHttpServer()).patch('/users/me/admin-onboarding').send({ stepId: '' });
 
       expect(status).toBe(400);
-      expect(service.acknowledgeAdminOnboardingStep).not.toHaveBeenCalled();
+      expect(service.updateAdminOnboardingProgress).not.toHaveBeenCalled();
     });
   });
 

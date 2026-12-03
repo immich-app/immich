@@ -8,7 +8,7 @@ import { CalendarHeatmapDto, CalendarHeatmapResponseDto } from 'src/dtos/calenda
 import { LicenseKeyDto, LicenseResponseDto } from 'src/dtos/license.dto.js';
 import {
   AdminOnboardingProgressResponseDto,
-  AdminOnboardingStepDto,
+  AdminOnboardingProgressUpdateDto,
   OnboardingDto,
   OnboardingResponseDto,
 } from 'src/dtos/onboarding.dto.js';
@@ -266,7 +266,7 @@ export class UserService extends BaseService {
     return { pendingSteps: adminOnboardingSteps.filter((id) => !seen.has(id) && !Object.hasOwn(progress ?? {}, id)) };
   }
 
-  async acknowledgeAdminOnboardingStep({ user }: AuthDto, { stepId }: AdminOnboardingStepDto): Promise<void> {
+  async updateAdminOnboardingProgress({ user }: AuthDto, { stepId }: AdminOnboardingProgressUpdateDto): Promise<void> {
     if (!adminOnboardingSteps.includes(stepId)) {
       throw new BadRequestException('Unknown admin onboarding step');
     }

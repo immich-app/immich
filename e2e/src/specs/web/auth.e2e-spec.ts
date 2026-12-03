@@ -1,4 +1,4 @@
-import { acknowledgeAdminOnboardingStep, getMyAdminOnboarding, setUserOnboarding } from '@immich/sdk';
+import { updateMyAdminOnboarding, getMyAdminOnboarding, setUserOnboarding } from '@immich/sdk';
 import { expect, test } from '@playwright/test';
 import { asBearerAuth, utils } from 'src/utils.js';
 
@@ -19,7 +19,7 @@ test.describe('Registration', () => {
 
     if (!shippedAfterSetup) {
       for (const stepId of ['server_privacy', 'storage_template']) {
-        await acknowledgeAdminOnboardingStep({ adminOnboardingStepDto: { stepId } }, { headers });
+        await updateMyAdminOnboarding({ adminOnboardingProgressUpdateDto: { stepId } }, { headers });
       }
     }
     await expect(getMyAdminOnboarding({ headers })).resolves.toEqual({ pendingSteps: ['backup'] });
