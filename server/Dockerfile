@@ -130,6 +130,7 @@ COPY --from=plugins /usr/src/app/packages/plugin-core/dist /build/plugins/immich
 COPY --from=plugins /usr/src/app/packages/plugin-core/manifest.json /build/plugins/immich-plugin-core/manifest.json
 RUN ln -s ../../cli/bin/immich server/bin/immich
 COPY LICENSE /licenses/LICENSE.txt
+COPY native/native_core/NOTICES /licenses/native-core-NOTICES.txt
 COPY LICENSE /LICENSE
 
 ENV PATH="${PATH}:/usr/src/app/server/bin"

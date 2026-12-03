@@ -9,6 +9,7 @@ publish = false
 crate-type = ["cdylib"]
 
 [dependencies]
+geocoder-node = { workspace = true }
 native_core = { path = "../native_core", features = ["server"] }
 napi = { workspace = true }
 napi-derive = { workspace = true }
