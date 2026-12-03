@@ -337,6 +337,8 @@
     "nightly_tasks_database_cleanup_setting_description": "Clean up old, expired data from the database",
     "nightly_tasks_generate_memories_setting": "Generate memories",
     "nightly_tasks_generate_memories_setting_description": "Create new memories from assets",
+    "nightly_tasks_geocoder_update_setting": "Update the place dataset",
+    "nightly_tasks_geocoder_update_setting_description": "Check the dataset mirror for a newer place dataset",
     "nightly_tasks_missing_thumbnails_setting": "Generate missing thumbnails",
     "nightly_tasks_missing_thumbnails_setting_description": "Queue assets without thumbnails for thumbnail generation",
     "nightly_tasks_settings": "Nightly Tasks Settings",
