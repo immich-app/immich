@@ -27,13 +27,16 @@ pub fn resolve_selection(
     let mut selection = presets
         .into_iter()
         .find(|entry| {
-            entry.id == preset && (preset == "cities" || entry.audience.as_deref() == Some("immich"))
+            entry.id == preset
+                && (preset == "cities" || entry.audience.as_deref() == Some("immich"))
         })
         .ok_or_else(|| Error::from_reason(format!("Unavailable geocoder preset: {preset}")))?
         .selections;
     for (axis, value) in overrides {
         if axes[&axis]["values"].get(&value).is_none() {
-            return Err(Error::from_reason(format!("Invalid geocoder {axis}: {value}")));
+            return Err(Error::from_reason(format!(
+                "Invalid geocoder {axis}: {value}"
+            )));
         }
         selection.insert(axis, value);
     }
@@ -44,6 +47,14 @@ pub fn resolve_selection(
     namespace = "geocoder",
     ts_args_type = "servingPreset: string, selection: Selection, preset: string, overrides: Partial<Selection>"
 )]
-pub fn matches_stamp(serving_preset: String, selection: Axes, preset: String, overrides: Axes) -> bool {
-    preset == serving_preset && overrides.iter().all(|(axis, value)| selection.get(axis) == Some(value))
+pub fn matches_stamp(
+    serving_preset: String,
+    selection: Axes,
+    preset: String,
+    overrides: Axes,
+) -> bool {
+    preset == serving_preset
+        && overrides
+            .iter()
+            .all(|(axis, value)| selection.get(axis) == Some(value))
 }
