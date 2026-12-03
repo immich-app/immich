@@ -1,0 +1,31 @@
+@@ -64,9 +64,9 @@
+     this.geocodeLandmark = const Optional.absent(),
+     this.geocodeLandmarkSource = const Optional.absent(),
+     this.geocodeLicence = const Optional.absent(),
+-    this.geocodePlaceCategories = const Optional.present(const []),
+-    this.geocodePlaceDistancesM = const Optional.present(const []),
+-    this.geocodePlaceNames = const Optional.present(const []),
++    this.geocodePlaceCategories = const Optional.absent(),
++    this.geocodePlaceDistancesM = const Optional.absent(),
++    this.geocodePlaceNames = const Optional.absent(),
+     this.geocodePreset = const Optional.absent(),
+     this.geocodeSelection = const Optional.absent(),
+     this.geocodeWaterClass = const Optional.absent(),
+@@ -1137,13 +1137,13 @@
+         geocodeLicence: json.containsKey(r'geocodeLicence') ? Optional.present(mapValueOfType<String>(json, r'geocodeLicence')) : const Optional.absent(),
+         geocodePlaceCategories: json.containsKey(r'geocodePlaceCategories') ? Optional.present(json[r'geocodePlaceCategories'] is Iterable
+             ? (json[r'geocodePlaceCategories'] as Iterable).cast<String>().toList(growable: false)
+-            : const []) : const Optional.absent(),
++            : null) : const Optional.absent(),
+         geocodePlaceDistancesM: json.containsKey(r'geocodePlaceDistancesM') ? Optional.present(json[r'geocodePlaceDistancesM'] is Iterable
+-            ? (json[r'geocodePlaceDistancesM'] as Iterable).cast<double>().toList(growable: false)
+-            : const []) : const Optional.absent(),
++            ? (json[r'geocodePlaceDistancesM'] as Iterable).map((distance) => (distance as num).toDouble()).toList(growable: false)
++            : null) : const Optional.absent(),
+         geocodePlaceNames: json.containsKey(r'geocodePlaceNames') ? Optional.present(json[r'geocodePlaceNames'] is Iterable
+             ? (json[r'geocodePlaceNames'] as Iterable).cast<String>().toList(growable: false)
+-            : const []) : const Optional.absent(),
++            : null) : const Optional.absent(),
+         geocodePreset: json.containsKey(r'geocodePreset') ? Optional.present(mapValueOfType<String>(json, r'geocodePreset')) : const Optional.absent(),
+         geocodeSelection: json.containsKey(r'geocodeSelection') ? Optional.present(mapValueOfType<String>(json, r'geocodeSelection')) : const Optional.absent(),
+         geocodeWaterClass: json.containsKey(r'geocodeWaterClass') ? Optional.present(mapValueOfType<String>(json, r'geocodeWaterClass')) : const Optional.absent(),
