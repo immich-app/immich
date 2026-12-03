@@ -60,7 +60,8 @@ export class GeocoderService extends BaseService {
     if (!config.enabled || isEqual(config, oldConfig.reverseGeocoding.geocoder)) {
       return;
     }
-    const wanted = await this.knownSelection(config);
+    const manifest = await this.cachedManifest(config);
+    const wanted = await this.knownSelection(config, manifest);
     if (config.updates === 'mirror') {
       if (
         !wanted ||
@@ -72,7 +73,7 @@ export class GeocoderService extends BaseService {
     } else if (
       !wanted ||
       (!isEqual(wanted, this.geocoderRepository.serving()?.stamp.selection) &&
-        !(await this.geocoderRepository.seedSelection(this.paths.seed, config)))
+        !isEqual(wanted, await this.geocoderRepository.seedSelection(this.paths.seed, config, manifest)))
     ) {
       throw new Error('Configure a dataset mirror to install this selection');
     }
@@ -83,28 +84,26 @@ export class GeocoderService extends BaseService {
     return { latest, manifest, wanted: this.geocoderRepository.resolveSelection(manifest, config) };
   }
 
-  private async knownSelection(config: GeocoderConfig) {
-    const serving = this.geocoderRepository.serving();
-    if (config.updates === 'off') {
-      const seed = await this.geocoderRepository.seedSelection(this.paths.seed, config);
-      if (seed) {
-        return seed;
-      }
-    }
+  private async cachedManifest(config: GeocoderConfig) {
     const cached = await this.geocoderRepository.cachedManifest(this.paths.root);
-    if (cached && (config.updates === 'off' || cached.mirror === config.mirrorUrl)) {
+    return cached && (config.updates === 'off' || cached.mirror === config.mirrorUrl) ? cached.manifest : null;
+  }
+
+  private async knownSelection(config: GeocoderConfig, manifest: geocoder.Manifest | null) {
+    const serving = this.geocoderRepository.serving();
+    if (manifest) {
       try {
-        return this.geocoderRepository.resolveSelection(cached.manifest, config);
+        return this.geocoderRepository.resolveSelection(manifest, config);
       } catch {
         if (config.updates === 'mirror') {
           return null;
         }
       }
     }
-    if (serving && this.geocoderRepository.matchesStamp(config, serving.stamp)) {
+    if (serving && this.geocoderRepository.matchesStamp(config, serving.stamp, manifest)) {
       return serving.stamp.selection;
     }
-    return config.updates === 'mirror' ? this.geocoderRepository.seedSelection(this.paths.seed, config) : null;
+    return this.geocoderRepository.seedSelection(this.paths.seed, config, manifest);
   }
 
   @OnEvent({ name: 'ConfigUpdate', server: true })
@@ -131,7 +130,7 @@ export class GeocoderService extends BaseService {
     }
     if (config.updates === 'off') {
       try {
-        this.offlineSeed = (await this.geocoderRepository.seedSelection(this.paths.seed, config)) ?? undefined;
+        this.offlineSeed = (await this.geocoderRepository.seedSelection(this.paths.seed, config, await this.cachedManifest(config))) ?? undefined;
       } catch (error) {
         this.selectionError = String(error);
       }
@@ -164,7 +163,7 @@ export class GeocoderService extends BaseService {
     }
     if (config.updates === 'off') {
       try {
-        const desired = await this.knownSelection(config);
+        const desired = await this.knownSelection(config, await this.cachedManifest(config));
         if (!desired || !isEqual(desired, this.geocoderRepository.serving()?.stamp.selection)) {
           this.selectionError = 'Configure a dataset mirror to install this selection';
         }
@@ -221,7 +220,7 @@ export class GeocoderService extends BaseService {
         if (unsafeLocks) {
           error ??= GeocoderLockWarning;
         }
-        desiredSelection = await this.knownSelection(config);
+        desiredSelection = await this.knownSelection(config, await this.cachedManifest(config));
       } catch (error_) {
         error = String(error_);
       }

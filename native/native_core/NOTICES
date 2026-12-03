@@ -52,7 +52,6 @@ rayon-core
 rs-vips
 rustversion
 scopeguard
-serde_json
 sha2
 simd_cesu8
 simdutf8

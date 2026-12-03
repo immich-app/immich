@@ -35,7 +35,7 @@ describe(GeocoderMirrorRepository.name, () => {
     axes: Object.fromEntries(
       Object.entries(wanted).map(([key, value]) => [key, { values: { [value]: {} } }]),
     ) as DatasetManifest['axes'],
-    presets: [{ id: 'cities', audience: 'host', selections: wanted }],
+    presets: [{ id: 'cities', audience: ['host', 'immich'], selections: wanted }],
     components: {
       'mode.admin': { files: [source] },
       'quality.exact': {},
@@ -138,11 +138,12 @@ describe(GeocoderMirrorRepository.name, () => {
     expect(() => datasets.resolveSelection(manifest(latest, second), config)).toThrow('Invalid geocoder region');
   });
 
-  it('limits hosted presets to Cities and rejects an invalid native selection', () => {
+  it('honors publisher audiences and rejects an invalid native selection', () => {
     const config = structuredClone(defaults.reverseGeocoding.geocoder);
     config.preset = GeocoderPreset.Max;
     const data = manifest(latest, second);
     data.presets[0].id = 'max';
+    data.presets[0].audience = 'host';
     expect(() => datasets.resolveSelection(data, config)).toThrow('Unavailable geocoder preset');
     data.presets[0].audience = 'immich';
     data.presets[0].selections = { ...wanted, mode: 'missing' };

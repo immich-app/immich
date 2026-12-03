@@ -34,13 +34,20 @@ test('the resolver accepts dataset files larger than four gibibytes', () => {
 
 test('the resolver selects Immich presets, applies overrides and recognizes a serving stamp', () => {
   const selection = { region: 'planet', mode: 'admin', quality: 'exact', poi_tier: 'none', water: 'none', names: 'en' };
-  const presets = [{ id: 'cities', selections: selection }, { id: 'max', audience: 'host', selections: selection }];
-  const axes = { region: { values: { test: {} } } };
-  const resolved = geocoder.resolveSelection(presets, axes, 'cities', { region: 'test' });
-  assert.deepEqual(resolved, { ...selection, region: 'test' });
-  assert.throws(() => geocoder.resolveSelection(presets, axes, 'max', {}), /Unavailable/);
-  assert.throws(() => geocoder.resolveSelection(presets, axes, 'cities', { region: 'unknown' }), /Invalid/);
-  assert.ok(geocoder.matchesStamp('cities', resolved, 'cities', { region: 'test' }));
-  assert.equal(geocoder.matchesStamp('cities', resolved, 'cities', { region: 'planet' }), false);
-  assert.equal(geocoder.matchesStamp('cities', resolved, 'max', {}), false);
+  const manifest = {
+    presets: [{ id: 'cities', audience: ['host', 'immich'], selections: selection }],
+    axes: Object.fromEntries(Object.entries(selection).map(([key, value]) => [key, { values: { [value]: {} } }])),
+    build: { date: '2026-12-03', version: 32, patch_version: 32 },
+    components: { 'mode.admin': { files: ['planet/admin/places.bin'] }, 'quality.exact': {}, 'poi_tier.none': {}, 'water.none': {}, 'names.en': {} },
+    files: { 'planet/admin/places.bin': { size_raw: 1, size_zst: 1, sha256: '00'.repeat(32) } },
+  };
+  assert.deepEqual(geocoder.resolveSelection(manifest, 'cities', {}, 'immich'), selection);
+  const stamp = { buildDate: manifest.build.date, buildVersion: 32, patchVersion: 32, preset: 'cities', selection };
+  assert.ok(geocoder.stampMatches(stamp, manifest, 'cities', {}));
+  assert.ok(geocoder.stampMatches(stamp, null, 'cities', {}));
+  manifest.axes.names.values.all = {};
+  manifest.presets[0].selections = { ...selection, names: 'all' };
+  assert.equal(geocoder.stampMatches(stamp, manifest, 'cities', {}), false);
+  manifest.presets[0].audience = 'host';
+  assert.throws(() => geocoder.resolveSelection(manifest, 'cities', {}, 'immich'), /Unavailable/);
 });

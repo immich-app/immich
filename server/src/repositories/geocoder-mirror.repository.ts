@@ -14,10 +14,7 @@ import { GeocoderConcurrentDownloads } from 'src/constants.js';
 import type { SystemConfig } from 'src/dtos/config.dto.js';
 
 export type GeocoderConfig = SystemConfig['reverseGeocoding']['geocoder'];
-export type DatasetManifest = geocoder.Manifest & {
-  presets: { id: string; audience: string; selections: geocoder.Selection }[];
-  axes: Record<keyof geocoder.Selection, { values: Record<string, unknown> }>;
-};
+export type DatasetManifest = geocoder.Manifest;
 
 const mirrorUrl = (base: string, path: string) => {
   if (path.split('/').some((part) => !/^[\w.-]+$/.test(part) || part === '..' || part === '.')) {

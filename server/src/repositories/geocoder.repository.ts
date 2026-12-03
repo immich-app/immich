@@ -60,10 +60,10 @@ export class GeocoderRepository {
     return JSON.parse(await readFile(join(path, '.generation.json'), 'utf8'));
   }
 
-  async seedSelection(seed: string, config: GeocoderConfig) {
+  async seedSelection(seed: string, config: GeocoderConfig, manifest: geocoder.Manifest | null) {
     try {
       const stamp = await this.readStamp(seed);
-      return this.matchesStamp(config, stamp) ? stamp.selection : null;
+      return this.matchesStamp(config, stamp, manifest) ? stamp.selection : null;
     } catch (error) {
       if (isMissing(error)) {
         return null;
@@ -91,12 +91,12 @@ export class GeocoderRepository {
     return Object.fromEntries(Object.entries({ ...axes, poi_tier: poiTier }).filter(([, value]) => value !== null));
   }
 
-  matchesStamp(config: GeocoderConfig, stamp: geocoder.Stamp) {
-    return geocoder.matchesStamp(stamp.preset, stamp.selection, config.preset, this.overrides(config));
+  matchesStamp(config: GeocoderConfig, stamp: geocoder.Stamp, manifest: geocoder.Manifest | null) {
+    return geocoder.stampMatches(stamp, manifest, config.preset, this.overrides(config));
   }
 
   resolveSelection(manifest: DatasetManifest, config: GeocoderConfig) {
-    const wanted = geocoder.resolveSelection(manifest.presets, manifest.axes, config.preset, this.overrides(config));
+    const wanted = geocoder.resolveSelection(manifest, config.preset, this.overrides(config), 'immich');
     geocoder.resolveFiles(manifest, wanted, false);
     return wanted;
   }
