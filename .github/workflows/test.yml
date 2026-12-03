@@ -8,6 +8,8 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 permissions: {}
+env:
+  MISE_ENV: ci
 jobs:
   pre-job:
     runs-on: ubuntu-latest

@@ -11,6 +11,9 @@ concurrency:
 
 permissions: {}
 
+env:
+  MISE_ENV: ci
+
 jobs:
   migration-order:
     name: Verify migration ORDER

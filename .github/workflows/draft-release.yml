@@ -9,6 +9,9 @@ concurrency:
 
 permissions: {}
 
+env:
+  MISE_ENV: ci
+
 jobs:
   tag:
     runs-on: ubuntu-latest

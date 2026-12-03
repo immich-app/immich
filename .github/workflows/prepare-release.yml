@@ -25,6 +25,9 @@ concurrency:
 
 permissions: {}
 
+env:
+  MISE_ENV: ci
+
 jobs:
   merge_translations:
     uses: ./.github/workflows/merge-translations.yml

@@ -573,7 +573,7 @@ const createViewer = (page: Page) => {
     removeTagButton: page.getByTestId('detail-panel-tags').getByRole('button', { name: 'remove_tag', exact: true }),
     tagAssets: {
       input: page.getByRole('dialog').getByLabel('tag', { exact: true }),
-      submitButton: page.getByRole('dialog').getByRole('button', { name: 'tag_assets', exact: true }),
+      submitButton: page.getByRole('dialog').getByRole('button', { name: 'save_tags', exact: true }),
       pick: async (value: string) => {
         await page.getByRole('dialog').getByLabel('tag', { exact: true }).fill(value);
         await page.getByRole('dialog').getByLabel('tag', { exact: true }).press('Enter');

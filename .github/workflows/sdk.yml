@@ -6,6 +6,9 @@ on:
 
 permissions: {}
 
+env:
+  MISE_ENV: ci
+
 jobs:
   publish:
     name: Publish `@immich/sdk`

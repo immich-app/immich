@@ -12,6 +12,9 @@ concurrency:
 
 permissions: {}
 
+env:
+  MISE_ENV: ci
+
 jobs:
   pre-job:
     runs-on: ubuntu-latest

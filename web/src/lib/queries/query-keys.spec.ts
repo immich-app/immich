@@ -23,6 +23,8 @@ import {
 } from '#lib/queries/cluster-group.query.ts';
 import {
   getAdminConfigDefaultsQuery,
+  getAdminConfigFieldQuery,
+  getAdminConfigFieldsQuery,
   getAdminConfigQuery,
   getStorageTemplateOptionsQuery,
   getStorageTemplatePreviewQuery,
@@ -79,7 +81,7 @@ import { getServerLicenseQuery } from '#lib/queries/server-license.query.ts';
 import { getSessionsQuery } from '#lib/queries/session.query.ts';
 import { getAllSharedLinksQuery, getMySharedLinkQuery, getSharedLinkQuery } from '#lib/queries/shared-link.query.ts';
 import { getStackQuery } from '#lib/queries/stack.query.ts';
-import { getAllTagsQuery, getTagByIdQuery } from '#lib/queries/tag.query.ts';
+import { getAllTagsQuery, getTagByIdQuery, getTagsForAssetsQuery } from '#lib/queries/tag.query.ts';
 import { getTimeBucketQuery, getTimeBucketsQuery } from '#lib/queries/timeline.query.ts';
 import {
   getUserAdminQuery,
@@ -146,6 +148,8 @@ const queries: Record<string, QueryFactory> = {
   getClusterGroupUsersQuery: () => getClusterGroupUsersQuery(id),
   getAdminConfigQuery: () => getAdminConfigQuery(),
   getAdminConfigDefaultsQuery: () => getAdminConfigDefaultsQuery(),
+  getAdminConfigFieldQuery: () => getAdminConfigFieldQuery('ffmpeg.crf'),
+  getAdminConfigFieldsQuery: () => getAdminConfigFieldsQuery(),
   getStorageTemplateOptionsQuery: () => getStorageTemplateOptionsQuery(),
   getStorageTemplatePreviewQuery: () => getStorageTemplatePreviewQuery('{{y}}/{{filename}}'),
   getPublicConfigQuery: () => getPublicConfigQuery(),
@@ -199,6 +203,7 @@ const queries: Record<string, QueryFactory> = {
   getStackQuery: () => getStackQuery(id),
   getAllTagsQuery: () => getAllTagsQuery(),
   getTagByIdQuery: () => getTagByIdQuery(id),
+  getTagsForAssetsQuery: () => getTagsForAssetsQuery([id]),
   getTimeBucketsQuery: () => getTimeBucketsQuery({ isFavorite: true }),
   getTimeBucketQuery: () => getTimeBucketQuery({ timeBucket: '2024-01-01' }),
   searchUsersAdminQuery: () => searchUsersAdminQuery({ withDeleted: true }),
@@ -225,6 +230,7 @@ const queries: Record<string, QueryFactory> = {
 const clientOnlyQueries = new Set(['getQueueSnapshotsQuery']);
 const nonGetQueries = new Set([
   'getStorageTemplatePreviewQuery',
+  'getTagsForAssetsQuery',
   'searchAssetsQuery',
   'searchLargeAssetsQuery',
   'searchSmartQuery',
