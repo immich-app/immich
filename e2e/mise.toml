@@ -58,3 +58,7 @@ run = [
   { task = ":lint" },
   { task = ":check" },
 ]
+
+[tasks.test-geocoder]
+description = "Boot the bundled Cities dataset and update from the two-day geocoder mirror"
+run = "bash geocoder/test.sh"
