@@ -1,8 +1,10 @@
 # Geocoder dataset smoke test
 
-Build the server image for this checkout with `mise //e2e:build`. Generate the two-day fixture using the build and check commands in `geocoder/testdata/immich-e2e/README.md` in the geoshenanigans repository at `ae2a0ddb`. Set `IMMICH_GEOCODER_FIXTURE` to the absolute output directory containing `seed/cities/.generation.json` and `mirror/builds/latest.json`.
+The **Geocoder lifecycle smoke** workflow can be started manually. Until the owner publishes the G6 archive, it reports a skip. After publication, set the repository variable `IMMICH_GEOCODER_FIXTURE_URL` to the HTTPS release download base URL. The downloader appends `immich-e2e-v<full revision>/immich-geocoder-fixture.tar.gz`, checks that the revision matches `native/Cargo.toml`, and verifies the archive SHA-256 against `fixture.toml` before extracting it.
 
-Run `mise //e2e:test-geocoder`. The task starts a private PostgreSQL, Redis and Immich stack. It reads the admin status and checks a reverse lookup at (39, −108) in the generation reported by the API worker. After starting the fixture mirror it requests a manual update and checks that the API worker has switched from Fixture Crossing to Fixture Junction. The mirror request log must show a patch download. The task removes its containers and volumes on exit.
+For a local run, set `IMMICH_GEOCODER_FIXTURE` to an absolute directory. Download the pinned fixture with `python3 e2e/geocoder/fixture.py "$IMMICH_GEOCODER_FIXTURE"` and the same base URL. Before publication, generate it using the build and check commands in geoshenanigans at the revision in `fixture.toml` (`geocoder/testdata/immich-e2e/README.md`). The resulting directory contains `seed/cities/.generation.json` and `mirror/builds/latest.json`. Build the server image with `mise //e2e:build immich-server`.
+
+Run `mise //e2e:test-geocoder`. The task starts a private PostgreSQL, Redis and Immich stack. It reads the admin status and checks a reverse lookup at (39, −108) through the authenticated map API. After starting the fixture mirror it requests a manual update and checks that the API worker has switched from Fixture Crossing to Fixture Junction. The mirror request log must show a patch download. The task removes its containers and volumes on exit.
 
 ## Run on a shared filesystem
 

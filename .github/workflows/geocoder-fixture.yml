@@ -1,0 +1,35 @@
+name: Geocoder lifecycle smoke
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  geocoder:
+    runs-on: ubuntu-latest
+    env:
+      IMMICH_GEOCODER_FIXTURE_URL: ${{ vars.IMMICH_GEOCODER_FIXTURE_URL }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+
+      - name: Fetch the pinned Cities seed and two-day mirror
+        run: python3 -B e2e/geocoder/fixture.py "$RUNNER_TEMP/geocoder"
+
+      - name: Set up mise
+        if: env.IMMICH_GEOCODER_FIXTURE_URL != ''
+        uses: immich-app/devtools/actions/use-mise@e92a4508ccceb1df90266909c3d6a11346af1ca3
+        with:
+          github_token: ${{ github.token }}
+          working_directory: ./e2e
+
+      - name: Build and exercise the API and worker
+        if: env.IMMICH_GEOCODER_FIXTURE_URL != ''
+        run: |
+          export IMMICH_GEOCODER_FIXTURE="$RUNNER_TEMP/geocoder"
+          mise //e2e:test-geocoder-fixture
+          mise //e2e:build immich-server
+          mise //e2e:test-geocoder

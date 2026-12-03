@@ -62,3 +62,7 @@ run = [
 [tasks.test-geocoder]
 description = "Boot the bundled Cities dataset and update from the two-day geocoder mirror"
 run = "bash geocoder/test.sh"
+
+[tasks.test-geocoder-fixture]
+description = "Check the geocoder fixture downloader and native revision pin"
+run = "python3 -B geocoder/test_fixture.py"
