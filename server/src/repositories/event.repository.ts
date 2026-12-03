@@ -26,6 +26,7 @@ type EventMap = {
   // app events
   AppBootstrap: [];
   AppShutdown: [];
+  GeocoderDatasetSwapped: [];
   AppRestart: [AppRestartEvent];
 
   ConfigInit: [{ newConfig: SystemConfig }];

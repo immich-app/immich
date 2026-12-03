@@ -1,0 +1,177 @@
+import type { geocoder } from '@immich/native-core';
+import assert from 'node:assert/strict';
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { defaults } from 'src/dtos/config.dto.js';
+import {
+  GeocoderMirrorRepository,
+  resolveSelection,
+  type DatasetManifest,
+} from 'src/repositories/geocoder-mirror.repository.js';
+import { GeocoderRepository } from 'src/repositories/geocoder.repository.js';
+import { ProcessRepository } from 'src/repositories/process.repository.js';
+
+const wanted = { region: 'test', mode: 'admin', quality: 'exact', poi_tier: 'none', water: 'none', names: 'en' };
+const source = 'test/admin/places.bin';
+const delta = 'test/admin/patch.gcpatch';
+const hash = 'ab'.repeat(32);
+const first = '2026-12-01';
+const second = '2026-12-02';
+const latest = '2026-12-03';
+const GiB = 1024 ** 3;
+
+describe(GeocoderMirrorRepository.name, () => {
+  let root: string;
+  let base: string;
+  const mirror = new GeocoderMirrorRepository();
+  const datasets = new GeocoderRepository(new ProcessRepository());
+  const signal = new AbortController().signal;
+  const put = async (path: string, content: string) => {
+    await mkdir(dirname(join(root, path)), { recursive: true });
+    await writeFile(join(root, path), content);
+  };
+  const manifest = (date: string, previous: string): DatasetManifest => ({
+    build: { date, previous, version: 2, patch_version: 3 },
+    axes: Object.fromEntries(
+      Object.entries(wanted).map(([key, value]) => [key, { values: { [value]: {} } }]),
+    ) as DatasetManifest['axes'],
+    presets: [{ id: 'cities', audience: 'host', selections: wanted }],
+    components: {
+      'mode.admin': { files: [source] },
+      'quality.exact': {},
+      'poi_tier.none': {},
+      'water.none': {},
+      'names.en': {},
+    },
+    files: { [source]: { sha256: hash, size_raw: 5 * GiB, size_zst: 100 } },
+    patch_raw_sizes: { [delta]: 500 },
+    patch_scratch_sizes: { [delta]: 1000 },
+  });
+  const request = async (): Promise<geocoder.PlanRequest> => {
+    const config = structuredClone(defaults.reverseGeocoding.geocoder);
+    config.mirrorUrl = base;
+    const target = await mirror.target(config, signal);
+    return {
+      latest: target.latest,
+      wanted: target.wanted,
+      builds: { [latest]: { manifest: target.manifest } },
+      local: { selection: wanted, preset: 'cities', buildDate: first, patchVersion: 3, buildVersion: 2 },
+      searchBytes: 0,
+      searchScratch: 0,
+      availableBytes: 128 * GiB,
+      baseCopyBytes: 5 * GiB,
+    };
+  };
+  beforeEach(async () => {
+    root = await mkdtemp(join(tmpdir(), 'geocoder-mirror-'));
+    base = pathToFileURL(root).href;
+    await put(
+      'builds/latest.json',
+      JSON.stringify({ latest, oldest_patches: first, build_version: 2, patch_version: 3 }),
+    );
+    for (const [date, previous] of [
+      [latest, second],
+      [second, first],
+    ]) {
+      await put(`builds/${date}/configurations.json`, JSON.stringify(manifest(date, previous)));
+      await put(`builds/${date}/checksums.sha256`, `${hash}  ./${delta}\n`);
+      await put(`builds/${date}/${delta}`, date);
+    }
+  });
+  afterEach(async () => {
+    vi.unstubAllGlobals();
+    await rm(root, { recursive: true, force: true });
+  });
+
+  it('resolves multi-gigabyte manifest sizes and walks retained patches without fetching the local manifest', async () => {
+    const input = await request();
+    await mirror.chain(base, input, signal);
+    expect(await datasets.plan(input)).toMatchObject({
+      kind: 'patch',
+      dates: [second, latest],
+      disk: { shortfall: 0 },
+    });
+    expect(Object.keys(input.builds)).toEqual([latest, second]);
+  });
+
+  it.each([
+    [`${second}/configurations.json`, 'chain'],
+    [`${second}/checksums.sha256`, 'checksum'],
+    [`${latest}/${delta}`, 'patch'],
+  ])('falls back to a full download for a pruned %s', async (file, reason) => {
+    const input = await request();
+    await rm(join(root, 'builds', file));
+    await mirror.chain(base, input, signal);
+    expect(await datasets.plan(input)).toMatchObject({ kind: 'fresh', reason });
+  });
+
+  it.each(['version', 'expired'] as const)('uses the full target after a %s break', async (reason) => {
+    const input = await request();
+    if (reason === 'version') {
+      input.local!.patchVersion--;
+    } else {
+      input.latest.oldest_patches = latest;
+    }
+    await mirror.chain(base, input, signal);
+    expect(await datasets.plan(input)).toMatchObject({ kind: 'fresh', reason });
+  });
+
+  it('budgets the largest extra assembly copy when staging cannot hard-link', async () => {
+    const input = await request();
+    await mirror.chain(base, input, signal);
+    const plan = await datasets.plan(input);
+    assert.ok(plan.kind === 'patch');
+    await datasets.withWriter(root, async () => {
+      expect(await datasets.assemblyCopyBytes(root, input, plan)).toBe(0);
+      const probe = vi.spyOn(datasets, 'canLink').mockResolvedValue(false);
+      try {
+        expect(await datasets.assemblyCopyBytes(root, input, plan)).toBe(5 * GiB);
+      } finally {
+        probe.mockRestore();
+      }
+    });
+  });
+
+  it('rejects an overridden axis absent from the manifest', () => {
+    const config = structuredClone(defaults.reverseGeocoding.geocoder);
+    config.customise.region = 'unknown';
+    expect(() => resolveSelection(manifest(latest, second), config)).toThrow('Invalid geocoder region');
+  });
+
+  it('limits hosted presets to Cities and rejects an invalid native selection', () => {
+    const config = structuredClone(defaults.reverseGeocoding.geocoder);
+    config.preset = 'max';
+    const data = manifest(latest, second);
+    data.presets[0].id = 'max';
+    expect(() => resolveSelection(data, config)).toThrow('Unavailable geocoder preset');
+    data.presets[0].audience = 'immich';
+    data.presets[0].selections = { ...wanted, mode: 'missing' };
+    expect(() => resolveSelection(data, config)).toThrow();
+  });
+
+  it('rejects changed patch bytes before starting the child', async () => {
+    await expect(
+      mirror.downloadPatch(base, { date: latest, path: delta, sha256: hash, bytes: 10 }, join(root, 'delta'), signal),
+    ).rejects.toThrow('checksum');
+  });
+
+  it('propagates cancellation and rejects paths outside the mirror', async () => {
+    const config = { ...defaults.reverseGeocoding.geocoder, mirrorUrl: base };
+    await expect(mirror.target(config, AbortSignal.abort())).rejects.toThrow();
+    await put('builds/latest.json', JSON.stringify({ latest: '../outside' }));
+    await expect(mirror.target(config, signal)).rejects.toThrow('object path');
+  });
+
+  it('keeps transient HTTP failures retryable and rejects mirror redirects', async () => {
+    const fetch = vi.fn().mockResolvedValue(new Response('busy', { status: 503 }));
+    vi.stubGlobal('fetch', fetch);
+    const config = { ...defaults.reverseGeocoding.geocoder, mirrorUrl: 'https://example.com/mirror' };
+    await expect(mirror.target(config, signal)).rejects.toThrow('503');
+    expect(fetch).toHaveBeenCalledWith(new URL('https://example.com/mirror/builds/latest.json'), {
+      redirect: 'error',
+      signal,
+    });
+  });
+});

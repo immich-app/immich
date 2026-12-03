@@ -18,6 +18,7 @@ import { handlePromiseError } from 'src/utils/misc.js';
 
 export const serverEvents = [
   'ConfigUpdate',
+  'GeocoderDatasetSwapped',
   'AppRestart',
   'LibraryCreate',
   'LibraryUpdate',

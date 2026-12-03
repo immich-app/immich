@@ -1,0 +1,402 @@
+import type { geocoder } from '@immich/native-core';
+import { Injectable } from '@nestjs/common';
+import { isEqual } from 'lodash-es';
+import { createHash } from 'node:crypto';
+import { dirname, join } from 'node:path';
+import { GeocoderAuditInterval, GeocoderReconcileInterval, GeocoderSearchBudget } from 'src/constants.js';
+import { StorageCore } from 'src/cores/storage.core.js';
+import { OnEvent, OnJob } from 'src/decorators.js';
+import type { GeocoderStatusResponseDto } from 'src/dtos/geocoder.dto.js';
+import { DatabaseLock, ImmichWorker, JobName, JobStatus, QueueName, SystemMetadataKey } from 'src/enum.js';
+import type { ArgOf } from 'src/repositories/event.repository.js';
+import { matchesStamp, type GeocoderConfig } from 'src/repositories/geocoder-mirror.repository.js';
+import { BaseService } from 'src/services/base.service.js';
+import type { JobOf, SystemMetadata } from 'src/types.js';
+import { handlePromiseError } from 'src/utils/misc.js';
+
+type State = SystemMetadata[SystemMetadataKey.GeocoderState];
+type Patch = Extract<geocoder.UpdatePlan, { kind: 'patch' }>;
+const stateKey = SystemMetadataKey.GeocoderState;
+
+@Injectable()
+export class GeocoderService extends BaseService {
+  private active?: AbortController;
+  private timer?: NodeJS.Timeout;
+  private openError?: string;
+  private selectionError?: string;
+  private offlineSeed?: geocoder.Selection;
+  private enabled = false;
+  private get paths() {
+    const { storage, resourcePaths } = this.configRepository.getEnv();
+    return {
+      root: storage.geocoderLocation ?? join(StorageCore.getMediaLocation(), 'geocoder'),
+      seed: resourcePaths.geocoderSeed,
+    };
+  }
+
+  @OnEvent({ name: 'ConfigInit' })
+  async onBootstrap({ newConfig }: ArgOf<'ConfigInit'>) {
+    await this.configure(newConfig.reverseGeocoding.geocoder);
+  }
+
+  @OnEvent({ name: 'ConfigValidate' })
+  async validate({ newConfig, oldConfig }: ArgOf<'ConfigValidate'>) {
+    const config = newConfig.reverseGeocoding.geocoder;
+    if (!config.enabled || isEqual(config, oldConfig.reverseGeocoding.geocoder)) {
+      return;
+    }
+    const wanted = await this.knownSelection(config);
+    if (config.mirrorUrl) {
+      if (!wanted) {
+        await this.geocoderMirrorRepository.target(config, AbortSignal.timeout(30_000));
+      }
+    } else if (
+      !wanted ||
+      (!isEqual(wanted, this.geocoderRepository.serving()?.stamp.selection) &&
+        !(await this.geocoderRepository.seedSelection(this.paths.seed, config)))
+    ) {
+      throw new Error('Configure a dataset mirror to install this selection');
+    }
+  }
+
+  private async knownSelection(config: GeocoderConfig) {
+    const serving = this.geocoderRepository.serving();
+    if (!config.mirrorUrl) {
+      const seed = await this.geocoderRepository.seedSelection(this.paths.seed, config);
+      if (seed) {
+        return seed;
+      }
+    }
+    const cached = await this.geocoderRepository.cachedSelection(this.paths.root, config);
+    if (cached) {
+      return cached;
+    }
+    if (serving && matchesStamp(config, serving.stamp)) {
+      return serving.stamp.selection;
+    }
+    return config.mirrorUrl ? this.geocoderRepository.seedSelection(this.paths.seed, config) : null;
+  }
+
+  @OnEvent({ name: 'ConfigUpdate', server: true })
+  async onConfigUpdate({ newConfig, oldConfig }: ArgOf<'ConfigUpdate'>) {
+    if (isEqual(newConfig.reverseGeocoding.geocoder, oldConfig.reverseGeocoding.geocoder)) {
+      return;
+    }
+
+    this.active?.abort();
+    await this.configure(newConfig.reverseGeocoding.geocoder);
+  }
+
+  private async configure(config: GeocoderConfig) {
+    clearInterval(this.timer);
+    this.enabled = config.enabled;
+    this.selectionError = undefined;
+    this.offlineSeed = undefined;
+    this.openError = undefined;
+    if (!this.enabled) {
+      await this.geocoderRepository.close();
+      return;
+    }
+    if (!config.mirrorUrl) {
+      try {
+        this.offlineSeed = (await this.geocoderRepository.seedSelection(this.paths.seed, config)) ?? undefined;
+      } catch (error) {
+        this.selectionError = String(error);
+      }
+    }
+    await this.reload();
+    this.timer = setInterval(() => handlePromiseError(this.reload(), this.logger), GeocoderReconcileInterval).unref();
+    if (this.worker === ImmichWorker.Microservices) {
+      await this.jobRepository.queue({ name: JobName.GeocoderCleanup });
+      if (config.mirrorUrl) {
+        const selectionKey = createHash('sha256').update(JSON.stringify(config)).digest('hex');
+        await this.jobRepository.queue({ name: JobName.GeocoderInstall, data: { selectionKey } });
+      }
+    }
+    if (!config.mirrorUrl) {
+      try {
+        const desired = await this.knownSelection(config);
+        if (!desired || !isEqual(desired, this.geocoderRepository.serving()?.stamp.selection)) {
+          this.selectionError = 'Configure a dataset mirror to install this selection';
+        }
+      } catch (error) {
+        this.selectionError = String(error);
+      }
+    }
+  }
+
+  @OnEvent({ name: 'AppShutdown' })
+  async onShutdown() {
+    this.enabled = false;
+    this.active?.abort();
+    clearInterval(this.timer);
+    await this.geocoderRepository.close();
+  }
+
+  @OnEvent({ name: 'GeocoderDatasetSwapped', server: true })
+  async reload() {
+    if (!this.enabled) {
+      return;
+    }
+    await this.openServing(this.offlineSeed);
+  }
+
+  private async openServing(offlineSeed?: geocoder.Selection) {
+    try {
+      this.openError = await this.geocoderRepository.reload(this.paths, offlineSeed);
+    } catch (error) {
+      this.openError = String(error);
+      this.logger.error(`Opening geocoder dataset: ${error}`);
+    }
+  }
+
+  private async datasetConfig(withCache: boolean) {
+    const { reverseGeocoding } = await this.getConfig({ withCache });
+    return reverseGeocoding.geocoder;
+  }
+
+  async getStatus(): Promise<GeocoderStatusResponseDto> {
+    const config = await this.datasetConfig(true);
+    const serving = this.geocoderRepository.serving();
+    const state = await this.systemMetadataRepository.get(stateKey);
+    let desiredSelection = null;
+    let networkFilesystem = false;
+    let error = this.openError ?? this.selectionError ?? state?.error;
+    if (config.enabled) {
+      try {
+        const { network } = await this.geocoderRepository.disk(this.paths.root);
+        networkFilesystem = network;
+        desiredSelection = await this.knownSelection(config);
+      } catch (error_) {
+        error = String(error_);
+      }
+    }
+    return {
+      ...state,
+      enabled: config.enabled,
+      desiredPreset: config.preset,
+      desiredSelection,
+      serving: serving && {
+        name: serving.name,
+        source: serving.source,
+        bytes: serving.bytes,
+        preset: serving.stamp.preset,
+        buildDate: serving.stamp.buildDate,
+        selection: serving.stamp.selection,
+      },
+      networkFilesystem,
+      error,
+    };
+  }
+
+  @OnJob({ name: JobName.GeocoderCleanup, queue: QueueName.BackgroundTask })
+  async cleanup() {
+    const { enabled } = await this.datasetConfig(true);
+    if (!enabled) {
+      return JobStatus.Skipped;
+    }
+    const { root } = this.paths;
+    const pending = await this.databaseRepository.withLock(DatabaseLock.GeocoderDataset, () =>
+      this.geocoderRepository.withWriter(root, () => this.geocoderRepository.cleanup(root)),
+    );
+    if (pending) {
+      await this.jobRepository.queue({ name: JobName.GeocoderCleanup });
+    }
+    return JobStatus.Success;
+  }
+
+  @OnJob({ name: JobName.GeocoderInstall, queue: QueueName.BackgroundTask })
+  install(job: JobOf<JobName.GeocoderInstall>) {
+    return this.run(false, job?.repair);
+  }
+
+  @OnJob({ name: JobName.GeocoderUpdate, queue: QueueName.BackgroundTask })
+  update(job: JobOf<JobName.GeocoderUpdate>) {
+    return this.run(job?.nightly === true);
+  }
+
+  private async run(nightly: boolean, repair?: string) {
+    const { enabled } = await this.datasetConfig(true);
+    if (!enabled) {
+      return JobStatus.Skipped;
+    }
+    return this.databaseRepository.withLock(DatabaseLock.GeocoderDataset, () =>
+      this.geocoderRepository.withWriter(this.paths.root, async () => {
+        const previous = await this.systemMetadataRepository.get(stateKey);
+        const config = await this.datasetConfig(false);
+        if (!config.enabled || !config.mirrorUrl) {
+          return JobStatus.Skipped;
+        }
+        const state: State = {
+          ...previous,
+          lastCheck: new Date().toISOString(),
+          phase: 'checking',
+          error: undefined,
+          shortfall: undefined,
+          requiredBytes: undefined,
+        };
+        const cancel = new AbortController();
+        this.active = cancel;
+        const save = (changes: State) =>
+          this.systemMetadataRepository.set(stateKey, { ...Object.assign(state, changes) });
+        try {
+          await save({});
+          return await this.reconcile(config, nightly, repair, state, save, cancel.signal);
+        } catch (error) {
+          await save({ phase: 'error', error: String(error) });
+          if (cancel.signal.aborted) {
+            return JobStatus.Skipped;
+          }
+          throw error;
+        } finally {
+          this.active = undefined;
+        }
+      }),
+    );
+  }
+
+  private async reconcile(
+    config: GeocoderConfig,
+    nightly: boolean,
+    repair: string | undefined,
+    state: State,
+    save: (changes: State) => Promise<void>,
+    signal: AbortSignal,
+  ) {
+    const { root } = this.paths;
+    await this.openServing();
+    const serving = this.geocoderRepository.serving();
+    const bad = !!serving && state.badGeneration === serving.name;
+    if (repair && !(bad && repair === serving?.name)) {
+      await save({ phase: 'ready' });
+      return JobStatus.Skipped;
+    }
+    const { manifest, latest, wanted } = await this.geocoderMirrorRepository.target(config, signal);
+    await this.geocoderRepository.cacheManifest(root, config.mirrorUrl, manifest);
+    const searchBudget =
+      wanted.mode === 'full' || wanted.poi_tier === 'all'
+        ? GeocoderSearchBudget.addresses
+        : wanted.mode === 'admin-minimal'
+          ? GeocoderSearchBudget.cities
+          : GeocoderSearchBudget.streets;
+    await this.geocoderRepository.resetStaging(root);
+    const { availableBytes } = await this.geocoderRepository.disk(root);
+    const request: geocoder.PlanRequest = {
+      latest,
+      wanted,
+      builds: { [latest.latest]: { manifest } },
+      local: bad || this.openError ? null : (serving?.stamp ?? null),
+      ...searchBudget,
+      baseCopyBytes:
+        serving && !(await this.geocoderRepository.canLink(root, join(serving.path, '.generation.json')))
+          ? serving.bytes
+          : 0,
+      availableBytes,
+    };
+    await this.geocoderMirrorRepository.chain(config.mirrorUrl, request, signal);
+    const auditInterval =
+      serving?.stamp.preset === 'addresses' || serving?.stamp.preset === 'max'
+        ? GeocoderAuditInterval.weeklyForMultiGigabyteReads
+        : GeocoderAuditInterval.daily;
+    const audit =
+      nightly &&
+      serving &&
+      !bad &&
+      !this.openError &&
+      (!state.lastAudit || Date.now() - Date.parse(state.lastAudit) >= auditInterval);
+    const plan = await this.geocoderRepository.plan(request, audit ? serving.path : undefined);
+    signal.throwIfAborted();
+    if (audit) {
+      state.lastAudit = new Date().toISOString();
+    }
+    if (plan.kind === 'fresh' && plan.reason === 'integrity' && serving) {
+      await save({ phase: 'error', badGeneration: serving.name, error: 'Serving dataset failed the integrity audit' });
+      await this.jobRepository.queue({ name: JobName.GeocoderInstall, data: { repair: serving.name } });
+      return JobStatus.Success;
+    }
+    if (plan.kind === 'current' || plan.kind === 'ahead') {
+      await save({ phase: 'ready', badGeneration: undefined });
+      return JobStatus.Success;
+    }
+    const copyBytes = await this.geocoderRepository.assemblyCopyBytes(root, request, plan);
+    const requiredBytes = plan.disk.total + copyBytes;
+    const shortfall = Math.max(0, requiredBytes - availableBytes);
+    await save({ requiredBytes, shortfall });
+    if (shortfall) {
+      throw new Error(`Geocoder update needs ${shortfall} more bytes`);
+    }
+    const stage = join(root, 'staging', 'generation');
+    const shipped = plan.kind === 'fresh';
+    try {
+      if (plan.kind === 'patch') {
+        await save({ phase: 'patching' });
+        await this.patch(config.mirrorUrl, serving!.path, stage, request, plan, signal);
+      } else {
+        await save({ phase: 'downloading' });
+        const files = this.geocoderRepository.resolve(manifest, wanted, true);
+        const parts = join(root, 'staging', 'download');
+        await this.geocoderMirrorRepository.download(config.mirrorUrl, manifest, files, parts, signal);
+        await this.geocoderRepository.assemble(parts, stage, files);
+        await this.geocoderRepository.remove(parts);
+        await this.geocoderRepository.verify(stage, files);
+      }
+      signal.throwIfAborted();
+      await save({ phase: 'verifying' });
+      await this.geocoderRepository.buildSearch(stage);
+      const retained = await this.geocoderRepository.retained(root);
+      const desired = await this.datasetConfig(false);
+      signal.throwIfAborted();
+      if (!isEqual(config, desired)) {
+        await save({ phase: 'ready' });
+        return JobStatus.Skipped;
+      }
+      const stamp = {
+        buildDate: latest.latest,
+        buildVersion: latest.build_version,
+        patchVersion: latest.patch_version,
+        selection: wanted,
+        preset: config.preset,
+      };
+      await this.geocoderRepository.publish(root, stage, stamp, manifest, shipped, retained);
+      await this.eventRepository.emit('GeocoderDatasetSwapped');
+      await this.jobRepository.queue({ name: JobName.GeocoderCleanup });
+      await save({ phase: 'ready', badGeneration: undefined });
+      return JobStatus.Success;
+    } finally {
+      await this.geocoderRepository.resetStaging(root);
+    }
+  }
+
+  private async patch(
+    mirror: string,
+    serving: string,
+    stage: string,
+    request: geocoder.PlanRequest,
+    plan: Patch,
+    signal: AbortSignal,
+  ) {
+    const { root } = this.paths;
+    const work = join(root, 'staging');
+    const delta = join(work, 'patch.gcpatch');
+    let base = join(work, 'base');
+    await this.geocoderRepository.prepareBase(serving, base);
+    const byDate = Object.groupBy(plan.patches, (patch) => patch.date);
+    for (const date of plan.dates) {
+      const next = join(work, date);
+      for (const patch of byDate[date]!) {
+        const dir = dirname(patch.path);
+        await this.geocoderMirrorRepository.downloadPatch(mirror, patch, delta, signal);
+        await this.geocoderRepository.apply(join(base, dir), delta, join(next, dir), join(root, 'scratch'), signal);
+      }
+      const files = this.geocoderRepository.resolve(request.builds[date].manifest, request.wanted, false);
+      await this.geocoderRepository.assemble(next, stage, files);
+      await this.geocoderRepository.verify(stage, files);
+      await this.geocoderRepository.remove(base);
+      if (date !== request.latest.latest) {
+        await this.geocoderRepository.remove(stage);
+      }
+      base = next;
+    }
+    await this.geocoderRepository.remove(base);
+  }
+}

@@ -319,6 +319,9 @@ export type JobItem =
   // Transcoding
   | { name: JobName.AssetEncodeVideoQueueAll; data: IBaseJob }
   | { name: JobName.AssetEncodeVideo; data: IEntityJob }
+  | { name: JobName.GeocoderInstall; data?: { repair?: string; selectionKey?: string } }
+  | { name: JobName.GeocoderUpdate; data?: INightlyJob }
+  | { name: JobName.GeocoderCleanup; data?: IBaseJob }
 
   // Thumbnails
   | { name: JobName.AssetGenerateThumbnailsQueueAll; data: IBaseJob }
@@ -514,6 +517,15 @@ export type MemoriesState = {
 export type MediaLocation = { location: string };
 
 export interface SystemMetadata extends Record<SystemMetadataKey, Record<string, any>> {
+  [SystemMetadataKey.GeocoderState]: {
+    phase?: 'checking' | 'downloading' | 'patching' | 'verifying' | 'ready' | 'error';
+    lastCheck?: string;
+    lastAudit?: string;
+    badGeneration?: string;
+    error?: string;
+    requiredBytes?: number;
+    shortfall?: number;
+  };
   [SystemMetadataKey.AdminOnboarding]: { isOnboarded: boolean };
   [SystemMetadataKey.FacialRecognitionState]: { lastRun?: string };
   [SystemMetadataKey.License]: { licenseKey: string; activationKey: string; activatedAt: Date };

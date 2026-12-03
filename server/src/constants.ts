@@ -12,6 +12,20 @@ import {
 } from 'src/enum.js';
 import { Resource } from 'src/resource-paths.js';
 
+const mebibyte = 1024 ** 2;
+export const GeocoderSearchBudget = {
+  cities: { searchBytes: 64 * mebibyte, searchScratch: 160 * mebibyte },
+  streets: { searchBytes: 128 * mebibyte, searchScratch: 256 * mebibyte },
+  addresses: { searchBytes: 1280 * mebibyte, searchScratch: 2048 * mebibyte },
+};
+export const GeocoderConcurrentDownloads = 4;
+export const GeocoderReconcileInterval = Duration.fromObject({ minutes: 5 }).as('milliseconds');
+export const GeocoderCleanupDelay = Duration.fromObject({ hours: 1 }).as('milliseconds');
+export const GeocoderAuditInterval = {
+  daily: Duration.fromObject({ days: 1 }).as('milliseconds'),
+  weeklyForMultiGigabyteReads: Duration.fromObject({ weeks: 1 }).as('milliseconds'),
+};
+
 export const IMMICH_SERVER_START = 'Immich Server is listening';
 
 export const ErrorMessages = {

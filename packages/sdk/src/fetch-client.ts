@@ -281,6 +281,8 @@ export type AdminConfigNightlyTasksDto = {
     databaseCleanup: boolean;
     /** Generate memories */
     generateMemories: boolean;
+    /** Check the geocoder dataset for updates */
+    geocoderUpdate: boolean;
     /** Missing thumbnails */
     missingThumbnails: boolean;
     /** Start time (HH:MM) */
@@ -386,9 +388,32 @@ export type AdminConfigPasswordLoginDto = {
     /** Enabled */
     enabled: boolean;
 };
+export type AdminConfigGeocoderCustomiseDto = {
+    /** Coverage override */
+    mode: string | null;
+    /** Names override */
+    names: string | null;
+    /** POI tier override */
+    poiTier: string | null;
+    /** Precision override */
+    quality: string | null;
+    /** Region override */
+    region: string | null;
+    /** Water override */
+    water: string | null;
+};
+export type AdminConfigGeocoderDto = {
+    customise: AdminConfigGeocoderCustomiseDto;
+    /** Serve the geocoder dataset */
+    enabled: boolean;
+    /** Dataset mirror URL (empty for offline use) */
+    mirrorUrl: string;
+    preset: GeocoderPreset;
+};
 export type AdminConfigReverseGeocodingDto = {
     /** Enabled */
     enabled: boolean;
+    geocoder: AdminConfigGeocoderDto;
 };
 export type AdminConfigServerDto = {
     /** External domain */
@@ -524,6 +549,36 @@ export type DatabaseBackupListResponseDto = {
 export type DatabaseBackupUploadDto = {
     /** Database backup file */
     file?: Blob;
+};
+export type GeocoderSelectionDto = {
+    mode: string;
+    names: string;
+    poi_tier: string;
+    quality: string;
+    region: string;
+    water: string;
+};
+export type GeocoderGenerationDto = {
+    buildDate: string;
+    bytes: number;
+    name: string;
+    preset: string;
+    selection: GeocoderSelectionDto;
+    source: GeocoderSource;
+};
+export type GeocoderStatusResponseDto = {
+    badGeneration?: string;
+    desiredPreset: string;
+    desiredSelection: GeocoderSelectionDto | null;
+    enabled: boolean;
+    error?: string;
+    lastAudit?: string;
+    lastCheck?: string;
+    networkFilesystem: boolean;
+    phase?: string;
+    requiredBytes?: number;
+    serving: GeocoderGenerationDto | null;
+    shortfall?: number;
 };
 export type IntegrityReportResponseDto = {
     items: {
@@ -4282,6 +4337,17 @@ export function downloadDatabaseBackup({ filename }: {
         status: 200;
         data: Blob;
     }>(`/admin/database-backups/${encodeURIComponent(filename)}`, {
+        ...opts
+    }));
+}
+/**
+ * Get geocoder status
+ */
+export function getGeocoderStatus(opts?: Oazapfts.RequestOpts) {
+    return oazapfts.ok(oazapfts.fetchJson<{
+        status: 200;
+        data: GeocoderStatusResponseDto;
+    }>("/admin/geocoder/status", {
         ...opts
     }));
 }
@@ -8503,11 +8569,22 @@ export enum OAuthTokenEndpointAuthMethod {
     ClientSecretPost = "client_secret_post",
     ClientSecretBasic = "client_secret_basic"
 }
+export enum GeocoderPreset {
+    Cities = "cities",
+    Standard = "standard",
+    Streets = "streets",
+    Addresses = "addresses",
+    Max = "max"
+}
 export enum ConfigSource {
     Default = "default",
     Database = "database",
     File = "file",
     Env = "env"
+}
+export enum GeocoderSource {
+    Bundled = "bundled",
+    Live = "live"
 }
 export enum IntegrityReport {
     UntrackedFile = "untracked_file",
@@ -8816,6 +8893,7 @@ export enum SourceType {
     Manual = "manual"
 }
 export enum ManualJobName {
+    GeocoderUpdate = "geocoder-update",
     PersonCleanup = "person-cleanup",
     TagCleanup = "tag-cleanup",
     UserCleanup = "user-cleanup",
@@ -8897,6 +8975,9 @@ export enum QueueJobStatus {
     Waiting = "waiting"
 }
 export enum JobName {
+    GeocoderInstall = "GeocoderInstall",
+    GeocoderUpdate = "GeocoderUpdate",
+    GeocoderCleanup = "GeocoderCleanup",
     AssetDelete = "AssetDelete",
     AssetDeleteCheck = "AssetDeleteCheck",
     AssetDetectFacesQueueAll = "AssetDetectFacesQueueAll",

@@ -75,7 +75,10 @@ export const updateConfig = async (repos: RepoDeps, newConfig: SystemConfig): Pr
     }
 
     const newValue = get(newConfig, property);
-    const isEmpty = [undefined, null, ''].includes(newValue);
+    const isEmpty =
+      newValue === undefined ||
+      newValue === null ||
+      (newValue === '' && property !== 'reverseGeocoding.geocoder.mirrorUrl');
     const defaultValue = get(defaults, property);
     const equal = newValue === defaultValue || isEqual(newValue, defaultValue);
 

@@ -66,6 +66,7 @@ export const envData: EnvData = {
   },
 
   resourcePaths: {
+    geocoderSeed: '/build/geocoder/cities',
     lockFile: 'build-lock.json',
     geodata: {
       dateFile: '/build/geodata/geodata-date.txt',

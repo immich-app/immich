@@ -395,6 +395,7 @@ export const ConfigSourceSchema = z
   .meta({ id: 'ConfigSource' });
 
 export enum SystemMetadataKey {
+  GeocoderState = 'geocoder-state',
   MediaLocation = 'MediaLocation',
   ReverseGeocodingState = 'reverse-geocoding-state',
   FacialRecognitionState = 'facial-recognition-state',
@@ -493,6 +494,7 @@ export const IntegrityReportSchema = z
   .meta({ id: 'IntegrityReport' });
 
 export enum ManualJobName {
+  GeocoderUpdate = 'geocoder-update',
   PersonCleanup = 'person-cleanup',
   TagCleanup = 'tag-cleanup',
   UserCleanup = 'user-cleanup',
@@ -915,6 +917,9 @@ export enum QueueJobStatus {
 export const QueueJobStatusSchema = z.enum(QueueJobStatus).describe('Queue job status').meta({ id: 'QueueJobStatus' });
 
 export enum JobName {
+  GeocoderInstall = 'GeocoderInstall',
+  GeocoderUpdate = 'GeocoderUpdate',
+  GeocoderCleanup = 'GeocoderCleanup',
   AssetDelete = 'AssetDelete',
   AssetDeleteCheck = 'AssetDeleteCheck',
   AssetDetectFacesQueueAll = 'AssetDetectFacesQueueAll',
@@ -1043,6 +1048,7 @@ export enum VectorIndex {
 }
 
 export enum DatabaseLock {
+  GeocoderDataset = 950,
   GeodataImport = 100,
   Migrations = 200,
   SystemFileMounts = 300,

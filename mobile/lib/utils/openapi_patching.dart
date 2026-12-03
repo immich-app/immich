@@ -65,6 +65,15 @@ final Map<String, Map<String, Object?>> openApiPatches = {
   'PersonResponseDto': {'otherPeople': const [], 'sharedBy': const [], 'sharedWith': const []},
   'ServerVersionResponseDto': {'featureLevel': 0},
   'WorkflowResponseDto': {'logging': false},
+  'AdminConfigNightlyTasksDto': {'geocoderUpdate': true},
+  'AdminConfigReverseGeocodingDto': {
+    'geocoder': {
+      'enabled': false,
+      'preset': 'cities',
+      'mirrorUrl': 'https://geoshenanigans-reverse-geocoding.t3.tigrisfiles.io/geocoder',
+      'customise': {'region': null, 'mode': null, 'quality': null, 'poiTier': null, 'water': null, 'names': null},
+    },
+  },
   'AdminConfigDto': {
     'passkey': {'enabled': false, 'domain': null, 'additionalDomains': const []},
   },

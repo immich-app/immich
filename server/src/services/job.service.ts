@@ -10,6 +10,10 @@ import { hexOrBufferToBase64 } from 'src/utils/bytes.js';
 
 const asJobItem = (dto: JobCreateDto): JobItem => {
   switch (dto.name) {
+    case ManualJobName.GeocoderUpdate: {
+      return { name: JobName.GeocoderUpdate };
+    }
+
     case ManualJobName.TagCleanup: {
       return { name: JobName.TagCleanup };
     }

@@ -36,6 +36,18 @@ describe(QueueService.name, () => {
   });
 
   describe('handleNightlyJobs', () => {
+    it.each([true, false])('checks the dataset when nightly updates are %s', async (enabled) => {
+      const config = structuredClone(defaults);
+      config.reverseGeocoding.geocoder.enabled = true;
+      config.nightlyTasks.geocoderUpdate = enabled;
+      vi.spyOn(sut, 'getConfig').mockResolvedValue(config);
+      await sut.handleNightlyJobs();
+      const jobs = mocks.job.queueAll.mock.calls[0][0];
+      expect(jobs.filter(({ name }) => name === JobName.GeocoderUpdate)).toEqual(
+        enabled ? [{ name: JobName.GeocoderUpdate, data: { nightly: true } }] : [],
+      );
+    });
+
     it('should run the scheduled jobs', async () => {
       await sut.handleNightlyJobs();
 

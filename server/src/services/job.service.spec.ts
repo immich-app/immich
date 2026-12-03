@@ -1,4 +1,4 @@
-import { AssetType, ImmichWorker, JobName, JobStatus, QueueName } from 'src/enum.js';
+import { AssetType, ImmichWorker, JobName, JobStatus, ManualJobName, QueueName } from 'src/enum.js';
 import { JobService } from 'src/services/job.service.js';
 import type { JobItem } from 'src/types.js';
 import { AssetFactory } from 'test/factories/asset.factory.js';
@@ -17,6 +17,11 @@ describe(JobService.name, () => {
 
   it('should work', () => {
     expect(sut).toBeDefined();
+  });
+
+  it('queues a manual geocoder update', async () => {
+    await sut.create({ name: ManualJobName.GeocoderUpdate });
+    expect(mocks.job.queue).toHaveBeenCalledExactlyOnceWith({ name: JobName.GeocoderUpdate });
   });
 
   describe('onJobRun', () => {

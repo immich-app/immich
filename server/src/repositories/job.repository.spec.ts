@@ -1,6 +1,7 @@
 import { ModuleRef } from '@nestjs/core';
 import { Queue } from 'bullmq';
-import { QueueCleanType, QueueName } from 'src/enum.js';
+import { GeocoderCleanupDelay } from 'src/constants.js';
+import { JobName, QueueCleanType, QueueName } from 'src/enum.js';
 import { ConfigRepository } from 'src/repositories/config.repository.js';
 import { EventRepository } from 'src/repositories/event.repository.js';
 import { JobRepository } from 'src/repositories/job.repository.js';
@@ -29,6 +30,27 @@ const newJobRepository = (queue: Pick<Queue, 'clean'>) => {
 };
 
 describe(JobRepository.name, () => {
+  it.each([
+    [{ selectionKey: 'desired' }, 'geocoder-install-desired'],
+    [{ repair: 'damaged' }, 'geocoder-install-damaged'],
+    [undefined, 'geocoder-install-configured'],
+  ] as const)('deduplicates dataset installs and permits retry after completion', (data, jobId) => {
+    const sut = newJobRepository(newFailedQueue(0));
+    expect(sut['getJobOptions']({ name: JobName.GeocoderInstall, data })).toEqual({
+      jobId,
+      removeOnComplete: true,
+      removeOnFail: true,
+    });
+  });
+
+  it('delays and deduplicates cleanup until after the retirement grace period', () => {
+    const sut = newJobRepository(newFailedQueue(0));
+    expect(sut['getJobOptions']({ name: JobName.GeocoderCleanup })).toEqual({
+      delay: GeocoderCleanupDelay,
+      deduplication: { id: JobName.GeocoderCleanup, ttl: GeocoderCleanupDelay },
+    });
+  });
+
   describe('clear', () => {
     it('should remove every failed job when there are more than a thousand', async () => {
       const queue = newFailedQueue(2500);

@@ -151,6 +151,7 @@ const updatedConfig = Object.freeze<SystemConfig>({
   nightlyTasks: {
     startTime: '00:00',
     databaseCleanup: true,
+    geocoderUpdate: true,
     clusterNewFaces: true,
     missingThumbnails: true,
     generateMemories: true,
@@ -158,6 +159,12 @@ const updatedConfig = Object.freeze<SystemConfig>({
   },
   reverseGeocoding: {
     enabled: true,
+    geocoder: {
+      enabled: false,
+      preset: 'cities',
+      mirrorUrl: 'https://geoshenanigans-reverse-geocoding.t3.tigrisfiles.io/geocoder',
+      customise: { region: null, mode: null, quality: null, poiTier: null, water: null, names: null },
+    },
   },
   oauth: {
     accountManagementUrl: '',
@@ -700,6 +707,32 @@ describe(SystemConfigService.name, () => {
   });
 
   describe('updateConfig', () => {
+    it('persists an empty geocoder mirror for offline operation', async () => {
+      const config = structuredClone(defaults);
+      config.reverseGeocoding.geocoder.mirrorUrl = '';
+      await sut.updateAdminConfig(config);
+      expect(mocks.systemMetadata.set).toHaveBeenCalledWith(SystemMetadataKey.SystemConfig, {
+        reverseGeocoding: { geocoder: { mirrorUrl: '' } },
+      });
+    });
+
+    it('locks the configured geocoder axis independently of the preset', async () => {
+      mocks.config.getEnv.mockReturnValue(
+        mockEnvData({ configOverrides: { IMMICH_CONFIG_REVERSE_GEOCODING_GEOCODER_CUSTOMISE_REGION: 'test' } }),
+      );
+      const fields = await sut.getAdminConfigFields();
+      expect(fields).toContainEqual(
+        expect.objectContaining({
+          key: 'reverseGeocoding.geocoder.customise.region',
+          value: 'test',
+          isEditable: false,
+        }),
+      );
+      expect(fields).toContainEqual(
+        expect.objectContaining({ key: 'reverseGeocoding.geocoder.preset', isEditable: true }),
+      );
+    });
+
     it('should update the config and emit an event', async () => {
       mocks.systemMetadata.get.mockResolvedValue(partialConfig);
       await expect(sut.updateAdminConfig(updatedConfig)).resolves.toEqual(updatedConfig);

@@ -1,0 +1,440 @@
+import { geocoder } from '@immich/native-core';
+import { Injectable } from '@nestjs/common';
+import AsyncLock from 'async-lock';
+import { isEqual } from 'lodash-es';
+import type { ChildProcess } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
+import { FileHandle, link, mkdir, open, readFile, readdir, rename, rm, statfs, writeFile } from 'node:fs/promises';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { GeocoderCleanupDelay } from 'src/constants.js';
+import {
+  matchesStamp,
+  resolveSelection,
+  type DatasetManifest,
+  type GeocoderConfig,
+} from 'src/repositories/geocoder-mirror.repository.js';
+import { ProcessRepository } from 'src/repositories/process.repository.js';
+import { asNativeGeocoderJson } from 'src/utils/geocoder.js';
+
+export type DatasetPaths = { root: string; seed: string };
+export type ServingGeneration = {
+  name: string;
+  path: string;
+  source: 'bundled' | 'live';
+  stamp: geocoder.Stamp;
+  bytes: number;
+};
+type Reader = ServingGeneration & { handle: geocoder.Geocoder; lease?: FileHandle };
+const isMissing = (error: unknown) => (error as NodeJS.ErrnoException).code === 'ENOENT';
+const exitCode = (child: ChildProcess) =>
+  new Promise<number | null>((resolve, reject) => {
+    child.once('error', reject);
+    child.once('close', resolve);
+  });
+
+const smokeCities: Record<string, [number, number, string]> = {
+  africa: [-33.92, 18.42, 'Cape Town'],
+  antarctica: [-77.85, 166.67, 'McMurdo'],
+  asia: [35.68, 139.69, 'Tokyo'],
+  'central-america': [9.93, -84.08, 'San José'],
+  europe: [48.86, 2.35, 'Paris'],
+  oceania: [-33.87, 151.21, 'Sydney'],
+  'south-america': [-34.6, -58.38, 'Buenos Aires'],
+  'north-america': [40.71, -74.01, 'New York'],
+  planet: [48.86, 2.35, 'Paris'],
+};
+
+@Injectable()
+export class GeocoderRepository {
+  private reader?: Reader;
+  private readerLock = new AsyncLock();
+  private writer?: FileHandle;
+  constructor(private processRepository: ProcessRepository) {}
+
+  serving(): ServingGeneration | null {
+    if (!this.reader) {
+      return null;
+    }
+    const { name, path, source, stamp, bytes } = this.reader;
+    return { name, path, source, stamp, bytes };
+  }
+
+  reverse(lat: number, lon: number) {
+    if (!this.reader) {
+      throw new Error('Geocoder has no serving dataset');
+    }
+    return this.reader.handle.reverse(lat, lon);
+  }
+
+  async seedSelection(seed: string, config: GeocoderConfig) {
+    try {
+      const stamp: geocoder.Stamp = JSON.parse(await readFile(join(seed, '.generation.json'), 'utf8'));
+      return matchesStamp(config, stamp) ? stamp.selection : null;
+    } catch (error) {
+      if (isMissing(error)) {
+        return null;
+      }
+      throw error;
+    }
+  }
+
+  async cacheManifest(root: string, mirror: string, manifest: DatasetManifest) {
+    const file = join(root, 'mirror-cache', 'manifest.json');
+    await writeFile(file + '.new', JSON.stringify({ mirror, manifest }));
+    await rename(file + '.new', file);
+  }
+
+  async cachedSelection(root: string, config: GeocoderConfig) {
+    let cached;
+    try {
+      cached = JSON.parse(await readFile(join(root, 'mirror-cache', 'manifest.json'), 'utf8'));
+    } catch (error) {
+      if (isMissing(error)) {
+        return null;
+      }
+      throw error;
+    }
+    if (config.mirrorUrl && cached.mirror !== config.mirrorUrl) {
+      return null;
+    }
+    return resolveSelection(cached.manifest, config);
+  }
+
+  async init(root: string) {
+    for (const dir of ['generations', 'staging', 'scratch', 'mirror-cache', 'readers', 'retired']) {
+      await mkdir(join(root, dir), { recursive: true });
+    }
+    try {
+      await writeFile(join(root, 'CACHEDIR.TAG'), 'Signature: 8a477f597d28d172789f06886806bc55\n', { flag: 'wx' });
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== 'EEXIST') {
+        throw error;
+      }
+    }
+  }
+
+  private async lock(path: string, mode: '-s' | '-x', nonblocking = false) {
+    const file = await open(path, 'a+');
+    try {
+      const code = await exitCode(
+        this.processRepository.spawn('flock', [mode, ...(nonblocking ? ['-n'] : []), '3'], {
+          stdio: ['ignore', 'ignore', 'inherit', file.fd],
+        }),
+      );
+      if (code === 0) {
+        return file;
+      }
+      if (!nonblocking || code !== 1) {
+        throw new Error(`Cannot lock geocoder file ${path} (exit ${code})`);
+      }
+    } catch (error) {
+      await file.close();
+      throw error;
+    }
+    await file.close();
+    return null;
+  }
+
+  async withWriter<T>(root: string, work: () => Promise<T>) {
+    await this.init(root);
+    const lock = (await this.lock(join(root, '.lock'), '-x'))!;
+    this.writer = lock;
+    try {
+      return await work();
+    } finally {
+      this.writer = undefined;
+      await lock.close();
+    }
+  }
+
+  private async current(root: string) {
+    try {
+      const pointer = await readFile(join(root, 'current'), 'utf8');
+      const name = pointer.trimEnd();
+      if (!/^[a-zA-Z0-9][\w.-]*$/.test(name)) {
+        throw new Error('Invalid current geocoder generation');
+      }
+      return name;
+    } catch (error) {
+      if (isMissing(error)) {
+        return null;
+      }
+      throw error;
+    }
+  }
+
+  private async openReader(path: string, name: string, source: Reader['source'], lease?: FileHandle): Promise<Reader> {
+    let handle: geocoder.Geocoder | undefined;
+    try {
+      const { buildDate, buildVersion, patchVersion, preset, selection, files } = JSON.parse(
+        await readFile(join(path, '.generation.json'), 'utf8'),
+      );
+      if (
+        !buildDate ||
+        !Number.isSafeInteger(buildVersion) ||
+        !Number.isSafeInteger(patchVersion) ||
+        !preset ||
+        !selection
+      ) {
+        throw new Error('Incomplete geocoder generation stamp');
+      }
+      const bytes = Object.values<{ size: number }>(files).reduce((total, file) => total + file.size, 0);
+      handle = await geocoder.open(path);
+      await handle.openPlaceSearch({ build: 'never' });
+      return {
+        name: source === 'bundled' ? `bundled-${buildDate}` : name,
+        source,
+        path,
+        bytes,
+        stamp: { buildDate, buildVersion, patchVersion, preset, selection },
+        handle,
+        lease,
+      };
+    } catch (error) {
+      await handle?.close();
+      await lease?.close();
+      throw error;
+    }
+  }
+
+  async reload({ root, seed }: DatasetPaths, offlineSeed?: geocoder.Selection) {
+    return this.readerLock.acquire('reader', async () => {
+      let next: Reader | undefined;
+      let warning: string | undefined;
+      try {
+        let name = await this.current(root);
+        if (name && offlineSeed) {
+          const stamp =
+            this.reader?.name === name
+              ? this.reader.stamp
+              : JSON.parse(await readFile(join(root, 'generations', name, '.generation.json'), 'utf8'));
+          if (!isEqual(stamp.selection, offlineSeed)) {
+            name = null;
+          }
+        }
+        if (name && this.reader?.name !== name) {
+          await mkdir(join(root, 'readers'), { recursive: true });
+          const lease = (await this.lock(join(root, 'readers', name), '-s'))!;
+          next = await this.openReader(join(root, 'generations', name), name, 'live', lease);
+        }
+        if (name && !next) {
+          return;
+        }
+      } catch (error) {
+        warning = String(error);
+        if (this.reader) {
+          return warning;
+        }
+      }
+      if (!next && this.reader?.source !== 'bundled') {
+        next = await this.openReader(seed, 'bundled', 'bundled');
+      }
+      if (next) {
+        const previous = this.reader;
+        this.reader = next;
+        await this.release(previous);
+      }
+      return warning;
+    });
+  }
+
+  private async release(reader?: Reader) {
+    await reader?.handle.close();
+    await reader?.lease?.close();
+  }
+
+  async close() {
+    await this.readerLock.acquire('reader', async () => {
+      const previous = this.reader;
+      this.reader = undefined;
+      await this.release(previous);
+    });
+  }
+
+  async disk(root: string): Promise<{ availableBytes: number; network: boolean }> {
+    try {
+      const { type, bsize, bavail } = await statfs(root);
+      return { availableBytes: bsize * bavail, network: [0x69_69, 0xff_53_4d_42, 0xfe_53_4d_42].includes(type >>> 0) };
+    } catch (error) {
+      if (isMissing(error) && dirname(root) !== root) {
+        return this.disk(dirname(root));
+      }
+      throw error;
+    }
+  }
+
+  async canLink(root: string, source: string) {
+    const probe = join(root, 'scratch', '.link-probe');
+    try {
+      await link(source, probe);
+    } catch {
+      return false;
+    }
+    await rm(probe);
+    return true;
+  }
+
+  async assemblyCopyBytes(
+    root: string,
+    request: geocoder.PlanRequest,
+    plan: Extract<geocoder.UpdatePlan, { kind: 'patch' | 'fresh' }>,
+  ) {
+    if (await this.canLink(root, join(root, '.lock'))) {
+      return 0;
+    }
+    const dates = plan.kind === 'patch' ? plan.dates : [request.latest.latest];
+    return Math.max(
+      ...dates.map((date) => {
+        const { files } = this.resolve(request.builds[date].manifest, request.wanted, plan.kind === 'fresh');
+        return Object.values(files).reduce((bytes, file) => bytes + file.size, 0);
+      }),
+    );
+  }
+
+  plan(request: geocoder.PlanRequest, auditPath?: string) {
+    const input = asNativeGeocoderJson(request);
+    return auditPath ? geocoder.planDailyUpdate(auditPath, input) : geocoder.planUpdate(input);
+  }
+
+  resolve(manifest: geocoder.Manifest, wanted: geocoder.Selection, shipped: boolean) {
+    return geocoder.resolveFiles(asNativeGeocoderJson(manifest), wanted, shipped);
+  }
+  prepareBase = geocoder.preparePatchBase;
+  assemble(source: string, stage: string, files: geocoder.SelectionFiles) {
+    return geocoder.assemble(source, stage, asNativeGeocoderJson(files));
+  }
+
+  verify(stage: string, files: geocoder.SelectionFiles) {
+    return geocoder.verifyFiles(stage, asNativeGeocoderJson(files));
+  }
+
+  async buildSearch(stage: string) {
+    const handle = await geocoder.open(stage);
+    try {
+      await handle.openPlaceSearch({ build: 'ifStale' });
+    } finally {
+      await handle.close();
+    }
+  }
+
+  async apply(base: string, patch: string, output: string, scratch: string, signal: AbortSignal) {
+    signal.throwIfAborted();
+    const child = this.processRepository.fork(
+      fileURLToPath(new URL('../workers/geocoder-patch.js', import.meta.url)),
+      [base, patch, output, scratch],
+      {
+        env: { ...process.env, TMPDIR: scratch },
+        execArgv: [],
+        stdio: ['ignore', 'ignore', 'pipe', 'ipc', this.writer!.fd],
+      },
+    );
+    let stderr = '';
+    child.stderr!.on('data', (chunk) => {
+      stderr = (stderr + chunk).slice(-8192);
+    });
+    const kill = () => child.kill('SIGKILL');
+    signal.addEventListener('abort', kill, { once: true });
+    try {
+      const code = await exitCode(child);
+      signal.throwIfAborted();
+      if (code !== 0) {
+        throw new Error(`Geocoder patch child failed (exit ${code}): ${stderr}`);
+      }
+    } finally {
+      signal.removeEventListener('abort', kill);
+    }
+  }
+
+  async retained(root: string) {
+    const names: string[] = [];
+    for (const name of await readdir(join(root, 'generations'))) {
+      const lock = await this.lock(join(root, 'readers', name), '-x', true);
+      if (lock) {
+        await lock.close();
+      } else {
+        names.push(name);
+      }
+    }
+    return names;
+  }
+
+  async publish(
+    root: string,
+    stage: string,
+    stamp: geocoder.Stamp,
+    manifest: geocoder.Manifest,
+    shipped: boolean,
+    retained: string[],
+  ) {
+    const [landLat, landLon, query] = smokeCities[stamp.selection.region] ?? smokeCities.planet;
+    const previous = this.reader?.source === 'live' ? this.reader.name : undefined;
+    await geocoder.publish(
+      root,
+      stage,
+      `${stamp.buildDate}-${randomUUID()}`,
+      stamp,
+      asNativeGeocoderJson(manifest),
+      shipped,
+      { landLat, landLon, oceanLat: 0, oceanLon: 0, query },
+      retained,
+    );
+    if (previous) {
+      await this.retirement(join(root, 'retired', previous));
+    }
+  }
+
+  private async retirement(path: string) {
+    const marker = await open(path, 'a');
+    try {
+      return await marker.stat();
+    } finally {
+      await marker.close();
+    }
+  }
+
+  async remove(path: string) {
+    await rm(path, { recursive: true, force: true });
+  }
+
+  async resetStaging(root: string) {
+    for (const dir of ['staging', 'scratch']) {
+      const path = join(root, dir);
+      for (const entry of await readdir(path)) {
+        await this.remove(join(path, entry));
+      }
+    }
+  }
+
+  async cleanup(root: string) {
+    await this.resetStaging(root);
+    await rm(join(root, 'mirror-cache', 'manifest.json.new'), { force: true });
+    const current = await this.current(root);
+    let pending = false;
+    for (const name of await readdir(join(root, 'generations'))) {
+      if (name === current) {
+        continue;
+      }
+      const marker = join(root, 'retired', name);
+      const { mtimeMs } = await this.retirement(marker);
+      if (Date.now() - mtimeMs < GeocoderCleanupDelay) {
+        pending = true;
+        continue;
+      }
+      const leasePath = join(root, 'readers', name);
+      const lock = await this.lock(leasePath, '-x', true);
+      if (!lock) {
+        pending = true;
+        continue;
+      }
+      try {
+        await this.remove(join(root, 'generations', name));
+        await rm(marker);
+        await rm(leasePath);
+      } finally {
+        await lock.close();
+      }
+    }
+    return pending;
+  }
+}

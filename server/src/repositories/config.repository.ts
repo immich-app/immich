@@ -86,6 +86,7 @@ export interface EnvData {
   otel: OpenTelemetryModuleOptions;
 
   resourcePaths: {
+    geocoderSeed: string;
     lockFile: string;
     geodata: {
       dateFile: string;
@@ -116,6 +117,7 @@ export interface EnvData {
 
   storage: {
     ignoreMountCheckErrors: boolean;
+    geocoderLocation?: string;
     mediaLocation?: string;
   };
 
@@ -364,6 +366,7 @@ const getEnv = (): EnvData => {
     redis: redisConfig,
 
     resourcePaths: {
+      geocoderSeed: join(buildFolder, 'geocoder', 'cities'),
       lockFile: join(buildFolder, 'build-lock.json'),
       geodata: {
         dateFile: join(folders.geodata, 'geodata-date.txt'),
@@ -386,6 +389,7 @@ const getEnv = (): EnvData => {
 
     storage: {
       ignoreMountCheckErrors: !!dto.IMMICH_IGNORE_MOUNT_CHECK_ERRORS,
+      geocoderLocation: dto.IMMICH_GEOCODER_LOCATION,
       mediaLocation: dto.IMMICH_MEDIA_LOCATION,
     },
 

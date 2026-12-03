@@ -5,6 +5,7 @@ import {
   AudioCodec,
   CQMode,
   Colorspace,
+  GeocoderPreset,
   ImageEffort,
   ImageFormat,
   LogLevel,
@@ -233,7 +234,15 @@ const adminConfig = (overrides: Partial<ResponseOf<'getAdminConfig'>> = {}): Res
     lightStyle: 'https://tiles.immich.cloud/v1/style/light.json',
     darkStyle: 'https://tiles.immich.cloud/v1/style/dark.json',
   },
-  reverseGeocoding: { enabled: true },
+  reverseGeocoding: {
+    enabled: true,
+    geocoder: {
+      enabled: false,
+      preset: GeocoderPreset.Cities,
+      mirrorUrl: 'https://geoshenanigans-reverse-geocoding.t3.tigrisfiles.io/geocoder',
+      customise: { region: null, mode: null, quality: null, poiTier: null, water: null, names: null },
+    },
+  },
   metadata: { faces: { import: false } },
   oauth: {
     autoLaunch: false,
@@ -280,6 +289,7 @@ const adminConfig = (overrides: Partial<ResponseOf<'getAdminConfig'>> = {}): Res
     generateMemories: true,
     syncQuotaUsage: true,
     missingThumbnails: true,
+    geocoderUpdate: true,
     clusterNewFaces: true,
   },
   trash: { enabled: true, days: 30 },

@@ -872,6 +872,53 @@
         "x-immich-state": "Alpha"
       }
     },
+    "/admin/geocoder/status": {
+      "get": {
+        "description": "Read the serving dataset and the last dataset update status.",
+        "operationId": "getGeocoderStatus",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GeocoderStatusResponseDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          },
+          {
+            "api_key": []
+          }
+        ],
+        "summary": "Get geocoder status",
+        "tags": [
+          "System metadata"
+        ],
+        "x-immich-admin-only": true,
+        "x-immich-history": [
+          {
+            "state": "Added",
+            "version": "v3.5.0"
+          },
+          {
+            "state": "Alpha",
+            "version": "v3.5.0"
+          }
+        ],
+        "x-immich-permission": "systemMetadata.read",
+        "x-immich-state": "Alpha"
+      }
+    },
     "/admin/integrity/report": {
       "get": {
         "description": "Get all flagged items by integrity report type",
@@ -20043,6 +20090,92 @@
         ],
         "type": "object"
       },
+      "AdminConfigGeocoderCustomiseDto": {
+        "properties": {
+          "mode": {
+            "description": "Coverage override",
+            "minLength": 1,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "names": {
+            "description": "Names override",
+            "minLength": 1,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "poiTier": {
+            "description": "POI tier override",
+            "minLength": 1,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "quality": {
+            "description": "Precision override",
+            "minLength": 1,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "region": {
+            "description": "Region override",
+            "minLength": 1,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "water": {
+            "description": "Water override",
+            "minLength": 1,
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "mode",
+          "names",
+          "poiTier",
+          "quality",
+          "region",
+          "water"
+        ],
+        "type": "object"
+      },
+      "AdminConfigGeocoderDto": {
+        "properties": {
+          "customise": {
+            "$ref": "#/components/schemas/AdminConfigGeocoderCustomiseDto"
+          },
+          "enabled": {
+            "description": "Serve the geocoder dataset",
+            "type": "boolean"
+          },
+          "mirrorUrl": {
+            "description": "Dataset mirror URL (empty for offline use)",
+            "type": "string"
+          },
+          "preset": {
+            "$ref": "#/components/schemas/GeocoderPreset"
+          }
+        },
+        "required": [
+          "customise",
+          "enabled",
+          "mirrorUrl",
+          "preset"
+        ],
+        "type": "object"
+      },
       "AdminConfigImageDto": {
         "properties": {
           "colorspace": {
@@ -20413,6 +20546,10 @@
             "description": "Generate memories",
             "type": "boolean"
           },
+          "geocoderUpdate": {
+            "description": "Check the geocoder dataset for updates",
+            "type": "boolean"
+          },
           "missingThumbnails": {
             "description": "Missing thumbnails",
             "type": "boolean"
@@ -20431,6 +20568,7 @@
           "clusterNewFaces",
           "databaseCleanup",
           "generateMemories",
+          "geocoderUpdate",
           "missingThumbnails",
           "startTime",
           "syncQuotaUsage"
@@ -20662,10 +20800,14 @@
           "enabled": {
             "description": "Enabled",
             "type": "boolean"
+          },
+          "geocoder": {
+            "$ref": "#/components/schemas/AdminConfigGeocoderDto"
           }
         },
         "required": [
-          "enabled"
+          "enabled",
+          "geocoder"
         ],
         "type": "object"
       },
@@ -23994,6 +24136,154 @@
         },
         "type": "object"
       },
+      "GeocoderGenerationDto": {
+        "properties": {
+          "buildDate": {
+            "type": "string"
+          },
+          "bytes": {
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "preset": {
+            "type": "string"
+          },
+          "selection": {
+            "$ref": "#/components/schemas/GeocoderSelectionDto"
+          },
+          "source": {
+            "$ref": "#/components/schemas/GeocoderSource"
+          }
+        },
+        "required": [
+          "buildDate",
+          "bytes",
+          "name",
+          "preset",
+          "selection",
+          "source"
+        ],
+        "type": "object"
+      },
+      "GeocoderPreset": {
+        "description": "Dataset preset",
+        "enum": [
+          "cities",
+          "standard",
+          "streets",
+          "addresses",
+          "max"
+        ],
+        "type": "string"
+      },
+      "GeocoderSelectionDto": {
+        "properties": {
+          "mode": {
+            "type": "string"
+          },
+          "names": {
+            "type": "string"
+          },
+          "poi_tier": {
+            "type": "string"
+          },
+          "quality": {
+            "type": "string"
+          },
+          "region": {
+            "type": "string"
+          },
+          "water": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "mode",
+          "names",
+          "poi_tier",
+          "quality",
+          "region",
+          "water"
+        ],
+        "type": "object"
+      },
+      "GeocoderSource": {
+        "enum": [
+          "bundled",
+          "live"
+        ],
+        "type": "string"
+      },
+      "GeocoderStatusResponseDto": {
+        "properties": {
+          "badGeneration": {
+            "type": "string"
+          },
+          "desiredPreset": {
+            "type": "string"
+          },
+          "desiredSelection": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/GeocoderSelectionDto"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "error": {
+            "type": "string"
+          },
+          "lastAudit": {
+            "type": "string"
+          },
+          "lastCheck": {
+            "type": "string"
+          },
+          "networkFilesystem": {
+            "type": "boolean"
+          },
+          "phase": {
+            "type": "string"
+          },
+          "requiredBytes": {
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "serving": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/GeocoderGenerationDto"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "shortfall": {
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "desiredPreset",
+          "desiredSelection",
+          "enabled",
+          "networkFilesystem",
+          "serving"
+        ],
+        "type": "object"
+      },
       "HlsVideoResolution": {
         "description": "HLS video resolution",
         "enum": [
@@ -24177,6 +24467,9 @@
       "JobName": {
         "description": "Job name",
         "enum": [
+          "GeocoderInstall",
+          "GeocoderUpdate",
+          "GeocoderCleanup",
           "AssetDelete",
           "AssetDeleteCheck",
           "AssetDetectFacesQueueAll",
@@ -24605,6 +24898,7 @@
       "ManualJobName": {
         "description": "Manual job name",
         "enum": [
+          "geocoder-update",
           "person-cleanup",
           "tag-cleanup",
           "user-cleanup",

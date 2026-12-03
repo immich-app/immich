@@ -1,0 +1,24 @@
+import { Controller, Get } from '@nestjs/common';
+import { ApiTags } from '@nestjs/swagger';
+import { Endpoint, HistoryBuilder } from 'src/decorators.js';
+import { GeocoderStatusResponseDto } from 'src/dtos/geocoder.dto.js';
+import { ApiTag, Permission } from 'src/enum.js';
+import { Authenticated } from 'src/middleware/auth.guard.js';
+import { GeocoderService } from 'src/services/geocoder.service.js';
+
+@ApiTags(ApiTag.SystemMetadata)
+@Controller('admin/geocoder')
+export class GeocoderAdminController {
+  constructor(private service: GeocoderService) {}
+
+  @Get('status')
+  @Authenticated({ permission: Permission.SystemMetadataRead, admin: true })
+  @Endpoint({
+    summary: 'Get geocoder status',
+    description: 'Read the serving dataset and the last dataset update status.',
+    history: new HistoryBuilder().added('v3.5.0').alpha('v3.5.0'),
+  })
+  getGeocoderStatus(): Promise<GeocoderStatusResponseDto> {
+    return this.service.getStatus();
+  }
+}

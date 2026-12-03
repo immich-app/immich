@@ -17,6 +17,7 @@ const resetEnv = () => {
     'IMMICH_TRUSTED_PROXIES',
     'IMMICH_API_METRICS_PORT',
     'IMMICH_MEDIA_LOCATION',
+    'IMMICH_GEOCODER_LOCATION',
     'IMMICH_MICROSERVICES_METRICS_PORT',
     'IMMICH_TELEMETRY_INCLUDE',
     'IMMICH_TELEMETRY_EXCLUDE',
@@ -167,6 +168,14 @@ describe('getEnv', () => {
 
       expect(deprecatedConfigVariables).toEqual([]);
     });
+  });
+
+  it('takes an absolute geocoder root and locates the seed in build data', () => {
+    process.env.IMMICH_GEOCODER_LOCATION = '/volume/dataset';
+    expect(getEnv().storage.geocoderLocation).toBe('/volume/dataset');
+    expect(getEnv().resourcePaths.geocoderSeed).toBe('/build/geocoder/cities');
+    process.env.IMMICH_GEOCODER_LOCATION = 'relative';
+    expect(() => getEnv()).toThrow('Must be an absolute path');
   });
 
   describe('IMMICH_MEDIA_LOCATION', () => {

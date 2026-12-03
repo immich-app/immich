@@ -25,6 +25,28 @@ void main() {
       expect(value['download']['includeEmbeddedVideos'], false);
     });
 
+    test('reads reverse geocoding settings from a server without dataset support', () {
+      final config = AdminConfigReverseGeocodingDto.fromJson(<String, dynamic>{'enabled': true})!;
+      expect(config.enabled, isTrue);
+      expect(config.geocoder.enabled, isFalse);
+      expect(config.geocoder.preset, GeocoderPreset.cities);
+      expect(config.geocoder.customise.region, isNull);
+    });
+
+    test('reads nightly settings with and without an explicit geocoder preference', () {
+      final settings = <String, dynamic>{
+        'clusterNewFaces': true,
+        'databaseCleanup': true,
+        'generateMemories': true,
+        'missingThumbnails': true,
+        'startTime': '00:00',
+        'syncQuotaUsage': true,
+      };
+      expect(AdminConfigNightlyTasksDto.fromJson(settings)!.geocoderUpdate, isTrue);
+      settings['geocoderUpdate'] = false;
+      expect(AdminConfigNightlyTasksDto.fromJson(settings)!.geocoderUpdate, isFalse);
+    });
+
     test('addDefault', () {
       final dynamic value = jsonDecode("""
 {
