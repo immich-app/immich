@@ -18,6 +18,7 @@ import {
   mdiFolderMove,
   mdiImageSearch,
   mdiLibraryShelves,
+  mdiMapMarkerRadius,
   mdiOcr,
   mdiPause,
   mdiPencil,
@@ -120,6 +121,11 @@ export const asQueueItem = ($t: MessageFormatter, queue: { name: QueueName }): Q
       icon: mdiFileJpgBox,
       title: $t('admin.thumbnail_generation_job'),
       subtitle: $t('admin.thumbnail_generation_job_description'),
+    },
+    [QueueName.Geocoding]: {
+      icon: mdiMapMarkerRadius,
+      title: $t('admin.geocoding_job'),
+      subtitle: $t('admin.geocoding_job_description'),
     },
     [QueueName.MetadataExtraction]: {
       icon: mdiTable,

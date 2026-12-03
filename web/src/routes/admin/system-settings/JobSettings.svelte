@@ -17,6 +17,7 @@
   const queueNames = [
     QueueName.ThumbnailGeneration,
     QueueName.MetadataExtraction,
+    QueueName.Geocoding,
     QueueName.Library,
     QueueName.Sidecar,
     QueueName.SmartSearch,
@@ -34,6 +35,7 @@
 
   const queueTitles: Record<QueueName, string> = $derived({
     [QueueName.ThumbnailGeneration]: $t('admin.thumbnail_generation_job'),
+    [QueueName.Geocoding]: $t('admin.geocoding_job'),
     [QueueName.MetadataExtraction]: $t('admin.metadata_extraction_job'),
     [QueueName.Sidecar]: $t('admin.sidecar_job'),
     [QueueName.SmartSearch]: $t('admin.machine_learning_smart_search'),

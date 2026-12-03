@@ -92,6 +92,8 @@
     "facial_recognition_job_description": "Group detected faces into people. This step runs after Face Detection is complete. \"Reset\" (re-)clusters all faces. \"Missing\" queues faces that don't have a person assigned.",
     "failed_job_command": "Command {command} failed for job: {job}",
     "force_delete_user_warning": "WARNING: This will immediately remove the user and all assets. This cannot be undone and the files cannot be recovered.",
+    "geocoding_job": "Geocoding",
+    "geocoding_job_description": "Look up place names for assets with GPS coordinates. Missing processes assets without a recorded lookup.",
     "image_effort": "Effort",
     "image_effort_description": "Higher effort produces smaller files at the same quality, but takes longer to encode. This has no effect on JPEG.",
     "image_effort_high": "High",

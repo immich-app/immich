@@ -7,7 +7,7 @@ export const newAssetRepositoryMock = (): Mocked<RepositoryInterface<AssetReposi
     create: vitest.fn(),
     createAll: vitest.fn(),
     getExifLocations: vitest.fn().mockResolvedValue([]),
-    upsertExif: vitest.fn(),
+    upsertExif: vitest.fn().mockResolvedValue(true),
     updateAllExif: vitest.fn(),
     updateDateTimeOriginal: vitest.fn().mockResolvedValue([]),
     unlockProperties: vitest.fn().mockResolvedValue([]),

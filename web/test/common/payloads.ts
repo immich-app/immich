@@ -199,6 +199,7 @@ const adminConfig = (overrides: Partial<ResponseOf<'getAdminConfig'>> = {}): Res
   },
   job: {
     thumbnailGeneration: { concurrency: 3 },
+    geocoding: { concurrency: 1 },
     metadataExtraction: { concurrency: 5 },
     videoConversion: { concurrency: 1 },
     faceDetection: { concurrency: 2 },
@@ -323,6 +324,7 @@ const serverVersion = (): ResponseOf<'getServerVersion'> => ({
 const queues = (): ResponseOf<'getQueuesLegacy'> => ({
   backgroundTask: idleQueue(),
   backupDatabase: idleQueue(),
+  geocoding: idleQueue(),
   geocoderDataset: idleQueue(),
   duplicateDetection: idleQueue(),
   editor: idleQueue(),

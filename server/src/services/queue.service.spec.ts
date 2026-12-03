@@ -3,7 +3,9 @@ import { SystemConfig, defaults } from 'src/dtos/config.dto.js';
 import { GeocoderUpdates, ImmichWorker, JobName, QueueCommand, QueueName } from 'src/enum.js';
 import { Resource } from 'src/resource-paths.js';
 import { QueueService } from 'src/services/queue.service.js';
+import { selectionFingerprint } from 'src/utils/geocode.js';
 import { AuthFactory } from 'test/factories/auth.factory.js';
+import { geocoderStamp } from 'test/fixtures/geocoder.stub.js';
 import { mockAdmins } from 'test/repositories/user.repository.mock.js';
 import { factory } from 'test/small.factory.js';
 import { ServiceMocks, expectResourceEvents, newTestService } from 'test/utils.js';
@@ -27,7 +29,8 @@ describe(QueueService.name, () => {
     it('should update concurrency', () => {
       sut.onConfigUpdate({ newConfig: defaults, oldConfig: {} as SystemConfig });
 
-      expect(mocks.job.setConcurrency).toHaveBeenCalledTimes(20);
+      expect(mocks.job.setConcurrency).toHaveBeenCalledTimes(21);
+      expect(mocks.job.setConcurrency).toHaveBeenCalledWith(QueueName.Geocoding, 1);
       expect(mocks.job.setConcurrency).toHaveBeenCalledWith(QueueName.GeocoderDataset, 1);
       expect(mocks.job.setConcurrency).toHaveBeenNthCalledWith(5, QueueName.FacialRecognition, 1);
       expect(mocks.job.setConcurrency).toHaveBeenNthCalledWith(7, QueueName.DuplicateDetection, 1);
@@ -80,6 +83,7 @@ describe(QueueService.name, () => {
 
       await expect(sut.getAllLegacy(factory.auth())).resolves.toEqual({
         [QueueName.BackgroundTask]: expected,
+        [QueueName.Geocoding]: expected,
         [QueueName.GeocoderDataset]: expected,
         [QueueName.DuplicateDetection]: expected,
         [QueueName.SmartSearch]: expected,
@@ -211,6 +215,49 @@ describe(QueueService.name, () => {
       expect(mocks.job.queueAll).not.toHaveBeenCalled();
       expect(mocks.resource.send).not.toHaveBeenCalled();
     });
+
+    it.each([false, true])('starts geocoding the selected dataset with force %s', async (force) => {
+      const config = structuredClone(defaults);
+      config.reverseGeocoding.geocoder.enabled = true;
+      vi.spyOn(sut, 'getConfig').mockResolvedValue(config);
+      mocks.geocoder.serving.mockReturnValue({
+        stamp: geocoderStamp,
+        name: 'fixture',
+        source: 'bundled',
+        path: 'seed',
+        bytes: 1,
+      });
+      mocks.geocoder.matchesStamp.mockReturnValue(true);
+      mocks.crypto.randomUUID.mockReturnValue('request');
+      mocks.job.isActive.mockResolvedValue(false);
+      mocks.job.getJobCounts.mockResolvedValue(factory.queueStatistics());
+      await sut.runCommandLegacy(QueueName.Geocoding, { command: QueueCommand.Start, force });
+      expect(mocks.job.queue).toHaveBeenCalledWith({
+        name: JobName.AssetGeocodeQueueAll,
+        data: { force, requestId: 'request', target: `cities/${selectionFingerprint(geocoderStamp.selection)}` },
+      });
+    });
+
+    it.each(['disabled', 'opening', 'switching'])(
+      'rejects geocoding when the selected dataset is %s',
+      async (state) => {
+        const config = structuredClone(defaults);
+        config.reverseGeocoding.enabled = state !== 'disabled';
+        config.reverseGeocoding.geocoder.enabled = true;
+        vi.spyOn(sut, 'getConfig').mockResolvedValue(config);
+        mocks.geocoder.serving.mockReturnValue(
+          state === 'opening'
+            ? null
+            : { stamp: geocoderStamp, name: 'seed', source: 'bundled', path: 'seed', bytes: 1 },
+        );
+        mocks.geocoder.matchesStamp.mockReturnValue(false);
+        mocks.job.isActive.mockResolvedValue(false);
+        await expect(sut.runCommandLegacy(QueueName.Geocoding, { command: QueueCommand.Start })).rejects.toThrow(
+          'selected dataset',
+        );
+        expect(mocks.job.queue).not.toHaveBeenCalled();
+      },
+    );
 
     it('should handle a start video conversion command', async () => {
       mocks.job.isActive.mockResolvedValue(false);

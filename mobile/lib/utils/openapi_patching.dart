@@ -14,6 +14,11 @@ class _CurrentTimestamp implements _Dynamic {
 
 const _now = _CurrentTimestamp();
 
+const _idleQueue = {
+  'queueStatus': {'isActive': false, 'isPaused': false},
+  'jobCounts': {'active': 0, 'completed': 0, 'failed': 0, 'delayed': 0, 'waiting': 0, 'paused': 0},
+};
+
 @visibleForTesting
 final Map<String, Map<String, Object?>> openApiPatches = {
   'UserPreferencesResponseDto': {
@@ -71,11 +76,12 @@ final Map<String, Map<String, Object?>> openApiPatches = {
     'customize': {'region': null, 'mode': null, 'quality': null, 'poiTier': null, 'water': null, 'names': null},
   },
   'GeocoderSelectionDto': {'poiTier': 'none'},
+  'AdminConfigJobDto': {
+    'geocoding': {'concurrency': 1},
+  },
   'QueuesResponseLegacyDto': {
-    'geocoderDataset': {
-      'queueStatus': {'isActive': false, 'isPaused': false},
-      'jobCounts': {'active': 0, 'completed': 0, 'failed': 0, 'delayed': 0, 'waiting': 0, 'paused': 0},
-    },
+    'geocoding': _idleQueue,
+    'geocoderDataset': _idleQueue,
   },
   'AdminConfigReverseGeocodingDto': {
     'geocoder': {

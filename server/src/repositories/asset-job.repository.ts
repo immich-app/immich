@@ -25,6 +25,20 @@ import { mimeTypes } from 'src/utils/mime-types.js';
 export class AssetJobRepository {
   constructor(@InjectKysely() private db: Kysely<DB>) {}
 
+  @GenerateSql({ params: [false], stream: true })
+  streamForGeocoding(force?: boolean) {
+    return this.db
+      .selectFrom('asset_exif')
+      .innerJoin('asset', 'asset.id', 'asset_exif.assetId')
+      .select('asset.id')
+      .where('asset.deletedAt', 'is', null)
+      .where('asset_exif.latitude', 'is not', null)
+      .where('asset_exif.longitude', 'is not', null)
+      .$if(!force, (qb) => qb.where('geocodeDatasetBuild', 'is', null))
+      .orderBy('asset.id')
+      .stream();
+  }
+
   @GenerateSql({ params: [DummyValue.UUID] })
   getForSearchDuplicatesJob(id: string) {
     return this.db

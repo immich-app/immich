@@ -30,6 +30,7 @@ import type { ArgOf } from 'src/repositories/event.repository.js';
 import { Resource } from 'src/resource-paths.js';
 import { BaseService } from 'src/services/base.service.js';
 import type { ConcurrentQueueName, JobItem } from 'src/types.js';
+import { geocodingTarget } from 'src/utils/geocode.js';
 import { handlePromiseError } from 'src/utils/misc.js';
 
 const asNightlyTasksCron = (config: SystemConfig) => {
@@ -230,6 +231,18 @@ export class QueueService extends BaseService {
 
       case QueueName.DuplicateDetection: {
         return this.jobRepository.queue({ name: JobName.AssetDetectDuplicatesQueueAll, data: { force } });
+      }
+
+      case QueueName.Geocoding: {
+        const { reverseGeocoding } = await this.getConfig({ withCache: false });
+        const target = await geocodingTarget(this.geocoderRepository, this.configRepository, reverseGeocoding);
+        if (!target) {
+          throw new BadRequestException('Enable reverse geocoding and wait for the selected dataset to be ready');
+        }
+        return this.jobRepository.queue({
+          name: JobName.AssetGeocodeQueueAll,
+          data: { force, target, requestId: this.cryptoRepository.randomUUID() },
+        });
       }
 
       case QueueName.MetadataExtraction: {

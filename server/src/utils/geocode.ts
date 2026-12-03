@@ -1,5 +1,9 @@
 import { geocoder } from '@immich/native-core';
 import { createHash } from 'node:crypto';
+import { join } from 'node:path';
+import { StorageCore } from 'src/cores/storage.core.js';
+import type { SystemConfig } from 'src/dtos/config.dto.js';
+import type { ConfigRepository } from 'src/repositories/config.repository.js';
 import type { GeocoderRepository } from 'src/repositories/geocoder.repository.js';
 import type { GeoPoint, MapRepository } from 'src/repositories/map.repository.js';
 import { asDateString } from 'src/utils/date.js';
@@ -40,6 +44,34 @@ export const selectionFingerprint = (selection: geocoder.Selection) =>
   createHash('sha256')
     .update(JSON.stringify(selection, Object.keys(selection).sort()))
     .digest('hex');
+
+export function geocoderPaths(env: ConfigRepository) {
+  const { storage, resourcePaths } = env.getEnv();
+  return {
+    root: storage.geocoderLocation ?? join(StorageCore.getMediaLocation(), 'geocoder'),
+    seed: resourcePaths.geocoderSeed,
+  };
+}
+
+export async function cachedGeocoderManifest(reader: GeocoderRepository, root: string, mirror: string) {
+  const cached = await reader.cachedManifest(root);
+  return cached?.mirror === mirror ? cached.manifest : null;
+}
+
+export async function geocodingTarget(
+  reader: GeocoderRepository,
+  env: ConfigRepository,
+  config: SystemConfig['reverseGeocoding'],
+) {
+  if (!config.enabled || !config.geocoder.enabled) {
+    return null;
+  }
+  const manifest = await cachedGeocoderManifest(reader, geocoderPaths(env).root, config.geocoder.mirrorUrl);
+  const serving = reader.serving();
+  return serving && reader.matchesStamp(config.geocoder, serving.stamp, manifest)
+    ? `${serving.stamp.preset}/${selectionFingerprint(serving.stamp.selection)}`
+    : null;
+}
 
 export function mapGeocode(answer: geocoder.ReverseAnswer, stamp: geocoder.Stamp | null) {
   const line = stamp ? geocoder.immichLine(answer) : null;
@@ -111,15 +143,16 @@ export function mapStoredLocation(row: StoredLocation) {
     ['island', 'geocodeIsland'],
   ] as const) {
     const name = row[`${prefix}Name`];
-    if (name !== null) {
-      const landmark = row[`${prefix}Landmark`];
-      answer[key] = {
-        name,
-        class: row[`${prefix}Class`]!,
-        type: row[`${prefix}Type`]!,
-        ...(landmark === null ? {} : { landmark }),
-      };
+    if (name === null) {
+      continue;
     }
+    const landmark = row[`${prefix}Landmark`];
+    answer[key] = {
+      name,
+      class: row[`${prefix}Class`]!,
+      type: row[`${prefix}Type`]!,
+      ...(landmark !== null && { landmark }),
+    };
   }
   return {
     answer,

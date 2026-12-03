@@ -33,7 +33,7 @@ import type { JobOf } from 'src/types.js';
 import { getAssetFiles } from 'src/utils/asset.util.js';
 import { isAssetChecksumConstraint } from 'src/utils/database.js';
 import { asDateString, mergeTimeZone } from 'src/utils/date.js';
-import { emptyLocation, resolveLocation } from 'src/utils/geocode.js';
+import { emptyLocation, geocodingTarget, resolveLocation } from 'src/utils/geocode.js';
 import { mimeTypes } from 'src/utils/mime-types.js';
 import { batched, isFaceImportEnabled } from 'src/utils/misc.js';
 import { upsertTags } from 'src/utils/tag.js';
@@ -417,11 +417,11 @@ export class MetadataService extends BaseService {
     const { exif } = options;
     for (;;) {
       const [stored] = await this.assetRepository.getExifLocations([exif.assetId]);
-      const latitude = stored?.lockedProperties?.includes('latitude') ? stored.latitude : exif.latitude;
-      const longitude = stored?.lockedProperties?.includes('longitude') ? stored.longitude : exif.longitude;
+      const latitude = stored?.lockedProperties?.includes('latitude') ? stored.latitude : (exif.latitude ?? null);
+      const longitude = stored?.lockedProperties?.includes('longitude') ? stored.longitude : (exif.longitude ?? null);
       let location = emptyLocation;
       let lookupError: unknown;
-      if (config.enabled && latitude != null && longitude != null) {
+      if (config.enabled && latitude !== null && longitude !== null) {
         try {
           location = await resolveLocation(this.geocoderRepository, this.mapRepository, config.geocoder.enabled, {
             latitude,
@@ -433,19 +433,23 @@ export class MetadataService extends BaseService {
       }
       const previousBuild = asDateString(stored?.geocodeDatasetBuild ?? null);
       const samePoint = stored && latitude === stored.latitude && longitude === stored.longitude;
-      const retain =
-        samePoint &&
-        (lookupError ||
-          (config.enabled &&
-            config.geocoder.enabled &&
-            previousBuild &&
-            (!location.geocodeDatasetBuild || previousBuild > location.geocodeDatasetBuild)));
+      let retain = samePoint && !!lookupError;
+      if (samePoint && previousBuild && config.enabled && config.geocoder.enabled) {
+        const sameSelection =
+          stored.geocodePreset === location.geocodePreset && stored.geocodeSelection === location.geocodeSelection;
+        retain =
+          !location.geocodeDatasetBuild ||
+          (sameSelection
+            ? previousBuild > location.geocodeDatasetBuild
+            : (await geocodingTarget(this.geocoderRepository, this.configRepository, config)) !==
+              `${location.geocodePreset}/${location.geocodeSelection}`);
+      }
       const saved = await this.assetRepository.upsertExif({
         ...options,
-        exif: { ...exif, ...(retain ? {} : location) },
+        exif: { ...exif, ...(!retain && location) },
         expectedUpdateId: stored?.updateId ?? null,
       });
-      if (saved !== false) {
+      if (saved) {
         if (lookupError) {
           throw lookupError;
         }

@@ -218,6 +218,7 @@ const AdminConfigSchemaWithVisibility = z
     job: z
       .object({
         thumbnailGeneration: AdminConfigJobSettingsSchema,
+        geocoding: AdminConfigJobSettingsSchema,
         metadataExtraction: AdminConfigJobSettingsSchema,
         videoConversion: AdminConfigJobSettingsSchema,
         faceDetection: AdminConfigJobSettingsSchema,
@@ -763,6 +764,7 @@ export const defaults = Object.freeze<SystemConfig>({
   },
   job: {
     thumbnailGeneration: { concurrency: 3 },
+    geocoding: { concurrency: 1 },
     metadataExtraction: { concurrency: 5 },
     videoConversion: { concurrency: 1 },
     faceDetection: { concurrency: 2 },

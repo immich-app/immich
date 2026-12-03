@@ -20,7 +20,7 @@ import {
 import type { UpsertExifOptions } from 'src/repositories/asset.repository.js';
 import { ImmichTags } from 'src/repositories/metadata.repository.js';
 import { MetadataService, firstDateTime } from 'src/services/metadata.service.js';
-import { emptyLocation } from 'src/utils/geocode.js';
+import { emptyLocation, selectionFingerprint } from 'src/utils/geocode.js';
 import { AssetFactory } from 'test/factories/asset.factory.js';
 import { PersonGroupFactory } from 'test/factories/person-group.factory.js';
 import { PersonFactory } from 'test/factories/person.factory.js';
@@ -86,6 +86,26 @@ describe(MetadataService.name, () => {
     mocks.metadata.readTags.mockReset();
     mocks.metadata.readTags.mockResolvedValueOnce(exifData ?? {});
     mocks.metadata.readTags.mockResolvedValueOnce(sidecarData ?? {});
+  };
+
+  const setupGeocoding = () => {
+    const asset = AssetFactory.create();
+    const config = structuredClone(defaults);
+    config.reverseGeocoding.geocoder.enabled = true;
+    vi.spyOn(sut, 'getConfig').mockResolvedValue(config);
+    mocks.assetJob.getForMetadataExtraction.mockResolvedValue(getForMetadataExtraction(asset));
+    mockReadTags({ GPSLatitude: 39, GPSLongitude: -108 });
+    const stored = {
+      assetId: asset.id,
+      updateId: factory.uuid(),
+      latitude: 39,
+      longitude: -108,
+      lockedProperties: null,
+      geocodeDatasetBuild: new Date(geocoderStamp.buildDate),
+      geocodeSelection: selectionFingerprint(geocoderStamp.selection),
+      geocodePreset: geocoderStamp.preset,
+    };
+    return { asset, stored };
   };
 
   beforeEach(() => {
@@ -418,37 +438,17 @@ describe(MetadataService.name, () => {
       });
     });
 
-    const setupGeocoding = () => {
-      const asset = AssetFactory.create();
-      const config = structuredClone(defaults);
-      config.reverseGeocoding.geocoder.enabled = true;
-      vi.spyOn(sut, 'getConfig').mockResolvedValue(config);
-      mocks.assetJob.getForMetadataExtraction.mockResolvedValue(getForMetadataExtraction(asset));
-      mockReadTags({ GPSLatitude: 39, GPSLongitude: -108 });
-      const stored = {
-        assetId: asset.id,
-        updateId: factory.uuid(),
-        latitude: 39,
-        longitude: -108,
-        lockedProperties: null,
-        geocodeDatasetBuild: new Date(geocoderStamp.buildDate),
-      };
-      return { asset, stored };
-    };
-
     it('resolves the winning locked point after a concurrent GPS edit', async () => {
       const { asset, stored } = setupGeocoding();
-      mocks.asset.getExifLocations
-        .mockResolvedValueOnce([stored])
-        .mockResolvedValueOnce([
-          {
-            ...stored,
-            updateId: 'updated',
-            latitude: 40,
-            longitude: -109,
-            lockedProperties: ['latitude', 'longitude'],
-          },
-        ]);
+      mocks.asset.getExifLocations.mockResolvedValueOnce([stored]).mockResolvedValueOnce([
+        {
+          ...stored,
+          updateId: 'updated',
+          latitude: 40,
+          longitude: -109,
+          lockedProperties: ['latitude', 'longitude'],
+        },
+      ]);
       mocks.asset.upsertExif.mockResolvedValueOnce(false).mockResolvedValueOnce(true);
       mocks.geocoder.reverse.mockResolvedValue({ answer: { licence: 'ODbL', address: {} }, stamp: geocoderStamp });
       await sut.handleMetadataExtraction({ id: asset.id });
@@ -489,6 +489,21 @@ describe(MetadataService.name, () => {
         const { exif } = mocks.asset.upsertExif.mock.calls[0][0] as UpsertExifOptions;
         expect(exif).not.toHaveProperty('geocodeDatasetBuild');
         expect(exif).not.toHaveProperty('city');
+      },
+    );
+
+    it.each([true, false])(
+      'applies an older build from a different preset only when selected (%s)',
+      async (selected) => {
+        const { asset, stored } = setupGeocoding();
+        const stamp = { ...geocoderStamp, preset: 'standard', buildDate: '2026-12-01' };
+        mocks.asset.getExifLocations.mockResolvedValue([stored]);
+        mocks.geocoder.reverse.mockResolvedValue({ answer: {}, stamp });
+        mocks.geocoder.serving.mockReturnValue({ stamp, name: 'standard', source: 'live', path: 'live', bytes: 42 });
+        mocks.geocoder.matchesStamp.mockReturnValue(selected);
+        await sut.handleMetadataExtraction({ id: asset.id });
+        const { exif } = mocks.asset.upsertExif.mock.calls[0][0] as UpsertExifOptions;
+        expect(exif.geocodePreset).toBe(selected ? 'standard' : undefined);
       },
     );
 

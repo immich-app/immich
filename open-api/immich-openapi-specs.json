@@ -20386,6 +20386,9 @@
           "faceDetection": {
             "$ref": "#/components/schemas/AdminConfigJobSettingsDto"
           },
+          "geocoding": {
+            "$ref": "#/components/schemas/AdminConfigJobSettingsDto"
+          },
           "integrityCheck": {
             "$ref": "#/components/schemas/AdminConfigJobSettingsDto"
           },
@@ -20427,6 +20430,7 @@
           "backgroundTask",
           "editor",
           "faceDetection",
+          "geocoding",
           "integrityCheck",
           "library",
           "metadataExtraction",
@@ -24873,6 +24877,8 @@
           "AssetEncodeVideoQueueAll",
           "AssetEncodeVideo",
           "AssetEmptyTrash",
+          "AssetGeocode",
+          "AssetGeocodeQueueAll",
           "AssetExtractMetadataQueueAll",
           "AssetExtractMetadata",
           "AssetFileMigration",
@@ -28677,7 +28683,8 @@
           "workflow",
           "integrityCheck",
           "editor",
-          "geocoderDataset"
+          "geocoderDataset",
+          "geocoding"
         ],
         "type": "string"
       },
@@ -28830,6 +28837,9 @@
           "geocoderDataset": {
             "$ref": "#/components/schemas/QueueResponseLegacyDto"
           },
+          "geocoding": {
+            "$ref": "#/components/schemas/QueueResponseLegacyDto"
+          },
           "integrityCheck": {
             "$ref": "#/components/schemas/QueueResponseLegacyDto"
           },
@@ -28878,6 +28888,7 @@
           "faceDetection",
           "facialRecognition",
           "geocoderDataset",
+          "geocoding",
           "integrityCheck",
           "library",
           "metadataExtraction",

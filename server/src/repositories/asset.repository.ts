@@ -57,7 +57,7 @@ import {
   withTagId,
   withTags,
 } from 'src/utils/database.js';
-import { geocodeKeys } from 'src/utils/geocode.js';
+import { geocodeKeys, type LocationColumns } from 'src/utils/geocode.js';
 
 export type AssetStats = Record<AssetType, number>;
 
@@ -139,6 +139,13 @@ interface GetByIdsRelations {
   edits?: boolean;
 }
 
+export type AssetGeocodeUpdate = LocationColumns & {
+  assetId: string;
+  updateId: string;
+  latitude: number;
+  longitude: number;
+};
+
 export type UpsertExifOptions = {
   expectedUpdateId?: string | null;
   exif: Insertable<AssetExifTable>;
@@ -204,21 +211,52 @@ export class AssetRepository {
   getExifLocations(ids: string[]) {
     return this.db
       .selectFrom('asset_exif')
-      .select(['assetId', 'latitude', 'longitude', 'lockedProperties', 'updateId', 'geocodeDatasetBuild'])
+      .select([
+        'assetId',
+        'latitude',
+        'longitude',
+        'lockedProperties',
+        'updateId',
+        'geocodeDatasetBuild',
+        'geocodePreset',
+        'geocodeSelection',
+      ])
       .where('assetId', 'in', ids)
       .execute();
   }
 
-  @GenerateSql({
-    params: [
-      {
-        exif: { assetId: DummyValue.UUID, dateTimeOriginal: DummyValue.DATE, lockedProperties: ['dateTimeOriginal'] },
-        lockedPropertiesBehavior: 'append',
-      },
-    ],
-  })
-  async upsertExif(options: UpsertExifOptions) {
+  @GenerateSql(
+    {
+      params: [
+        {
+          exif: { assetId: DummyValue.UUID, dateTimeOriginal: DummyValue.DATE, lockedProperties: ['dateTimeOriginal'] },
+          lockedPropertiesBehavior: 'append',
+        },
+      ],
+    },
+    {
+      name: 'geocoding batch',
+      params: [{ locations: [{ assetId: DummyValue.UUID, updateId: DummyValue.UUID }] }],
+    },
+  )
+  async upsertExif(options: UpsertExifOptions | { locations: AssetGeocodeUpdate[] }) {
     return this.db.transaction().execute(async (tx) => {
+      if ('locations' in options) {
+        const keys = ['city', 'state', 'country', ...geocodeKeys];
+        const compared = keys.filter((key) => key !== 'geocodeDatasetBuild' && key !== 'geocodeDatasetVersion');
+        const refs = (alias: string) => sql.join(compared.map((key) => sql.ref(`${alias}.${key}`)));
+        await sql`update asset_exif as stored set
+          ${sql.join(keys.map((key) => sql`${sql.id(key)} = ${sql.ref(`answer.${key}`)}`))}
+          from jsonb_populate_recordset(null::asset_exif, ${JSON.stringify(options.locations)}::text::jsonb) as answer
+          where stored."assetId" = answer."assetId" and stored."updateId" = answer."updateId"
+          and stored.latitude = answer.latitude and stored.longitude = answer.longitude
+          and (stored."geocodeDatasetBuild" is null or stored."geocodeDatasetBuild" <= answer."geocodeDatasetBuild"
+               or (stored."geocodePreset", stored."geocodeSelection") is distinct from (answer."geocodePreset", answer."geocodeSelection"))
+          and (stored."geocodeDatasetBuild" is null or row(${refs('stored')}) is distinct from row(${refs('answer')}))`.execute(
+          tx,
+        );
+        return true;
+      }
       const { assetId } = options.exif;
       await tx.selectFrom('asset').select('id').where('id', '=', assetId).forNoKeyUpdate().executeTakeFirst();
       if (options.expectedUpdateId !== undefined) {
@@ -335,7 +373,7 @@ export class AssetRepository {
       .insertInto('asset_exif')
       .values(exif)
       .onConflict((oc) =>
-        Object.keys(updates).length
+        Object.keys(updates).length > 0
           ? oc.column('assetId').doUpdateSet(updates).where(eb.or(changes))
           : oc.column('assetId').doNothing(),
       )

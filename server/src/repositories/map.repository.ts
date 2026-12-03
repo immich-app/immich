@@ -210,7 +210,8 @@ export class MapRepository {
   }
 
   async getCountryName(code: string) {
-    return (await this.loadCountryNames()).byAlpha2.get(code);
+    const { byAlpha2 } = await this.loadCountryNames();
+    return byAlpha2.get(code);
   }
 
   // init() skips the geodata import when it is up to date, so load the names on demand

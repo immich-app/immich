@@ -3,7 +3,7 @@ import { Injectable } from '@nestjs/common';
 import { ModuleRef, Reflector } from '@nestjs/core';
 import { JobsOptions, Queue, Worker } from 'bullmq';
 import { setTimeout } from 'node:timers/promises';
-import { GeocoderCleanupDelay, JOBS_CLEAN_BATCH_SIZE } from 'src/constants.js';
+import { GeocoderCleanupDelay, GeocodingRequestHistorySize, JOBS_CLEAN_BATCH_SIZE } from 'src/constants.js';
 import { JobConfig } from 'src/decorators.js';
 import { QueueJobResponseDto, QueueJobSearchDto } from 'src/dtos/queue.dto.js';
 import { ImmichWorker, JobName, JobStatus, MetadataKey, QueueCleanType, QueueJobStatus, QueueName } from 'src/enum.js';
@@ -266,6 +266,16 @@ export class JobRepository {
     switch (item.name) {
       case JobName.GeocoderUpdate: {
         return { jobId: 'geocoder-update', removeOnComplete: true, removeOnFail: true };
+      }
+      case JobName.AssetGeocodeQueueAll: {
+        return {
+          jobId: `geocode-${item.data.requestId}`,
+          attempts: 3,
+          removeOnComplete: { count: GeocodingRequestHistorySize },
+        };
+      }
+      case JobName.AssetGeocode: {
+        return { deduplication: { id: `geocode-${item.data.requestId}-${item.data.ids[0]}` }, attempts: 3 };
       }
       case JobName.GeocoderInstall: {
         return {

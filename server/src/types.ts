@@ -187,6 +187,8 @@ export type ConcurrentQueueName = Exclude<
 export type Jobs = { [K in JobItem['name']]: (JobItem & { name: K })['data'] };
 export type JobOf<T extends JobName> = Jobs[T];
 
+export type GeocodingRequest = { requestId: string; target: string; force?: boolean };
+
 export interface IBaseJob {
   force?: boolean;
 }
@@ -344,6 +346,8 @@ export type JobItem =
   | { name: JobName.PersonFileMigration; data: IPersonJob }
 
   // Metadata Extraction
+  | { name: JobName.AssetGeocodeQueueAll; data: GeocodingRequest }
+  | { name: JobName.AssetGeocode; data: GeocodingRequest & { ids: string[] } }
   | { name: JobName.AssetExtractMetadataQueueAll; data: IBaseJob }
   | { name: JobName.AssetExtractMetadata; data: IEntityJob }
 

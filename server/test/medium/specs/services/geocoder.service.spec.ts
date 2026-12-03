@@ -1,6 +1,8 @@
 import type { Kysely } from 'kysely';
 import { defaults } from 'src/dtos/config.dto.js';
-import { GeocoderPhase, GeocoderUpdates, SystemMetadataKey } from 'src/enum.js';
+import { GeocoderPhase, GeocoderUpdates, JobName, JobStatus, SystemMetadataKey } from 'src/enum.js';
+import { AssetJobRepository } from 'src/repositories/asset-job.repository.js';
+import { AssetRepository } from 'src/repositories/asset.repository.js';
 import { ConfigRepository } from 'src/repositories/config.repository.js';
 import { DatabaseRepository } from 'src/repositories/database.repository.js';
 import { EventRepository } from 'src/repositories/event.repository.js';
@@ -8,9 +10,12 @@ import { GeocoderMirrorRepository, type DatasetManifest } from 'src/repositories
 import { GeocoderRepository } from 'src/repositories/geocoder.repository.js';
 import { JobRepository } from 'src/repositories/job.repository.js';
 import { LoggingRepository } from 'src/repositories/logging.repository.js';
+import { MapRepository } from 'src/repositories/map.repository.js';
 import { SystemMetadataRepository } from 'src/repositories/system-metadata.repository.js';
 import type { DB } from 'src/schema/index.js';
 import { GeocoderService } from 'src/services/geocoder.service.js';
+import { mapGeocode, selectionFingerprint } from 'src/utils/geocode.js';
+import { geocoderStamp } from 'test/fixtures/geocoder.stub.js';
 import { newMediumService } from 'test/medium.factory.js';
 import { mockEnvData } from 'test/repositories/config.repository.mock.js';
 import { getKyselyDB } from 'test/utils.js';
@@ -112,4 +117,100 @@ it('retains quarantine across a failed repair and clears it after a worker publi
   expect(persisted?.phase).toBe(GeocoderPhase.Ready);
   expect(persisted).not.toHaveProperty('badGeneration');
   expect(persisted).not.toHaveProperty('error');
+});
+
+it('runs Missing and All using only stored coordinates and changes only distinct answers', async () => {
+  const { sut, ctx } = newMediumService(GeocoderService, {
+    database,
+    real: [AssetRepository, AssetJobRepository, LoggingRepository],
+    mock: [JobRepository, GeocoderRepository, MapRepository, ConfigRepository],
+  });
+  const config = structuredClone(defaults);
+  config.reverseGeocoding.geocoder.enabled = true;
+  vi.spyOn(sut, 'getConfig').mockResolvedValue(config);
+  ctx
+    .getMock(ConfigRepository)
+    .getEnv.mockReturnValue(mockEnvData({ storage: { geocoderLocation: '/datasets', ignoreMountCheckErrors: false } }));
+  const reader = ctx.getMock(GeocoderRepository);
+  reader.cachedManifest.mockResolvedValue(null);
+  reader.serving.mockReturnValue({ name: 'fixture', source: 'bundled', path: 'seed', bytes: 1, stamp: geocoderStamp });
+  reader.matchesStamp.mockReturnValue(true);
+  let stamp = geocoderStamp;
+  let village = 'Fixture Crossing';
+  reader.reverse.mockImplementation((lat) =>
+    Promise.resolve({
+      stamp,
+      answer: lat === 39 ? { licence: 'ODbL', address: { village, country: 'USA', country_code: 'US' } } : {},
+    }),
+  );
+  ctx.getMock(MapRepository).getCountryName.mockResolvedValue('United States');
+  const jobs = ctx.getMock(JobRepository);
+  jobs.queue.mockResolvedValue();
+  const { user } = await ctx.newUser();
+  const add = async (latitude: number | null, longitude: number | null) => {
+    const { asset } = await ctx.newAsset({ ownerId: user.id });
+    await ctx.newExif({ assetId: asset.id, latitude, longitude });
+    return asset.id;
+  };
+  const crossing = await add(39, -108);
+  const ocean = await add(0, -10);
+  const noGps = await add(null, null);
+  const read = (id: string) =>
+    database.selectFrom('asset_exif').selectAll().where('assetId', '=', id).executeTakeFirstOrThrow();
+  const request = { requestId: 'request', target: `cities/${selectionFingerprint(stamp.selection)}` };
+  const rerun = async (force: boolean) => {
+    jobs.queue.mockClear();
+    expect(await sut.queueGeocoding({ ...request, force })).toBe(JobStatus.Success);
+    for (const [job] of jobs.queue.mock.calls) {
+      if (job.name !== JobName.AssetGeocode) throw new Error('Unexpected job');
+      expect(job.data.ids).not.toContain(noGps);
+      await sut.geocodeAssets(job.data);
+    }
+  };
+  await rerun(false);
+  const first = await read(crossing);
+  const empty = await read(ocean);
+  expect(first).toMatchObject({
+    city: village,
+    geocodeAddressVillage: village,
+    country: 'United States',
+    geocodeAddressCountry: 'USA',
+  });
+  expect(empty.geocodeDatasetBuild).toBeTruthy();
+  await rerun(false);
+  expect(jobs.queue).not.toHaveBeenCalled();
+  stamp = { ...stamp, buildDate: '2026-12-03' };
+  village = 'Fixture Junction';
+  await rerun(true);
+  const changed = await read(crossing);
+  expect(changed.city).toBe(village);
+  expect(changed.updateId).not.toBe(first.updateId);
+  expect(await read(ocean)).toMatchObject({ updateId: empty.updateId });
+  await rerun(true);
+  expect(await read(crossing)).toMatchObject({ updateId: changed.updateId });
+  expect(await read(noGps)).toMatchObject({ geocodeDatasetBuild: null });
+});
+
+it('guards batch writes against concurrent coordinate edits and stale dataset generations', async () => {
+  const { ctx } = newMediumService(GeocoderService, { database, real: [AssetRepository, LoggingRepository], mock: [] });
+  const repo = ctx.get(AssetRepository);
+  const { user } = await ctx.newUser();
+  const { asset } = await ctx.newAsset({ ownerId: user.id });
+  const latitude = 39,
+    longitude = -108;
+  const location = mapGeocode({ licence: 'ODbL', address: { town: 'New', country: 'USA' } }, geocoderStamp);
+  await repo.upsertExif({
+    exif: { assetId: asset.id, latitude, longitude, ...location },
+    lockedPropertiesBehavior: 'override',
+  });
+  const [before] = await repo.getExifLocations([asset.id]);
+  const stale = { ...location, assetId: asset.id, updateId: before.updateId, latitude, longitude, city: 'Stale' };
+  await repo.upsertExif({ locations: [{ ...stale, geocodeDatasetBuild: '2026-12-01' }] });
+  await repo.upsertExif({ locations: [{ ...stale, latitude: 40 }] });
+  expect(await repo.getExifLocations([asset.id])).toMatchObject([{ updateId: before.updateId }]);
+  await repo.upsertExif({ locations: [{ ...stale, geocodePreset: 'standard', geocodeDatasetBuild: '2026-12-01' }] });
+  expect(await repo.getExifLocations([asset.id])).toMatchObject([{ geocodePreset: 'standard' }]);
+  await repo.updateAllExif([asset.id], { longitude: -109 });
+  await repo.upsertExif({ locations: [stale] });
+  expect(await repo.getExifLocations([asset.id])).toMatchObject([{ geocodeDatasetBuild: null }]);
 });

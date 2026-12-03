@@ -12,7 +12,6 @@ import {
   GeocoderValidationTimeout,
   GeocoderWeeklyAuditBytes,
 } from 'src/constants.js';
-import { StorageCore } from 'src/cores/storage.core.js';
 import { OnEvent, OnJob } from 'src/decorators.js';
 import { mapGeocoderStatus, type GeocoderStatusResponseDto } from 'src/dtos/geocoder.dto.js';
 import {
@@ -24,12 +23,14 @@ import {
   QueueName,
   SystemMetadataKey,
 } from 'src/enum.js';
+import type { AssetGeocodeUpdate } from 'src/repositories/asset.repository.js';
 import type { ArgOf } from 'src/repositories/event.repository.js';
 import type { GeocoderConfig } from 'src/repositories/geocoder-mirror.repository.js';
 import type { DatasetPaths } from 'src/repositories/geocoder.repository.js';
 import { BaseService } from 'src/services/base.service.js';
 import type { JobOf, SystemMetadata } from 'src/types.js';
-import { handlePromiseError } from 'src/utils/misc.js';
+import { cachedGeocoderManifest, geocoderPaths, geocodingTarget, resolveLocation } from 'src/utils/geocode.js';
+import { batched, handlePromiseError } from 'src/utils/misc.js';
 
 type OfflineSeed = { config: GeocoderConfig; selection: geocoder.Selection };
 type State = SystemMetadata[SystemMetadataKey.GeocoderState];
@@ -47,11 +48,7 @@ export class GeocoderService extends BaseService {
   private offlineSeed?: OfflineSeed;
   private enabled = false;
   private get paths() {
-    const { storage, resourcePaths } = this.configRepository.getEnv();
-    return {
-      root: storage.geocoderLocation ?? join(StorageCore.getMediaLocation(), 'geocoder'),
-      seed: resourcePaths.geocoderSeed,
-    };
+    return geocoderPaths(this.configRepository);
   }
 
   @OnEvent({ name: 'ConfigInit' })
@@ -85,9 +82,8 @@ export class GeocoderService extends BaseService {
     return { latest, manifest, wanted: this.geocoderRepository.resolveSelection(manifest, config) };
   }
 
-  private async cachedManifest(config: GeocoderConfig) {
-    const cached = await this.geocoderRepository.cachedManifest(this.paths.root);
-    return cached?.mirror === config.mirrorUrl ? cached.manifest : null;
+  private cachedManifest(config: GeocoderConfig) {
+    return cachedGeocoderManifest(this.geocoderRepository, this.paths.root, config.mirrorUrl);
   }
 
   private async seedSelection(config: GeocoderConfig, manifest: geocoder.Manifest | null) {
@@ -304,6 +300,59 @@ export class GeocoderService extends BaseService {
       networkFilesystem,
       [error, mountWarning].filter(Boolean).join(' ') || undefined,
     );
+  }
+
+  @OnJob({ name: JobName.AssetGeocodeQueueAll, queue: QueueName.Geocoding })
+  async queueGeocoding(request: JobOf<JobName.AssetGeocodeQueueAll>) {
+    for await (const batch of batched(this.assetJobRepository.streamForGeocoding(request.force))) {
+      if (!(await this.isGeocodingTarget(request.target))) {
+        return JobStatus.Skipped;
+      }
+      await this.jobRepository.queue({
+        name: JobName.AssetGeocode,
+        data: { ...request, ids: batch.map(({ id }) => id) },
+      });
+    }
+    return JobStatus.Success;
+  }
+
+  private async isGeocodingTarget(target: string) {
+    const { reverseGeocoding } = await this.getConfig({ withCache: true });
+    return (await geocodingTarget(this.geocoderRepository, this.configRepository, reverseGeocoding)) === target;
+  }
+
+  @OnJob({ name: JobName.AssetGeocode, queue: QueueName.Geocoding })
+  async geocodeAssets({ ids, target, force }: JobOf<JobName.AssetGeocode>) {
+    if (!(await this.isGeocodingTarget(target))) {
+      return JobStatus.Skipped;
+    }
+    const locations: AssetGeocodeUpdate[] = [];
+    for (const {
+      assetId,
+      updateId,
+      latitude,
+      longitude,
+      geocodeDatasetBuild,
+    } of await this.assetRepository.getExifLocations(ids)) {
+      if (latitude === null || longitude === null || (!force && geocodeDatasetBuild)) {
+        continue;
+      }
+      const location = await resolveLocation(this.geocoderRepository, this.mapRepository, true, {
+        latitude,
+        longitude,
+      });
+      if (`${location.geocodePreset}/${location.geocodeSelection}` !== target) {
+        return JobStatus.Skipped;
+      }
+      locations.push({ ...location, assetId, updateId, latitude, longitude });
+    }
+    if (locations.length > 0) {
+      if (!(await this.isGeocodingTarget(target))) {
+        return JobStatus.Skipped;
+      }
+      await this.assetRepository.upsertExif({ locations });
+    }
+    return JobStatus.Success;
   }
 
   @OnJob({ name: JobName.GeocoderCleanup, queue: QueueName.GeocoderDataset })

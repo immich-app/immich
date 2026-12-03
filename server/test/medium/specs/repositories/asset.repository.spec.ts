@@ -370,9 +370,9 @@ describe(AssetRepository.name, () => {
       ).rejects.toThrow('asset_exif_geocode_places_chk');
       await expect(
         update({
-          geocodePlaceNames: Array(6).fill('A'),
-          geocodePlaceCategories: Array(6).fill('B'),
-          geocodePlaceDistancesM: Array(6).fill(0),
+          geocodePlaceNames: Array.from({ length: 6 }, () => 'A'),
+          geocodePlaceCategories: Array.from({ length: 6 }, () => 'B'),
+          geocodePlaceDistancesM: Array.from({ length: 6 }, () => 0),
         }),
       ).rejects.toThrow('asset_exif_geocode_places_chk');
     });
@@ -398,11 +398,11 @@ describe(AssetRepository.name, () => {
       }
       const previous = await read();
       await write(mapGeocode(reverseAnswer, { ...geocoderStamp, buildDate: '2026-12-03' }));
-      expect((await read()).updateId).toBe(previous.updateId);
+      expect(await read()).toMatchObject({ updateId: previous.updateId });
       await write({ description: 'Caption', longitude: -108 });
       expect(mapStoredLocation(await read())?.answer).toStrictEqual(reverseAnswer);
       await sut.updateAllExif([asset.id], { latitude: 39 });
-      expect((await read()).geocodeLicence).toBe(reverseAnswer.licence);
+      expect(await read()).toMatchObject({ geocodeLicence: reverseAnswer.licence });
       await sut.updateAllExif([asset.id], { latitude: 40 });
       expect(await read()).toMatchObject({ ...emptyLocation, latitude: 40, longitude: -108, description: 'Caption' });
       expect(await write(mapGeocode(reverseAnswer, geocoderStamp), previous.updateId)).toBe(false);

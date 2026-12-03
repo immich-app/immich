@@ -169,6 +169,7 @@ export type AdminConfigJobDto = {
     backgroundTask: AdminConfigJobSettingsDto;
     editor: AdminConfigJobSettingsDto;
     faceDetection: AdminConfigJobSettingsDto;
+    geocoding: AdminConfigJobSettingsDto;
     integrityCheck: AdminConfigJobSettingsDto;
     library: AdminConfigJobSettingsDto;
     metadataExtraction: AdminConfigJobSettingsDto;
@@ -2056,6 +2057,7 @@ export type QueuesResponseLegacyDto = {
     faceDetection: QueueResponseLegacyDto;
     facialRecognition: QueueResponseLegacyDto;
     geocoderDataset: QueueResponseLegacyDto;
+    geocoding: QueueResponseLegacyDto;
     integrityCheck: QueueResponseLegacyDto;
     library: QueueResponseLegacyDto;
     metadataExtraction: QueueResponseLegacyDto;
@@ -9108,7 +9110,8 @@ export enum QueueName {
     Workflow = "workflow",
     IntegrityCheck = "integrityCheck",
     Editor = "editor",
-    GeocoderDataset = "geocoderDataset"
+    GeocoderDataset = "geocoderDataset",
+    Geocoding = "geocoding"
 }
 export enum QueueCommand {
     Start = "start",
@@ -9164,6 +9167,8 @@ export enum JobName {
     AssetEncodeVideoQueueAll = "AssetEncodeVideoQueueAll",
     AssetEncodeVideo = "AssetEncodeVideo",
     AssetEmptyTrash = "AssetEmptyTrash",
+    AssetGeocode = "AssetGeocode",
+    AssetGeocodeQueueAll = "AssetGeocodeQueueAll",
     AssetExtractMetadataQueueAll = "AssetExtractMetadataQueueAll",
     AssetExtractMetadata = "AssetExtractMetadata",
     AssetFileMigration = "AssetFileMigration",

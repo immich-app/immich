@@ -1,6 +1,6 @@
 import { ModuleRef } from '@nestjs/core';
 import { Queue } from 'bullmq';
-import { GeocoderCleanupDelay } from 'src/constants.js';
+import { GeocoderCleanupDelay, GeocodingRequestHistorySize } from 'src/constants.js';
 import { JobName, QueueCleanType, QueueName } from 'src/enum.js';
 import { ConfigRepository } from 'src/repositories/config.repository.js';
 import { EventRepository } from 'src/repositories/event.repository.js';
@@ -30,6 +30,20 @@ const newJobRepository = (queue: Pick<Queue, 'clean'>) => {
 };
 
 describe(JobRepository.name, () => {
+  it('deduplicates a geocoding request and its pending batches independently', () => {
+    const sut = newJobRepository(newFailedQueue(0));
+    const data = { requestId: 'abc', target: 'cities/test' };
+    expect(sut['getJobOptions']({ name: JobName.AssetGeocodeQueueAll, data })).toEqual({
+      jobId: 'geocode-abc',
+      removeOnComplete: { count: GeocodingRequestHistorySize },
+      attempts: 3,
+    });
+    expect(sut['getJobOptions']({ name: JobName.AssetGeocode, data: { ...data, ids: ['asset'] } })).toEqual({
+      deduplication: { id: 'geocode-abc-asset' },
+      attempts: 3,
+    });
+  });
+
   it.each([
     [{ selectionKey: 'desired' }, 'geocoder-install-desired'],
     [{ repair: 'damaged' }, 'geocoder-install-damaged'],

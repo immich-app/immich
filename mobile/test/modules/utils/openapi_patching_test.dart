@@ -58,6 +58,20 @@ void main() {
       expect(AdminConfigNightlyTasksDto.fromJson(settings)!.geocoderUpdate, isFalse);
     });
 
+    test('supplies idle geocoding counts and concurrency on older servers', () {
+      final queues = <String, dynamic>{};
+      upgradeDto(queues, 'QueuesResponseLegacyDto');
+      final queue = QueueResponseLegacyDto.fromJson(queues['geocoding'])!;
+      expect(queue.queueStatus.isActive, isFalse);
+      expect(queue.jobCounts.waiting, 0);
+      final jobs = <String, dynamic>{};
+      upgradeDto(jobs, 'AdminConfigJobDto');
+      expect(jobs['geocoding']['concurrency'], 1);
+      jobs['geocoding'] = {'concurrency': 3};
+      upgradeDto(jobs, 'AdminConfigJobDto');
+      expect(jobs['geocoding']['concurrency'], 3);
+    });
+
     test('addDefault', () {
       final dynamic value = jsonDecode("""
 {

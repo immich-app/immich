@@ -36,6 +36,10 @@
       allText: $t('all'),
       missingText: $t('missing'),
     },
+    [QueueName.Geocoding]: {
+      allText: $t('all'),
+      missingText: $t('missing'),
+    },
     [QueueName.Library]: {
       missingText: $t('rescan'),
     },

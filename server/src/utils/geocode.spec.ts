@@ -71,7 +71,7 @@ describe('geocoded EXIF', () => {
       selectionFingerprint(stamp.selection),
     );
     expect(
-      selectionFingerprint(Object.fromEntries(Object.entries(stamp.selection).reverse()) as geocoder.Selection),
+      selectionFingerprint(Object.fromEntries(Object.entries(stamp.selection).toReversed()) as geocoder.Selection),
     ).toBe(selectionFingerprint(stamp.selection));
   });
 });
