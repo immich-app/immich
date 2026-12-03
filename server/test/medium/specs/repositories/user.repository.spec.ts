@@ -18,7 +18,7 @@ const setup = () => {
   return { ctx, sut: ctx.get(UserRepository) };
 };
 
-beforeEach(async () => {
+beforeAll(async () => {
   defaultDatabase = await getKyselyDB();
 });
 
@@ -28,23 +28,27 @@ describe(UserRepository.name, () => {
     const { user: first } = await ctx.newUser({ isAdmin: true });
     const { user: second } = await ctx.newUser({ isAdmin: true });
 
-    await expect(
-      Promise.all([
-        sut.markAdminOnboardingStepSeen(first.id, 'synthetic_step'),
-        sut.markAdminOnboardingStepSeen(first.id, 'backup'),
-        sut.markAdminOnboardingStepSeen(second.id, 'backup'),
-      ]),
-    ).resolves.toEqual([true, true, true]);
-    await expect(sut.markAdminOnboardingStepSeen(first.id, 'synthetic_step')).resolves.toBe(false);
+    try {
+      await expect(
+        Promise.all([
+          sut.markAdminOnboardingStepSeen(first.id, 'synthetic_step'),
+          sut.markAdminOnboardingStepSeen(first.id, 'backup'),
+          sut.markAdminOnboardingStepSeen(second.id, 'backup'),
+        ]),
+      ).resolves.toEqual([true, true, true]);
+      await expect(sut.markAdminOnboardingStepSeen(first.id, 'synthetic_step')).resolves.toBe(false);
 
-    await expect(sut.getMetadata(first.id)).resolves.toContainEqual({
-      key: UserMetadataKey.AdminOnboarding,
-      value: { synthetic_step: true, backup: true },
-    });
-    await expect(sut.getMetadata(second.id)).resolves.toContainEqual({
-      key: UserMetadataKey.AdminOnboarding,
-      value: { backup: true },
-    });
+      await expect(sut.getMetadata(first.id)).resolves.toContainEqual({
+        key: UserMetadataKey.AdminOnboarding,
+        value: { synthetic_step: true, backup: true },
+      });
+      await expect(sut.getMetadata(second.id)).resolves.toContainEqual({
+        key: UserMetadataKey.AdminOnboarding,
+        value: { backup: true },
+      });
+    } finally {
+      await Promise.all([sut.delete(first, true), sut.delete(second, true)]);
+    }
   });
 
   describe('getAdminIds', () => {
