@@ -1,4 +1,4 @@
-import { ControlledTransaction, Kysely, Selectable, ShallowDehydrateObject, sql } from 'kysely';
+import { ControlledTransaction, Kysely, Selectable, ShallowDehydrateObject } from 'kysely';
 import { MapAsset } from 'src/dtos/asset-response.dto.js';
 import { PersonUserRole } from 'src/dtos/person.dto.js';
 import {
@@ -540,8 +540,6 @@ export const columns = {
     'asset_face.deletedAt',
   ],
   syncAssetExif: [
-    ...geocodeColumns.filter((column) => column !== 'asset_exif.geocodeDatasetBuild'),
-    sql<string | null>`"asset_exif"."geocodeDatasetBuild"::text`.as('geocodeDatasetBuild'),
     'asset_exif.assetId',
     'asset_exif.description',
     'asset_exif.exifImageWidth',

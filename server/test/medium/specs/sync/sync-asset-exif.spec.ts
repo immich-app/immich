@@ -1,7 +1,8 @@
-import { emptyLocation } from 'src/utils/geocode.js';
 import { Kysely } from 'kysely';
 import { SyncEntityType, SyncRequestType } from 'src/enum.js';
 import { DB } from 'src/schema/index.js';
+import { mapGeocode } from 'src/utils/geocode.js';
+import { geocoderStamp, reverseAnswer } from 'test/fixtures/geocoder.stub.js';
 import { SyncTestContext } from 'test/medium.factory.js';
 import { factory } from 'test/small.factory.js';
 import { getKyselyDB } from 'test/utils.js';
@@ -30,7 +31,6 @@ describe(SyncRequestType.AssetExifsV1, () => {
       {
         ack: expect.any(String),
         data: {
-          ...emptyLocation,
           assetId: asset.id,
           city: null,
           country: null,
@@ -64,6 +64,17 @@ describe(SyncRequestType.AssetExifsV1, () => {
 
     await ctx.syncAckAll(auth, response);
     await ctx.assertSyncIsComplete(auth, [SyncRequestType.AssetExifsV1]);
+  });
+
+  it('should leave a stored geocoder answer out of the exif payload', async () => {
+    const { auth, ctx } = await setup();
+    const { asset } = await ctx.newAsset({ ownerId: auth.user.id });
+    const location = mapGeocode(reverseAnswer, geocoderStamp);
+    await ctx.newExif({ assetId: asset.id, latitude: 39, longitude: -108, ...location });
+
+    const [{ data }] = await ctx.syncStream(auth, [SyncRequestType.AssetExifsV1]);
+    expect(data).toMatchObject({ assetId: asset.id, city: location.city, latitude: 39, longitude: -108 });
+    expect(Object.keys(data as object).filter((key) => key.startsWith('geocode'))).toEqual([]);
   });
 
   it('should only sync asset exif for own user', async () => {
