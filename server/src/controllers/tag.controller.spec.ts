@@ -61,6 +61,23 @@ describe(TagController.name, () => {
     });
   });
 
+  describe('POST /tags/assets/search', () => {
+    it('should require valid asset uuids', async () => {
+      const { status, body } = await request(ctx.getHttpServer())
+        .post('/tags/assets/search')
+        .send({ assetIds: ['badid1', 'badid2'] });
+      expect(status).toBe(400);
+      expect(body).toEqual(errorDto.validationError([{ path: ['assetIds', 1], message: 'Invalid UUID' }]));
+    });
+    it('should require at least one asset uuid', async () => {
+      const { status, body } = await request(ctx.getHttpServer()).post('/tags/assets/search').send({ assetIds: [] });
+      expect(status).toBe(400);
+      expect(body).toEqual(
+        errorDto.validationError([{ path: ['assetIds'], message: 'Too small: expected array to have >=1 items' }]),
+      );
+    });
+  });
+
   describe('GET /tags/:id', () => {
     it('should require a valid uuid', async () => {
       const { status, body } = await request(ctx.getHttpServer()).get(`/tags/123`);

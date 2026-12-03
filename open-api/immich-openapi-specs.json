@@ -429,6 +429,11 @@
           {
             "state": "Alpha",
             "version": "v3.2.0"
+          },
+          {
+            "description": "This endpoint now also supports PATCH, in addition to PUT. PATCH will become the default in v5, and then PUT will be dropped in v6. Please migrate accordingly.",
+            "state": "Updated",
+            "version": "v4.0.0"
           }
         ],
         "x-immich-permission": "adminConfig.update",
@@ -476,6 +481,56 @@
           {
             "state": "Alpha",
             "version": "v3.2.0"
+          }
+        ],
+        "x-immich-permission": "adminConfig.read",
+        "x-immich-state": "Alpha"
+      }
+    },
+    "/admin/config/fields": {
+      "get": {
+        "description": "Retrieve, for every configuration property, the effective value, every source that sets it (default, database, config file, or environment variable), and whether it can be changed.",
+        "operationId": "getAdminConfigFields",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/AdminConfigFieldDto"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          },
+          {
+            "api_key": []
+          }
+        ],
+        "summary": "Get the admin configuration fields",
+        "tags": [
+          "Config (admin)"
+        ],
+        "x-immich-admin-only": true,
+        "x-immich-history": [
+          {
+            "state": "Added",
+            "version": "v4.0.0"
+          },
+          {
+            "state": "Alpha",
+            "version": "v4.0.0"
           }
         ],
         "x-immich-permission": "adminConfig.read",
@@ -16454,6 +16509,60 @@
       }
     },
     "/tags/assets": {
+      "delete": {
+        "description": "Remove multiple tags from multiple assets in a single request.",
+        "operationId": "bulkUntagAssets",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TagBulkAssetsDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TagBulkAssetsResponseDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          },
+          {
+            "api_key": []
+          }
+        ],
+        "summary": "Untag assets",
+        "tags": [
+          "Tags"
+        ],
+        "x-immich-history": [
+          {
+            "state": "Added",
+            "version": "v4.0.0"
+          },
+          {
+            "state": "Stable",
+            "version": "v4.0.0"
+          }
+        ],
+        "x-immich-permission": "tag.asset",
+        "x-immich-state": "Stable"
+      },
       "put": {
         "description": "Add multiple tags to multiple assets in a single request.",
         "operationId": "bulkTagAssets",
@@ -16510,6 +16619,65 @@
           }
         ],
         "x-immich-permission": "tag.asset",
+        "x-immich-state": "Stable"
+      }
+    },
+    "/tags/assets/search": {
+      "post": {
+        "description": "Retrieve all tags associated with the specified assets.",
+        "operationId": "queryTagsForAssets",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TagsForAssetsDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/TagsForAssetsResponseDto"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          },
+          {
+            "api_key": []
+          }
+        ],
+        "summary": "Retrieve tags for assets",
+        "tags": [
+          "Tags"
+        ],
+        "x-immich-history": [
+          {
+            "state": "Added",
+            "version": "v4.0.0"
+          },
+          {
+            "state": "Stable",
+            "version": "v4.0.0"
+          }
+        ],
+        "x-immich-permission": "tag.read",
         "x-immich-state": "Stable"
       }
     },
@@ -19595,6 +19763,57 @@
         ],
         "type": "object"
       },
+      "AdminConfigFieldDto": {
+        "description": "Resolution details of a configuration property",
+        "properties": {
+          "envName": {
+            "description": "Environment variable that overrides the property",
+            "type": "string"
+          },
+          "isEditable": {
+            "description": "Whether the value can be changed, which is false when the config file or an environment variable sets it",
+            "type": "boolean"
+          },
+          "key": {
+            "description": "Dotted path of the property, for example \"ffmpeg.crf\"",
+            "type": "string"
+          },
+          "sources": {
+            "description": "Every source that defines the property, lowest priority first",
+            "items": {
+              "$ref": "#/components/schemas/AdminConfigFieldSourceDto"
+            },
+            "type": "array"
+          },
+          "value": {
+            "description": "Effective value"
+          }
+        },
+        "required": [
+          "envName",
+          "isEditable",
+          "key",
+          "sources",
+          "value"
+        ],
+        "type": "object"
+      },
+      "AdminConfigFieldSourceDto": {
+        "description": "Value of a configuration property from one source",
+        "properties": {
+          "source": {
+            "$ref": "#/components/schemas/ConfigSource"
+          },
+          "value": {
+            "description": "Value defined by this source"
+          }
+        },
+        "required": [
+          "source",
+          "value"
+        ],
+        "type": "object"
+      },
       "AdminConfigGeneratedFullsizeImageDto": {
         "properties": {
           "effort": {
@@ -22598,6 +22817,16 @@
         "enum": [
           "srgb",
           "p3"
+        ],
+        "type": "string"
+      },
+      "ConfigSource": {
+        "description": "Where a configuration value comes from",
+        "enum": [
+          "default",
+          "database",
+          "file",
+          "env"
         ],
         "type": "string"
       },
@@ -34016,7 +34245,7 @@
       "TagBulkAssetsResponseDto": {
         "properties": {
           "count": {
-            "description": "Number of assets tagged",
+            "description": "Number of assets tagged/untagged",
             "maximum": 9007199254740991,
             "minimum": -9007199254740991,
             "type": "integer"
@@ -34131,6 +34360,48 @@
         },
         "required": [
           "tags"
+        ],
+        "type": "object"
+      },
+      "TagsForAssetsDto": {
+        "properties": {
+          "assetIds": {
+            "description": "Asset IDs to retrieve tags for",
+            "items": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
+              "type": "string"
+            },
+            "maxItems": 10000,
+            "minItems": 1,
+            "type": "array"
+          }
+        },
+        "required": [
+          "assetIds"
+        ],
+        "type": "object"
+      },
+      "TagsForAssetsResponseDto": {
+        "properties": {
+          "assetIds": {
+            "description": "Asset IDs associated with the tag",
+            "items": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "tagId": {
+            "description": "Tag ID",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "tagId"
         ],
         "type": "object"
       },

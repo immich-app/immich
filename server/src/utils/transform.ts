@@ -116,7 +116,7 @@ export const transformPoints = (
   };
 };
 
-type FaceBoundingBox = {
+export type FaceBoundingBox = {
   boundingBoxX1: number;
   boundingBoxX2: number;
   boundingBoxY1: number;
@@ -153,6 +153,32 @@ export const transformFaceBoundingBox = (
     boundingBoxY2: Math.trunc(Math.max(p1.y, p2.y)),
     imageWidth: currentWidth,
     imageHeight: currentHeight,
+  };
+};
+
+export const inverseTransformFaceBoundingBox = (
+  box: FaceBoundingBox,
+  edits: AssetEditActionItem[],
+  { editedDimensions, originalDimensions }: { editedDimensions: ImageDimensions; originalDimensions: ImageDimensions },
+): FaceBoundingBox => {
+  if (edits.length === 0) {
+    return box;
+  }
+
+  const scale = editedDimensions.width / box.imageWidth;
+  const points: Point[] = [
+    { x: box.boundingBoxX1 * scale, y: box.boundingBoxY1 * scale },
+    { x: box.boundingBoxX2 * scale, y: box.boundingBoxY2 * scale },
+  ];
+
+  const [p1, p2] = transformPoints(points, edits, editedDimensions, { inverse: true }).points;
+  return {
+    boundingBoxX1: Math.round(Math.min(p1.x, p2.x)),
+    boundingBoxY1: Math.round(Math.min(p1.y, p2.y)),
+    boundingBoxX2: Math.round(Math.max(p1.x, p2.x)),
+    boundingBoxY2: Math.round(Math.max(p1.y, p2.y)),
+    imageWidth: originalDimensions.width,
+    imageHeight: originalDimensions.height,
   };
 };
 

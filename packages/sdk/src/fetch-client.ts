@@ -443,6 +443,23 @@ export type AdminConfigDto = {
     trash: AdminConfigTrashDto;
     user: AdminConfigUserDto;
 };
+export type AdminConfigFieldSourceDto = {
+    source: ConfigSource;
+    /** Value defined by this source */
+    value: any;
+};
+export type AdminConfigFieldDto = {
+    /** Environment variable that overrides the property */
+    envName: string;
+    /** Whether the value can be changed, which is false when the config file or an environment variable sets it */
+    isEditable: boolean;
+    /** Dotted path of the property, for example "ffmpeg.crf" */
+    key: string;
+    /** Every source that defines the property, lowest priority first */
+    sources: AdminConfigFieldSourceDto[];
+    /** Effective value */
+    value: any;
+};
 export type StorageTemplatePresetDto = {
     /** Example path rendered from the preset */
     preview: string;
@@ -3269,8 +3286,18 @@ export type TagBulkAssetsDto = {
     tagIds: string[];
 };
 export type TagBulkAssetsResponseDto = {
-    /** Number of assets tagged */
+    /** Number of assets tagged/untagged */
     count: number;
+};
+export type TagsForAssetsDto = {
+    /** Asset IDs to retrieve tags for */
+    assetIds: string[];
+};
+export type TagsForAssetsResponseDto = {
+    /** Asset IDs associated with the tag */
+    assetIds?: string[];
+    /** Tag ID */
+    tagId: string;
 };
 export type TagUpdateDto = {
     /** Tag color (hex) */
@@ -4117,6 +4144,17 @@ export function getAdminConfigDefaults(opts?: Oazapfts.RequestOpts) {
         status: 200;
         data: AdminConfigDto;
     }>("/admin/config/defaults", {
+        ...opts
+    }));
+}
+/**
+ * Get the admin configuration fields
+ */
+export function getAdminConfigFields(opts?: Oazapfts.RequestOpts) {
+    return oazapfts.ok(oazapfts.fetchJson<{
+        status: 200;
+        data: AdminConfigFieldDto[];
+    }>("/admin/config/fields", {
         ...opts
     }));
 }
@@ -7721,6 +7759,21 @@ export function upsertTags({ tagUpsertDto }: {
     })));
 }
 /**
+ * Untag assets
+ */
+export function bulkUntagAssets({ tagBulkAssetsDto }: {
+    tagBulkAssetsDto: TagBulkAssetsDto;
+}, opts?: Oazapfts.RequestOpts) {
+    return oazapfts.ok(oazapfts.fetchJson<{
+        status: 200;
+        data: TagBulkAssetsResponseDto;
+    }>("/tags/assets", oazapfts.json({
+        ...opts,
+        method: "DELETE",
+        body: tagBulkAssetsDto
+    })));
+}
+/**
  * Tag assets
  */
 export function bulkTagAssets({ tagBulkAssetsDto }: {
@@ -7733,6 +7786,21 @@ export function bulkTagAssets({ tagBulkAssetsDto }: {
         ...opts,
         method: "PUT",
         body: tagBulkAssetsDto
+    })));
+}
+/**
+ * Retrieve tags for assets
+ */
+export function queryTagsForAssets({ tagsForAssetsDto }: {
+    tagsForAssetsDto: TagsForAssetsDto;
+}, opts?: Oazapfts.RequestOpts) {
+    return oazapfts.ok(oazapfts.fetchJson<{
+        status: 200;
+        data: TagsForAssetsResponseDto[];
+    }>("/tags/assets/search", oazapfts.json({
+        ...opts,
+        method: "POST",
+        body: tagsForAssetsDto
     })));
 }
 /**
@@ -8390,6 +8458,12 @@ export enum ReleaseChannel {
 export enum OAuthTokenEndpointAuthMethod {
     ClientSecretPost = "client_secret_post",
     ClientSecretBasic = "client_secret_basic"
+}
+export enum ConfigSource {
+    Default = "default",
+    Database = "database",
+    File = "file",
+    Env = "env"
 }
 export enum IntegrityReport {
     UntrackedFile = "untracked_file",

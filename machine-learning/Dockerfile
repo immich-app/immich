@@ -4,14 +4,16 @@ FROM python:3.13-slim-trixie@sha256:e48f59cdba69a3cbd9ed2cf0f348d90d45a8d350d981
 
 FROM python:3.13-slim-trixie@sha256:e48f59cdba69a3cbd9ed2cf0f348d90d45a8d350d98134cf1070bc106ee9ed90 AS builder-openvino
 
-# renovate: datasource=github-releases depName=microsoft/onnxruntime
-ARG ONNXRUNTIME_VERSION="v1.30.0"
+# v1.30.0
+ARG ONNXRUNTIME_COMMIT="f2c39fe2f838cf35ce7da92824f5a5e3ee6e88a7"
 ENV VIRTUAL_ENV=/opt/venv \
     OpenVINO_DIR=/opt/venv/lib/python3.13/site-packages/openvino/cmake \
     CCACHE_DIR=/ccache
 
 RUN apt-get update && apt-get install -y --no-install-recommends g++ make patch git cmake ccache patchelf
-RUN git clone --depth 1 --branch "${ONNXRUNTIME_VERSION}" https://github.com/microsoft/onnxruntime /code/onnxruntime
+RUN git init /code/onnxruntime && \
+    git -C /code/onnxruntime fetch --depth 1 https://github.com/intel/onnxruntime "${ONNXRUNTIME_COMMIT}" && \
+    git -C /code/onnxruntime checkout FETCH_HEAD
 
 COPY --from=ghcr.io/astral-sh/uv:0.8.15@sha256:a5727064a0de127bdb7c9d3c1383f3a9ac307d9f2d8a391edc7896c54289ced0 /uv /uvx /bin/
 RUN --mount=type=cache,target=/root/.cache/uv \
@@ -46,9 +48,9 @@ RUN /opt/venv/bin/wheel unpack onnxruntime_openvino-*.whl && \
     patchelf --set-rpath '$ORIGIN' --force-rpath "$capi/libonnxruntime_providers_openvino.so" && \
     /opt/venv/bin/wheel pack onnxruntime_openvino-*/ -d /opt
 
-FROM python:3.13-slim-bookworm@sha256:a5a7017efc5969e00ae2b91c8eb0631049a569652aa4ffc4501769049ae45c72 AS builder-cuda
+FROM python:3.13-slim-bookworm@sha256:f0fa218d5b06f9b9235024fa061cde2cb141f726de52134471053d2d9b5324a3 AS builder-cuda
 
-FROM python:3.13-trixie@sha256:ecbe213fb818d557fd19db4078244339e2e2e52874f9c81052d3094ea114d797 AS builder-armnn
+FROM python:3.13-trixie@sha256:f25cbd3f7c73c28bdcab476c93c93a2ec90970a8f5b8a7810533654207822390 AS builder-armnn
 
 # renovate: datasource=github-releases depName=ARM-software/armnn
 ARG ARMNN_VERSION="v26.07"

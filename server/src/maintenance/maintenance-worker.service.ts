@@ -336,13 +336,15 @@ export class MaintenanceWorkerService {
       progress: 0,
     });
 
-    await this.databaseBackupService.restoreDatabaseBackup(filename, (task, progress) =>
-      this.setStatus({
-        active: true,
-        action: MaintenanceAction.RestoreDatabase,
-        progress,
-        task,
-      }),
+    await this.moduleRef.get(YuccaService, { strict: false }).withLeadershipPaused(() =>
+      this.databaseBackupService.restoreDatabaseBackup(filename, (task, progress) =>
+        this.setStatus({
+          active: true,
+          action: MaintenanceAction.RestoreDatabase,
+          progress,
+          task,
+        }),
+      ),
     );
 
     await this.setAction({
