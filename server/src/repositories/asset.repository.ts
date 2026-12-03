@@ -1,6 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import {
+  expressionBuilder,
   sql,
+  type Expression,
   type ExpressionBuilder,
   type Insertable,
   type Kysely,
@@ -8,13 +10,14 @@ import {
   type SelectQueryBuilder,
   type Selectable,
   type ShallowDehydrateObject,
+  type SqlBool,
   type Updateable,
 } from 'kysely';
 import { jsonArrayFrom } from 'kysely/helpers/postgres';
 import { isEmpty, isUndefined, omitBy } from 'lodash-es';
 import { InjectKysely } from 'nestjs-kysely';
 import { JOBS_LIBRARY_PAGINATION_SIZE } from 'src/constants.js';
-import { LockableProperty, Stack } from 'src/database.js';
+import { LockableProperty, Stack, lockableProperties } from 'src/database.js';
 import { Chunked, ChunkedArray, DummyValue, GenerateSql } from 'src/decorators.js';
 import { isMetadataHidden, type AuthDto } from 'src/dtos/auth.dto.js';
 import {
@@ -54,6 +57,7 @@ import {
   withTagId,
   withTags,
 } from 'src/utils/database.js';
+import { geocodeKeys } from 'src/utils/geocode.js';
 
 export type AssetStats = Record<AssetType, number>;
 
@@ -135,7 +139,8 @@ interface GetByIdsRelations {
   edits?: boolean;
 }
 
-type UpsertExifOptions = {
+export type UpsertExifOptions = {
+  expectedUpdateId?: string | null;
   exif: Insertable<AssetExifTable>;
   audio?: Insertable<AssetAudioTable>;
   video?: Insertable<AssetVideoTable>;
@@ -145,6 +150,21 @@ type UpsertExifOptions = {
 
 const distinctLocked = <T extends LockableProperty[] | null>(eb: ExpressionBuilder<DB, 'asset_exif'>, columns: T) =>
   sql<T>`nullif(array(select distinct unnest(${eb.ref('asset_exif.lockedProperties')} || ${columns})), '{}')`;
+
+const invalidateMovedLocation = (values: Record<string, unknown>, supplied: Updateable<AssetExifTable>) => {
+  const changed = (['latitude', 'longitude'] as const)
+    .filter((axis) => supplied[axis] !== undefined)
+    .map((axis) => sql`${sql.ref(`asset_exif.${axis}`)} is distinct from ${values[axis]}`);
+  if (changed.length === 0) {
+    return {};
+  }
+  const moved = sql.join(changed, sql` or `);
+  return Object.fromEntries(
+    (['city', 'state', 'country', ...geocodeKeys] as const)
+      .filter((key) => supplied[key] === undefined)
+      .map((key) => [key, sql`case when ${moved} then null else ${sql.ref(`asset_exif.${key}`)} end`]),
+  );
+};
 
 const getBoundingCircle = (bbox: BoundingBox) => {
   const { west, south, east, north } = bbox;
@@ -180,18 +200,50 @@ export type LibraryScanAsset = Awaited<ReturnType<AssetRepository['getLibrarySca
 export class AssetRepository {
   constructor(@InjectKysely() private db: Kysely<DB>) {}
 
+  @GenerateSql({ params: [[DummyValue.UUID]] })
+  getExifLocations(ids: string[]) {
+    return this.db
+      .selectFrom('asset_exif')
+      .select(['assetId', 'latitude', 'longitude', 'lockedProperties', 'updateId', 'geocodeDatasetBuild'])
+      .where('assetId', 'in', ids)
+      .execute();
+  }
+
   @GenerateSql({
     params: [
       {
-        exif: { dateTimeOriginal: DummyValue.DATE, lockedProperties: ['dateTimeOriginal'] },
+        exif: { assetId: DummyValue.UUID, dateTimeOriginal: DummyValue.DATE, lockedProperties: ['dateTimeOriginal'] },
         lockedPropertiesBehavior: 'append',
       },
     ],
   })
-  async upsertExif({ exif, audio, video, keyframes, lockedPropertiesBehavior }: UpsertExifOptions): Promise<void> {
-    let query = this.db;
+  async upsertExif(options: UpsertExifOptions) {
+    return this.db.transaction().execute(async (tx) => {
+      const { assetId } = options.exif;
+      await tx.selectFrom('asset').select('id').where('id', '=', assetId).forNoKeyUpdate().executeTakeFirst();
+      if (options.expectedUpdateId !== undefined) {
+        const current = await tx
+          .selectFrom('asset_exif')
+          .select('updateId')
+          .where('assetId', '=', assetId)
+          .forUpdate()
+          .executeTakeFirst();
+        if ((current?.updateId ?? null) !== options.expectedUpdateId) {
+          return false;
+        }
+      }
+      await this.writeExif(tx, options);
+      return true;
+    });
+  }
+
+  private async writeExif(
+    db: Kysely<DB>,
+    { exif, audio, video, keyframes, lockedPropertiesBehavior }: UpsertExifOptions,
+  ): Promise<void> {
+    let query = db;
     if (audio) {
-      (query as any) = this.db.with('audio', (qb) =>
+      (query as any) = query.with('audio', (qb) =>
         qb
           .insertInto('asset_audio')
           .values(audio)
@@ -254,61 +306,38 @@ export class AssetRepository {
       );
     }
 
+    const eb = expressionBuilder<DB & { excluded: AssetExifTable }, 'asset_exif' | 'excluded'>();
+    const ref = (column: keyof AssetExifTable) => eb.ref(`excluded.${column}`);
+    const updates: Record<string, Expression<unknown>> = {};
+    for (const column of Object.keys(exif) as (keyof AssetExifTable)[]) {
+      if (column === 'assetId' || exif[column] === undefined) {
+        continue;
+      }
+      if (column === 'lockedProperties' && lockedPropertiesBehavior === 'append') {
+        updates[column] = distinctLocked(expressionBuilder<DB, 'asset_exif'>(), exif.lockedProperties ?? null);
+      } else if (lockedPropertiesBehavior === 'skip' && lockableProperties.some((key) => key === column)) {
+        updates[column] = sql`case when ${column} = any("asset_exif"."lockedProperties")
+          then ${eb.ref(`asset_exif.${column}`)} else ${ref(column)} end`;
+      } else {
+        updates[column] = ref(column);
+      }
+    }
+    Object.assign(updates, invalidateMovedLocation(updates, exif));
+    const changes = Object.entries(updates)
+      .filter(([key]) => key !== 'geocodeDatasetBuild' && key !== 'geocodeDatasetVersion')
+      .map(([key, value]) => sql<SqlBool>`${sql.ref(`asset_exif.${key}`)} is distinct from ${value}`);
+    if (exif.geocodeDatasetBuild !== undefined) {
+      changes.push(
+        sql<SqlBool>`("asset_exif"."geocodeDatasetBuild" is null) <> ("excluded"."geocodeDatasetBuild" is null)`,
+      );
+    }
     await query
       .insertInto('asset_exif')
       .values(exif)
       .onConflict((oc) =>
-        oc.column('assetId').doUpdateSet((eb) => {
-          const updateLocked = <T extends keyof AssetExifTable>(col: T) => eb.ref(`excluded.${col}`);
-          const skipLocked = <T extends keyof AssetExifTable>(col: T) =>
-            eb
-              .case()
-              .when(sql`${col}`, '=', eb.fn.any('asset_exif.lockedProperties'))
-              .then(eb.ref(`asset_exif.${col}`))
-              .else(eb.ref(`excluded.${col}`))
-              .end();
-          const ref = lockedPropertiesBehavior === 'skip' ? skipLocked : updateLocked;
-          return {
-            ...removeUndefinedKeys(
-              {
-                description: ref('description'),
-                exifImageWidth: ref('exifImageWidth'),
-                exifImageHeight: ref('exifImageHeight'),
-                fileSizeInByte: ref('fileSizeInByte'),
-                orientation: ref('orientation'),
-                dateTimeOriginal: ref('dateTimeOriginal'),
-                modifyDate: ref('modifyDate'),
-                timeZone: ref('timeZone'),
-                latitude: ref('latitude'),
-                longitude: ref('longitude'),
-                projectionType: ref('projectionType'),
-                city: ref('city'),
-                livePhotoCID: ref('livePhotoCID'),
-                autoStackId: ref('autoStackId'),
-                state: ref('state'),
-                country: ref('country'),
-                make: ref('make'),
-                model: ref('model'),
-                lensModel: ref('lensModel'),
-                fNumber: ref('fNumber'),
-                focalLength: ref('focalLength'),
-                iso: ref('iso'),
-                exposureTime: ref('exposureTime'),
-                profileDescription: ref('profileDescription'),
-                colorspace: ref('colorspace'),
-                bitsPerSample: ref('bitsPerSample'),
-                rating: ref('rating'),
-                fps: ref('fps'),
-                tags: ref('tags'),
-                lockedProperties:
-                  lockedPropertiesBehavior === 'append'
-                    ? distinctLocked(eb, exif.lockedProperties ?? null)
-                    : ref('lockedProperties'),
-              },
-              exif,
-            ),
-          };
-        }),
+        Object.keys(updates).length
+          ? oc.column('assetId').doUpdateSet(updates).where(eb.or(changes))
+          : oc.column('assetId').doNothing(),
       )
       .execute();
   }
@@ -324,6 +353,7 @@ export class AssetRepository {
       .updateTable('asset_exif')
       .set((eb) => ({
         ...options,
+        ...invalidateMovedLocation(options, options),
         lockedProperties: distinctLocked(eb, Object.keys(options) as LockableProperty[]),
       }))
       .where('assetId', 'in', ids)

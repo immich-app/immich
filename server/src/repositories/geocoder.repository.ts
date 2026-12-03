@@ -54,8 +54,12 @@ export class GeocoderRepository {
   }
 
   async reverse(latitude: number, longitude: number) {
-    const answer = await this.reader?.handle.reverse(latitude, longitude);
-    return answer ? geocoder.immichLine(answer) : null;
+    const reader = this.reader;
+    if (!reader) {
+      return null;
+    }
+    const answer = await reader.handle.reverse(latitude, longitude);
+    return { answer, stamp: reader.stamp };
   }
 
   async readStamp(path: string): Promise<geocoder.Stamp> {

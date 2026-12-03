@@ -1,4 +1,4 @@
-import { Insertable, Kysely } from 'kysely';
+import { Insertable, Kysely, type Updateable } from 'kysely';
 import { chunk } from 'lodash-es';
 import { JOBS_LIBRARY_PAGINATION_SIZE } from 'src/constants.js';
 import { AssetFileType, AssetOrder, AssetOrderBy, AssetStatus, AssetType, AssetVisibility } from 'src/enum.js';
@@ -6,8 +6,13 @@ import { AssetRepository } from 'src/repositories/asset.repository.js';
 import { LibraryRepository } from 'src/repositories/library.repository.js';
 import { LoggingRepository } from 'src/repositories/logging.repository.js';
 import { DB } from 'src/schema/index.js';
+import { down, up } from 'src/schema/migrations/1797041706799-AddAssetExifGeocode.js';
+import type { AssetExifTable } from 'src/schema/tables/asset-exif.table.js';
 import { AssetTable } from 'src/schema/tables/asset.table.js';
 import { BaseService } from 'src/services/base.service.js';
+import { asDateString } from 'src/utils/date.js';
+import { emptyLocation, geocodeKeys, mapGeocode, mapStoredLocation } from 'src/utils/geocode.js';
+import { geocoderStamp, reverseAnswer } from 'test/fixtures/geocoder.stub.js';
 import { mediumFactory, newMediumService } from 'test/medium.factory.js';
 import { factory } from 'test/small.factory.js';
 import { getKyselyDB } from 'test/utils.js';
@@ -341,6 +346,71 @@ describe(AssetRepository.name, () => {
   });
 
   describe('upsertExif', () => {
+    it('preserves legacy rows across migration and rejects incomplete places', async () => {
+      const { ctx } = setup();
+      const { user } = await ctx.newUser();
+      const { asset } = await ctx.newAsset({ ownerId: user.id });
+      await ctx.database.transaction().execute(async (tx) => {
+        await down(tx);
+        await tx.insertInto('asset_exif').values({ assetId: asset.id, city: 'Legacy' }).execute();
+        await up(tx);
+        const row = await tx
+          .selectFrom('asset_exif')
+          .selectAll()
+          .where('assetId', '=', asset.id)
+          .executeTakeFirstOrThrow();
+        expect(row.city).toBe('Legacy');
+        for (const key of geocodeKeys) expect(row[key]).toBeNull();
+      });
+      const update = (fields: Updateable<AssetExifTable>) =>
+        ctx.database.updateTable('asset_exif').set(fields).where('assetId', '=', asset.id).execute();
+      await expect(update({ geocodePlaceNames: [] })).rejects.toThrow('asset_exif_geocode_places_chk');
+      await expect(
+        update({ geocodePlaceNames: ['A'], geocodePlaceCategories: [], geocodePlaceDistancesM: [] }),
+      ).rejects.toThrow('asset_exif_geocode_places_chk');
+      await expect(
+        update({
+          geocodePlaceNames: Array(6).fill('A'),
+          geocodePlaceCategories: Array(6).fill('B'),
+          geocodePlaceDistancesM: Array(6).fill(0),
+        }),
+      ).rejects.toThrow('asset_exif_geocode_places_chk');
+    });
+
+    it('round trips insert and conflict updates, preserves partial writes and invalidates moved points', async () => {
+      const { ctx, sut } = setup();
+      const { user } = await ctx.newUser();
+      const { asset } = await ctx.newAsset({ ownerId: user.id });
+      const write = (fields: Omit<Insertable<AssetExifTable>, 'assetId'>, expectedUpdateId?: string) =>
+        sut.upsertExif({
+          exif: { assetId: asset.id, ...fields },
+          lockedPropertiesBehavior: 'override',
+          expectedUpdateId,
+        });
+      const read = () =>
+        ctx.database.selectFrom('asset_exif').selectAll().where('assetId', '=', asset.id).executeTakeFirstOrThrow();
+      for (const answer of [reverseAnswer, {}, reverseAnswer]) {
+        const location = mapGeocode(answer, geocoderStamp);
+        await write({ latitude: 39, longitude: -108, ...location });
+        const row = await read();
+        expect(mapStoredLocation(row)?.answer).toStrictEqual(answer);
+        expect({ ...row, geocodeDatasetBuild: asDateString(row.geocodeDatasetBuild) }).toMatchObject(location);
+      }
+      const previous = await read();
+      await write(mapGeocode(reverseAnswer, { ...geocoderStamp, buildDate: '2026-12-03' }));
+      expect((await read()).updateId).toBe(previous.updateId);
+      await write({ description: 'Caption', longitude: -108 });
+      expect(mapStoredLocation(await read())?.answer).toStrictEqual(reverseAnswer);
+      await sut.updateAllExif([asset.id], { latitude: 39 });
+      expect((await read()).geocodeLicence).toBe(reverseAnswer.licence);
+      await sut.updateAllExif([asset.id], { latitude: 40 });
+      expect(await read()).toMatchObject({ ...emptyLocation, latitude: 40, longitude: -108, description: 'Caption' });
+      expect(await write(mapGeocode(reverseAnswer, geocoderStamp), previous.updateId)).toBe(false);
+      await write(mapGeocode(reverseAnswer, geocoderStamp));
+      await write({ longitude: null });
+      expect(await read()).toMatchObject({ ...emptyLocation, longitude: null });
+    });
+
     it('should replace stored audio metadata on a second extraction', async () => {
       const { ctx, sut } = setup();
       const { user } = await ctx.newUser();

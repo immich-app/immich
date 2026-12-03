@@ -22336,6 +22336,58 @@
         ],
         "type": "object"
       },
+      "AssetLocationDto": {
+        "properties": {
+          "answer": {
+            "$ref": "#/components/schemas/GeocodeAnswerDto"
+          },
+          "countryCode": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "datasetBuild": {
+            "format": "date",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
+            "type": "string"
+          },
+          "datasetVersion": {
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "landmark": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "landmarkSource": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "preset": {
+            "type": "string"
+          },
+          "selection": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "answer",
+          "countryCode",
+          "datasetBuild",
+          "datasetVersion",
+          "landmark",
+          "landmarkSource",
+          "preset",
+          "selection"
+        ],
+        "type": "object"
+      },
       "AssetMediaCreateDto": {
         "properties": {
           "assetData": {
@@ -24141,6 +24193,9 @@
               "null"
             ]
           },
+          "location": {
+            "$ref": "#/components/schemas/AssetLocationDto"
+          },
           "longitude": {
             "default": null,
             "description": "GPS longitude",
@@ -24262,6 +24317,163 @@
             "type": "boolean"
           }
         },
+        "type": "object"
+      },
+      "GeocodeAddressDto": {
+        "properties": {
+          "borough": {
+            "type": "string"
+          },
+          "city": {
+            "type": "string"
+          },
+          "city_block": {
+            "type": "string"
+          },
+          "city_district": {
+            "type": "string"
+          },
+          "country": {
+            "type": "string"
+          },
+          "country_code": {
+            "type": "string"
+          },
+          "county": {
+            "type": "string"
+          },
+          "district": {
+            "type": "string"
+          },
+          "farm": {
+            "type": "string"
+          },
+          "hamlet": {
+            "type": "string"
+          },
+          "house_number": {
+            "type": "string"
+          },
+          "isolated_dwelling": {
+            "type": "string"
+          },
+          "landmark": {
+            "type": "string"
+          },
+          "locality": {
+            "type": "string"
+          },
+          "municipality": {
+            "type": "string"
+          },
+          "neighbourhood": {
+            "type": "string"
+          },
+          "postal_city": {
+            "type": "string"
+          },
+          "postcode": {
+            "type": "string"
+          },
+          "province": {
+            "type": "string"
+          },
+          "quarter": {
+            "type": "string"
+          },
+          "region": {
+            "type": "string"
+          },
+          "road": {
+            "type": "string"
+          },
+          "square": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string"
+          },
+          "state_district": {
+            "type": "string"
+          },
+          "suburb": {
+            "type": "string"
+          },
+          "town": {
+            "type": "string"
+          },
+          "village": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "GeocodeAnswerDto": {
+        "properties": {
+          "address": {
+            "$ref": "#/components/schemas/GeocodeAddressDto"
+          },
+          "display_name": {
+            "type": "string"
+          },
+          "island": {
+            "$ref": "#/components/schemas/GeocodeFeatureDto"
+          },
+          "licence": {
+            "type": "string"
+          },
+          "places": {
+            "items": {
+              "$ref": "#/components/schemas/GeocodePlaceDto"
+            },
+            "type": "array"
+          },
+          "water": {
+            "$ref": "#/components/schemas/GeocodeFeatureDto"
+          }
+        },
+        "type": "object"
+      },
+      "GeocodeFeatureDto": {
+        "properties": {
+          "class": {
+            "type": "string"
+          },
+          "landmark": {
+            "type": "boolean"
+          },
+          "name": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "class",
+          "name",
+          "type"
+        ],
+        "type": "object"
+      },
+      "GeocodePlaceDto": {
+        "properties": {
+          "category": {
+            "type": "string"
+          },
+          "distance_m": {
+            "format": "double",
+            "type": "number"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "category",
+          "distance_m",
+          "name"
+        ],
         "type": "object"
       },
       "GeocoderGenerationDto": {
@@ -25162,6 +25374,20 @@
           },
           "country": {
             "description": "Country name",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "displayName": {
+            "description": "Full display address",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "landmark": {
+            "description": "Landmark on the location line",
             "type": [
               "string",
               "null"
@@ -33108,6 +33334,308 @@
             "format": "double",
             "type": [
               "number",
+              "null"
+            ]
+          },
+          "geocodeAddressBorough": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "geocodeAddressCity": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "geocodeAddressCityBlock": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "geocodeAddressCityDistrict": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "geocodeAddressCountry": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "geocodeAddressCountryCode": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "geocodeAddressCounty": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "geocodeAddressDistrict": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "geocodeAddressFarm": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "geocodeAddressHamlet": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "geocodeAddressHouseNumber": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "geocodeAddressIsolatedDwelling": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "geocodeAddressLandmark": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "geocodeAddressLocality": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "geocodeAddressMunicipality": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "geocodeAddressNeighbourhood": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "geocodeAddressPostalCity": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "geocodeAddressPostcode": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "geocodeAddressProvince": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "geocodeAddressQuarter": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "geocodeAddressRegion": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "geocodeAddressRoad": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "geocodeAddressSquare": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "geocodeAddressState": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "geocodeAddressStateDistrict": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "geocodeAddressSuburb": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "geocodeAddressTown": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "geocodeAddressVillage": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "geocodeCountryCode": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "geocodeDatasetBuild": {
+            "format": "date",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "geocodeDatasetVersion": {
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "geocodeDisplayName": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "geocodeIslandClass": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "geocodeIslandLandmark": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "geocodeIslandName": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "geocodeIslandType": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "geocodeLandmark": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "geocodeLandmarkSource": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "geocodeLicence": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "geocodePlaceCategories": {
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "geocodePlaceDistancesM": {
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "geocodePlaceNames": {
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "geocodePreset": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "geocodeSelection": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "geocodeWaterClass": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "geocodeWaterLandmark": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "geocodeWaterName": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "geocodeWaterType": {
+            "type": [
+              "string",
               "null"
             ]
           },

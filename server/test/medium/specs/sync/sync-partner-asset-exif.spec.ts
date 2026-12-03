@@ -1,3 +1,4 @@
+import { emptyLocation } from 'src/utils/geocode.js';
 import { Kysely } from 'kysely';
 import { SyncEntityType, SyncRequestType } from 'src/enum.js';
 import { DB } from 'src/schema/index.js';
@@ -31,6 +32,7 @@ describe(SyncRequestType.PartnerAssetExifsV1, () => {
       {
         ack: expect.any(String),
         data: {
+          ...emptyLocation,
           assetId: asset.id,
           city: null,
           country: null,

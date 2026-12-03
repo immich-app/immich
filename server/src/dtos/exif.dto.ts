@@ -1,11 +1,14 @@
 import { createZodDto } from '@immich/nestjs-standard-schema/zod';
 import z from 'zod';
 import { Exif } from 'src/database.js';
+import { locationSchema } from 'src/dtos/location.dto.js';
 import type { MaybeDehydrated } from 'src/types.js';
 import { asDateTimeString } from 'src/utils/date.js';
+import { mapStoredLocation } from 'src/utils/geocode.js';
 
 export const ExifResponseSchema = z
   .object({
+    location: locationSchema.optional(),
     make: z.string().nullish().default(null).describe('Camera make'),
     model: z.string().nullish().default(null).describe('Camera model'),
     exifImageWidth: z.int().min(0).nullish().default(null).describe('Image width in pixels'),
@@ -38,6 +41,7 @@ class ExifResponseDto extends createZodDto(ExifResponseSchema) {}
 
 export function mapExif(entity: MaybeDehydrated<Exif>): ExifResponseDto {
   return {
+    location: mapStoredLocation(entity),
     make: entity.make,
     model: entity.model,
     exifImageWidth: entity.exifImageWidth,

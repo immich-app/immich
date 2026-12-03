@@ -1364,6 +1364,65 @@ export type AssetMetadataBulkResponseDto = {
         [key: string]: any;
     };
 };
+export type GeocodeAddressDto = {
+    borough?: string;
+    city?: string;
+    city_block?: string;
+    city_district?: string;
+    country?: string;
+    country_code?: string;
+    county?: string;
+    district?: string;
+    farm?: string;
+    hamlet?: string;
+    house_number?: string;
+    isolated_dwelling?: string;
+    landmark?: string;
+    locality?: string;
+    municipality?: string;
+    neighbourhood?: string;
+    postal_city?: string;
+    postcode?: string;
+    province?: string;
+    quarter?: string;
+    region?: string;
+    road?: string;
+    square?: string;
+    state?: string;
+    state_district?: string;
+    suburb?: string;
+    town?: string;
+    village?: string;
+};
+export type GeocodeFeatureDto = {
+    "class": string;
+    landmark?: boolean;
+    name: string;
+    "type": string;
+};
+export type GeocodePlaceDto = {
+    category: string;
+    distance_m: number;
+    name: string;
+};
+export type GeocodeAnswerDto = {
+    address?: GeocodeAddressDto;
+    display_name?: string;
+    island?: GeocodeFeatureDto;
+    licence?: string;
+    places?: GeocodePlaceDto[];
+    water?: GeocodeFeatureDto;
+};
+export type AssetLocationDto = {
+    answer: GeocodeAnswerDto;
+    countryCode: string | null;
+    datasetBuild: string;
+    datasetVersion: number;
+    landmark: string | null;
+    landmarkSource: string | null;
+    preset: string;
+    selection: string;
+};
 export type ExifResponseDto = {
     /** City name */
     city?: string | null;
@@ -1391,6 +1450,7 @@ export type ExifResponseDto = {
     latitude?: number | null;
     /** Lens model */
     lensModel?: string | null;
+    location?: AssetLocationDto;
     /** GPS longitude */
     longitude?: number | null;
     /** Camera make */
@@ -2089,6 +2149,10 @@ export type MapReverseGeocodeResponseDto = {
     city: string | null;
     /** Country name */
     country: string | null;
+    /** Full display address */
+    displayName?: string | null;
+    /** Landmark on the location line */
+    landmark?: string | null;
     /** State/Province name */
     state: string | null;
 };
@@ -3733,6 +3797,54 @@ export type SyncAssetExifV1 = {
     focalLength: number | null;
     /** FPS */
     fps: number | null;
+    geocodeAddressBorough?: string | null;
+    geocodeAddressCity?: string | null;
+    geocodeAddressCityBlock?: string | null;
+    geocodeAddressCityDistrict?: string | null;
+    geocodeAddressCountry?: string | null;
+    geocodeAddressCountryCode?: string | null;
+    geocodeAddressCounty?: string | null;
+    geocodeAddressDistrict?: string | null;
+    geocodeAddressFarm?: string | null;
+    geocodeAddressHamlet?: string | null;
+    geocodeAddressHouseNumber?: string | null;
+    geocodeAddressIsolatedDwelling?: string | null;
+    geocodeAddressLandmark?: string | null;
+    geocodeAddressLocality?: string | null;
+    geocodeAddressMunicipality?: string | null;
+    geocodeAddressNeighbourhood?: string | null;
+    geocodeAddressPostalCity?: string | null;
+    geocodeAddressPostcode?: string | null;
+    geocodeAddressProvince?: string | null;
+    geocodeAddressQuarter?: string | null;
+    geocodeAddressRegion?: string | null;
+    geocodeAddressRoad?: string | null;
+    geocodeAddressSquare?: string | null;
+    geocodeAddressState?: string | null;
+    geocodeAddressStateDistrict?: string | null;
+    geocodeAddressSuburb?: string | null;
+    geocodeAddressTown?: string | null;
+    geocodeAddressVillage?: string | null;
+    geocodeCountryCode?: string | null;
+    geocodeDatasetBuild?: string | null;
+    geocodeDatasetVersion?: number | null;
+    geocodeDisplayName?: string | null;
+    geocodeIslandClass?: string | null;
+    geocodeIslandLandmark?: boolean | null;
+    geocodeIslandName?: string | null;
+    geocodeIslandType?: string | null;
+    geocodeLandmark?: string | null;
+    geocodeLandmarkSource?: string | null;
+    geocodeLicence?: string | null;
+    geocodePlaceCategories?: string[] | null;
+    geocodePlaceDistancesM?: number[] | null;
+    geocodePlaceNames?: string[] | null;
+    geocodePreset?: string | null;
+    geocodeSelection?: string | null;
+    geocodeWaterClass?: string | null;
+    geocodeWaterLandmark?: boolean | null;
+    geocodeWaterName?: string | null;
+    geocodeWaterType?: string | null;
     /** ISO */
     iso: number | null;
     /** Latitude */

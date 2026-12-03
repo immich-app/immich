@@ -3,6 +3,7 @@ import { AuthDto } from 'src/dtos/auth.dto.js';
 import { MapMarkerDto, MapMarkerResponseDto, MapReverseGeocodeDto } from 'src/dtos/map.dto.js';
 import { BaseService } from 'src/services/base.service.js';
 import { getMyPartnerIds } from 'src/utils/asset.util.js';
+import { resolveLocation } from 'src/utils/geocode.js';
 
 @Injectable()
 export class MapService extends BaseService {
@@ -21,15 +22,16 @@ export class MapService extends BaseService {
   async reverseGeocode(dto: MapReverseGeocodeDto) {
     const { lat: latitude, lon: longitude } = dto;
     const { reverseGeocoding } = await this.getConfig({ withCache: true });
-    if (reverseGeocoding.geocoder.enabled) {
-      const line = await this.geocoderRepository.reverse(latitude, longitude);
-      if (!line || !(line.city || line.state || line.country)) {
-        return [];
-      }
-      const { city, state, country } = line;
-      return [{ city, state, country }];
+    const location = await resolveLocation(
+      this.geocoderRepository,
+      this.mapRepository,
+      reverseGeocoding.geocoder.enabled,
+      { latitude, longitude },
+    );
+    const { city, state, country, geocodeDisplayName: displayName, geocodeLandmark: landmark } = location;
+    if (location.geocodeDatasetBuild && !(city || state || country || landmark || displayName)) {
+      return [];
     }
-    const result = await this.mapRepository.reverseGeocode({ latitude, longitude });
-    return result ? [result] : [];
+    return [{ city, state, country, ...(location.geocodeDatasetBuild && { displayName, landmark }) }];
   }
 }

@@ -9,6 +9,7 @@ import { join, parse } from 'node:path';
 import { StorageCore } from 'src/cores/storage.core.js';
 import { Asset, AssetFile } from 'src/database.js';
 import { OnEvent, OnJob } from 'src/decorators.js';
+import { SystemConfig } from 'src/dtos/config.dto.js';
 import {
   AssetFileType,
   AssetType,
@@ -22,8 +23,8 @@ import {
   QueueName,
   SourceType,
 } from 'src/enum.js';
+import { UpsertExifOptions } from 'src/repositories/asset.repository.js';
 import type { ArgOf } from 'src/repositories/event.repository.js';
-import { ReverseGeocodeResult } from 'src/repositories/map.repository.js';
 import { ImmichTags } from 'src/repositories/metadata.repository.js';
 import { AssetExifTable } from 'src/schema/tables/asset-exif.table.js';
 import { AssetFaceTable } from 'src/schema/tables/asset-face.table.js';
@@ -31,7 +32,8 @@ import { BaseService } from 'src/services/base.service.js';
 import type { JobOf } from 'src/types.js';
 import { getAssetFiles } from 'src/utils/asset.util.js';
 import { isAssetChecksumConstraint } from 'src/utils/database.js';
-import { mergeTimeZone } from 'src/utils/date.js';
+import { asDateString, mergeTimeZone } from 'src/utils/date.js';
+import { emptyLocation, resolveLocation } from 'src/utils/geocode.js';
 import { mimeTypes } from 'src/utils/mime-types.js';
 import { batched, isFaceImportEnabled } from 'src/utils/misc.js';
 import { upsertTags } from 'src/utils/tag.js';
@@ -249,17 +251,9 @@ export class MetadataService extends BaseService {
     const dates = this.getDates(asset, exifTags, stats);
 
     const { width, height } = dimensions ?? { width: exifTags.ImageWidth, height: exifTags.ImageHeight };
-    let geo: ReverseGeocodeResult = { country: null, state: null, city: null },
-      latitude: number | null = null,
-      longitude: number | null = null;
-    if (this.hasGeo(exifTags)) {
-      latitude = Number(exifTags.GPSLatitude);
-      longitude = Number(exifTags.GPSLongitude);
-      if (reverseGeocoding.enabled) {
-        geo = await this.mapRepository.reverseGeocode({ latitude, longitude });
-      }
-    }
-
+    const gps = this.hasGeo(exifTags);
+    const latitude = gps ? Number(exifTags.GPSLatitude) : null;
+    const longitude = gps ? Number(exifTags.GPSLongitude) : null;
     const tags = this.getTagList(exifTags);
 
     const exifData: Insertable<AssetExifTable> = {
@@ -273,9 +267,6 @@ export class MetadataService extends BaseService {
       // gps
       latitude,
       longitude,
-      country: geo.country,
-      state: geo.state,
-      city: geo.city,
 
       // image/file
       fileSizeInByte: stats.size,
@@ -388,7 +379,7 @@ export class MetadataService extends BaseService {
           height: !asset.isEdited || asset.height === null ? assetHeight : undefined,
         }),
       async () => {
-        await this.assetRepository.upsertExif({
+        await this.saveExtractedExif(reverseGeocoding, {
           exif: exifData,
           audio: audioData,
           video: videoData,
@@ -420,6 +411,47 @@ export class MetadataService extends BaseService {
       userId: asset.ownerId,
       source: data.source,
     });
+  }
+
+  private async saveExtractedExif(config: SystemConfig['reverseGeocoding'], options: UpsertExifOptions) {
+    const { exif } = options;
+    for (;;) {
+      const [stored] = await this.assetRepository.getExifLocations([exif.assetId]);
+      const latitude = stored?.lockedProperties?.includes('latitude') ? stored.latitude : exif.latitude;
+      const longitude = stored?.lockedProperties?.includes('longitude') ? stored.longitude : exif.longitude;
+      let location = emptyLocation;
+      let lookupError: unknown;
+      if (config.enabled && latitude != null && longitude != null) {
+        try {
+          location = await resolveLocation(this.geocoderRepository, this.mapRepository, config.geocoder.enabled, {
+            latitude,
+            longitude,
+          });
+        } catch (error) {
+          lookupError = error;
+        }
+      }
+      const previousBuild = asDateString(stored?.geocodeDatasetBuild ?? null);
+      const samePoint = stored && latitude === stored.latitude && longitude === stored.longitude;
+      const retain =
+        samePoint &&
+        (lookupError ||
+          (config.enabled &&
+            config.geocoder.enabled &&
+            previousBuild &&
+            (!location.geocodeDatasetBuild || previousBuild > location.geocodeDatasetBuild)));
+      const saved = await this.assetRepository.upsertExif({
+        ...options,
+        exif: { ...exif, ...(retain ? {} : location) },
+        expectedUpdateId: stored?.updateId ?? null,
+      });
+      if (saved !== false) {
+        if (lookupError) {
+          throw lookupError;
+        }
+        return;
+      }
+    }
   }
 
   @OnJob({ name: JobName.SidecarQueueAll, queue: QueueName.Sidecar })

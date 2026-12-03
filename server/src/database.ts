@@ -1,4 +1,4 @@
-import { ControlledTransaction, Kysely, Selectable, ShallowDehydrateObject } from 'kysely';
+import { ControlledTransaction, Kysely, Selectable, ShallowDehydrateObject, sql } from 'kysely';
 import { MapAsset } from 'src/dtos/asset-response.dto.js';
 import { PersonUserRole } from 'src/dtos/person.dto.js';
 import {
@@ -20,6 +20,7 @@ import { AssetExifTable } from 'src/schema/tables/asset-exif.table.js';
 import { AssetTable } from 'src/schema/tables/asset.table.js';
 import { PluginTable } from 'src/schema/tables/plugin.table.js';
 import type { UserMetadataItem } from 'src/types.js';
+import { geocodeKeys } from 'src/utils/geocode.js';
 
 export class TransactionHandle {
   constructor(private trx: ControlledTransaction<DB>) {}
@@ -327,6 +328,8 @@ const user2Columns = [
   'user2.profileChangedAt',
 ] as const;
 
+const geocodeColumns = geocodeKeys.map((key) => `asset_exif.${key}` as const);
+
 export const columns = {
   asset: [
     'asset.id',
@@ -537,6 +540,8 @@ export const columns = {
     'asset_face.deletedAt',
   ],
   syncAssetExif: [
+    ...geocodeColumns.filter((column) => column !== 'asset_exif.geocodeDatasetBuild'),
+    sql<string | null>`"asset_exif"."geocodeDatasetBuild"::text`.as('geocodeDatasetBuild'),
     'asset_exif.assetId',
     'asset_exif.description',
     'asset_exif.exifImageWidth',
@@ -588,6 +593,7 @@ export const columns = {
     'asset_edit.parameters',
   ],
   exif: [
+    ...geocodeColumns,
     'asset_exif.assetId',
     'asset_exif.autoStackId',
     'asset_exif.bitsPerSample',

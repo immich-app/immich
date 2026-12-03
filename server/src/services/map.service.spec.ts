@@ -101,30 +101,40 @@ describe(MapService.name, () => {
       const config = structuredClone(defaults);
       config.reverseGeocoding.geocoder.enabled = true;
       vi.spyOn(sut, 'getConfig').mockResolvedValue(config);
+      const stamp = {
+        buildDate: '2026-12-02',
+        buildVersion: 2,
+        patchVersion: 1,
+        preset: 'cities',
+        selection: { region: 'test', mode: 'admin', quality: 'exact', names: 'en', poi_tier: 'none', water: 'none' },
+      };
       mocks.geocoder.reverse.mockResolvedValueOnce({
-        city: 'Fixture Crossing',
-        state: null,
-        country: null,
-        countryCode: null,
-        landmark: null,
-        landmarkSource: null,
+        answer: {
+          licence: 'ODbL',
+          address: { city: 'Fixture Crossing', country: 'USA', country_code: 'us' },
+          display_name: 'Crossing, USA',
+        },
+        stamp,
       });
-      mocks.geocoder.reverse.mockResolvedValueOnce({
-        city: null,
-        state: null,
-        country: null,
-        countryCode: null,
-        landmark: null,
-        landmarkSource: null,
-      });
+      mocks.map.getCountryName.mockResolvedValue('United States');
+      mocks.geocoder.reverse.mockResolvedValueOnce({ answer: {}, stamp });
       mocks.geocoder.reverse.mockResolvedValueOnce(null);
+      mocks.map.reverseGeocode.mockResolvedValue({ city: 'Fallback', state: null, country: null });
       await expect(sut.reverseGeocode({ lat: 39, lon: -108 })).resolves.toEqual([
-        { city: 'Fixture Crossing', state: null, country: null },
+        {
+          city: 'Fixture Crossing',
+          state: 'Fixture Crossing',
+          country: 'United States',
+          displayName: 'Crossing, USA',
+          landmark: null,
+        },
       ]);
+      expect(mocks.map.getCountryName).toHaveBeenCalledWith('US');
       await expect(sut.reverseGeocode({ lat: 0, lon: 0 })).resolves.toEqual([]);
-      await expect(sut.reverseGeocode({ lat: 1, lon: 0 })).resolves.toEqual([]);
-      expect(mocks.geocoder.reverse).toHaveBeenCalledWith(39, -108);
-      expect(mocks.map.reverseGeocode).not.toHaveBeenCalled();
+      await expect(sut.reverseGeocode({ lat: 1, lon: 0 })).resolves.toEqual([
+        { city: 'Fallback', state: null, country: null },
+      ]);
+      expect(mocks.map.reverseGeocode).toHaveBeenCalledTimes(1);
     });
 
     it('should reverse geocode a location', async () => {

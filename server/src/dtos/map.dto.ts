@@ -8,6 +8,8 @@ export class MapReverseGeocodeDto extends createZodDto({
 }) {}
 
 export class MapReverseGeocodeResponseDto extends createZodDto({
+  landmark: z.string().nullish().describe('Landmark on the location line'),
+  displayName: z.string().nullish().describe('Full display address'),
   city: z.string().nullable().describe('City name'),
   state: z.string().nullable().describe('State/Province name'),
   country: z.string().nullable().describe('Country name'),
