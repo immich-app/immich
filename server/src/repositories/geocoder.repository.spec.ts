@@ -63,7 +63,7 @@ describe(GeocoderRepository.name, () => {
     );
   };
 
-  it.each(['v2', 'mixed', 'v3'] as const)('passes supported options to the %s search engine', async (engine) => {
+  it.each(['v2', 'v3'] as const)('passes supported options to the %s search engine', async (engine) => {
     await writeSeed();
     const handle = placeReader(engine);
     await datasets.openSeed(seed());
@@ -81,15 +81,20 @@ describe(GeocoderRepository.name, () => {
     await expect(datasets.searchPlaces('Fixture', placeSearchOptions)).resolves.toBeNull();
   });
 
-  it('reports unavailable search when the serving generation has no index', async () => {
+  it.each([
+    { engine: 'v2', reason: 'search: No such file or directory (os error 2)' },
+    { engine: 'mixed', reason: 'The installed regions ship different place search engines' },
+  ] as const)('reports unavailable search if opening the $engine index fails', async ({ engine, reason }) => {
     await writeSeed();
-    const handle = placeReader('v2');
-    handle.openPlaceSearch.mockRejectedValue(new Error('search: No such file or directory (os error 2)'));
+    const handle = placeReader(engine);
+    const warn = vi.spyOn(logger, 'warn').mockImplementation(() => {});
+    handle.openPlaceSearch.mockRejectedValue(new Error(reason));
     await datasets.openSeed(seed());
 
     expect(datasets.serving()?.path).toBe(seed());
     await expect(datasets.searchPlaces('Fixture', placeSearchOptions)).resolves.toBeNull();
     expect(handle.searchPlaces).not.toHaveBeenCalled();
+    expect(warn).toHaveBeenCalledExactlyOnceWith(expect.stringContaining(reason));
   });
 
   it('searches the new reader while the previous reader closes', async () => {

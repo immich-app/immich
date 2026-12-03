@@ -4,7 +4,7 @@ The **Geocoder lifecycle smoke** workflow can be started manually. Until the own
 
 For a local run, set `IMMICH_GEOCODER_FIXTURE` to an absolute directory. Download the pinned fixture with `python3 e2e/geocoder/fixture.py "$IMMICH_GEOCODER_FIXTURE"` and the same base URL. Before publication, generate it using the build and check commands in geoshenanigans at the revision in `fixture.toml` (`geocoder/testdata/immich-e2e/README.md`). The resulting directory contains `seed/cities/.generation.json` and `mirror/builds/latest.json`. Build the server image with `mise //e2e:build immich-server`.
 
-Run `mise //e2e:test-geocoder`. The task starts a private PostgreSQL, Redis and Immich stack. It reads the admin status, checks a reverse lookup at (39, −108) and searches for fixture places. After starting the fixture mirror it requests a manual update and checks that both API responses have switched from Fixture Crossing to Fixture Junction. The mirror request log must show a patch download. The task removes its containers and volumes on exit.
+Run `mise //e2e:test-geocoder`. The task starts a private PostgreSQL, Redis and Immich stack. It reads the admin status, checks a reverse lookup at (39, −108) and searches for fixture places. After starting the fixture mirror it requests a manual update and checks that both API responses have switched from Fixture Crossing to Fixture Junction. The mirror request log must show a patch download. The task then switches to the Addresses preset and checks language and location bias against the v3 index. It removes its containers and volumes on exit.
 
 ## Run on a shared filesystem
 

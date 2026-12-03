@@ -14,37 +14,60 @@ async function request(path, method = 'GET', data) {
   return raw && JSON.parse(raw);
 }
 const auth = { email: 'fixture@example.com', password: 'fixture-test-password' };
-if (mode === 'seed') await request('/auth/admin-sign-up', 'POST', { ...auth, name: 'Fixture admin' });
+const seed = mode === 'seed';
+const preset = mode === 'addresses' ? 'addresses' : 'cities';
+if (seed) await request('/auth/admin-sign-up', 'POST', { ...auth, name: 'Fixture admin' });
 token = (await request('/auth/login', 'POST', auth)).accessToken;
 if (mode === 'update') await request('/jobs', 'POST', { name: 'geocoder-update' });
+if (preset === 'addresses') {
+  const config = await request('/admin/config');
+  config.reverseGeocoding.geocoder.preset = preset;
+  await request('/admin/config', 'PUT', config);
+}
+
 let status;
 for (let i = 0; i < 90; i++) {
   status = await request('/admin/geocoder/status');
   if (
-    mode === 'seed'
-      ? status.serving?.source === 'bundled'
-      : status.serving?.source === 'live' && status.phase === 'ready'
-  )
+    status.serving?.preset === preset &&
+    (seed ? status.serving.source === 'bundled' : status.serving.source === 'live' && status.phase === 'ready')
+  ) {
     break;
+  }
   await setTimeout(500);
 }
-const seed = mode === 'seed';
 console.log(mode, status);
 assert.equal(status.serving?.source, seed ? 'bundled' : 'live');
+assert.equal(status.serving?.preset, preset);
 if (!seed) assert.equal(status.phase, 'ready');
-const [place] = await request('/map/reverse-geocode?lat=39&lon=-108');
-console.log('API reverse lookup', place);
-const expected = seed ? 'Fixture Crossing' : 'Fixture Junction';
-assert.equal(place?.city, expected);
 
-const matches = await request('/search/places?name=Fixture&lang=en&lat=39&lon=-108&zoom=10');
-console.log('API place search', matches);
-assert.deepEqual(
-  matches.filter(({ name }) => name === 'Fixture Crossing' || name === 'Fixture Junction').map(({ name }) => name),
-  [expected],
-);
-const match = matches.find(({ name }) => name === expected);
-assert.equal(match.admin1name, 'Colorado');
-assert.equal(match.country, 'United States');
-assert.equal(match.countryCode, 'US');
-assert.ok(match.type);
+if (preset === 'addresses') {
+  const tokyo = '/search/places?name=Tokyo&lat=35.67&lon=139.76&zoom=10';
+  const rome = '/search/places?name=Rome&lang=en&lat=43.21&lon=-75.46';
+  const [englishTokyo] = await request(tokyo + '&lang=en');
+  const [japaneseTokyo] = await request(tokyo + '&lang=ja');
+  const [unbiasedRome] = await request(rome + '&zoom=0');
+  const [biasedRome] = await request(rome + '&zoom=10');
+  assert.equal(englishTokyo?.name, 'Tokyo');
+  assert.equal(japaneseTokyo?.name, '東京都');
+  assert.equal(unbiasedRome?.countryCode, 'IT');
+  assert.equal(biasedRome?.countryCode, 'US');
+  console.log('API v3 place search', { englishTokyo, japaneseTokyo, unbiasedRome, biasedRome });
+} else {
+  const [place] = await request('/map/reverse-geocode?lat=39&lon=-108');
+  console.log('API reverse lookup', place);
+  const expected = seed ? 'Fixture Crossing' : 'Fixture Junction';
+  assert.equal(place?.city, expected);
+
+  const matches = await request('/search/places?name=Fixture&lang=en&lat=39&lon=-108&zoom=10');
+  console.log('API place search', matches);
+  assert.deepEqual(
+    matches.filter(({ name }) => name === 'Fixture Crossing' || name === 'Fixture Junction').map(({ name }) => name),
+    [expected],
+  );
+  const match = matches.find(({ name }) => name === expected);
+  assert.equal(match.admin1name, 'Colorado');
+  assert.equal(match.country, 'United States');
+  assert.equal(match.countryCode, 'US');
+  assert.ok(match.type);
+}
