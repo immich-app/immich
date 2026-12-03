@@ -4,7 +4,7 @@ import { AssetJobRepository } from 'src/repositories/asset-job.repository.js';
 import { LoggingRepository } from 'src/repositories/logging.repository.js';
 import { DB } from 'src/schema/index.js';
 import { BaseService } from 'src/services/base.service.js';
-import { mapGeocode } from 'src/utils/geocode.js';
+import { mapGeocode, selectionFingerprint } from 'src/utils/geocode.js';
 import { geocoderStamp, reverseAnswer } from 'test/fixtures/geocoder.stub.js';
 import { newMediumService } from 'test/medium.factory.js';
 import { getKyselyDB } from 'test/utils.js';
@@ -112,6 +112,31 @@ describe(AssetJobRepository.name, () => {
       await expect(consume(stream)).resolves.not.toEqual(
         expect.arrayContaining([expect.objectContaining({ id: asset.id })]),
       );
+    });
+  });
+
+  describe('streamForGeocoding', () => {
+    it('should treat answers from another selection as missing', async () => {
+      const { ctx, sut } = setup();
+      const { user } = await ctx.newUser();
+      const target = { preset: geocoderStamp.preset, selection: selectionFingerprint(geocoderStamp.selection) };
+      const add = async (stamp: typeof geocoderStamp | null, gps = true) => {
+        const { asset } = await ctx.newAsset({ ownerId: user.id });
+        const point = gps ? { latitude: 39, longitude: -108 } : { latitude: null, longitude: null };
+        await ctx.newExif({ assetId: asset.id, ...point, ...mapGeocode({}, stamp) });
+        return asset.id;
+      };
+      const current = await add(geocoderStamp);
+      const otherRegion = await add({ ...geocoderStamp, selection: { ...geocoderStamp.selection, region: 'seed' } });
+      const otherPreset = await add({ ...geocoderStamp, preset: 'standard' });
+      const unanswered = await add(null);
+      const noGps = await add(null, false);
+      const created = new Set([current, otherRegion, otherPreset, unanswered, noGps]);
+      const scan = async (force: boolean) =>
+        (await consume(sut.streamForGeocoding(target, force))).map(({ id }) => id).filter((id) => created.has(id));
+
+      expect(await scan(false)).toEqual([otherRegion, otherPreset, unanswered].toSorted());
+      expect(await scan(true)).toEqual([current, otherRegion, otherPreset, unanswered].toSorted());
     });
   });
 

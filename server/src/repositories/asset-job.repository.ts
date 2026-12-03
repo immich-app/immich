@@ -6,6 +6,7 @@ import { columns } from 'src/database.js';
 import { DummyValue, GenerateSql } from 'src/decorators.js';
 import { AssetFileType, AssetStatus, AssetType, AssetVisibility } from 'src/enum.js';
 import { DB } from 'src/schema/index.js';
+import type { GeocodingTarget } from 'src/types.js';
 import {
   asUuid,
   withAudioStream,
@@ -25,8 +26,8 @@ import { mimeTypes } from 'src/utils/mime-types.js';
 export class AssetJobRepository {
   constructor(@InjectKysely() private db: Kysely<DB>) {}
 
-  @GenerateSql({ params: [false], stream: true })
-  streamForGeocoding(force?: boolean) {
+  @GenerateSql({ params: [{ preset: DummyValue.STRING, selection: DummyValue.STRING }, false], stream: true })
+  streamForGeocoding(target: GeocodingTarget, force?: boolean) {
     return this.db
       .selectFrom('asset_exif')
       .innerJoin('asset', 'asset.id', 'asset_exif.assetId')
@@ -34,7 +35,15 @@ export class AssetJobRepository {
       .where('asset.deletedAt', 'is', null)
       .where('asset_exif.latitude', 'is not', null)
       .where('asset_exif.longitude', 'is not', null)
-      .$if(!force, (qb) => qb.where('geocodeDatasetBuild', 'is', null))
+      .$if(!force, (qb) =>
+        qb.where((eb) =>
+          eb.or([
+            eb('asset_exif.geocodeDatasetBuild', 'is', null),
+            eb('asset_exif.geocodePreset', 'is distinct from', target.preset),
+            eb('asset_exif.geocodeSelection', 'is distinct from', target.selection),
+          ]),
+        ),
+      )
       .orderBy('asset.id')
       .stream();
   }

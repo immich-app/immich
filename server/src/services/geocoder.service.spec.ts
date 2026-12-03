@@ -100,6 +100,10 @@ describe(GeocoderService.name, () => {
     updateId: 'before',
     lockedProperties: null,
   };
+  const answeredBy = ({ preset, selection }: { preset: string; selection: string }) => ({
+    geocodePreset: preset,
+    geocodeSelection: selection,
+  });
 
   it('streams a thousand IDs per job and stops a superseded scan', async () => {
     const { sut, mocks } = setup();
@@ -168,11 +172,31 @@ describe(GeocoderService.name, () => {
     mocks.asset.getExifLocations.mockResolvedValue([
       { ...pending, latitude: null },
       { ...pending, longitude: null },
-      { ...pending, geocodeDatasetBuild: new Date() },
+      { ...pending, geocodeDatasetBuild: new Date(), ...answeredBy(geocoding.target) },
     ]);
     expect(await sut.geocodeAssets({ ...geocoding, force: false, ids: ['asset'] })).toBe(JobStatus.Success);
     expect(mocks.geocoder.reverse).not.toHaveBeenCalled();
     expect(mocks.asset.upsertExif).not.toHaveBeenCalled();
+  });
+
+  it('answers a Missing asset that another selection answered', async () => {
+    const { sut, mocks } = setup();
+    const seed = { preset: 'cities', selection: selectionFingerprint({ ...wanted, region: 'seed' }) };
+    mocks.asset.getExifLocations.mockResolvedValue([
+      { ...pending, geocodeDatasetBuild: new Date(), ...answeredBy(seed) },
+    ]);
+    mocks.geocoder.reverse.mockResolvedValue({ answer: {}, stamp });
+    expect(await sut.geocodeAssets({ ...geocoding, force: false, ids: ['asset'] })).toBe(JobStatus.Success);
+    expect(mocks.asset.upsertExif).toHaveBeenCalledWith({
+      locations: [expect.objectContaining({ assetId: 'asset', ...answeredBy(geocoding.target) })],
+    });
+  });
+
+  it('passes the request target to the Missing scan', async () => {
+    const { sut, mocks } = setup();
+    mocks.assetJob.streamForGeocoding.mockReturnValue(makeStream([]));
+    await sut.queueGeocoding({ ...geocoding, force: false });
+    expect(mocks.assetJob.streamForGeocoding).toHaveBeenCalledWith(geocoding.target, false);
   });
 
   it('retries a batch whose lookup raced a dataset swap', async () => {

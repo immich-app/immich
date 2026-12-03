@@ -10,7 +10,11 @@ where
   "asset"."deletedAt" is null
   and "asset_exif"."latitude" is not null
   and "asset_exif"."longitude" is not null
-  and "geocodeDatasetBuild" is null
+  and (
+    "asset_exif"."geocodeDatasetBuild" is null
+    or "asset_exif"."geocodePreset" is distinct from $1
+    or "asset_exif"."geocodeSelection" is distinct from $2
+  )
 order by
   "asset"."id"
 

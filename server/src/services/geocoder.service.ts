@@ -311,7 +311,7 @@ export class GeocoderService extends BaseService {
 
   @OnJob({ name: JobName.AssetGeocodeQueueAll, queue: QueueName.Geocoding })
   async queueGeocoding(request: JobOf<JobName.AssetGeocodeQueueAll>) {
-    for await (const batch of batched(this.assetJobRepository.streamForGeocoding(request.force))) {
+    for await (const batch of batched(this.assetJobRepository.streamForGeocoding(request.target, request.force))) {
       if (!(await this.isCurrentGeocodingRequest(request))) {
         return JobStatus.Skipped;
       }
@@ -354,8 +354,12 @@ export class GeocoderService extends BaseService {
       latitude,
       longitude,
       geocodeDatasetBuild,
+      geocodePreset,
+      geocodeSelection,
     } of await this.assetRepository.getExifLocations(ids)) {
-      if (latitude === null || longitude === null || (!force && geocodeDatasetBuild)) {
+      const answered =
+        !!geocodeDatasetBuild && isSameGeocodingTarget(target, { preset: geocodePreset, selection: geocodeSelection });
+      if (latitude === null || longitude === null || (!force && answered)) {
         continue;
       }
       const location = await resolveLocation(this.geocoderRepository, this.mapRepository, true, {

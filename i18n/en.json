@@ -93,7 +93,7 @@
     "failed_job_command": "Command {command} failed for job: {job}",
     "force_delete_user_warning": "WARNING: This will immediately remove the user and all assets. This cannot be undone and the files cannot be recovered.",
     "geocoding_job": "Geocoding",
-    "geocoding_job_description": "Look up place names for assets with GPS coordinates. Missing processes assets without a recorded lookup.",
+    "geocoding_job_description": "Look up place names for assets with GPS coordinates. Missing processes assets without an answer from the selected dataset.",
     "image_effort": "Effort",
     "image_effort_description": "Higher effort produces smaller files at the same quality, but takes longer to encode. This has no effect on JPEG.",
     "image_effort_high": "High",
