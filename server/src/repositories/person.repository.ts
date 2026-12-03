@@ -830,9 +830,6 @@ export class PersonRepository {
     }
 
     if (embeddingsToAdd?.length) {
-      // Replace embedding as fallback if a faceId already has an embedding in the database.
-      // This prevents deadlocks when pushing new embeddings to manually assigned faces that already have embeddings.
-      // Replacing an embedding is always safe, as it just updates the ML reppresentation of the face.
       (query as any) = query.with('added_embeddings', (db) =>
         db
           .insertInto('face_search')
