@@ -1,8 +1,11 @@
 import { geocoder } from '@immich/native-core';
+import { camelCase } from 'lodash-es';
 import { createHash } from 'node:crypto';
 import { join } from 'node:path';
 import { StorageCore } from 'src/cores/storage.core.js';
 import type { SystemConfig } from 'src/dtos/config.dto.js';
+import type { AssetLocationDto, GeocodeAnswerDto } from 'src/dtos/location.dto.js';
+import { GeocodeLandmarkSourceSchema, GeocoderPresetSchema } from 'src/enum.js';
 import type { ConfigRepository } from 'src/repositories/config.repository.js';
 import type { GeocoderRepository } from 'src/repositories/geocoder.repository.js';
 import type { GeoPoint, MapRepository } from 'src/repositories/map.repository.js';
@@ -119,25 +122,27 @@ type StoredLocation = Omit<LocationColumns, 'geocodeDatasetBuild' | 'geocodeLand
 
 const isStoredLocation = (row: Partial<StoredLocation>): row is StoredLocation => !!row.geocodeDatasetBuild;
 
-export function mapStoredLocation(row: Partial<StoredLocation>) {
+export function mapStoredLocation(row: Partial<StoredLocation>): AssetLocationDto | undefined {
   if (!isStoredLocation(row)) {
     return;
   }
-  const answer: geocoder.ReverseAnswer = {};
+  const answer: GeocodeAnswerDto = {};
   if (row.geocodeLicence !== null) {
     answer.licence = row.geocodeLicence;
     answer.address = Object.fromEntries(
-      Object.entries(addressColumns).flatMap(([key, column]) => (row[column] === null ? [] : [[key, row[column]]])),
+      Object.entries(addressColumns).flatMap(([key, column]) =>
+        row[column] === null ? [] : [[camelCase(key), row[column]]],
+      ),
     );
   }
   if (row.geocodeDisplayName !== null) {
-    answer.display_name = row.geocodeDisplayName;
+    answer.displayName = row.geocodeDisplayName;
   }
   if (row.geocodePlaceNames) {
     answer.places = row.geocodePlaceNames.map((name, i) => ({
       name,
       category: row.geocodePlaceCategories![i],
-      distance_m: row.geocodePlaceDistancesM![i],
+      distanceM: row.geocodePlaceDistancesM![i],
     }));
   }
   for (const [key, prefix] of [
@@ -160,9 +165,8 @@ export function mapStoredLocation(row: Partial<StoredLocation>) {
     answer,
     countryCode: row.geocodeCountryCode,
     landmark: row.geocodeLandmark,
-    landmarkSource: row.geocodeLandmarkSource,
-    preset: row.geocodePreset!,
-    selection: row.geocodeSelection!,
+    landmarkSource: GeocodeLandmarkSourceSchema.safeParse(row.geocodeLandmarkSource).data ?? null,
+    preset: GeocoderPresetSchema.safeParse(row.geocodePreset).data ?? null,
     datasetBuild: asDateString(row.geocodeDatasetBuild)!,
     datasetVersion: row.geocodeDatasetVersion!,
   };

@@ -1404,6 +1404,17 @@ export const GeocoderPresetSchema = z
   .describe('Geocoder dataset preset')
   .meta({ id: 'GeocoderPreset' });
 
+export enum GeocodeLandmarkSource {
+  Poi = 'poi',
+  Water = 'water',
+  Island = 'island',
+}
+
+export const GeocodeLandmarkSourceSchema = z
+  .enum(GeocodeLandmarkSource)
+  .describe('Answer field that supplied the landmark')
+  .meta({ id: 'GeocodeLandmarkSource' });
+
 export enum GeocoderUpdates {
   Off = 'off',
   Mirror = 'mirror',

@@ -1,5 +1,6 @@
 import { createZodDto } from '@immich/nestjs-standard-schema/zod';
 import z from 'zod';
+import { HistoryBuilder } from 'src/decorators.js';
 import { isoDatetimeToDate, latitudeSchema, longitudeSchema, stringToBool } from 'src/validation.js';
 
 export class MapReverseGeocodeDto extends createZodDto({
@@ -8,8 +9,16 @@ export class MapReverseGeocodeDto extends createZodDto({
 }) {}
 
 export class MapReverseGeocodeResponseDto extends createZodDto({
-  landmark: z.string().nullish().describe('Landmark on the location line'),
-  displayName: z.string().nullish().describe('Full display address'),
+  landmark: z
+    .string()
+    .nullish()
+    .describe('Landmark on the location line')
+    .meta(new HistoryBuilder().added('v3.5.0').alpha('v3.5.0').getExtensions()),
+  displayName: z
+    .string()
+    .nullish()
+    .describe('Full display address')
+    .meta(new HistoryBuilder().added('v3.5.0').alpha('v3.5.0').getExtensions()),
   city: z.string().nullable().describe('City name'),
   state: z.string().nullable().describe('State/Province name'),
   country: z.string().nullable().describe('Country name'),

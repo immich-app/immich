@@ -1366,63 +1366,105 @@ export type AssetMetadataBulkResponseDto = {
     };
 };
 export type GeocodeAddressDto = {
+    /** Borough */
     borough?: string;
+    /** City */
     city?: string;
-    city_block?: string;
-    city_district?: string;
+    /** City block */
+    cityBlock?: string;
+    /** City district */
+    cityDistrict?: string;
+    /** Country name as answered */
     country?: string;
-    country_code?: string;
+    /** Country code as answered */
+    countryCode?: string;
+    /** County */
     county?: string;
+    /** District */
     district?: string;
+    /** Farm */
     farm?: string;
+    /** Hamlet */
     hamlet?: string;
-    house_number?: string;
-    isolated_dwelling?: string;
+    /** House number */
+    houseNumber?: string;
+    /** Isolated dwelling */
+    isolatedDwelling?: string;
+    /** Landmark */
     landmark?: string;
+    /** Locality */
     locality?: string;
+    /** Municipality */
     municipality?: string;
+    /** Neighbourhood */
     neighbourhood?: string;
-    postal_city?: string;
+    /** Postal city */
+    postalCity?: string;
+    /** Postcode */
     postcode?: string;
+    /** Province */
     province?: string;
+    /** Quarter */
     quarter?: string;
+    /** Region */
     region?: string;
+    /** Road */
     road?: string;
+    /** Square */
     square?: string;
+    /** State */
     state?: string;
-    state_district?: string;
+    /** State district */
+    stateDistrict?: string;
+    /** Suburb */
     suburb?: string;
+    /** Town */
     town?: string;
+    /** Village */
     village?: string;
 };
 export type GeocodeFeatureDto = {
+    /** OpenStreetMap key of the feature */
     "class": string;
+    /** Whether the feature can name the location */
     landmark?: boolean;
+    /** Feature name */
     name: string;
+    /** OpenStreetMap value of the feature */
     "type": string;
 };
 export type GeocodePlaceDto = {
+    /** Place category */
     category: string;
-    distance_m: number;
+    /** Distance from the point in metres */
+    distanceM: number;
+    /** Place name */
     name: string;
 };
 export type GeocodeAnswerDto = {
     address?: GeocodeAddressDto;
-    display_name?: string;
+    /** Full display address */
+    displayName?: string;
     island?: GeocodeFeatureDto;
+    /** Data licence, present whenever the answer has an address */
     licence?: string;
+    /** Places of interest near the point, in answer order */
     places?: GeocodePlaceDto[];
     water?: GeocodeFeatureDto;
 };
 export type AssetLocationDto = {
     answer: GeocodeAnswerDto;
+    /** Display country code (ISO 3166-1 alpha-2) */
     countryCode: string | null;
+    /** Publication date of the answering dataset */
     datasetBuild: string;
+    /** Build version of the answering dataset */
     datasetVersion: number;
+    /** Landmark on the location line */
     landmark: string | null;
-    landmarkSource: string | null;
-    preset: string;
-    selection: string;
+    landmarkSource: GeocodeLandmarkSource | null;
+    /** Preset of the answering dataset, or null for an unknown preset */
+    preset: GeocoderPreset | null;
 };
 export type ExifResponseDto = {
     /** City name */
@@ -1451,6 +1493,7 @@ export type ExifResponseDto = {
     latitude?: number | null;
     /** Lens model */
     lensModel?: string | null;
+    /** Geocoder answer for the stored coordinates, when a lookup was recorded */
     location?: AssetLocationDto;
     /** GPS longitude */
     longitude?: number | null;
@@ -8993,6 +9036,11 @@ export enum AssetJobName {
     RefreshMetadata = "refresh-metadata",
     RegenerateThumbnail = "regenerate-thumbnail",
     TranscodeVideo = "transcode-video"
+}
+export enum GeocodeLandmarkSource {
+    Poi = "poi",
+    Water = "water",
+    Island = "island"
 }
 export enum PersonUserRole {
     Read = "read",

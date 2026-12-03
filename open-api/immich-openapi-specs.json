@@ -22341,43 +22341,57 @@
         "type": "object"
       },
       "AssetLocationDto": {
+        "description": "Geocoder answer for the stored coordinates",
         "properties": {
           "answer": {
             "$ref": "#/components/schemas/GeocodeAnswerDto"
           },
           "countryCode": {
+            "description": "Display country code (ISO 3166-1 alpha-2)",
             "type": [
               "string",
               "null"
             ]
           },
           "datasetBuild": {
+            "description": "Publication date of the answering dataset",
             "format": "date",
             "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
             "type": "string"
           },
           "datasetVersion": {
+            "description": "Build version of the answering dataset",
             "maximum": 9007199254740991,
             "minimum": -9007199254740991,
             "type": "integer"
           },
           "landmark": {
+            "description": "Landmark on the location line",
             "type": [
               "string",
               "null"
             ]
           },
           "landmarkSource": {
-            "type": [
-              "string",
-              "null"
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/GeocodeLandmarkSource"
+              },
+              {
+                "type": "null"
+              }
             ]
           },
           "preset": {
-            "type": "string"
-          },
-          "selection": {
-            "type": "string"
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/GeocoderPreset"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Preset of the answering dataset, or null for an unknown preset"
           }
         },
         "required": [
@@ -22387,8 +22401,7 @@
           "datasetVersion",
           "landmark",
           "landmarkSource",
-          "preset",
-          "selection"
+          "preset"
         ],
         "type": "object"
       },
@@ -24198,7 +24211,19 @@
             ]
           },
           "location": {
-            "$ref": "#/components/schemas/AssetLocationDto"
+            "$ref": "#/components/schemas/AssetLocationDto",
+            "description": "Geocoder answer for the stored coordinates, when a lookup was recorded",
+            "x-immich-history": [
+              {
+                "state": "Added",
+                "version": "v3.5.0"
+              },
+              {
+                "state": "Alpha",
+                "version": "v3.5.0"
+              }
+            ],
+            "x-immich-state": "Alpha"
           },
           "longitude": {
             "default": null,
@@ -24324,109 +24349,142 @@
         "type": "object"
       },
       "GeocodeAddressDto": {
+        "description": "Address parts of the geocoder answer",
         "properties": {
           "borough": {
+            "description": "Borough",
             "type": "string"
           },
           "city": {
+            "description": "City",
             "type": "string"
           },
-          "city_block": {
+          "cityBlock": {
+            "description": "City block",
             "type": "string"
           },
-          "city_district": {
+          "cityDistrict": {
+            "description": "City district",
             "type": "string"
           },
           "country": {
+            "description": "Country name as answered",
             "type": "string"
           },
-          "country_code": {
+          "countryCode": {
+            "description": "Country code as answered",
             "type": "string"
           },
           "county": {
+            "description": "County",
             "type": "string"
           },
           "district": {
+            "description": "District",
             "type": "string"
           },
           "farm": {
+            "description": "Farm",
             "type": "string"
           },
           "hamlet": {
+            "description": "Hamlet",
             "type": "string"
           },
-          "house_number": {
+          "houseNumber": {
+            "description": "House number",
             "type": "string"
           },
-          "isolated_dwelling": {
+          "isolatedDwelling": {
+            "description": "Isolated dwelling",
             "type": "string"
           },
           "landmark": {
+            "description": "Landmark",
             "type": "string"
           },
           "locality": {
+            "description": "Locality",
             "type": "string"
           },
           "municipality": {
+            "description": "Municipality",
             "type": "string"
           },
           "neighbourhood": {
+            "description": "Neighbourhood",
             "type": "string"
           },
-          "postal_city": {
+          "postalCity": {
+            "description": "Postal city",
             "type": "string"
           },
           "postcode": {
+            "description": "Postcode",
             "type": "string"
           },
           "province": {
+            "description": "Province",
             "type": "string"
           },
           "quarter": {
+            "description": "Quarter",
             "type": "string"
           },
           "region": {
+            "description": "Region",
             "type": "string"
           },
           "road": {
+            "description": "Road",
             "type": "string"
           },
           "square": {
+            "description": "Square",
             "type": "string"
           },
           "state": {
+            "description": "State",
             "type": "string"
           },
-          "state_district": {
+          "stateDistrict": {
+            "description": "State district",
             "type": "string"
           },
           "suburb": {
+            "description": "Suburb",
             "type": "string"
           },
           "town": {
+            "description": "Town",
             "type": "string"
           },
           "village": {
+            "description": "Village",
             "type": "string"
           }
         },
         "type": "object"
       },
       "GeocodeAnswerDto": {
+        "description": "Stored geocoder answer",
         "properties": {
           "address": {
             "$ref": "#/components/schemas/GeocodeAddressDto"
           },
-          "display_name": {
+          "displayName": {
+            "description": "Full display address",
             "type": "string"
           },
           "island": {
             "$ref": "#/components/schemas/GeocodeFeatureDto"
           },
           "licence": {
+            "description": "Data licence, present whenever the answer has an address",
             "type": "string"
           },
           "places": {
+            "description": "Places of interest near the point, in answer order",
             "items": {
               "$ref": "#/components/schemas/GeocodePlaceDto"
             },
@@ -24439,17 +24497,22 @@
         "type": "object"
       },
       "GeocodeFeatureDto": {
+        "description": "Water or island feature containing the point",
         "properties": {
           "class": {
+            "description": "OpenStreetMap key of the feature",
             "type": "string"
           },
           "landmark": {
+            "description": "Whether the feature can name the location",
             "type": "boolean"
           },
           "name": {
+            "description": "Feature name",
             "type": "string"
           },
           "type": {
+            "description": "OpenStreetMap value of the feature",
             "type": "string"
           }
         },
@@ -24460,22 +24523,35 @@
         ],
         "type": "object"
       },
+      "GeocodeLandmarkSource": {
+        "description": "Answer field that supplied the landmark",
+        "enum": [
+          "poi",
+          "water",
+          "island"
+        ],
+        "type": "string"
+      },
       "GeocodePlaceDto": {
+        "description": "Place of interest near the point",
         "properties": {
           "category": {
+            "description": "Place category",
             "type": "string"
           },
-          "distance_m": {
+          "distanceM": {
+            "description": "Distance from the point in metres",
             "format": "double",
             "type": "number"
           },
           "name": {
+            "description": "Place name",
             "type": "string"
           }
         },
         "required": [
           "category",
-          "distance_m",
+          "distanceM",
           "name"
         ],
         "type": "object"
@@ -25390,14 +25466,36 @@
             "type": [
               "string",
               "null"
-            ]
+            ],
+            "x-immich-history": [
+              {
+                "state": "Added",
+                "version": "v3.5.0"
+              },
+              {
+                "state": "Alpha",
+                "version": "v3.5.0"
+              }
+            ],
+            "x-immich-state": "Alpha"
           },
           "landmark": {
             "description": "Landmark on the location line",
             "type": [
               "string",
               "null"
-            ]
+            ],
+            "x-immich-history": [
+              {
+                "state": "Added",
+                "version": "v3.5.0"
+              },
+              {
+                "state": "Alpha",
+                "version": "v3.5.0"
+              }
+            ],
+            "x-immich-state": "Alpha"
           },
           "state": {
             "description": "State/Province name",

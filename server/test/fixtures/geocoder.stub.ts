@@ -1,4 +1,5 @@
 import type { geocoder } from '@immich/native-core';
+import type { GeocodeAnswerDto } from 'src/dtos/location.dto.js';
 
 export const geocoderStamp: geocoder.Stamp = {
   buildDate: '2026-12-02',
@@ -45,6 +46,47 @@ export const reverseAnswer: geocoder.ReverseAnswer = {
   places: [
     { name: 'B', category: 'park', distance_m: 1.25 },
     { name: 'A', category: 'tower', distance_m: 3 },
+  ],
+  water: namedFeature,
+  island: { name: 'Island', class: 'place', type: 'island', landmark: false },
+};
+
+export const reverseAnswerDto: GeocodeAnswerDto = {
+  licence: 'ODbL',
+  displayName: 'Fixture',
+  address: {
+    landmark: 'landmark',
+    houseNumber: 'house_number',
+    road: 'road',
+    city: 'city',
+    town: 'town',
+    village: 'village',
+    hamlet: 'hamlet',
+    municipality: 'municipality',
+    state: 'state',
+    province: 'province',
+    region: 'region',
+    stateDistrict: 'state_district',
+    county: 'county',
+    district: 'district',
+    borough: 'borough',
+    suburb: 'suburb',
+    quarter: 'quarter',
+    cityDistrict: 'city_district',
+    neighbourhood: 'neighbourhood',
+    cityBlock: 'city_block',
+    locality: 'locality',
+    isolatedDwelling: 'isolated_dwelling',
+    farm: 'farm',
+    square: 'square',
+    postcode: 'postcode',
+    postalCity: 'postal_city',
+    country: 'country',
+    countryCode: 'country_code',
+  },
+  places: [
+    { name: 'B', category: 'park', distanceM: 1.25 },
+    { name: 'A', category: 'tower', distanceM: 3 },
   ],
   water: namedFeature,
   island: { name: 'Island', class: 'place', type: 'island', landmark: false },

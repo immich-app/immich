@@ -1,16 +1,53 @@
 import type { geocoder } from '@immich/native-core';
+import { AssetLocationSchema, GeocodeAddressSchema, type GeocodeAnswerDto } from 'src/dtos/location.dto.js';
+import { GeocodeLandmarkSource } from 'src/enum.js';
 import { mapGeocode, mapStoredLocation, selectionFingerprint } from 'src/utils/geocode.js';
-import { namedFeature as feature, reverseAnswer as full, geocoderStamp as stamp } from 'test/fixtures/geocoder.stub.js';
+import {
+  namedFeature as feature,
+  reverseAnswer as full,
+  reverseAnswerDto as fullDto,
+  geocoderStamp as stamp,
+} from 'test/fixtures/geocoder.stub.js';
 
 describe('geocoded EXIF', () => {
-  it.each([full, {}, { licence: 'ODbL', address: {} }, { licence: 'ODbL', address: {}, places: [] }])(
-    'round trips the native answer',
-    (answer) => {
-      const row = mapGeocode(answer, stamp);
-      expect(mapStoredLocation(row)?.answer).toStrictEqual(answer);
-      expect(row.geocodeDatasetBuild).toBe(stamp.buildDate);
-    },
-  );
+  it.each<[geocoder.ReverseAnswer, GeocodeAnswerDto]>([
+    [full, fullDto],
+    [{}, {}],
+    [
+      { licence: 'ODbL', address: {} },
+      { licence: 'ODbL', address: {} },
+    ],
+    [
+      { licence: 'ODbL', address: {}, places: [] },
+      { licence: 'ODbL', address: {}, places: [] },
+    ],
+  ])('round trips the native answer into camel case fields', (answer, dto) => {
+    const row = mapGeocode(answer, stamp);
+    expect(mapStoredLocation(row)?.answer).toStrictEqual(dto);
+    expect(row.geocodeDatasetBuild).toBe(stamp.buildDate);
+  });
+  it('maps every address field into the response schema', () => {
+    const address = mapStoredLocation(mapGeocode(full, stamp))?.answer.address;
+    expect(GeocodeAddressSchema.strict().parse(address)).toStrictEqual(fullDto.address);
+    expect(Object.keys(GeocodeAddressSchema.shape)).toHaveLength(Object.keys(full.address!).length);
+  });
+  it('returns the provenance without the selection fingerprint', () => {
+    const location = mapStoredLocation(mapGeocode({ water: feature }, stamp));
+    expect(location).toStrictEqual({
+      answer: { water: feature },
+      countryCode: null,
+      landmark: 'Bay',
+      landmarkSource: GeocodeLandmarkSource.Water,
+      preset: 'cities',
+      datasetBuild: stamp.buildDate,
+      datasetVersion: stamp.buildVersion,
+    });
+    expect(AssetLocationSchema.strict().parse(location)).toStrictEqual(location);
+  });
+  it('drops an unknown landmark source and preset', () => {
+    const row = { ...mapGeocode({}, stamp), geocodeLandmarkSource: 'other', geocodePreset: 'everything' };
+    expect(mapStoredLocation(row)).toMatchObject({ landmarkSource: null, preset: null });
+  });
   it('maps the address columns individually and keeps parallel places in native order', () => {
     expect(mapGeocode(full, stamp)).toMatchObject({
       geocodeAddressLandmark: 'landmark',

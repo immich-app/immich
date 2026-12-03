@@ -1,14 +1,17 @@
 import { createZodDto } from '@immich/nestjs-standard-schema/zod';
 import z from 'zod';
 import { Exif, ExifLocation } from 'src/database.js';
-import { locationSchema } from 'src/dtos/location.dto.js';
+import { HistoryBuilder } from 'src/decorators.js';
+import { AssetLocationSchema } from 'src/dtos/location.dto.js';
 import type { MaybeDehydrated } from 'src/types.js';
 import { asDateTimeString } from 'src/utils/date.js';
 import { mapStoredLocation } from 'src/utils/geocode.js';
 
 export const ExifResponseSchema = z
   .object({
-    location: locationSchema.optional(),
+    location: AssetLocationSchema.optional()
+      .describe('Geocoder answer for the stored coordinates, when a lookup was recorded')
+      .meta(new HistoryBuilder().added('v3.5.0').alpha('v3.5.0').getExtensions()),
     make: z.string().nullish().default(null).describe('Camera make'),
     model: z.string().nullish().default(null).describe('Camera model'),
     exifImageWidth: z.int().min(0).nullish().default(null).describe('Image width in pixels'),

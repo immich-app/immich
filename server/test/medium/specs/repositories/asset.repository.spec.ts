@@ -13,7 +13,7 @@ import { AssetTable } from 'src/schema/tables/asset.table.js';
 import { BaseService } from 'src/services/base.service.js';
 import { asDateString } from 'src/utils/date.js';
 import { emptyLocation, geocodeKeys, mapGeocode, mapStoredLocation } from 'src/utils/geocode.js';
-import { geocoderStamp, reverseAnswer } from 'test/fixtures/geocoder.stub.js';
+import { geocoderStamp, reverseAnswer, reverseAnswerDto } from 'test/fixtures/geocoder.stub.js';
 import { mediumFactory, newMediumService } from 'test/medium.factory.js';
 import { factory } from 'test/small.factory.js';
 import { getKyselyDB } from 'test/utils.js';
@@ -407,18 +407,22 @@ describe(AssetRepository.name, () => {
         });
       const read = () =>
         ctx.database.selectFrom('asset_exif').selectAll().where('assetId', '=', asset.id).executeTakeFirstOrThrow();
-      for (const answer of [reverseAnswer, {}, reverseAnswer]) {
+      for (const [answer, dto] of [
+        [reverseAnswer, reverseAnswerDto],
+        [{}, {}],
+        [reverseAnswer, reverseAnswerDto],
+      ] as const) {
         const location = mapGeocode(answer, geocoderStamp);
         await write({ latitude: 39, longitude: -108, ...location });
         const row = await read();
-        expect(mapStoredLocation(row)?.answer).toStrictEqual(answer);
+        expect(mapStoredLocation(row)?.answer).toStrictEqual(dto);
         expect({ ...row, geocodeDatasetBuild: asDateString(row.geocodeDatasetBuild) }).toMatchObject(location);
       }
       const previous = await read();
       await write(mapGeocode(reverseAnswer, { ...geocoderStamp, buildDate: '2026-12-03' }));
       expect(await read()).toMatchObject({ updateId: previous.updateId });
       await write({ description: 'Caption', longitude: -108 });
-      expect(mapStoredLocation(await read())?.answer).toStrictEqual(reverseAnswer);
+      expect(mapStoredLocation(await read())?.answer).toStrictEqual(reverseAnswerDto);
       await sut.updateAllExif([asset.id], { latitude: 39 });
       expect(await read()).toMatchObject({ geocodeLicence: reverseAnswer.licence });
       await sut.updateAllExif([asset.id], { latitude: 40 });
