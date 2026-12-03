@@ -15,11 +15,14 @@ cleanup() {
 }
 trap cleanup EXIT
 "${compose[@]}" up -d server
-for ((i = 0; i < 120; i++)); do
-  if "${compose[@]}" logs --no-color server | grep -i 'Immich Server is listening' >/dev/null; then
-    break
-  fi
-  sleep 1
+for marker in 'Immich Server is listening' 'Immich Microservices is running'; do
+  for ((i = 0; i < 120; i++)); do
+    if "${compose[@]}" logs --no-color server | grep -F "$marker" >/dev/null; then
+      break
+    fi
+    sleep 1
+  done
+  "${compose[@]}" logs --no-color server | grep -F "$marker" >/dev/null
 done
 "${compose[@]}" exec -T server node /test/geocoder/lookup.mjs seed
 "${compose[@]}" up -d --wait mirror

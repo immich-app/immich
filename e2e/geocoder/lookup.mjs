@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import { setTimeout } from 'node:timers/promises';
 const [mode] = process.argv.slice(2);
 const api = 'http://127.0.0.1:2299/api';
@@ -6,8 +7,11 @@ let token = '';
 async function request(path, method = 'GET', data) {
   const res = await fetch(api + path, {
     method,
-    headers: { 'content-type': 'application/json', authorization: 'Bearer ' + token },
-    body: JSON.stringify(data),
+    headers: {
+      ...(data instanceof FormData ? {} : { 'content-type': 'application/json' }),
+      authorization: 'Bearer ' + token,
+    },
+    body: data instanceof FormData ? data : JSON.stringify(data),
   });
   const raw = await res.text();
   assert.ok(res.ok, res.status + ' ' + raw);
@@ -35,3 +39,55 @@ if (!seed) assert.equal(status.phase, 'ready');
 const [place] = await request('/map/reverse-geocode?lat=39&lon=-108');
 console.log('API reverse lookup', place);
 assert.equal(place?.city, seed ? 'Fixture Crossing' : 'Fixture Junction');
+
+async function upload(filename) {
+  const body = new FormData();
+  const bytes = await readFile(new URL(filename, import.meta.url));
+  body.set('assetData', new Blob([bytes], { type: 'image/jpeg' }), filename);
+  body.set('fileCreatedAt', '2026-12-02T00:00:00Z');
+  body.set('fileModifiedAt', '2026-12-02T00:00:00Z');
+  return (await request('/assets', 'POST', body)).id;
+}
+
+async function waitForExif(id, city, build) {
+  let exif;
+  for (let i = 0; i < 120; i++) {
+    exif = (await request('/assets/' + id)).exifInfo;
+    if (exif?.city === city && exif.location?.datasetBuild === build) break;
+    await setTimeout(500);
+  }
+  assert.equal(exif?.city, city);
+  assert.equal(exif.location.datasetBuild, build);
+  assert.equal(exif.location.countryCode, 'US');
+  assert.equal(exif.country, 'United States');
+  assert.ok(exif.location.answer.licence);
+  assert.ok(Object.values(exif.location.answer.address).includes(city));
+}
+
+async function reGeocode(force) {
+  await request('/jobs/geocoding', 'PUT', { command: 'start', force });
+  for (let i = 0; i < 120; i++) {
+    const { statistics } = await request('/queues/geocoding');
+    assert.equal(statistics.failed, 0);
+    if (statistics.waiting + statistics.active + statistics.delayed === 0) return;
+    await setTimeout(500);
+  }
+  assert.fail('Geocoding queue did not finish');
+}
+
+if (seed) {
+  const id = await upload('crossing.jpg');
+  await waitForExif(id, 'Fixture Crossing', status.serving.buildDate);
+} else {
+  const { assets } = await request('/search/metadata', 'POST', { originalFileName: 'crossing.jpg' });
+  assert.equal(assets.items.length, 1);
+  const id = assets.items[0].id;
+  const original = (await request('/assets/' + id)).exifInfo;
+  assert.equal(original.city, 'Fixture Crossing');
+  assert.notEqual(original.location.datasetBuild, status.serving.buildDate);
+  await waitForExif(await upload('palisade.jpg'), 'Palisade', status.serving.buildDate);
+  await reGeocode(false);
+  await waitForExif(id, 'Fixture Crossing', original.location.datasetBuild);
+  await reGeocode(true);
+  await waitForExif(id, 'Fixture Junction', status.serving.buildDate);
+}

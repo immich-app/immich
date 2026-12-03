@@ -19,6 +19,8 @@ services:
       - media:/data
       - ${IMMICH_GEOCODER_FIXTURE:?Set IMMICH_GEOCODER_FIXTURE to the absolute G6 bundle path}/seed/cities:/build/geocoder/cities:ro
       - ./lookup.mjs:/test/geocoder/lookup.mjs:ro
+      - ../test-assets/metadata/dates/datetimeoriginal-gps.jpg:/test/geocoder/crossing.jpg:ro
+      - ../test-assets/metadata/gps-position/thompson-springs.jpg:/test/geocoder/palisade.jpg:ro
     depends_on:
       database:
         condition: service_healthy
