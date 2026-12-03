@@ -260,6 +260,7 @@ describe(QueueService.name, () => {
           'selected dataset',
         );
         expect(mocks.job.queue).not.toHaveBeenCalled();
+        expect(mocks.event.emit).not.toHaveBeenCalledWith('QueueStart', { name: QueueName.Geocoding });
       },
     );
 
@@ -357,6 +358,7 @@ describe(QueueService.name, () => {
         sut.runCommandLegacy(QueueName.BackgroundTask, { command: QueueCommand.Start, force: false }),
       ).rejects.toBeInstanceOf(BadRequestException);
 
+      expect(mocks.event.emit).not.toHaveBeenCalledWith('QueueStart', { name: QueueName.BackgroundTask });
       expect(mocks.job.queue).not.toHaveBeenCalled();
       expect(mocks.job.queueAll).not.toHaveBeenCalled();
       expect(mocks.resource.send).not.toHaveBeenCalled();
