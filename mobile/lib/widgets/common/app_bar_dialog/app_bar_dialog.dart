@@ -171,12 +171,6 @@ class ImmichAppBarDialog extends HookConsumerWidget {
           spacing: 12,
           children: [
             Text(context.t.backup_controller_page_server_storage, style: context.textTheme.labelLarge),
-            if (!hasUnlimitedQuota)
-              LinearProgressIndicator(
-                minHeight: 10.0,
-                value: percentage,
-                borderRadius: const BorderRadius.all(Radius.circular(10.0)),
-              ),
             if (hasUnlimitedQuota)
               Row(
                 children: [
@@ -186,14 +180,23 @@ class ImmichAppBarDialog extends HookConsumerWidget {
                       style: context.textTheme.bodySmall,
                     ),
                   ),
-                  Semantics(label: context.t.unlimited, child: Text('∞', style: context.textTheme.titleLarge)),
+                  Semantics(
+                    label: context.t.unlimited,
+                    child: Text('∞', style: context.textTheme.titleLarge),
+                  ),
                 ],
               )
-            else
+            else ...[
+              LinearProgressIndicator(
+                minHeight: 10.0,
+                value: percentage,
+                borderRadius: const BorderRadius.all(Radius.circular(10.0)),
+              ),
               Text(
                 context.t.backup_controller_page_storage_format(used: usedDiskSpace, total: totalDiskSpace),
                 style: context.textTheme.bodySmall,
               ),
+            ],
           ],
         ),
       );
