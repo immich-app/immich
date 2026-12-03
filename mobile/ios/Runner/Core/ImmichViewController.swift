@@ -6,6 +6,11 @@ class ImmichViewController: FlutterViewController {
 
   private var lastOcclusions: [CGRect]?
 
+  override func viewDidLoad() {
+    super.viewDidLoad()
+    ExternalDisplay.registerSceneAccessory(on: self)
+  }
+
   override func viewDidLayoutSubviews() {
     super.viewDidLayoutSubviews()
 

@@ -13,9 +13,29 @@ enum ExternalDisplay {
     return contentViewController
   }()
 
+  private static var sceneAccessoryRegistration: Any?
   private static var connectedScene: UIWindowScene?
   private static var window: UIWindow?
   private static var replacesMirror = false
+
+  static func registerSceneAccessory(on rootViewController: UIViewController) {
+    guard #available(iOS 27.0, *),
+      !ProcessInfo.processInfo.isiOSAppOnMac,
+      !ProcessInfo.processInfo.isiOSAppOnVision
+    else {
+      return
+    }
+
+    let sceneConfiguration = UISceneConfiguration(
+      name: "external-display",
+      sessionRole: .windowExternalDisplayNonInteractive
+    )
+    let registration = rootViewController.registerSceneAccessory(
+      .externalNonInteractive(sceneConfiguration: sceneConfiguration)
+    )
+    registration.isEnabled = false
+    sceneAccessoryRegistration = registration
+  }
 
   static func sceneDidConnect(_ scene: UIWindowScene) {
     connectedScene = scene
@@ -43,6 +63,9 @@ enum ExternalDisplay {
 
   private static func replaceMirrorWithContent() {
     replacesMirror = true
+    if #available(iOS 27.0, *) {
+      (sceneAccessoryRegistration as? UISceneAccessoryRegistration)?.isEnabled = true
+    }
     showContentWindow()
   }
 
