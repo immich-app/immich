@@ -36,6 +36,7 @@ enum ExternalDisplay {
   private static var formerVideoView: VideoView?
   private static var videoReadinessObservation: NSKeyValueObservation?
   private static var videoPagePhotoKey: String?
+  private static var keptPlayer: AVPlayer?
 
   static func registerSceneAccessory(on rootViewController: UIViewController) {
     guard #available(iOS 27.0, *),
@@ -64,6 +65,9 @@ enum ExternalDisplay {
   static func sceneDidDisconnect() {
     window = nil
     connectedScene = nil
+    if keptPlayer != nil {
+      removeVideoView()
+    }
   }
 
   static func show(photoKeys: [String?]) -> Set<String> {
@@ -99,6 +103,15 @@ enum ExternalDisplay {
       return
     }
     addVideoView(for: player)
+  }
+
+  static func keepPlaying(closedPlayer: AVPlayer) -> Bool {
+    guard window != nil, videoView?.playerLayer.player === closedPlayer else {
+      return false
+    }
+
+    keptPlayer = closedPlayer
+    return true
   }
 
   static func zoomCurrentAsset(zoom: Double, centerX: Double, centerY: Double) {
@@ -162,6 +175,7 @@ enum ExternalDisplay {
 
     formerVideoView?.removeFromSuperview()
     formerVideoView = videoView
+    keptPlayer?.isMuted = true
     videoView = newVideoView
     videoPagePhotoKey = pagePhotoKeys[1]
     videoReadinessObservation = newVideoView.playerLayer.observe(
@@ -193,6 +207,8 @@ enum ExternalDisplay {
   private static func removeFormerVideoView() {
     formerVideoView?.removeFromSuperview()
     formerVideoView = nil
+    keptPlayer?.pause()
+    keptPlayer = nil
   }
 
   private static func replaceMirrorWithContent() {

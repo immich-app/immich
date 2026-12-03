@@ -13,6 +13,7 @@ import native_video_player
 
     SwiftNativeVideoPlayerPlugin.cookieStorage = URLSessionManager.cookieStorage
     SwiftNativeVideoPlayerPlugin.onPlay = ExternalDisplay.showVideo(player:)
+    SwiftNativeVideoPlayerPlugin.keepsPlayingAfterClose = ExternalDisplay.keepPlaying(closedPlayer:)
     URLSessionManager.patchBackgroundDownloader()
     BackgroundWorkerApiImpl.registerBackgroundWorkers()
 
