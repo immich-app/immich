@@ -151,17 +151,19 @@ class ImmichAppBarDialog extends HookConsumerWidget {
     }
 
     Widget buildStorageInformation() {
-      final hasUnlimitedQuota = user != null && !user.hasQuota;
+      final hasUnlimitedQuota = user != null && !user.hasQuota && !user.isAdmin;
       var percentage = backupState.diskUsagePercentage / 100;
       var usedDiskSpace = backupState.diskUse;
       var totalDiskSpace = backupState.diskSize;
 
-      if (user != null) {
+      if (user != null && user.hasQuota) {
         usedDiskSpace = formatBytes(user.quotaUsageInBytes);
-        if (user.hasQuota) {
-          totalDiskSpace = formatBytes(user.quotaSizeInBytes);
-          percentage = user.quotaUsageInBytes / user.quotaSizeInBytes;
-        }
+        totalDiskSpace = formatBytes(user.quotaSizeInBytes);
+        percentage = user.quotaUsageInBytes / user.quotaSizeInBytes;
+      }
+
+      if (hasUnlimitedQuota) {
+        usedDiskSpace = formatBytes(user.quotaUsageInBytes);
       }
 
       return Container(
