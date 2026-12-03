@@ -225,14 +225,15 @@ describe(GeocoderService.name, () => {
       return Promise.resolve(undefined);
     });
     await sut.update({});
-    expect(mocks.geocoder.plan).toHaveBeenCalledWith(expect.objectContaining({ local: stamp }), serving.path);
+    expect(mocks.geocoder.plan).toHaveBeenCalledWith(expect.objectContaining({ local: stamp }), undefined);
   });
 
-  it('skips a redundant update while another dataset writer holds the lock', async () => {
+  it('checks for an update without auditing on a manual request', async () => {
     const { sut, mocks } = setup();
     mocks.database.isBusy.mockReturnValue(true);
-    expect(await sut.update({})).toBe(JobStatus.Skipped);
-    expect(mocks.database.withLock).not.toHaveBeenCalled();
+    expect(await sut.update({})).toBe(JobStatus.Success);
+    expect(mocks.geocoder.plan).toHaveBeenCalledWith(expect.anything(), undefined);
+    expect(mocks.database.isBusy).not.toHaveBeenCalled();
   });
 
   it('does not touch serving data or the mirror while another writer holds the lock', async () => {

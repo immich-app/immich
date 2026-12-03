@@ -257,11 +257,8 @@ export class GeocoderService extends BaseService {
   }
 
   @OnJob({ name: JobName.GeocoderUpdate, queue: QueueName.GeocoderDataset })
-  async update(_job: JobOf<JobName.GeocoderUpdate>) {
-    if (this.databaseRepository.isBusy(DatabaseLock.GeocoderDataset)) {
-      return JobStatus.Skipped;
-    }
-    return this.run(true);
+  update(job: JobOf<JobName.GeocoderUpdate>) {
+    return this.run(job?.nightly === true);
   }
 
   private async run(nightly: boolean, repair?: string) {
