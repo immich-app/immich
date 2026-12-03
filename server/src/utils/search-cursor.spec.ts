@@ -76,21 +76,21 @@ describe('metadata cursor', () => {
     ],
     ['an unknown field', encodePayload({ ...order, field: 'id', value: id, id })],
     ['an unknown key', encodePayload({ ...order, value: '2024-05-01T10:00:00Z', id, offset: 250 })],
-    ['a smart cursor', encodeSmartCursor({ id })],
+    ['a smart cursor', encodeSmartCursor({ distance: 0.5 })],
   ])('should reject %s', (_, cursor) => {
     expect(() => decodeMetadataCursor(order, cursor)).toThrowError(new BadRequestException('Invalid cursor'));
   });
 });
 
 describe('smart cursor', () => {
-  it('should round-trip the asset id', () => {
-    const cursor = { id };
+  it('should round-trip the distance exactly', () => {
+    const cursor = { distance: 0.345678901234567 };
     expect(decodeSmartCursor(encodeSmartCursor(cursor))).toEqual(cursor);
   });
 
   it('should only encode the position of a row', () => {
-    const row = { id, originalPath: '/photos/a.jpg' };
-    expect(decodeSmartCursor(encodeSmartCursor(row))).toEqual({ id });
+    const row = { id, distance: 0.5, originalPath: '/photos/a.jpg' };
+    expect(decodeSmartCursor(encodeSmartCursor(row))).toEqual({ distance: 0.5 });
   });
 
   it('should treat a missing cursor as the first page', () => {
@@ -99,7 +99,9 @@ describe('smart cursor', () => {
 
   it.each([
     ['an offset cursor', encodePayload({ offset: 2 })],
-    ['a cursor with a distance', encodePayload({ distance: 0.5, id })],
+    ['an asset id cursor', encodePayload({ id })],
+    ['a cursor with an asset id', encodePayload({ distance: 0.5, id })],
+    ['a non-numeric distance', encodePayload({ distance: '0.5' })],
     [
       'a metadata cursor',
       encodeMetadataCursor({ field: SearchOrderField.FileCreatedAt, direction: AssetOrder.Desc }, row),

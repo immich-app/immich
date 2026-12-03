@@ -611,15 +611,9 @@ export class SearchRepository {
       const distance = sql<number>`smart_search.embedding <=> ${options.embedding}`;
       const items = await searchAssetBuilder(trx, options, scope)
         .select(columns.searchAsset)
+        .select(distance.as('distance'))
         .innerJoin('smart_search', 'asset.id', 'smart_search.assetId')
-        .$if(!!cursor, (qb) =>
-          qb.where(distance, '>', (eb) =>
-            eb
-              .selectFrom('smart_search as cursor_asset')
-              .select(sql<number>`cursor_asset.embedding <=> ${options.embedding}`.as('distance'))
-              .where('cursor_asset.assetId', '=', asUuid(cursor!.id)),
-          ),
-        )
+        .$if(!!cursor, (qb) => qb.where(distance, '>', cursor!.distance))
         // no id tie-break: a secondary sort key keeps the query from using the vector index
         .orderBy(distance)
         .limit(pagination.take + 1)

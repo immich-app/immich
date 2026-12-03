@@ -1948,22 +1948,23 @@ select
   "asset"."thumbhash",
   "asset"."type",
   "asset"."width",
-  "asset"."height"
+  "asset"."height",
+  smart_search.embedding <=> $1 as "distance"
 from
   "asset"
   left join "asset_exif" on "asset"."id" = "asset_exif"."assetId"
   inner join "smart_search" on "asset"."id" = "smart_search"."assetId"
 where
-  "asset"."ownerId" = any ($1::uuid[])
+  "asset"."ownerId" = any ($2::uuid[])
   and (
-    "asset"."visibility" != $2
-    or "asset"."ownerId" = $3
+    "asset"."visibility" != $3
+    or "asset"."ownerId" = $4
   )
   and true
 order by
-  smart_search.embedding <=> $4
+  smart_search.embedding <=> $5
 limit
-  $5
+  $6
 commit
 
 -- SearchRepository.searchSmartV3 (with-filter)
@@ -1998,25 +1999,26 @@ select
   "asset"."thumbhash",
   "asset"."type",
   "asset"."width",
-  "asset"."height"
+  "asset"."height",
+  smart_search.embedding <=> $1 as "distance"
 from
   "asset"
   left join "asset_exif" on "asset"."id" = "asset_exif"."assetId"
   inner join "smart_search" on "asset"."id" = "smart_search"."assetId"
 where
-  "asset"."ownerId" = any ($1::uuid[])
+  "asset"."ownerId" = any ($2::uuid[])
   and (
-    "asset"."visibility" != $2
-    or "asset"."ownerId" = $3
+    "asset"."visibility" != $3
+    or "asset"."ownerId" = $4
   )
   and (
-    "asset"."fileCreatedAt" < $4
-    and "asset"."fileCreatedAt" >= $5
+    "asset"."fileCreatedAt" < $5
+    and "asset"."fileCreatedAt" >= $6
   )
 order by
-  smart_search.embedding <=> $6
+  smart_search.embedding <=> $7
 limit
-  $7
+  $8
 commit
 
 -- SearchRepository.searchSmartV3 (cursor)
@@ -2051,26 +2053,20 @@ select
   "asset"."thumbhash",
   "asset"."type",
   "asset"."width",
-  "asset"."height"
+  "asset"."height",
+  smart_search.embedding <=> $1 as "distance"
 from
   "asset"
   left join "asset_exif" on "asset"."id" = "asset_exif"."assetId"
   inner join "smart_search" on "asset"."id" = "smart_search"."assetId"
 where
-  "asset"."ownerId" = any ($1::uuid[])
+  "asset"."ownerId" = any ($2::uuid[])
   and (
-    "asset"."visibility" != $2
-    or "asset"."ownerId" = $3
+    "asset"."visibility" != $3
+    or "asset"."ownerId" = $4
   )
   and true
-  and smart_search.embedding <=> $4 > (
-    select
-      cursor_asset.embedding <=> $5 as "distance"
-    from
-      "smart_search" as "cursor_asset"
-    where
-      "cursor_asset"."assetId" = $6::uuid
-  )
+  and smart_search.embedding <=> $5 > $6
 order by
   smart_search.embedding <=> $7
 limit

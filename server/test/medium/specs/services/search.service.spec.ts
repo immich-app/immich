@@ -60,7 +60,9 @@ const collectPages = (
     return { ids: assets.items.map(({ id }) => id), next: assets.nextCursor ?? undefined };
   });
 
-const collectSmartPages = (search: (cursor?: SmartCursor) => Promise<{ items: SmartCursor[]; hasNextPage: boolean }>) =>
+const collectSmartPages = (
+  search: (cursor?: SmartCursor) => Promise<{ items: (SmartCursor & { id: string })[]; hasNextPage: boolean }>,
+) =>
   collectIds(async (cursor?: SmartCursor) => {
     const { items, hasNextPage } = await search(cursor);
     return { ids: items.map(({ id }) => id), next: hasNextPage ? items.at(-1) : undefined };
@@ -566,6 +568,16 @@ describe(SearchService.name, () => {
       );
 
       expect(ids).toEqual(assetIds);
+    });
+
+    it('should keep paging smart search after the last asset is deleted', async () => {
+      const context = setup();
+      const { searchRepository, assetIds, options, scope } = await seedSmartSearch(context, [0, 1, 2, 3, 4]);
+      const { items } = await searchRepository.searchSmartV3({ take: 2 }, options, scope);
+      await context.ctx.database.deleteFrom('asset').where('id', '=', items[1].id).execute();
+
+      const next = await searchRepository.searchSmartV3({ take: 2, cursor: items[1] }, options, scope);
+      expect(next.items.map(({ id }) => id)).toEqual(assetIds.slice(2, 4));
     });
   });
 });
