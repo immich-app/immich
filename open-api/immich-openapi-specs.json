@@ -19460,10 +19460,6 @@
       },
       "AdminConfigBackupsDto": {
         "properties": {
-          "beta": {
-            "description": "Whether the backups feature is enabled",
-            "type": "boolean"
-          },
           "database": {
             "$ref": "#/components/schemas/AdminConfigDatabaseBackupDto"
           }
