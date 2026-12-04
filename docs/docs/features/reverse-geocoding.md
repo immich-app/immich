@@ -66,17 +66,17 @@ The place data uses two filesystems.
 - **Container storage**, usually Docker's data directory. The server image carries the Cities dataset at `/build/geocoder/cities`, about 201 MiB. It is read-only and always available, so the server falls back to it when the downloaded dataset is missing or damaged.
 - **The dataset folder**, `UPLOAD_LOCATION/geocoder` by default (`/data/geocoder` in the container). It holds the downloaded dataset that answers lookups, the next version while an update builds it, and scratch files. Set [`IMMICH_GEOCODER_LOCATION`](/install/environment-variables.md#reverse-geocoding) to move it.
 
-Peak space used in the dataset folder:
+Space in the dataset folder. The peaks were measured. The last column is the folder size the free space check of a daily update asks for, the serving copy included.
 
-| Dataset              | Serving copy | During the first install | During a daily update |
-| :------------------- | :----------- | :----------------------- | :-------------------- |
-| Cities               | 201 MiB      | 302 MiB                  | 508 MiB               |
-| Places and landmarks | 771 MiB      | 1.07 GiB                 | 1.82 GiB              |
-| Streets              | 3.66 GiB     | 3.98 GiB                 | 7.64 GiB              |
-| Street addresses     | 11.21 GiB    | 11.21 GiB                | 25.04 GiB             |
-| Maximum quality      | 11.80 GiB    | 11.80 GiB                | 26.21 GiB             |
+| Dataset              | Serving copy | Peak, first install | Peak, daily update | Needed for daily updates |
+| :------------------- | :----------- | :------------------ | :----------------- | :----------------------- |
+| Cities               | 201 MiB      | 302 MiB             | 508 MiB            | 570 MiB                  |
+| Places and landmarks | 771 MiB      | 1.07 GiB            | 1.82 GiB           | 1.91 GiB                 |
+| Streets              | 3.66 GiB     | 3.98 GiB            | 7.64 GiB           | 7.73 GiB                 |
+| Street addresses     | 11.21 GiB    | 11.21 GiB           | 25.04 GiB          | 25.57 GiB                |
+| Maximum quality      | 11.80 GiB    | 11.80 GiB           | 26.21 GiB          | 26.74 GiB                |
 
-Plan the dataset folder for the **During a daily update** column, which is the most the folder holds, the serving copy included. The settings card shows only the free space the first install needs. When you switch away from a downloaded dataset, the old one keeps answering until the new one is ready, so the first install needs that free space beside the old serving copy. The Cities dataset in the image is on container storage and takes no space in the dataset folder. Each install and update checks the free space before it writes anything and reports the shortfall in the status. Old copies are deleted an hour after the switch, once no worker uses them.
+Each install and update checks the free space before it writes anything and reports the shortfall in the status. The check asks for a little more than an update uses, so plan the dataset folder for the **Needed for daily updates** column. The settings card shows only the free space the first install needs. When you switch away from a downloaded dataset, the old one keeps answering until the new one is ready, so the first install needs that free space beside the old serving copy. The Cities dataset in the image is on container storage and takes no space in the dataset folder. Old copies are deleted an hour after the switch, once no worker uses them.
 
 On a filesystem without hard links, an update copies the files it would link, which needs up to another serving copy of free space.
 
