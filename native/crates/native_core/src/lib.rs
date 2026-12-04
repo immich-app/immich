@@ -7,9 +7,13 @@ pub mod convert;
 #[cfg(feature = "server")]
 mod gain;
 #[cfg(feature = "server")]
+pub mod ictcp;
+#[cfg(feature = "server")]
 pub mod image;
 #[cfg(feature = "server")]
 pub mod io;
+#[cfg(feature = "server")]
+pub mod raw;
 #[cfg(feature = "rotate")]
 pub use codecs::rotate;
 #[cfg(feature = "thumbhash")]

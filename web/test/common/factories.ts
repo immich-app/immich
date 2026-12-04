@@ -226,6 +226,7 @@ const album = ({
     updatedAt: createdAt,
     hasSharedLink: false,
     isActivityEnabled: true,
+    isPinned: false,
     shared: members.length > 1,
     order: AssetOrder.Desc,
     ...overrides,

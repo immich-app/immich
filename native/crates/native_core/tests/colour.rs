@@ -1,6 +1,7 @@
 #![cfg(feature = "server")]
 
 use native_core::colour::{self, Colour, Linear, Profile};
+use native_core::ictcp::{Adjust, histogram_by_code};
 use native_core::vips;
 use rs_vips::VipsImage as Image;
 use rs_vips::enums::{BandFormat, Interpretation};
@@ -35,6 +36,61 @@ fn first_row(image: &Image) -> Vec<[u8; 3]> {
         .as_chunks::<3>()
         .0
         .to_vec()
+}
+
+#[test]
+fn adjusts_colours() {
+    vips::init().unwrap();
+    let colours = [
+        [0.02, 0.018, 0.015],
+        [0.18, 0.18, 0.18],
+        [1.0, 1.0, 1.0],
+        [2.5, 1.2, 0.3],
+        [0.004, 0.006, 0.02],
+        [2.0, 2.0, 2.0],
+        [40.0, 40.0, 40.0],
+        [8.0, 3.0, 0.5],
+    ];
+    let expected: [f32; 24] = [
+        0.0037966, 0.0030661, 0.0020781, 0.11927, 0.11927, 0.11927, 0.98801, 0.98801, 0.98801,
+        3.1441, 1.1211, 0.11817, 0.00006547, 0.0, 0.0012791, 2.2836, 2.2836, 2.2836, 49.261,
+        49.261, 49.261, 12.785, 3.1663, 0.070865,
+    ];
+    let adjust = Adjust {
+        exposure: 1.0,
+        black: 0.01,
+        contrast: 1.2,
+        chroma: 1.4,
+    };
+    let to_bt2020 = [
+        0.6274039, 0.32928304, 0.04331306, 0.06909729, 0.91954039, 0.01136231, 0.01639144,
+        0.08801331, 0.89559525,
+    ];
+    let adjusted = adjust
+        .apply(&Linear::scrgb(bt2020(&colours)))
+        .unwrap()
+        .image()
+        .recomb(&Image::new_matrix_from_array(3, 3, &to_bt2020).unwrap())
+        .unwrap();
+    let adjusted = vips::read::<f32>(&adjusted).unwrap();
+    for (actual, expected) in adjusted.into_iter().zip(expected) {
+        let actual = actual.max(0.0);
+        assert!(
+            (actual - expected).abs() <= expected * 2e-3 + 2e-4,
+            "{actual} != {expected}"
+        );
+    }
+}
+
+#[test]
+fn counts_every_pixel_after_the_gain() {
+    vips::init().unwrap();
+    let grey = [0.5f32; 16 * 16 * 3].map(f32::to_ne_bytes).concat();
+    let grey = Image::new_from_memory_copy(&grey, 16, 16, 3, BandFormat::Float).unwrap();
+    let histogram = histogram_by_code(&Linear::scrgb(grey), 2.0).unwrap();
+    // Reference white is PQ code 38055 or its neighbour.
+    assert!((38055..=38057).contains(&histogram.len()));
+    assert_eq!(histogram.last(), Some(&256));
 }
 
 #[test]

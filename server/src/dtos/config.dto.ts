@@ -757,7 +757,7 @@ export const defaults = Object.freeze<SystemConfig>({
     },
     clip: {
       enabled: true,
-      modelName: 'ViT-B-32__openai',
+      modelName: 'ViT-B-16-SigLIP2__webli',
     },
     duplicateDetection: {
       enabled: true,

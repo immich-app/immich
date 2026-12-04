@@ -17,6 +17,7 @@ server = [
     "dep:moxcms",
     "dep:napi",
     "dep:napi-derive",
+    "dep:rawler",
     "dep:rs-vips",
     "codecs/napi",
     "jxl",
@@ -27,6 +28,7 @@ codecs = { path = "../codecs", default-features = false, optional = true }
 moxcms = { workspace = true, optional = true }
 napi = { workspace = true, optional = true }
 napi-derive = { workspace = true, optional = true }
+rawler = { workspace = true, optional = true }
 rs-vips = { workspace = true, optional = true }
 
 [dev-dependencies]
