@@ -15,6 +15,7 @@ import { Auth, Authenticated, GetLoginDetails } from 'src/middleware/auth.guard.
 import type { LoginDetails } from 'src/services/auth.service.js';
 import { MaintenanceService } from 'src/services/maintenance.service.js';
 import { respondWithCookie } from 'src/utils/response.js';
+import { nullToEmptyString } from 'src/validation.js';
 
 @ApiTags(ApiTag.Maintenance)
 @Controller('admin/maintenance')
@@ -71,7 +72,7 @@ export class MaintenanceController {
       return;
     }
 
-    const { jwt } = await this.service.startMaintenance(dto, auth.user.name);
+    const { jwt } = await this.service.startMaintenance(dto, nullToEmptyString(auth.user.name));
     return respondWithCookie(res, undefined, {
       isSecure: loginDetails.isSecure,
       values: [{ key: ImmichCookie.MaintenanceToken, value: jwt }],

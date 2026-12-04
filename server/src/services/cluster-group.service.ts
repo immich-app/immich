@@ -11,6 +11,7 @@ import { JobName, Permission } from 'src/enum.js';
 import { Resource } from 'src/resource-paths.js';
 import { BaseService } from 'src/services/base.service.js';
 import { findOrFail } from 'src/utils/misc.js';
+import { nullToEmptyString } from 'src/validation.js';
 
 @Injectable()
 export class ClusterGroupService extends BaseService {
@@ -58,7 +59,7 @@ export class ClusterGroupService extends BaseService {
         changed: [Resource.clusterGroupRequestsForGroup({ id: clusterGroupId })],
       });
       this.resourceRepository.send({ userIds: [userId], changed: [Resource.clusterGroupRequests()] });
-      await this.eventRepository.emit('ClusterGroupRequest', { clusterGroupId, userId, senderName: auth.user.name });
+      await this.eventRepository.emit('ClusterGroupRequest', { clusterGroupId, userId, senderName: nullToEmptyString(auth.user.name) });
     }
 
     return { duplicate: !request.isInserted, value: mapClusterGroupRequest(request) };

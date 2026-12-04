@@ -31,6 +31,7 @@ import { getFilenameExtension } from 'src/utils/file.js';
 import { getExternalDomain } from 'src/utils/misc.js';
 import { isEqualObject } from 'src/utils/object.js';
 import { getPreferences } from 'src/utils/preferences.js';
+import { nullToEmptyString } from 'src/validation.js';
 
 @Injectable()
 export class NotificationService extends BaseService {
@@ -323,7 +324,7 @@ export class NotificationService extends BaseService {
       template: EmailTemplate.TEST_EMAIL,
       data: {
         baseUrl: getExternalDomain(server),
-        displayName: user.name,
+        displayName: nullToEmptyString(user.name),
       },
       customTemplate: tempTemplate!,
     });
@@ -352,7 +353,7 @@ export class NotificationService extends BaseService {
       template: EmailTemplate.WELCOME,
       data: {
         baseUrl: getExternalDomain(server),
-        displayName: user.name,
+        displayName: nullToEmptyString(user.name),
         username: user.email,
         password,
       },
@@ -403,7 +404,7 @@ export class NotificationService extends BaseService {
         albumId: album.id,
         albumName: album.albumName,
         senderName,
-        recipientName: recipient.name,
+        recipientName: nullToEmptyString(recipient.name),
         cid: attachment ? attachment.cid : undefined,
       },
       customTemplate: templates.email.albumInviteTemplate,
@@ -460,7 +461,7 @@ export class NotificationService extends BaseService {
         baseUrl: getExternalDomain(server),
         albumId: album.id,
         albumName: album.albumName,
-        recipientName: user.name,
+        recipientName: nullToEmptyString(user.name),
         cid: attachment ? attachment.cid : undefined,
       },
       customTemplate: templates.email.albumUpdateTemplate,

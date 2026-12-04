@@ -52,7 +52,7 @@ describe(UserAdminService.name, () => {
       await expect(
         sut.create({
           email: userStub.user1.email,
-          name: userStub.user1.name,
+          name: 'immich_name',
           password: 'password',
           storageLabel: 'label',
         }),
@@ -73,7 +73,7 @@ describe(UserAdminService.name, () => {
       mocks.user.getAdmin.mockResolvedValue(userStub.admin);
       mocks.user.create.mockResolvedValue(user);
 
-      await sut.create({ email: user.email, name: user.name, password: 'password' });
+      await sut.create({ email: user.email, name: 'immich_name', password: 'password' });
 
       expectResourceEvents(mocks, { userIds: adminIds, changed: [Resource.adminUsers()] });
     });
