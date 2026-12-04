@@ -381,7 +381,7 @@ export class GeocoderService extends BaseService {
   }
 
   private axisValues(manifest: geocoder.Manifest, key: keyof geocoder.Selection) {
-    const values = Object.entries(manifest.axes[key].values) as [string, { label?: string; order?: number }][];
+    const values = Object.entries(manifest.axes[key]?.values ?? {}) as [string, { label?: string; order?: number }][];
     return values
       .filter(([value]) => key !== 'poi_tier' || value !== GeocoderHostOnlyPoiTier)
       .toSorted(([, a], [, b]) => (a.order ?? 0) - (b.order ?? 0))

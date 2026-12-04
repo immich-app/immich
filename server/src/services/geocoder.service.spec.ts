@@ -816,6 +816,19 @@ describe('geocoder presets', () => {
     expect(axes.quality).toEqual([{ value: 'simplified', label: 'simplified' }]);
   });
 
+  it('lists no values for an axis the catalog does not publish', async () => {
+    const { sut, mocks, config } = presetSetup();
+    const { names: _, ...axes } = catalog.axes;
+    mocks.geocoder.cachedManifest.mockResolvedValue({
+      mirror: config.reverseGeocoding.geocoder.mirrorUrl,
+      manifest: { ...catalog, axes } as DatasetManifest,
+    });
+    const result = await sut.getPresets({});
+    expect(result.axes.names).toEqual([]);
+    expect(result.axes.region).toHaveLength(2);
+    expect(result.presets).toHaveLength(Object.values(GeocoderPreset).length);
+  });
+
   it('marks a preset the catalog does not publish for Immich as unavailable', async () => {
     const { sut, mocks, config } = presetSetup();
     mocks.geocoder.cachedManifest.mockResolvedValue({
