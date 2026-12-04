@@ -281,7 +281,7 @@ export class SyncService extends BaseService {
         data: {
           ...data,
           name: nullToEmptyString(data.name),
-          oauthId: data.oauthId ?? '',
+          oauthId: nullToEmptyString(data.oauthId),
           hasProfileImage: !!profileImagePath,
         },
       });
