@@ -1,6 +1,6 @@
 import type { MockData } from '#test/common/data.ts';
 import { factory } from '#test/common/factories.ts';
-import { fromBase64, minimalMp4, placeholderImage } from '#test/common/helpers.ts';
+import { fromBase64, minimalMp4, opaquePng, placeholderImage } from '#test/common/helpers.ts';
 import type { Handlers } from '#test/common/types.ts';
 import { AssetUploadAction, WorkflowTrigger, WorkflowType } from '@immich/sdk';
 
@@ -8,6 +8,10 @@ const notFound = { status: 404, json: { message: 'Not found', statusCode: 404 } 
 const passwordRequired = { status: 401, json: { message: 'Password required', statusCode: 401 } };
 const invalidPassword = { status: 401, json: { message: 'Invalid password', statusCode: 401 } };
 const emptyZip = fromBase64('UEsFBgAAAAAAAAAAAAAAAAAAAAAAAA==');
+
+const calendarHeatmap = ({ params = {} }: { params?: { $from?: string; to?: string } }) => ({
+  json: { from: params.$from ?? '', to: params.to ?? '', series: [], totalCount: 0 },
+});
 
 export const createHandlers = (data: MockData): Handlers => {
   const media = (assetId: string) => {
@@ -23,27 +27,90 @@ export const createHandlers = (data: MockData): Handlers => {
     getUserConfig: () => ({ json: data.userConfig }),
     getAdminConfig: () => ({ json: data.adminConfig }),
     getAdminConfigDefaults: () => ({ json: data.adminConfig }),
+    getAdminConfigFields: () => ({ json: data.adminConfigFields }),
     updateAdminConfig: ({ body }) => ({ json: data.updateAdminConfig(body) }),
+    getAdminStorageTemplateOptions: () => ({ json: data.storageTemplateOptions }),
+    previewStorageTemplate: ({ body }) => ({ json: { preview: data.previewStorageTemplate(body.template) } }),
+    sendTestEmailAdmin: () => ({ json: { messageId: 'test-message-id' } }),
     getServerFeatures: () => ({ json: data.serverFeatures }),
     getAboutInfo: () => ({ json: data.aboutInfo }),
     getStorage: () => ({ json: data.storage }),
     getVersionHistory: () => ({ json: data.versionHistory }),
     getSupportedMediaTypes: () => ({ json: data.mediaTypes }),
     getMyUser: () => ({ json: data.user }),
+    updateMyUser: ({ body }) => ({ json: data.updateMyUser(body) }),
+    getServerLicense: () => {
+      const license = data.getServerLicense();
+      return license ? { json: license } : notFound;
+    },
+    setServerLicense: ({ body }) => ({ json: data.setServerLicense(body) }),
+    deleteServerLicense: () => {
+      data.deleteServerLicense();
+      return { status: 204 };
+    },
+    setUserLicense: ({ body }) => ({ json: data.setUserLicense(body) }),
+    deleteUserLicense: () => {
+      data.deleteUserLicense();
+      return { status: 204 };
+    },
+    getAssetStatistics: ({ params = {} }) => ({ json: data.assetStatistics(params) }),
+    getAlbumStatistics: () => ({ json: data.albumStatistics() }),
+    getMyCalendarHeatmap: calendarHeatmap,
     getMyPreferences: () => ({ json: data.getPreferences() }),
     updateMyPreferences: ({ body }) => ({ json: data.updatePreferences(body) }),
     getAuthStatus: () => ({ json: data.getAuthStatus() }),
+    login: () => ({ status: 201, json: data.loginResponse() }),
+    logout: () => ({ json: { successful: true, redirectUri: '/auth/login' } }),
+    signUpAdmin: ({ body }) => ({ status: 201, json: data.signUpAdmin(body) }),
+    changePassword: () => ({ json: data.changePassword() }),
+    setupPinCode: () => {
+      data.setAuthStatus({ pinCode: true });
+      return { status: 204 };
+    },
+    changePinCode: () => ({ status: 204 }),
+    resetPinCode: () => {
+      data.setAuthStatus({ pinCode: false, isElevated: false });
+      return { status: 204 };
+    },
+    unlockAuthSession: () => {
+      data.setAuthStatus({ isElevated: true });
+      return { status: 204 };
+    },
+    lockAuthSession: () => {
+      data.setAuthStatus({ isElevated: false });
+      return { status: 204 };
+    },
+    finishOAuth: () => ({ status: 201, json: data.loginResponse() }),
+    linkOAuthAccount: () => ({ json: data.setOAuthId('oauth-user') }),
+    unlinkOAuthAccount: () => ({ json: data.setOAuthId('') }),
+    unlinkAllOAuthAccountsAdmin: () => ({ status: 204 }),
     searchUsers: () => ({ json: data.searchUsers() }),
     getPartners: ({ params }) => ({ json: data.partnerList(params.direction) }),
+    createPartner: ({ body }) => {
+      const partner = data.createPartner(body.sharedWithId);
+      return partner ? { status: 201, json: partner } : notFound;
+    },
+    removePartner: ({ params }) => (data.removePartner(params.id) ? { status: 204 } : notFound),
+    updatePartner: ({ params, body }) => {
+      const partner = data.updatePartner(params.id, body.inTimeline);
+      return partner ? { json: partner } : notFound;
+    },
     getNotifications: () => ({ json: data.notifications }),
-    createProfileImage: () => ({
-      status: 201,
-      json: {
-        userId: data.user.id,
-        profileImagePath: '/profile/image.png',
-        profileChangedAt: new Date().toISOString(),
-      },
-    }),
+    setUserOnboarding: ({ body }) => ({ json: body }),
+    updateAdminOnboarding: () => {
+      data.isOnboarded = true;
+      return { status: 204 };
+    },
+    deleteProfileImage: () => {
+      data.user.profileImagePath = '';
+      return { status: 204 };
+    },
+    createProfileImage: () => {
+      Object.assign(data.user, { profileImagePath: '/profile/image.png', profileChangedAt: new Date().toISOString() });
+      const { id: userId, profileImagePath, profileChangedAt } = data.user;
+      return { status: 201, json: { userId, profileImagePath, profileChangedAt } };
+    },
+    getProfileImage: () => ({ body: opaquePng, contentType: 'image/png' }),
     searchUsersAdmin: ({ params = {} }) => ({ json: data.userList(params) }),
     createUserAdmin: ({ body }) => ({ status: 201, json: data.createUser(body) }),
     updateUserAdmin: ({ params, body }) => {
@@ -82,14 +149,39 @@ export const createHandlers = (data: MockData): Handlers => {
     },
     searchPasskeys: () => ({ json: data.passkeyList() }),
     deletePasskey: ({ params }) => (data.deletePasskey(params.id) ? { status: 204 } : notFound),
-    getUserCalendarHeatmapAdmin: ({ params }) => ({
-      json: { from: params.$from ?? '', to: params.to ?? '', series: [], totalCount: 0 },
-    }),
+    getUserCalendarHeatmapAdmin: calendarHeatmap,
     getUserPreferencesAdmin: () => ({ json: factory.preferences() }),
     getServerVersion: () => ({ json: data.serverVersion }),
     listDatabaseBackups: () => ({ json: data.backups }),
+    deleteDatabaseBackup: ({ body }) => {
+      data.deleteBackups(body.backups);
+      return { status: 200 };
+    },
+    startDatabaseRestoreFlow: () => ({ status: 201 }),
+    setMaintenanceMode: () => ({ status: 201 }),
+    maintenanceLogin: ({ body }) => ({ status: 201, json: { username: body.token ? data.user.name : '' } }),
+    getMaintenanceStatus: () => ({ json: data.getMaintenanceStatus() }),
+    detectPriorInstall: () => ({ json: { storage: [] } }),
     getQueuesLegacy: () => ({ json: data.queues }),
     getIntegrityReportSummary: () => ({ json: data.getIntegrityReport() }),
+    getIntegrityReport: ({ params }) => ({ json: data.integrityReportPage(params) }),
+    deleteIntegrityReport: ({ params }) => (data.deleteIntegrityReportItem(params.id) ? { status: 200 } : notFound),
+    getIntegrityReportFile: ({ params }) => {
+      const item = data.getIntegrityReportItem(params.id);
+      if (!item) {
+        return notFound;
+      }
+      return {
+        body: '',
+        contentType: 'application/octet-stream',
+        headers: { 'Content-Disposition': `attachment; filename="${item.path.split('/').at(-1)}"` },
+      };
+    },
+    getIntegrityReportCsv: ({ params }) => ({
+      body: 'id,type,path\n',
+      contentType: 'text/csv',
+      headers: { 'Content-Disposition': `attachment; filename="${params.$type}.csv"` },
+    }),
     createJob: () => ({ status: 201 }),
     getQueues: () => ({ json: data.queueList() }),
     getQueue: ({ params }) => {
@@ -134,6 +226,8 @@ export const createHandlers = (data: MockData): Handlers => {
       return { status: 204 };
     },
     restoreAssets: ({ body }) => ({ json: { count: data.restoreAssets(body.ids) } }),
+    emptyTrash: () => ({ json: { count: data.emptyTrash() } }),
+    restoreTrash: () => ({ json: { count: data.restoreTrash() } }),
     getAssetOcr: ({ params }) => ({ json: data.getOcr(params.id) }),
     runAssetJobs: () => ({ status: 204 }),
     getAssetEdits: ({ params }) => (data.getAsset(params.id) ? { json: data.getAssetEdits(params.id) } : notFound),
@@ -169,6 +263,24 @@ export const createHandlers = (data: MockData): Handlers => {
     },
     deleteTag: ({ params }) => (data.deleteTag(params.id) ? { status: 204 } : notFound),
     bulkTagAssets: ({ body }) => ({ json: { count: data.tagAssets(body.assetIds, body.tagIds) } }),
+    queryTagsForAssets: ({ body }) => ({
+      json: data.tagList().flatMap((tag) => {
+        const assetIds = body.assetIds.filter((id) => data.getAsset(id)?.tags?.some(({ id }) => id === tag.id));
+        return assetIds.length > 0 ? { tagId: tag.id, assetIds } : [];
+      }),
+    }),
+    bulkUntagAssets: ({ body }) => ({
+      json: {
+        count: new Set(
+          body.tagIds.flatMap((id) =>
+            data
+              .untagAssets(id, body.assetIds)
+              .filter(({ success }) => success)
+              .map(({ id }) => id),
+          ),
+        ).size,
+      },
+    }),
     untagAssets: ({ params, body }) => ({ json: data.untagAssets(params.id, body.ids) }),
     getSearchSuggestions: ({ params }) => ({ json: data.searchSuggestions(params) as string[] }),
 
@@ -182,14 +294,48 @@ export const createHandlers = (data: MockData): Handlers => {
     },
     getPersonStatistics: ({ params }) => ({ json: data.personStatistics(params.id) }),
     getClusterGroupUsers: ({ params }) => ({ json: data.clusterGroupUsers(params.id) }),
+    getClusterGroupRequests: () => ({ json: data.clusterGroupRequestList({ userId: data.user.id }) }),
+    getClusterGroupRequestsForGroup: ({ params }) => ({
+      json: data.clusterGroupRequestList({ clusterGroupId: params.id }),
+    }),
+    createClusterGroupRequest: ({ params, body }) => ({
+      json: data.createClusterGroupRequest(params.id, body.userId),
+    }),
+    acceptClusterGroupRequest: ({ params }) => (data.acceptClusterGroupRequest(params.id) ? { status: 204 } : notFound),
+    deleteClusterGroupRequest: ({ params }) => (data.deleteClusterGroupRequest(params.id) ? { status: 204 } : notFound),
+    leaveClusterGroup: () => (data.leaveClusterGroup(data.user.id) ? { status: 204 } : notFound),
+    clusterGroupRegeneratePeople: () => ({ status: 204 }),
     updatePerson: ({ params, body }) => {
       const person = data.updatePerson(params.id, body);
       return person ? { json: person } : notFound;
     },
     getFaces: ({ params }) => ({ json: data.getFaces(params.id) }),
     deleteFace: ({ params }) => (data.deleteFace(params.id) ? { status: 204 } : notFound),
-    createFace: () => ({ status: 201 }),
+    reassignFacesById: ({ params, body }) => {
+      const person = data.reassignFace(body.id, params.id);
+      return person ? { json: person } : notFound;
+    },
+    createFace: ({ body: { assetId, personId, x, y, width, height, ...size } }) => {
+      const person = data.getPerson(personId);
+      const box = { boundingBoxX1: x, boundingBoxY1: y, boundingBoxX2: x + width, boundingBoxY2: y + height };
+      data.addFaces(assetId, factory.face({ ...size, ...box, person }));
+      return { status: 201 };
+    },
     getAllPeople: ({ params = {} }) => ({ json: data.peoplePage(params) }),
+    mergePeople: ({ body }) => ({ json: data.mergePeople(body.ids) }),
+    reassignFaces: ({ params }) => {
+      const people = data.reassignFaces(params.id);
+      return people ? { json: people } : notFound;
+    },
+    getUsersForPeople: ({ params = {} }) => ({ json: data.personUserList(params) }),
+    upsertPeopleUsers: ({ body }) => {
+      data.upsertPersonUsers(body);
+      return { status: 204 };
+    },
+    removeUsersFromPeople: ({ body }) => {
+      data.removePersonUsers(body);
+      return { status: 204 };
+    },
     getPersonThumbnail: ({ params }) => ({
       body: placeholderImage(undefined, params.id),
       contentType: 'image/svg+xml',
@@ -219,8 +365,11 @@ export const createHandlers = (data: MockData): Handlers => {
     },
     removeUserFromAlbum: ({ params }) =>
       data.removeUserFromAlbum(params.id, params.userId) ? { status: 204 } : notFound,
+    updateAlbumUser: ({ params, body }) =>
+      data.updateAlbumUser(params.id, params.userId, body.role) ? { status: 200 } : notFound,
     getAlbumMapMarkers: ({ params }) => ({ json: data.mapMarkers(params.id) }),
     getMapMarkers: () => ({ json: data.mapMarkers() }),
+    reverseGeocode: () => ({ json: [] }),
     getAlbumInfo: ({ params }) => {
       const album = data.getAlbum(params.id);
       return album ? { json: album } : notFound;
@@ -239,7 +388,9 @@ export const createHandlers = (data: MockData): Handlers => {
     },
 
     searchMemories: ({ params = {} }) => ({ json: data.memoryList(params) }),
-    memoriesStatistics: () => ({ json: { total: data.memoryList().length } }),
+    memoriesStatistics: ({ params = {} }) => ({
+      json: { total: data.memoryList({ ...params, page: 1, size: Infinity }).length },
+    }),
     getMemory: ({ params }) => {
       const memory = data.getMemory(params.id);
       return memory ? { json: memory } : notFound;
@@ -252,11 +403,17 @@ export const createHandlers = (data: MockData): Handlers => {
       data.deleteMemory(params.id);
       return { status: 204 };
     },
+    removeMemoryAssets: ({ params, body }) => {
+      const results = data.removeMemoryAssets(params.id, body.ids);
+      return results ? { json: results } : notFound;
+    },
 
     searchAssets: ({ body }) => ({ json: data.searchAssets(body) }),
     searchSmart: ({ body }) => ({ json: data.searchAssets(body) }),
     getExploreData: () => ({ json: data.exploreData() }),
     getAssetsByCity: () => ({ json: data.assetsByCity() }),
+    getUniqueOriginalPaths: () => ({ json: data.uniqueOriginalPaths() }),
+    getAssetsByOriginalPath: ({ params }) => ({ json: data.assetsByOriginalPath(params.path) }),
 
     getAllSharedLinks: () => ({ json: data.sharedLinkList() }),
     removeSharedLink: ({ params }) => (data.removeSharedLink(params.id) ? { status: 204 } : notFound),
@@ -286,6 +443,7 @@ export const createHandlers = (data: MockData): Handlers => {
     }),
 
     searchWorkflows: () => ({ json: data.workflowList() }),
+    getWorkflowLogs: ({ params }) => ({ json: data.workflowLogPage(params) }),
     deleteWorkflow: ({ params }) => (data.deleteWorkflow(params.id) ? { status: 204 } : notFound),
     getWorkflowTriggers: () => ({
       json: Object.values(WorkflowTrigger).map((trigger) => ({ trigger, types: [WorkflowType.AssetV1] })),

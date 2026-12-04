@@ -7,14 +7,15 @@ import 'package:openapi/api.dart';
 
 final passkeyApiRepositoryProvider = Provider((ref) {
   final apiService = ref.watch(apiServiceProvider);
-  return PasskeyApiRepository(apiService.passkeysApi, apiService.configPublicApi);
+  return PasskeyApiRepository(apiService.passkeysApi, apiService.configPublicApi, apiService.authenticationApi);
 });
 
 class PasskeyApiRepository extends ApiRepository {
   final PasskeysApi _api;
   final ConfigPublicApi _configApi;
+  final AuthenticationApi _authApi;
 
-  const PasskeyApiRepository(this._api, this._configApi);
+  const PasskeyApiRepository(this._api, this._configApi, this._authApi);
 
   /// Whether the server has passkey login turned on
   Future<bool> isEnabled() async {
@@ -22,21 +23,10 @@ class PasskeyApiRepository extends ApiRepository {
     return config.passkey.enabled;
   }
 
-  /// The WebAuthn options for creating a passkey for the current user
-  Future<Map<String, Object>> startRegistration() => checkNull(_api.startRegistration());
-
-  /// Save the WebAuthn [credential] created from the [startRegistration] options as a passkey of the current user
-  Future<void> finishRegistration(Map<String, dynamic> credential) async {
-    await _api.finishRegistration(PasskeyRegistrationFinishDto(response: credential));
-  }
-
-  /// The WebAuthn options for logging in with a passkey
-  Future<Map<String, Object>> startAuthentication() => checkNull(_api.startAuthentication());
-
-  /// Log in with the WebAuthn [credential] signed with the [startAuthentication] options
-  Future<LoginResponse> finishAuthentication(Map<String, dynamic> credential) async {
-    final dto = PasskeyAuthenticationFinishDto(response: credential);
-    return LoginResponse.fromDto(await checkNull(_api.finishAuthentication(dto)));
+  /// Log in with the one-time code from the passkey page and the verifier of its code challenge
+  Future<LoginResponse> exchangeCode(String code, String codeVerifier) async {
+    final dto = AuthCodeExchangeDto(code: code, codeVerifier: codeVerifier);
+    return LoginResponse.fromDto(await checkNull(_authApi.exchangeAuthCode(dto)));
   }
 
   /// Every passkey of the current user

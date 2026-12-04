@@ -1,10 +1,25 @@
 import { BeforeUpdateTrigger, Column, ColumnOptions } from '@immich/sql-tools';
-import { SetMetadata, applyDecorators } from '@nestjs/common';
+import {
+  CallHandler,
+  ExecutionContext,
+  HttpException,
+  HttpStatus,
+  SetMetadata,
+  UseInterceptors,
+  applyDecorators,
+} from '@nestjs/common';
 import { ApiOperation, ApiOperationOptions, ApiTags } from '@nestjs/swagger';
+import { urlencoded } from 'body-parser';
+import type { Response } from 'express';
+import { contentSecurityPolicy } from 'helmet';
 import { chunk, flatten } from 'lodash-es';
+import { SemVer } from 'semver';
+import type { TransactionHandle } from 'src/database.js';
 import { ApiCustomExtension, ApiTag, ImmichWorker, JobName, MetadataKey, QueueName } from 'src/enum.js';
+import type { AuthRequest } from 'src/middleware/auth.guard.js';
 import { EmitEvent } from 'src/repositories/event.repository.js';
 import { immich_uuid_v7, updated_at } from 'src/schema/functions.js';
+import { restrictiveCspDirectives, type CspDirectives } from 'src/utils/helmet.js';
 
 const GeneratedUuidV7Column = (options: Omit<ColumnOptions, 'type' | 'default' | 'nullable'> = {}) =>
   Column({ ...options, type: 'uuid', nullable: false, default: () => `${immich_uuid_v7.name}()` });
@@ -124,6 +139,7 @@ export const DummyValue = {
   TIME_BUCKET: '2024-01-01T00:00:00.000Z',
   BOOLEAN: true,
   VECTOR: JSON.stringify(Array.from({ length: 512 }, () => 0)),
+  TRANSACTION: {} as Pick<TransactionHandle, 'unwrap'>,
 };
 
 export const GENERATE_SQL_KEY = 'generate-sql-key';
@@ -158,6 +174,52 @@ export type JobConfig = {
 export const OnJob = (config: JobConfig) => SetMetadata(MetadataKey.JobConfig, config);
 
 type EndpointOptions = ApiOperationOptions & { history?: HistoryBuilder };
+export const ContentSecurityPolicy = (directives: CspDirectives = {}) => {
+  const middleware = contentSecurityPolicy({
+    useDefaults: false,
+    directives: { ...restrictiveCspDirectives, ...directives },
+  });
+
+  return UseInterceptors({
+    intercept: (context: ExecutionContext, next: CallHandler) => {
+      const http = context.switchToHttp();
+      middleware(http.getRequest(), http.getResponse(), (error?: unknown) => {
+        if (error) {
+          throw error;
+        }
+      });
+      return next.handle();
+    },
+  });
+};
+
+const formBodyParser = urlencoded({ limit: '10mb' });
+
+export const FormBody = () =>
+  UseInterceptors({
+    intercept: async (context: ExecutionContext, next: CallHandler) => {
+      const http = context.switchToHttp();
+      await new Promise<void>((resolve, reject) =>
+        formBodyParser(http.getRequest(), http.getResponse(), (error?: Error & { status?: number }) =>
+          error ? reject(new HttpException(error.message, error.status ?? HttpStatus.BAD_REQUEST)) : resolve(),
+        ),
+      );
+      return next.handle();
+    },
+  });
+
+export const CrossOriginResource = () =>
+  UseInterceptors({
+    intercept: (context: ExecutionContext, next: CallHandler) => {
+      const http = context.switchToHttp();
+      const auth = http.getRequest<AuthRequest>().user;
+      if (auth && (!auth.session || auth.session.explicit)) {
+        http.getResponse<Response>().header('Cross-Origin-Resource-Policy', 'cross-origin');
+      }
+      return next.handle();
+    },
+  });
+
 export const Endpoint = ({ history, ...options }: EndpointOptions) => {
   const decorators: MethodDecorator[] = [];
   const extensions = history?.getExtensions() ?? {};
@@ -242,13 +304,20 @@ export class HistoryBuilder {
     return this.push({ version, state: ApiState.Deprecated, replacementId });
   }
 
-  v3PatchMigration() {
+  patchMigration(rawVersion: string) {
+    const version = new SemVer(rawVersion);
     return this.push({
-      version: 'v3.0.0',
+      version: `v${version}`,
       state: 'Updated',
-      description:
-        'This endpoint now also supports PATCH, in addition to PUT. PATCH will become the default in v4, and then PUT will be dropped in v5. Please migrate accordingly.',
+      description: `This endpoint now also supports PATCH, in addition to PUT. PATCH will become the default in v${version.inc('major').major}, and then PUT will be dropped in v${version.inc('major').major}. Please migrate accordingly.`,
     });
+  }
+
+  noMoreMrEmptyString() {
+    return this.updated(
+      'v4.0.0',
+      'Empty strings are deprecated; use null instead. In v5, null will be returned instead of an empty string, and empty strings will be rejected.',
+    );
   }
 
   isDeprecated(): boolean {

@@ -1,41 +1,107 @@
-import { getAssetsByCity, getExploreData, getSearchSuggestions, searchPerson, searchPlaces } from '@immich/sdk';
-import { queryOptions } from '@tanstack/svelte-query';
+import { queryClient } from '#lib/queries/client.ts';
+import { QueryKeys } from '#lib/queries/query-keys.ts';
+import {
+  AssetOrder,
+  AssetVisibility,
+  SearchOrderField,
+  getAssetsByCity,
+  getExploreData,
+  getSearchSuggestions,
+  searchAssets,
+  searchPerson,
+  searchPlaces,
+  searchSmart,
+  type AssetResponseDto,
+  type MetadataSearchDto,
+  type SearchResponseDto,
+  type SmartSearchDto,
+} from '@immich/sdk';
+import { infiniteQueryOptions, queryOptions, type InfiniteData, type QueryKey } from '@tanstack/svelte-query';
 
 type SearchSuggestionsParams = Parameters<typeof getSearchSuggestions>[0];
 type SearchPersonParams = Parameters<typeof searchPerson>[0];
 type SearchPlacesParams = Parameters<typeof searchPlaces>[0];
 
-export const searchQueryKey = ['search'];
-
 export const getSearchSuggestionsQuery = (params: SearchSuggestionsParams) =>
   queryOptions({
-    queryKey: [...searchQueryKey, 'suggestions', params],
+    queryKey: QueryKeys.searchSuggestions(params),
     queryFn: ({ signal }) => getSearchSuggestions(params, { signal }),
     staleTime: 0,
   });
 
 export const searchPersonQuery = (params: SearchPersonParams) =>
   queryOptions({
-    queryKey: [...searchQueryKey, 'person', params],
+    queryKey: QueryKeys.searchPerson(params),
     queryFn: ({ signal }) => searchPerson(params, { signal }),
     staleTime: 0,
   });
 
 export const searchPlacesQuery = (params: SearchPlacesParams) =>
   queryOptions({
-    queryKey: [...searchQueryKey, 'places', params],
+    queryKey: QueryKeys.searchPlaces(params),
     queryFn: ({ signal }) => searchPlaces(params, { signal }),
     staleTime: 0,
   });
 
 export const getExploreDataQuery = () =>
   queryOptions({
-    queryKey: [...searchQueryKey, 'explore'],
+    queryKey: QueryKeys.searchExplore(),
     queryFn: ({ signal }) => getExploreData({ signal }),
   });
 
 export const getAssetsByCityQuery = () =>
   queryOptions({
-    queryKey: [...searchQueryKey, 'cities'],
+    queryKey: QueryKeys.searchCities(),
     queryFn: ({ signal }) => getAssetsByCity({ signal }),
   });
+
+const searchResultsOptions = {
+  initialPageParam: undefined as string | undefined,
+  getNextPageParam: ({ assets }: SearchResponseDto) => assets.nextCursor ?? undefined,
+  staleTime: 0,
+  gcTime: 0,
+  refetchOnWindowFocus: false,
+  refetchOnReconnect: false,
+  meta: { error: { toast: 'loading_search_results_failed' } },
+} as const;
+
+export const searchAssetsQuery = (dto: MetadataSearchDto) =>
+  infiniteQueryOptions({
+    ...searchResultsOptions,
+    queryKey: QueryKeys.searchMetadata(dto),
+    queryFn: ({ pageParam, signal }) => searchAssets({ metadataSearchDto: { ...dto, cursor: pageParam } }, { signal }),
+  });
+
+export const searchSmartQuery = (dto: SmartSearchDto) =>
+  infiniteQueryOptions({
+    ...searchResultsOptions,
+    queryKey: QueryKeys.searchSmart(dto),
+    queryFn: ({ pageParam, signal }) => searchSmart({ smartSearchDto: { ...dto, cursor: pageParam } }, { signal }),
+  });
+
+export const updateSearchResults = (queryKey: QueryKey, update: (assets: AssetResponseDto[]) => AssetResponseDto[]) =>
+  queryClient.setQueryData<InfiniteData<SearchResponseDto, string | undefined>>(
+    queryKey,
+    (results) =>
+      results && {
+        ...results,
+        pages: results.pages.map((page) => ({ ...page, assets: { ...page.assets, items: update(page.assets.items) } })),
+      },
+  );
+
+export const searchLargeAssetsQuery = (isElevated: boolean) => {
+  const dto: MetadataSearchDto = {
+    filter: {
+      fileSizeInBytes: { gt: 0 },
+      visibility: { notIn: isElevated ? [AssetVisibility.Hidden] : [AssetVisibility.Hidden, AssetVisibility.Locked] },
+      trashedAt: { eq: null },
+    },
+    orderBy: { field: SearchOrderField.FileSizeInBytes, direction: AssetOrder.Desc },
+    withExif: true,
+  };
+  return queryOptions({
+    queryKey: QueryKeys.searchMetadata(dto),
+    queryFn: ({ signal }) => searchAssets({ metadataSearchDto: dto }, { signal }),
+    select: ({ assets }) => assets.items,
+  });
+};

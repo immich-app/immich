@@ -2,10 +2,10 @@
   import Combobox, { type ComboBoxOption } from '#lib/components/shared-components/Combobox.svelte';
   import { authManager } from '#lib/managers/auth-manager.svelte.ts';
   import { searchManager } from '#lib/managers/search-manager.svelte.ts';
+  import { createQuery } from '#lib/queries/client.ts';
   import { getAllTagsQuery } from '#lib/queries/tag.query.ts';
   import { Button, Text } from '@immich/ui';
   import { mdiClose } from '@mdi/js';
-  import { createQuery } from '@tanstack/svelte-query';
   import { t } from 'svelte-i18n';
   import { SvelteSet } from 'svelte/reactivity';
   import SearchButton from './SearchButton.svelte';
@@ -81,7 +81,8 @@
               variant="outline"
               onclick={() => handleRemove(tagId)}
               trailingIcon={mdiClose}
-              >{tag.value}
+            >
+              {tag.value}
             </Button>
           {/if}
         {/each}
@@ -89,8 +90,9 @@
     {/if}
 
     <div class="flex flex-wrap gap-2 pt-5">
-      <SearchButton checked active={selectedTags === null} onclick={handleToggleUntagged}>{$t('untagged')}</SearchButton
-      >
+      <SearchButton checked active={selectedTags === null} onclick={handleToggleUntagged}>
+        {$t('untagged')}
+      </SearchButton>
     </div>
   </div>
 {/if}
