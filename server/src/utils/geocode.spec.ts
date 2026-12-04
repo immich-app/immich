@@ -20,6 +20,20 @@ describe(geocoderSearchBudget.name, () => {
   ])('budgets search for %s with %s POIs', (mode, poiTier, budget) => {
     expect(geocoderSearchBudget({ ...stamp.selection, mode, poi_tier: poiTier })).toBe(budget);
   });
+
+  // Planet index builds measured on emulated devices: the final index, and the peak above the staged data.
+  it.each([
+    { preset: 'cities', mode: 'admin-minimal', quality: 'simplified', poiTier: 'none', index: 58, peak: 162 },
+    { preset: 'standard', mode: 'admin', quality: 'simplified', poiTier: 'major', index: 169, peak: 490 },
+    { preset: 'streets', mode: 'no-addresses', quality: 'simplified', poiTier: 'major', index: 169, peak: 490 },
+    { preset: 'addresses', mode: 'full', quality: 'simplified', poiTier: 'all', index: 1472, peak: 4149 },
+    { preset: 'max', mode: 'full', quality: 'exact', poiTier: 'all', index: 1472, peak: 4143 },
+  ])('covers the measured index build of the $preset preset', ({ mode, quality, poiTier, index, peak }) => {
+    const mebibyte = 1024 ** 2;
+    const budget = geocoderSearchBudget({ ...stamp.selection, mode, quality, poi_tier: poiTier });
+    expect(budget.searchBytes).toBeGreaterThanOrEqual(index * mebibyte);
+    expect(budget.searchBytes + budget.searchScratch).toBeGreaterThanOrEqual(peak * mebibyte);
+  });
 });
 
 describe('geocoded EXIF', () => {
