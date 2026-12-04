@@ -492,3 +492,44 @@ export class SearchExploreResponseDto extends createZodDto({
   fieldName: z.string().describe('Explore field name'),
   items: z.array(SearchExploreItemSchema),
 }) {}
+
+const geoSummaryGroupShape = {
+  assetCount: z.int().min(1).describe('Number of assets in the group'),
+  coverAssetId: z.uuidv4().describe('ID of the most recent asset in the group'),
+};
+
+const GeoSummaryCountrySchema = z
+  .object({
+    country: z.string().describe('Country name'),
+    ...geoSummaryGroupShape,
+  })
+  .describe('Assets in one country')
+  .meta({ id: 'GeoSummaryCountryDto' });
+
+const GeoSummaryCitySchema = z
+  .object({
+    country: z.string().nullable().describe('Country name'),
+    state: z.string().nullable().describe('State/Province name'),
+    city: z.string().describe('City name'),
+    ...geoSummaryGroupShape,
+  })
+  .describe('Assets in one city of one state and country')
+  .meta({ id: 'GeoSummaryCityDto' });
+
+const GeoSummaryLandmarkSchema = z
+  .object({
+    countryCode: z.string().nullable().describe('Display country code (ISO 3166-1 alpha-2)'),
+    state: z.string().nullable().describe('State/Province name'),
+    city: z.string().nullable().describe('City name'),
+    landmark: z.string().describe('Landmark name'),
+    ...geoSummaryGroupShape,
+  })
+  .describe('Assets at one landmark of one city')
+  .meta({ id: 'GeoSummaryLandmarkDto' });
+
+export class SearchGeoSummaryResponseDto extends createZodDto({
+  geocoded: z.boolean().describe('Whether any summarized asset has a geocoder answer'),
+  countries: z.array(GeoSummaryCountrySchema).describe('Countries, most assets first'),
+  cities: z.array(GeoSummaryCitySchema).describe('Cities in name order'),
+  landmarks: z.array(GeoSummaryLandmarkSchema).describe('Landmarks, most assets first'),
+}) {}

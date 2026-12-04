@@ -11,6 +11,7 @@ import {
   PlacesResponseDto,
   RandomSearchDto,
   SearchFilter,
+  SearchGeoSummaryResponseDto,
   SearchPeopleDto,
   SearchPlacesDto,
   SearchResponseDto,
@@ -216,6 +217,11 @@ export class SearchService extends BaseService {
     const userIds = await this.getUserIdsToSearch(auth);
     const assets = await this.searchRepository.getAssetsByCity(userIds);
     return assets.map((asset) => mapAsset(asset));
+  }
+
+  async getGeoSummary(auth: AuthDto): Promise<SearchGeoSummaryResponseDto> {
+    const userIds = await this.getUserIdsToSearch(auth);
+    return this.searchRepository.getGeoSummary(userIds);
   }
 
   async getSearchSuggestions(auth: AuthDto, dto: SearchSuggestionRequestDto) {

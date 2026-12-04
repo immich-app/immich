@@ -296,6 +296,149 @@ describe(SearchService.name, () => {
     });
   });
 
+  describe('getGeoSummary', () => {
+    it('should keep cities of the same name in different states apart', async () => {
+      const { sut, ctx } = setup();
+      const { user } = await ctx.newUser();
+      const auth = factory.auth({ user: { id: user.id } });
+      const places = [
+        { city: 'Springfield', state: 'Illinois', fileCreatedAt: new Date('2024-01-01') },
+        { city: 'Springfield', state: 'Illinois', fileCreatedAt: new Date('2024-03-01') },
+        { city: 'Springfield', state: 'Missouri', fileCreatedAt: new Date('2024-02-01') },
+      ];
+      const assets = [];
+      for (const { city, state, fileCreatedAt } of places) {
+        const { asset } = await ctx.newAsset({ ownerId: user.id, fileCreatedAt });
+        await ctx.newExif({ assetId: asset.id, city, state, country: 'United States of America' });
+        assets.push(asset);
+      }
+
+      await expect(sut.getGeoSummary(auth)).resolves.toEqual({
+        geocoded: false,
+        countries: [{ country: 'United States of America', assetCount: 3, coverAssetId: assets[1].id }],
+        cities: [
+          {
+            country: 'United States of America',
+            state: 'Illinois',
+            city: 'Springfield',
+            assetCount: 2,
+            coverAssetId: assets[1].id,
+          },
+          {
+            country: 'United States of America',
+            state: 'Missouri',
+            city: 'Springfield',
+            assetCount: 1,
+            coverAssetId: assets[2].id,
+          },
+        ],
+        landmarks: [],
+      });
+    });
+
+    it('should list cities in name order and countries with the most assets first', async () => {
+      const { sut, ctx } = setup();
+      const { user } = await ctx.newUser();
+      const auth = factory.auth({ user: { id: user.id } });
+      const places = [
+        { city: 'Zurich', country: 'Switzerland' },
+        { city: 'Zurich', country: 'Switzerland' },
+        { city: 'Aarau', country: 'Switzerland' },
+        { city: 'Berlin', country: 'Germany' },
+      ];
+      for (const { city, country } of places) {
+        const { asset } = await ctx.newAsset({ ownerId: user.id });
+        await ctx.newExif({ assetId: asset.id, city, country });
+      }
+
+      const { countries, cities } = await sut.getGeoSummary(auth);
+
+      expect(cities.map(({ city, assetCount }) => ({ city, assetCount }))).toEqual([
+        { city: 'Aarau', assetCount: 1 },
+        { city: 'Berlin', assetCount: 1 },
+        { city: 'Zurich', assetCount: 2 },
+      ]);
+      expect(countries.map(({ country }) => country)).toEqual(['Switzerland', 'Germany']);
+    });
+
+    it('should group landmarks by country code, state and city', async () => {
+      const { sut, ctx } = setup();
+      const { user } = await ctx.newUser();
+      const auth = factory.auth({ user: { id: user.id } });
+      const landmarks = [
+        { landmark: 'Old Mill', city: 'Springfield', state: 'Illinois' },
+        { landmark: 'Old Mill', city: 'Springfield', state: 'Missouri' },
+        { landmark: 'Old Mill', city: 'Springfield', state: 'Missouri' },
+      ];
+      const assets = [];
+      for (const [i, { landmark, city, state }] of landmarks.entries()) {
+        const { asset } = await ctx.newAsset({ ownerId: user.id, fileCreatedAt: new Date(2024, i, 1) });
+        await ctx.newExif({
+          assetId: asset.id,
+          city,
+          state,
+          country: 'United States of America',
+          geocodeCountryCode: 'US',
+          geocodeLandmark: landmark,
+          geocodeLandmarkSource: 'poi',
+          geocodeDatasetBuild: '2026-12-01',
+          geocodeDatasetVersion: 1,
+        });
+        assets.push(asset);
+      }
+
+      const { geocoded, landmarks: groups } = await sut.getGeoSummary(auth);
+
+      expect(geocoded).toBe(true);
+      expect(groups).toEqual([
+        {
+          countryCode: 'US',
+          state: 'Missouri',
+          city: 'Springfield',
+          landmark: 'Old Mill',
+          assetCount: 2,
+          coverAssetId: assets[2].id,
+        },
+        {
+          countryCode: 'US',
+          state: 'Illinois',
+          city: 'Springfield',
+          landmark: 'Old Mill',
+          assetCount: 1,
+          coverAssetId: assets[0].id,
+        },
+      ]);
+    });
+
+    it('should count timeline assets of the user and of partners shown in the timeline only', async () => {
+      const { sut, ctx } = setup();
+      const { user } = await ctx.newUser();
+      const { user: partner } = await ctx.newUser();
+      const { user: hiddenPartner } = await ctx.newUser();
+      const { user: stranger } = await ctx.newUser();
+      await ctx.newPartner({ sharedById: partner.id, sharedWithId: user.id, inTimeline: true });
+      await ctx.newPartner({ sharedById: hiddenPartner.id, sharedWithId: user.id, inTimeline: false });
+      const auth = factory.auth({ user: { id: user.id } });
+      const counted = [{ ownerId: user.id }, { ownerId: partner.id }];
+      const ignored = [
+        { ownerId: user.id, visibility: AssetVisibility.Archive },
+        { ownerId: user.id, visibility: AssetVisibility.Locked },
+        { ownerId: user.id, deletedAt: new Date() },
+        { ownerId: hiddenPartner.id },
+        { ownerId: stranger.id },
+      ];
+      for (const dto of [...counted, ...ignored]) {
+        const { asset } = await ctx.newAsset(dto);
+        await ctx.newExif({ assetId: asset.id, city: 'Lyon', state: 'Rhône', country: 'France' });
+      }
+
+      const { countries, cities } = await sut.getGeoSummary(auth);
+
+      expect(countries).toEqual([expect.objectContaining({ country: 'France', assetCount: 2 })]);
+      expect(cities).toEqual([expect.objectContaining({ city: 'Lyon', assetCount: 2 })]);
+    });
+  });
+
   describe('getSearchSuggestions', () => {
     it('should filter out empty search suggestions', async () => {
       const { sut, ctx } = setup();

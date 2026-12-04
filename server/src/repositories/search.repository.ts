@@ -3,10 +3,12 @@ import {
   expressionBuilder,
   sql,
   type Kysely,
+  type NotNull,
   type OrderByDirection,
   type Selectable,
   type ShallowDehydrateObject,
 } from 'kysely';
+import { jsonArrayFrom } from 'kysely/helpers/postgres';
 import { InjectKysely } from 'nestjs-kysely';
 import { columns } from 'src/database.js';
 import { DummyValue, GenerateSql } from 'src/decorators.js';
@@ -480,6 +482,83 @@ export class SearchRepository {
       )
       .orderBy('asset_exif.city')
       .execute();
+  }
+
+  @GenerateSql({ params: [[DummyValue.UUID]] })
+  getGeoSummary(userIds: string[]) {
+    const assetCount = sql<number>`count(*)::int`.as('assetCount');
+    const coverAssetId = sql<string>`(array_agg("id" order by "fileCreatedAt" desc))[1]`.as('coverAssetId');
+    const byCount = sql`"assetCount" desc`;
+    return this.db
+      .with('located', (qb) =>
+        qb
+          .selectFrom('asset')
+          .innerJoin('asset_exif', 'asset.id', 'asset_exif.assetId')
+          .select([
+            'asset.id',
+            'asset.fileCreatedAt',
+            'asset_exif.country',
+            'asset_exif.state',
+            'asset_exif.city',
+            'asset_exif.geocodeCountryCode as countryCode',
+            'asset_exif.geocodeLandmark as landmark',
+            'asset_exif.geocodeDatasetBuild as datasetBuild',
+          ])
+          .where('asset.ownerId', '=', anyUuid(userIds))
+          .where('asset.visibility', '=', AssetVisibility.Timeline)
+          .where('asset.deletedAt', 'is', null)
+          .where((eb) =>
+            eb.or([
+              eb('asset_exif.country', 'is not', null),
+              eb('asset_exif.city', 'is not', null),
+              eb('asset_exif.geocodeLandmark', 'is not', null),
+            ]),
+          ),
+      )
+      .selectNoFrom((eb) => [
+        eb
+          .exists(eb.selectFrom('located').where('datasetBuild', 'is not', null))
+          .$castTo<boolean>()
+          .as('geocoded'),
+        jsonArrayFrom(
+          eb
+            .selectFrom('located')
+            .select(['country', assetCount, coverAssetId])
+            .where('country', 'is not', null)
+            .where('country', '!=', '')
+            .groupBy('country')
+            .orderBy(byCount)
+            .orderBy('country')
+            .$narrowType<{ country: NotNull }>(),
+        ).as('countries'),
+        jsonArrayFrom(
+          eb
+            .selectFrom('located')
+            .select(['country', 'state', 'city', assetCount, coverAssetId])
+            .where('city', 'is not', null)
+            .where('city', '!=', '')
+            .groupBy(['country', 'state', 'city'])
+            .orderBy('city')
+            .orderBy('state')
+            .orderBy('country')
+            .$narrowType<{ city: NotNull }>(),
+        ).as('cities'),
+        jsonArrayFrom(
+          eb
+            .selectFrom('located')
+            .select(['countryCode', 'state', 'city', 'landmark', assetCount, coverAssetId])
+            .where('landmark', 'is not', null)
+            .where('landmark', '!=', '')
+            .groupBy(['countryCode', 'state', 'city', 'landmark'])
+            .orderBy(byCount)
+            .orderBy('landmark')
+            .orderBy('city')
+            .orderBy('state')
+            .orderBy('countryCode')
+            .$narrowType<{ landmark: NotNull }>(),
+        ).as('landmarks'),
+      ])
+      .executeTakeFirstOrThrow();
   }
 
   async upsert(assetId: string, embedding: string): Promise<void> {

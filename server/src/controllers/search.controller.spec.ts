@@ -2,6 +2,7 @@ import request from 'supertest';
 import { SearchController } from 'src/controllers/search.controller.js';
 import { SearchService } from 'src/services/search.service.js';
 import { errorDto } from 'test/medium/responses.js';
+import { factory } from 'test/small.factory.js';
 import { ControllerContext, controllerSetup, mockBaseService } from 'test/utils.js';
 
 describe(SearchController.name, () => {
@@ -55,6 +56,19 @@ describe(SearchController.name, () => {
     it.each(['en;q=bad', 'en ;q=0.5'])('rejects an invalid language preference %j', async (lang) => {
       await request(ctx.getHttpServer()).get('/search/places').query({ name: 'Fixture', lang }).expect(400);
       expect(service.searchPlaces).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('GET /search/geo-summary', () => {
+    it('returns the summary for the authenticated user', async () => {
+      const auth = factory.auth();
+      const summary = { geocoded: false, countries: [], cities: [], landmarks: [] };
+      ctx.authenticate.mockResolvedValue(auth);
+      service.getGeoSummary.mockResolvedValue(summary);
+
+      await request(ctx.getHttpServer()).get('/search/geo-summary').expect(200, summary);
+
+      expect(service.getGeoSummary).toHaveBeenCalledWith(auth);
     });
   });
 

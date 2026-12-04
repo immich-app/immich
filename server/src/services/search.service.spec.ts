@@ -7,8 +7,10 @@ import { AssetOrder, AssetVisibility, SearchOrderField } from 'src/enum.js';
 import { SearchService } from 'src/services/search.service.js';
 import { AssetFactory } from 'test/factories/asset.factory.js';
 import { AuthFactory } from 'test/factories/auth.factory.js';
+import { PartnerFactory } from 'test/factories/partner.factory.js';
+import { UserFactory } from 'test/factories/user.factory.js';
 import { authStub } from 'test/fixtures/auth.stub.js';
-import { getForAsset } from 'test/mappers.js';
+import { getForAsset, getForPartner } from 'test/mappers.js';
 import { newUuid } from 'test/small.factory.js';
 import { ServiceMocks, newTestService } from 'test/utils.js';
 
@@ -157,6 +159,29 @@ describe(SearchService.name, () => {
       const result = await sut.getExploreData(auth);
 
       expect(result).toEqual(expectedResponse);
+    });
+  });
+
+  describe('getGeoSummary', () => {
+    it('summarizes the assets of the user and of partners shown in the timeline', async () => {
+      const auth = AuthFactory.create();
+      const inTimeline = UserFactory.create();
+      const notInTimeline = UserFactory.create();
+      const summary = {
+        geocoded: true,
+        countries: [{ country: 'United States', assetCount: 2, coverAssetId: newUuid() }],
+        cities: [],
+        landmarks: [],
+      };
+      mocks.partner.getAll.mockResolvedValue([
+        getForPartner(PartnerFactory.from({ inTimeline: true }).sharedBy(inTimeline).sharedWith(auth.user).build()),
+        getForPartner(PartnerFactory.from({ inTimeline: false }).sharedBy(notInTimeline).sharedWith(auth.user).build()),
+      ]);
+      mocks.search.getGeoSummary.mockResolvedValue(summary);
+
+      await expect(sut.getGeoSummary(auth)).resolves.toEqual(summary);
+
+      expect(mocks.search.getGeoSummary).toHaveBeenCalledWith([auth.user.id, inTimeline.id]);
     });
   });
 

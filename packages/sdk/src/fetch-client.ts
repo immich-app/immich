@@ -2628,6 +2628,50 @@ export type SearchExploreResponseDto = {
     fieldName: string;
     items: SearchExploreItem[];
 };
+export type GeoSummaryCityDto = {
+    /** Number of assets in the group */
+    assetCount: number;
+    /** City name */
+    city: string;
+    /** Country name */
+    country: string | null;
+    /** ID of the most recent asset in the group */
+    coverAssetId: string;
+    /** State/Province name */
+    state: string | null;
+};
+export type GeoSummaryCountryDto = {
+    /** Number of assets in the group */
+    assetCount: number;
+    /** Country name */
+    country: string;
+    /** ID of the most recent asset in the group */
+    coverAssetId: string;
+};
+export type GeoSummaryLandmarkDto = {
+    /** Number of assets in the group */
+    assetCount: number;
+    /** City name */
+    city: string | null;
+    /** Display country code (ISO 3166-1 alpha-2) */
+    countryCode: string | null;
+    /** ID of the most recent asset in the group */
+    coverAssetId: string;
+    /** Landmark name */
+    landmark: string;
+    /** State/Province name */
+    state: string | null;
+};
+export type SearchGeoSummaryResponseDto = {
+    /** Cities in name order */
+    cities: GeoSummaryCityDto[];
+    /** Countries, most assets first */
+    countries: GeoSummaryCountryDto[];
+    /** Whether any summarized asset has a geocoder answer */
+    geocoded: boolean;
+    /** Landmarks, most assets first */
+    landmarks: GeoSummaryLandmarkDto[];
+};
 export type IdsFilter = {
     all?: string[];
     "any"?: string[];
@@ -7166,6 +7210,17 @@ export function getExploreData(opts?: Oazapfts.RequestOpts) {
         status: 200;
         data: SearchExploreResponseDto[];
     }>("/search/explore", {
+        ...opts
+    }));
+}
+/**
+ * Retrieve geo summary
+ */
+export function getGeoSummary(opts?: Oazapfts.RequestOpts) {
+    return oazapfts.ok(oazapfts.fetchJson<{
+        status: 200;
+        data: SearchGeoSummaryResponseDto;
+    }>("/search/geo-summary", {
         ...opts
     }));
 }
