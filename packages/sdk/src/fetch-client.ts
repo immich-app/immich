@@ -3581,9 +3581,9 @@ export type AdminOnboardingUpdateDto = {
     isOnboarded: boolean;
 };
 export type ReverseGeocodingStateResponseDto = {
-    /** Last import file name */
+    /** Name of the served place dataset */
     lastImportFileName: string | null;
-    /** Last update timestamp */
+    /** Build date of the served place dataset */
     lastUpdate: string | null;
 };
 export type TagCreateDto = {

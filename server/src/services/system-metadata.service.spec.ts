@@ -1,6 +1,7 @@
 import { SystemMetadataKey } from 'src/enum.js';
 import { Resource } from 'src/resource-paths.js';
 import { SystemMetadataService } from 'src/services/system-metadata.service.js';
+import { geocoderStamp } from 'test/fixtures/geocoder.stub.js';
 import { mockAdmins } from 'test/repositories/user.repository.mock.js';
 import { ServiceMocks, expectResourceEvents, newTestService } from 'test/utils.js';
 
@@ -54,19 +55,23 @@ describe(SystemMetadataService.name, () => {
   });
 
   describe('getReverseGeocodingState', () => {
-    it('should get reverse geocoding state', async () => {
-      mocks.systemMetadata.get.mockResolvedValue({ lastUpdate: '2024-01-01', lastImportFileName: 'foo.bar' });
-      await expect(sut.getReverseGeocodingState()).resolves.toEqual({
-        lastUpdate: '2024-01-01',
-        lastImportFileName: 'foo.bar',
+    it('should describe the served dataset', () => {
+      mocks.geocoder.serving.mockReturnValue({
+        name: 'bundled',
+        path: '/build/geocoder/cities',
+        source: 'bundled',
+        stamp: geocoderStamp,
+        bytes: 42,
       });
+
+      expect(sut.getReverseGeocodingState()).toEqual({ lastUpdate: '2026-12-02', lastImportFileName: 'bundled' });
+      expect(mocks.systemMetadata.get).not.toHaveBeenCalled();
     });
 
-    it('should default reverse geocoding state to null', async () => {
-      await expect(sut.getReverseGeocodingState()).resolves.toEqual({
-        lastUpdate: null,
-        lastImportFileName: null,
-      });
+    it('should be empty while no dataset is served', () => {
+      mocks.geocoder.serving.mockReturnValue(null);
+
+      expect(sut.getReverseGeocodingState()).toEqual({ lastUpdate: null, lastImportFileName: null });
     });
   });
 });

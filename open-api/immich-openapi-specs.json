@@ -16596,7 +16596,8 @@
     },
     "/system-metadata/reverse-geocoding-state": {
       "get": {
-        "description": "Retrieve the current state of the reverse geocoding import.",
+        "deprecated": true,
+        "description": "Retrieve the build date and name of the place dataset this worker serves.",
         "operationId": "getReverseGeocodingState",
         "parameters": [],
         "responses": {
@@ -16624,7 +16625,8 @@
         ],
         "summary": "Retrieve reverse geocoding state",
         "tags": [
-          "System metadata"
+          "System metadata",
+          "Deprecated"
         ],
         "x-immich-admin-only": true,
         "x-immich-history": [
@@ -16639,10 +16641,15 @@
           {
             "state": "Stable",
             "version": "v2"
+          },
+          {
+            "replacementId": "getGeocoderStatus",
+            "state": "Deprecated",
+            "version": "v3.5.0"
           }
         ],
         "x-immich-permission": "systemMetadata.read",
-        "x-immich-state": "Stable"
+        "x-immich-state": "Deprecated"
       }
     },
     "/system-metadata/version-check-state": {
@@ -30194,14 +30201,14 @@
       "ReverseGeocodingStateResponseDto": {
         "properties": {
           "lastImportFileName": {
-            "description": "Last import file name",
+            "description": "Name of the served place dataset",
             "type": [
               "string",
               "null"
             ]
           },
           "lastUpdate": {
-            "description": "Last update timestamp",
+            "description": "Build date of the served place dataset",
             "type": [
               "string",
               "null"
