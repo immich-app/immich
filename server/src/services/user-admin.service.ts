@@ -88,8 +88,11 @@ export class UserAdminService extends BaseService {
       }
     }
 
+    let password: string | null | undefined;
     if (dto.password) {
-      dto.password = await this.cryptoRepository.hashBcrypt(dto.password, SALT_ROUNDS);
+      password = await this.cryptoRepository.hashBcrypt(dto.password, SALT_ROUNDS);
+    } else if (dto.password === '') {
+      password = null;
     }
 
     if (dto.pinCode) {
@@ -100,7 +103,7 @@ export class UserAdminService extends BaseService {
       dto.storageLabel = null;
     }
 
-    const updatedUser = await this.userRepository.update(id, { ...dto, updatedAt: new Date() });
+    const updatedUser = await this.userRepository.update(id, { ...dto, password, updatedAt: new Date() });
     await this.sendUserUpdate(id);
 
     return mapUserAdmin(updatedUser);
