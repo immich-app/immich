@@ -1,0 +1,69 @@
+<script lang="ts">
+  import GeocoderPresetCards from '#lib/components/admin-settings/GeocoderPresetCards.svelte';
+  import { createMutation, createPreloadedQuery, createQuery } from '#lib/queries/client.ts';
+  import { getAdminConfigQuery, updateAdminConfigMutation } from '#lib/queries/config-admin.query.ts';
+  import {
+    createGeocodeRequestMutation,
+    getGeocoderPresetsQuery,
+    getGeocoderStatusQuery,
+  } from '#lib/queries/geocoder.query.ts';
+  import { getGeocoderMirrorHost, getGeocoderOverrides, newRequestId } from '#lib/utils/geocoder.ts';
+  import { GeocoderUpdates } from '@immich/sdk';
+  import { Checkbox, Label, Text } from '@immich/ui';
+  import { t } from 'svelte-i18n';
+
+  const config = createPreloadedQuery(getAdminConfigQuery);
+  const saved = $derived(config.data.reverseGeocoding.geocoder);
+  const presetsQuery = createQuery(() => getGeocoderPresetsQuery(getGeocoderOverrides(saved)));
+  const statusQuery = createQuery(() => getGeocoderStatusQuery());
+  const updateConfig = createMutation(updateAdminConfigMutation);
+  const requestRegeocode = createMutation(createGeocodeRequestMutation);
+
+  let preset = $state(config.data.reverseGeocoding.geocoder.preset);
+  let regeocode = $state(false);
+  const host = $derived(getGeocoderMirrorHost(saved.mirrorUrl));
+
+  export const save = async () => {
+    const { reverseGeocoding } = config.data;
+    if (preset !== reverseGeocoding.geocoder.preset) {
+      await updateConfig.mutateAsync({
+        reverseGeocoding: { ...reverseGeocoding, geocoder: { ...reverseGeocoding.geocoder, preset } },
+      });
+    }
+    if (regeocode) {
+      const { customize } = reverseGeocoding.geocoder;
+      await requestRegeocode.mutateAsync([
+        { geocodeRequestCreateDto: { requestId: newRequestId(), preset, customize } },
+      ]);
+      regeocode = false;
+    }
+  };
+</script>
+
+<div class="flex flex-col gap-4">
+  <p>{$t('admin.geocoder_onboarding_description')}</p>
+  <Text size="small" color="muted">
+    {$t(
+      saved.updates === GeocoderUpdates.Mirror
+        ? 'admin.geocoder_onboarding_mirror'
+        : 'admin.geocoder_onboarding_updates_off',
+      { values: { host } },
+    )}
+  </Text>
+
+  <GeocoderPresetCards
+    bind:preset
+    catalog={presetsQuery.data}
+    isError={presetsQuery.isError}
+    updates={saved.updates}
+    serving={statusQuery.data?.serving ?? null}
+  />
+
+  <div class="flex items-start gap-2">
+    <Checkbox id="geocoder-regeocode" size="tiny" bind:checked={regeocode} />
+    <div class="flex flex-col">
+      <Label label={$t('admin.geocoder_regeocode')} for="geocoder-regeocode" size="small" />
+      <Text size="tiny" color="muted">{$t('admin.geocoder_regeocode_description')}</Text>
+    </div>
+  </div>
+</div>

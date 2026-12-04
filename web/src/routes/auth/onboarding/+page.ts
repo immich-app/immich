@@ -15,6 +15,8 @@ import {
 import { redirect } from '@sveltejs/kit';
 import type { PageLoad } from './$types';
 
+const configFieldSteps = new Set(['storage_template', 'geocoder']);
+
 export const load = (async ({ url }) => {
   await authenticate(url);
   const { isAdmin } = authManager.user;
@@ -34,7 +36,7 @@ export const load = (async ({ url }) => {
   if (requestedStep !== null && !steps.includes(requestedStep)) {
     redirect(307, onboardingRoute(continueUrl, steps[0]));
   }
-  if (adminSteps.includes('storage_template')) {
+  if (adminSteps.some((id) => configFieldSteps.has(id))) {
     await queryClient.query(getAdminConfigFieldsQuery());
   }
 

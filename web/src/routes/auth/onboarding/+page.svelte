@@ -14,6 +14,7 @@
     mdiCloudCheckOutline,
     mdiHarddisk,
     mdiIncognito,
+    mdiMapMarkerOutline,
     mdiThemeLightDark,
     mdiTranslate,
   } from '@mdi/js';
@@ -24,6 +25,7 @@
   import type { PageData } from './$types';
   import OnboardingBackup from './OnboardingBackup.svelte';
   import OnboardingCard from './OnboardingCard.svelte';
+  import OnboardingGeocoder from './OnboardingGeocoder.svelte';
   import OnboardingHello from './OnboardingHello.svelte';
   import OnboardingLanguage from './OnboardingLanguage.svelte';
   import OnboardingMobileApp from './OnboardingMobileApp.svelte';
@@ -54,6 +56,7 @@
     },
     backup: { component: OnboardingBackup, title: 'admin.backup_onboarding_title', icon: mdiCloudCheckOutline },
     mobile_app: { component: OnboardingMobileApp, title: 'mobile_app', icon: mdiCellphoneArrowDownVariant },
+    geocoder: { component: OnboardingGeocoder, title: 'admin.geocoder_onboarding_title', icon: mdiMapMarkerOutline },
   };
 
   const server = createPreloadedQuery(getServerConfigQuery);

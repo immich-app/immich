@@ -9,7 +9,7 @@ import { redirect } from '@sveltejs/kit';
 
 const initialStepIds = new Set(initialOnboardingSteps.map(({ id }) => id));
 
-export const adminOnboardingStepIds: readonly string[] = legacyAdminOnboardingStepIds;
+export const adminOnboardingStepIds: readonly string[] = [...legacyAdminOnboardingStepIds, 'geocoder'];
 
 export const getPendingAdminSteps = (
   progress: AdminOnboardingProgressResponseDto | null,

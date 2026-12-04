@@ -1,4 +1,12 @@
-import { getAdminOnboarding, getMyAdminOnboarding, setUserOnboarding, updateUserAdmin } from '@immich/sdk';
+import {
+  GeocoderPreset,
+  getAdminConfig,
+  getAdminOnboarding,
+  getMyAdminOnboarding,
+  setUserOnboarding,
+  updateAdminConfig,
+  updateUserAdmin,
+} from '@immich/sdk';
 import { expect, test } from '@playwright/test';
 import { asBearerAuth, utils } from 'src/utils.js';
 
@@ -54,6 +62,55 @@ test.describe('Registration', () => {
       await expect(otherPage.getByText('Backups', { exact: true })).toBeVisible();
     } finally {
       await otherContext.close();
+    }
+  });
+
+  test('offers the place dataset step once while the geocoder serves place names', async ({ context, page }) => {
+    const admin = await utils.adminSetup();
+    const headers = asBearerAuth(admin.accessToken);
+    await setUserOnboarding({ onboardingDto: { isOnboarded: true } }, { headers });
+    await expect(getMyAdminOnboarding({ headers })).resolves.toEqual({ pendingSteps: [] });
+
+    const config = await getAdminConfig({ headers });
+    const { reverseGeocoding } = config;
+    await updateAdminConfig(
+      {
+        adminConfigDto: {
+          ...config,
+          reverseGeocoding: { ...reverseGeocoding, geocoder: { ...reverseGeocoding.geocoder, enabled: true } },
+        },
+      },
+      { headers },
+    );
+    try {
+      await expect(getMyAdminOnboarding({ headers })).resolves.toEqual({ pendingSteps: ['geocoder'] });
+      await utils.setAuthCookies(context, admin.accessToken);
+
+      await page.goto('/albums');
+      await expect(page).toHaveURL('/auth/onboarding?step=geocoder&continue=%2Falbums');
+      await expect(page.getByText('Place names', { exact: true })).toBeVisible();
+      await expect(page.getByRole('radio', { name: /^Cities/ })).toBeChecked();
+      await expect(page.getByText('Included', { exact: true })).toBeVisible();
+
+      await page.getByRole('checkbox', { name: 'Re-geocode all photos' }).click();
+      const request = page.waitForResponse(
+        (response) =>
+          response.request().method() === 'POST' && response.url().endsWith('/api/admin/geocoder/geocode-requests'),
+      );
+      await page.getByRole('button', { name: 'Done' }).click();
+      const response = await request;
+      expect(response.status()).toBe(201);
+      expect(response.request().postDataJSON()).toMatchObject({ preset: GeocoderPreset.Cities });
+      await expect(page).toHaveURL('/albums');
+      await expect(getMyAdminOnboarding({ headers })).resolves.toEqual({ pendingSteps: [] });
+      await expect(getAdminConfig({ headers })).resolves.toMatchObject({
+        reverseGeocoding: { geocoder: { preset: GeocoderPreset.Cities } },
+      });
+
+      await page.goto('/auth/onboarding?step=geocoder&continue=%2Fphotos');
+      await expect(page).toHaveURL('/photos');
+    } finally {
+      await utils.resetAdminConfig(admin.accessToken);
     }
   });
 

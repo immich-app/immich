@@ -1,5 +1,10 @@
 import { UUID_REGEX } from '#lib/constants.ts';
-import { getGeocoderOverrides, isGeocoderSelectionChanged, newRequestId } from '#lib/utils/geocoder.ts';
+import {
+  getGeocoderMirrorHost,
+  getGeocoderOverrides,
+  isGeocoderSelectionChanged,
+  newRequestId,
+} from '#lib/utils/geocoder.ts';
 import { GeocoderPreset } from '@immich/sdk';
 
 const customize = { region: null, mode: null, quality: null, poiTier: null, water: null, names: null };
@@ -22,6 +27,16 @@ describe('getGeocoderOverrides', () => {
       region: 'europe',
       poiTier: 'major',
     });
+  });
+});
+
+describe('getGeocoderMirrorHost', () => {
+  it.each([
+    ['the host of a web mirror', 'https://mirror.example.com:8443/geocoder', 'mirror.example.com:8443'],
+    ['the whole address of a mounted mirror', 'file:///mnt/geocoder', 'file:///mnt/geocoder'],
+    ['an address it cannot parse as is', 'mirror', 'mirror'],
+  ])('names %s', (_, mirrorUrl, host) => {
+    expect(getGeocoderMirrorHost(mirrorUrl)).toBe(host);
   });
 });
 

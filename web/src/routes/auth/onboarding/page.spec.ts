@@ -1,9 +1,12 @@
+import { UUID_REGEX } from '#lib/constants.ts';
 import { queryClient } from '#lib/queries/client.ts';
 import { getServerConfigQuery } from '#lib/queries/server-info.query.ts';
 import { Route } from '#lib/route.ts';
+import type { MockData } from '#test/common/data.ts';
+import type { MockApi } from '#test/common/dispatcher.ts';
 import { test } from '#test/unit/fixtures.ts';
-import { ConfigSource } from '@immich/sdk';
-import { expect } from 'vitest';
+import { ConfigSource, GeocoderPreset, GeocoderUpdates } from '@immich/sdk';
+import { describe, expect } from 'vitest';
 import { page } from 'vitest/browser';
 import Page from './+page.svelte';
 import { load } from './+page.ts';
@@ -205,4 +208,215 @@ test('saves settings when going back and keeps the admin step pending', async ({
   });
   expect(api.updateMyAdminOnboarding).not.toHaveBeenCalled();
   expect(router.url.searchParams.get('step')).toBe('language');
+});
+
+describe('geocoder step', () => {
+  const preset = (name: string) => page.getByRole('radio', { name, exact: false });
+  const regeocodeCheckbox = () => page.getByRole('checkbox', { name: 'admin.geocoder_regeocode', exact: true });
+
+  const showGeocoderStep = (data: MockData) => {
+    data.adminConfig.reverseGeocoding.geocoder.enabled = true;
+    data.adminOnboardingSteps = ['geocoder'];
+  };
+
+  const recordSaveOrder = (data: MockData, api: MockApi) => {
+    const calls: string[] = [];
+    api.on({
+      updateAdminConfig: ({ body }) => {
+        calls.push('config');
+        return { json: data.updateAdminConfig(body) };
+      },
+      createGeocodeRequest: ({ body }) => {
+        calls.push('request');
+        return { status: 201, json: { requestId: body.requestId, queued: false } };
+      },
+      updateMyAdminOnboarding: ({ body }) => {
+        calls.push('acknowledge');
+        data.seenAdminOnboardingSteps.add(body.stepId);
+        return { status: 204 };
+      },
+    });
+    return calls;
+  };
+
+  test.beforeEach(async ({ data, router }) => {
+    showGeocoderStep(data);
+    await router.goto(Route.onboarding({ step: 'geocoder', continue: '/albums' }));
+  });
+
+  test('shows the included Cities dataset selected and re-geocoding unchecked', async ({ render }) => {
+    await render(Page, load);
+
+    await expect.element(page.getByText('admin.geocoder_onboarding_title', { exact: true })).toBeVisible();
+    await expect.element(preset('admin.geocoder_preset_cities')).toBeChecked();
+    await expect.element(page.getByText('admin.geocoder_included', { exact: true })).toBeVisible();
+    await expect.element(page.getByText('admin.geocoder_onboarding_updates_off', { exact: true })).toBeVisible();
+    await expect.element(regeocodeCheckbox()).not.toBeChecked();
+  });
+
+  test('shows the selection and dataset mirror another admin saved', async ({ data, render }) => {
+    data.adminConfig.reverseGeocoding.geocoder.preset = GeocoderPreset.Streets;
+    data.adminConfig.reverseGeocoding.geocoder.updates = GeocoderUpdates.Mirror;
+    await render(Page, load);
+
+    await expect.element(preset('admin.geocoder_preset_streets')).toBeChecked();
+    await expect.element(page.getByText('admin.geocoder_onboarding_mirror', { exact: true })).toBeVisible();
+    await expect
+      .element(page.getByText('admin.geocoder_preset_needs_updates', { exact: true }))
+      .not.toBeInTheDocument();
+  });
+
+  test('acknowledges an unchanged selection without saving it', async ({ render, settle, api, app, router }) => {
+    await render(Page, load);
+
+    await app.onboarding.doneButton.click();
+    await settle();
+
+    expect(api.updateMyAdminOnboarding).toHaveBeenCalledWith({ body: { stepId: 'geocoder' } });
+    expect(api.updateAdminConfig).not.toHaveBeenCalled();
+    expect(api.createGeocodeRequest).not.toHaveBeenCalled();
+    expect(router.url.pathname).toBe('/albums');
+  });
+
+  test('saves a new preset before acknowledging the step', async ({ data, render, settle, api, app }) => {
+    const calls = recordSaveOrder(data, api);
+    await render(Page, load);
+
+    await preset('admin.geocoder_preset_standard').click();
+    await expect.element(page.getByText('admin.geocoder_preset_needs_updates', { exact: true })).toBeVisible();
+    await app.onboarding.doneButton.click();
+    await settle();
+
+    expect(api.updateAdminConfig).toHaveBeenCalledWith({
+      body: expect.objectContaining({
+        reverseGeocoding: expect.objectContaining({
+          geocoder: expect.objectContaining({ preset: GeocoderPreset.Standard }),
+        }),
+      }),
+    });
+    expect(api.updateMyAdminOnboarding).toHaveBeenCalledWith({ body: { stepId: 'geocoder' } });
+    expect(api.createGeocodeRequest).not.toHaveBeenCalled();
+    expect(calls).toEqual(['config', 'acknowledge']);
+  });
+
+  test('requests a re-geocode of the saved selection before acknowledging the step', async ({
+    data,
+    render,
+    settle,
+    api,
+    app,
+  }) => {
+    const calls = recordSaveOrder(data, api);
+    await render(Page, load);
+
+    await preset('admin.geocoder_preset_standard').click();
+    await regeocodeCheckbox().click();
+    await app.onboarding.doneButton.click();
+    await settle();
+
+    expect(api.updateAdminConfig).toHaveBeenCalled();
+    expect(api.createGeocodeRequest).toHaveBeenCalledWith({
+      body: {
+        requestId: expect.stringMatching(UUID_REGEX),
+        preset: GeocoderPreset.Standard,
+        customize: data.adminConfig.reverseGeocoding.geocoder.customize,
+      },
+    });
+    expect(api.updateMyAdminOnboarding).toHaveBeenCalledWith({ body: { stepId: 'geocoder' } });
+    expect(calls).toEqual(['config', 'request', 'acknowledge']);
+  });
+
+  test('requests a re-geocode of an unchanged selection', async ({ data, render, settle, api, app }) => {
+    await render(Page, load);
+
+    await regeocodeCheckbox().click();
+    await app.onboarding.doneButton.click();
+    await settle();
+
+    expect(api.updateAdminConfig).not.toHaveBeenCalled();
+    expect(api.createGeocodeRequest).toHaveBeenCalledWith({
+      body: {
+        requestId: expect.stringMatching(UUID_REGEX),
+        preset: GeocoderPreset.Cities,
+        customize: data.adminConfig.reverseGeocoding.geocoder.customize,
+      },
+    });
+    expect(api.updateMyAdminOnboarding).toHaveBeenCalledWith({ body: { stepId: 'geocoder' } });
+  });
+
+  test('keeps the step pending when the re-geocode request fails', async ({
+    render,
+    settle,
+    api,
+    app,
+    router,
+    logger,
+  }) => {
+    api.on({ createGeocodeRequest: () => ({ status: 400, json: { message: 'Bad request', statusCode: 400 } }) });
+    await render(Page, load);
+
+    await regeocodeCheckbox().click();
+    await app.onboarding.doneButton.click();
+    await settle();
+
+    expect(api.createGeocodeRequest).toHaveBeenCalled();
+    expect(api.updateMyAdminOnboarding).not.toHaveBeenCalled();
+    expect(router.url.pathname).toBe(Route.onboarding());
+    expect(logger.error).toHaveBeenCalledWith(/handleError/);
+  });
+
+  test('requests no re-geocode when the new preset fails to save', async ({
+    render,
+    settle,
+    api,
+    app,
+    router,
+    logger,
+  }) => {
+    api.on({ updateAdminConfig: () => ({ status: 400, json: { message: 'Bad request', statusCode: 400 } }) });
+    await render(Page, load);
+
+    await preset('admin.geocoder_preset_standard').click();
+    await regeocodeCheckbox().click();
+    await app.onboarding.doneButton.click();
+    await settle();
+
+    expect(api.updateAdminConfig).toHaveBeenCalled();
+    expect(api.createGeocodeRequest).not.toHaveBeenCalled();
+    expect(api.updateMyAdminOnboarding).not.toHaveBeenCalled();
+    expect(router.url.pathname).toBe(Route.onboarding());
+    expect(logger.error).toHaveBeenCalledWith(/handleError/);
+  });
+
+  test('locks the preset set by an environment variable', async ({ data, render }) => {
+    const envName = 'IMMICH_CONFIG_REVERSE_GEOCODING_GEOCODER_PRESET';
+    data.adminConfigFields = [
+      {
+        key: 'reverseGeocoding.geocoder.preset',
+        envName,
+        value: GeocoderPreset.Cities,
+        sources: [{ source: ConfigSource.Env, value: GeocoderPreset.Cities }],
+        isEditable: false,
+      },
+    ];
+    await render(Page, load);
+
+    await expect.element(preset('admin.geocoder_preset_standard')).toBeDisabled();
+    await expect.element(page.getByText(envName, { exact: true })).toBeVisible();
+    await expect.element(regeocodeCheckbox()).toBeEnabled();
+  });
+
+  test('skips the step without saving or re-geocoding', async ({ render, settle, api, router }) => {
+    await render(Page, load);
+
+    await preset('admin.geocoder_preset_standard').click();
+    await regeocodeCheckbox().click();
+    await page.getByRole('button', { name: 'skip', exact: true }).click();
+    await settle();
+
+    expect(api.updateMyAdminOnboarding).toHaveBeenCalledWith({ body: { stepId: 'geocoder' } });
+    expect(api.updateAdminConfig).not.toHaveBeenCalled();
+    expect(api.createGeocodeRequest).not.toHaveBeenCalled();
+    expect(router.url.pathname).toBe('/albums');
+  });
 });

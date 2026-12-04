@@ -113,7 +113,11 @@ export const MOBILE_REDIRECT = 'app.immich:///oauth-callback';
 export const LOGIN_URL = '/auth/login?autoLaunch=0';
 
 export const LEGACY_ADMIN_ONBOARDING_STEPS = ['server_privacy', 'storage_template', 'backup'] as const;
-export const ADMIN_ONBOARDING_STEPS: readonly string[] = [...LEGACY_ADMIN_ONBOARDING_STEPS];
+export const GEOCODER_ADMIN_ONBOARDING_STEP = 'geocoder';
+export const ADMIN_ONBOARDING_STEPS: readonly string[] = [
+  ...LEGACY_ADMIN_ONBOARDING_STEPS,
+  GEOCODER_ADMIN_ONBOARDING_STEP,
+];
 
 export const excludePaths = ['/.well-known/immich', '/.well-known/webauthn', '/custom.css', '/favicon.ico'];
 
