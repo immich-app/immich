@@ -1463,7 +1463,7 @@ describe(PersonService.name, () => {
       const { user: owner } = await ctx.newUser();
       const { user: user1 } = await ctx.newUser({ clusterGroupId: owner.clusterGroupId });
       const { person } = await ctx.newPerson({ ownerId: owner.id, name: 'Owner name', birthDate: '1990-01-01' });
-      await ctx.newPerson({ ownerId: user1.id, personGroupId: person.personGroupId, name: '', birthDate: null });
+      await ctx.newPerson({ ownerId: user1.id, personGroupId: person.personGroupId, name: null, birthDate: null });
 
       await sut.upsertPeopleUsers(factory.auth({ user: owner }), {
         personIds: [person.personGroupId],

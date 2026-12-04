@@ -5,6 +5,7 @@ import {
   type ExpressionBuilder,
   type Insertable,
   type Kysely,
+  type NotNull,
   type SqlBool,
   type Updateable,
 } from 'kysely';
@@ -360,6 +361,7 @@ export class PersonRepository {
         return isLeapDayBirthday ? eb.or([bornOn(month, day), bornOn(2, 29)]) : bornOn(month, day);
       })
       .where(sql`date_part('year', person."birthDate")::int`, '<', year)
+      .$narrowType<{ name: NotNull }>()
       .execute();
 
     return people.map(({ personGroupId, name, birthYear, birthMonth, birthDay }) => ({
@@ -654,6 +656,7 @@ export class PersonRepository {
       .distinctOn((eb) => eb.fn('lower', ['person.name']))
       .where((eb) => eb.and([eb('person.ownerId', '=', userId), eb('person.name', '!=', '')]))
       .$if(!withHidden, (qb) => qb.where('person.isHidden', '=', false))
+      .$narrowType<{ name: NotNull }>()
       .execute();
   }
 

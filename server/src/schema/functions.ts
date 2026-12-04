@@ -231,12 +231,12 @@ export const person_user_after_insert = registerFunction({
       FROM inserted_rows i
       INNER JOIN person shared
         ON shared."ownerId" = i."sharedById" AND shared."personGroupId" = i."personGroupId"
-      ORDER BY i."sharedWithId", i."personGroupId", shared."name" = '', shared."birthDate" IS NULL
+      ORDER BY i."sharedWithId", i."personGroupId", shared."name" IS NULL, shared."birthDate" IS NULL
       ON CONFLICT ("ownerId", "personGroupId") DO UPDATE
       SET
-        "name" = CASE WHEN person."name" = '' THEN EXCLUDED."name" ELSE person."name" END,
+        "name" = COALESCE(person."name", EXCLUDED."name"),
         "birthDate" = COALESCE(person."birthDate", EXCLUDED."birthDate")
-      WHERE (person."name" = '' AND EXCLUDED."name" <> '')
+      WHERE (person."name" IS NULL AND EXCLUDED."name" IS NOT NULL)
         OR (person."birthDate" IS NULL AND EXCLUDED."birthDate" IS NOT NULL);
       RETURN NULL;
     END`,

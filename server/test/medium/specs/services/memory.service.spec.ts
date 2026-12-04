@@ -559,7 +559,7 @@ describe(MemoryService.name, () => {
       const memoryRepo = ctx.get(MemoryRepository);
       const now = DateTime.fromObject({ year: 2025, month: 6, day: 10 }, { zone: 'utc' }) as DateTime<true>;
       const { user } = await ctx.newUser();
-      const { person } = await ctx.newPerson({ ownerId: user.id, name: '', birthDate: '1990-06-13' });
+      const { person } = await ctx.newPerson({ ownerId: user.id, name: null, birthDate: '1990-06-13' });
       await newPersonAsset(ctx, { ownerId: user.id, personGroupId: person.personGroupId });
 
       vi.setSystemTime(now.toJSDate());
