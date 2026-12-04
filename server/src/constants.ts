@@ -23,7 +23,7 @@ export const ErrorMessages = {
 
 export const POSTGRES_VERSION_RANGE = '>=14.0.0';
 export const VECTORCHORD_VERSION_RANGE = '>=0.3 <2';
-export const VECTOR_VERSION_RANGE = '>=0.5 <1';
+export const VECTOR_VERSION_RANGE = '>=0.7 <1';
 
 export const ASSET_VISIBILITY_DEPENDENT_PATHS = [
   Resource.albums(),
