@@ -88,10 +88,6 @@ export class UserAdminService extends BaseService {
       }
     }
 
-    if (dto.password?.trim() === '') {
-      throw new BadRequestException('Password cannot be empty');
-    }
-
     if (dto.password) {
       dto.password = await this.cryptoRepository.hashBcrypt(dto.password, SALT_ROUNDS);
     }

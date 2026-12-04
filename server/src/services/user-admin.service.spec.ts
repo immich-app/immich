@@ -130,14 +130,6 @@ describe(UserAdminService.name, () => {
       });
     });
 
-    it.each(['', ' '.repeat(3)])('should reject %j as a password', async (password) => {
-      await expect(sut.update(authStub.admin, userStub.user1.id, { password })).rejects.toBeInstanceOf(
-        BadRequestException,
-      );
-      expect(mocks.user.update).not.toHaveBeenCalled();
-      expect(mocks.crypto.hashBcrypt).not.toHaveBeenCalled();
-    });
-
     it('should not change an email to one already in use', async () => {
       const dto = { id: userStub.user1.id, email: 'updated@test.com' };
 
