@@ -112,6 +112,32 @@ test('filters the landmarks by name or city on the server', async ({ data, route
   expect(api.getLandmarks).toHaveBeenCalledWith({ params: { query: 'paris', size: landmarkPageSize } });
 });
 
+test('loads a repeated search again from the server', async ({ data, router, render, settle, api }) => {
+  const eiffel = landmarkAsset('Eiffel Tower', 'Paris');
+  data.addAssets([eiffel, landmarkAsset('Louvre', 'Paris'), landmarkAsset('Pont du Gard', 'Vers-Pont-du-Gard')]);
+  await router.goto(Route.landmarks());
+  await render(Page, load);
+  await settle();
+  const search = page.getByPlaceholder('search_landmarks');
+  const pontDuGard = page.getByRole('img', { name: 'Pont du Gard', exact: true });
+  await search.fill('paris');
+  await expect.element(pontDuGard).not.toBeInTheDocument();
+  await search.fill('');
+  await expect.element(pontDuGard).toBeInTheDocument();
+  data.deleteAssets([eiffel.id], true);
+
+  await search.fill('paris');
+
+  await expect.element(pontDuGard).not.toBeInTheDocument();
+  await expect.element(page.getByRole('img', { name: 'Eiffel Tower', exact: true })).not.toBeInTheDocument();
+  await expect.element(page.getByRole('img', { name: 'Louvre', exact: true })).toBeInTheDocument();
+  expect(api.getLandmarks.calls).toEqual([
+    { params: { size: landmarkPageSize } },
+    { params: { query: 'paris', size: landmarkPageSize } },
+    { params: { query: 'paris', size: landmarkPageSize } },
+  ]);
+});
+
 test('shows an empty page without landmarks', async ({ data, router, render, settle }) => {
   data.addAssets(factory.asset({ exifInfo: { city: 'Paris', country: 'France' } }));
   await router.goto(Route.landmarks());

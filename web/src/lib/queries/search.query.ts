@@ -77,6 +77,8 @@ export const getLandmarksQuery = (query: string) =>
       getLandmarks({ query: query || undefined, size: landmarkPageSize, cursor: pageParam }, { signal }),
     initialPageParam: undefined as string | undefined,
     getNextPageParam: ({ nextCursor }) => nextCursor ?? undefined,
+    // Only the full list is reloaded when the page opens, so a search drops its pages once nothing shows them.
+    ...(query && { gcTime: 0 }),
   });
 
 export const getExploreGeoSummaryQuery = () =>
