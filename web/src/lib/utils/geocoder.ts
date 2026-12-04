@@ -2,6 +2,7 @@ import {
   GeocoderPhase,
   GeocoderPreset,
   type AdminConfigGeocoderDto,
+  type GeocoderPresetDto,
   type GeocoderStatusResponseDto,
 } from '@immich/sdk';
 import { isEqual } from 'lodash-es';
@@ -58,6 +59,11 @@ export const isGeocoderInstalling = ({
 }: Pick<GeocoderStatusResponseDto, 'serving' | 'desiredPreset' | 'desiredSelection'>) =>
   !!serving &&
   (serving.preset !== desiredPreset || (!!desiredSelection && !isEqual(desiredSelection, serving.selection)));
+
+export const isGeocoderServingPreset = (
+  serving: GeocoderStatusResponseDto['serving'],
+  { preset, selection }: Pick<GeocoderPresetDto, 'preset' | 'selection'>,
+) => !!serving && !!selection && serving.preset === preset && isEqual(serving.selection, selection);
 
 export const isGeocoderSelectionChanged = (edited: Selection, saved: Selection) =>
   edited.preset !== saved.preset || !isEqual(edited.customize, saved.customize);

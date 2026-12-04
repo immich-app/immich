@@ -12,7 +12,12 @@
   import { getGeocoderPresetsQuery, getGeocoderStatusQuery } from '#lib/queries/geocoder.query.ts';
   import { locale } from '#lib/stores/preferences.store.ts';
   import { getByteUnitString } from '#lib/utils/byte-units.ts';
-  import { geocoderPresetText, getGeocoderOverrides, isGeocoderSelectionChanged } from '#lib/utils/geocoder.ts';
+  import {
+    geocoderPresetText,
+    getGeocoderOverrides,
+    isGeocoderSelectionChanged,
+    isGeocoderServingPreset,
+  } from '#lib/utils/geocoder.ts';
   import {
     GeocoderUpdates,
     type AdminConfigGeocoderDto,
@@ -51,7 +56,12 @@
   const catalog = $derived(presetsQuery.data);
   const selected = $derived(catalog?.presets.find(({ preset }) => preset === geocoder.preset));
   const selectionChanged = $derived(isGeocoderSelectionChanged(geocoder, saved));
-  const needsUpdates = $derived(geocoder.updates === GeocoderUpdates.Off && !!selected && !selected.bundled);
+  const needsUpdates = $derived(
+    geocoder.updates === GeocoderUpdates.Off &&
+      !!selected &&
+      !selected.bundled &&
+      !isGeocoderServingPreset(statusQuery.data?.serving ?? null, selected),
+  );
   const credits = $derived(statusQuery.data?.credits ?? []);
 
   const formatBytes = (bytes: number) => getByteUnitString(bytes, $locale);

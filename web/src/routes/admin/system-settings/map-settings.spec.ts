@@ -226,6 +226,28 @@ describe('reverse geocoding settings', () => {
     await expect.element(page.getByText('admin.geocoder_preset_needs_updates', { exact: true })).toBeVisible();
   });
 
+  test('does not warn about a downloaded preset that is already serving', async ({ data, render, app }) => {
+    enableGeocoder(data, GeocoderUpdates.Off);
+    data.adminConfig.reverseGeocoding.geocoder.preset = GeocoderPreset.Streets;
+    data.geocoderStatus.desiredPreset = GeocoderPreset.Streets;
+    data.geocoderStatus.serving = {
+      name: 'live-2026-12-03',
+      source: GeocoderSource.Live,
+      buildDate: '2026-12-03',
+      preset: GeocoderPreset.Streets,
+      selection,
+      bytes: 400 * 1024 ** 2,
+    };
+    await render(Page, load);
+    await open(app);
+
+    await expect.element(preset('admin.geocoder_preset_streets')).toBeChecked();
+    await expect.element(page.getByText('admin.geocoder_serving', { exact: true })).toBeVisible();
+    await expect
+      .element(page.getByText('admin.geocoder_preset_needs_updates', { exact: true }))
+      .not.toBeInTheDocument();
+  });
+
   test('sizes the presets with the Customise overrides', async ({ data, render, settle, api, app }) => {
     enableGeocoder(data);
     await render(Page, load);
