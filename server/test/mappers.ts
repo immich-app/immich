@@ -189,6 +189,7 @@ export const getForDetectedFaces = (asset: ReturnType<AssetFactory['build']>) =>
   visibility: asset.visibility,
   exifInfo: getDehydrated(asset.exifInfo),
   faces: asset.faces.map((face) => getDehydrated(face)),
+  edits: asset.edits.map(({ action, parameters }) => ({ action, parameters })) as AssetEditActionItem[],
   previewFile: asset.files
     .filter((file) => file.type === AssetFileType.Preview)
     .toSorted((a) => (a.isEdited ? -1 : 1))

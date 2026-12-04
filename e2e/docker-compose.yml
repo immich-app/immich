@@ -29,7 +29,7 @@ services:
       DB_USERNAME: postgres
       DB_PASSWORD: postgres
       DB_DATABASE_NAME: immich
-      IMMICH_MACHINE_LEARNING_ENABLED: 'false'
+      IMMICH_CONFIG_MACHINE_LEARNING_ENABLED: 'false'
       IMMICH_TELEMETRY_INCLUDE: all
       IMMICH_ENV: testing
       IMMICH_PORT: '2285'
@@ -46,7 +46,7 @@ services:
 
   redis:
     container_name: immich-e2e-redis
-    image: ghcr.io/valkey-io/valkey:9@sha256:3add1a336a920ea54770a001ab6feb3da5fceea96a40373a3a2cd469b815f0b7
+    image: ghcr.io/valkey-io/valkey:9@sha256:169567d6288e5f08aa141847c0c3e0864a32e727682ca6f052a20567c7103ef8
     healthcheck:
       test: redis-cli ping || exit 1
 

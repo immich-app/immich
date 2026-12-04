@@ -1,11 +1,12 @@
 <script lang="ts">
   import { initInput } from '#lib/actions/focus.ts';
   import UserAvatar from '#lib/components/shared-components/UserAvatar.svelte';
+  import { createQuery } from '#lib/queries/client.ts';
+  import { searchUsersQuery } from '#lib/queries/user.query.ts';
   import { normalizeSearchString } from '#lib/utils/string-utils.ts';
-  import { searchUsers, type UserResponseDto } from '@immich/sdk';
+  import type { UserResponseDto } from '@immich/sdk';
   import { FormModal, ListButton, LoadingSpinner, Stack, Text } from '@immich/ui';
   import { sortBy } from 'lodash-es';
-  import { onMount } from 'svelte';
   import { t } from 'svelte-i18n';
   import { SvelteMap } from 'svelte/reactivity';
 
@@ -13,7 +14,7 @@
     excludedUserIds: string[];
     emptyMessage?: string;
     onAddUsers: (users: UserResponseDto[]) => Promise<boolean | undefined>;
-    loadUsers?: () => Promise<UserResponseDto[]>;
+    usersQuery?: typeof searchUsersQuery;
     onClose: () => void;
   };
 
@@ -23,14 +24,14 @@
     excludedUserIds,
     emptyMessage = $t('album_share_no_users'),
     onAddUsers,
-    loadUsers = searchUsers,
+    usersQuery = searchUsersQuery,
     onClose,
   }: Props = $props();
 
-  let users: UserResponseDto[] = $state([]);
+  const query = createQuery(usersQuery);
   const filteredUsers = $derived(
     sortBy(
-      users.filter(
+      (query.data ?? []).filter(
         (user) =>
           !excludedUserIds.includes(user.id) &&
           normalizeSearchString(user.name).includes(normalizeSearchString(search)),
@@ -39,7 +40,6 @@
     ),
   );
   const selectedUsers = new SvelteMap<string, UserResponseDto>();
-  let loading = $state(true);
 
   const handleToggle = (user: UserResponseDto) => {
     if (selectedUsers.has(user.id)) {
@@ -55,11 +55,6 @@
       onClose();
     }
   };
-
-  onMount(async () => {
-    users = await loadUsers();
-    loading = false;
-  });
 </script>
 
 <FormModal
@@ -70,7 +65,7 @@
   disabled={selectedUsers.size === 0}
   {onClose}
 >
-  {#if loading}
+  {#if query.isPending}
     <div class="flex w-full place-content-center place-items-center">
       <LoadingSpinner />
     </div>

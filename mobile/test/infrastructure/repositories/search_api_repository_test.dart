@@ -45,7 +45,7 @@ SearchFilter _filter({
 
 SearchResponseDto _response({String? nextCursor, String? nextPage}) => SearchResponseDto(
   albums: SearchAlbumResponseDto(count: 0, total: 0),
-  assets: SearchAssetResponseDto(count: 0, total: 0, nextCursor: nextCursor, nextPage: nextPage),
+  assets: SearchAssetResponseDto(count: 0, nextCursor: nextCursor, nextPage: nextPage),
 );
 
 Map<String, dynamic> _json(Object dto) => jsonDecode(jsonEncode(dto)) as Map<String, dynamic>;

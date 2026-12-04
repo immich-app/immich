@@ -21,6 +21,7 @@ import {
   PersonSearchDto,
   PersonStatisticsResponseDto,
   PersonUpdateDto,
+  PersonUserRole,
   PersonUsersDeleteDto,
   PersonUsersResponseDto,
   PersonUsersSearchDto,
@@ -37,12 +38,13 @@ import {
   Permission,
   PersonPathType,
   QueueName,
+  SharingDirection,
   SourceType,
   SystemMetadataKey,
   VectorIndex,
 } from 'src/enum.js';
-import { BoundingBox } from 'src/repositories/machine-learning.repository.js';
 import { PersonId } from 'src/repositories/person.repository.js';
+import { Resource } from 'src/resource-paths.js';
 import { DB } from 'src/schema/index.js';
 import { AssetFaceTable } from 'src/schema/tables/asset-face.table.js';
 import { FaceSearchTable } from 'src/schema/tables/face-search.table.js';
@@ -54,9 +56,11 @@ import { ImmichFileResponse } from 'src/utils/file.js';
 import { isHttpException } from 'src/utils/logger.js';
 import { mimeTypes } from 'src/utils/mime-types.js';
 import { batched, findOrFail, hasSomeDefined, isFacialRecognitionEnabled } from 'src/utils/misc.js';
-import { Point, transformPoints } from 'src/utils/transform.js';
+import { FaceBoundingBox, getOutputDimensions, inverseTransformFaceBoundingBox } from 'src/utils/transform.js';
 
 const personKey = ({ ownerId, personGroupId }: PersonId) => `${ownerId}/${personGroupId}`;
+const shareKey = ({ personId, sharedWithId }: { personId: string; sharedWithId: string }) =>
+  `${personId}/${sharedWithId}`;
 
 @Injectable()
 export class PersonService extends BaseService {
@@ -98,6 +102,7 @@ export class PersonService extends BaseService {
     const person = await this.findOrFail(auth, personGroupId);
 
     const result: PersonResponseDto[] = [];
+    const changedGroupIds = new Set<string>();
     const changeFeaturePhoto = new Map<string, PersonId>();
     for (const data of dto.data) {
       const faces = await this.personRepository.getFacesByIds(
@@ -120,6 +125,7 @@ export class PersonService extends BaseService {
         }
 
         await this.personRepository.reassignFace(face.id, person.personGroupId);
+        changedGroupIds.add(person.personGroupId).add(data.personId);
       }
 
       result.push(mapPerson(person));
@@ -127,6 +133,15 @@ export class PersonService extends BaseService {
     if (changeFeaturePhoto.size > 0) {
       await this.createNewFeaturePhoto(changeFeaturePhoto.values().toArray());
     }
+
+    if (changedGroupIds.size > 0) {
+      this.resourceRepository.send({
+        userIds: await this.getOwnerIds([...changedGroupIds]),
+        changed: [Resource.people()],
+      });
+      this.resourceRepository.send({ userIds: [auth.user.id], changed: [Resource.faces()] });
+    }
+
     return result;
   }
 
@@ -147,6 +162,13 @@ export class PersonService extends BaseService {
     if (face.person && face.person.faceAssetId === face.id) {
       await this.createNewFeaturePhoto([face.person]);
     }
+
+    const groupIds = [...new Set([personGroupId, face.personGroupId])].filter((id) => id !== null);
+    this.resourceRepository.send({
+      userIds: await this.getOwnerIds(groupIds),
+      changed: groupIds.map((id) => Resource.person({ id })),
+    });
+    this.resourceRepository.send({ userIds: [auth.user.id], changed: [Resource.faces()] });
 
     return mapPerson(await this.findOrFail(auth, personGroupId));
   }
@@ -235,11 +257,82 @@ export class PersonService extends BaseService {
       isFavorite: dto.isFavorite,
       color: dto.color,
     });
+    this.resourceRepository.send({ userIds: [auth.user.id], changed: [Resource.people(), Resource.searchPerson()] });
 
     return mapPerson(person);
   }
 
   async update(auth: AuthDto, personGroupId: string, dto: PersonUpdateDto): Promise<PersonResponseDto> {
+    const { person, userIds } = await this.updatePerson(auth, personGroupId, dto);
+    this.resourceRepository.send({
+      userIds,
+      changed: [Resource.person({ id: personGroupId }), Resource.searchPerson()],
+    });
+
+    return mapPerson(person);
+  }
+
+  delete(auth: AuthDto, id: string, dto: PersonDeleteDto): Promise<void> {
+    return this.deleteAll(auth, { ids: [id], ...dto });
+  }
+
+  async updateAll(auth: AuthDto, dto: PeopleUpdateDto): Promise<BulkIdResponseDto[]> {
+    const results: BulkIdResponseDto[] = [];
+    const userIds = new Set<string>();
+    for (const person of dto.people) {
+      try {
+        const updated = await this.updatePerson(auth, person.id, {
+          isHidden: person.isHidden,
+          name: person.name,
+          birthDate: person.birthDate,
+          featureFaceAssetId: person.featureFaceAssetId,
+          isFavorite: person.isFavorite,
+          userId: person.userId,
+        });
+        for (const userId of updated.userIds) {
+          userIds.add(userId);
+        }
+        results.push({ id: person.id, success: true });
+      } catch (error: Error | any) {
+        if (!isHttpException(error)) {
+          this.logger.error(`Unable to update ${person.id} : ${error}`, error?.stack);
+        }
+        results.push({ id: person.id, success: false, error: BulkIdErrorReason.UNKNOWN });
+      }
+    }
+
+    if (userIds.size > 0) {
+      this.resourceRepository.send({ userIds: [...userIds], changed: [Resource.people(), Resource.searchPerson()] });
+    }
+
+    return results;
+  }
+
+  async deleteAll(auth: AuthDto, { ids, userId }: PeopleDeleteDto): Promise<void> {
+    const ownerId = userId ?? auth.user.id;
+    await this.requirePersonAccess({
+      auth,
+      permission: Permission.PersonDelete,
+      ids: ids.map((id) => ({ personGroupId: id, ownerId })),
+    });
+
+    const groupIds = new Set(ids);
+    const shares = await this.personUserRepository.searchPeopleUsers(ownerId, { direction: SharingDirection.SharedBy });
+    const sharedWithIds = shares
+      .filter(({ personId }) => groupIds.has(personId))
+      .map(({ sharedWithId }) => sharedWithId);
+
+    await this.removeAllPersonGroups(ids, ownerId);
+    await this.personRepository.deleteEmptyGroups();
+    const userIds = [ownerId, ...sharedWithIds];
+    this.resourceRepository.send({
+      userIds,
+      changed: [Resource.searchPerson()],
+      deleted: ids.map((id) => Resource.person({ id })),
+    });
+  }
+
+  private async updatePerson(auth: AuthDto, personGroupId: string, dto: PersonUpdateDto) {
     const { userId: userIdOverride, name, birthDate, isHidden, featureFaceAssetId: assetId, isFavorite, color } = dto;
     const targetOwnerId = userIdOverride ?? auth.user.id;
     const hasSharedProperties = hasSomeDefined([name, birthDate]);
@@ -289,45 +382,30 @@ export class PersonService extends BaseService {
       });
     }
 
-    return mapPerson(person);
-  }
-
-  delete(auth: AuthDto, id: string, dto: PersonDeleteDto): Promise<void> {
-    return this.deleteAll(auth, { ids: [id], ...dto });
-  }
-
-  async updateAll(auth: AuthDto, dto: PeopleUpdateDto): Promise<BulkIdResponseDto[]> {
-    const results: BulkIdResponseDto[] = [];
-    for (const person of dto.people) {
-      try {
-        await this.update(auth, person.id, {
-          isHidden: person.isHidden,
-          name: person.name,
-          birthDate: person.birthDate,
-          featureFaceAssetId: person.featureFaceAssetId,
-          isFavorite: person.isFavorite,
-          userId: person.userId,
-        });
-        results.push({ id: person.id, success: true });
-      } catch (error: Error | any) {
-        if (!isHttpException(error)) {
-          this.logger.error(`Unable to update ${person.id} : ${error}`, error?.stack);
-        }
-        results.push({ id: person.id, success: false, error: BulkIdErrorReason.UNKNOWN });
-      }
+    if (!hasSharedProperties) {
+      return { person, userIds: [person.ownerId] };
     }
-    return results;
-  }
 
-  async deleteAll(auth: AuthDto, { ids, userId }: PeopleDeleteDto): Promise<void> {
-    const ownerId = userId ?? auth.user.id;
-    await this.requirePersonAccess({
-      auth,
-      permission: Permission.PersonDelete,
-      ids: ids.map((id) => ({ personGroupId: id, ownerId })),
-    });
-    await this.removeAllPersonGroups(ids, ownerId);
-    await this.personRepository.deleteEmptyGroups();
+    const writableOwnerIds = userIdOverride
+      ? []
+      : person.sharedBy.filter(({ role }) => role !== PersonUserRole.Read).map(({ id }) => id);
+    const writableOwnerShares = await Promise.all(
+      writableOwnerIds.map((ownerId) =>
+        this.personUserRepository.searchPeopleUsers(ownerId, {
+          personId: personGroupId,
+          direction: SharingDirection.SharedBy,
+        }),
+      ),
+    );
+
+    const userIds = [
+      person.ownerId,
+      ...person.sharedWith.map(({ id }) => id),
+      ...writableOwnerIds,
+      ...writableOwnerShares.flat().map(({ sharedWithId }) => sharedWithId),
+    ];
+
+    return { person, userIds };
   }
 
   @Chunked()
@@ -404,6 +482,10 @@ export class PersonService extends BaseService {
     );
     this.logger.debug(`${faces.length} faces detected in ${previewFile.path}`);
 
+    const edits = previewFile.isEdited ? asset.edits : [];
+    const originalDimensions = getDimensions(asset.exifInfo);
+    const editedDimensions = getOutputDimensions(edits, originalDimensions);
+
     const facesToAdd: (Insertable<AssetFaceTable> & { id: string })[] = [];
     const embeddings: FaceSearchTable[] = [];
     const mlFaceIds = new Set<string>();
@@ -415,7 +497,19 @@ export class PersonService extends BaseService {
     }
 
     for (const { boundingBox, embedding } of faces) {
-      const matches = asset.faces.filter((face) => this.iou(face, boundingBox, imageWidth, imageHeight) > 0.5);
+      const box = inverseTransformFaceBoundingBox(
+        {
+          boundingBoxX1: boundingBox.x1,
+          boundingBoxY1: boundingBox.y1,
+          boundingBoxX2: boundingBox.x2,
+          boundingBoxY2: boundingBox.y2,
+          imageWidth,
+          imageHeight,
+        },
+        edits,
+        { editedDimensions, originalDimensions },
+      );
+      const matches = asset.faces.filter((face) => this.iou(face, box) > 0.5);
       // prefer metadata faces over machine learning duplicates
       const match = matches.find((face) => face.sourceType !== SourceType.MachineLearning) ?? matches[0];
 
@@ -423,16 +517,7 @@ export class PersonService extends BaseService {
         embeddings.push({ faceId: match.id, embedding });
       } else if (!match) {
         const faceId = this.cryptoRepository.randomUUID();
-        facesToAdd.push({
-          id: faceId,
-          assetId: asset.id,
-          imageHeight,
-          imageWidth,
-          boundingBoxX1: boundingBox.x1,
-          boundingBoxY1: boundingBox.y1,
-          boundingBoxX2: boundingBox.x2,
-          boundingBoxY2: boundingBox.y2,
-        });
+        facesToAdd.push({ ...box, id: faceId, assetId: asset.id });
         embeddings.push({ faceId, embedding });
       }
     }
@@ -459,19 +544,7 @@ export class PersonService extends BaseService {
     return JobStatus.Success;
   }
 
-  private iou(
-    face: {
-      boundingBoxX1: number;
-      boundingBoxY1: number;
-      boundingBoxX2: number;
-      boundingBoxY2: number;
-      imageWidth: number;
-      imageHeight: number;
-    },
-    newBox: BoundingBox,
-    imageWidth: number,
-    imageHeight: number,
-  ): number {
+  private iou(face: FaceBoundingBox, newFace: FaceBoundingBox): number {
     const box1 = {
       x1: face.boundingBoxX1 / face.imageWidth,
       y1: face.boundingBoxY1 / face.imageHeight,
@@ -479,10 +552,10 @@ export class PersonService extends BaseService {
       y2: face.boundingBoxY2 / face.imageHeight,
     };
     const box2 = {
-      x1: newBox.x1 / imageWidth,
-      y1: newBox.y1 / imageHeight,
-      x2: newBox.x2 / imageWidth,
-      y2: newBox.y2 / imageHeight,
+      x1: newFace.boundingBoxX1 / newFace.imageWidth,
+      y1: newFace.boundingBoxY1 / newFace.imageHeight,
+      x2: newFace.boundingBoxX2 / newFace.imageWidth,
+      y2: newFace.boundingBoxY2 / newFace.imageHeight,
     };
 
     const x1 = Math.max(box1.x1, box2.x1);
@@ -700,6 +773,7 @@ export class PersonService extends BaseService {
     const targets = new Map(
       people.filter((person) => person.personGroupId === targetId).map((person) => [person.ownerId, person]),
     );
+    const merged: { ownerId: string; id: string }[] = [];
 
     if (targets.has(auth.user.id)) {
       results.set(targetId, { id: targetId, success: true });
@@ -726,6 +800,7 @@ export class PersonService extends BaseService {
               ownerId,
               await this.personRepository.updateGroupId({ ownerId, oldPersonGroupId: id, newPersonGroupId: targetId }),
             );
+            merged.push({ ownerId, id });
             continue;
           }
 
@@ -743,6 +818,7 @@ export class PersonService extends BaseService {
 
           await this.personRepository.reassignFaces({ oldPersonGroupId: id, newPersonGroupId: targetId, ownerId });
           await this.removeAllPersonGroups([id], ownerId);
+          merged.push({ ownerId, id });
           this.logger.log(`Merged ${source.name || id} into ${target.name || targetId}`);
 
           if (isAuthUser) {
@@ -759,11 +835,25 @@ export class PersonService extends BaseService {
 
     await this.personRepository.deleteEmptyGroups();
 
+    if (merged.length > 0) {
+      this.resourceRepository.send({ userIds: [...ownerIds], changed: [Resource.people(), Resource.searchPerson()] });
+      this.resourceRepository.send({ userIds: [auth.user.id], changed: [Resource.faces()] });
+    }
+
+    for (const [ownerId, people] of Map.groupBy(merged, ({ ownerId }) => ownerId)) {
+      this.resourceRepository.send({ userIds: [ownerId], deleted: people.map(({ id }) => Resource.person({ id })) });
+    }
+
     return results.values().toArray();
   }
 
   private findOrFail(auth: AuthDto, personGroupId: string) {
     return findOrFail(() => this.personRepository.getByGroupId({ ownerId: auth.user.id, personGroupId }), 'Person');
+  }
+
+  private async getOwnerIds(personGroupIds: string[]) {
+    const people = await this.personRepository.getForMergePerson(personGroupIds);
+    return people.map(({ ownerId }) => ownerId);
   }
 
   // TODO return a asset face response
@@ -787,65 +877,63 @@ export class PersonService extends BaseService {
     }
 
     const edits = asset.edits || [];
-
-    let topLeft: Point = { x: dto.x, y: dto.y };
-    let bottomRight: Point = { x: dto.x + dto.width, y: dto.y + dto.height };
-
-    // the coordinates received from the client are based on the edited preview image
-    // we need to convert them to the coordinate space of the original unedited image
-    if (edits.length > 0) {
-      if (!asset.width || !asset.height || !asset.exifInfo?.exifImageWidth || !asset.exifInfo?.exifImageHeight) {
-        throw new BadRequestException('Asset does not have valid dimensions');
-      }
-
-      // convert from preview to full dimensions
-      const scaleFactor = asset.width / dto.imageWidth;
-      topLeft = { x: topLeft.x * scaleFactor, y: topLeft.y * scaleFactor };
-      bottomRight = { x: bottomRight.x * scaleFactor, y: bottomRight.y * scaleFactor };
-      const [invertedTopLeft, invertedBottomRight] = transformPoints(
-        [topLeft, bottomRight],
-        edits,
-        { width: asset.width, height: asset.height },
-        { inverse: true },
-      ).points;
-
-      // make sure topLeft is top-left and bottomRight is bottom-right
-      topLeft = {
-        x: Math.min(invertedTopLeft.x, invertedBottomRight.x),
-        y: Math.min(invertedTopLeft.y, invertedBottomRight.y),
-      };
-      bottomRight = {
-        x: Math.max(invertedTopLeft.x, invertedBottomRight.x),
-        y: Math.max(invertedTopLeft.y, invertedBottomRight.y),
-      };
-
-      // now coordinates are in original image space
-      const originalDimensions = getDimensions(asset.exifInfo);
-      dto.imageWidth = originalDimensions.width;
-      dto.imageHeight = originalDimensions.height;
+    if (
+      edits.length > 0 &&
+      (!asset.width || !asset.height || !asset.exifInfo?.exifImageWidth || !asset.exifInfo?.exifImageHeight)
+    ) {
+      throw new BadRequestException('Asset does not have valid dimensions');
     }
 
+    const box = inverseTransformFaceBoundingBox(
+      {
+        boundingBoxX1: dto.x,
+        boundingBoxY1: dto.y,
+        boundingBoxX2: dto.x + dto.width,
+        boundingBoxY2: dto.y + dto.height,
+        imageWidth: dto.imageWidth,
+        imageHeight: dto.imageHeight,
+      },
+      edits,
+      {
+        editedDimensions: { width: asset.width ?? 0, height: asset.height ?? 0 },
+        originalDimensions: asset.exifInfo ? getDimensions(asset.exifInfo) : { width: 0, height: 0 },
+      },
+    );
+
     await this.personRepository.createAssetFace({
+      ...box,
       personGroupId: person.personGroupId,
       assetId: dto.assetId,
-      imageHeight: dto.imageHeight,
-      imageWidth: dto.imageWidth,
-      boundingBoxX1: Math.round(topLeft.x),
-      boundingBoxX2: Math.round(bottomRight.x),
-      boundingBoxY1: Math.round(topLeft.y),
-      boundingBoxY2: Math.round(bottomRight.y),
       sourceType: SourceType.Manual,
     });
 
     if (!person.faceAssetId) {
       await this.createNewFeaturePhoto([person]);
     }
+
+    this.resourceRepository.send({
+      userIds: await this.getOwnerIds([person.personGroupId]),
+      changed: [Resource.person({ id: person.personGroupId })],
+    });
+    this.resourceRepository.send({ userIds: [auth.user.id], changed: [Resource.faces()] });
   }
 
   async deleteFace(auth: AuthDto, id: string, dto: AssetFaceDeleteDto): Promise<void> {
     await this.requireAccess({ auth, permission: Permission.FaceDelete, ids: [id] });
 
-    return dto.force ? this.personRepository.deleteAssetFace(id) : this.personRepository.softDeleteAssetFaces(id);
+    const face = await this.personRepository.getFaceForFacialRecognitionJob(id);
+    await (dto.force ? this.personRepository.deleteAssetFace(id) : this.personRepository.softDeleteAssetFaces(id));
+    if (!face) {
+      return;
+    }
+
+    if (face.personGroupId) {
+      this.resourceRepository.send({
+        userIds: await this.getOwnerIds([face.personGroupId]),
+        changed: [Resource.person({ id: face.personGroupId })],
+      });
+    }
+    this.resourceRepository.send({ userIds: [auth.user.id], changed: [Resource.faces()] });
   }
 
   async getUsersForPeople(auth: AuthDto, dto: PersonUsersSearchDto): Promise<PersonUsersResponseDto> {
@@ -882,6 +970,7 @@ export class PersonService extends BaseService {
 
     const sharedById = auth.user.id;
 
+    let shares: { sharedById: string; sharedWithId: string }[];
     if (dto.personIds) {
       const items: Insertable<PersonUserTable>[] = [];
       for (const sharedWithId of dto.sharedWithIds) {
@@ -890,12 +979,19 @@ export class PersonService extends BaseService {
         }
       }
 
-      await this.personUserRepository.createAll(items);
+      shares = await this.personUserRepository.createAll(items);
     } else {
-      await this.personUserRepository.createAllForOwner({
+      shares = await this.personUserRepository.createAllForOwner({
         ownerId: sharedById,
         sharedWithIds: dto.sharedWithIds,
         role: dto.role,
+      });
+    }
+
+    if (shares.length > 0) {
+      this.resourceRepository.send({
+        userIds: shares.flatMap((share) => [share.sharedById, share.sharedWithId]),
+        changed: [Resource.people(), Resource.searchPerson()],
       });
     }
   }
@@ -906,7 +1002,22 @@ export class PersonService extends BaseService {
       permission: Permission.PersonUpdate,
       ids: dto.map((item) => ({ personGroupId: item.personId, ownerId: item.sharedById ?? auth.user.id })),
     });
+
+    const removedKeys = new Set(dto.map((item) => shareKey(item)));
+    const shares = await this.personUserRepository.searchPeopleUsers(auth.user.id, {
+      direction: SharingDirection.SharedBy,
+    });
+    const removedUserIds = shares
+      .filter((share) => removedKeys.has(shareKey(share)))
+      .map(({ sharedWithId }) => sharedWithId);
+
     await this.personUserRepository.deleteAll(auth.user.id, dto);
+    if (removedUserIds.length > 0) {
+      this.resourceRepository.send({
+        userIds: [auth.user.id, ...removedUserIds],
+        changed: [Resource.people(), Resource.searchPerson()],
+      });
+    }
   }
 
   private vacuum(...tables: (keyof DB)[]): Promise<unknown> {

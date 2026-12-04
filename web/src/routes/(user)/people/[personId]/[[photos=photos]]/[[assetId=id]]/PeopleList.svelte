@@ -1,5 +1,5 @@
 <script lang="ts">
-  import SearchPeople from '#lib/components/faces-page/PeopleSearch.svelte';
+  import PeopleSearch from '#lib/components/faces-page/PeopleSearch.svelte';
   import { type PersonResponseDto } from '@immich/sdk';
   import { IconButton } from '@immich/ui';
   import { mdiSwapVertical } from '@mdi/js';
@@ -28,7 +28,7 @@
 
 <div class="flex h-14 w-40 place-items-center gap-4 sm:w-48 md:w-full">
   <div class="md:w-96">
-    <SearchPeople type="searchBar" placeholder={$t('search_people')} bind:searchName={name} bind:searchedPeopleLocal />
+    <PeopleSearch type="searchBar" placeholder={$t('search_people')} bind:searchName={name} bind:searchedPeopleLocal />
   </div>
 
   {#if handleSearch}

@@ -1,4 +1,4 @@
-import { Column, ForeignKeyColumn, Table } from '@immich/sql-tools';
+import { Column, ForeignKeyColumn, Table, type Generated } from '@immich/sql-tools';
 import { AssetTable } from 'src/schema/tables/asset.table.js';
 
 @Table('asset_audio')
@@ -24,7 +24,7 @@ export class AssetVideoTable {
   @ForeignKeyColumn(() => AssetTable, { onDelete: 'CASCADE', primary: true })
   assetId!: string;
 
-  @Column({ type: 'integer' })
+  @Column({ type: 'bigint' })
   bitrate!: number;
 
   @Column({ type: 'integer' })
@@ -71,6 +71,9 @@ export class AssetVideoTable {
 
   @Column({ type: 'text' })
   pixelFormat!: string;
+
+  @Column({ type: 'boolean', default: false })
+  isFragmented!: Generated<boolean>;
 }
 
 @Table('asset_keyframe')
@@ -78,16 +81,16 @@ export class AssetKeyframeTable {
   @ForeignKeyColumn(() => AssetTable, { onDelete: 'CASCADE', primary: true })
   assetId!: string;
 
-  @Column({ type: 'integer', array: true })
+  @Column({ type: 'bigint', array: true })
   pts!: number[];
 
-  @Column({ type: 'integer', array: true })
+  @Column({ type: 'bigint', array: true })
   accDuration!: number[];
 
-  @Column({ type: 'integer', array: true })
+  @Column({ type: 'bigint', array: true })
   ownDuration!: number[];
 
-  @Column({ type: 'integer' })
+  @Column({ type: 'bigint' })
   totalDuration!: number;
 
   @Column({ type: 'integer' })
