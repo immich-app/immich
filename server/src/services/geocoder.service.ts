@@ -1,22 +1,33 @@
 import type { geocoder } from '@immich/native-core';
-import { Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable } from '@nestjs/common';
 import AsyncLock from 'async-lock';
 import { isEqual } from 'lodash-es';
 import { dirname, join } from 'node:path';
 import {
   GeocoderAuditInterval,
   GeocoderCleanupDelay,
+  GeocoderHostOnlyPoiTier,
   GeocoderLockWarning,
   GeocoderReconcileCron,
-  GeocoderSearchBudget,
   GeocoderValidationTimeout,
   GeocoderWeeklyAuditBytes,
 } from 'src/constants.js';
 import { OnEvent, OnJob } from 'src/decorators.js';
-import { mapGeocoderStatus, type GeocoderStatusResponseDto } from 'src/dtos/geocoder.dto.js';
+import { defaults } from 'src/dtos/config.dto.js';
+import {
+  GeocodeRequestCreateDto,
+  GeocodeRequestResponseDto,
+  GeocoderPresetsQueryDto,
+  GeocoderPresetsResponseDto,
+  mapGeocoderCredit,
+  mapGeocoderStatus,
+  mapSelection,
+  type GeocoderStatusResponseDto,
+} from 'src/dtos/geocoder.dto.js';
 import {
   DatabaseLock,
   GeocoderPhase,
+  GeocoderPreset,
   ImmichWorker,
   JobName,
   JobStatus,
@@ -27,12 +38,14 @@ import type { AssetGeocodeUpdate } from 'src/repositories/asset.repository.js';
 import type { ArgOf } from 'src/repositories/event.repository.js';
 import type { GeocoderConfig } from 'src/repositories/geocoder-mirror.repository.js';
 import type { DatasetPaths } from 'src/repositories/geocoder.repository.js';
+import { Resource } from 'src/resource-paths.js';
 import { BaseService } from 'src/services/base.service.js';
 import type { GeocodingRequest, JobOf, SystemMetadata } from 'src/types.js';
 import {
   asGeocodingTarget,
   cachedGeocoderManifest,
   geocoderPaths,
+  geocoderSearchBudget,
   geocodingTarget,
   isSameGeocodingTarget,
   resolveLocation,
@@ -42,7 +55,21 @@ import { batched, handlePromiseError } from 'src/utils/misc.js';
 type OfflineSeed = { config: GeocoderConfig; selection: geocoder.Selection };
 type State = SystemMetadata[SystemMetadataKey.GeocoderState];
 type Patch = Extract<geocoder.UpdatePlan, { kind: 'patch' }>;
+type SelectionChoice = Pick<GeocoderConfig, 'preset' | 'customize'>;
+type PresetCard = GeocoderPresetsResponseDto['presets'][number];
 const stateKey = SystemMetadataKey.GeocoderState;
+const requestKey = SystemMetadataKey.GeocodeRequest;
+const axes = {
+  region: 'region',
+  mode: 'mode',
+  quality: 'quality',
+  poiTier: 'poi_tier',
+  water: 'water',
+  names: 'names',
+} as const satisfies Record<keyof GeocoderConfig['customize'], keyof geocoder.Selection>;
+const isSameChoice = (a: SelectionChoice, b: SelectionChoice) =>
+  a.preset === b.preset && isEqual(a.customize, b.customize);
+const errorMessage = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
 @Injectable()
 export class GeocoderService extends BaseService {
@@ -210,6 +237,13 @@ export class GeocoderService extends BaseService {
     if (this.enabled) {
       await this.openServing(state?.badGeneration, this.offlineSeed);
     }
+    if (this.enabled && this.worker === ImmichWorker.Microservices) {
+      try {
+        await this.startGeocodeRequest();
+      } catch (error) {
+        this.logger.warn(`Starting the requested re-geocode: ${error}`);
+      }
+    }
   }
 
   private async openServing(badGeneration?: string, offlineSeed?: OfflineSeed) {
@@ -299,14 +333,162 @@ export class GeocoderService extends BaseService {
         error = String(error_);
       }
     }
+    const request = await this.systemMetadataRepository.get(requestKey);
     return mapGeocoderStatus(
-      { enabled: config.enabled, desiredPreset: config.preset },
+      {
+        enabled: config.enabled,
+        desiredPreset: config.preset,
+        credits: this.geocoderRepository.credits().map((credit) => mapGeocoderCredit(credit)),
+        geocodeRequest: request
+          ? { requestId: request.requestId, preset: request.preset, requestedAt: request.requestedAt }
+          : undefined,
+      },
       desiredSelection,
       serving,
       state,
       networkFilesystem,
       [error, mountWarning].filter(Boolean).join(' ') || undefined,
     );
+  }
+
+  async getPresets(dto: GeocoderPresetsQueryDto): Promise<GeocoderPresetsResponseDto> {
+    const config = await this.datasetConfig(true);
+    const customize = Object.fromEntries(
+      Object.keys(axes).map((axis) => [axis, dto[axis as keyof typeof axes] ?? null]),
+    ) as GeocoderConfig['customize'];
+    const manifest = await this.cachedManifest(config);
+    const { seed } = this.paths;
+    const seedStamp = await this.geocoderRepository.seedStamp(seed);
+    const seedBytes = seedStamp ? await this.geocoderRepository.seedBytes(seed) : null;
+    const presets = Object.values(GeocoderPreset).map((preset) =>
+      this.presetCard({ ...config, preset, customize }, manifest, seedStamp, seedBytes),
+    );
+    return {
+      catalogDate: manifest?.build.date ?? null,
+      seedDate: seedStamp?.buildDate ?? null,
+      presets,
+      axes: Object.fromEntries(
+        Object.entries(axes).map(([axis, key]) => [axis, manifest ? this.axisValues(manifest, key) : []]),
+      ) as GeocoderPresetsResponseDto['axes'],
+    };
+  }
+
+  private axisValues(manifest: geocoder.Manifest, key: keyof geocoder.Selection) {
+    const values = Object.entries(manifest.axes[key].values) as [string, { label?: string; order?: number }][];
+    return values
+      .filter(([value]) => key !== 'poi_tier' || value !== GeocoderHostOnlyPoiTier)
+      .toSorted(([, a], [, b]) => (a.order ?? 0) - (b.order ?? 0))
+      .map(([value, { label = value }]) => ({ value, label }));
+  }
+
+  private presetCard(
+    config: GeocoderConfig,
+    manifest: geocoder.Manifest | null,
+    seed: geocoder.Stamp | null,
+    seedBytes: number | null,
+  ): PresetCard {
+    const datasets = this.geocoderRepository;
+    const bundled = !!seed && datasets.matchesStamp(config, seed, manifest);
+    const card: PresetCard = {
+      preset: config.preset,
+      available: false,
+      bundled,
+      selection: null,
+      downloadBytes: null,
+      diskBytes: null,
+      updateBytes: null,
+    };
+    if (!manifest) {
+      return bundled
+        ? { ...card, available: true, selection: mapSelection(seed.selection), diskBytes: seedBytes }
+        : card;
+    }
+    try {
+      datasets.resolveSelection(manifest, { ...config, customize: defaults.reverseGeocoding.geocoder.customize });
+    } catch {
+      return card;
+    }
+    try {
+      const wanted = datasets.resolveSelection(manifest, config);
+      const { date, version, patch_version } = manifest.build;
+      const plan = datasets.planUpdate({
+        latest: { latest: date, oldest_patches: date, build_version: version, patch_version },
+        builds: { [date]: { manifest } },
+        local: null,
+        wanted,
+        ...geocoderSearchBudget(wanted),
+      });
+      if (plan.kind !== 'fresh') {
+        throw new Error(`Unexpected ${plan.kind} plan for a fresh install`);
+      }
+      return {
+        ...card,
+        available: true,
+        selection: mapSelection(wanted),
+        downloadBytes: plan.bytes,
+        diskBytes: plan.disk.staging,
+        updateBytes: plan.disk.total,
+      };
+    } catch (error) {
+      return { ...card, available: true, error: errorMessage(error) };
+    }
+  }
+
+  async createGeocodeRequest({
+    requestId,
+    preset,
+    customize,
+  }: GeocodeRequestCreateDto): Promise<GeocodeRequestResponseDto> {
+    const { reverseGeocoding } = await this.getConfig({ withCache: false });
+    if (!reverseGeocoding.enabled || !reverseGeocoding.geocoder.enabled) {
+      throw new BadRequestException('Reverse geocoding is disabled');
+    }
+    if (!isSameChoice(reverseGeocoding.geocoder, { preset, customize })) {
+      throw new BadRequestException('Save this dataset selection before requesting a re-geocode');
+    }
+    await this.systemMetadataRepository.set(requestKey, {
+      requestId,
+      preset,
+      customize,
+      requestedAt: new Date().toISOString(),
+    });
+    const queued = await this.startGeocodeRequest();
+    const userIds = await this.userRepository.getAdminIds();
+    this.resourceRepository.send({
+      userIds,
+      changed: [Resource.geocoderStatus(), Resource.queue({ name: QueueName.Geocoding }), Resource.jobs()],
+    });
+    return { requestId, queued };
+  }
+
+  private async startGeocodeRequest() {
+    const request = await this.systemMetadataRepository.get(requestKey);
+    if (!request) {
+      return false;
+    }
+    const { reverseGeocoding } = await this.getConfig({ withCache: false });
+    const { target, reason } = await geocodingTarget(this.geocoderRepository, this.configRepository, reverseGeocoding);
+    if (reason === 'disabled' || !isSameChoice(reverseGeocoding.geocoder, request)) {
+      this.logger.log(`Dropping geocoding request ${request.requestId}: the dataset selection changed`);
+      await this.clearGeocodeRequest(request.requestId);
+      return false;
+    }
+    if (!target) {
+      return false;
+    }
+    await this.jobRepository.queue({
+      name: JobName.AssetGeocodeQueueAll,
+      data: { requestId: request.requestId, target, force: true },
+    });
+    await this.clearGeocodeRequest(request.requestId);
+    return true;
+  }
+
+  private async clearGeocodeRequest(requestId: string) {
+    const request = await this.systemMetadataRepository.get(requestKey);
+    if (request?.requestId === requestId) {
+      await this.systemMetadataRepository.delete(requestKey);
+    }
   }
 
   @OnJob({ name: JobName.AssetGeocodeQueueAll, queue: QueueName.Geocoding })
@@ -520,12 +702,6 @@ export class GeocoderService extends BaseService {
     }
     const { manifest, latest, wanted } = await this.target(config, signal);
     await this.geocoderRepository.cacheManifest(root, config.mirrorUrl, manifest);
-    const searchBudget =
-      wanted.mode === 'full' || wanted.poi_tier === 'all'
-        ? GeocoderSearchBudget.addresses
-        : wanted.mode === 'admin-minimal'
-          ? GeocoderSearchBudget.cities
-          : GeocoderSearchBudget.streets;
     await this.geocoderRepository.resetStaging(root);
     const { availableBytes, unsafeLocks } = await this.geocoderRepository.disk(root);
     const request: geocoder.PlanRequest = {
@@ -533,7 +709,7 @@ export class GeocoderService extends BaseService {
       wanted,
       builds: { [latest.latest]: { manifest } },
       local: bad || this.openError ? null : (serving?.stamp ?? null),
-      ...searchBudget,
+      ...geocoderSearchBudget(wanted),
       baseCopyBytes:
         serving && !(await this.geocoderRepository.canLink(root, join(serving.path, '.generation.json')))
           ? serving.bytes

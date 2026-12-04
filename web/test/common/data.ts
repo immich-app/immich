@@ -181,6 +181,8 @@ export class MockData {
   readonly notifications = payload.notifications();
   readonly backups = payload.backups();
   readonly storageTemplateOptions = payload.storageTemplateOptions();
+  geocoderStatus = payload.geocoderStatus();
+  geocoderPresets = payload.geocoderPresets();
   isOnboarded = true;
   adminOnboardingSteps: string[] = [];
   readonly seenAdminOnboardingSteps = new Set<string>();

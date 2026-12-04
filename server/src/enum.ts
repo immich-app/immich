@@ -408,6 +408,7 @@ export enum SystemMetadataKey {
   License = 'license',
   IntegrityChecksumCheckpoint = 'integrity-checksum-checkpoint',
   GeocoderState = 'geocoder-state',
+  GeocodeRequest = 'geocode-request',
 }
 
 export enum UserMetadataKey {

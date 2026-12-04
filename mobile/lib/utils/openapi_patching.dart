@@ -76,6 +76,7 @@ final Map<String, Map<String, Object?>> openApiPatches = {
     'customize': {'region': null, 'mode': null, 'quality': null, 'poiTier': null, 'water': null, 'names': null},
   },
   'GeocoderSelectionDto': {'poiTier': 'none'},
+  'GeocoderStatusResponseDto': {'credits': const []},
   'AdminConfigJobDto': {
     'geocoding': {'concurrency': 1},
   },

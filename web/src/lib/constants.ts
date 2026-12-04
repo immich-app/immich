@@ -88,6 +88,8 @@ export const timeBeforeShowLoadingSpinner: number = 100;
 
 export const timeDebounceOnSearch: number = 300;
 export const resourceUpdateBatchDelay = 500;
+
+export const geocoderStatusPollInterval = 5000;
 export const correlationIdHeader = 'X-Correlation-ID';
 export const workflowLogsPageSize = 50;
 export const tagChangeConfirmationThreshold = 40;

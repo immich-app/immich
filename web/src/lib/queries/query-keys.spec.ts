@@ -34,6 +34,7 @@ import { getUserConfigQuery } from '#lib/queries/config-user.query.ts';
 import { getDatabaseBackupsQuery } from '#lib/queries/database-backup.query.ts';
 import { getAssetDuplicatesQuery } from '#lib/queries/duplicate.query.ts';
 import { getFacesQuery } from '#lib/queries/face.query.ts';
+import { getGeocoderPresetsQuery, getGeocoderStatusQuery } from '#lib/queries/geocoder.query.ts';
 import { getIntegrityReportQuery, getIntegrityReportSummaryQuery } from '#lib/queries/integrity-admin.query.ts';
 import { getAllLibrariesQuery, getLibraryQuery, getLibraryStatisticsQuery } from '#lib/queries/library.query.ts';
 import { detectPriorInstallQuery, getMaintenanceStatusQuery } from '#lib/queries/maintenance.query.ts';
@@ -159,6 +160,8 @@ const queries: Record<string, QueryFactory> = {
   getDatabaseBackupsQuery: () => getDatabaseBackupsQuery(),
   getAssetDuplicatesQuery: () => getAssetDuplicatesQuery(),
   getFacesQuery: () => getFacesQuery('asset-id'),
+  getGeocoderStatusQuery: () => getGeocoderStatusQuery(),
+  getGeocoderPresetsQuery: () => getGeocoderPresetsQuery({ region: 'europe' }),
   getIntegrityReportSummaryQuery: () => getIntegrityReportSummaryQuery(),
   getIntegrityReportQuery: () => getIntegrityReportQuery(IntegrityReport.MissingFile),
   getAllLibrariesQuery: () => getAllLibrariesQuery(),

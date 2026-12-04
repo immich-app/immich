@@ -1,4 +1,5 @@
 <script lang="ts">
+  import SettingSelect from '#lib/components/shared-components/settings/SettingSelect.svelte';
   import SettingSwitch from '#lib/components/shared-components/settings/SettingSwitch.svelte';
   import SystemConfigButtonRow from '#lib/components/shared-components/settings/SystemConfigButtonRow.svelte';
   import { createPreloadedQuery } from '#lib/queries/client.ts';
@@ -7,7 +8,6 @@
   import { cloneDeep } from 'lodash-es';
   import { t } from 'svelte-i18n';
   import { fade } from 'svelte/transition';
-  import SettingSelect from './SettingSelect.svelte';
 
   const query = createPreloadedQuery(getAdminConfigQuery);
   const config = $derived(query.data);

@@ -44,6 +44,12 @@ void main() {
       expect(config['updates'], 'off');
     });
 
+    test('reads the geocoder status of a server without dataset credits', () {
+      final status = <String, dynamic>{};
+      upgradeDto(status, 'GeocoderStatusResponseDto');
+      expect(status['credits'], isEmpty);
+    });
+
     test('reads nightly settings with and without an explicit geocoder preference', () {
       final settings = <String, dynamic>{
         'clusterNewFaces': true,

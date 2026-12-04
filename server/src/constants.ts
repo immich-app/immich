@@ -20,6 +20,7 @@ export const GeocoderSearchBudget = {
   addresses: { searchBytes: 1280 * mebibyte, searchScratch: 2048 * mebibyte },
 };
 export const GeocoderConcurrentDownloads = 4;
+export const GeocoderHostOnlyPoiTier = 'everything';
 export const GeocoderReconcileCron = '*/5 * * * *';
 export const GeocoderValidationTimeout = 30_000;
 export const GeocodingRequestHistorySize = 1000;

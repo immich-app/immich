@@ -552,6 +552,38 @@ export type DatabaseBackupUploadDto = {
     /** Database backup file */
     file?: Blob;
 };
+export type GeocodeRequestCreateDto = {
+    customize: AdminConfigGeocoderCustomizeDto;
+    preset: GeocoderPreset;
+    /** Request ID that deduplicates repeated submissions */
+    requestId: string;
+};
+export type GeocodeRequestResponseDto = {
+    /** Whether the run started, or waits for the selected dataset to be ready */
+    queued: boolean;
+    /** Request ID */
+    requestId: string;
+};
+export type GeocoderAxisValueDto = {
+    /** Label from the dataset catalog */
+    label: string;
+    /** Axis value */
+    value: string;
+};
+export type GeocoderAxesDto = {
+    /** Values offered for this axis */
+    mode: GeocoderAxisValueDto[];
+    /** Values offered for this axis */
+    names: GeocoderAxisValueDto[];
+    /** Values offered for this axis */
+    poiTier: GeocoderAxisValueDto[];
+    /** Values offered for this axis */
+    quality: GeocoderAxisValueDto[];
+    /** Values offered for this axis */
+    region: GeocoderAxisValueDto[];
+    /** Values offered for this axis */
+    water: GeocoderAxisValueDto[];
+};
 export type GeocoderSelectionDto = {
     /** Coverage mode */
     mode: string;
@@ -565,6 +597,52 @@ export type GeocoderSelectionDto = {
     region: string;
     /** Water coverage */
     water: string;
+};
+export type GeocoderPresetDto = {
+    /** Whether the dataset catalog offers this preset */
+    available: boolean;
+    /** Whether the bundled dataset holds this selection */
+    bundled: boolean;
+    /** Bytes the installed dataset uses, including search */
+    diskBytes: number | null;
+    /** Bytes a full install downloads */
+    downloadBytes: number | null;
+    /** Why this selection cannot be installed */
+    error?: string;
+    preset: GeocoderPreset;
+    /** Selection with the overrides applied */
+    selection: GeocoderSelectionDto | null;
+    /** Free bytes a full install needs while the current data serves */
+    updateBytes: number | null;
+};
+export type GeocoderPresetsResponseDto = {
+    axes: GeocoderAxesDto;
+    /** Build date of the cached dataset catalog */
+    catalogDate: string | null;
+    presets: GeocoderPresetDto[];
+    /** Build date of the bundled dataset */
+    seedDate: string | null;
+};
+export type GeocoderCreditDto = {
+    /** Source identifier */
+    id: string;
+    /** Licence name */
+    licence: string;
+    /** Licence URL */
+    licenceUrl?: string;
+    /** Notices the licence requires */
+    notices: string[];
+    /** Attribution text */
+    text: string;
+    /** Source URL */
+    url: string;
+};
+export type GeocodeRequestDto = {
+    preset: GeocoderPreset;
+    /** Request ID that deduplicates repeated submissions */
+    requestId: string;
+    /** When the request was recorded */
+    requestedAt: string;
 };
 export type GeocoderGenerationDto = {
     /** Dataset publication date */
@@ -581,6 +659,8 @@ export type GeocoderGenerationDto = {
 export type GeocoderStatusResponseDto = {
     /** Generation quarantined after an integrity failure */
     badGeneration?: string;
+    /** Credits for the serving dataset */
+    credits: GeocoderCreditDto[];
     desiredPreset: GeocoderPreset;
     /** Requested selection, when it can be resolved */
     desiredSelection: GeocoderSelectionDto | null;
@@ -588,6 +668,8 @@ export type GeocoderStatusResponseDto = {
     enabled: boolean;
     /** Dataset error or filesystem warning */
     error?: string;
+    /** Re-geocode request waiting for the selected dataset */
+    geocodeRequest?: GeocodeRequestDto;
     /** Start of the latest completed integrity audit */
     lastAudit?: string;
     /** Start of the latest update check */
@@ -3116,6 +3198,8 @@ export type ServerAboutResponseDto = {
     exiftool?: string;
     /** FFmpeg version */
     ffmpeg?: string;
+    /** Credits for the serving place data */
+    geocoderCredits?: GeocoderCreditDto[];
     /** ImageMagick version */
     imagemagick?: string;
     /** libvips version */
@@ -4483,6 +4567,46 @@ export function downloadDatabaseBackup({ filename }: {
         status: 200;
         data: Blob;
     }>(`/admin/database-backups/${encodeURIComponent(filename)}`, {
+        ...opts
+    }));
+}
+/**
+ * Request re-geocoding of all photos
+ */
+export function createGeocodeRequest({ geocodeRequestCreateDto }: {
+    geocodeRequestCreateDto: GeocodeRequestCreateDto;
+}, opts?: Oazapfts.RequestOpts) {
+    return oazapfts.ok(oazapfts.fetchJson<{
+        status: 201;
+        data: GeocodeRequestResponseDto;
+    }>("/admin/geocoder/geocode-requests", oazapfts.json({
+        ...opts,
+        method: "POST",
+        body: geocodeRequestCreateDto
+    })));
+}
+/**
+ * Get geocoder presets
+ */
+export function getGeocoderPresets({ mode, names, poiTier, quality, region, water }: {
+    mode?: string;
+    names?: string;
+    poiTier?: string;
+    quality?: string;
+    region?: string;
+    water?: string;
+}, opts?: Oazapfts.RequestOpts) {
+    return oazapfts.ok(oazapfts.fetchJson<{
+        status: 200;
+        data: GeocoderPresetsResponseDto;
+    }>(`/admin/geocoder/presets${QS.query(QS.explode({
+        mode,
+        names,
+        poiTier,
+        quality,
+        region,
+        water
+    }))}`, {
         ...opts
     }));
 }

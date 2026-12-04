@@ -17,6 +17,45 @@ describe(ServerService.name, () => {
     expect(sut).toBeDefined();
   });
 
+  describe('getAboutInfo', () => {
+    const buildVersions = { nodejs: 'v24', ffmpeg: '7', libvips: '8', exiftool: '13', imagemagick: '7' };
+
+    it('credits the sources of the serving geocoder dataset', async () => {
+      mocks.serverInfo.getBuildVersions.mockResolvedValue(buildVersions);
+      mocks.systemMetadata.get.mockResolvedValue(null);
+      mocks.geocoder.credits.mockReturnValue([
+        {
+          id: 'osm',
+          text: '© OpenStreetMap contributors',
+          url: 'https://www.openstreetmap.org/copyright',
+          licence: 'ODbL 1.0',
+          licence_url: 'https://opendatacommons.org/licenses/odbl/1-0/',
+        },
+      ]);
+
+      await expect(sut.getAboutInfo()).resolves.toMatchObject({
+        geocoderCredits: [
+          {
+            id: 'osm',
+            text: '© OpenStreetMap contributors',
+            url: 'https://www.openstreetmap.org/copyright',
+            licence: 'ODbL 1.0',
+            licenceUrl: 'https://opendatacommons.org/licenses/odbl/1-0/',
+            notices: [],
+          },
+        ],
+      });
+    });
+
+    it('omits geocoder credits while no dataset is serving', async () => {
+      mocks.serverInfo.getBuildVersions.mockResolvedValue(buildVersions);
+      mocks.systemMetadata.get.mockResolvedValue(null);
+      mocks.geocoder.credits.mockReturnValue([]);
+
+      await expect(sut.getAboutInfo()).resolves.not.toHaveProperty('geocoderCredits');
+    });
+  });
+
   describe('getStorage', () => {
     it('should return the disk space as B', async () => {
       mocks.storage.checkDiskUsage.mockResolvedValue({ free: 200, available: 300, total: 500 });

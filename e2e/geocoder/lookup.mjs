@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { setTimeout } from 'node:timers/promises';
 const [mode] = process.argv.slice(2);
@@ -23,10 +24,30 @@ const preset = mode === 'addresses' ? 'addresses' : 'cities';
 if (seed) await request('/auth/admin-sign-up', 'POST', { ...auth, name: 'Fixture admin' });
 token = (await request('/auth/login', 'POST', auth)).accessToken;
 if (mode === 'update') await request('/jobs', 'POST', { name: 'geocoder-update' });
+let geocodeRequestId;
 if (preset === 'addresses') {
   const config = await request('/admin/config');
+  const { customize } = config.reverseGeocoding.geocoder;
+  const catalog = await request('/admin/geocoder/presets?region=' + customize.region);
+  console.log('Presets', catalog);
+  const card = (name) => catalog.presets.find((item) => item.preset === name);
+  assert.equal(card('cities').bundled, true);
+  assert.equal(card('max').available, false);
+  assert.equal(card('addresses').available, true);
+  assert.ok(card('addresses').downloadBytes > 0);
+  assert.ok(card('addresses').diskBytes > card('cities').diskBytes);
+  assert.ok(card('addresses').updateBytes >= card('addresses').diskBytes);
   config.reverseGeocoding.geocoder.preset = preset;
   await request('/admin/config', 'PUT', config);
+  geocodeRequestId = randomUUID();
+  const requested = await request('/admin/geocoder/geocode-requests', 'POST', {
+    requestId: geocodeRequestId,
+    preset,
+    customize,
+  });
+  assert.deepEqual(requested, { requestId: geocodeRequestId, queued: false });
+  const waiting = await request('/admin/geocoder/status');
+  assert.equal(waiting.geocodeRequest?.requestId, geocodeRequestId);
 }
 
 let status;
@@ -46,6 +67,7 @@ assert.equal(status.serving?.preset, preset);
 if (!seed) assert.equal(status.phase, 'ready');
 
 if (preset === 'addresses') {
+  assert.ok(status.credits.some(({ id }) => id === 'osm'));
   const tokyo = '/search/places?name=Tokyo&lat=35.67&lon=139.76&zoom=10';
   const rome = '/search/places?name=Rome&lang=en&lat=43.21&lon=-75.46';
   const [englishTokyo] = await request(tokyo + '&lang=en');
@@ -173,4 +195,22 @@ if (seed) {
   assert.deepEqual(await changedExif(), [missing]);
   await reGeocode(true);
   await waitForExif(id, 'Fixture Junction', status.serving.buildDate);
+}
+
+if (geocodeRequestId) {
+  const { assets } = await request('/search/metadata', 'POST', { originalFileName: '.jpg' });
+  assert.equal(assets.items.length, 3);
+  for (const { id, originalFileName } of assets.items) {
+    let exif;
+    for (let i = 0; i < 120 && exif?.location?.preset !== preset; i++) {
+      await setTimeout(500);
+      exif = (await request('/assets/' + id)).exifInfo;
+    }
+    assert.equal(exif.location?.preset, preset, originalFileName);
+    assert.equal(exif.location.datasetBuild, status.serving.buildDate);
+    console.log('Requested re-geocode answered', originalFileName, exif.city, exif.location.preset);
+  }
+  const [{ statistics }] = await waitForQueues('geocoding');
+  assert.equal(statistics.failed, 0);
+  assert.equal((await request('/admin/geocoder/status')).geocodeRequest, undefined);
 }
