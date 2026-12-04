@@ -73,12 +73,16 @@ export const getGeocoderOverrides = ({ customize }: Pick<AdminConfigGeocoderDto,
     Record<keyof AdminConfigGeocoderDto['customize'], string>
   >;
 
-export const getGeocoderMirrorHost = (mirrorUrl: string) => {
+export const getGeocoderMirror = (mirrorUrl: string) => {
+  let url: URL;
   try {
-    return new URL(mirrorUrl).host || mirrorUrl;
+    url = new URL(mirrorUrl);
   } catch {
-    return mirrorUrl;
+    return { address: mirrorUrl, isLocal: false };
   }
+
+  const isLocal = url.protocol === 'file:';
+  return { address: (!isLocal && url.host) || mirrorUrl, isLocal };
 };
 
 const uuidVersionByte = 6;

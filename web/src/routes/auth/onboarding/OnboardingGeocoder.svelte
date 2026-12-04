@@ -7,7 +7,7 @@
     getGeocoderPresetsQuery,
     getGeocoderStatusQuery,
   } from '#lib/queries/geocoder.query.ts';
-  import { getGeocoderMirrorHost, getGeocoderOverrides, newRequestId } from '#lib/utils/geocoder.ts';
+  import { getGeocoderMirror, getGeocoderOverrides, newRequestId } from '#lib/utils/geocoder.ts';
   import { GeocoderUpdates } from '@immich/sdk';
   import { Checkbox, Label, Text } from '@immich/ui';
   import { t } from 'svelte-i18n';
@@ -21,7 +21,7 @@
 
   let preset = $state(config.data.reverseGeocoding.geocoder.preset);
   let regeocode = $state(false);
-  const host = $derived(getGeocoderMirrorHost(saved.mirrorUrl));
+  const mirror = $derived(getGeocoderMirror(saved.mirrorUrl));
 
   export const save = async () => {
     const { reverseGeocoding } = config.data;
@@ -46,12 +46,13 @@
 <div class="flex flex-col gap-4">
   <p>{$t('admin.geocoder_onboarding_description')}</p>
   <Text size="small" color="muted">
-    {$t(
-      saved.updates === GeocoderUpdates.Mirror
-        ? 'admin.geocoder_onboarding_mirror'
-        : 'admin.geocoder_onboarding_updates_off',
-      { values: { host } },
-    )}
+    {#if saved.updates !== GeocoderUpdates.Mirror}
+      {$t('admin.geocoder_onboarding_updates_off', { values: { host: mirror.address } })}
+    {:else if mirror.isLocal}
+      {$t('admin.geocoder_onboarding_mirror_local', { values: { path: mirror.address } })}
+    {:else}
+      {$t('admin.geocoder_onboarding_mirror', { values: { host: mirror.address } })}
+    {/if}
   </Text>
 
   <GeocoderPresetCards

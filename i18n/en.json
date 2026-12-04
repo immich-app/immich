@@ -107,6 +107,7 @@
     "geocoder_not_serving": "No dataset is open",
     "geocoder_onboarding_description": "Immich names the places in your photos with an OpenStreetMap dataset that runs on this server. The Cities dataset is included and works offline. Larger datasets add landmarks, streets and addresses. You can change this later in the settings.",
     "geocoder_onboarding_mirror": "Larger datasets and nightly updates download from {host}. Requests carry only a file path, and {host} sees this server's IP address.",
+    "geocoder_onboarding_mirror_local": "Larger datasets and nightly updates are read from {path} on this server.",
     "geocoder_onboarding_title": "Place names",
     "geocoder_onboarding_updates_off": "Dataset updates are off. Turn them on in the settings to download larger datasets from {host}.",
     "geocoder_phase_checking": "Checking for updates",

@@ -1,6 +1,6 @@
 import { UUID_REGEX } from '#lib/constants.ts';
 import {
-  getGeocoderMirrorHost,
+  getGeocoderMirror,
   getGeocoderOverrides,
   isGeocoderSelectionChanged,
   newRequestId,
@@ -30,13 +30,13 @@ describe('getGeocoderOverrides', () => {
   });
 });
 
-describe('getGeocoderMirrorHost', () => {
+describe('getGeocoderMirror', () => {
   it.each([
-    ['the host of a web mirror', 'https://mirror.example.com:8443/geocoder', 'mirror.example.com:8443'],
-    ['the whole address of a mounted mirror', 'file:///mnt/geocoder', 'file:///mnt/geocoder'],
-    ['an address it cannot parse as is', 'mirror', 'mirror'],
-  ])('names %s', (_, mirrorUrl, host) => {
-    expect(getGeocoderMirrorHost(mirrorUrl)).toBe(host);
+    ['the host of a web mirror', 'https://mirror.example.com:8443/geocoder', 'mirror.example.com:8443', false],
+    ['the whole address of a mounted mirror as local', 'file:///mnt/geocoder', 'file:///mnt/geocoder', true],
+    ['an address it cannot parse as is', 'mirror', 'mirror', false],
+  ])('names %s', (_, mirrorUrl, address, isLocal) => {
+    expect(getGeocoderMirror(mirrorUrl)).toEqual({ address, isLocal });
   });
 });
 

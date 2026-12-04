@@ -266,6 +266,15 @@ describe('geocoder step', () => {
       .not.toBeInTheDocument();
   });
 
+  test('describes a mounted dataset mirror as read on this server', async ({ data, render }) => {
+    data.adminConfig.reverseGeocoding.geocoder.updates = GeocoderUpdates.Mirror;
+    data.adminConfig.reverseGeocoding.geocoder.mirrorUrl = 'file:///mnt/geocoder';
+    await render(Page, load);
+
+    await expect.element(page.getByText('admin.geocoder_onboarding_mirror_local', { exact: true })).toBeVisible();
+    await expect.element(page.getByText('admin.geocoder_onboarding_mirror', { exact: true })).not.toBeInTheDocument();
+  });
+
   test('acknowledges an unchanged selection without saving it', async ({ render, settle, api, app, router }) => {
     await render(Page, load);
 
