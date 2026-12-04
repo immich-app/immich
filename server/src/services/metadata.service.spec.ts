@@ -772,7 +772,7 @@ describe(MetadataService.name, () => {
 
       expect(mocks.asset.upsertExif).toHaveBeenCalledWith(
         expect.objectContaining({
-          video: expect.objectContaining({ timeBase: 600 }),
+          video: expect.objectContaining({ timeBase: 600, timeBaseNum: 1 }),
           keyframes: expect.objectContaining({
             totalDuration: 12_080,
             packetCount: 1148,
