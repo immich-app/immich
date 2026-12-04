@@ -1,5 +1,9 @@
+import { executeMutation } from '#lib/queries/client.ts';
+import { updateAdminConfigMutation } from '#lib/queries/config-admin.query.ts';
+import type { MockData } from '#test/common/data.ts';
+import type { MockApi } from '#test/common/dispatcher.ts';
 import { test } from '#test/unit/fixtures.ts';
-import { expect } from 'vitest';
+import { describe, expect } from 'vitest';
 import { load as loadUserLayout } from './(user)/+layout.ts';
 import { load as loadAdminLayout } from './admin/+layout.ts';
 
@@ -65,4 +69,46 @@ test('keeps the admin layout accessible when loading personal onboarding fails',
 
   await expect(loadAdminLayout(event as Parameters<typeof loadAdminLayout>[0])).resolves.toBeUndefined();
   expect(logger.error).toHaveBeenCalledWith(/Failed to check admin onboarding/);
+});
+
+describe('after a settings change', () => {
+  const event = { url: new URL('/admin/user-management', location.origin) } as Parameters<typeof loadAdminLayout>[0];
+  const stepLocation = '/auth/onboarding?step=geocoder&continue=%2Fadmin%2Fuser-management';
+
+  const offerStepWhileReverseGeocoding = (data: MockData, api: MockApi) =>
+    api.on({
+      getMyAdminOnboarding: () => ({
+        json: { pendingSteps: data.adminConfig.reverseGeocoding.enabled ? ['geocoder'] : [] },
+      }),
+    });
+
+  const setReverseGeocoding = (data: MockData, enabled: boolean) =>
+    executeMutation(updateAdminConfigMutation, { reverseGeocoding: { ...data.adminConfig.reverseGeocoding, enabled } });
+
+  const expectSaved = (api: MockApi, enabled: boolean) =>
+    expect(api.updateAdminConfig).toHaveBeenCalledWith({
+      body: expect.objectContaining({ reverseGeocoding: expect.objectContaining({ enabled }) }),
+    });
+
+  test('stops sending an admin to a step the change made inapplicable', async ({ data, api }) => {
+    data.adminConfig.reverseGeocoding.enabled = true;
+    offerStepWhileReverseGeocoding(data, api);
+    await expect(loadAdminLayout(event)).rejects.toMatchObject({ status: 307, location: stepLocation });
+
+    await setReverseGeocoding(data, false);
+
+    expectSaved(api, false);
+    await expect(loadAdminLayout(event)).resolves.toBeUndefined();
+  });
+
+  test('sends an admin to a step the change made applicable', async ({ data, api }) => {
+    data.adminConfig.reverseGeocoding.enabled = false;
+    offerStepWhileReverseGeocoding(data, api);
+    await expect(loadAdminLayout(event)).resolves.toBeUndefined();
+
+    await setReverseGeocoding(data, true);
+
+    expectSaved(api, true);
+    await expect(loadAdminLayout(event)).rejects.toMatchObject({ status: 307, location: stepLocation });
+  });
 });

@@ -746,13 +746,16 @@ describe(SystemConfigService.name, () => {
       );
     });
 
-    it('should tell every admin', async () => {
+    it('should tell every admin about the config and the onboarding steps it decides', async () => {
       const adminIds = mockAdmins(mocks.user);
       mocks.systemMetadata.get.mockResolvedValue(partialConfig);
 
       await sut.updateAdminConfig(updatedConfig);
 
-      expectResourceEvents(mocks, { userIds: adminIds, changed: [Resource.adminConfig()] });
+      expectResourceEvents(mocks, {
+        userIds: adminIds,
+        changed: [Resource.adminConfig(), Resource.myAdminOnboarding()],
+      });
     });
 
     it('rejects a change to a property set by the config file', async () => {

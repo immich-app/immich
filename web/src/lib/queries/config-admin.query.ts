@@ -95,6 +95,7 @@ export const updateAdminConfigMutation = () =>
         queryClient.invalidateQueries({ queryKey: QueryKeys.geocoder() }),
         queryClient.invalidateQueries({ queryKey: QueryKeys.userConfig() }),
         queryClient.invalidateQueries({ queryKey: QueryKeys.publicConfig() }),
+        queryClient.invalidateQueries({ queryKey: QueryKeys.myAdminOnboarding() }),
         featureFlagsManager.init(),
       ]);
     },
