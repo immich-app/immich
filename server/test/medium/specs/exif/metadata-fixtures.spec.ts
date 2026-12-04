@@ -3,6 +3,7 @@ import { readFile } from 'node:fs/promises';
 import { basename, extname, join } from 'node:path';
 import { LoggingRepository } from 'src/repositories/logging.repository.js';
 import { DB } from 'src/schema/index.js';
+import { clearConfigCache } from 'src/utils/config.js';
 import { MetadataFixture, MetadataTestContext, testAssetsDir } from 'test/medium.factory.js';
 import { getKyselyDB } from 'test/utils.js';
 
@@ -32,6 +33,10 @@ beforeAll(async () => {
 describe('metadata fixtures', () => {
   it('should extract metadata the same way as before', async () => {
     const ctx = new MetadataTestContext(database, await getMetadataFixtures());
+    // The fixtures cover EXIF extraction, so no place dataset is opened.
+    const config = await ctx.getConfig();
+    await ctx.updateConfig({ ...config, reverseGeocoding: { ...config.reverseGeocoding, enabled: false } });
+    clearConfigCache();
     const { user } = await ctx.newUser();
     await ctx.newFixtureAssets(user.id);
 
