@@ -45,21 +45,21 @@ describe(PersonController.name, () => {
   });
 
   describe('POST /people', () => {
-    it.each([null, ''])('should store %j as an empty name', async (name) => {
+    it.each([null, ''])('should store %j as a null name', async (name) => {
       const { status } = await request(ctx.getHttpServer()).post('/people').send({ name });
       expect(status).toBe(201);
-      expect(service.create).toHaveBeenCalledWith(undefined, { name: '' });
+      expect(service.create).toHaveBeenCalledWith(undefined, { name: null });
     });
   });
 
   describe('PUT /people', () => {
-    it.each([null, ''])('should store %j as an empty name', async (name) => {
+    it.each([null, ''])('should store %j as a null name', async (name) => {
       const id = factory.uuid();
       const { status } = await request(ctx.getHttpServer())
         .put('/people')
         .send({ people: [{ id, name }] });
       expect(status).toBe(200);
-      expect(service.updateAll).toHaveBeenCalledWith(undefined, { people: [{ id, name: '' }] });
+      expect(service.updateAll).toHaveBeenCalledWith(undefined, { people: [{ id, name: null }] });
     });
   });
 
@@ -90,11 +90,11 @@ describe(PersonController.name, () => {
       );
     });
 
-    it.each([null, ''])('should store %j as an empty name', async (name) => {
+    it.each([null, ''])('should store %j as a null name', async (name) => {
       const id = factory.uuid();
       const { status } = await request(ctx.getHttpServer()).put(`/people/${id}`).send({ name });
       expect(status).toBe(200);
-      expect(service.update).toHaveBeenCalledWith(undefined, id, { name: '' });
+      expect(service.update).toHaveBeenCalledWith(undefined, id, { name: null });
     });
 
     it(`should require featureFaceAssetId to be a uuid`, async () => {

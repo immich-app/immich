@@ -12,11 +12,11 @@ import type { ImageDimensions, MaybeDehydrated } from 'src/types.js';
 import { asDateString, asDateTimeString } from 'src/utils/date.js';
 import { hasSomeDefined } from 'src/utils/misc.js';
 import { transformFaceBoundingBox } from 'src/utils/transform.js';
-import { hexColor, nullAsEmptyString, nullToEmptyString, stringToBool, uniqueIds } from 'src/validation.js';
+import { emptyStringToNull, hexColor, nullToEmptyString, stringToBool, uniqueIds } from 'src/validation.js';
 
 const PersonCreateSchema = z
   .object({
-    name: nullAsEmptyString
+    name: emptyStringToNull
       .optional()
       .describe('Person name')
       .meta(new HistoryBuilder().noMoreMrEmptyString().getExtensions()),
