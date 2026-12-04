@@ -153,7 +153,7 @@ For a mirror or proxy with a certificate from a private certificate authority, m
 
 New and edited photos get their places during metadata extraction. Photos you already have keep the places stored for them until you look them up again.
 
-- **Administration → Job Queues → Geocoding** has two actions. **Missing** looks up the photos with GPS coordinates that have no answer from the selected dataset, including photos named by GeoNames or by another dataset. **All** looks up every photo with GPS coordinates again. Only photos whose places change are written, so phones sync only those photos. The **Geocoding** concurrency is under **Job Settings** and defaults to 1.
+- **Administration → Job Queues → Geocoding** has two actions. **Missing** looks up the photos with GPS coordinates that have no answer from the selected dataset, including photos named by GeoNames or by another dataset. **All** looks up every photo with GPS coordinates again. While the dataset stays the same, only photos whose places change are written, so phones sync only those photos. After you change the dataset, the first run writes every photo with GPS coordinates, and phones sync the metadata of all of them again. The **Geocoding** concurrency is under **Job Settings** and defaults to 1.
 - When you change the dataset in the settings, you can tick **Re-geocode all photos**. Immich remembers the request while the new dataset installs and starts **All** once it is ready. Choosing another dataset or turning reverse geocoding off drops the request.
 - After an upgrade, each admin sees a **Place names** step the next time they sign in. It shows the dataset in use, lets you choose another one and offers the same **Re-geocode all photos** option. It saves only what you change.
 
