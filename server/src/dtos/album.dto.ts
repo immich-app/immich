@@ -51,10 +51,7 @@ export const AlbumResponseSchema = z
       .meta(
         new HistoryBuilder()
           .added('v1')
-          .updated(
-            'v3',
-            'An empty string is returned instead of null for backwards compatibility; null will be returned in v4.',
-          )
+          .updated('v3', 'An empty string is returned instead of null for backwards compatibility.')
           .noMoreMrEmptyString()
           .getExtensions(),
       ),
@@ -91,6 +88,7 @@ export const AlbumResponseSchema = z
       .optional()
       .describe('UTC representation of (local) end date (latest asset)'),
     isActivityEnabled: z.boolean().describe('Activity feed enabled'),
+    isPinned: z.boolean().describe('Is album pinned'),
     order: AssetOrderSchema.optional(),
     contributorCounts: z.array(ContributorCountResponseSchema).optional(),
   })
@@ -122,10 +120,7 @@ export class CreateAlbumDto extends createZodDto({
     .meta(
       new HistoryBuilder()
         .added('v1')
-        .updated(
-          'v3',
-          'Sending an empty string is deprecated; send null instead. Empty strings will no longer be coerced to null in v4.',
-        )
+        .updated('v3', 'Sending an empty string is deprecated; send null instead.')
         .noMoreMrEmptyString()
         .getExtensions(),
     ),
@@ -151,15 +146,13 @@ export class UpdateAlbumDto extends createZodDto({
     .meta(
       new HistoryBuilder()
         .added('v1')
-        .updated(
-          'v3',
-          'Sending an empty string is deprecated; send null instead. Empty strings will no longer be coerced to null in v4.',
-        )
+        .updated('v3', 'Sending an empty string is deprecated; send null instead.')
         .noMoreMrEmptyString()
         .getExtensions(),
     ),
   albumThumbnailAssetId: z.uuidv4().optional().describe('Album thumbnail asset ID'),
   isActivityEnabled: z.boolean().optional().describe('Enable activity feed'),
+  isPinned: z.boolean().optional().describe('Is album pinned'),
   order: AssetOrderSchema.optional(),
 }) {}
 
@@ -200,6 +193,7 @@ export type MapAlbumDto = {
   updatedAt: Date;
   id: string;
   isActivityEnabled: boolean;
+  isPinned: boolean;
   order: AssetOrder;
 };
 
@@ -242,6 +236,7 @@ export const mapAlbum = (entity: MaybeDehydrated<MapAlbumDto>, { auth }: { auth?
     endDate: asDateTimeString(endDate),
     assetCount: entity.assets?.length || 0,
     isActivityEnabled: entity.isActivityEnabled,
+    isPinned: entity.isPinned,
     order: entity.order,
   };
 };

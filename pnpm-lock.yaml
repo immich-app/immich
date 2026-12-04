@@ -287,8 +287,8 @@ importers:
         specifier: ^10.0.0
         version: 10.0.1(eslint@10.15.0(jiti@2.7.0)(supports-color@7.2.0))
       '@futo-org/backups-orchestrator-ui':
-        specifier: 1.22.0
-        version: 1.22.0(@immich/ui@0.90.0(@sveltejs/kit@2.70.3(@sveltejs/vite-plugin-svelte@7.3.2(svelte@5.59.2(@typescript-eslint/types@8.74.0))(vite@8.3.8(@types/node@26.6.11)(jiti@2.7.0)(yaml@2.9.1)))(@typescript/typescript6@6.0.2)(svelte@5.59.2(@typescript-eslint/types@8.74.0))(vite@8.3.8(@types/node@26.6.11)(jiti@2.7.0)(yaml@2.9.1)))(svelte@5.59.2(@typescript-eslint/types@8.74.0)))(@lingui/cli@6.10.1(rolldown@1.2.18)(supports-color@7.2.0))(@typescript/typescript6@6.0.2)(supports-color@7.2.0)(svelte@5.59.2(@typescript-eslint/types@8.74.0))(typescript@7.0.2)
+        specifier: 1.34.1
+        version: 1.34.1(@immich/ui@0.90.0(@sveltejs/kit@2.70.3(@sveltejs/vite-plugin-svelte@7.3.2(svelte@5.59.2(@typescript-eslint/types@8.74.0))(vite@8.3.8(@types/node@26.6.11)(jiti@2.7.0)(yaml@2.9.1)))(@typescript/typescript6@6.0.2)(svelte@5.59.2(@typescript-eslint/types@8.74.0))(vite@8.3.8(@types/node@26.6.11)(jiti@2.7.0)(yaml@2.9.1)))(svelte@5.59.2(@typescript-eslint/types@8.74.0)))(@lingui/cli@6.10.1(rolldown@1.2.18)(supports-color@7.2.0))(@typescript/typescript6@6.0.2)(supports-color@7.2.0)(svelte@5.59.2(@typescript-eslint/types@8.74.0))(typescript@7.0.2)
       '@immich/cli':
         specifier: workspace:*
         version: link:../packages/cli
@@ -582,8 +582,8 @@ importers:
         specifier: 2.0.0-rc13
         version: 2.0.0-rc13
       '@futo-org/backups-orchestrator-api':
-        specifier: 1.30.0
-        version: 1.30.0(@nestjs/common@12.6.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@7.2.0))(@nestjs/core@12.6.2)(@nestjs/platform-socket.io@12.6.2)(@nestjs/schedule@12.0.4(@nestjs/common@12.6.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@7.2.0))(@nestjs/core@12.6.2))(@nestjs/swagger@12.1.2(@nestjs/common@12.6.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@7.2.0))(@nestjs/core@12.6.2)(@typescript/typescript6@6.0.2)(reflect-metadata@0.2.2))(@nestjs/websockets@12.6.2)(kysely-postgres-js@5.1.0(kysely@0.29.9)(postgres@4.1.1))(kysely@0.29.9)(postgres@4.1.1)(reflect-metadata@0.2.2)(supports-color@7.2.0)
+        specifier: 1.34.1
+        version: 1.34.1(@nestjs/common@12.6.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@7.2.0))(@nestjs/core@12.6.2)(@nestjs/platform-socket.io@12.6.2)(@nestjs/schedule@12.0.4(@nestjs/common@12.6.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@7.2.0))(@nestjs/core@12.6.2))(@nestjs/swagger@12.1.2(@nestjs/common@12.6.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@7.2.0))(@nestjs/core@12.6.2)(@typescript/typescript6@6.0.2)(reflect-metadata@0.2.2))(@nestjs/websockets@12.6.2)(kysely-postgres-js@5.1.0(kysely@0.29.9)(postgres@4.1.1))(kysely@0.29.9)(postgres@4.1.1)(reflect-metadata@0.2.2)(supports-color@7.2.0)
       '@immich/native-core':
         specifier: workspace:*
         version: link:../native/crates/native_core_node
@@ -961,8 +961,8 @@ importers:
         specifier: ^3.0.0
         version: 3.5.23
       '@futo-org/backups-orchestrator-ui':
-        specifier: 1.30.0
-        version: 1.30.0(@immich/ui@0.96.0(@sveltejs/kit@3.4.1(@sveltejs/vite-plugin-svelte@7.3.2(svelte@5.59.2(@typescript-eslint/types@8.74.0))(vite@8.3.8(@types/node@26.6.11)(jiti@2.7.0)(sass@1.102.0)(yaml@2.9.1)))(@typescript/typescript6@6.0.2)(svelte@5.59.2(@typescript-eslint/types@8.74.0))(vite@8.3.8(@types/node@26.6.11)(jiti@2.7.0)(sass@1.102.0)(yaml@2.9.1)))(svelte@5.59.2(@typescript-eslint/types@8.74.0)))(@lingui/cli@6.10.1(rolldown@1.2.18)(supports-color@7.2.0))(@typescript/typescript6@6.0.2)(supports-color@7.2.0)(svelte@5.59.2(@typescript-eslint/types@8.74.0))(typescript@7.0.2)
+        specifier: 1.34.1
+        version: 1.34.1(@immich/ui@0.96.0(@sveltejs/kit@3.4.1(@sveltejs/vite-plugin-svelte@7.3.2(svelte@5.59.2(@typescript-eslint/types@8.74.0))(vite@8.3.8(@types/node@26.6.11)(jiti@2.7.0)(sass@1.102.0)(yaml@2.9.1)))(@typescript/typescript6@6.0.2)(svelte@5.59.2(@typescript-eslint/types@8.74.0))(vite@8.3.8(@types/node@26.6.11)(jiti@2.7.0)(sass@1.102.0)(yaml@2.9.1)))(svelte@5.59.2(@typescript-eslint/types@8.74.0)))(@lingui/cli@6.10.1(rolldown@1.2.18)(supports-color@7.2.0))(@typescript/typescript6@6.0.2)(supports-color@7.2.0)(svelte@5.59.2(@typescript-eslint/types@8.74.0))(typescript@7.0.2)
       '@immich/justified-layout-wasm':
         specifier: ^0.4.3
         version: 0.4.6
@@ -2930,14 +2930,11 @@ packages:
     resolution: {integrity: sha512-v0BLa0eqg7ubvVWeNSHVBs8fWH/GJicERZoJaxJ3FE/lj67VSqzoMg9pzfZVOfLMX10y0pGwQAuxoRVVH2patg==}
     engines: {node: '>=6'}
 
-  '@futo-org/backups-api-client@1.25.1':
-    resolution: {integrity: sha512-ij31WM3tu9l2WnvYzKyQXuhwZF42b1PM0ssQnI3P+EGo79m42wq6UBwdFAJ6yZewH4IzJwUIH1Dk5JmpniqJNg==}
+  '@futo-org/backups-api-client@1.34.1':
+    resolution: {integrity: sha512-hpH6NmJV/k0ELxLnQaFTTf6Xi1E1gfuD655dy9vVcaEclSI8szy/YTKy/OVfVjC/5Dh/yOX2PKBbZ3PvH77JJA==}
 
-  '@futo-org/backups-api-client@1.30.0':
-    resolution: {integrity: sha512-lojqw6e2/vkTUmbDvfhBG1eg60RxDvYXW4moptDQmW7n43VGRboD4C+LPvir2NHHKhgAGrAnKChLiCrHyLqeow==}
-
-  '@futo-org/backups-orchestrator-api@1.30.0':
-    resolution: {integrity: sha512-LkLEyDfWwE3qnZbjGnOy1PxEPIvlwwAxuGH2BeUjwLUt+5mKy1I1ZoR6rzvjDrE0JGYlZYdo4TNh6ZDcRmqW7Q==}
+  '@futo-org/backups-orchestrator-api@1.34.1':
+    resolution: {integrity: sha512-myv9Ub68KQMQS7D/RFER14T4N79NZ8zV89AU8sptBneYxhiIiYb2+HmD/VxZ4UQpYFEeh6lkljVH+1ESTbrgcw==}
     peerDependencies:
       '@electric-sql/pglite': 0.5.12
       '@electric-sql/pglite-prepopulatedfs': 0.5.12
@@ -2963,14 +2960,8 @@ packages:
       postgres:
         optional: true
 
-  '@futo-org/backups-orchestrator-ui@1.22.0':
-    resolution: {integrity: sha512-Ct2PzJpdLBciWzYMRj48o5XcLJCC/1CKLWjJ/b6b7+J6FH80jyFvXliWZXCOkZiOI+R6ycSQsKo7ndtYSEZlpw==}
-    peerDependencies:
-      '@immich/ui': ^0.90.0
-      svelte: ^5.0.0
-
-  '@futo-org/backups-orchestrator-ui@1.30.0':
-    resolution: {integrity: sha512-HxXy+iyIzodp9xrciTX3yk8S+5VOzKQ63T9unX/arcuvk4GBLIEk52nd6DjKbV/xNWJW1mPcf/0xO7mo/DiLNQ==}
+  '@futo-org/backups-orchestrator-ui@1.34.1':
+    resolution: {integrity: sha512-Z3UkulXPFv5zaRojndVoEoLMqzj5K/q5SorozsrQ1mCdbJVFGWOnpqnBKd/lnl20ks72AYILyXsd1r1u0Htfzg==}
     peerDependencies:
       '@immich/ui': ^0.90.0
       svelte: ^5.0.0
@@ -16217,17 +16208,13 @@ snapshots:
     dependencies:
       '@fortawesome/fontawesome-common-types': 7.3.1
 
-  '@futo-org/backups-api-client@1.25.1':
+  '@futo-org/backups-api-client@1.34.1':
     dependencies:
       '@oazapfts/runtime': 1.2.0
 
-  '@futo-org/backups-api-client@1.30.0':
+  '@futo-org/backups-orchestrator-api@1.34.1(@nestjs/common@12.6.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@7.2.0))(@nestjs/core@12.6.2)(@nestjs/platform-socket.io@12.6.2)(@nestjs/schedule@12.0.4(@nestjs/common@12.6.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@7.2.0))(@nestjs/core@12.6.2))(@nestjs/swagger@12.1.2(@nestjs/common@12.6.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@7.2.0))(@nestjs/core@12.6.2)(@typescript/typescript6@6.0.2)(reflect-metadata@0.2.2))(@nestjs/websockets@12.6.2)(kysely-postgres-js@5.1.0(kysely@0.29.9)(postgres@4.1.1))(kysely@0.29.9)(postgres@4.1.1)(reflect-metadata@0.2.2)(supports-color@7.2.0)':
     dependencies:
-      '@oazapfts/runtime': 1.2.0
-
-  '@futo-org/backups-orchestrator-api@1.30.0(@nestjs/common@12.6.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@7.2.0))(@nestjs/core@12.6.2)(@nestjs/platform-socket.io@12.6.2)(@nestjs/schedule@12.0.4(@nestjs/common@12.6.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@7.2.0))(@nestjs/core@12.6.2))(@nestjs/swagger@12.1.2(@nestjs/common@12.6.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@7.2.0))(@nestjs/core@12.6.2)(@typescript/typescript6@6.0.2)(reflect-metadata@0.2.2))(@nestjs/websockets@12.6.2)(kysely-postgres-js@5.1.0(kysely@0.29.9)(postgres@4.1.1))(kysely@0.29.9)(postgres@4.1.1)(reflect-metadata@0.2.2)(supports-color@7.2.0)':
-    dependencies:
-      '@futo-org/backups-api-client': 1.30.0
+      '@futo-org/backups-api-client': 1.34.1
       '@futo-org/restic-wrapper': 1.9.0
       '@immich/sql-tools': 0.7.0
       '@nestjs/common': 12.6.2(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@7.2.0)
@@ -16258,9 +16245,9 @@ snapshots:
       - supports-color
       - utf-8-validate
 
-  '@futo-org/backups-orchestrator-ui@1.22.0(@immich/ui@0.90.0(@sveltejs/kit@2.70.3(@sveltejs/vite-plugin-svelte@7.3.2(svelte@5.59.2(@typescript-eslint/types@8.74.0))(vite@8.3.8(@types/node@26.6.11)(jiti@2.7.0)(yaml@2.9.1)))(@typescript/typescript6@6.0.2)(svelte@5.59.2(@typescript-eslint/types@8.74.0))(vite@8.3.8(@types/node@26.6.11)(jiti@2.7.0)(yaml@2.9.1)))(svelte@5.59.2(@typescript-eslint/types@8.74.0)))(@lingui/cli@6.10.1(rolldown@1.2.18)(supports-color@7.2.0))(@typescript/typescript6@6.0.2)(supports-color@7.2.0)(svelte@5.59.2(@typescript-eslint/types@8.74.0))(typescript@7.0.2)':
+  '@futo-org/backups-orchestrator-ui@1.34.1(@immich/ui@0.90.0(@sveltejs/kit@2.70.3(@sveltejs/vite-plugin-svelte@7.3.2(svelte@5.59.2(@typescript-eslint/types@8.74.0))(vite@8.3.8(@types/node@26.6.11)(jiti@2.7.0)(yaml@2.9.1)))(@typescript/typescript6@6.0.2)(svelte@5.59.2(@typescript-eslint/types@8.74.0))(vite@8.3.8(@types/node@26.6.11)(jiti@2.7.0)(yaml@2.9.1)))(svelte@5.59.2(@typescript-eslint/types@8.74.0)))(@lingui/cli@6.10.1(rolldown@1.2.18)(supports-color@7.2.0))(@typescript/typescript6@6.0.2)(supports-color@7.2.0)(svelte@5.59.2(@typescript-eslint/types@8.74.0))(typescript@7.0.2)':
     dependencies:
-      '@futo-org/backups-api-client': 1.25.1
+      '@futo-org/backups-api-client': 1.34.1
       '@immich/ui': 0.90.0(@sveltejs/kit@2.70.3(@sveltejs/vite-plugin-svelte@7.3.2(svelte@5.59.2(@typescript-eslint/types@8.74.0))(vite@8.3.8(@types/node@26.6.11)(jiti@2.7.0)(yaml@2.9.1)))(@typescript/typescript6@6.0.2)(svelte@5.59.2(@typescript-eslint/types@8.74.0))(vite@8.3.8(@types/node@26.6.11)(jiti@2.7.0)(yaml@2.9.1)))(svelte@5.59.2(@typescript-eslint/types@8.74.0))
       '@lingui/core': 5.9.5
       '@material-symbols/svg-400': 0.48.2
@@ -16284,9 +16271,9 @@ snapshots:
       - typescript
       - utf-8-validate
 
-  '@futo-org/backups-orchestrator-ui@1.30.0(@immich/ui@0.96.0(@sveltejs/kit@3.4.1(@sveltejs/vite-plugin-svelte@7.3.2(svelte@5.59.2(@typescript-eslint/types@8.74.0))(vite@8.3.8(@types/node@26.6.11)(jiti@2.7.0)(sass@1.102.0)(yaml@2.9.1)))(@typescript/typescript6@6.0.2)(svelte@5.59.2(@typescript-eslint/types@8.74.0))(vite@8.3.8(@types/node@26.6.11)(jiti@2.7.0)(sass@1.102.0)(yaml@2.9.1)))(svelte@5.59.2(@typescript-eslint/types@8.74.0)))(@lingui/cli@6.10.1(rolldown@1.2.18)(supports-color@7.2.0))(@typescript/typescript6@6.0.2)(supports-color@7.2.0)(svelte@5.59.2(@typescript-eslint/types@8.74.0))(typescript@7.0.2)':
+  '@futo-org/backups-orchestrator-ui@1.34.1(@immich/ui@0.96.0(@sveltejs/kit@3.4.1(@sveltejs/vite-plugin-svelte@7.3.2(svelte@5.59.2(@typescript-eslint/types@8.74.0))(vite@8.3.8(@types/node@26.6.11)(jiti@2.7.0)(sass@1.102.0)(yaml@2.9.1)))(@typescript/typescript6@6.0.2)(svelte@5.59.2(@typescript-eslint/types@8.74.0))(vite@8.3.8(@types/node@26.6.11)(jiti@2.7.0)(sass@1.102.0)(yaml@2.9.1)))(svelte@5.59.2(@typescript-eslint/types@8.74.0)))(@lingui/cli@6.10.1(rolldown@1.2.18)(supports-color@7.2.0))(@typescript/typescript6@6.0.2)(supports-color@7.2.0)(svelte@5.59.2(@typescript-eslint/types@8.74.0))(typescript@7.0.2)':
     dependencies:
-      '@futo-org/backups-api-client': 1.30.0
+      '@futo-org/backups-api-client': 1.34.1
       '@immich/ui': 0.96.0(@sveltejs/kit@3.4.1(@sveltejs/vite-plugin-svelte@7.3.2(svelte@5.59.2(@typescript-eslint/types@8.74.0))(vite@8.3.8(@types/node@26.6.11)(jiti@2.7.0)(sass@1.102.0)(yaml@2.9.1)))(@typescript/typescript6@6.0.2)(svelte@5.59.2(@typescript-eslint/types@8.74.0))(vite@8.3.8(@types/node@26.6.11)(jiti@2.7.0)(sass@1.102.0)(yaml@2.9.1)))(svelte@5.59.2(@typescript-eslint/types@8.74.0))
       '@lingui/core': 5.9.5
       '@material-symbols/svg-400': 0.48.2
@@ -19248,7 +19235,7 @@ snapshots:
 
   '@types/sax@1.2.7':
     dependencies:
-      '@types/node': 26.6.11
+      '@types/node': 17.0.45
 
   '@types/semver@7.8.0': {}
 
@@ -19263,7 +19250,7 @@ snapshots:
 
   '@types/serve-index@1.9.4':
     dependencies:
-      '@types/express': 5.0.6
+      '@types/express': 4.17.25
 
   '@types/serve-static@1.15.10':
     dependencies:
@@ -22289,21 +22276,21 @@ snapshots:
       signal-exit: 3.0.7
       strip-final-newline: 2.0.0
 
-  exiftool-vendored.exe@13.64.0:
-    optional: true
+  exiftool-vendored.exe@13.64.0: {}
 
-  exiftool-vendored.pl@13.64.0: {}
+  exiftool-vendored.pl@13.64.0:
+    optional: true
 
   exiftool-vendored@39.4.0:
     dependencies:
       '@photostructure/tz-lookup': 11.8.0
       '@types/luxon': 3.7.6
       batch-cluster: 19.6.0
-      exiftool-vendored.pl: 13.64.0
+      exiftool-vendored.exe: 13.64.0
       he: 1.2.0
       luxon: 3.7.2
     optionalDependencies:
-      exiftool-vendored.exe: 13.64.0
+      exiftool-vendored.pl: 13.64.0
 
   expand-template@2.0.3: {}
 

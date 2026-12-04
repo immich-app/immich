@@ -1,6 +1,6 @@
 {
   "name": "immich-e2e",
-  "version": "3.4.0-rc.0",
+  "version": "4.0.0-rc.0",
   "description": "",
   "main": "index.js",
   "type": "module",
@@ -23,7 +23,7 @@
   "license": "GNU Affero General Public License version 3",
   "devDependencies": {
     "@eslint/js": "^10.0.0",
-    "@futo-org/backups-orchestrator-ui": "1.22.0",
+    "@futo-org/backups-orchestrator-ui": "1.34.1",
     "@immich/cli": "workspace:*",
     "@immich/e2e-auth-server": "workspace:*",
     "@immich/sdk": "workspace:*",

@@ -60,7 +60,6 @@
     "backup_settings": "Өгөгдлийн сангийн дамп-ын тохиргоо",
     "backup_settings_description": "Өгөгдлийн сангийн дампын тохиргоонууд.",
     "cleared_jobs": "Дараах ажилбаруудыг цэвэрлэв: {job}",
-    "config_set_by_file": "Тохиргооны файлын тусламжтайгаар тохируулсан",
     "confirm_delete_library": "Та {library} санг устгахдаа итгэлтэй байна уу?",
     "confirm_delete_library_assets": "Та энэ санг устгахдаа итгэлтэй байна уу? Энэ үйлдлээр таны {count, plural, one {# contained asset} other {all # contained assets}} серверээс буцалтгүй устах ба буцаах боломжгүй. Гэхдээ файлууд диск дээрээ үлдэнэ.",
     "confirm_email_below": "Баталгаажуулахын тулд \"{email}\" бичнэ үү",

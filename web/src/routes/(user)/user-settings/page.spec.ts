@@ -563,7 +563,17 @@ test('saves the notification settings', async ({ router, render, settle, api, ap
   await settle();
 
   expect(api.updateMyPreferences).toHaveBeenCalledWith({
-    body: { emailNotifications: { enabled: false, albumInvite: false, albumUpdate: false } },
+    body: {
+      emailNotifications: { enabled: false, albumInvite: false, albumUpdate: false },
+      appriseNotifications: {
+        enabled: false,
+        albumInvite: false,
+        albumUpdate: false,
+        urls: [],
+        useServerConfig: false,
+        tag: '',
+      },
+    },
   });
   await expect.element(app.toast('saved_settings')).toBeVisible();
 });
@@ -579,7 +589,17 @@ test('keeps the notification settings when saving fails', async ({ router, rende
   await settle();
 
   expect(api.updateMyPreferences).toHaveBeenCalledWith({
-    body: { emailNotifications: { enabled: false, albumInvite: false, albumUpdate: false } },
+    body: {
+      emailNotifications: { enabled: false, albumInvite: false, albumUpdate: false },
+      appriseNotifications: {
+        enabled: false,
+        albumInvite: false,
+        albumUpdate: false,
+        urls: [],
+        useServerConfig: false,
+        tag: '',
+      },
+    },
   });
   expect(logger.error).toHaveBeenCalledWith(/handleError/);
   await expect.element(app.toast(/Server error/)).toBeVisible();

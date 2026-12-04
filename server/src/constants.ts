@@ -23,7 +23,7 @@ export const ErrorMessages = {
 
 export const POSTGRES_VERSION_RANGE = '>=14.0.0';
 export const VECTORCHORD_VERSION_RANGE = '>=0.3 <2';
-export const VECTOR_VERSION_RANGE = '>=0.5 <1';
+export const VECTOR_VERSION_RANGE = '>=0.7 <1';
 
 export const ASSET_VISIBILITY_DEPENDENT_PATHS = [
   Resource.albums(),
@@ -66,7 +66,11 @@ export const IWorker = 'IWorker';
 
 export const CONFIG_ENV_PREFIX = 'IMMICH_CONFIG_';
 export const CONFIG_FILE_ENV = 'IMMICH_CONFIG_FILE';
-export const CONFIG_SECRET_KEYS = new Set(['oauth.clientSecret', 'notifications.smtp.transport.password']);
+export const CONFIG_SECRET_KEYS = new Set([
+  'oauth.clientSecret',
+  'notifications.smtp.transport.password',
+  'notifications.apprise.password',
+]);
 export const CONFIG_ERROR_VALUE_MAX_LENGTH = 100;
 export const DEPRECATED_CONFIG_VARIABLES: Record<string, string> = {
   IMMICH_LOG_LEVEL: 'IMMICH_CONFIG_LOGGING_LEVEL',

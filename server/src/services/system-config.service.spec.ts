@@ -53,7 +53,6 @@ const updatedConfig = Object.freeze<SystemConfig>({
     [QueueName.Editor]: { concurrency: 2 },
   },
   backup: {
-    beta: false,
     database: {
       enabled: true,
       cronExpression: '0 02 * * *',
@@ -123,7 +122,7 @@ const updatedConfig = Object.freeze<SystemConfig>({
     },
     clip: {
       enabled: true,
-      modelName: 'ViT-B-32__openai',
+      modelName: 'ViT-B-16-SigLIP2__webli',
     },
     duplicateDetection: {
       enabled: true,
@@ -257,6 +256,14 @@ const updatedConfig = Object.freeze<SystemConfig>({
         password: '',
         ignoreCert: false,
       },
+    },
+    apprise: {
+      enabled: false,
+      url: '',
+      configId: '',
+      username: '',
+      password: '',
+      timeout: 20,
     },
   },
   templates: {

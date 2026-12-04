@@ -182,6 +182,11 @@ export const createApp = () => {
         notifications: {
           secureSwitch: page.getByRole('switch', { name: 'admin.notification_email_secure', exact: true }),
           sendTestEmailButton: button('admin.notification_email_sent_test_email_button'),
+          appriseTimeoutInput: page.getByRole('spinbutton', {
+            name: 'admin.notification_apprise_timeout',
+            exact: true,
+          }),
+          sendTestAppriseButton: button('admin.notification_apprise_sent_test_button'),
         },
       },
     },
