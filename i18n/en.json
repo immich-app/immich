@@ -110,6 +110,7 @@
     "geocoder_onboarding_mirror_local": "Larger datasets and nightly updates are read from {path} on this server.",
     "geocoder_onboarding_title": "Place names",
     "geocoder_onboarding_updates_off": "Dataset updates are off. Turn them on in the settings to download larger datasets from {host}.",
+    "geocoder_onboarding_updates_off_local": "Dataset updates are off. Turn them on in the settings to read larger datasets from {path} on this server.",
     "geocoder_phase_checking": "Checking for updates",
     "geocoder_phase_downloading": "Downloading the dataset",
     "geocoder_phase_error": "The last update failed",

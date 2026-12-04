@@ -267,14 +267,20 @@ describe('geocoder step', () => {
       .not.toBeInTheDocument();
   });
 
-  test('describes a mounted dataset mirror as read on this server', async ({ data, render }) => {
-    data.adminConfig.reverseGeocoding.geocoder.updates = GeocoderUpdates.Mirror;
-    data.adminConfig.reverseGeocoding.geocoder.mirrorUrl = 'file:///mnt/geocoder';
-    await render(Page, load);
+  test.for([
+    [GeocoderUpdates.Mirror, 'admin.geocoder_onboarding_mirror_local', 'admin.geocoder_onboarding_mirror'],
+    [GeocoderUpdates.Off, 'admin.geocoder_onboarding_updates_off_local', 'admin.geocoder_onboarding_updates_off'],
+  ] as const)(
+    'describes a mounted dataset mirror as read on this server while updates are %s',
+    async ([updates, localNotice, remoteNotice], { data, render }) => {
+      data.adminConfig.reverseGeocoding.geocoder.updates = updates;
+      data.adminConfig.reverseGeocoding.geocoder.mirrorUrl = 'file:///mnt/geocoder';
+      await render(Page, load);
 
-    await expect.element(page.getByText('admin.geocoder_onboarding_mirror_local', { exact: true })).toBeVisible();
-    await expect.element(page.getByText('admin.geocoder_onboarding_mirror', { exact: true })).not.toBeInTheDocument();
-  });
+      await expect.element(page.getByText(localNotice, { exact: true })).toBeVisible();
+      await expect.element(page.getByText(remoteNotice, { exact: true })).not.toBeInTheDocument();
+    },
+  );
 
   test('acknowledges an unchanged selection without saving it', async ({ render, settle, api, app, router }) => {
     await render(Page, load);

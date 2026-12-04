@@ -49,7 +49,9 @@
 <div class="flex flex-col gap-4">
   <p>{$t('admin.geocoder_onboarding_description')}</p>
   <Text size="small" color="muted">
-    {#if saved.updates !== GeocoderUpdates.Mirror}
+    {#if saved.updates !== GeocoderUpdates.Mirror && mirror.isLocal}
+      {$t('admin.geocoder_onboarding_updates_off_local', { values: { path: mirror.address } })}
+    {:else if saved.updates !== GeocoderUpdates.Mirror}
       {$t('admin.geocoder_onboarding_updates_off', { values: { host: mirror.address } })}
     {:else if mirror.isLocal}
       {$t('admin.geocoder_onboarding_mirror_local', { values: { path: mirror.address } })}
