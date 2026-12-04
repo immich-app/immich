@@ -19235,7 +19235,7 @@ snapshots:
 
   '@types/sax@1.2.7':
     dependencies:
-      '@types/node': 17.0.45
+      '@types/node': 26.6.11
 
   '@types/semver@7.8.0': {}
 
@@ -19250,7 +19250,7 @@ snapshots:
 
   '@types/serve-index@1.9.4':
     dependencies:
-      '@types/express': 4.17.25
+      '@types/express': 5.0.6
 
   '@types/serve-static@1.15.10':
     dependencies:
@@ -22276,21 +22276,21 @@ snapshots:
       signal-exit: 3.0.7
       strip-final-newline: 2.0.0
 
-  exiftool-vendored.exe@13.64.0: {}
-
-  exiftool-vendored.pl@13.64.0:
+  exiftool-vendored.exe@13.64.0:
     optional: true
+
+  exiftool-vendored.pl@13.64.0: {}
 
   exiftool-vendored@39.4.0:
     dependencies:
       '@photostructure/tz-lookup': 11.8.0
       '@types/luxon': 3.7.6
       batch-cluster: 19.6.0
-      exiftool-vendored.exe: 13.64.0
+      exiftool-vendored.pl: 13.64.0
       he: 1.2.0
       luxon: 3.7.2
     optionalDependencies:
-      exiftool-vendored.pl: 13.64.0
+      exiftool-vendored.exe: 13.64.0
 
   expand-template@2.0.3: {}
 
