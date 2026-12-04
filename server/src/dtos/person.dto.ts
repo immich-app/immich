@@ -12,7 +12,7 @@ import type { ImageDimensions, MaybeDehydrated } from 'src/types.js';
 import { asDateString, asDateTimeString } from 'src/utils/date.js';
 import { hasSomeDefined } from 'src/utils/misc.js';
 import { transformFaceBoundingBox } from 'src/utils/transform.js';
-import { hexColor, nullAsEmptyString, stringToBool, uniqueIds } from 'src/validation.js';
+import { hexColor, nullAsEmptyString, nullToEmptyString, stringToBool, uniqueIds } from 'src/validation.js';
 
 const PersonCreateSchema = z
   .object({
@@ -291,7 +291,7 @@ export function mapPerson(
 ): PersonResponseDto {
   return {
     id: person.personGroupId,
-    name: person.name,
+    name: nullToEmptyString(person.name),
     birthDate: asDateString(person.birthDate),
     thumbnailPath: person.thumbnailPath,
     isHidden: person.isHidden,
@@ -299,7 +299,7 @@ export function mapPerson(
     color: person.color ?? undefined,
     updatedAt: asDateTimeString(person.updatedAt),
     // TODO: use different response dtos for asset faces, which do not load the sharing properties
-    otherPeople: person.otherPeople ?? [],
+    otherPeople: (person.otherPeople ?? []).map((other) => ({ ...other, name: nullToEmptyString(other.name) })),
     sharedBy: (person.sharedBy ?? []).map((user) => mapPeopleUser(user)),
     sharedWith: (person.sharedWith ?? []).map((user) => mapPeopleUser(user)),
   };
