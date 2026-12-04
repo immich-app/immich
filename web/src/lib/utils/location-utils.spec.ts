@@ -2,10 +2,13 @@ import {
   formatLocationLine,
   getFullAddress,
   getLandmarkKey,
+  getMarkerAltText,
   getPlaceSearch,
   isGeocoderAnswer,
 } from '#lib/utils/location-utils.ts';
 import { factory } from '#test/unit/factories.ts';
+import { init, register, waitLocale } from 'svelte-i18n';
+import { get } from 'svelte/store';
 
 describe('getFullAddress', () => {
   it('returns the display name when the answer has street level detail', () => {
@@ -41,6 +44,31 @@ describe('formatLocationLine', () => {
     expect(formatLocationLine({ city: 'Paris', state: 'Île-de-France', country: 'France' })).toBe(
       'Paris, Île-de-France, France',
     );
+  });
+});
+
+describe('getMarkerAltText', () => {
+  beforeAll(async () => {
+    await init({ fallbackLocale: 'en-US' });
+    register('en-US', () => import('#i18n/en.json'));
+    await waitLocale('en-US');
+  });
+
+  it.each([
+    {
+      name: 'the landmark when there is one',
+      place: { landmark: 'Big Ben', city: 'London', country: 'United Kingdom' },
+      expected: 'Map marker for image taken at Big Ben',
+    },
+    {
+      name: 'the city and country without a landmark',
+      place: { city: 'London', country: 'United Kingdom' },
+      expected: 'Map marker for image taken in London, United Kingdom',
+    },
+    { name: 'no place with a city alone', place: { city: 'London', country: null }, expected: 'Map marker with image' },
+    { name: 'no place without location', place: {}, expected: 'Map marker with image' },
+  ])('names $name', ({ place, expected }) => {
+    expect(get(getMarkerAltText)(place)).toBe(expected);
   });
 });
 

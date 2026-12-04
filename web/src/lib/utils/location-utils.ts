@@ -6,6 +6,8 @@ import type {
   MetadataSearchDto,
 } from '@immich/sdk';
 import { omitBy } from 'lodash-es';
+import { t } from 'svelte-i18n';
+import { derived } from 'svelte/store';
 
 const addressDetailKeys = [
   'houseNumber',
@@ -36,6 +38,14 @@ export const getFullAddress = ({ answer }: AssetLocationDto) =>
 
 export const formatLocationLine = ({ landmark, city, state, country }: LocationLine) =>
   [landmark, city, state, country].filter(Boolean).join(', ');
+
+export const getMarkerAltText = derived(t, ($t) => ({ landmark, city, country }: LocationLine) => {
+  if (landmark) {
+    return $t('map_marker_for_image_at_landmark', { values: { landmark } });
+  }
+
+  return city && country ? $t('map_marker_for_image', { values: { city, country } }) : $t('map_marker_with_image');
+});
 
 type Place = Omit<LocationLine, 'landmark'>;
 
