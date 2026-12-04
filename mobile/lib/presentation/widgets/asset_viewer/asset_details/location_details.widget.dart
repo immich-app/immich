@@ -54,11 +54,6 @@ class _LocationDetailsState extends ConsumerState<LocationDetails> {
     }
 
     final editLocation = const EditLocationAction(source: .viewer).create(context, ref);
-    final landmark = exifInfo?.landmark;
-    final locationName = exifInfo?.locationName;
-    final address = exifInfo?.address;
-    final hasGeocodedPlace = exifInfo?.hasGeocodedPlace ?? false;
-    final coordinates = "${exifInfo?.latitude?.toStringAsFixed(4)}, ${exifInfo?.longitude?.toStringAsFixed(4)}";
 
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
@@ -84,26 +79,7 @@ class _LocationDetailsState extends ConsumerState<LocationDetails> {
                     onMapCreated: _onMapCreated,
                   ),
                   const SizedBox(height: 16),
-                  if (landmark != null)
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 4.0),
-                      child: Text(landmark, style: context.textTheme.titleSmall),
-                    ),
-                  if (locationName != null)
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 4.0),
-                      child: Text(locationName, style: context.textTheme.labelLarge),
-                    ),
-                  if (address != null)
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 4.0),
-                      child: Text(address, style: context.textTheme.bodyMedium),
-                    ),
-                  Text(
-                    coordinates,
-                    style: context.textTheme.bodySmall?.copyWith(color: context.colorScheme.onSurfaceSecondary),
-                  ),
-                  if (hasGeocodedPlace) const _OpenStreetMapCredit(),
+                  LocationPlace(exifInfo: exifInfo),
                 ],
               ),
             ),
@@ -119,6 +95,43 @@ class _LocationDetailsState extends ConsumerState<LocationDetails> {
             ),
         ],
       ),
+    );
+  }
+}
+
+class LocationPlace extends StatelessWidget {
+  final ExifInfo exifInfo;
+
+  const LocationPlace({super.key, required this.exifInfo});
+
+  @override
+  Widget build(BuildContext context) {
+    final landmark = exifInfo.landmark;
+    final locationName = exifInfo.locationName;
+    final address = exifInfo.address;
+    final coordinates = "${exifInfo.latitude?.toStringAsFixed(4)}, ${exifInfo.longitude?.toStringAsFixed(4)}";
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (landmark != null)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 4.0),
+            child: Text(landmark, style: context.textTheme.titleSmall),
+          ),
+        if (locationName != null)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 4.0),
+            child: Text(locationName, style: context.textTheme.labelLarge),
+          ),
+        if (address != null)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 4.0),
+            child: Text(address, style: context.textTheme.bodyMedium),
+          ),
+        Text(coordinates, style: context.textTheme.bodySmall?.copyWith(color: context.colorScheme.onSurfaceSecondary)),
+        if (exifInfo.hasGeocodedPlace) const _OpenStreetMapCredit(),
+      ],
     );
   }
 }
