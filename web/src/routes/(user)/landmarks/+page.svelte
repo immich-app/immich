@@ -14,6 +14,7 @@
   import { getAssetMediaUrl } from '#lib/utils.ts';
   import { getLandmarkKey } from '#lib/utils/location-utils.ts';
   import { AssetMediaSize } from '@immich/sdk';
+  import { Button } from '@immich/ui';
   import { keepPreviousData } from '@tanstack/svelte-query';
   import { debounce, uniqBy } from 'lodash-es';
   import { onDestroy } from 'svelte';
@@ -93,7 +94,19 @@
         </button>
       {/each}
     </div>
-    {#if query.hasNextPage && !query.isFetchingNextPage}
+    <!-- After a failed page the sentinel would intersect again at once and repeat the request without end. -->
+    {#if query.isFetchNextPageError}
+      <div class="mt-6 flex justify-center">
+        <Button
+          size="medium"
+          color="secondary"
+          loading={query.isFetchingNextPage}
+          onclick={() => query.fetchNextPage()}
+        >
+          {$t('retry')}
+        </Button>
+      </div>
+    {:else if query.hasNextPage && !query.isFetchingNextPage}
       <div bind:this={sentinel} class="h-px"></div>
     {/if}
   {:else}

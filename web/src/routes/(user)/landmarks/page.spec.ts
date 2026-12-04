@@ -43,6 +43,31 @@ test('loads the next page of a long list as it scrolls', async ({ data, router, 
   });
 });
 
+test('waits for a retry after a page fails to load', async ({ data, router, render, settle, api }) => {
+  data.addAssets(
+    Array.from({ length: landmarkPageSize + 1 }, (_, index) => landmarkAsset(`Landmark ${index}`, 'Paris')),
+  );
+  await router.goto(Route.landmarks());
+  await render(Page, load);
+  await settle();
+  api.on({ getLandmarks: () => ({ status: 500, json: { message: 'Server error', statusCode: 500 } }) });
+
+  const cards = page.getByRole('img', { name: /^Landmark / });
+  cards.elements().at(-1)!.scrollIntoView();
+  const retry = page.getByRole('button', { name: 'retry' });
+  await expect.element(retry).toBeVisible();
+  await settle();
+
+  expect(api.getLandmarks.calls).toHaveLength(2);
+
+  api.on({ getLandmarks: ({ params = {} }) => ({ json: data.landmarks(params) }) });
+  await retry.click();
+
+  await expect.poll(() => cards.elements().length).toBe(landmarkPageSize + 1);
+  await expect.element(retry).not.toBeInTheDocument();
+  expect(api.getLandmarks.calls).toHaveLength(3);
+});
+
 test('shows a landmark that a later page repeats once', async ({ data, router, render, settle, api }) => {
   const names = ['Eiffel Tower', 'Louvre', "Musée d'Orsay"];
   const assets = names.map((landmark) => landmarkAsset(landmark, 'Paris'));
