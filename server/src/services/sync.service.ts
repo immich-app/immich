@@ -478,7 +478,7 @@ export class SyncService extends BaseService {
     const upsertType = SyncEntityType.AlbumV2;
     const upserts = this.syncRepository.album.getUpserts({ ...options, ack: checkpointMap[upsertType] });
     for await (const { updateId, ...data } of upserts) {
-      // TODO: return null instead of '' in v4
+      // TODO(v5): return null instead of ''
       await send(response, {
         type: upsertType,
         ids: [updateId],
@@ -497,7 +497,7 @@ export class SyncService extends BaseService {
     const upsertType = SyncEntityType.AlbumV3;
     const upserts = this.syncRepository.album.getUpserts({ ...options, ack: checkpointMap[upsertType] });
     for await (const { updateId, ...data } of upserts) {
-      // TODO: return null instead of '' in v4
+      // TODO(v5): return null instead of ''
       await send(response, {
         type: upsertType,
         ids: [updateId],

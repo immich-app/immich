@@ -51,10 +51,7 @@ export const AlbumResponseSchema = z
       .meta(
         new HistoryBuilder()
           .added('v1')
-          .updated(
-            'v3',
-            'An empty string is returned instead of null for backwards compatibility; null will be returned in v4.',
-          )
+          .updated('v3', 'An empty string is returned instead of null for backwards compatibility.')
           .noMoreMrEmptyString()
           .getExtensions(),
       ),
@@ -123,10 +120,7 @@ export class CreateAlbumDto extends createZodDto({
     .meta(
       new HistoryBuilder()
         .added('v1')
-        .updated(
-          'v3',
-          'Sending an empty string is deprecated; send null instead. Empty strings will no longer be coerced to null in v4.',
-        )
+        .updated('v3', 'Sending an empty string is deprecated; send null instead.')
         .noMoreMrEmptyString()
         .getExtensions(),
     ),
@@ -152,10 +146,7 @@ export class UpdateAlbumDto extends createZodDto({
     .meta(
       new HistoryBuilder()
         .added('v1')
-        .updated(
-          'v3',
-          'Sending an empty string is deprecated; send null instead. Empty strings will no longer be coerced to null in v4.',
-        )
+        .updated('v3', 'Sending an empty string is deprecated; send null instead.')
         .noMoreMrEmptyString()
         .getExtensions(),
     ),

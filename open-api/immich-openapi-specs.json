@@ -5341,6 +5341,11 @@
                 "description": "Specifying 'original' is deprecated. Use the original endpoint directly instead",
                 "state": "Updated",
                 "version": "v3"
+              },
+              {
+                "description": "Specifying 'original' is no longer supported. Use the original endpoint instead",
+                "state": "Updated",
+                "version": "v4.0.0"
               }
             ]
           },
@@ -20835,7 +20840,7 @@
                 "version": "v1"
               },
               {
-                "description": "An empty string is returned instead of null for backwards compatibility; null will be returned in v4.",
+                "description": "An empty string is returned instead of null for backwards compatibility.",
                 "state": "Updated",
                 "version": "v3"
               },
@@ -23068,7 +23073,7 @@
                 "version": "v1"
               },
               {
-                "description": "Sending an empty string is deprecated; send null instead. Empty strings will no longer be coerced to null in v4.",
+                "description": "Sending an empty string is deprecated; send null instead.",
                 "state": "Updated",
                 "version": "v3"
               },
@@ -34983,7 +34988,7 @@
                 "version": "v1"
               },
               {
-                "description": "Sending an empty string is deprecated; send null instead. Empty strings will no longer be coerced to null in v4.",
+                "description": "Sending an empty string is deprecated; send null instead.",
                 "state": "Updated",
                 "version": "v3"
               },
