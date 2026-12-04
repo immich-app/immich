@@ -69,7 +69,7 @@ export const mapUser = (entity: MaybeDehydrated<User | UserAdmin>): UserResponse
     id: entity.id,
     email: entity.email,
     name: entity.name,
-    profileImagePath: entity.profileImagePath,
+    profileImagePath: nullToEmptyString(entity.profileImagePath),
     avatarColor: entity.avatarColor ?? emailToAvatarColor(entity.email),
     profileChangedAt: asDateTimeString(entity.profileChangedAt),
   };

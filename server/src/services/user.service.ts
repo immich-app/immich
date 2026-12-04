@@ -23,6 +23,7 @@ import { mimeTypes } from 'src/utils/mime-types.js';
 import { findOrFail } from 'src/utils/misc.js';
 import { getPreferences, getPreferencesPartial, mergePreferences } from 'src/utils/preferences.js';
 import { generateProfileImage } from 'src/utils/profile-image.js';
+import { nullToEmptyString } from 'src/validation.js';
 
 @Injectable()
 export class UserService extends BaseService {
@@ -125,7 +126,7 @@ export class UserService extends BaseService {
 
     return {
       userId: user.id,
-      profileImagePath: user.profileImagePath,
+      profileImagePath: nullToEmptyString(user.profileImagePath),
       profileChangedAt: user.profileChangedAt,
     };
   }
