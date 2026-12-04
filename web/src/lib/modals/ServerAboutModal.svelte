@@ -83,6 +83,13 @@
                 {:else}
                   <span>{credit.licence}</span>
                 {/if}
+                {#if credit.notices?.length}
+                  <ul class="mb-1 list-none ps-3 text-gray-500 dark:text-gray-400">
+                    {#each credit.notices as notice (notice)}
+                      <li>{notice}</li>
+                    {/each}
+                  </ul>
+                {/if}
               </li>
             {/each}
           </ul>

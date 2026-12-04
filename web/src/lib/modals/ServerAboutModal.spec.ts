@@ -24,7 +24,16 @@ test('lists the place name sources of the serving geocoder dataset', async () =>
           licence: 'ODbL 1.0',
           licenceUrl: 'https://opendatacommons.org/licenses/odbl/1-0/',
         },
-        { id: 'geonames', text: 'GeoNames', url: 'https://www.geonames.org', licence: 'CC BY 4.0' },
+        {
+          id: 'codepoint-open',
+          text: 'Ordnance Survey Code-Point Open',
+          url: 'https://www.ordnancesurvey.co.uk/products/code-point-open',
+          licence: 'OGL v3.0',
+          notices: [
+            'Contains Ordnance Survey data © Crown copyright and database right 2022.',
+            'Contains Royal Mail data © Royal Mail copyright and database right 2022.',
+          ],
+        },
       ],
     },
   });
@@ -35,7 +44,13 @@ test('lists the place name sources of the serving geocoder dataset', async () =>
   await expect
     .element(page.getByRole('link', { name: 'ODbL 1.0' }))
     .toHaveAttribute('href', 'https://opendatacommons.org/licenses/odbl/1-0/');
-  await expect.element(page.getByText('CC BY 4.0')).toBeVisible();
+  await expect.element(page.getByText('OGL v3.0')).toBeVisible();
+  await expect
+    .element(page.getByText('Contains Ordnance Survey data © Crown copyright and database right 2022.'))
+    .toBeVisible();
+  await expect
+    .element(page.getByText('Contains Royal Mail data © Royal Mail copyright and database right 2022.'))
+    .toBeVisible();
 });
 
 test('shows no place name sources without a serving geocoder dataset', async () => {
