@@ -2,6 +2,7 @@
   import UserPageLayout from '#lib/components/layouts/UserPageLayout.svelte';
   import EmptyPlaceholder from '#lib/components/shared-components/EmptyPlaceholder.svelte';
   import OpenStreetMapCredit from '#lib/components/shared-components/OpenStreetMapCredit.svelte';
+  import { landmarkRenderBatch } from '#lib/constants.ts';
   import Portal from '#lib/elements/Portal.svelte';
   import SearchBar from '#lib/elements/SearchBar.svelte';
   import { assetViewerManager } from '#lib/managers/asset-viewer-manager.svelte.ts';
@@ -28,6 +29,26 @@
       : landmarks;
   });
 
+  // A large library has hundreds of thousands of landmarks, too many cards to build at once.
+  let renderedCount = $derived(filteredLandmarks.length > 0 ? landmarkRenderBatch : 0);
+  const renderedLandmarks = $derived(filteredLandmarks.slice(0, renderedCount));
+  let sentinel = $state<HTMLElement>();
+
+  const observer = new IntersectionObserver((entries) => {
+    if (entries.some(({ isIntersecting }) => isIntersecting)) {
+      renderedCount += landmarkRenderBatch;
+    }
+  });
+
+  $effect(() => {
+    if (!sentinel || renderedCount >= filteredLandmarks.length) {
+      return;
+    }
+
+    observer.observe(sentinel);
+    return () => observer.disconnect();
+  });
+
   const onViewAsset = async (id: string) => {
     const asset = await queryClient.query(getAssetInfoQuery({ ...authManager.params, id }));
     assetViewerManager.setAsset(asset);
@@ -50,7 +71,7 @@
 
   {#if filteredLandmarks.length > 0}
     <div class="mt-4 flex flex-row flex-wrap gap-4">
-      {#each filteredLandmarks as item (getLandmarkKey(item))}
+      {#each renderedLandmarks as item (getLandmarkKey(item))}
         <button type="button" class="relative" onclick={() => onViewAsset(item.coverAssetId)}>
           <div
             class="flex w-[calc((100vw-(72px+5rem))/2)] max-w-39 justify-center overflow-hidden rounded-xl brightness-75 filter"
@@ -72,6 +93,9 @@
         </button>
       {/each}
     </div>
+    {#if renderedCount < filteredLandmarks.length}
+      <div bind:this={sentinel} class="h-px"></div>
+    {/if}
   {:else}
     <EmptyPlaceholder text={$t('no_landmarks')} class="mx-auto mt-10" />
   {/if}

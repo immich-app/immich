@@ -1,3 +1,4 @@
+import { landmarkRenderBatch } from '#lib/constants.ts';
 import { Route } from '#lib/route.ts';
 import { factory } from '#test/unit/factories.ts';
 import { test } from '#test/unit/fixtures.ts';
@@ -19,6 +20,23 @@ test('lists a card for each landmark with the credit', async ({ data, router, re
   await expect.element(page.getByRole('img', { name: 'Eiffel Tower', exact: true })).toBeInTheDocument();
   await expect.element(page.getByRole('img', { name: 'Pont du Gard', exact: true })).toBeInTheDocument();
   await expect.element(page.getByRole('link', { name: 'openstreetmap_contributors' })).toBeVisible();
+});
+
+test('builds the cards of a long list as it scrolls', async ({ data, router, render, settle }) => {
+  data.addAssets(
+    Array.from({ length: landmarkRenderBatch + 1 }, (_, index) => landmarkAsset(`Landmark ${index}`, 'Paris')),
+  );
+  await router.goto(Route.landmarks());
+  await render(Page, load);
+  await settle();
+
+  const cards = page.getByRole('img', { name: /^Landmark / });
+  await expect.poll(() => cards.elements().length).toBe(landmarkRenderBatch);
+  await expect.element(page.getByText(`(${landmarkRenderBatch + 1})`)).toBeVisible();
+
+  cards.elements().at(-1)!.scrollIntoView();
+
+  await expect.poll(() => cards.elements().length).toBe(landmarkRenderBatch + 1);
 });
 
 test('filters the landmarks by name or city', async ({ data, router, render, settle }) => {
