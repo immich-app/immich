@@ -1,6 +1,7 @@
 import type {
   AssetLocationDto,
   GeocodeAddressDto,
+  MapReverseGeocodeResponseDto,
   MetadataSearchDto,
 } from '@immich/sdk';
 import { omitBy } from 'lodash-es';
@@ -39,3 +40,6 @@ type Place = Omit<LocationLine, 'landmark'>;
 
 export const getPlaceSearch = ({ country, state, city }: Place): MetadataSearchDto =>
   omitBy({ country, state, city }, (value) => value === null || value === undefined);
+
+export const isGeocoderAnswer = ({ landmark, displayName }: MapReverseGeocodeResponseDto) =>
+  landmark !== undefined || displayName !== undefined;

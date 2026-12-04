@@ -1363,6 +1363,7 @@ export class MockData {
         city: asset.exifInfo?.city ?? null,
         state: asset.exifInfo?.state ?? null,
         country: asset.exifInfo?.country ?? null,
+        ...(asset.exifInfo?.location?.landmark && { landmark: asset.exifInfo.location.landmark }),
       }));
   }
 

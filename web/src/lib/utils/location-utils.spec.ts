@@ -2,6 +2,7 @@ import {
   formatLocationLine,
   getFullAddress,
   getPlaceSearch,
+  isGeocoderAnswer,
 } from '#lib/utils/location-utils.ts';
 import { factory } from '#test/unit/factories.ts';
 
@@ -56,5 +57,15 @@ describe('getPlaceSearch', () => {
       country: 'Monaco',
       city: 'Monaco',
     });
+  });
+});
+
+describe('isGeocoderAnswer', () => {
+  it.each([
+    { name: 'a geocoder answer with a landmark', place: { landmark: 'Eiffel Tower', city: 'Paris' }, expected: true },
+    { name: 'a geocoder answer without a landmark', place: { landmark: null, displayName: null }, expected: true },
+    { name: 'a GeoNames answer', place: { city: 'Paris' }, expected: false },
+  ])('returns $expected for $name', ({ place, expected }) => {
+    expect(isGeocoderAnswer({ city: null, state: null, country: null, ...place })).toBe(expected);
   });
 });

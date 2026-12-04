@@ -187,7 +187,10 @@
     }
   }
 
-  type FeaturePoint = Feature<Point, { id: string; city: string | null; state: string | null; country: string | null }>;
+  type FeaturePoint = Feature<
+    Point,
+    { id: string; city: string | null; state: string | null; country: string | null; landmark?: string }
+  >;
 
   const asFeature = (marker: MapMarkerResponseDto): FeaturePoint => {
     return {
@@ -198,6 +201,7 @@
         city: marker.city,
         state: marker.state,
         country: marker.country,
+        landmark: marker.landmark,
       },
     };
   };
@@ -212,7 +216,16 @@
       city: featurePoint.properties.city,
       state: featurePoint.properties.state,
       country: featurePoint.properties.country,
+      landmark: featurePoint.properties.landmark,
     };
+  };
+
+  const getMarkerAltText = ({ city, country, landmark }: Partial<FeaturePoint['properties']>) => {
+    if (landmark) {
+      return $t('map_marker_for_image_at_landmark', { values: { landmark } });
+    }
+
+    return city && country ? $t('map_marker_for_image', { values: { city, country } }) : $t('map_marker_with_image');
   };
 
   function getFileCreatedDates() {
@@ -466,11 +479,7 @@
               <img
                 src={getAssetMediaUrl({ id: feature.properties?.id })}
                 class="size-15 rounded-full border-2 border-immich-primary bg-immich-primary object-cover shadow-lg transition-all duration-200 hover:scale-150 hover:border-immich-dark-primary"
-                alt={feature.properties?.city && feature.properties.country
-                  ? $t('map_marker_for_image', {
-                      values: { city: feature.properties.city, country: feature.properties.country },
-                    })
-                  : $t('map_marker_with_image')}
+                alt={getMarkerAltText(feature.properties ?? {})}
               />
             {/if}
             {#if popup}

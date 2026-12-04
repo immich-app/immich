@@ -1470,6 +1470,7 @@
   "map_location_service_disabled_content": "Location service needs to be enabled to display assets from your current location. Do you want to enable it now?",
   "map_location_service_disabled_title": "Location Service disabled",
   "map_marker_for_image": "Map marker for image taken in {city}, {country}",
+  "map_marker_for_image_at_landmark": "Map marker for image taken at {landmark}",
   "map_marker_with_image": "Map marker with image",
   "map_no_location_permission_content": "Location permission is needed to display assets from your current location. Do you want to allow it now?",
   "map_no_location_permission_title": "Location Permission denied",
