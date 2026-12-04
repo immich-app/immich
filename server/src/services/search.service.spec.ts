@@ -240,6 +240,71 @@ describe(SearchService.name, () => {
     });
   });
 
+  describe('getLandmarks', () => {
+    const landmark = {
+      countryCode: 'FR',
+      state: 'Île-de-France',
+      city: 'Paris',
+      landmark: 'Eiffel Tower',
+      assetCount: 3,
+      coverAssetId: newUuid(),
+    };
+
+    beforeEach(() => setGeocoderEnabled(sut, true));
+
+    it('reads the first page of the landmarks matching the query', async () => {
+      const auth = AuthFactory.create();
+      mocks.search.getLandmarkPage.mockResolvedValue({ items: [landmark], total: 1, hasNextPage: false });
+
+      await expect(sut.getLandmarks(auth, { query: 'paris', size: 2 })).resolves.toEqual({
+        items: [landmark],
+        total: 1,
+        nextCursor: null,
+      });
+
+      expect(mocks.search.getLandmarkPage).toHaveBeenCalledWith(
+        [auth.user.id],
+        { take: 2, skip: 0 },
+        { query: 'paris' },
+      );
+    });
+
+    it('continues from the cursor of the previous page', async () => {
+      const auth = AuthFactory.create();
+      mocks.search.getLandmarkPage.mockResolvedValue({ items: [landmark], total: 5, hasNextPage: true });
+
+      const first = await sut.getLandmarks(auth, { size: 2 });
+      await sut.getLandmarks(auth, { size: 2, cursor: first.nextCursor! });
+
+      expect(first.nextCursor).toEqual(expect.any(String));
+      expect(mocks.search.getLandmarkPage).toHaveBeenLastCalledWith(
+        [auth.user.id],
+        { take: 2, skip: 2 },
+        { query: undefined },
+      );
+    });
+
+    it('rejects an invalid cursor', async () => {
+      await expect(sut.getLandmarks(AuthFactory.create(), { size: 2, cursor: 'invalid' })).rejects.toBeInstanceOf(
+        BadRequestException,
+      );
+
+      expect(mocks.search.getLandmarkPage).not.toHaveBeenCalled();
+    });
+
+    it('returns an empty page while the geocoder is off', async () => {
+      setGeocoderEnabled(sut, false);
+
+      await expect(sut.getLandmarks(AuthFactory.create(), { size: 2 })).resolves.toEqual({
+        items: [],
+        total: 0,
+        nextCursor: null,
+      });
+
+      expect(mocks.search.getLandmarkPage).not.toHaveBeenCalled();
+    });
+  });
+
   describe('getSearchSuggestions', () => {
     it('should return search suggestions for country', async () => {
       mocks.search.getCountries.mockResolvedValue(['USA']);
