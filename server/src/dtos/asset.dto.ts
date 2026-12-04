@@ -6,10 +6,10 @@ import { AssetType, AssetVisibilitySchema } from 'src/enum.js';
 import { AssetStats } from 'src/repositories/asset.repository.js';
 import {
   IsNotSiblingOf,
+  emptyStringToNull,
   isoDatetimeToDate,
   latitudeSchema,
   longitudeSchema,
-  nullAsEmptyString,
   stringToBool,
 } from 'src/validation.js';
 
@@ -36,7 +36,7 @@ const UpdateAssetBaseSchema = z
           .updated('v3', 'Using 0 as a rating is no longer valid.')
           .getExtensions(),
       }),
-    description: nullAsEmptyString
+    description: emptyStringToNull
       .optional()
       .describe('Asset description')
       .meta(new HistoryBuilder().noMoreMrEmptyString().getExtensions()),

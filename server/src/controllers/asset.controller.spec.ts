@@ -52,13 +52,13 @@ describe(AssetController.name, () => {
       expect(service.updateAll).toHaveBeenCalledWith(undefined, expect.objectContaining({ duplicateId: null }));
     });
 
-    it.each([null, ''])('should store %j as an empty description', async (description) => {
+    it.each([null, ''])('should store %j as a null description', async (description) => {
       const id = factory.uuid();
       const { status } = await request(ctx.getHttpServer())
         .put(`/assets`)
         .send({ ids: [id], description });
       expect(status).toBe(204);
-      expect(service.updateAll).toHaveBeenCalledWith(undefined, { ids: [id], description: '' });
+      expect(service.updateAll).toHaveBeenCalledWith(undefined, { ids: [id], description: null });
     });
   });
 
@@ -238,11 +238,11 @@ describe(AssetController.name, () => {
       }
     });
 
-    it.each([null, ''])('should store %j as an empty description', async (description) => {
+    it.each([null, ''])('should store %j as a null description', async (description) => {
       const id = factory.uuid();
       const { status } = await request(ctx.getHttpServer()).put(`/assets/${id}`).send({ description });
       expect(status).toBe(200);
-      expect(service.update).toHaveBeenCalledWith(undefined, id, { description: '' });
+      expect(service.update).toHaveBeenCalledWith(undefined, id, { description: null });
     });
   });
 
