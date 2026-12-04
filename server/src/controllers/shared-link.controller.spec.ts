@@ -88,6 +88,24 @@ describe(SharedLinkController.name, () => {
         expect.objectContaining({ type: SharedLinkType.Album, albumId }),
       );
     });
+
+    it.each([null, ''])('should store %j as a null password', async (password) => {
+      const assetIds = [newUuid()];
+      const { status } = await request(ctx.getHttpServer())
+        .post('/shared-links')
+        .send({ type: SharedLinkType.Individual, assetIds, password });
+      expect(status).toBe(201);
+      expect(service.create).toHaveBeenCalledWith(undefined, expect.objectContaining({ password: null }));
+    });
+  });
+
+  describe('PATCH /shared-links/:id', () => {
+    it.each([null, ''])('should store %j as a null password', async (password) => {
+      const id = factory.uuid();
+      const { status } = await request(ctx.getHttpServer()).patch(`/shared-links/${id}`).send({ password });
+      expect(status).toBe(200);
+      expect(service.update).toHaveBeenCalledWith(undefined, id, { password: null });
+    });
   });
 
   describe('DELETE /shared-links/:id/assets', () => {
