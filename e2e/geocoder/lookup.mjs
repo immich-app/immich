@@ -76,6 +76,37 @@ if (preset === 'addresses') {
   assert.ok(match.type);
 }
 
+async function publicAsset(id, key) {
+  const res = await fetch(`${api}/assets/${id}?key=${key}`);
+  assert.ok(res.ok, String(res.status));
+  return res.json();
+}
+
+async function checkPlaceViews(id, city) {
+  const summary = await request('/search/geo-summary');
+  console.log('API geo summary', summary);
+  assert.equal(summary.geocoded, true);
+  const group = summary.cities.find((item) => item.city === city);
+  assert.equal(group?.country, 'United States');
+  assert.ok(group.assetCount >= 1);
+  assert.ok(summary.countries.some((item) => item.country === 'United States'));
+
+  const { geocoderCredits } = await request('/server/about');
+  assert.ok(geocoderCredits.some((credit) => credit.id === 'osm' && credit.url.includes('openstreetmap.org')));
+
+  const marker = (await request('/map/markers')).find((item) => item.id === id);
+  assert.equal(marker?.city, city);
+
+  const link = (showMetadata) => request('/shared-links', 'POST', { type: 'INDIVIDUAL', assetIds: [id], showMetadata });
+  const [shown, hidden] = await Promise.all([link(true), link(false)]);
+  const withMetadata = await publicAsset(id, shown.key);
+  assert.equal(withMetadata.exifInfo.city, city);
+  assert.ok(withMetadata.exifInfo.location.answer.licence);
+  const withoutMetadata = await publicAsset(id, hidden.key);
+  assert.equal(withoutMetadata.exifInfo, undefined);
+  assert.doesNotMatch(JSON.stringify(withoutMetadata), new RegExp(city));
+}
+
 async function upload(filename, trailer = '') {
   const body = new FormData();
   const bytes = await readFile(new URL(filename, import.meta.url));
@@ -157,6 +188,7 @@ async function uploadWithoutLookup() {
 if (seed) {
   const id = await upload('crossing.jpg');
   await waitForExif(id, 'Fixture Crossing', status.serving.buildDate);
+  await checkPlaceViews(id, 'Fixture Crossing');
 } else if (mode === 'update') {
   const { assets } = await request('/search/metadata', 'POST', { originalFileName: 'crossing.jpg' });
   assert.equal(assets.items.length, 1);
