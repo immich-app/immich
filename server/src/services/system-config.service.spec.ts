@@ -165,7 +165,7 @@ const updatedConfig = Object.freeze<SystemConfig>({
     geocoder: {
       enabled: false,
       preset: GeocoderPreset.Cities,
-      updates: GeocoderUpdates.Off,
+      updates: GeocoderUpdates.Mirror,
       mirrorUrl: 'https://geoshenanigans-reverse-geocoding.t3.tigrisfiles.io/geocoder',
       customize: { region: null, mode: null, quality: null, poiTier: null, water: null, names: null },
     },
@@ -711,12 +711,12 @@ describe(SystemConfigService.name, () => {
   });
 
   describe('updateConfig', () => {
-    it('persists mirror updates independently of the default mirror URL', async () => {
+    it('persists turning dataset updates off independently of the default mirror URL', async () => {
       const config = structuredClone(defaults);
-      config.reverseGeocoding.geocoder.updates = GeocoderUpdates.Mirror;
+      config.reverseGeocoding.geocoder.updates = GeocoderUpdates.Off;
       await sut.updateAdminConfig(config);
       expect(mocks.systemMetadata.set).toHaveBeenCalledWith(SystemMetadataKey.SystemConfig, {
-        reverseGeocoding: { geocoder: { updates: GeocoderUpdates.Mirror } },
+        reverseGeocoding: { geocoder: { updates: GeocoderUpdates.Off } },
       });
     });
 

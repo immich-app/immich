@@ -1433,8 +1433,6 @@ export enum GeocoderUpdates {
   Mirror = 'mirror',
 }
 
-// TODO(cutover): Switch to Mirror with the FUTO Tigris URL once it publishes the audience and names manifest.
-export const GeocoderDefaultUpdates = GeocoderUpdates.Off;
 export const GeocoderUpdatesSchema = z
   .enum(GeocoderUpdates)
   .describe('Source of dataset updates')

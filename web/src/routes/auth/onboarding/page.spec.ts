@@ -251,7 +251,7 @@ describe('geocoder step', () => {
     await expect.element(page.getByText('admin.geocoder_onboarding_title', { exact: true })).toBeVisible();
     await expect.element(preset('admin.geocoder_preset_cities')).toBeChecked();
     await expect.element(page.getByText('admin.geocoder_included', { exact: true })).toBeVisible();
-    await expect.element(page.getByText('admin.geocoder_onboarding_updates_off', { exact: true })).toBeVisible();
+    await expect.element(page.getByText('admin.geocoder_onboarding_mirror', { exact: true })).toBeVisible();
     await expect.element(regeocodeCheckbox()).not.toBeChecked();
   });
 
@@ -320,7 +320,9 @@ describe('geocoder step', () => {
     await render(Page, load);
 
     await preset('admin.geocoder_preset_standard').click();
-    await expect.element(page.getByText('admin.geocoder_preset_needs_updates', { exact: true })).toBeVisible();
+    await expect
+      .element(page.getByText('admin.geocoder_preset_needs_updates', { exact: true }))
+      .not.toBeInTheDocument();
     await app.onboarding.doneButton.click();
     await settle();
 

@@ -286,7 +286,7 @@ const adminConfig = (overrides: Partial<ResponseOf<'getAdminConfig'>> = {}): Res
     geocoder: {
       enabled: false,
       preset: GeocoderPreset.Cities,
-      updates: GeocoderUpdates.Off,
+      updates: GeocoderUpdates.Mirror,
       mirrorUrl: 'https://geoshenanigans-reverse-geocoding.t3.tigrisfiles.io/geocoder',
       customize: { region: null, mode: null, quality: null, poiTier: null, water: null, names: null },
     },
