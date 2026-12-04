@@ -103,20 +103,96 @@ Set **Dataset updates** to **Off** to stop all requests to the mirror. The serve
 
 The Cities dataset in the image works without internet access. With updates on and no internet access, the server keeps serving, shows the failed check in the status and tries again the next night. Set **Dataset updates** to **Off** to stop these checks.
 
-To update the dataset or install a larger one without internet access, copy the published files to a local mirror folder:
+To update the dataset or install a larger one without internet access, copy the files of your dataset from the dataset mirror into a local mirror folder on a computer with internet access, and bring the folder to the server. A build on the dataset mirror holds every dataset and region, so copy only the files your dataset needs. This script asks the server image which files those are, with the same code the server uses, and copies them together with `builds/latest.json`, the build's `configurations.json` and `checksums.sha256`, and the daily patches.
 
-```
-mirror/
-  builds/
-    latest.json
-    2026-12-04/
-      configurations.json
-      checksums.sha256
-      planet/
-        ...
+```js title="geocoder-mirror.mjs"
+import { geocoder } from '@immich/native-core';
+import { createWriteStream, existsSync } from 'node:fs';
+import { mkdir, rename, writeFile } from 'node:fs/promises';
+import { dirname, join } from 'node:path';
+import { Readable } from 'node:stream';
+import { pipeline } from 'node:stream/promises';
+
+const [folder, preset, customize = '{}'] = process.argv.slice(2);
+const upstream = process.env.UPSTREAM_URL ?? 'https://geoshenanigans-reverse-geocoding.t3.tigrisfiles.io/geocoder';
+
+async function read(key) {
+  const response = await fetch(`${upstream}/${key}`);
+  if (!response.ok) {
+    throw new Error(`${key}: HTTP ${response.status}`);
+  }
+  return response.text();
+}
+
+async function copy(key, { optional = false } = {}) {
+  const path = join(folder, key);
+  if (existsSync(path)) {
+    return;
+  }
+  const response = await fetch(`${upstream}/${key}`);
+  if (optional && response.status === 404) {
+    return;
+  }
+  if (!response.ok) {
+    throw new Error(`${key}: HTTP ${response.status}`);
+  }
+  await mkdir(dirname(path), { recursive: true });
+  await pipeline(Readable.fromWeb(response.body), createWriteStream(`${path}.part`));
+  await rename(`${path}.part`, path);
+  console.log(key);
+}
+
+const latest = await read('builds/latest.json');
+const build = `builds/${JSON.parse(latest).latest}`;
+const configurations = await read(`${build}/configurations.json`);
+const manifest = JSON.parse(configurations);
+const selection = geocoder.resolveSelection(manifest, preset, JSON.parse(customize), 'immich');
+await copy(`${build}/checksums.sha256`);
+for (const { path } of geocoder.resolveFiles(manifest, selection, true).objects) {
+  await copy(`${build}/${path}`);
+}
+const { files } = geocoder.resolveFiles(manifest, selection, false);
+for (const dir of new Set(Object.values(files).map(({ source }) => dirname(source)))) {
+  await copy(`${build}/${dir}/patch.gcpatch`, { optional: true });
+}
+await writeFile(join(folder, build, 'configurations.json'), configurations);
+await writeFile(join(folder, 'builds/latest.json'), latest);
 ```
 
-`builds/latest.json` names the newest build. Every `builds/<date>/checksums.sha256` lists the files of that build with their SHA-256 hashes, relative to the build folder. With only the newest build in the mirror, the server installs it in full. Keep the builds of the days in between to let the server apply daily patches instead.
+Run it with the server image of your Immich version, here `release`, and the dataset to copy, here **Streets**:
+
+```bash
+mkdir -p /srv/immich-mirror
+docker run --rm --user "$(id -u):$(id -g)" \
+  -v "$PWD/geocoder-mirror.mjs:/usr/src/app/server/geocoder-mirror.mjs:ro" \
+  -v /srv/immich-mirror:/mirror \
+  --entrypoint node ghcr.io/immich-app/immich-server:release \
+  /usr/src/app/server/geocoder-mirror.mjs /mirror streets
+```
+
+- The datasets are `cities`, `standard` (Places and landmarks), `streets`, `addresses` (Street addresses) and `max` (Maximum quality).
+- If you changed options under **Customize**, add them as JSON after the dataset, with the option names `region`, `mode`, `quality`, `poi_tier`, `water` and `names`, for example `'{"region":"europe"}'`.
+- To copy from another mirror, pass its URL as `UPSTREAM_URL` with `-e`. To copy through a proxy, pass the [proxy variables](#proxies-and-private-certificate-authorities) the same way.
+
+Each run copies the newest build and skips the files the folder already has. It copies the whole dataset, which the server needs to install the build in full, and the patches from the build before. Run it every day so the server can apply the daily patches instead of installing the dataset again. If the folder misses a build, or the dataset on the server is more than two weeks old, the server installs the newest build in full.
+
+The server reads dataset files only from the newest build. From the older builds it reads only `configurations.json`, `checksums.sha256` and the patches, so you can delete the rest after each run:
+
+```bash
+newest=$(sed -n 's/.*"latest": *"\([^"]*\)".*/\1/p' /srv/immich-mirror/builds/latest.json)
+find /srv/immich-mirror/builds -mindepth 2 -type f -not -path "*/builds/$newest/*" \
+  -not -name configurations.json -not -name checksums.sha256 -not -name patch.gcpatch -delete
+```
+
+Builds older than the `oldest_patches` date in `builds/latest.json` are no longer used at all. On the planet build from October 2026, a run copied:
+
+| Dataset              | Each run copies | Each older build keeps |
+| :------------------- | :-------------- | :--------------------- |
+| Cities               | 95 MiB          | 0.26 MB                |
+| Places and landmarks | 315 MiB         | 0.64 MB                |
+| Streets              | 2.26 GiB        | 1.9 MB                 |
+| Street addresses     | 6.90 GiB        | 4.0 MB                 |
+| Maximum quality      | 7.48 GiB        | 4.5 MB                 |
 
 Mount the folder read-only into every server container and use a `file://` URL.
 
