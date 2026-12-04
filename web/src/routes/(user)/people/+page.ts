@@ -1,5 +1,6 @@
 import { QueryParameter } from '#lib/constants.ts';
-import { fetchFirstPeoplePage } from '#lib/queries/person.query.ts';
+import { fetchFirstPage } from '#lib/queries/client.ts';
+import { getAllPeoplePagesQuery } from '#lib/queries/person.query.ts';
 import type { PeopleFilter } from '#lib/types.ts';
 import { authenticate } from '#lib/utils/auth.ts';
 import { getFormatter } from '#lib/utils/i18n.ts';
@@ -20,7 +21,7 @@ export const load = (async ({ url }) => {
     isHidden: getBoolean(QueryParameter.IS_HIDDEN),
     name: url.searchParams.get(QueryParameter.SEARCHED_PEOPLE) ?? undefined,
   };
-  await fetchFirstPeoplePage({ withHidden: true, ...filter });
+  await fetchFirstPage(getAllPeoplePagesQuery({ withHidden: true, ...filter }));
   const $t = await getFormatter();
 
   return {

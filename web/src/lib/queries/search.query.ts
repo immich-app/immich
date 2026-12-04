@@ -1,10 +1,11 @@
-import { exploreGeoSummaryLimit } from '#lib/constants.ts';
+import { exploreGeoSummaryLimit, landmarkPageSize } from '#lib/constants.ts';
 import { queryClient } from '#lib/queries/client.ts';
 import { QueryKeys } from '#lib/queries/query-keys.ts';
 import {
   GeoSummaryGroup,
   getExploreData,
   getGeoSummary,
+  getLandmarks,
   getSearchSuggestions,
   searchAssets,
   searchLargeAssets,
@@ -69,7 +70,16 @@ export const getGeoSummaryQuery = (params: GeoSummaryParams) =>
 
 export const getCitySummaryQuery = () => getGeoSummaryQuery({ groups: [GeoSummaryGroup.Cities] });
 
-export const getLandmarkSummaryQuery = () => getGeoSummaryQuery({ groups: [GeoSummaryGroup.Landmarks] });
+export const getLandmarksQuery = (query: string) =>
+  infiniteQueryOptions({
+    queryKey: QueryKeys.searchLandmarks({ query }),
+    queryFn: ({ pageParam, signal }) =>
+      getLandmarks({ query: query || undefined, size: landmarkPageSize, cursor: pageParam }, { signal }),
+    initialPageParam: undefined as string | undefined,
+    getNextPageParam: ({ nextCursor }) => nextCursor ?? undefined,
+    // Only the full list is reloaded when the page opens, so a search drops its pages once nothing shows them.
+    ...(query && { gcTime: 0 }),
+  });
 
 export const getExploreGeoSummaryQuery = () =>
   getGeoSummaryQuery({

@@ -3,8 +3,10 @@ import { describe, expect, it } from 'vitest';
 import { AssetOrder, SearchOrderField } from 'src/enum.js';
 import {
   decodeMetadataCursor,
+  decodeOffsetCursor,
   decodeSmartCursor,
   encodeMetadataCursor,
+  encodeOffsetCursor,
   encodeSmartCursor,
 } from 'src/utils/search-cursor.js';
 
@@ -108,5 +110,33 @@ describe('smart cursor', () => {
     ],
   ])('should reject %s', (_, cursor) => {
     expect(() => decodeSmartCursor(cursor)).toThrowError(new BadRequestException('Invalid cursor'));
+  });
+});
+
+describe('offset cursor', () => {
+  it('should round-trip an offset', () => {
+    for (const offset of [0, 1, 250, 1_000_000]) {
+      expect(decodeOffsetCursor(encodeOffsetCursor(offset))).toEqual({ offset });
+    }
+  });
+
+  it('should treat a missing cursor as the first page', () => {
+    expect(decodeOffsetCursor()).toEqual({ offset: 0 });
+  });
+
+  it.each([
+    ['an empty string', ''],
+    ['garbage', '!!!not-base64!!!'],
+    ['a payload without an offset', encodePayload({})],
+    ['a negative offset', encodePayload({ offset: -1 })],
+    ['a fractional offset', encodePayload({ offset: 1.5 })],
+    ['a string offset', encodePayload({ offset: '5' })],
+    ['a smart cursor', encodeSmartCursor({ distance: 0.5 })],
+    [
+      'a metadata cursor',
+      encodeMetadataCursor({ field: SearchOrderField.FileCreatedAt, direction: AssetOrder.Desc }, row),
+    ],
+  ])('should reject %s', (_, cursor) => {
+    expect(() => decodeOffsetCursor(cursor)).toThrowError(new BadRequestException('Invalid cursor'));
   });
 });

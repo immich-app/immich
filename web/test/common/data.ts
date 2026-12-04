@@ -111,6 +111,8 @@ const unaccent = (value: string) =>
     .replaceAll(/\p{Diacritic}/gu, '')
     .toLowerCase();
 
+const byAssetCount = (a: { assetCount: number }, b: { assetCount: number }) => b.assetCount - a.assetCount;
+
 export type ActivityFilter = {
   assetId?: string;
   userId?: string;
@@ -1623,67 +1625,76 @@ export class MockData {
     ];
   }
 
-  geoSummary({ groups, limit }: { groups: GeoSummaryGroup[]; limit?: number }): SearchGeoSummaryResponseDto {
-    const assets = this.timelineAssets({ visibility: AssetVisibility.Timeline });
-    const summarize = <T extends object>(
-      group: GeoSummaryGroup,
-      keyOf: (asset: AssetResponseDto) => T | undefined,
-      compare: (a: T & { assetCount: number }, b: T & { assetCount: number }) => number,
-    ) => {
-      if (!groups.includes(group)) {
-        return [];
+  private summarize<T extends object>(
+    keyOf: (asset: AssetResponseDto) => T | undefined,
+    compare: (a: T & { assetCount: number }, b: T & { assetCount: number }) => number,
+  ) {
+    type Summary = T & { assetCount: number; coverAssetId?: string };
+    const summaries = new Map<string, Summary>();
+    for (const asset of this.timelineAssets({ visibility: AssetVisibility.Timeline })) {
+      const key = keyOf(asset);
+      if (!key) {
+        continue;
       }
+      const id = JSON.stringify(key);
+      const summary: Summary = summaries.get(id) ?? { ...key, assetCount: 0 };
+      summary.assetCount++;
+      if (asset.type === AssetTypeEnum.Image) {
+        summary.coverAssetId ??= asset.id;
+      }
+      summaries.set(id, summary);
+    }
+    return [...summaries.values()]
+      .filter((summary): summary is Summary & { coverAssetId: string } => !!summary.coverAssetId)
+      .sort(compare);
+  }
 
-      type Summary = T & { assetCount: number; coverAssetId?: string };
-      const summaries = new Map<string, Summary>();
-      for (const asset of assets) {
-        const key = keyOf(asset);
-        if (!key) {
-          continue;
-        }
-        const id = JSON.stringify(key);
-        const summary: Summary = summaries.get(id) ?? { ...key, assetCount: 0 };
-        summary.assetCount++;
-        if (asset.type === AssetTypeEnum.Image) {
-          summary.coverAssetId ??= asset.id;
-        }
-        summaries.set(id, summary);
-      }
-      return [...summaries.values()]
-        .filter((summary): summary is Summary & { coverAssetId: string } => !!summary.coverAssetId)
-        .sort(compare)
-        .slice(0, limit);
-    };
-    const byCount = (a: { assetCount: number }, b: { assetCount: number }) => b.assetCount - a.assetCount;
+  private landmarkSummaries() {
+    return this.summarize(
+      ({ exifInfo }) =>
+        exifInfo?.location?.landmark
+          ? {
+              countryCode: exifInfo.location.countryCode,
+              state: exifInfo.state ?? null,
+              city: exifInfo.city ?? null,
+              landmark: exifInfo.location.landmark,
+            }
+          : undefined,
+      byAssetCount,
+    );
+  }
+
+  geoSummary({ groups, limit }: { groups: GeoSummaryGroup[]; limit?: number }): SearchGeoSummaryResponseDto {
+    const select = <T>(group: GeoSummaryGroup, summarize: () => T[]) =>
+      groups.includes(group) ? summarize().slice(0, limit) : [];
 
     return {
-      geocoded: assets.some((asset) => asset.exifInfo?.location),
-      countries: summarize(
-        GeoSummaryGroup.Countries,
-        ({ exifInfo }) => (exifInfo?.country ? { country: exifInfo.country } : undefined),
-        byCount,
+      geocoded: this.timelineAssets({ visibility: AssetVisibility.Timeline }).some((asset) => asset.exifInfo?.location),
+      countries: select(GeoSummaryGroup.Countries, () =>
+        this.summarize(({ exifInfo }) => (exifInfo?.country ? { country: exifInfo.country } : undefined), byAssetCount),
       ),
-      cities: summarize(
-        GeoSummaryGroup.Cities,
-        ({ exifInfo }) =>
-          exifInfo?.city
-            ? { country: exifInfo.country ?? null, state: exifInfo.state ?? null, city: exifInfo.city }
-            : undefined,
-        (a, b) => a.city.localeCompare(b.city),
+      cities: select(GeoSummaryGroup.Cities, () =>
+        this.summarize(
+          ({ exifInfo }) =>
+            exifInfo?.city
+              ? { country: exifInfo.country ?? null, state: exifInfo.state ?? null, city: exifInfo.city }
+              : undefined,
+          (a, b) => a.city.localeCompare(b.city),
+        ),
       ),
-      landmarks: summarize(
-        GeoSummaryGroup.Landmarks,
-        ({ exifInfo }) =>
-          exifInfo?.location?.landmark
-            ? {
-                countryCode: exifInfo.location.countryCode,
-                state: exifInfo.state ?? null,
-                city: exifInfo.city ?? null,
-                landmark: exifInfo.location.landmark,
-              }
-            : undefined,
-        byCount,
-      ),
+      landmarks: select(GeoSummaryGroup.Landmarks, () => this.landmarkSummaries()),
+    };
+  }
+
+  landmarks({ query = '', size = 250, cursor }: { query?: string; size?: number; cursor?: string }) {
+    const offset = Number(cursor ?? 0);
+    const found = this.landmarkSummaries().filter(({ landmark, city, state }) =>
+      unaccent([landmark, city, state].filter(Boolean).join(', ')).includes(unaccent(query.trim())),
+    );
+    return {
+      items: found.slice(offset, offset + size),
+      total: found.length,
+      nextCursor: offset + size < found.length ? String(offset + size) : null,
     };
   }
 

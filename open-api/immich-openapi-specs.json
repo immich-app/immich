@@ -12428,7 +12428,7 @@
     },
     "/search/geo-summary": {
       "get": {
-        "description": "Retrieve asset counts and a cover image for the requested countries, cities and landmarks the user has images in. This endpoint is used by the explore, places and landmarks pages.",
+        "description": "Retrieve asset counts and a cover image for the requested countries, cities and landmarks the user has images in. This endpoint is used by the explore and places pages.",
         "operationId": "getGeoSummary",
         "parameters": [
           {
@@ -12479,6 +12479,84 @@
           }
         ],
         "summary": "Retrieve geo summary",
+        "tags": [
+          "Search"
+        ],
+        "x-immich-history": [
+          {
+            "state": "Added",
+            "version": "v3.5.0"
+          },
+          {
+            "state": "Alpha",
+            "version": "v3.5.0"
+          }
+        ],
+        "x-immich-permission": "asset.read",
+        "x-immich-state": "Alpha"
+      }
+    },
+    "/search/landmarks": {
+      "get": {
+        "description": "Retrieve a page of the landmarks the user has images at, most assets first, each with an asset count and a cover image. This endpoint is used by the landmarks page.",
+        "operationId": "getLandmarks",
+        "parameters": [
+          {
+            "description": "Cursor for the next page of results",
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          {
+            "description": "Text to find in the landmark, city or state, ignoring case and accents",
+            "in": "query",
+            "name": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Number of results to return",
+            "in": "query",
+            "name": "size",
+            "required": false,
+            "schema": {
+              "default": 250,
+              "maximum": 1000,
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SearchLandmarksResponseDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          },
+          {
+            "api_key": []
+          }
+        ],
+        "summary": "Retrieve landmarks",
         "tags": [
           "Search"
         ],
@@ -30568,6 +30646,36 @@
           "countries",
           "geocoded",
           "landmarks"
+        ],
+        "type": "object"
+      },
+      "SearchLandmarksResponseDto": {
+        "properties": {
+          "items": {
+            "description": "Landmarks with images, most assets first; empty while the geocoder is off",
+            "items": {
+              "$ref": "#/components/schemas/GeoSummaryLandmarkDto"
+            },
+            "type": "array"
+          },
+          "nextCursor": {
+            "description": "Cursor for the next page of results",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "total": {
+            "description": "Number of landmarks that match the query",
+            "maximum": 9007199254740991,
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "nextCursor",
+          "total"
         ],
         "type": "object"
       },

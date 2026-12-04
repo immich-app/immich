@@ -85,6 +85,41 @@ describe(SearchController.name, () => {
     });
   });
 
+  describe('GET /search/landmarks', () => {
+    it('passes the trimmed query, page size and cursor to the service', async () => {
+      const auth = factory.auth();
+      const page = { items: [], total: 0, nextCursor: null };
+      ctx.authenticate.mockResolvedValue(auth);
+      service.getLandmarks.mockResolvedValue(page);
+
+      await request(ctx.getHttpServer())
+        .get('/search/landmarks')
+        .query({ query: ' Paris ', size: 200, cursor: 'next' })
+        .expect(200, page);
+
+      expect(service.getLandmarks).toHaveBeenCalledWith(auth, { query: 'Paris', size: 200, cursor: 'next' });
+    });
+
+    it('defaults the page size', async () => {
+      ctx.authenticate.mockResolvedValue(factory.auth());
+      service.getLandmarks.mockResolvedValue({ items: [], total: 0, nextCursor: null });
+
+      await request(ctx.getHttpServer()).get('/search/landmarks').expect(200);
+
+      expect(service.getLandmarks).toHaveBeenCalledWith(expect.anything(), { size: 250 });
+    });
+
+    it.each([
+      { name: 'with a page size below one', query: { size: 0 } },
+      { name: 'with a page size above 1000', query: { size: 1001 } },
+      { name: 'with an empty cursor', query: { cursor: '' } },
+    ])('rejects a request $name', async ({ query }) => {
+      await request(ctx.getHttpServer()).get('/search/landmarks').query(query).expect(400);
+
+      expect(service.getLandmarks).not.toHaveBeenCalled();
+    });
+  });
+
   describe('POST /search/metadata', () => {
     it('should reject page as a string', async () => {
       const { status, body } = await request(ctx.getHttpServer()).post('/search/metadata').send({ page: 'abc' });

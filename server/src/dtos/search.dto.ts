@@ -551,6 +551,24 @@ export class SearchGeoSummaryResponseDto extends createZodDto({
     .describe('Landmarks with images, most assets first; empty while the geocoder is off'),
 }) {}
 
+export class SearchLandmarksDto extends createZodDto({
+  query: z
+    .string()
+    .trim()
+    .optional()
+    .describe('Text to find in the landmark, city or state, ignoring case and accents'),
+  size: z.coerce.number().int().min(1).max(1000).default(250).describe('Number of results to return'),
+  cursor: z.string().min(1).optional().describe('Cursor for the next page of results'),
+}) {}
+
+export class SearchLandmarksResponseDto extends createZodDto({
+  items: z
+    .array(GeoSummaryLandmarkSchema)
+    .describe('Landmarks with images, most assets first; empty while the geocoder is off'),
+  total: z.int().min(0).describe('Number of landmarks that match the query'),
+  nextCursor: z.string().nullable().describe('Cursor for the next page of results'),
+}) {}
+
 type Geocoded = { geocoded: boolean };
 
 const withoutGeocoded = <T extends Geocoded>(rows: T[]) => rows.map(({ geocoded: _, ...group }) => group);

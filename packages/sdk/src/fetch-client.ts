@@ -2696,6 +2696,14 @@ export type SearchGeoSummaryResponseDto = {
     /** Landmarks with images, most assets first; empty while the geocoder is off */
     landmarks: GeoSummaryLandmarkDto[];
 };
+export type SearchLandmarksResponseDto = {
+    /** Landmarks with images, most assets first; empty while the geocoder is off */
+    items: GeoSummaryLandmarkDto[];
+    /** Cursor for the next page of results */
+    nextCursor: string | null;
+    /** Number of landmarks that match the query */
+    total: number;
+};
 export type IdsFilter = {
     all?: string[];
     "any"?: string[];
@@ -7357,6 +7365,25 @@ export function getGeoSummary({ groups, limit }: {
     }>(`/search/geo-summary${QS.query(QS.explode({
         groups,
         limit
+    }))}`, {
+        ...opts
+    }));
+}
+/**
+ * Retrieve landmarks
+ */
+export function getLandmarks({ cursor, query, size }: {
+    cursor?: string;
+    query?: string;
+    size?: number;
+}, opts?: Oazapfts.RequestOpts) {
+    return oazapfts.ok(oazapfts.fetchJson<{
+        status: 200;
+        data: SearchLandmarksResponseDto;
+    }>(`/search/landmarks${QS.query(QS.explode({
+        cursor,
+        query,
+        size
     }))}`, {
         ...opts
     }));

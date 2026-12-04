@@ -13,6 +13,8 @@ import {
   SearchFilter,
   SearchGeoSummaryDto,
   SearchGeoSummaryResponseDto,
+  SearchLandmarksDto,
+  SearchLandmarksResponseDto,
   SearchPeopleDto,
   SearchPlacesDto,
   SearchResponseDto,
@@ -35,8 +37,10 @@ import { getMyPartnerIds } from 'src/utils/asset.util.js';
 import { isSmartSearchEnabled } from 'src/utils/misc.js';
 import {
   decodeMetadataCursor,
+  decodeOffsetCursor,
   decodeSmartCursor,
   encodeMetadataCursor,
+  encodeOffsetCursor,
   encodeSmartCursor,
 } from 'src/utils/search-cursor.js';
 import { applyLockedVisibilityPolicy, collectFilterIds } from 'src/utils/search-filter.js';
@@ -238,6 +242,23 @@ export class SearchService extends BaseService {
     ]);
 
     return mapGeoSummary({ countries, cities, landmarks });
+  }
+
+  async getLandmarks(auth: AuthDto, { query, size, cursor }: SearchLandmarksDto): Promise<SearchLandmarksResponseDto> {
+    const { offset } = decodeOffsetCursor(cursor);
+    const { reverseGeocoding } = await this.getConfig({ withCache: true });
+    if (!reverseGeocoding.geocoder.enabled) {
+      return { items: [], total: 0, nextCursor: null };
+    }
+
+    const userIds = await this.getUserIdsToSearch(auth);
+    const { items, total, hasNextPage } = await this.searchRepository.getLandmarkPage(
+      userIds,
+      { take: size, skip: offset },
+      { query },
+    );
+
+    return { items, total, nextCursor: hasNextPage ? encodeOffsetCursor(offset + size) : null };
   }
 
   async getSearchSuggestions(auth: AuthDto, dto: SearchSuggestionRequestDto) {

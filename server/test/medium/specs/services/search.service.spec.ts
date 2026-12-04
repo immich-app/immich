@@ -11,7 +11,7 @@ import { PersonRepository } from 'src/repositories/person.repository.js';
 import { SearchRepository } from 'src/repositories/search.repository.js';
 import { DB } from 'src/schema/index.js';
 import { SearchService } from 'src/services/search.service.js';
-import { SmartCursor } from 'src/utils/search-cursor.js';
+import { SmartCursor, encodeOffsetCursor } from 'src/utils/search-cursor.js';
 import { newMediumService } from 'test/medium.factory.js';
 import { factory } from 'test/small.factory.js';
 import { getKyselyDB } from 'test/utils.js';
@@ -25,6 +25,9 @@ const angledVector = (step: number) =>
   JSON.stringify(
     Array.from({ length: 512 }, (_, i) => (i === 0 ? Math.cos(step * 0.3) : i === 1 ? Math.sin(step * 0.3) : 0)),
   );
+
+const landmarkNames = (items: Array<{ landmark: string; city: string | null; state: string | null }>) =>
+  items.map(({ landmark, city, state }) => `${landmark}, ${city}, ${state}`);
 
 // eslint-disable-next-line unicorn/no-unnecessary-parameters
 const setup = (db?: Kysely<DB>) => {
@@ -486,6 +489,85 @@ describe(SearchService.name, () => {
 
       expect(countries).toEqual([expect.objectContaining({ country: 'France', assetCount: 2 })]);
       expect(cities).toEqual([expect.objectContaining({ city: 'Lyon', assetCount: 2 })]);
+    });
+  });
+
+  describe('getLandmarks', () => {
+    type Landmark = { landmark: string; city: string; state: string; countryCode: string };
+
+    const arch = { landmark: 'Arch', city: 'Saint Louis', state: 'Missouri', countryCode: 'US' };
+    const millIllinois = { landmark: 'Old Mill', city: 'Springfield', state: 'Illinois', countryCode: 'US' };
+    const millMissouri = { landmark: 'Old Mill', city: 'Springfield', state: 'Missouri', countryCode: 'US' };
+    const abbeyParis = { landmark: 'Abbey', city: 'Paris', state: 'Île-de-France', countryCode: 'FR' };
+    const abbeyLyon = { landmark: 'Abbey', city: 'Lyon', state: 'Auvergne-Rhône-Alpes', countryCode: 'FR' };
+    const church = { landmark: 'Église Saint-Jean', city: 'Lyon', state: 'Auvergne-Rhône-Alpes', countryCode: 'FR' };
+    const port = { landmark: 'Old Port', city: 'Marseille', state: "Provence-Alpes-Côte d'Azur", countryCode: 'FR' };
+
+    const newLibrary = async (ctx: ReturnType<typeof setup>['ctx'], landmarks: Landmark[]) => {
+      const { user } = await ctx.newUser();
+      for (const { landmark, city, state, countryCode } of landmarks) {
+        const { asset } = await ctx.newAsset({ ownerId: user.id });
+        await ctx.newExif({
+          assetId: asset.id,
+          city,
+          state,
+          geocodeCountryCode: countryCode,
+          geocodeLandmark: landmark,
+        });
+      }
+      return factory.auth({ user: { id: user.id } });
+    };
+
+    it('should page through tied landmarks in a stable order up to a partial last page', async () => {
+      const { sut, ctx } = geocoderSetup();
+      const auth = await newLibrary(ctx, [millMissouri, abbeyParis, arch, millIllinois, abbeyLyon, arch]);
+
+      const first = await sut.getLandmarks(auth, { size: 2 });
+      const second = await sut.getLandmarks(auth, { size: 2, cursor: first.nextCursor! });
+      const last = await sut.getLandmarks(auth, { size: 2, cursor: second.nextCursor! });
+
+      expect(landmarkNames(first.items)).toEqual(landmarkNames([arch, abbeyLyon]));
+      expect(landmarkNames(second.items)).toEqual(landmarkNames([abbeyParis, millIllinois]));
+      expect(landmarkNames(last.items)).toEqual(landmarkNames([millMissouri]));
+      expect([first.total, second.total, last.total]).toEqual([5, 5, 5]);
+      expect(first.items[0]).toEqual({ ...arch, assetCount: 2, coverAssetId: expect.any(String) });
+      expect(last.nextCursor).toBeNull();
+    });
+
+    it('should end on a full last page', async () => {
+      const { sut, ctx } = geocoderSetup();
+      const auth = await newLibrary(ctx, [abbeyParis, abbeyLyon, arch, millIllinois]);
+
+      const first = await sut.getLandmarks(auth, { size: 2 });
+      const last = await sut.getLandmarks(auth, { size: 2, cursor: first.nextCursor! });
+
+      expect(landmarkNames(last.items)).toEqual(landmarkNames([arch, millIllinois]));
+      expect(last.nextCursor).toBeNull();
+    });
+
+    it('should keep the total past the last page', async () => {
+      const { sut, ctx } = geocoderSetup();
+      const auth = await newLibrary(ctx, [abbeyParis, abbeyLyon]);
+
+      const page = await sut.getLandmarks(auth, { size: 2, cursor: encodeOffsetCursor(4) });
+
+      expect(page).toEqual({ items: [], total: 2, nextCursor: null });
+    });
+
+    it.each([
+      { query: 'eglise', found: [church] },
+      { query: 'LYON', found: [abbeyLyon, church] },
+      { query: 'rhone', found: [abbeyLyon, church] },
+      { query: 'saint-jean, lyon', found: [church] },
+      { query: 'nowhere', found: [] },
+    ])('should find $query in the landmark, city or state ignoring case and accents', async ({ query, found }) => {
+      const { sut, ctx } = geocoderSetup();
+      const auth = await newLibrary(ctx, [church, abbeyLyon, port, abbeyParis]);
+
+      const page = await sut.getLandmarks(auth, { query, size: 10 });
+
+      expect(landmarkNames(page.items)).toEqual(landmarkNames(found));
+      expect(page.total).toBe(found.length);
     });
   });
 

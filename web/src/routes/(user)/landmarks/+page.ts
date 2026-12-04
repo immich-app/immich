@@ -1,12 +1,12 @@
-import { queryClient } from '#lib/queries/client.ts';
-import { getLandmarkSummaryQuery } from '#lib/queries/search.query.ts';
+import { fetchFirstPage } from '#lib/queries/client.ts';
+import { getLandmarksQuery } from '#lib/queries/search.query.ts';
 import { authenticate } from '#lib/utils/auth.ts';
 import { getFormatter } from '#lib/utils/i18n.ts';
 import type { PageLoad } from './$types';
 
 export const load = (async ({ url }) => {
   await authenticate(url);
-  await queryClient.query({ ...getLandmarkSummaryQuery(), staleTime: 0 });
+  await fetchFirstPage(getLandmarksQuery(''));
   const $t = await getFormatter();
 
   return {
