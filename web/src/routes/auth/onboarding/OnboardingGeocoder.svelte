@@ -8,7 +8,7 @@
     getGeocoderStatusQuery,
   } from '#lib/queries/geocoder.query.ts';
   import { getGeocoderMirror, getGeocoderOverrides, newRequestId } from '#lib/utils/geocoder.ts';
-  import { GeocoderUpdates } from '@immich/sdk';
+  import { GeocoderUpdates, type GeocoderPreset } from '@immich/sdk';
   import { Checkbox, Label, Text } from '@immich/ui';
   import { t } from 'svelte-i18n';
 
@@ -19,17 +19,20 @@
   const updateConfig = createMutation(updateAdminConfigMutation);
   const requestRegeocode = createMutation(createGeocodeRequestMutation);
 
-  let preset = $state(config.data.reverseGeocoding.geocoder.preset);
+  let picked = $state<GeocoderPreset>();
+  const preset = $derived(picked ?? saved.preset);
   let regeocode = $state(false);
   const mirror = $derived(getGeocoderMirror(saved.mirrorUrl));
 
   export const save = async () => {
     const { reverseGeocoding } = config.data;
-    if (preset !== reverseGeocoding.geocoder.preset) {
-      await updateConfig.mutateAsync({
-        reverseGeocoding: { ...reverseGeocoding, geocoder: { ...reverseGeocoding.geocoder, preset } },
-      });
+    if (picked === undefined || picked === reverseGeocoding.geocoder.preset) {
+      return;
     }
+
+    await updateConfig.mutateAsync({
+      reverseGeocoding: { ...reverseGeocoding, geocoder: { ...reverseGeocoding.geocoder, preset: picked } },
+    });
   };
 
   export const submit = async () => {
@@ -56,7 +59,7 @@
   </Text>
 
   <GeocoderPresetCards
-    bind:preset
+    bind:preset={() => preset, (value) => (picked = value)}
     catalog={presetsQuery.data}
     isError={presetsQuery.isError}
     updates={saved.updates}

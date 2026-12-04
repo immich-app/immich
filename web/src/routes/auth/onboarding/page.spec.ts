@@ -1,5 +1,6 @@
 import { UUID_REGEX } from '#lib/constants.ts';
 import { queryClient } from '#lib/queries/client.ts';
+import { QueryKeys } from '#lib/queries/query-keys.ts';
 import { getServerConfigQuery } from '#lib/queries/server-info.query.ts';
 import { Route } from '#lib/route.ts';
 import type { MockData } from '#test/common/data.ts';
@@ -285,6 +286,27 @@ describe('geocoder step', () => {
     expect(api.updateAdminConfig).not.toHaveBeenCalled();
     expect(api.createGeocodeRequest).not.toHaveBeenCalled();
     expect(router.url.pathname).toBe('/albums');
+  });
+
+  test('keeps a preset another admin saves while the step is open', async ({ data, render, settle, api, app }) => {
+    await render(Page, load);
+
+    data.adminConfig.reverseGeocoding.geocoder.preset = GeocoderPreset.Streets;
+    await queryClient.invalidateQueries({ queryKey: QueryKeys.adminConfig(), exact: true });
+    await expect.element(preset('admin.geocoder_preset_streets')).toBeChecked();
+    await regeocodeCheckbox().click();
+    await app.onboarding.doneButton.click();
+    await settle();
+
+    expect(api.updateAdminConfig).not.toHaveBeenCalled();
+    expect(api.createGeocodeRequest).toHaveBeenCalledWith({
+      body: {
+        requestId: expect.stringMatching(UUID_REGEX),
+        preset: GeocoderPreset.Streets,
+        customize: data.adminConfig.reverseGeocoding.geocoder.customize,
+      },
+    });
+    expect(api.updateMyAdminOnboarding).toHaveBeenCalledWith({ body: { stepId: 'geocoder' } });
   });
 
   test('saves a new preset before acknowledging the step', async ({ data, render, settle, api, app }) => {
