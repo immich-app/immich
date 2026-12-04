@@ -534,4 +534,28 @@ void main() {
       expect(remoteAssetRows, hasLength(2));
     });
   });
+
+  group('SyncStreamRepository - updatePeopleV2()', () {
+    SyncPersonV2 createPerson({required String id, String? name}) => SyncPersonV2(
+      id: id,
+      ownerId: 'user-1',
+      name: name,
+      createdAt: DateTime(2024, 1, 1),
+      updatedAt: DateTime(2024, 1, 1),
+      birthDate: null,
+      color: null,
+      faceAssetId: null,
+      isFavorite: false,
+      isHidden: false,
+    );
+
+    test('stores an unnamed person with an empty name', () async {
+      await sut.updateUsersV1([_createUser()]);
+
+      await sut.updatePeopleV2([createPerson(id: 'unnamed'), createPerson(id: 'named', name: 'Alice')]);
+
+      final rows = await db.personEntity.select().get();
+      expect({for (final row in rows) row.id: row.name}, {'unnamed': '', 'named': 'Alice'});
+    });
+  });
 }

@@ -373,6 +373,20 @@ class SyncPersonV1 extends createZodDto({
 }) {}
 
 @ExtraModel()
+class SyncPersonV2 extends createZodDto({
+  id: z.uuidv4().describe('Person ID'),
+  createdAt: isoDatetimeToDate.describe('Created at'),
+  updatedAt: isoDatetimeToDate.describe('Updated at'),
+  ownerId: z.uuidv4().describe('Owner ID'),
+  name: z.string().nullable().describe('Person name'),
+  birthDate: isoDatetimeToDate.nullable().describe('Birth date'),
+  isHidden: z.boolean().describe('Is hidden'),
+  isFavorite: z.boolean().describe('Is favorite'),
+  color: z.string().nullable().describe('Color'),
+  faceAssetId: z.string().nullable().describe('Face asset ID'),
+}) {}
+
+@ExtraModel()
 class SyncPersonDeleteV1 extends createZodDto({ personId: z.uuidv4().describe('Person ID') }) {}
 
 @ExtraModel()
@@ -458,6 +472,7 @@ export type SyncItem = {
   [SyncEntityType.PartnerStackDeleteV1]: SyncStackDeleteV1;
   [SyncEntityType.PartnerStackV1]: SyncStackV1;
   [SyncEntityType.PersonV1]: SyncPersonV1;
+  [SyncEntityType.PersonV2]: SyncPersonV2;
   [SyncEntityType.PersonDeleteV1]: SyncPersonDeleteV1;
   [SyncEntityType.AssetFaceV1]: SyncAssetFaceV1;
   [SyncEntityType.AssetFaceV2]: SyncAssetFaceV3;
