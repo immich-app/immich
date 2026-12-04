@@ -10,6 +10,7 @@ concurrency:
 permissions: {}
 env:
   MISE_ENV: ci
+# TODO(release): replace the local geocoder-cities base image tags with the published <timestamp>@sha256 pins
 jobs:
   pre-job:
     runs-on: ubuntu-latest
@@ -95,7 +96,7 @@ jobs:
     if: ${{ fromJSON(needs.pre-job.outputs.should_run).native == true }}
     runs-on: ubuntu-latest
     container:
-      image: ghcr.io/immich-app/base-server-dev:geocoder-cities-20261203
+      image: ghcr.io/immich-app/base-server-dev:geocoder-cities-20261204
     permissions:
       contents: read
     steps:
@@ -195,7 +196,7 @@ jobs:
     if: ${{ fromJSON(needs.pre-job.outputs.should_run).server == true }}
     runs-on: ubuntu-latest
     container:
-      image: ghcr.io/immich-app/base-server-dev:geocoder-cities-20261203
+      image: ghcr.io/immich-app/base-server-dev:geocoder-cities-20261204
     permissions:
       contents: read
     steps:
@@ -496,7 +497,7 @@ jobs:
     if: ${{ fromJSON(needs.pre-job.outputs.should_run).server == true }}
     runs-on: ubuntu-latest
     container:
-      image: ghcr.io/immich-app/base-server-dev:geocoder-cities-20261203
+      image: ghcr.io/immich-app/base-server-dev:geocoder-cities-20261204
     permissions:
       contents: read
     defaults:
@@ -1003,7 +1004,7 @@ jobs:
     name: OpenAPI Clients
     runs-on: ubuntu-latest
     container:
-      image: ghcr.io/immich-app/base-server-dev:geocoder-cities-20261203
+      image: ghcr.io/immich-app/base-server-dev:geocoder-cities-20261204
     permissions:
       contents: read
     steps:
@@ -1056,7 +1057,7 @@ jobs:
     name: SQL Schema Checks
     runs-on: ubuntu-latest
     container:
-      image: ghcr.io/immich-app/base-server-dev:geocoder-cities-20261203
+      image: ghcr.io/immich-app/base-server-dev:geocoder-cities-20261204
     permissions:
       contents: read
       packages: read

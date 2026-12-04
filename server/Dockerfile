@@ -1,4 +1,5 @@
-FROM ghcr.io/immich-app/base-server-dev:geocoder-cities-20261203 AS builder
+# TODO(release): replace the local geocoder-cities base image tags with the published <timestamp>@sha256 pins
+FROM ghcr.io/immich-app/base-server-dev:geocoder-cities-20261204 AS builder
 ENV COREPACK_ENABLE_DOWNLOAD_PROMPT=0 \
   CI=1 \
   COREPACK_HOME=/tmp \
@@ -29,7 +30,7 @@ RUN --mount=type=cache,id=pnpm,target=/buildcache/pnpm-store pnpm --filter @immi
 COPY ./packages/plugin-sdk ./packages/plugin-sdk/
 RUN --mount=type=cache,id=pnpm,target=/buildcache/pnpm-store pnpm --filter @immich/plugin-sdk build
 
-FROM ghcr.io/immich-app/base-server-dev:geocoder-cities-20261203 AS rust
+FROM ghcr.io/immich-app/base-server-dev:geocoder-cities-20261204 AS rust
 
 COPY --from=ghcr.io/jdx/mise:2026.12.5@sha256:afb28a46627138fce24ecdb91bf0747ace1f2b23285c2fa3a4d1c2d537036b50 /usr/local/bin/mise /usr/local/bin/mise
 COPY ./mise.toml ./mise.lock /usr/src/app/
@@ -116,7 +117,7 @@ RUN --mount=type=cache,id=pnpm,target=/buildcache/pnpm-store \
   --mount=type=cache,id=mise-tools-${TARGETPLATFORM},target=/buildcache/mise \
   mise //:plugins
 
-FROM ghcr.io/immich-app/base-server-prod:geocoder-cities-20261203
+FROM ghcr.io/immich-app/base-server-prod:geocoder-cities-20261204
 
 WORKDIR /usr/src/app
 ENV NODE_ENV=production \
