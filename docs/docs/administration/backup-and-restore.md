@@ -218,6 +218,10 @@ Immich does not handle filesystem backups for you. You have to arrange these you
 
 If you choose to back up only those folders, you will need to rerun the transcoding and thumbnail generation jobs for all assets after you restore from a backup.
 
+:::tip Place dataset
+`UPLOAD_LOCATION/geocoder` holds the downloaded [reverse geocoding](/features/reverse-geocoding#backups) dataset. It is a cache that Immich downloads again, so leave it out of your backups. It contains a `CACHEDIR.TAG` file, which tools such as `restic backup --exclude-caches`, `borg create --exclude-caches` and `tar --exclude-caches` use to skip it. The places of your photos are stored in the database.
+:::
+
 :::caution
 If you moved some of these folders onto a different storage device, such as `profile/`, make sure to adjust the backup path to match your setup
 :::
