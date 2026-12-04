@@ -3,6 +3,7 @@ import z from 'zod';
 import { Exif } from 'src/database.js';
 import type { MaybeDehydrated } from 'src/types.js';
 import { asDateTimeString } from 'src/utils/date.js';
+import { nullToEmptyString } from 'src/validation.js';
 
 export const ExifResponseSchema = z
   .object({
@@ -57,7 +58,7 @@ export function mapExif(entity: MaybeDehydrated<Exif>): ExifResponseDto {
     city: entity.city,
     state: entity.state,
     country: entity.country,
-    description: entity.description,
+    description: nullToEmptyString(entity.description),
     projectionType: entity.projectionType,
     rating: entity.rating,
   };
