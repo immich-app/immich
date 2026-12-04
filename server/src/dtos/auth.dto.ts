@@ -6,7 +6,7 @@ import { HistoryBuilder } from 'src/decorators.js';
 import { ImmichCookie, UserMetadataKey } from 'src/enum.js';
 import type { UserMetadataItem } from 'src/types.js';
 import { HumanReadableSize } from 'src/utils/bytes.js';
-import { nullAsEmptyString, toEmail } from 'src/validation.js';
+import { nullAsEmptyString, nullToEmptyString, toEmail } from 'src/validation.js';
 
 export type CookieResponse = {
   isSecure: boolean;
@@ -101,7 +101,7 @@ export function mapLoginResponse(entity: UserAdmin, accessToken: string): LoginR
     accessToken,
     userId: entity.id,
     userEmail: entity.email,
-    name: entity.name,
+    name: nullToEmptyString(entity.name),
     isAdmin: entity.isAdmin,
     profileImagePath: entity.profileImagePath,
     shouldChangePassword: entity.shouldChangePassword,

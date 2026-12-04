@@ -21,6 +21,7 @@ import type { SyncAck } from 'src/types.js';
 import { hexOrBufferToBase64 } from 'src/utils/bytes.js';
 import { ClientDisconnectedError, waitForDrain } from 'src/utils/response.js';
 import { SerializeOptions, fromAck, serialize, toAck } from 'src/utils/sync.js';
+import { nullToEmptyString } from 'src/validation.js';
 
 type CheckpointMap = Partial<Record<SyncEntityType, SyncAck>>;
 type AssetLike = Omit<SyncAssetV2, 'checksum' | 'thumbhash'> & {
@@ -273,7 +274,12 @@ export class SyncService extends BaseService {
       await send(response, {
         type: upsertType,
         ids: [updateId],
-        data: { ...data, oauthId: data.oauthId ?? '', hasProfileImage: !!profileImagePath },
+        data: {
+          ...data,
+          name: nullToEmptyString(data.name),
+          oauthId: data.oauthId ?? '',
+          hasProfileImage: !!profileImagePath,
+        },
       });
     }
   }
@@ -285,7 +291,7 @@ export class SyncService extends BaseService {
       await send(response, {
         type: upsertType,
         ids: [updateId],
-        data: { ...data, hasProfileImage: !!profileImagePath },
+        data: { ...data, name: nullToEmptyString(data.name), hasProfileImage: !!profileImagePath },
       });
     }
   }
@@ -303,7 +309,7 @@ export class SyncService extends BaseService {
       await send(response, {
         type: upsertType,
         ids: [updateId],
-        data: { ...data, hasProfileImage: !!profileImagePath },
+        data: { ...data, name: nullToEmptyString(data.name), hasProfileImage: !!profileImagePath },
       });
     }
   }
