@@ -224,6 +224,12 @@ export class SearchService extends BaseService {
   async getGeoSummary(auth: AuthDto, { groups, limit }: SearchGeoSummaryDto): Promise<SearchGeoSummaryResponseDto> {
     const userIds = await this.getUserIdsToSearch(auth);
     const requested = new Set(groups);
+    const { reverseGeocoding } = await this.getConfig({ withCache: true });
+    if (!reverseGeocoding.geocoder.enabled) {
+      // Explore shows countries and landmarks only for geocoder answers, so skip both full scans while it is off.
+      requested.delete(GeoSummaryGroup.Countries);
+      requested.delete(GeoSummaryGroup.Landmarks);
+    }
     const options = { limit };
     const [countries, cities, landmarks] = await Promise.all([
       requested.has(GeoSummaryGroup.Countries) ? this.searchRepository.getCountrySummary(userIds, options) : [],

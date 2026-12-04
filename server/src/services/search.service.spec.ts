@@ -16,6 +16,12 @@ import { ServiceMocks, newTestService } from 'test/utils.js';
 
 vitest.useFakeTimers();
 
+const setGeocoderEnabled = (sut: SearchService, enabled: boolean) => {
+  const config = structuredClone(defaults);
+  config.reverseGeocoding.geocoder.enabled = enabled;
+  vi.spyOn(sut, 'getConfig').mockResolvedValue(config);
+};
+
 describe(SearchService.name, () => {
   let sut: SearchService;
   let mocks: ServiceMocks;
@@ -172,6 +178,8 @@ describe(SearchService.name, () => {
       coverAssetId: newUuid(),
     };
 
+    beforeEach(() => setGeocoderEnabled(sut, true));
+
     it('summarizes the assets of the user and of partners shown in the timeline', async () => {
       const auth = AuthFactory.create();
       const inTimeline = UserFactory.create();
@@ -200,6 +208,22 @@ describe(SearchService.name, () => {
       expect(mocks.search.getCountrySummary).toHaveBeenCalledWith([auth.user.id], { limit: 12 });
       expect(mocks.search.getLandmarkSummary).toHaveBeenCalledWith([auth.user.id], { limit: 12 });
       expect(mocks.search.getCitySummary).not.toHaveBeenCalled();
+    });
+
+    it('skips the countries and landmarks while the geocoder is off', async () => {
+      const auth = AuthFactory.create();
+      setGeocoderEnabled(sut, false);
+      mocks.partner.getAll.mockResolvedValue([]);
+      mocks.search.getCitySummary.mockResolvedValue([{ ...city, geocoded: false }]);
+
+      await expect(
+        sut.getGeoSummary(auth, {
+          groups: [GeoSummaryGroup.Countries, GeoSummaryGroup.Cities, GeoSummaryGroup.Landmarks],
+        }),
+      ).resolves.toEqual({ geocoded: false, countries: [], cities: [city], landmarks: [] });
+
+      expect(mocks.search.getCountrySummary).not.toHaveBeenCalled();
+      expect(mocks.search.getLandmarkSummary).not.toHaveBeenCalled();
     });
 
     it('reports no geocoder answers when no group has one', async () => {

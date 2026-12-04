@@ -1,4 +1,5 @@
 import { Kysely } from 'kysely';
+import { defaults } from 'src/dtos/config.dto.js';
 import { SearchSuggestionType } from 'src/dtos/search.dto.js';
 import { AlbumUserRole, AssetOrder, AssetType, AssetVisibility, GeoSummaryGroup, SearchOrderField } from 'src/enum.js';
 import { AccessRepository } from 'src/repositories/access.repository.js';
@@ -81,6 +82,14 @@ const seedSmartSearch = async ({ ctx }: ReturnType<typeof setup>, steps: number[
   const options = { filter: {}, embedding: unitVector(0) };
   const scope = { userIds: [user.id], lockedOwnerId: user.id };
   return { searchRepository, assetIds, options, scope };
+};
+
+const geocoderSetup = () => {
+  const context = setup();
+  const config = structuredClone(defaults);
+  config.reverseGeocoding.geocoder.enabled = true;
+  vi.spyOn(context.sut, 'getConfig').mockResolvedValue(config);
+  return context;
 };
 
 beforeAll(async () => {
@@ -300,7 +309,7 @@ describe(SearchService.name, () => {
     const everyGroup = [GeoSummaryGroup.Countries, GeoSummaryGroup.Cities, GeoSummaryGroup.Landmarks];
 
     it('should keep cities of the same name in different states apart', async () => {
-      const { sut, ctx } = setup();
+      const { sut, ctx } = geocoderSetup();
       const { user } = await ctx.newUser();
       const auth = factory.auth({ user: { id: user.id } });
       const states = ['Illinois', 'Illinois', 'Missouri'];
@@ -338,7 +347,7 @@ describe(SearchService.name, () => {
     });
 
     it('should list cities in name order and countries with the most assets first', async () => {
-      const { sut, ctx } = setup();
+      const { sut, ctx } = geocoderSetup();
       const { user } = await ctx.newUser();
       const auth = factory.auth({ user: { id: user.id } });
       const places = [
@@ -363,7 +372,7 @@ describe(SearchService.name, () => {
     });
 
     it('should keep only the first groups of each list up to the limit', async () => {
-      const { sut, ctx } = setup();
+      const { sut, ctx } = geocoderSetup();
       const { user } = await ctx.newUser();
       const auth = factory.auth({ user: { id: user.id } });
       for (const country of ['France', 'Spain', 'Spain', 'Italy', 'Italy', 'Italy']) {
@@ -378,7 +387,7 @@ describe(SearchService.name, () => {
     });
 
     it('should count videos but list only groups with an image and cover them with one', async () => {
-      const { sut, ctx } = setup();
+      const { sut, ctx } = geocoderSetup();
       const { user } = await ctx.newUser();
       const auth = factory.auth({ user: { id: user.id } });
       const places = [
@@ -402,7 +411,7 @@ describe(SearchService.name, () => {
     });
 
     it('should group landmarks by country code, state and city', async () => {
-      const { sut, ctx } = setup();
+      const { sut, ctx } = geocoderSetup();
       const { user } = await ctx.newUser();
       const auth = factory.auth({ user: { id: user.id } });
       const states = ['Illinois', 'Missouri', 'Missouri'];
@@ -452,7 +461,7 @@ describe(SearchService.name, () => {
     });
 
     it('should count timeline assets of the user and of partners shown in the timeline only', async () => {
-      const { sut, ctx } = setup();
+      const { sut, ctx } = geocoderSetup();
       const { user } = await ctx.newUser();
       const { user: partner } = await ctx.newUser();
       const { user: hiddenPartner } = await ctx.newUser();
