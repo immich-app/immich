@@ -5,6 +5,7 @@ class ServerVersion extends SemVer {
   final bool supportsPasskeys;
   final bool supportsSyncPendingReset;
   final bool supportsAlbumPinning;
+  final bool supportsSyncUsersV2;
 
   const ServerVersion({
     required super.major,
@@ -14,11 +15,13 @@ class ServerVersion extends SemVer {
     this.supportsPasskeys = false,
     this.supportsSyncPendingReset = false,
     this.supportsAlbumPinning = false,
+    this.supportsSyncUsersV2 = false,
   });
 
   ServerVersion.fromDto(ServerVersionResponseDto dto)
     : supportsPasskeys = dto.featureLevel >= ServerFeatureLevel.Passkeys.toJson(),
       supportsSyncPendingReset = dto.featureLevel >= ServerFeatureLevel.SyncPendingReset.toJson(),
       supportsAlbumPinning = dto.featureLevel >= ServerFeatureLevel.AlbumPinning.toJson(),
+      supportsSyncUsersV2 = dto.featureLevel >= ServerFeatureLevel.SyncUsersV2.toJson(),
       super(major: dto.major, minor: dto.minor, patch: dto.patch_, prerelease: dto.prerelease);
 }

@@ -48,6 +48,20 @@ describe(SyncEntityType.UserV1, () => {
     await ctx.assertSyncIsComplete(auth, [SyncRequestType.UsersV1]);
   });
 
+  it('should sync a user without a name with an empty name', async () => {
+    const { auth, ctx } = await setup(await getKyselyDB());
+    await ctx.get(UserRepository).update(auth.user.id, { name: null });
+
+    const response = await ctx.syncStream(auth, [SyncRequestType.UsersV1]);
+    ctx.assertSyncResponse(response, [
+      {
+        ack: expect.any(String),
+        data: expect.objectContaining({ id: auth.user.id, name: '' }),
+        type: 'UserV1',
+      },
+    ]);
+  });
+
   it('should detect and sync a soft deleted user', async () => {
     const { auth, ctx } = await setup(await getKyselyDB());
 
@@ -126,5 +140,78 @@ describe(SyncEntityType.UserV1, () => {
         type: 'UserV1',
       },
     ]);
+  });
+});
+
+describe(SyncEntityType.UserV2, () => {
+  it('should detect and sync the first user', async () => {
+    const { auth, ctx } = await setup(await getKyselyDB());
+
+    const user = await ctx.get(UserRepository).get(auth.user.id, { withDeleted: false });
+    if (!user) {
+      expect.fail('First user should exist');
+    }
+
+    const response = await ctx.syncStream(auth, [SyncRequestType.UsersV2]);
+    ctx.assertSyncResponse(response, [
+      {
+        ack: expect.any(String),
+        data: {
+          deletedAt: user.deletedAt,
+          email: user.email,
+          hasProfileImage: user.profileImagePath !== '',
+          id: user.id,
+          name: user.name,
+          avatarColor: user.avatarColor,
+          profileChangedAt: user.profileChangedAt.toISOString(),
+        },
+        type: 'UserV2',
+      },
+    ]);
+
+    await ctx.syncAckAll(auth, response);
+    await ctx.assertSyncIsComplete(auth, [SyncRequestType.UsersV2]);
+  });
+
+  it('should sync a user without a name with a null name', async () => {
+    const { auth, ctx } = await setup(await getKyselyDB());
+    await ctx.get(UserRepository).update(auth.user.id, { name: null });
+
+    const response = await ctx.syncStream(auth, [SyncRequestType.UsersV2]);
+    ctx.assertSyncResponse(response, [
+      {
+        ack: expect.any(String),
+        data: expect.objectContaining({ id: auth.user.id, name: null }),
+        type: 'UserV2',
+      },
+    ]);
+  });
+
+  it('should detect and sync a deleted user', async () => {
+    const { auth, user: authUser, ctx } = await setup(await getKyselyDB());
+
+    const userRepo = ctx.get(UserRepository);
+
+    const { user } = await ctx.newUser();
+    await userRepo.delete({ id: user.id }, true);
+
+    const response = await ctx.syncStream(auth, [SyncRequestType.UsersV2]);
+    ctx.assertSyncResponse(response, [
+      {
+        ack: expect.any(String),
+        data: {
+          userId: user.id,
+        },
+        type: 'UserDeleteV1',
+      },
+      {
+        ack: expect.any(String),
+        data: expect.objectContaining({ id: authUser.id }),
+        type: 'UserV2',
+      },
+    ]);
+
+    await ctx.syncAckAll(auth, response);
+    await ctx.assertSyncIsComplete(auth, [SyncRequestType.UsersV2]);
   });
 });

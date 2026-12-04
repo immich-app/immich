@@ -3939,6 +3939,33 @@ export type SyncAuthUserV2 = {
     /** User storage label */
     storageLabel: string | null;
 };
+export type SyncAuthUserV3 = {
+    avatarColor?: UserAvatarColor | null;
+    /** User deleted at */
+    deletedAt: string | null;
+    /** User email */
+    email: string;
+    /** User has profile image */
+    hasProfileImage: boolean;
+    /** User ID */
+    id: string;
+    /** User is admin */
+    isAdmin: boolean;
+    /** User name */
+    name: string | null;
+    /** User OAuth ID */
+    oauthId: string | null;
+    /** User pin code */
+    pinCode: string | null;
+    /** User profile changed at */
+    profileChangedAt: string;
+    /** Quota size in bytes */
+    quotaSizeInBytes: number | null;
+    /** Quota usage in bytes */
+    quotaUsageInBytes: number;
+    /** User storage label */
+    storageLabel: string | null;
+};
 export type SyncCompleteV1 = {};
 export type SyncMemoryAssetDeleteV1 = {
     /** Asset ID */
@@ -4101,6 +4128,21 @@ export type SyncUserV1 = {
     id: string;
     /** User name */
     name: string;
+    /** User profile changed at */
+    profileChangedAt: string;
+};
+export type SyncUserV2 = {
+    avatarColor?: UserAvatarColor | null;
+    /** User deleted at */
+    deletedAt: string | null;
+    /** User email */
+    email: string;
+    /** User has profile image */
+    hasProfileImage: boolean;
+    /** User ID */
+    id: string;
+    /** User name */
+    name: string | null;
     /** User profile changed at */
     profileChangedAt: string;
 };
@@ -9015,7 +9057,9 @@ export enum AssetIdErrorReason {
 export enum SyncEntityType {
     AuthUserV1 = "AuthUserV1",
     AuthUserV2 = "AuthUserV2",
+    AuthUserV3 = "AuthUserV3",
     UserV1 = "UserV1",
+    UserV2 = "UserV2",
     UserDeleteV1 = "UserDeleteV1",
     AssetV1 = "AssetV1",
     AssetV2 = "AssetV2",
@@ -9093,6 +9137,7 @@ export enum SyncRequestType {
     AssetOcrV1 = "AssetOcrV1",
     AuthUsersV1 = "AuthUsersV1",
     AuthUsersV2 = "AuthUsersV2",
+    AuthUsersV3 = "AuthUsersV3",
     MemoriesV1 = "MemoriesV1",
     MemoriesV2 = "MemoriesV2",
     MemoryToAssetsV1 = "MemoryToAssetsV1",
@@ -9103,6 +9148,7 @@ export enum SyncRequestType {
     PartnerStacksV1 = "PartnerStacksV1",
     StacksV1 = "StacksV1",
     UsersV1 = "UsersV1",
+    UsersV2 = "UsersV2",
     PeopleV1 = "PeopleV1",
     AssetFacesV2 = "AssetFacesV2",
     AssetFacesV3 = "AssetFacesV3",
@@ -9134,7 +9180,8 @@ export enum ServerFeatureLevel {
     FeatureLevel = 1,
     Passkeys = 2,
     SyncPendingReset = 3,
-    AlbumPinning = 4
+    AlbumPinning = 4,
+    SyncUsersV2 = 7
 }
 export enum UserMetadataKey {
     Preferences = "preferences",

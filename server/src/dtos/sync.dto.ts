@@ -43,6 +43,14 @@ const SyncAuthUserV2Schema = SyncAuthUserV1Schema.extend({
   oauthId: z.string().nullable().describe('User OAuth ID'),
 }).meta({ id: 'SyncAuthUserV2' });
 
+const SyncUserV2Schema = SyncUserV1Schema.extend({
+  name: z.string().nullable().describe('User name'),
+}).meta({ id: 'SyncUserV2' });
+
+const SyncAuthUserV3Schema = SyncAuthUserV2Schema.extend({
+  name: z.string().nullable().describe('User name'),
+}).meta({ id: 'SyncAuthUserV3' });
+
 @ExtraModel()
 class SyncUserV1 extends createZodDto(SyncUserV1Schema) {}
 
@@ -51,6 +59,12 @@ class SyncAuthUserV1 extends createZodDto(SyncAuthUserV1Schema) {}
 
 @ExtraModel()
 class SyncAuthUserV2 extends createZodDto(SyncAuthUserV2Schema) {}
+
+@ExtraModel()
+class SyncUserV2 extends createZodDto(SyncUserV2Schema) {}
+
+@ExtraModel()
+class SyncAuthUserV3 extends createZodDto(SyncAuthUserV3Schema) {}
 
 @ExtraModel()
 class SyncUserDeleteV1 extends createZodDto({ userId: z.uuidv4().describe('User ID') }) {}
@@ -412,7 +426,9 @@ class SyncPendingResetV1 extends createZodDto(SyncPendingResetV1Schema) {}
 export type SyncItem = {
   [SyncEntityType.AuthUserV1]: SyncAuthUserV1;
   [SyncEntityType.AuthUserV2]: SyncAuthUserV2;
+  [SyncEntityType.AuthUserV3]: SyncAuthUserV3;
   [SyncEntityType.UserV1]: SyncUserV1;
+  [SyncEntityType.UserV2]: SyncUserV2;
   [SyncEntityType.UserDeleteV1]: SyncUserDeleteV1;
   [SyncEntityType.PartnerV1]: SyncPartnerV1;
   [SyncEntityType.PartnerDeleteV1]: SyncPartnerDeleteV1;
