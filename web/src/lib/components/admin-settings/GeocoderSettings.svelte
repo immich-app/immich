@@ -118,6 +118,9 @@
         <Heading size="tiny" color="primary">{$t('admin.geocoder_preset_setting')}</Heading>
         <Text size="small">{$t('admin.geocoder_preset_setting_description')}</Text>
       </legend>
+      {#if presetsQuery.isError}
+        <Alert size="small" color="danger">{$t('errors.failed_to_load_geocoder_presets')}</Alert>
+      {/if}
       {#each catalog?.presets ?? [] as card (card.preset)}
         {const text = geocoderPresetText[card.preset]}
         {const disabled = presetField.isLocked || (!!catalog?.catalogDate && !card.available)}

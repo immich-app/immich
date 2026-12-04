@@ -1119,6 +1119,7 @@
     "failed_to_load_asset": "Failed to load asset",
     "failed_to_load_assets": "Failed to load assets",
     "failed_to_load_database_backups": "Failed to load database backups",
+    "failed_to_load_geocoder_presets": "Failed to load the dataset presets",
     "failed_to_load_notifications": "Failed to load notifications",
     "failed_to_load_people": "Failed to load people",
     "failed_to_remove_product_key": "Failed to remove product key",

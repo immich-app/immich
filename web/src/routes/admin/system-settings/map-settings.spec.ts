@@ -120,6 +120,15 @@ describe('reverse geocoding settings', () => {
     await expect.element(preset('admin.geocoder_preset_max')).toBeEnabled();
   });
 
+  test('reports presets that fail to load', async ({ data, render, api, app }) => {
+    enableGeocoder(data);
+    api.on({ getGeocoderPresets: () => ({ status: 500, json: { message: 'Server error', statusCode: 500 } }) });
+    await render(Page, load);
+    await open(app);
+
+    await expect.element(page.getByText('errors.failed_to_load_geocoder_presets', { exact: true })).toBeVisible();
+  });
+
   test('keeps a saved override the catalog does not list', async ({ data, render, app }) => {
     enableGeocoder(data);
     data.adminConfig.reverseGeocoding.geocoder.customize.region = 'test';
