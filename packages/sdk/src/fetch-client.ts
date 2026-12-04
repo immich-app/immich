@@ -1227,6 +1227,8 @@ export type MapMarkerResponseDto = {
     country: string | null;
     /** Asset ID */
     id: string;
+    /** Landmark on the location line, when the geocoder named one */
+    landmark?: string;
     /** Latitude */
     lat: number;
     /** Longitude */
@@ -2708,6 +2710,50 @@ export type SearchExploreResponseDto = {
     fieldName: string;
     items: SearchExploreItem[];
 };
+export type GeoSummaryCityDto = {
+    /** Number of assets in the group */
+    assetCount: number;
+    /** City name */
+    city: string;
+    /** Country name */
+    country: string | null;
+    /** ID of an image in the group */
+    coverAssetId: string;
+    /** State/Province name */
+    state: string | null;
+};
+export type GeoSummaryCountryDto = {
+    /** Number of assets in the group */
+    assetCount: number;
+    /** Country name */
+    country: string;
+    /** ID of an image in the group */
+    coverAssetId: string;
+};
+export type GeoSummaryLandmarkDto = {
+    /** Number of assets in the group */
+    assetCount: number;
+    /** City name */
+    city: string | null;
+    /** Display country code (ISO 3166-1 alpha-2) */
+    countryCode: string | null;
+    /** ID of an image in the group */
+    coverAssetId: string;
+    /** Landmark name */
+    landmark: string;
+    /** State/Province name */
+    state: string | null;
+};
+export type SearchGeoSummaryResponseDto = {
+    /** Cities with images, in name order */
+    cities: GeoSummaryCityDto[];
+    /** Countries with images, most assets first */
+    countries: GeoSummaryCountryDto[];
+    /** Whether any summarized asset has a geocoder answer */
+    geocoded: boolean;
+    /** Landmarks with images, most assets first */
+    landmarks: GeoSummaryLandmarkDto[];
+};
 export type IdsFilter = {
     all?: string[];
     "any"?: string[];
@@ -3198,7 +3244,7 @@ export type ServerAboutResponseDto = {
     exiftool?: string;
     /** FFmpeg version */
     ffmpeg?: string;
-    /** Credits for the serving place data */
+    /** Sources of the place names, when a geocoder dataset is serving */
     geocoderCredits?: GeocoderCreditDto[];
     /** ImageMagick version */
     imagemagick?: string;
@@ -7292,6 +7338,23 @@ export function getExploreData(opts?: Oazapfts.RequestOpts) {
     }));
 }
 /**
+ * Retrieve geo summary
+ */
+export function getGeoSummary({ groups, limit }: {
+    groups: GeoSummaryGroup[];
+    limit?: number;
+}, opts?: Oazapfts.RequestOpts) {
+    return oazapfts.ok(oazapfts.fetchJson<{
+        status: 200;
+        data: SearchGeoSummaryResponseDto;
+    }>(`/search/geo-summary${QS.query(QS.explode({
+        groups,
+        limit
+    }))}`, {
+        ...opts
+    }));
+}
+/**
  * Search large assets
  */
 export function searchLargeAssets({ albumIds, city, country, createdAfter, createdBefore, isEncoded, isFavorite, isMotion, isNotInAlbum, isOffline, lensModel, libraryId, make, minFileSize, model, ocr, personIds, rating, size, state, tagIds, takenAfter, takenBefore, trashedAfter, trashedBefore, $type, updatedAfter, updatedBefore, visibility, withDeleted, withExif }: {
@@ -9366,6 +9429,11 @@ export enum JobName {
     GeocoderInstall = "GeocoderInstall",
     GeocoderUpdate = "GeocoderUpdate",
     GeocoderCleanup = "GeocoderCleanup"
+}
+export enum GeoSummaryGroup {
+    Countries = "countries",
+    Cities = "cities",
+    Landmarks = "landmarks"
 }
 export enum SearchOrderField {
     FileCreatedAt = "fileCreatedAt",

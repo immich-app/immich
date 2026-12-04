@@ -12586,6 +12586,76 @@
         "x-immich-state": "Stable"
       }
     },
+    "/search/geo-summary": {
+      "get": {
+        "description": "Retrieve asset counts and a cover image for the requested countries, cities and landmarks the user has images in. This endpoint is used by the explore, places and landmarks pages.",
+        "operationId": "getGeoSummary",
+        "parameters": [
+          {
+            "description": "Lists to fill; the others come back empty",
+            "in": "query",
+            "name": "groups",
+            "required": true,
+            "schema": {
+              "items": {
+                "$ref": "#/components/schemas/GeoSummaryGroup"
+              },
+              "type": "array"
+            }
+          },
+          {
+            "description": "Maximum number of entries in each list",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "maximum": 9007199254740991,
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SearchGeoSummaryResponseDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          },
+          {
+            "api_key": []
+          }
+        ],
+        "summary": "Retrieve geo summary",
+        "tags": [
+          "Search"
+        ],
+        "x-immich-history": [
+          {
+            "state": "Added",
+            "version": "v3.5.0"
+          },
+          {
+            "state": "Alpha",
+            "version": "v3.5.0"
+          }
+        ],
+        "x-immich-permission": "asset.read",
+        "x-immich-state": "Alpha"
+      }
+    },
     "/search/large-assets": {
       "post": {
         "deprecated": true,
@@ -24573,6 +24643,136 @@
         },
         "type": "object"
       },
+      "GeoSummaryCityDto": {
+        "description": "Assets in one city of one state and country",
+        "properties": {
+          "assetCount": {
+            "description": "Number of assets in the group",
+            "maximum": 9007199254740991,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "city": {
+            "description": "City name",
+            "type": "string"
+          },
+          "country": {
+            "description": "Country name",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "coverAssetId": {
+            "description": "ID of an image in the group",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
+            "type": "string"
+          },
+          "state": {
+            "description": "State/Province name",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "assetCount",
+          "city",
+          "country",
+          "coverAssetId",
+          "state"
+        ],
+        "type": "object"
+      },
+      "GeoSummaryCountryDto": {
+        "description": "Assets in one country",
+        "properties": {
+          "assetCount": {
+            "description": "Number of assets in the group",
+            "maximum": 9007199254740991,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "country": {
+            "description": "Country name",
+            "type": "string"
+          },
+          "coverAssetId": {
+            "description": "ID of an image in the group",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "assetCount",
+          "country",
+          "coverAssetId"
+        ],
+        "type": "object"
+      },
+      "GeoSummaryGroup": {
+        "description": "List of the geo summary",
+        "enum": [
+          "countries",
+          "cities",
+          "landmarks"
+        ],
+        "type": "string"
+      },
+      "GeoSummaryLandmarkDto": {
+        "description": "Assets at one landmark of one city",
+        "properties": {
+          "assetCount": {
+            "description": "Number of assets in the group",
+            "maximum": 9007199254740991,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "city": {
+            "description": "City name",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "countryCode": {
+            "description": "Display country code (ISO 3166-1 alpha-2)",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "coverAssetId": {
+            "description": "ID of an image in the group",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
+            "type": "string"
+          },
+          "landmark": {
+            "description": "Landmark name",
+            "type": "string"
+          },
+          "state": {
+            "description": "State/Province name",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "assetCount",
+          "city",
+          "countryCode",
+          "coverAssetId",
+          "landmark",
+          "state"
+        ],
+        "type": "object"
+      },
       "GeocodeAddressDto": {
         "description": "Address parts of the geocoder answer",
         "properties": {
@@ -25938,6 +26138,21 @@
             "format": "uuid",
             "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
             "type": "string"
+          },
+          "landmark": {
+            "description": "Landmark on the location line, when the geocoder named one",
+            "type": "string",
+            "x-immich-history": [
+              {
+                "state": "Added",
+                "version": "v3.5.0"
+              },
+              {
+                "state": "Alpha",
+                "version": "v3.5.0"
+              }
+            ],
+            "x-immich-state": "Alpha"
           },
           "lat": {
             "description": "Latitude",
@@ -30683,6 +30898,42 @@
         },
         "type": "object"
       },
+      "SearchGeoSummaryResponseDto": {
+        "properties": {
+          "cities": {
+            "description": "Cities with images, in name order",
+            "items": {
+              "$ref": "#/components/schemas/GeoSummaryCityDto"
+            },
+            "type": "array"
+          },
+          "countries": {
+            "description": "Countries with images, most assets first",
+            "items": {
+              "$ref": "#/components/schemas/GeoSummaryCountryDto"
+            },
+            "type": "array"
+          },
+          "geocoded": {
+            "description": "Whether any summarized asset has a geocoder answer",
+            "type": "boolean"
+          },
+          "landmarks": {
+            "description": "Landmarks with images, most assets first",
+            "items": {
+              "$ref": "#/components/schemas/GeoSummaryLandmarkDto"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "cities",
+          "countries",
+          "geocoded",
+          "landmarks"
+        ],
+        "type": "object"
+      },
       "SearchOrder": {
         "properties": {
           "direction": {
@@ -30769,11 +31020,22 @@
             "type": "string"
           },
           "geocoderCredits": {
-            "description": "Credits for the serving place data",
+            "description": "Sources of the place names, when a geocoder dataset is serving",
             "items": {
               "$ref": "#/components/schemas/GeocoderCreditDto"
             },
-            "type": "array"
+            "type": "array",
+            "x-immich-history": [
+              {
+                "state": "Added",
+                "version": "v3.5.0"
+              },
+              {
+                "state": "Alpha",
+                "version": "v3.5.0"
+              }
+            ],
+            "x-immich-state": "Alpha"
           },
           "imagemagick": {
             "description": "ImageMagick version",
