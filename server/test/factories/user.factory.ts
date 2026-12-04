@@ -19,7 +19,7 @@ export class UserFactory {
       id: newUuid(),
       clusterGroupId: newUuid(),
       email: 'test@immich.cloud',
-      password: '',
+      password: null,
       pinCode: null,
       createdAt: newDate(),
       profileImagePath: '',

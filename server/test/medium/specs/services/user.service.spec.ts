@@ -68,6 +68,17 @@ describe(UserService.name, () => {
       const user = await sut.createUser({ name: 'Test', email: dto.email, password: 'password' });
       expect((user as any).password).toBeUndefined();
     });
+
+    it('should store null for an empty password', async () => {
+      const { sut, ctx } = setup();
+      ctx.getMock(EventRepository).emit.mockResolvedValue();
+      const dto = mediumFactory.userInsert({ clusterGroupId: newUuid() });
+      const user = await sut.createUser({ name: 'Test', email: dto.email, password: '' });
+      await expect(ctx.get(UserRepository).getForChangePassword(user.id)).resolves.toEqual({
+        id: user.id,
+        password: null,
+      });
+    });
   });
 
   describe('search', () => {
