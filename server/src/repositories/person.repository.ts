@@ -349,7 +349,7 @@ export class PersonRepository {
       .select(sql<number>`date_part('day', person."birthDate")::int`.as('birthDay'))
       .where('person.ownerId', '=', ownerId)
       .where('person.isHidden', '=', false)
-      .where('person.name', '!=', '')
+      .where('person.name', 'is not', null)
       .where('person.birthDate', 'is not', null)
       .where((eb) => {
         const bornOn = (month: number, day: number) =>
@@ -424,7 +424,7 @@ export class PersonRepository {
           .selectAll('person')
           .select('faces.faceCount')
           .where('person.ownerId', '=', userId)
-          .where((eb) => eb.or([eb('person.name', '!=', ''), eb('faces.faceCount', '>=', minimumFaces(userId))]))
+          .where((eb) => eb.or([eb('person.name', 'is not', null), eb('faces.faceCount', '>=', minimumFaces(userId))]))
           .$if(!!options.sharedById || !!options.sharedWithId, (qb) =>
             qb.where((eb) =>
               eb.exists(
@@ -469,7 +469,7 @@ export class PersonRepository {
               );
             }),
           )
-          .orderBy((eb) => eb('people.name', '=', sql.lit('')))
+          .orderBy((eb) => eb('people.name', 'is', null))
           .orderBy('people.faceCount', 'desc')
           .orderBy('people.name')
           .orderBy('people.createdAt')
@@ -654,7 +654,7 @@ export class PersonRepository {
       .selectFrom('person')
       .select(['person.personGroupId', 'person.name'])
       .distinctOn((eb) => eb.fn('lower', ['person.name']))
-      .where((eb) => eb.and([eb('person.ownerId', '=', userId), eb('person.name', '!=', '')]))
+      .where((eb) => eb.and([eb('person.ownerId', '=', userId), eb('person.name', 'is not', null)]))
       .$if(!withHidden, (qb) => qb.where('person.isHidden', '=', false))
       .$narrowType<{ name: NotNull }>()
       .execute();
