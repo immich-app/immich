@@ -1,8 +1,10 @@
+import { exploreGeoSummaryLimit } from '#lib/constants.ts';
 import { assetViewerManager } from '#lib/managers/asset-viewer-manager.svelte.ts';
 import { userPreferencesManager } from '#lib/managers/user-preferences-manager.svelte.ts';
 import { Route } from '#lib/route.ts';
 import { factory } from '#test/unit/factories.ts';
 import { test } from '#test/unit/fixtures.ts';
+import { GeoSummaryGroup } from '@immich/sdk';
 import { expect } from 'vitest';
 import { page } from 'vitest/browser';
 import Page from './+page.svelte';
@@ -92,6 +94,37 @@ test('shows countries, landmarks and the credit once photos have geocoder answer
 
   expect(api.getAssetInfo).toHaveBeenCalledWith({ params: expect.objectContaining({ id: asset.id }) });
   await expect.element(app.explore.assetViewer).toBeInTheDocument();
+});
+
+test('shows the page without waiting for the countries and landmarks', async ({
+  data,
+  router,
+  render,
+  settle,
+  api,
+}) => {
+  data.addAssets(factory.asset({ exifInfo: { city: 'Paris', country: 'France', location: factory.location() } }));
+  const summary = Promise.withResolvers<void>();
+  api.on({
+    getGeoSummary: async ({ params }) => {
+      await summary.promise;
+      return { json: data.geoSummary(params) };
+    },
+  });
+  await router.goto(Route.explore());
+
+  await render(Page, load);
+
+  await expect.element(page.getByText('places', { exact: true })).toBeVisible();
+  await expect.element(page.getByText('countries', { exact: true })).not.toBeInTheDocument();
+
+  summary.resolve();
+  await settle();
+
+  await expect.element(page.getByText('countries', { exact: true })).toBeVisible();
+  expect(api.getGeoSummary).toHaveBeenCalledWith({
+    params: { groups: [GeoSummaryGroup.Countries, GeoSummaryGroup.Landmarks], limit: exploreGeoSummaryLimit },
+  });
 });
 
 test('shows no countries, landmarks or credit without geocoder answers', async ({ data, router, render, settle }) => {

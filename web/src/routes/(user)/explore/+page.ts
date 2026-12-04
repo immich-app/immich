@@ -10,11 +10,11 @@ export const load = (async ({ url }) => {
   await authenticate(url);
   memoryManager.applyPreferences();
 
+  void queryClient.prefetchQuery({ ...getExploreGeoSummaryQuery(), staleTime: 0 });
   const [memories] = await Promise.all([
     memoryManager.loadMemories(),
     queryClient.query({ ...getAllPeopleQuery({ withHidden: false }), staleTime: 0 }),
     queryClient.query({ ...getExploreDataQuery(), staleTime: 0 }),
-    queryClient.query({ ...getExploreGeoSummaryQuery(), staleTime: 0 }),
   ]);
   const $t = await getFormatter();
 

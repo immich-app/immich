@@ -10,7 +10,7 @@
   import { assetViewerManager } from '#lib/managers/asset-viewer-manager.svelte.ts';
   import { authManager } from '#lib/managers/auth-manager.svelte.ts';
   import { getAssetInfoQuery } from '#lib/queries/asset.query.ts';
-  import { createPreloadedQuery, queryClient } from '#lib/queries/client.ts';
+  import { createPreloadedQuery, createQuery, queryClient } from '#lib/queries/client.ts';
   import { getAllPeopleQuery } from '#lib/queries/person.query.ts';
   import { getExploreDataQuery, getExploreGeoSummaryQuery } from '#lib/queries/search.query.ts';
   import { Route } from '#lib/route.ts';
@@ -32,7 +32,7 @@
   const queries = {
     explore: createPreloadedQuery(getExploreDataQuery),
     people: createPreloadedQuery(() => getAllPeopleQuery({ withHidden: false })),
-    geoSummary: createPreloadedQuery(getExploreGeoSummaryQuery),
+    geoSummary: createQuery(getExploreGeoSummaryQuery),
   };
   const explore = $derived(queries.explore.data);
   const geoSummary = $derived(queries.geoSummary.data);
@@ -43,8 +43,8 @@
   };
 
   let places = $derived(getFieldItems('exifInfo.city'));
-  let countries = $derived(geoSummary.geocoded ? geoSummary.countries : []);
-  let landmarks = $derived(geoSummary.landmarks);
+  let countries = $derived(geoSummary?.geocoded ? geoSummary.countries : []);
+  let landmarks = $derived(geoSummary?.landmarks ?? []);
   let recents = $derived(
     getFieldItems('createdAt').sort((a, b) => new Date(b.value).getTime() - new Date(a.value).getTime()),
   );
@@ -269,7 +269,7 @@
     </div>
   {/if}
 
-  {#if geoSummary.geocoded && (countries.length > 0 || places.length > 0 || landmarks.length > 0)}
+  {#if geoSummary?.geocoded && (countries.length > 0 || places.length > 0 || landmarks.length > 0)}
     <div class="mb-6 flex justify-end">
       <OpenStreetMapCredit />
     </div>
