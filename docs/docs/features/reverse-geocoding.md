@@ -176,15 +176,23 @@ docker run --rm --user "$(id -u):$(id -g)" \
 
 Each run copies the newest build and skips the files the folder already has. It copies the whole dataset, which the server needs to install the build in full, and the patches from the build before. Run it every day so the server can apply the daily patches instead of installing the dataset again. If the folder misses a build, or the dataset on the server is more than two weeks old, the server installs the newest build in full.
 
-The server reads dataset files only from the newest build. From the older builds it reads only `configurations.json`, `checksums.sha256` and the patches, so you can delete the rest after each run:
+The server reads dataset files only from the newest build. From the older builds it reads only `configurations.json`, `checksums.sha256` and the patches, and builds older than the `oldest_patches` date in `builds/latest.json` are not read at all. After each run you can delete what the server no longer reads:
 
 ```bash
-newest=$(sed -n 's/.*"latest": *"\([^"]*\)".*/\1/p' /srv/immich-mirror/builds/latest.json)
-find /srv/immich-mirror/builds -mindepth 2 -type f -not -path "*/builds/$newest/*" \
-  -not -name configurations.json -not -name checksums.sha256 -not -name patch.gcpatch -delete
+latest=/srv/immich-mirror/builds/latest.json
+newest=$(sed -n 's/.*"latest": *"\([^"]*\)".*/\1/p' "$latest")
+oldest=$(sed -n 's/.*"oldest_patches": *"\([^"]*\)".*/\1/p' "$latest")
+# Skip the clean-up if latest.json could not be read, so a broken copy never deletes the newest build.
+if [ -n "$newest" ] && [ -n "$oldest" ]; then
+  find /srv/immich-mirror/builds -mindepth 2 -type f -not -path "*/builds/$newest/*" \
+    -not -name configurations.json -not -name checksums.sha256 -not -name patch.gcpatch -delete
+  for dir in /srv/immich-mirror/builds/*/; do
+    if [[ "$(basename "$dir")" < "$oldest" ]]; then rm -rf "$dir"; fi
+  done
+fi
 ```
 
-Builds older than the `oldest_patches` date in `builds/latest.json` are no longer used at all. On the planet build from October 2026, a run copied:
+On the planet build from October 2026, a run copied:
 
 | Dataset              | Each run copies | Each older build keeps |
 | :------------------- | :-------------- | :--------------------- |
