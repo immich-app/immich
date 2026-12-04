@@ -81,11 +81,17 @@ describe('getPlaceSearch', () => {
     });
   });
 
-  it('leaves out missing parts instead of searching for empty values', () => {
-    expect(getPlaceSearch({ country: 'Monaco', state: null, city: 'Monaco' })).toEqual({
-      country: 'Monaco',
-      city: 'Monaco',
+  it('searches for an unknown part so the link finds only that place', () => {
+    expect(getPlaceSearch({ country: 'France', state: null, city: 'Paris' })).toEqual({
+      country: 'France',
+      state: null,
+      city: 'Paris',
     });
+  });
+
+  it('leaves out parts the link does not name', () => {
+    expect(getPlaceSearch({ country: 'France' })).toEqual({ country: 'France' });
+    expect(Object.keys(getPlaceSearch({ country: 'France' }))).toEqual(['country']);
   });
 });
 

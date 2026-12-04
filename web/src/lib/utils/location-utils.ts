@@ -50,7 +50,7 @@ export const getMarkerAltText = derived(t, ($t) => ({ landmark, city, country }:
 type Place = Omit<LocationLine, 'landmark'>;
 
 export const getPlaceSearch = ({ country, state, city }: Place): MetadataSearchDto =>
-  omitBy({ country, state, city }, (value) => value === null || value === undefined);
+  omitBy({ country, state, city }, (value) => value === undefined);
 
 export const isGeocoderAnswer = ({ landmark, displayName }: MapReverseGeocodeResponseDto) =>
   landmark !== undefined || displayName !== undefined;
