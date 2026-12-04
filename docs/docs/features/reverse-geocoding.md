@@ -1,6 +1,15 @@
 # Reverse geocoding
 
-Immich supports local [reverse geocoding](https://en.wikipedia.org/wiki/Reverse_geocoding) using data from the [GeoNames](https://www.geonames.org/) geographical database. This data is loaded into the Postgres database on each minor version upgrade, allowing all queries to be run on your own server.
+Immich supports local [reverse geocoding](https://en.wikipedia.org/wiki/Reverse_geocoding) and place search using a place dataset built from [OpenStreetMap](https://www.openstreetmap.org/copyright) data. The Cities dataset is bundled in the server image, so lookups and place search work on your own server from the first start, also without internet access. **Reverse geocoding** under **Administration → Settings → Map & GPS** turns lookups, place search, re-geocode requests and dataset updates on or off.
+
+## Upgrading from GeoNames
+
+Earlier versions imported the GeoNames and Natural Earth data into Postgres. Upgrading drops those tables and the import state.
+
+- Place names now come from OpenStreetMap. The city, state or country of a new photo can differ from what Immich assigned before, and so can the names of photos you re-geocode. Existing photos keep their names until you re-geocode them from **Jobs → Geocoding**, where **Missing** covers every photo that still has names from GeoNames.
+- Workflow region filters match the saved names exactly and keep the values you set. Check the location of a photo and update the region values of a workflow if its names changed.
+- Place search with the bundled Cities dataset matches English and default place names only. GeoNames search also matched alternate names, so searches such as "München" or "Moskva" may no longer find the city. Try "Munich" or "Moscow".
+- `GET /system-metadata/reverse-geocoding-state` is deprecated. It returns the build date and name of the serving dataset. Use `GET /admin/geocoder/status` instead.
 
 ## Geocoder dataset cache
 

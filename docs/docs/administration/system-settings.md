@@ -154,7 +154,7 @@ The map can be adjusted via [OpenMapTiles](https://openmaptiles.org/styles/) for
 
 ### Reverse geocoding settings
 
-Immich supports [Reverse Geocoding](/features/reverse-geocoding) using data from the [GeoNames](https://www.geonames.org/) geographical database.
+Immich supports [Reverse Geocoding](/features/reverse-geocoding) and place search using a place dataset built from [OpenStreetMap](https://www.openstreetmap.org/copyright) data. The Cities dataset is included, and larger datasets download from the dataset mirror.
 
 ## Notification settings
 
