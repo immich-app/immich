@@ -942,7 +942,7 @@ describe('re-geocode requests', () => {
       name: JobName.AssetGeocodeQueueAll,
       data: { requestId, target, force: true },
     });
-    expect(mocks.systemMetadata.delete).toHaveBeenCalledWith(requestKey);
+    expect(mocks.systemMetadata.deleteMatching).toHaveBeenCalledWith(requestKey, { requestId });
     expect(mocks.resource.send).toHaveBeenCalledWith({
       userIds: expect.any(Array),
       changed: ['/admin/geocoder/status', `/queues/${QueueName.Geocoding}`, '/jobs'],
@@ -959,7 +959,7 @@ describe('re-geocode requests', () => {
       queued: false,
     });
     expect(mocks.job.queue).not.toHaveBeenCalled();
-    expect(mocks.systemMetadata.delete).not.toHaveBeenCalled();
+    expect(mocks.systemMetadata.deleteMatching).not.toHaveBeenCalled();
   });
 
   it('starts a remembered request when the microservices worker opens its dataset', async () => {
@@ -970,7 +970,7 @@ describe('re-geocode requests', () => {
       name: JobName.AssetGeocodeQueueAll,
       data: { requestId, target, force: true },
     });
-    expect(mocks.systemMetadata.delete).toHaveBeenCalledWith(requestKey);
+    expect(mocks.systemMetadata.deleteMatching).toHaveBeenCalledWith(requestKey, { requestId });
   });
 
   it('leaves a remembered request to the microservices worker', async () => {
@@ -996,7 +996,7 @@ describe('re-geocode requests', () => {
     withMetadata(mocks, request);
     await sut.onBootstrap({ newConfig: config });
     expect(mocks.job.queue).not.toHaveBeenCalledWith(expect.objectContaining({ name: JobName.AssetGeocodeQueueAll }));
-    expect(mocks.systemMetadata.delete).toHaveBeenCalledWith(requestKey);
+    expect(mocks.systemMetadata.deleteMatching).toHaveBeenCalledWith(requestKey, { requestId });
   });
 
   it('drops a remembered request when the geocoder is turned off', async () => {
@@ -1007,7 +1007,7 @@ describe('re-geocode requests', () => {
 
     await sut.onConfigUpdate({ oldConfig: config, newConfig });
 
-    expect(mocks.systemMetadata.delete).toHaveBeenCalledWith(requestKey);
+    expect(mocks.systemMetadata.deleteMatching).toHaveBeenCalledWith(requestKey, { requestId });
     expect(mocks.job.queue).not.toHaveBeenCalledWith(expect.objectContaining({ name: JobName.AssetGeocodeQueueAll }));
   });
 
@@ -1019,7 +1019,7 @@ describe('re-geocode requests', () => {
 
     await sut.onBootstrap({ newConfig: config });
 
-    expect(mocks.systemMetadata.delete).not.toHaveBeenCalled();
+    expect(mocks.systemMetadata.deleteMatching).not.toHaveBeenCalled();
   });
 
   it('turns the geocoder off when its remembered request cannot be read', async () => {
@@ -1033,11 +1033,12 @@ describe('re-geocode requests', () => {
     expect(mocks.geocoder.close).toHaveBeenCalled();
   });
 
-  it('keeps a newer request recorded while an older one started', async () => {
+  it('clears only the request it started, keeping one recorded since', async () => {
     const { sut, mocks, config } = setup();
-    withMetadata(mocks, saved, { ...saved, requestId: '1e4b2a9c-7d3f-4e8a-b1c6-2f9d0a5e7b31' });
+    withMetadata(mocks, saved);
     await sut.onBootstrap({ newConfig: config });
     expect(mocks.job.queue).toHaveBeenCalledWith(expect.objectContaining({ name: JobName.AssetGeocodeQueueAll }));
+    expect(mocks.systemMetadata.deleteMatching).toHaveBeenCalledExactlyOnceWith(requestKey, { requestId });
     expect(mocks.systemMetadata.delete).not.toHaveBeenCalled();
   });
 

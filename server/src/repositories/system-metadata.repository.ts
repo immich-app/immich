@@ -1,8 +1,8 @@
 import { Injectable } from '@nestjs/common';
-import type { Insertable, Kysely } from 'kysely';
+import { sql, type Insertable, type Kysely } from 'kysely';
 import { InjectKysely } from 'nestjs-kysely';
 import { readFile } from 'node:fs/promises';
-import { GenerateSql } from 'src/decorators.js';
+import { DummyValue, GenerateSql } from 'src/decorators.js';
 import { DB } from 'src/schema/index.js';
 import { SystemMetadataTable } from 'src/schema/tables/system-metadata.table.js';
 import type { SystemMetadata } from 'src/types.js';
@@ -38,6 +38,15 @@ export class SystemMetadataRepository {
   @GenerateSql({ params: ['metadata_key'] })
   async delete<T extends keyof SystemMetadata>(key: T): Promise<void> {
     await this.db.deleteFrom('system_metadata').where('key', '=', key).execute();
+  }
+
+  @GenerateSql({ params: ['metadata_key', { requestId: DummyValue.UUID }] })
+  async deleteMatching<T extends keyof SystemMetadata>(key: T, value: Partial<SystemMetadata[T]>): Promise<void> {
+    await this.db
+      .deleteFrom('system_metadata')
+      .where('key', '=', key)
+      .where(({ ref }) => sql<boolean>`${ref('value')} @> ${JSON.stringify(value)}::text::jsonb`)
+      .execute();
   }
 
   readFile(filename: string): Promise<string> {

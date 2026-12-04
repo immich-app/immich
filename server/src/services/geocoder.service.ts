@@ -501,11 +501,8 @@ export class GeocoderService extends BaseService {
     await this.clearGeocodeRequest(request.requestId);
   }
 
-  private async clearGeocodeRequest(requestId: string) {
-    const request = await this.systemMetadataRepository.get(requestKey);
-    if (request?.requestId === requestId) {
-      await this.systemMetadataRepository.delete(requestKey);
-    }
+  private clearGeocodeRequest(requestId: string) {
+    return this.systemMetadataRepository.deleteMatching(requestKey, { requestId });
   }
 
   @OnJob({ name: JobName.AssetGeocodeQueueAll, queue: QueueName.Geocoding })
