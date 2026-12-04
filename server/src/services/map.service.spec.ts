@@ -29,6 +29,7 @@ describe(MapService.name, () => {
         city: asset.exifInfo.city,
         state: asset.exifInfo.state,
         country: asset.exifInfo.country,
+        landmark: null,
       };
       mocks.partner.getAll.mockResolvedValue([]);
       mocks.map.getMapMarkers.mockResolvedValue([marker]);
@@ -36,7 +37,28 @@ describe(MapService.name, () => {
       const markers = await sut.getMapMarkers(auth, {});
 
       expect(markers).toHaveLength(1);
-      expect(markers[0]).toEqual(marker);
+      expect(markers[0]).toEqual({ ...marker, landmark: undefined });
+      expect(markers[0]).not.toHaveProperty('landmark');
+    });
+
+    it('should name the landmark of a marker', async () => {
+      const auth = AuthFactory.create();
+      const asset = AssetFactory.from()
+        .exif({ latitude: 48.8584, longitude: 2.2945, city: 'Paris', state: 'Île-de-France', country: 'France' })
+        .build();
+      const marker = {
+        id: asset.id,
+        lat: asset.exifInfo.latitude!,
+        lon: asset.exifInfo.longitude!,
+        city: asset.exifInfo.city,
+        state: asset.exifInfo.state,
+        country: asset.exifInfo.country,
+        landmark: 'Eiffel Tower',
+      };
+      mocks.partner.getAll.mockResolvedValue([]);
+      mocks.map.getMapMarkers.mockResolvedValue([marker]);
+
+      await expect(sut.getMapMarkers(auth, {})).resolves.toEqual([marker]);
     });
 
     it('should include partner assets', async () => {
@@ -53,6 +75,7 @@ describe(MapService.name, () => {
         city: asset.exifInfo.city,
         state: asset.exifInfo.state,
         country: asset.exifInfo.country,
+        landmark: null,
       };
       mocks.partner.getAll.mockResolvedValue([getForPartner(partner)]);
       mocks.map.getMapMarkers.mockResolvedValue([marker]);
@@ -66,7 +89,7 @@ describe(MapService.name, () => {
         { withPartners: true },
       );
       expect(markers).toHaveLength(1);
-      expect(markers[0]).toEqual(marker);
+      expect(markers[0]).toEqual({ ...marker, landmark: undefined });
     });
 
     it('should include assets from shared albums', async () => {
@@ -81,6 +104,7 @@ describe(MapService.name, () => {
         city: asset.exifInfo.city,
         state: asset.exifInfo.state,
         country: asset.exifInfo.country,
+        landmark: null,
       };
       mocks.partner.getAll.mockResolvedValue([]);
       mocks.map.getMapMarkers.mockResolvedValue([marker]);
@@ -91,7 +115,7 @@ describe(MapService.name, () => {
       const markers = await sut.getMapMarkers(auth, { withSharedAlbums: true });
 
       expect(markers).toHaveLength(1);
-      expect(markers[0]).toEqual(marker);
+      expect(markers[0]).toEqual({ ...marker, landmark: undefined });
       expect(mocks.album.getAllIds).toHaveBeenCalledWith(auth.user.id);
     });
   });

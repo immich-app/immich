@@ -40,4 +40,15 @@ export class MapMarkerResponseDto extends createZodDto({
   city: z.string().nullable().describe('City name'),
   state: z.string().nullable().describe('State/Province name'),
   country: z.string().nullable().describe('Country name'),
+  landmark: z
+    .string()
+    .optional()
+    .describe('Landmark on the location line, when the geocoder named one')
+    .meta(new HistoryBuilder().added('v3.5.0').alpha('v3.5.0').getExtensions()),
 }) {}
+
+export const mapMarker = ({
+  landmark,
+  ...marker
+}: Omit<MapMarkerResponseDto, 'landmark'> & { landmark: string | null }): MapMarkerResponseDto =>
+  landmark === null ? marker : { ...marker, landmark };

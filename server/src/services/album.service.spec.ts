@@ -861,6 +861,42 @@ describe(AlbumService.name, () => {
     });
   });
 
+  describe('getMapMarkers', () => {
+    const marker = {
+      id: newUuid(),
+      lat: 48.8584,
+      lon: 2.2945,
+      city: 'Paris',
+      state: 'Île-de-France',
+      country: 'France',
+    };
+
+    it('should name the landmark of a shared link marker that shows metadata', async () => {
+      const album = AlbumFactory.create();
+      const auth = AuthFactory.from().sharedLink({ showExif: true }).build();
+      mocks.access.album.checkSharedLinkAccess.mockResolvedValue(new Set([album.id]));
+      mocks.map.getAlbumMapMarkers.mockResolvedValue([
+        { ...marker, landmark: 'Eiffel Tower' },
+        { ...marker, landmark: null },
+      ]);
+
+      const markers = await sut.getMapMarkers(auth, album.id);
+
+      expect(markers).toEqual([{ ...marker, landmark: 'Eiffel Tower' }, marker]);
+      expect(markers[1]).not.toHaveProperty('landmark');
+    });
+
+    it('should not return markers to a shared link that hides metadata', async () => {
+      const album = AlbumFactory.create();
+      const auth = AuthFactory.from().sharedLink({ showExif: false }).build();
+      mocks.access.album.checkSharedLinkAccess.mockResolvedValue(new Set([album.id]));
+
+      await expect(sut.getMapMarkers(auth, album.id)).resolves.toEqual([]);
+
+      expect(mocks.map.getAlbumMapMarkers).not.toHaveBeenCalled();
+    });
+  });
+
   describe('addAssets', () => {
     it('should allow the owner to add assets', async () => {
       const owner = UserFactory.create({ isAdmin: true });

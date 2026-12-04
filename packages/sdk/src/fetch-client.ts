@@ -1145,6 +1145,8 @@ export type MapMarkerResponseDto = {
     country: string | null;
     /** Asset ID */
     id: string;
+    /** Landmark on the location line, when the geocoder named one */
+    landmark?: string;
     /** Latitude */
     lat: number;
     /** Longitude */

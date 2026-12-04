@@ -25477,6 +25477,21 @@
             "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
             "type": "string"
           },
+          "landmark": {
+            "description": "Landmark on the location line, when the geocoder named one",
+            "type": "string",
+            "x-immich-history": [
+              {
+                "state": "Added",
+                "version": "v3.5.0"
+              },
+              {
+                "state": "Alpha",
+                "version": "v3.5.0"
+              }
+            ],
+            "x-immich-state": "Alpha"
+          },
           "lat": {
             "description": "Latitude",
             "format": "double",
