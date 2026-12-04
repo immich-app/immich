@@ -1,35 +1,189 @@
 # Reverse geocoding
 
-Immich supports local [reverse geocoding](https://en.wikipedia.org/wiki/Reverse_geocoding) and place search using a place dataset built from [OpenStreetMap](https://www.openstreetmap.org/copyright) data. The Cities dataset is bundled in the server image, so lookups and place search work on your own server from the first start, also without internet access. **Reverse geocoding** under **Administration → Settings → Map & GPS** turns lookups, place search, re-geocode requests and dataset updates on or off.
+Immich looks up the places of your photos from their GPS coordinates ([reverse geocoding](https://en.wikipedia.org/wiki/Reverse_geocoding)) and finds places by name for the map and the location picker. Both run on your own server with a place dataset built from [OpenStreetMap](https://www.openstreetmap.org/copyright) data, so photo coordinates never leave the server.
 
-## Upgrading from GeoNames
+The **Cities** dataset is part of the server image. Lookups and place search work from the first start, also without internet access. Larger datasets add landmarks, streets and addresses, and download from a dataset mirror.
 
-Earlier versions imported the GeoNames and Natural Earth data into Postgres. Upgrading drops those tables and the import state.
-
-- Place names now come from OpenStreetMap. The city, state or country of a new photo can differ from what Immich assigned before, and so can the names of photos you re-geocode. Existing photos keep their names until you re-geocode them from **Jobs → Geocoding**, where **Missing** covers every photo that still has names from GeoNames.
-- Explore shows the **Countries** row only once a photo has a place from the new dataset, and **Landmarks** only for photos geocoded by a preset with landmarks, such as **Places and landmarks**. Photos named by GeoNames count for neither, so right after an upgrade both rows stay empty until new uploads arrive or a **Missing** run has covered your library. On a 36-core test server with SSD storage, Missing re-geocoded 100,000 photos with the Cities dataset in 44 seconds, so a library of a million photos takes about 8 minutes there. Expect it to take several times longer on a small server or on hard disks.
-- Workflow region filters match the saved names exactly and keep the values you set. Check the location of a photo and update the region values of a workflow if its names changed.
-- Place search with the bundled Cities dataset matches English and default place names only. GeoNames search also matched alternate names, so searches such as "München" or "Moskva" may no longer find the city. Try "Munich" or "Moscow".
-- `GET /system-metadata/reverse-geocoding-state` is deprecated. It returns the build date and name of the serving dataset. Use `GET /admin/geocoder/status` instead.
-
-## Geocoder dataset cache
-
-While reverse geocoding is enabled, each server worker opens the live dataset or the Cities seed under `IMMICH_BUILD_DATA/geocoder/cities`. Turning reverse geocoding off stops lookups, place search, re-geocode requests and dataset updates. By default the server checks the FUTO dataset mirror at `https://geoshenanigans-reverse-geocoding.t3.tigrisfiles.io/geocoder` for updates and larger presets. Set `reverseGeocoding.geocoder.updates` to `off` to keep serving the dataset you have, or configure the base URL of another compatible publisher. Use HTTPS for a remote publisher. Advanced deployments can use HTTP on a trusted network or a local `file://` mirror. The manifest and dataset come from the same source. URLs with credentials, query strings or fragments are rejected. The admin status is available at `GET /admin/geocoder/status`.
-
-Choose the dataset under **Administration → Settings → Map & GPS → Reverse Geocoding**. Cities is included with Immich and works offline. Standard, Streets, Addresses and Max download from the dataset mirror once updates are on. Each card lists its download, its size on disk and the free space an install needs. **Customize** overrides single parts of a preset, such as the region. A regional selection leaves photos outside its coverage without a location. When you change the preset, you can tick **Re-geocode all photos**. Immich remembers the request while the new dataset installs and starts the Geocoding job's All action once it is ready. The status line shows the serving dataset, the latest check and any error, and **Update now** checks the mirror at once. The settings page and the About dialog list the sources of the serving dataset.
-
-The cache defaults to `<media>/geocoder`. Use `IMMICH_GEOCODER_LOCATION` to place it on a dedicated volume shared by the API and microservices workers. FUTO backups and the media integrity crawl exclude this cache. Allow space for the serving generation, its replacement and patch or search-index scratch files.
-
-When multiple hosts share a geocoder volume, its file locks must be visible to all hosts. On NFS, enable server locks and avoid `nolock`, `local_lock=all` and `local_lock=flock`. On SMB, enable byte-range locking and avoid `nobrl`. On mounts without shared locks, workers report a warning and keep only the current and previous generations. Use these mounts with a single Docker host. A reader on that host that still holds the older generation delays the next publication until it releases its lease.
-
-## Extraction
-
-During EXIF extraction, assets with latitudes and longitudes are reverse geocoded to determine their city, state, and country.
+**Reverse Geocoding** under **Administration → Settings → Map & GPS Settings** turns the feature on or off. Turning it off stops lookups, place search, re-geocode requests and dataset updates.
 
 ## Usage
 
-Data from a reverse geocode is displayed in the image details, and used in [smart search](/features/searching.md).
+During metadata extraction, Immich looks up the place of every photo with GPS coordinates. It stores the city, state and country and, with the larger datasets, the landmark and the full address. Places appear in the photo details, on the map, in Places, Explore and Landmarks, in slideshows and memories, and in [smart search](/features/searching.md). Phones receive them with the rest of the photo metadata.
 
 <img src={require('./img/reverse-geocoding-mobile3.webp').default} width='33%' title='Reverse Geocoding' />
 <img src={require('./img/reverse-geocoding-mobile1.webp').default} width='33%' title='Reverse Geocoding' />
 <img src={require('./img/reverse-geocoding-mobile2.webp').default} width='33%' title='Reverse Geocoding' />
+
+## Datasets
+
+Choose the dataset under **Administration → Settings → Map & GPS Settings → Reverse Geocoding**. Each card lists the download, the size on disk and the free space an install needs, taken from the latest build on the dataset mirror.
+
+| Dataset              | Adds                                                                       | Download                           | On disk   |
+| :------------------- | :------------------------------------------------------------------------- | :--------------------------------- | :-------- |
+| Cities               | Countries, states and cities                                               | Included, 94 MiB when it refreshes | 201 MiB   |
+| Places and landmarks | Suburbs, postcodes and major landmarks such as airports, parks and palaces | 314 MiB                            | 771 MiB   |
+| Streets              | Street names and postcodes, without house numbers                          | 2.26 GiB                           | 3.66 GiB  |
+| Street addresses     | House numbers and every named point of interest                            | 6.89 GiB                           | 11.21 GiB |
+| Maximum quality      | Street addresses with exact boundaries                                     | 7.47 GiB                           | 11.80 GiB |
+
+These sizes were measured on a planet build from October 2026. They grow as OpenStreetMap grows.
+
+**Customize** overrides single parts of the selected dataset. Each option left on **Preset default** follows the dataset.
+
+| Option             | Config property                               | Values                                                                                                             |
+| :----------------- | :-------------------------------------------- | :----------------------------------------------------------------------------------------------------------------- |
+| Region             | `reverseGeocoding.geocoder.customize.region`  | `planet`, `europe`, `asia`, `north-america`, `south-america`, `africa`, `oceania`, `central-america`, `antarctica` |
+| Coverage detail    | `reverseGeocoding.geocoder.customize.mode`    | `admin-minimal`, `admin`, `no-addresses`, `full`                                                                   |
+| Boundary precision | `reverseGeocoding.geocoder.customize.quality` | `simplified`, `exact`                                                                                              |
+| Points of interest | `reverseGeocoding.geocoder.customize.poiTier` | `none`, `major`, `notable`, `all`                                                                                  |
+| Bodies of water    | `reverseGeocoding.geocoder.customize.water`   | `none`, `major`, `all`, `all-exact`                                                                                |
+| Search names       | `reverseGeocoding.geocoder.customize.names`   | `en` (English and default names), `all`                                                                            |
+
+The dataset mirror decides which combinations it publishes. Photos outside a regional selection get no location.
+
+### Choose a dataset for your server
+
+These measurements come from three emulated servers: a Raspberry Pi 4 class board with 4 slow cores, 1 GiB of memory and an SD card, a NAS with 2 cores, 2 GiB of memory and a hard disk, and a server with 4 cores, 4 GiB of memory and an SSD.
+
+- **Cities** runs well on any server.
+- **Places and landmarks** and **Streets** need memory for the page cache to keep place search fast. With 256 MiB free, a typical place search took 0.1 to 0.7 seconds on the board and the NAS. With 1 GiB free, it took a few milliseconds.
+- **Street addresses** and **Maximum quality** need an SSD and at least 2 GiB of free memory. Each daily update rebuilds a large search index, and **Street addresses** writes about 25 GB each day. On an SD card or a hard disk, choose **Streets** or a smaller dataset.
+
+| Dataset              | Daily download | Daily update, SSD server | NAS with a hard disk | Board with an SD card | Written per update |
+| :------------------- | :------------- | :----------------------- | :------------------- | :-------------------- | :----------------- |
+| Cities               | 100 KB         | 15 s                     | 29 s                 | 63 s                  | 0.3 GB             |
+| Places and landmarks | 490 KB         | 47 s                     | 1.7 min              | 3.6 min               | 1.3 GB             |
+| Streets              | 1.7 MB         | 1.9 min                  | 4 to 15 min          | 12 min                | 4.5 GB             |
+| Street addresses     | 3.9 MB         | 10 min                   | 33 min to 2.3 h      | 71 min                | 25 GB              |
+| Maximum quality      | 4.3 MB         | 11 min                   | Not measured         | About 77 min          | Not measured       |
+
+The NAS range covers a slow and a fast hard disk.
+
+## Disk space
+
+The place data uses two filesystems.
+
+- **Container storage**, usually Docker's data directory. The server image carries the Cities dataset at `/build/geocoder/cities`, about 201 MiB. It is read-only and always available, so the server falls back to it when the downloaded dataset is missing or damaged.
+- **The dataset folder**, `UPLOAD_LOCATION/geocoder` by default (`/data/geocoder` in the container). It holds the downloaded dataset that answers lookups, the next version while an update builds it, and scratch files. Set [`IMMICH_GEOCODER_LOCATION`](/install/environment-variables.md#reverse-geocoding) to move it.
+
+Peak space used in the dataset folder:
+
+| Dataset              | Serving copy | During the first install | During a daily update |
+| :------------------- | :----------- | :----------------------- | :-------------------- |
+| Cities               | 201 MiB      | 302 MiB                  | 508 MiB               |
+| Places and landmarks | 771 MiB      | 1.07 GiB                 | 1.82 GiB              |
+| Streets              | 3.66 GiB     | 3.98 GiB                 | 7.64 GiB              |
+| Street addresses     | 11.21 GiB    | 11.21 GiB                | 25.04 GiB             |
+| Maximum quality      | 11.80 GiB    | 11.80 GiB                | 26.21 GiB             |
+
+When you switch datasets, the dataset in use keeps answering until the new one is ready, so add its serving copy to the first install. An update checks the free space before it writes anything and reports the shortfall in the status. Keep about 1 GiB more free space than the settings card shows, as the search index build can briefly use more than the card's estimate. Old copies are deleted an hour after the switch, once no worker uses them.
+
+On a filesystem without hard links, an update copies the files it would link, which needs up to another serving copy of free space.
+
+## Updates
+
+With **Dataset updates** set to **Download from the dataset mirror**, the default, the nightly task **Update the place dataset** (`nightlyTasks.geocoderUpdate`) checks the mirror once a day. The server also checks when it starts and when you change the dataset settings, and **Update now** in the dataset status checks at once.
+
+- The mirror publishes a new build every day and keeps the daily patches for up to 14 days. A dataset within that window usually downloads only the patches, about 100 KB a day for Cities. An older dataset downloads in full.
+- The Cities dataset in the image is usually two to four weeks old by the time you install a release. The first check therefore usually downloads Cities in full, about 94 MiB, once.
+- An update verifies every file against the published checksums, builds the place search index on your server, tests the new copy and then switches all workers to it. The dataset in use keeps answering until the switch.
+- When the mirror cannot be reached or an update fails, Immich keeps the dataset it has and tries again at the next check. The status shows the error.
+- The nightly check also rereads the dataset in use and compares it with its checksums: every night for datasets under 1 GiB, once a week for larger ones. A damaged copy is downloaded again, and the Cities dataset in the image answers in the meantime.
+- A daily update does not change the places stored for your photos. Run **All** in the Geocoding job queue to look them up again.
+
+### Dataset mirror
+
+The default mirror is run by FUTO at `https://geoshenanigans-reverse-geocoding.t3.tigrisfiles.io/geocoder`. Every request carries only a file path, without photo coordinates or an install identifier. The mirror sees your server's IP address.
+
+To use another mirror, set **Dataset mirror URL** under **Advanced**, or `reverseGeocoding.geocoder.mirrorUrl`. Use HTTPS for a remote mirror. HTTP is accepted, for a trusted network. The server does not follow redirects, and it rejects URLs with credentials, a query string or a fragment. When you turn updates on or change the URL, the server reads the mirror first and does not save the change if it cannot read it within 30 seconds.
+
+Set **Dataset updates** to **Off** to stop all requests to the mirror. The server keeps serving the dataset it has. Installing a dataset that is not on disk yet needs updates on.
+
+### Offline and air-gapped servers
+
+The Cities dataset in the image works without internet access. With updates on and no internet access, the server keeps serving, shows the failed check in the status and tries again the next night. Set **Dataset updates** to **Off** to stop these checks.
+
+To update the dataset or install a larger one without internet access, copy the published files to a local mirror folder:
+
+```
+mirror/
+  builds/
+    latest.json
+    2026-12-04/
+      configurations.json
+      checksums.sha256
+      planet/
+        ...
+```
+
+`builds/latest.json` names the newest build. Every `builds/<date>/checksums.sha256` lists the files of that build with their SHA-256 hashes, relative to the build folder. With only the newest build in the mirror, the server installs it in full. Keep the builds of the days in between to let the server apply daily patches instead.
+
+Mount the folder read-only into every server container and use a `file://` URL.
+
+```yaml title="docker-compose.yml"
+services:
+  immich-server:
+    volumes:
+      - /srv/immich-mirror:/mirror:ro
+    environment:
+      IMMICH_CONFIG_REVERSE_GEOCODING_GEOCODER_UPDATES: mirror
+      IMMICH_CONFIG_REVERSE_GEOCODING_GEOCODER_MIRROR_URL: file:///mirror
+```
+
+You can also serve the folder over HTTP on your network and use its URL.
+
+### Proxies and private certificate authorities
+
+The server downloads the dataset with the HTTP client built into Node.js, which ignores the `HTTP_PROXY` and `HTTPS_PROXY` variables unless `NODE_USE_ENV_PROXY` is set. To reach the mirror through a proxy, set these variables on the server containers:
+
+```yaml title="docker-compose.yml"
+services:
+  immich-server:
+    environment:
+      NODE_USE_ENV_PROXY: '1'
+      HTTPS_PROXY: http://proxy.example.com:3128
+      NO_PROXY: localhost,127.0.0.1,immich-machine-learning
+```
+
+The proxy then applies to every HTTP request of the server, so list the machine learning container and other local services in `NO_PROXY`.
+
+For a mirror or proxy with a certificate from a private certificate authority, mount the certificate authority's PEM file and set `NODE_EXTRA_CA_CERTS` to its path in the container, for example `/certs/ca.pem`.
+
+## Re-geocoding photos
+
+New and edited photos get their places during metadata extraction. Photos you already have keep the places stored for them until you look them up again.
+
+- **Administration → Job Queues → Geocoding** has two actions. **Missing** looks up the photos with GPS coordinates that have no answer from the selected dataset, including photos named by GeoNames or by another dataset. **All** looks up every photo with GPS coordinates again. Only photos whose places change are written, so phones sync only those photos. The **Geocoding** concurrency is under **Job Settings** and defaults to 1.
+- When you change the dataset in the settings, you can tick **Re-geocode all photos**. Immich remembers the request while the new dataset installs and starts **All** once it is ready. Choosing another dataset or turning reverse geocoding off drops the request.
+- After an upgrade, each admin sees a **Place names** step the next time they sign in. It shows the dataset in use, lets you choose another one and offers the same **Re-geocode all photos** option. It saves only what you change.
+
+On a 36-core test server with SSD storage, **Missing** looked up 100,000 photos with the Cities dataset in 44 seconds. Expect several times longer on a small server or on hard disks, and longer for the larger datasets. With **Street addresses** on the Raspberry Pi 4 class board, a lookup took about 90 ms, or about 2.5 hours per 100,000 photos.
+
+## Network filesystems
+
+Lookups read the dataset files at random. Keep the dataset folder on a local disk, ideally an SSD. If `UPLOAD_LOCATION` is on a network share, set `IMMICH_GEOCODER_LOCATION` to a local folder mounted into every server container. The dataset status shows a warning while the folder is on NFS or SMB.
+
+When multiple hosts share a dataset folder, its file locks must be visible to all hosts. On NFS, enable server locks and avoid `nolock`, `local_lock=all` and `local_lock=flock`. On SMB, enable byte-range locking and avoid `nobrl`. On mounts without shared locks, the workers report a warning and keep only the current and the previous dataset. Use these mounts with a single Docker host. A reader on that host that still holds the previous dataset delays the next update until it releases it.
+
+## Backups
+
+The dataset folder is a cache that the server can download again, so leave it out of your backups. It contains a `CACHEDIR.TAG` file, which backup tools can use to skip it, for example `restic backup --exclude-caches`, `borg create --exclude-caches` or `tar --exclude-caches`. FUTO backups and the media integrity checks skip it too. Without the folder, a restored server answers from the Cities dataset in the image and, with updates on, downloads the selected dataset again.
+
+The places of your photos are stored in the database. With the Cities dataset, the geocoding columns add about 265 bytes to the database row of each photo with GPS coordinates, or about 250 MiB per million photos, measured on 7,115 photo-like points. The larger datasets store more fields, such as the landmark, suburb, road and postcode. Looking up photos again writes new row versions, which autovacuum frees for reuse after the run.
+
+## Attribution
+
+Place names come from OpenStreetMap, © OpenStreetMap contributors, under the [Open Database License](https://opendatacommons.org/licenses/odbl/1-0/). Immich shows the credit next to the places in the photo details, the map and location picker, Places, Explore, Landmarks, slideshows, memories, public shared links that show metadata, and the mobile app.
+
+Depending on the dataset, other sources such as GeoNames, the US Census Bureau's TIGER/Line, Ordnance Survey Code-Point Open and Wikidata contribute. **Place data** in the reverse geocoding settings and in the **About** dialog lists the sources of the dataset in use with their licenses and notices. The image carries the license texts with the Cities dataset in `/build/geocoder/cities`.
+
+## Upgrading from GeoNames
+
+Earlier versions imported the GeoNames and Natural Earth data into Postgres at startup. The server image now carries the Cities dataset instead, and the upgrade drops the GeoNames tables and their import state.
+
+- Place names now come from OpenStreetMap. The city, state or country of a new photo can differ from what Immich assigned before, and so can the names of photos you re-geocode. Existing photos keep their names until you re-geocode them from **Job Queues → Geocoding**, where **Missing** covers every photo that still has names from GeoNames.
+- Explore shows the **Countries** row only once a photo has a place from the new dataset, and **Landmarks** only for photos geocoded by a dataset with landmarks, such as **Places and landmarks**. Photos named by GeoNames count for neither, so right after an upgrade both rows stay empty until new uploads arrive or a **Missing** run has covered your library.
+- The server now checks the [dataset mirror](#dataset-mirror) run by FUTO when it starts and once a day. The first check usually downloads the Cities dataset in full, about 94 MiB, and later checks about 100 KB a day. Set **Dataset updates** to **Off** to keep the server from contacting the mirror.
+- Workflow region filters match the saved names exactly and keep the values you set. Check the location of a photo and update the region values of a workflow if its names changed.
+- Place search with the bundled Cities dataset matches English and default place names only. GeoNames search also matched alternate names, so searches such as "München" or "Moskva" may no longer find the city. Try "Munich" or "Moscow".
+- `GET /system-metadata/reverse-geocoding-state` is deprecated. It returns the build date and name of the serving dataset. Use `GET /admin/geocoder/status` instead.

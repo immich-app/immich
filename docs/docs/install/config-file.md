@@ -98,6 +98,9 @@ The default configuration looks like this:
     "faceDetection": {
       "concurrency": 2
     },
+    "geocoding": {
+      "concurrency": 1
+    },
     "library": {
       "concurrency": 5
     },
@@ -190,6 +193,7 @@ The default configuration looks like this:
     "clusterNewFaces": true,
     "databaseCleanup": true,
     "generateMemories": true,
+    "geocoderUpdate": true,
     "missingThumbnails": true,
     "startTime": "00:00",
     "syncQuotaUsage": true
@@ -247,7 +251,20 @@ The default configuration looks like this:
     "enabled": true
   },
   "reverseGeocoding": {
-    "enabled": true
+    "enabled": true,
+    "geocoder": {
+      "customize": {
+        "mode": null,
+        "names": null,
+        "poiTier": null,
+        "quality": null,
+        "region": null,
+        "water": null
+      },
+      "mirrorUrl": "https://geoshenanigans-reverse-geocoding.t3.tigrisfiles.io/geocoder",
+      "preset": "cities",
+      "updates": "mirror"
+    }
   },
   "server": {
     "externalDomain": "",
