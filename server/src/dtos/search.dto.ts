@@ -22,6 +22,7 @@ import {
 } from 'src/validation.js';
 
 const ADDED_V3_2 = new HistoryBuilder().added('v3.2.0').getExtensions();
+// TODO(release): settle the release version of the geocoder endpoints and fields, here and in every v3.5.0 history entry
 const ADDED_V3_5 = new HistoryBuilder().added('v3.5.0').getExtensions();
 
 // fields deprecated in favor of the structured filter tree
