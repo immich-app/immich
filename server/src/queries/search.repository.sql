@@ -539,22 +539,6 @@ with
         where
           "asset"."type" = $5
       ) > $6
-  ),
-  "page" as (
-    select
-      *
-    from
-      "landmarks"
-    order by
-      "assetCount" desc,
-      "landmark",
-      "city",
-      "state",
-      "countryCode"
-    limit
-      $7
-    offset
-      $8
   )
 select
   count(*)::int as "total",
@@ -564,9 +548,19 @@ select
     from
       (
         select
-          "page".*
+          *
         from
-          "page"
+          "landmarks"
+        order by
+          "assetCount" desc,
+          "landmark",
+          "city",
+          "state",
+          "countryCode"
+        limit
+          $7
+        offset
+          $8
       ) as agg
   ) as "items"
 from
@@ -612,22 +606,6 @@ with
         where
           "asset"."type" = $6
       ) > $7
-  ),
-  "page" as (
-    select
-      *
-    from
-      "landmarks"
-    order by
-      "assetCount" desc,
-      "landmark",
-      "city",
-      "state",
-      "countryCode"
-    limit
-      $8
-    offset
-      $9
   )
 select
   count(*)::int as "total",
@@ -637,9 +615,19 @@ select
     from
       (
         select
-          "page".*
+          *
         from
-          "page"
+          "landmarks"
+        order by
+          "assetCount" desc,
+          "landmark",
+          "city",
+          "state",
+          "countryCode"
+        limit
+          $8
+        offset
+          $9
       ) as agg
   ) as "items"
 from

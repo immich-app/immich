@@ -548,21 +548,23 @@ export class SearchRepository {
           ),
         ),
       )
-      .with('page', (db) =>
-        db
-          .selectFrom('landmarks')
-          .selectAll()
-          .orderBy('assetCount', 'desc')
-          .orderBy('landmark')
-          .orderBy('city')
-          .orderBy('state')
-          .orderBy('countryCode')
-          .offset(pagination.skip ?? 0)
-          .limit(pagination.take + 1),
-      )
       .selectFrom('landmarks')
       .select(sql<number>`count(*)::int`.as('total'))
-      .select((eb) => jsonArrayFrom(eb.selectFrom('page').selectAll('page')).as('items'))
+      // json_agg follows the order of a sorted subquery, but a CTE read without an ORDER BY promises none.
+      .select((eb) =>
+        jsonArrayFrom(
+          eb
+            .selectFrom('landmarks')
+            .selectAll()
+            .orderBy('assetCount', 'desc')
+            .orderBy('landmark')
+            .orderBy('city')
+            .orderBy('state')
+            .orderBy('countryCode')
+            .offset(pagination.skip ?? 0)
+            .limit(pagination.take + 1),
+        ).as('items'),
+      )
       .executeTakeFirstOrThrow();
 
     return { ...paginationHelper(items, pagination.take), total };
