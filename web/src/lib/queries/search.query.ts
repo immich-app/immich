@@ -1,8 +1,8 @@
 import { queryClient } from '#lib/queries/client.ts';
 import { QueryKeys } from '#lib/queries/query-keys.ts';
 import {
-  getAssetsByCity,
   getExploreData,
+  getGeoSummary,
   getSearchSuggestions,
   searchAssets,
   searchLargeAssets,
@@ -58,10 +58,10 @@ export const getExploreDataQuery = () =>
     queryFn: ({ signal }) => getExploreData({ signal }),
   });
 
-export const getAssetsByCityQuery = () =>
+export const getGeoSummaryQuery = () =>
   queryOptions({
-    queryKey: QueryKeys.searchCities(),
-    queryFn: ({ signal }) => getAssetsByCity({ signal }),
+    queryKey: QueryKeys.searchGeoSummary(),
+    queryFn: ({ signal }) => getGeoSummary({ signal }),
   });
 
 const searchResultsOptions = {

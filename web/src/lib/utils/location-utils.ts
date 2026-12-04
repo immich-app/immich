@@ -1,5 +1,6 @@
 import type {
   AssetLocationDto,
+  GeoSummaryLandmarkDto,
   GeocodeAddressDto,
   MapReverseGeocodeResponseDto,
   MetadataSearchDto,
@@ -43,3 +44,6 @@ export const getPlaceSearch = ({ country, state, city }: Place): MetadataSearchD
 
 export const isGeocoderAnswer = ({ landmark, displayName }: MapReverseGeocodeResponseDto) =>
   landmark !== undefined || displayName !== undefined;
+
+export const getLandmarkKey = ({ countryCode, state, city, landmark }: GeoSummaryLandmarkDto) =>
+  JSON.stringify([countryCode, state, city, landmark]);

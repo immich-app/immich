@@ -137,8 +137,8 @@ export const QueryKeys = {
   queues: () => ['queues'],
 
   // search
-  searchCities: () => ['search', 'cities'],
   searchExplore: () => ['search', 'explore'],
+  searchGeoSummary: () => ['search', 'geo-summary'],
   searchLargeAssets: () => ['search', 'large-assets'],
   searchMetadata: (dto: MetadataSearchDto) => ['search', 'metadata', dto],
   searchPerson: (...params: [Parameters<typeof searchPerson>[0]?]) => ['search', 'person', ...params],

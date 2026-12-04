@@ -1,6 +1,7 @@
 import {
   formatLocationLine,
   getFullAddress,
+  getLandmarkKey,
   getPlaceSearch,
   isGeocoderAnswer,
 } from '#lib/utils/location-utils.ts';
@@ -67,5 +68,15 @@ describe('isGeocoderAnswer', () => {
     { name: 'a GeoNames answer', place: { city: 'Paris' }, expected: false },
   ])('returns $expected for $name', ({ place, expected }) => {
     expect(isGeocoderAnswer({ city: null, state: null, country: null, ...place })).toBe(expected);
+  });
+});
+
+describe('getLandmarkKey', () => {
+  it('tells landmarks of the same name in different places apart', () => {
+    const landmark = { landmark: 'Old Mill', city: 'Springfield', countryCode: 'US', assetCount: 1, coverAssetId: '' };
+
+    expect(getLandmarkKey({ ...landmark, state: 'Illinois' })).not.toBe(
+      getLandmarkKey({ ...landmark, state: 'Missouri' }),
+    );
   });
 });

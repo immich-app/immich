@@ -62,6 +62,7 @@ import {
   type QueueResponseDto,
   type QueueUpdateDto,
   type SearchExploreResponseDto,
+  type SearchGeoSummaryResponseDto,
   type SearchResponseDto,
   type SessionResponseDto,
   type SharedLinkResponseDto,
@@ -1617,6 +1618,44 @@ export class MockData {
       { fieldName: 'exifInfo.city', items: this.assetsByCity().map((data) => ({ value: data.exifInfo!.city!, data })) },
       { fieldName: 'createdAt', items: recents.map((data) => ({ value: data.createdAt, data })) },
     ];
+  }
+
+  geoSummary(): SearchGeoSummaryResponseDto {
+    const assets = this.timelineAssets({ visibility: AssetVisibility.Timeline });
+    const groupBy = <T extends object>(keyOf: (asset: AssetResponseDto) => T | undefined) => {
+      const groups = new Map<string, T & { assetCount: number; coverAssetId: string }>();
+      for (const asset of assets) {
+        const key = keyOf(asset);
+        if (!key) {
+          continue;
+        }
+        const id = JSON.stringify(key);
+        const group = groups.get(id) ?? { ...key, assetCount: 0, coverAssetId: asset.id };
+        group.assetCount++;
+        groups.set(id, group);
+      }
+      return [...groups.values()].sort((a, b) => b.assetCount - a.assetCount);
+    };
+
+    return {
+      geocoded: assets.some((asset) => asset.exifInfo?.location),
+      countries: groupBy(({ exifInfo }) => (exifInfo?.country ? { country: exifInfo.country } : undefined)),
+      cities: groupBy(({ exifInfo }) =>
+        exifInfo?.city
+          ? { country: exifInfo.country ?? null, state: exifInfo.state ?? null, city: exifInfo.city }
+          : undefined,
+      ).sort((a, b) => a.city.localeCompare(b.city)),
+      landmarks: groupBy(({ exifInfo }) =>
+        exifInfo?.location?.landmark
+          ? {
+              countryCode: exifInfo.location.countryCode,
+              state: exifInfo.state ?? null,
+              city: exifInfo.city ?? null,
+              landmark: exifInfo.location.landmark,
+            }
+          : undefined,
+      ),
+    };
   }
 
   assetsByCity() {

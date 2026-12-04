@@ -1,8 +1,10 @@
+import { assetViewerManager } from '#lib/managers/asset-viewer-manager.svelte.ts';
 import { userPreferencesManager } from '#lib/managers/user-preferences-manager.svelte.ts';
 import { Route } from '#lib/route.ts';
 import { factory } from '#test/unit/factories.ts';
 import { test } from '#test/unit/fixtures.ts';
 import { expect } from 'vitest';
+import { page } from 'vitest/browser';
 import Page from './+page.svelte';
 import { load } from './+page.ts';
 
@@ -61,4 +63,45 @@ test('lists people without asking for hidden ones', async ({ data, router, rende
 
   await expect.element(app.explore.person('Alice')).toBeVisible();
   expect(api.getAllPeople).toHaveBeenCalledWith({ params: { withHidden: false } });
+});
+
+test('shows countries, landmarks and the credit once photos have geocoder answers', async ({
+  data,
+  router,
+  render,
+  settle,
+  app,
+  api,
+}) => {
+  const asset = factory.asset({ exifInfo: { city: 'Paris', country: 'France', location: factory.location() } });
+  data.addAssets(asset);
+  assetViewerManager.showAssetViewer(false);
+  await router.goto(Route.explore());
+
+  await render(Page, load);
+  await settle();
+
+  await expect.element(page.getByText('countries', { exact: true })).toBeVisible();
+  await expect
+    .element(page.getByRole('link', { name: /^France/ }))
+    .toHaveAttribute('href', Route.search({ country: 'France' }));
+  await expect.element(page.getByRole('link', { name: 'openstreetmap_contributors' })).toBeVisible();
+
+  await page.getByRole('button', { name: /^Eiffel Tower/ }).click();
+  await settle();
+
+  expect(api.getAssetInfo).toHaveBeenCalledWith({ params: expect.objectContaining({ id: asset.id }) });
+  await expect.element(app.explore.assetViewer).toBeInTheDocument();
+});
+
+test('shows no countries, landmarks or credit without geocoder answers', async ({ data, router, render, settle }) => {
+  data.addAssets(factory.asset({ exifInfo: { city: 'Paris', country: 'France' } }));
+  await router.goto(Route.explore());
+
+  await render(Page, load);
+  await settle();
+
+  await expect.element(page.getByText('countries', { exact: true })).not.toBeInTheDocument();
+  await expect.element(page.getByText('landmarks', { exact: true })).not.toBeInTheDocument();
+  await expect.element(page.getByRole('link', { name: 'openstreetmap_contributors' })).not.toBeInTheDocument();
 });

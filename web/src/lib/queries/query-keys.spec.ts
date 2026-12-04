@@ -58,8 +58,8 @@ import {
   getQueuesQuery,
 } from '#lib/queries/queue.query.ts';
 import {
-  getAssetsByCityQuery,
   getExploreDataQuery,
+  getGeoSummaryQuery,
   getSearchSuggestionsQuery,
   searchAssetsQuery,
   searchLargeAssetsQuery,
@@ -189,7 +189,7 @@ const queries: Record<string, QueryFactory> = {
   searchSmartQuery: () => searchSmartQuery({ query: 'beach' }),
   searchLargeAssetsQuery: () => searchLargeAssetsQuery(),
   getExploreDataQuery: () => getExploreDataQuery(),
-  getAssetsByCityQuery: () => getAssetsByCityQuery(),
+  getGeoSummaryQuery: () => getGeoSummaryQuery(),
   getAboutInfoQuery: () => getAboutInfoQuery(),
   getVersionHistoryQuery: () => getVersionHistoryQuery(),
   getStorageQuery: () => getStorageQuery(),
