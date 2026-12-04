@@ -1918,7 +1918,7 @@
         "x-immich-permission": "adminUser.read",
         "x-immich-state": "Stable"
       },
-      "put": {
+      "patch": {
         "description": "Update an existing user.",
         "operationId": "updateUserAdmin",
         "parameters": [
@@ -1988,6 +1988,11 @@
             "description": "This endpoint now also supports PATCH, in addition to PUT. PATCH will become the default in v4, and then PUT will be dropped in v5. Please migrate accordingly.",
             "state": "Updated",
             "version": "v3.0.0"
+          },
+          {
+            "description": "PATCH is now the default method for this endpoint. PUT is still supported but will be dropped in v5. Please migrate accordingly.",
+            "state": "Updated",
+            "version": "v4.0.0"
           }
         ],
         "x-immich-permission": "adminUser.update",
@@ -2146,7 +2151,7 @@
         "x-immich-permission": "adminUser.read",
         "x-immich-state": "Stable"
       },
-      "put": {
+      "patch": {
         "description": "Update the preferences of a specific user.",
         "operationId": "updateUserPreferencesAdmin",
         "parameters": [
@@ -2216,6 +2221,11 @@
             "description": "This endpoint now also supports PATCH, in addition to PUT. PATCH will become the default in v4, and then PUT will be dropped in v5. Please migrate accordingly.",
             "state": "Updated",
             "version": "v3.0.0"
+          },
+          {
+            "description": "PATCH is now the default method for this endpoint. PUT is still supported but will be dropped in v5. Please migrate accordingly.",
+            "state": "Updated",
+            "version": "v4.0.0"
           }
         ],
         "x-immich-permission": "adminUser.update",
@@ -3616,7 +3626,7 @@
         "x-immich-permission": "apiKey.read",
         "x-immich-state": "Stable"
       },
-      "put": {
+      "patch": {
         "description": "Updates the name and permissions of an API key by its ID. The current user must own this API key.",
         "operationId": "updateApiKey",
         "parameters": [
@@ -3685,6 +3695,11 @@
             "description": "This endpoint now also supports PATCH, in addition to PUT. PATCH will become the default in v4, and then PUT will be dropped in v5. Please migrate accordingly.",
             "state": "Updated",
             "version": "v3.0.0"
+          },
+          {
+            "description": "PATCH is now the default method for this endpoint. PUT is still supported but will be dropped in v5. Please migrate accordingly.",
+            "state": "Updated",
+            "version": "v4.0.0"
           }
         ],
         "x-immich-permission": "apiKey.update",
@@ -4055,6 +4070,67 @@
         "x-immich-permission": "asset.delete",
         "x-immich-state": "Stable"
       },
+      "patch": {
+        "description": "Updates multiple assets at the same time.",
+        "operationId": "updateAssets",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AssetBulkUpdateDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          },
+          {
+            "api_key": []
+          }
+        ],
+        "summary": "Update assets",
+        "tags": [
+          "Assets"
+        ],
+        "x-immich-history": [
+          {
+            "state": "Added",
+            "version": "v1"
+          },
+          {
+            "state": "Beta",
+            "version": "v1"
+          },
+          {
+            "state": "Stable",
+            "version": "v2"
+          },
+          {
+            "description": "This endpoint now also supports PATCH, in addition to PUT. PATCH will become the default in v4, and then PUT will be dropped in v5. Please migrate accordingly.",
+            "state": "Updated",
+            "version": "v3.0.0"
+          },
+          {
+            "description": "PATCH is now the default method for this endpoint. PUT is still supported but will be dropped in v5. Please migrate accordingly.",
+            "state": "Updated",
+            "version": "v4.0.0"
+          }
+        ],
+        "x-immich-permission": "asset.update",
+        "x-immich-state": "Stable"
+      },
       "post": {
         "description": "Uploads a new asset to the server.",
         "operationId": "uploadAsset",
@@ -4148,62 +4224,6 @@
           }
         ],
         "x-immich-permission": "asset.upload",
-        "x-immich-state": "Stable"
-      },
-      "put": {
-        "description": "Updates multiple assets at the same time.",
-        "operationId": "updateAssets",
-        "parameters": [],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/AssetBulkUpdateDto"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "204": {
-            "description": ""
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          },
-          {
-            "cookie": []
-          },
-          {
-            "api_key": []
-          }
-        ],
-        "summary": "Update assets",
-        "tags": [
-          "Assets"
-        ],
-        "x-immich-history": [
-          {
-            "state": "Added",
-            "version": "v1"
-          },
-          {
-            "state": "Beta",
-            "version": "v1"
-          },
-          {
-            "state": "Stable",
-            "version": "v2"
-          },
-          {
-            "description": "This endpoint now also supports PATCH, in addition to PUT. PATCH will become the default in v4, and then PUT will be dropped in v5. Please migrate accordingly.",
-            "state": "Updated",
-            "version": "v3.0.0"
-          }
-        ],
-        "x-immich-permission": "asset.update",
         "x-immich-state": "Stable"
       }
     },
@@ -4632,7 +4652,7 @@
         "x-immich-permission": "asset.read",
         "x-immich-state": "Stable"
       },
-      "put": {
+      "patch": {
         "description": "Update information of a specific asset.",
         "operationId": "updateAsset",
         "parameters": [
@@ -4701,6 +4721,11 @@
             "description": "This endpoint now also supports PATCH, in addition to PUT. PATCH will become the default in v4, and then PUT will be dropped in v5. Please migrate accordingly.",
             "state": "Updated",
             "version": "v3.0.0"
+          },
+          {
+            "description": "PATCH is now the default method for this endpoint. PUT is still supported but will be dropped in v5. Please migrate accordingly.",
+            "state": "Updated",
+            "version": "v4.0.0"
           }
         ],
         "x-immich-permission": "asset.update",
@@ -8012,7 +8037,7 @@
         "x-immich-permission": "library.read",
         "x-immich-state": "Stable"
       },
-      "put": {
+      "patch": {
         "description": "Update an existing external library.",
         "operationId": "updateLibrary",
         "parameters": [
@@ -8082,6 +8107,11 @@
             "description": "This endpoint now also supports PATCH, in addition to PUT. PATCH will become the default in v4, and then PUT will be dropped in v5. Please migrate accordingly.",
             "state": "Updated",
             "version": "v3.0.0"
+          },
+          {
+            "description": "PATCH is now the default method for this endpoint. PUT is still supported but will be dropped in v5. Please migrate accordingly.",
+            "state": "Updated",
+            "version": "v4.0.0"
           }
         ],
         "x-immich-permission": "library.update",
@@ -8915,7 +8945,7 @@
         "x-immich-permission": "memory.read",
         "x-immich-state": "Stable"
       },
-      "put": {
+      "patch": {
         "description": "Update an existing memory by its ID.",
         "operationId": "updateMemory",
         "parameters": [
@@ -8984,6 +9014,11 @@
             "description": "This endpoint now also supports PATCH, in addition to PUT. PATCH will become the default in v4, and then PUT will be dropped in v5. Please migrate accordingly.",
             "state": "Updated",
             "version": "v3.0.0"
+          },
+          {
+            "description": "PATCH is now the default method for this endpoint. PUT is still supported but will be dropped in v5. Please migrate accordingly.",
+            "state": "Updated",
+            "version": "v4.0.0"
           }
         ],
         "x-immich-permission": "memory.update",
@@ -11172,7 +11207,7 @@
         "x-immich-permission": "person.read",
         "x-immich-state": "Stable"
       },
-      "put": {
+      "patch": {
         "description": "Update an individual person.",
         "operationId": "updatePerson",
         "parameters": [
@@ -11241,6 +11276,11 @@
             "description": "This endpoint now also supports PATCH, in addition to PUT. PATCH will become the default in v4, and then PUT will be dropped in v5. Please migrate accordingly.",
             "state": "Updated",
             "version": "v3.0.0"
+          },
+          {
+            "description": "PATCH is now the default method for this endpoint. PUT is still supported but will be dropped in v5. Please migrate accordingly.",
+            "state": "Updated",
+            "version": "v4.0.0"
           }
         ],
         "x-immich-permission": "person.update",
@@ -14564,7 +14604,7 @@
         "x-immich-permission": "session.delete",
         "x-immich-state": "Stable"
       },
-      "put": {
+      "patch": {
         "description": "Update a specific session identified by id.",
         "operationId": "updateSession",
         "parameters": [
@@ -14633,6 +14673,11 @@
             "description": "This endpoint now also supports PATCH, in addition to PUT. PATCH will become the default in v4, and then PUT will be dropped in v5. Please migrate accordingly.",
             "state": "Updated",
             "version": "v3.0.0"
+          },
+          {
+            "description": "PATCH is now the default method for this endpoint. PUT is still supported but will be dropped in v5. Please migrate accordingly.",
+            "state": "Updated",
+            "version": "v4.0.0"
           }
         ],
         "x-immich-permission": "session.update",
@@ -15585,7 +15630,7 @@
         "x-immich-permission": "stack.read",
         "x-immich-state": "Stable"
       },
-      "put": {
+      "patch": {
         "description": "Update an existing stack by its ID.",
         "operationId": "updateStack",
         "parameters": [
@@ -15654,6 +15699,11 @@
             "description": "This endpoint now also supports PATCH, in addition to PUT. PATCH will become the default in v4, and then PUT will be dropped in v5. Please migrate accordingly.",
             "state": "Updated",
             "version": "v3.0.0"
+          },
+          {
+            "description": "PATCH is now the default method for this endpoint. PUT is still supported but will be dropped in v5. Please migrate accordingly.",
+            "state": "Updated",
+            "version": "v4.0.0"
           }
         ],
         "x-immich-permission": "stack.update",
@@ -16834,7 +16884,7 @@
         "x-immich-permission": "tag.read",
         "x-immich-state": "Stable"
       },
-      "put": {
+      "patch": {
         "description": "Update an existing tag identified by its ID.",
         "operationId": "updateTag",
         "parameters": [
@@ -16903,6 +16953,11 @@
             "description": "This endpoint now also supports PATCH, in addition to PUT. PATCH will become the default in v4, and then PUT will be dropped in v5. Please migrate accordingly.",
             "state": "Updated",
             "version": "v3.0.0"
+          },
+          {
+            "description": "PATCH is now the default method for this endpoint. PUT is still supported but will be dropped in v5. Please migrate accordingly.",
+            "state": "Updated",
+            "version": "v4.0.0"
           }
         ],
         "x-immich-permission": "tag.update",
@@ -17726,7 +17781,7 @@
         "x-immich-permission": "user.read",
         "x-immich-state": "Stable"
       },
-      "put": {
+      "patch": {
         "description": "Update the current user making the API request.",
         "operationId": "updateMyUser",
         "parameters": [],
@@ -17784,6 +17839,11 @@
             "description": "This endpoint now also supports PATCH, in addition to PUT. PATCH will become the default in v4, and then PUT will be dropped in v5. Please migrate accordingly.",
             "state": "Updated",
             "version": "v3.0.0"
+          },
+          {
+            "description": "PATCH is now the default method for this endpoint. PUT is still supported but will be dropped in v5. Please migrate accordingly.",
+            "state": "Updated",
+            "version": "v4.0.0"
           }
         ],
         "x-immich-permission": "user.update",
@@ -18217,7 +18277,7 @@
         "x-immich-permission": "userPreference.read",
         "x-immich-state": "Stable"
       },
-      "put": {
+      "patch": {
         "description": "Update the preferences of the current user.",
         "operationId": "updateMyPreferences",
         "parameters": [],
@@ -18275,6 +18335,11 @@
             "description": "This endpoint now also supports PATCH, in addition to PUT. PATCH will become the default in v4, and then PUT will be dropped in v5. Please migrate accordingly.",
             "state": "Updated",
             "version": "v3.0.0"
+          },
+          {
+            "description": "PATCH is now the default method for this endpoint. PUT is still supported but will be dropped in v5. Please migrate accordingly.",
+            "state": "Updated",
+            "version": "v4.0.0"
           }
         ],
         "x-immich-permission": "userPreference.update",
@@ -18908,7 +18973,7 @@
         ],
         "x-immich-permission": "workflow.read"
       },
-      "put": {
+      "patch": {
         "description": "Update the information of a specific workflow by its ID. This endpoint can be used to update the workflow name, description, trigger type, filters and actions order, etc.",
         "operationId": "updateWorkflow",
         "parameters": [
@@ -18969,6 +19034,11 @@
             "description": "This endpoint now also supports PATCH, in addition to PUT. PATCH will become the default in v4, and then PUT will be dropped in v5. Please migrate accordingly.",
             "state": "Updated",
             "version": "v3.0.0"
+          },
+          {
+            "description": "PATCH is now the default method for this endpoint. PUT is still supported but will be dropped in v5. Please migrate accordingly.",
+            "state": "Updated",
+            "version": "v4.0.0"
           }
         ],
         "x-immich-permission": "workflow.update"
