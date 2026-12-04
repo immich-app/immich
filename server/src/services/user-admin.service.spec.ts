@@ -8,6 +8,7 @@ import { AlbumFactory } from 'test/factories/album.factory.js';
 import { AuthFactory } from 'test/factories/auth.factory.js';
 import { UserFactory } from 'test/factories/user.factory.js';
 import { authStub } from 'test/fixtures/auth.stub.js';
+import { systemConfigStub } from 'test/fixtures/system-config.stub.js';
 import { userStub } from 'test/fixtures/user.stub.js';
 import { getForAlbum } from 'test/mappers.js';
 import { mockAdmins } from 'test/repositories/user.repository.mock.js';
@@ -68,6 +69,17 @@ describe(UserAdminService.name, () => {
       });
     });
 
+    it('should store null for an empty password', async () => {
+      mocks.systemMetadata.get.mockResolvedValue(systemConfigStub.oauthEnabled);
+      mocks.user.getAdmin.mockResolvedValue(userStub.admin);
+      mocks.user.create.mockResolvedValue(userStub.user1);
+
+      await sut.create({ email: userStub.user1.email, name: userStub.user1.name, password: '' });
+
+      expect(mocks.user.create).toHaveBeenCalledWith(expect.objectContaining({ password: null }));
+      expect(mocks.crypto.hashBcrypt).not.toHaveBeenCalled();
+    });
+
     it('should tell every admin about the new user', async () => {
       const { adminIds, user } = setup();
       mocks.user.getAdmin.mockResolvedValue(userStub.admin);
@@ -116,6 +128,16 @@ describe(UserAdminService.name, () => {
         storageLabel: null,
         updatedAt: expect.any(Date),
       });
+    });
+
+    it('should not set an empty string for password', async () => {
+      mocks.user.update.mockResolvedValue(userStub.user1);
+      await sut.update(authStub.admin, userStub.user1.id, { password: '' });
+      expect(mocks.user.update).toHaveBeenCalledWith(userStub.user1.id, {
+        password: null,
+        updatedAt: expect.any(Date),
+      });
+      expect(mocks.crypto.hashBcrypt).not.toHaveBeenCalled();
     });
 
     it('should not change an email to one already in use', async () => {
