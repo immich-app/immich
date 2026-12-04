@@ -48,13 +48,13 @@ test('credits OpenStreetMap beside geocoder results', async ({ data }) => {
     .toHaveAttribute('href', openStreetMapCopyrightUrl);
 });
 
-test('keeps the GeoNames label', async ({ data }) => {
+test('labels a place without a country from its own parts', async ({ data }) => {
   data.addPlaces(place);
   await render(GeolocationPointPickerModal, { onClose: vi.fn() });
 
   await page.getByPlaceholder('search_places').fill('Fixture');
-  await expect.element(page.getByRole('button', { name: 'Fixture Crossing, Colorado, Mesa County' })).toBeVisible();
-  await expect.element(page.getByRole('link', { name: 'openstreetmap_contributors' })).not.toBeInTheDocument();
+  await expect.element(page.getByRole('button', { name: 'Fixture Crossing, Mesa County, Colorado' })).toBeVisible();
+  await expect.element(page.getByRole('link', { name: 'openstreetmap_contributors' })).toBeVisible();
 });
 
 test('skips missing and repeated parts of a geocoder label', async ({ data }) => {

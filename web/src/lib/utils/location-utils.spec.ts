@@ -4,7 +4,6 @@ import {
   getLandmarkKey,
   getMarkerAltText,
   getPlaceSearch,
-  isGeocoderAnswer,
 } from '#lib/utils/location-utils.ts';
 import { factory } from '#test/unit/factories.ts';
 import { init, register, waitLocale } from 'svelte-i18n';
@@ -92,16 +91,6 @@ describe('getPlaceSearch', () => {
   it('leaves out parts the link does not name', () => {
     expect(getPlaceSearch({ country: 'France' })).toEqual({ country: 'France' });
     expect(Object.keys(getPlaceSearch({ country: 'France' }))).toEqual(['country']);
-  });
-});
-
-describe('isGeocoderAnswer', () => {
-  it.each([
-    { name: 'a geocoder answer with a landmark', place: { landmark: 'Eiffel Tower', city: 'Paris' }, expected: true },
-    { name: 'a geocoder answer without a landmark', place: { landmark: null, displayName: null }, expected: true },
-    { name: 'a GeoNames answer', place: { city: 'Paris' }, expected: false },
-  ])('returns $expected for $name', ({ place, expected }) => {
-    expect(isGeocoderAnswer({ city: null, state: null, country: null, ...place })).toBe(expected);
   });
 });
 

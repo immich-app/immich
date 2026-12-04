@@ -1,10 +1,4 @@
-import type {
-  AssetLocationDto,
-  GeoSummaryLandmarkDto,
-  GeocodeAddressDto,
-  MapReverseGeocodeResponseDto,
-  MetadataSearchDto,
-} from '@immich/sdk';
+import type { AssetLocationDto, GeoSummaryLandmarkDto, GeocodeAddressDto, MetadataSearchDto } from '@immich/sdk';
 import { omitBy } from 'lodash-es';
 import { t } from 'svelte-i18n';
 import { derived } from 'svelte/store';
@@ -51,9 +45,6 @@ type Place = Omit<LocationLine, 'landmark'>;
 
 export const getPlaceSearch = ({ country, state, city }: Place): MetadataSearchDto =>
   omitBy({ country, state, city }, (value) => value === undefined);
-
-export const isGeocoderAnswer = ({ landmark, displayName }: MapReverseGeocodeResponseDto) =>
-  landmark !== undefined || displayName !== undefined;
 
 export const getLandmarkKey = ({ countryCode, state, city, landmark }: GeoSummaryLandmarkDto) =>
   JSON.stringify([countryCode, state, city, landmark]);

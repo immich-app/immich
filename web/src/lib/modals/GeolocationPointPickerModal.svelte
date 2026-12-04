@@ -9,7 +9,7 @@
   import SearchBar from '#lib/elements/SearchBar.svelte';
   import { geolocationManager } from '#lib/managers/geolocation.manager.svelte.ts';
   import { queryClient } from '#lib/queries/client.ts';
-  import { formatPlaceLabel, isGeocoderPlace, searchPlacesQuery } from '#lib/queries/search.query.ts';
+  import { formatPlaceLabel, searchPlacesQuery } from '#lib/queries/search.query.ts';
   import type { LatLng } from '#lib/types.ts';
   import { delay } from '#lib/utils/asset-utils.ts';
   import { handleError } from '#lib/utils/handle-error.ts';
@@ -180,7 +180,7 @@
               {/each}
             {/if}
           </div>
-          {#if !hideSuggestion && suggestedPlaces.some((place) => isGeocoderPlace(place))}
+          {#if !hideSuggestion && suggestedPlaces.length > 0}
             <div class="flex justify-end px-5 py-1 text-gray-700 dark:text-gray-100">
               <OpenStreetMapCredit />
             </div>

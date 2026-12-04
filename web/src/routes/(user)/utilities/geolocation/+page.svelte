@@ -17,7 +17,7 @@
   import { reverseGeocodeQuery } from '#lib/queries/map.query.ts';
   import { keyboardManager } from '#lib/stores/keyboard-manager.svelte.ts';
   import type { LatLng } from '#lib/types.ts';
-  import { formatLocationLine, isGeocoderAnswer } from '#lib/utils/location-utils.ts';
+  import { formatLocationLine } from '#lib/utils/location-utils.ts';
   import { setQueryValue } from '#lib/utils/navigation.ts';
   import { toTimelineAsset } from '#lib/utils/timeline-util.ts';
   import { AssetVisibility } from '@immich/sdk';
@@ -59,7 +59,7 @@
 
   const selectedPlace = $derived(assetPlace ?? placeQuery.data?.[0]);
   const selectedPlaceName = $derived(selectedPlace ? formatPlace(selectedPlace) : '');
-  const isGeocoderPlace = $derived(!assetPlace && !!placeQuery.data?.[0] && isGeocoderAnswer(placeQuery.data[0]));
+  const isGeocoderPlace = $derived(!assetPlace && !!placeQuery.data?.[0]);
 
   const isOwnAsset = (asset: TimelineAsset) => asset.ownerId === authManager.user.id;
 

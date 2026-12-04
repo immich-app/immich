@@ -46,15 +46,8 @@ export const searchPlacesQuery = (params: SearchPlacesParams) =>
     staleTime: 0,
   });
 
-export const isGeocoderPlace = ({ country, countryCode, type }: PlacesResponseDto) =>
-  country !== undefined || countryCode !== undefined || type !== undefined;
-
-export const formatPlaceLabel = (place: PlacesResponseDto) => {
-  const { name, admin1name, admin2name, country } = place;
-  return isGeocoderPlace(place)
-    ? [...new Set([name, admin2name, admin1name, country].filter(Boolean))].join(', ')
-    : [name, admin1name, admin2name].filter(Boolean).join(', ');
-};
+export const formatPlaceLabel = ({ name, admin1name, admin2name, country }: PlacesResponseDto) =>
+  [...new Set([name, admin2name, admin1name, country].filter(Boolean))].join(', ');
 
 export const getExploreDataQuery = () =>
   queryOptions({
