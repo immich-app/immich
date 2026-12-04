@@ -99,14 +99,15 @@ export const AlbumResponseSchema = z
 
 export class AlbumUserParamDto extends createZodDto({
   id: z.uuidv4().describe('Album ID'),
-  // TODO: disallow 'me' as a shortcut in v4 and type userId as uuidv4
   userId: z
-    .string()
-    .refine((value) => value === 'me' || z.uuidv4().validate(value), {
-      error: 'Must be a UUID v4 or "me"',
-    })
-    .describe('Album user ID, or "me" to reference the current user.')
-    .meta(new HistoryBuilder().updated('v3', '"me" as a value is deprecated').getExtensions()),
+    .uuidv4()
+    .describe('Album user ID')
+    .meta(
+      new HistoryBuilder()
+        .updated('v3', '"me" as a value is deprecated')
+        .updated('v4.0.0', '"me" is no longer supported; use the user ID instead')
+        .getExtensions(),
+    ),
 }) {}
 
 export class AddUsersDto extends createZodDto({
