@@ -239,6 +239,13 @@ export interface IEmailJob {
   imageAttachments?: EmailImageAttachment[];
 }
 
+export type IAppriseJob = {
+  recipientId: string;
+  title: string;
+  body: string;
+  type?: 'info' | 'success' | 'warning' | 'failure';
+};
+
 export interface INotifySignupJob extends IEntityJob {
   password?: string;
 }
@@ -387,6 +394,7 @@ export type JobItem =
 
   // Notification
   | { name: JobName.SendMail; data: IEmailJob }
+  | { name: JobName.SendApprise; data: IAppriseJob }
   | { name: JobName.NotifyAlbumInvite; data: INotifyAlbumInviteJob }
   | { name: JobName.NotifyAlbumUpdate; data: INotifyAlbumUpdateJob }
   | { name: JobName.NotifyUserSignup; data: INotifySignupJob }
@@ -551,6 +559,14 @@ export type UserPreferences = {
     enabled: boolean;
     albumInvite: boolean;
     albumUpdate: boolean;
+  };
+  appriseNotifications: {
+    enabled: boolean;
+    albumInvite: boolean;
+    albumUpdate: boolean;
+    urls: string[];
+    useServerConfig: boolean;
+    tag: string;
   };
   download: {
     archiveSize: number;

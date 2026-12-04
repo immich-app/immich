@@ -34,6 +34,20 @@ describe(NotificationController.name, () => {
     });
   });
 
+  describe('GET /notifications/apprise/tags', () => {
+    it('should be an authenticated route', async () => {
+      await request(ctx.getHttpServer()).get('/notifications/apprise/tags');
+      expect(ctx.authenticate).toHaveBeenCalled();
+    });
+
+    it('should return the tags', async () => {
+      service.getAppriseTags.mockResolvedValue({ enabled: true, tags: ['family'] });
+      const { status, body } = await request(ctx.getHttpServer()).get('/notifications/apprise/tags');
+      expect(status).toBe(200);
+      expect(body).toEqual({ enabled: true, tags: ['family'] });
+    });
+  });
+
   describe('PUT /notifications', () => {
     describe('ids', () => {
       it('should require a list', async () => {

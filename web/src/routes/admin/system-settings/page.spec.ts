@@ -376,7 +376,7 @@ describe('email notification settings', () => {
       body: { ...edited, replyTo: 'Immich <noreply@example.com>' },
     });
     expect(api.updateAdminConfig).toHaveBeenCalledWith({
-      body: expect.objectContaining({ notifications: { smtp: edited } }),
+      body: expect.objectContaining({ notifications: expect.objectContaining({ smtp: edited }) }),
     });
   });
 
@@ -391,5 +391,30 @@ describe('email notification settings', () => {
     expect(api.updateAdminConfig).not.toHaveBeenCalled();
     expect(logger.error).toHaveBeenCalledWith(/handleError/);
     await expect.element(app.admin.settings.notifications.secureSwitch).toBeChecked();
+  });
+});
+
+describe('apprise notification settings', () => {
+  const apprise = { enabled: true, url: 'http://apprise:8000', configId: '', username: '', password: '', timeout: 20 };
+
+  test.beforeEach(async ({ data, router, render }) => {
+    data.adminConfig.notifications.smtp.enabled = true;
+    data.adminConfig.notifications.apprise = structuredClone(apprise);
+    await router.goto(`${Route.systemSettings()}?isOpen=notifications+email+apprise`);
+    await render(Page, load);
+  });
+
+  test('tests the edited apprise settings and saves only those', async ({ data, settle, api, app }) => {
+    const smtp = structuredClone(data.adminConfig.notifications.smtp);
+    await app.admin.settings.notifications.secureSwitch.click();
+    await app.admin.settings.notifications.appriseTimeoutInput.fill('30');
+
+    await app.admin.settings.notifications.sendTestAppriseButton.click();
+    await settle();
+
+    expect(api.sendTestAppriseAdmin).toHaveBeenCalledWith({ body: { ...apprise, timeout: 30 } });
+    expect(api.updateAdminConfig).toHaveBeenCalledWith({
+      body: expect.objectContaining({ notifications: { smtp, apprise: { ...apprise, timeout: 30 } } }),
+    });
   });
 });
