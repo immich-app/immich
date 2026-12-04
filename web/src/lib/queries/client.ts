@@ -16,6 +16,8 @@ import {
   type CreateMutationOptions,
   type DefaultError,
   type DefinedCreateQueryResult,
+  type FetchInfiniteQueryOptions,
+  type InfiniteData,
   type MutateOptions,
   type NonUndefinedGuard,
   type QueryKey,
@@ -150,6 +152,17 @@ export const createPreloadedQuery = <TQueryFnData, TError, TData, TQueryKey exte
     const options = optionsFn();
     return { ...options, initialData: getPreloadedData<TQueryFnData>(options.queryKey) };
   });
+
+// Refetching a cached infinite query reloads every page it holds, so start again from its first page.
+export const fetchFirstPage = <TQueryFnData, TQueryKey extends QueryKey, TPageParam>(
+  options: FetchInfiniteQueryOptions<TQueryFnData, DefaultError, TQueryFnData, TQueryKey, TPageParam>,
+) => {
+  queryClient.setQueryData<InfiniteData<TQueryFnData, TPageParam>>(
+    options.queryKey,
+    (data) => data && { pages: data.pages.slice(0, 1), pageParams: data.pageParams.slice(0, 1) },
+  );
+  return queryClient.fetchInfiniteQuery({ ...options, staleTime: 0 });
+};
 
 export type ConfirmOptions = Parameters<typeof modalManager.showDialog>[0];
 

@@ -37,15 +37,6 @@ export const getAllPeoplePagesQuery = (params: GetAllPeopleParams) =>
     getNextPageParam: ({ hasNextPage }, pages) => (hasNextPage ? pages.length + 1 : undefined),
   });
 
-export const fetchFirstPeoplePage = (params: GetAllPeopleParams) => {
-  const options = getAllPeoplePagesQuery(params);
-  queryClient.setQueryData(
-    options.queryKey,
-    (data) => data && { pages: data.pages.slice(0, 1), pageParams: data.pageParams.slice(0, 1) },
-  );
-  return queryClient.fetchInfiniteQuery({ ...options, staleTime: 0 });
-};
-
 export const getPersonQuery = (id: string) =>
   queryOptions({
     queryKey: QueryKeys.person({ id }),
