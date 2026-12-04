@@ -1,4 +1,5 @@
 import 'dart:ffi' hide Size;
+import 'dart:ui' as ui;
 
 import 'package:ffi/ffi.dart';
 import 'package:flutter/painting.dart';
@@ -197,6 +198,47 @@ void main() {
       expect(requests, isNot(contains((0, 0))));
       // closing it keeps the image cached, so the load counted as finished
       expect(PaintingBinding.instance.imageCache.statusForKey(provider).tracked, isTrue);
+    });
+
+    testWidgets('drops a full size preview over 100 MiB once nothing shows it', (tester) async {
+      final context = await PresentationContext.create();
+      addTearDown(context.dispose);
+      addTearDown(PaintingBinding.instance.imageCache.clear);
+      await SettingsRepository.instance.write(SettingsKey.imageLoadOriginal, true);
+      final (thumbnail, fullSize) = (await tester.runAsync(
+        () async => (await createTestImage(), await createTestImage(width: 5121, height: 5121)),
+      ))!;
+      LocalFullImageProvider photo({bool previewOnly = false}) => LocalFullImageProvider(
+        id: 'asset-1',
+        assetType: AssetType.image,
+        size: const Size(400, 800),
+        isAnimated: false,
+        width: 5121,
+        height: 5121,
+        previewOnly: previewOnly,
+      );
+      ImageStreamCompleter frame(ui.Image image) => OneFrameImageStreamCompleter(Future.value(ImageInfo(image: image)));
+      final imageCache = PaintingBinding.instance.imageCache;
+      final listener = ImageStreamListener((image, _) => image.dispose());
+      imageCache.putIfAbsent(
+        const LocalThumbProvider(id: 'asset-1', assetType: AssetType.image),
+        () => frame(thumbnail),
+      );
+      final preview = imageCache.putIfAbsent(photo(previewOnly: true), () => frame(fullSize))!..addListener(listener);
+
+      late int shownWidth;
+      final viewer = ImageStreamListener((image, _) {
+        shownWidth = image.image.width;
+        image.dispose();
+      });
+      final stream = photo().resolve(ImageConfiguration.empty)..addListener(viewer);
+      await tester.pump();
+      preview.removeListener(listener);
+      expect(shownWidth, 5121);
+      expect(imageCache.statusForKey(photo()).keepAlive, isTrue);
+      stream.removeListener(viewer);
+
+      expect(imageCache.statusForKey(photo()).untracked, isTrue);
     });
   });
 }

@@ -188,6 +188,7 @@ class LocalFullImageProvider extends ImageProvider<LocalFullImageProvider> {
 
     if (previewIsOriginal) {
       loader.isFinished = true;
+      loader.isTooLarge = key.width! * key.height! * 4 > kLargeDecodedImageBytes;
       return;
     }
 
