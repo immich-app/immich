@@ -140,7 +140,11 @@ export class AlbumService extends BaseService {
     });
 
     for (const { userId } of albumUsers) {
-      await this.eventRepository.emit('AlbumInvite', { id: album.id, userId, senderName: nullToEmptyString(auth.user.name) });
+      await this.eventRepository.emit('AlbumInvite', {
+        id: album.id,
+        userId,
+        senderName: nullToEmptyString(auth.user.name),
+      });
     }
 
     return this.mapWithMetadata(album);
