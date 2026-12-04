@@ -30,13 +30,16 @@
         reverseGeocoding: { ...reverseGeocoding, geocoder: { ...reverseGeocoding.geocoder, preset } },
       });
     }
-    if (regeocode) {
-      const { customize } = reverseGeocoding.geocoder;
-      await requestRegeocode.mutateAsync([
-        { geocodeRequestCreateDto: { requestId: newRequestId(), preset, customize } },
-      ]);
-      regeocode = false;
+  };
+
+  export const submit = async () => {
+    if (!regeocode) {
+      return;
     }
+
+    const { customize } = config.data.reverseGeocoding.geocoder;
+    await requestRegeocode.mutateAsync([{ geocodeRequestCreateDto: { requestId: newRequestId(), preset, customize } }]);
+    regeocode = false;
   };
 </script>
 

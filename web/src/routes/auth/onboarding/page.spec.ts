@@ -419,4 +419,17 @@ describe('geocoder step', () => {
     expect(api.createGeocodeRequest).not.toHaveBeenCalled();
     expect(router.url.pathname).toBe('/albums');
   });
+
+  test('requests no re-geocode when going back', async ({ data, render, settle, api, router }) => {
+    data.isOnboarded = false;
+    await render(Page, load);
+
+    await regeocodeCheckbox().click();
+    await page.getByRole('button', { name: 'mobile_app', exact: true }).click();
+    await settle();
+
+    expect(api.createGeocodeRequest).not.toHaveBeenCalled();
+    expect(api.updateMyAdminOnboarding).not.toHaveBeenCalled();
+    expect(router.url.searchParams.get('step')).toBe('mobile_app');
+  });
 });

@@ -36,7 +36,7 @@
 
   let { data }: { data: PageData } = $props();
 
-  type StepActions = { save?: () => Promise<unknown> };
+  type StepActions = { save?: () => Promise<unknown>; submit?: () => Promise<unknown> };
   type Step = {
     component: Component<Record<string, never>, StepActions>;
     title?: Translations;
@@ -108,6 +108,9 @@
       if (action === 'previous') {
         await goto(onboardingRoute(data.continueUrl, previous));
         return;
+      }
+      if (action === 'next') {
+        await stepActions?.submit?.();
       }
       if (currentStep && pendingAdminSteps.includes(currentStep) && progress.data) {
         await updateProgress.mutateAsync([{ adminOnboardingProgressUpdateDto: { stepId: currentStep } }]);
