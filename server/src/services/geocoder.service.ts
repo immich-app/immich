@@ -25,6 +25,7 @@ import {
   type GeocoderStatusResponseDto,
 } from 'src/dtos/geocoder.dto.js';
 import {
+  BootstrapEventPriority,
   DatabaseLock,
   GeocoderPhase,
   GeocoderPreset,
@@ -86,9 +87,24 @@ export class GeocoderService extends BaseService {
     return geocoderPaths(this.configRepository);
   }
 
+  @OnEvent({
+    name: 'AppBootstrap',
+    priority: BootstrapEventPriority.GeocoderService,
+    workers: [ImmichWorker.Microservices],
+  })
+  async holdMetadataExtraction() {
+    await this.jobRepository.pause(QueueName.MetadataExtraction);
+  }
+
   @OnEvent({ name: 'ConfigInit' })
   async onBootstrap({ newConfig }: ArgOf<'ConfigInit'>) {
-    await this.configure(asGeocoderConfig(newConfig.reverseGeocoding));
+    try {
+      await this.configure(asGeocoderConfig(newConfig.reverseGeocoding));
+    } finally {
+      if (this.worker === ImmichWorker.Microservices) {
+        await this.jobRepository.resume(QueueName.MetadataExtraction);
+      }
+    }
   }
 
   @OnEvent({ name: 'ConfigValidate' })

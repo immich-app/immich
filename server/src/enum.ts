@@ -874,6 +874,8 @@ export enum BootstrapEventPriority {
   DatabaseService = -200,
   // Detect and configure the media location before jobs are queued which may use it
   StorageService = -195,
+  // Hold metadata extraction before the job workers start, until the geocoder opens its dataset on ConfigInit
+  GeocoderService = -191,
   // Other services may need to queue jobs on bootstrap.
   JobService = -190,
   // Initialize config after other bootstrap services, stop other services from using config on bootstrap

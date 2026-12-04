@@ -255,6 +255,42 @@ describe(GeocoderService.name, () => {
     expect(mocks.geocoderMirror.target).not.toHaveBeenCalled();
   });
 
+  it('holds metadata extraction until the microservices worker opens its dataset', async () => {
+    const { sut, config, mocks } = setup();
+    await sut.holdMetadataExtraction();
+    expect(mocks.job.pause).toHaveBeenCalledExactlyOnceWith(QueueName.MetadataExtraction);
+    expect(mocks.job.resume).not.toHaveBeenCalled();
+
+    await sut.onBootstrap({ newConfig: config });
+
+    expect(mocks.job.resume).toHaveBeenCalledExactlyOnceWith(QueueName.MetadataExtraction);
+    expect(mocks.geocoder.current.mock.invocationCallOrder[0]).toBeLessThan(
+      mocks.job.resume.mock.invocationCallOrder[0],
+    );
+  });
+
+  it('resumes metadata extraction when reverse geocoding is disabled', async () => {
+    const { sut, config, mocks } = setup();
+    config.reverseGeocoding.enabled = false;
+    await sut.onBootstrap({ newConfig: config });
+    expect(mocks.geocoder.current).not.toHaveBeenCalled();
+    expect(mocks.job.resume).toHaveBeenCalledExactlyOnceWith(QueueName.MetadataExtraction);
+  });
+
+  it('resumes metadata extraction when the geocoder fails to start', async () => {
+    const { sut, config, mocks } = setup();
+    mocks.systemMetadata.get.mockRejectedValue(new Error('database unavailable'));
+    await expect(sut.onBootstrap({ newConfig: config })).rejects.toThrow('database unavailable');
+    expect(mocks.job.resume).toHaveBeenCalledExactlyOnceWith(QueueName.MetadataExtraction);
+  });
+
+  it('leaves metadata extraction to the microservices worker', async () => {
+    const { sut, config, mocks } = setup();
+    mocks.config.getWorker.mockReturnValue(ImmichWorker.Api);
+    await sut.onBootstrap({ newConfig: config });
+    expect(mocks.job.resume).not.toHaveBeenCalled();
+  });
+
   it('validates a new online selection with the mirror when it is absent locally', async () => {
     const { sut, config, mocks } = setup();
     config.reverseGeocoding.geocoder.preset = GeocoderPreset.Addresses;
