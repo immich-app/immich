@@ -24798,6 +24798,13 @@
             "description": "Licence URL",
             "type": "string"
           },
+          "notices": {
+            "description": "Attribution statements the source requires",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "text": {
             "description": "Attribution text",
             "type": "string"

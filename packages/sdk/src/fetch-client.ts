@@ -3156,6 +3156,8 @@ export type GeocoderCreditDto = {
     licence: string;
     /** Licence URL */
     licenceUrl?: string;
+    /** Attribution statements the source requires */
+    notices?: string[];
     /** Attribution text */
     text: string;
     /** Source URL */

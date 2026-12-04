@@ -61,6 +61,7 @@ const GeocoderCreditSchema = z
     url: z.string().describe('Source URL'),
     licence: z.string().describe('Licence name'),
     licenceUrl: z.string().optional().describe('Licence URL'),
+    notices: z.array(z.string()).optional().describe('Attribution statements the source requires'),
   })
   .describe('Source of the place names in the serving geocoder dataset')
   .meta({ id: 'GeocoderCreditDto' });
@@ -94,12 +95,13 @@ export class ServerAboutResponseDto extends createZodDto({
     .meta(new HistoryBuilder().added('v3.5.0').alpha('v3.5.0').getExtensions()),
 }) {}
 
-export const mapGeocoderCredit = ({ id, text, url, licence, licence_url }: geocoder.DataCredit) => ({
+export const mapGeocoderCredit = ({ id, text, url, licence, licence_url, notices }: geocoder.DataCredit) => ({
   id,
   text,
   url,
   licence,
   ...(licence_url && { licenceUrl: licence_url }),
+  ...(notices?.length && { notices }),
 });
 
 export class ServerApkLinksDto extends createZodDto({

@@ -39,21 +39,22 @@ describe(ServerService.name, () => {
           licence_url: 'https://opendatacommons.org/licenses/odbl/1-0/',
           notices: ['Contains information from OpenStreetMap'],
         },
-        { id: 'geonames', text: 'GeoNames', url: 'https://www.geonames.org', licence: 'CC BY 4.0' },
+        { id: 'geonames', text: 'GeoNames', url: 'https://www.geonames.org', licence: 'CC BY 4.0', notices: [] },
       ]);
 
-      await expect(sut.getAboutInfo()).resolves.toMatchObject({
-        geocoderCredits: [
-          {
-            id: 'osm',
-            text: '© OpenStreetMap contributors',
-            url: 'https://www.openstreetmap.org/copyright',
-            licence: 'ODbL 1.0',
-            licenceUrl: 'https://opendatacommons.org/licenses/odbl/1-0/',
-          },
-          { id: 'geonames', text: 'GeoNames', url: 'https://www.geonames.org', licence: 'CC BY 4.0' },
-        ],
-      });
+      const { geocoderCredits } = await sut.getAboutInfo();
+
+      expect(geocoderCredits).toEqual([
+        {
+          id: 'osm',
+          text: '© OpenStreetMap contributors',
+          url: 'https://www.openstreetmap.org/copyright',
+          licence: 'ODbL 1.0',
+          licenceUrl: 'https://opendatacommons.org/licenses/odbl/1-0/',
+          notices: ['Contains information from OpenStreetMap'],
+        },
+        { id: 'geonames', text: 'GeoNames', url: 'https://www.geonames.org', licence: 'CC BY 4.0' },
+      ]);
     });
 
     it('leaves out place name sources while no geocoder dataset is serving', async () => {
