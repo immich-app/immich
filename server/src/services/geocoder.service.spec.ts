@@ -983,10 +983,16 @@ describe('re-geocode requests', () => {
   });
 
   it.each([
-    ['another preset is saved', { ...saved, preset: GeocoderPreset.Streets }],
-    ['other overrides are saved', { ...saved, customize: { ...customize, region: 'europe' } }],
-  ])('drops a remembered request when %s', async (_, request) => {
+    { name: 'another preset is saved', request: { ...saved, preset: GeocoderPreset.Streets }, reverseGeocoding: true },
+    {
+      name: 'other overrides are saved',
+      request: { ...saved, customize: { ...customize, region: 'europe' } },
+      reverseGeocoding: true,
+    },
+    { name: 'reverse geocoding is off', request: saved, reverseGeocoding: false },
+  ])('drops a remembered request when $name', async ({ request, reverseGeocoding }) => {
     const { sut, mocks, config } = setup();
+    config.reverseGeocoding.enabled = reverseGeocoding;
     withMetadata(mocks, request);
     await sut.onBootstrap({ newConfig: config });
     expect(mocks.job.queue).not.toHaveBeenCalledWith(expect.objectContaining({ name: JobName.AssetGeocodeQueueAll }));
