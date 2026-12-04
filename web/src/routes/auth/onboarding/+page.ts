@@ -1,3 +1,4 @@
+import { geocoderAdminOnboardingStepId } from '#lib/constants.ts';
 import { authManager } from '#lib/managers/auth-manager.svelte.ts';
 import { queryClient } from '#lib/queries/client.ts';
 import { getAdminConfigFieldsQuery } from '#lib/queries/config-admin.query.ts';
@@ -14,6 +15,8 @@ import {
 } from '#lib/utils/onboarding.ts';
 import { redirect } from '@sveltejs/kit';
 import type { PageLoad } from './$types';
+
+const configFieldSteps = new Set(['storage_template', geocoderAdminOnboardingStepId]);
 
 export const load = (async ({ url }) => {
   await authenticate(url);
@@ -34,7 +37,7 @@ export const load = (async ({ url }) => {
   if (requestedStep !== null && !steps.includes(requestedStep)) {
     redirect(307, onboardingRoute(continueUrl, steps[0]));
   }
-  if (adminSteps.includes('storage_template')) {
+  if (adminSteps.some((id) => configFieldSteps.has(id))) {
     await queryClient.query(getAdminConfigFieldsQuery());
   }
 

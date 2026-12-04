@@ -1,8 +1,10 @@
 import { BadRequestException, InternalServerErrorException, NotFoundException } from '@nestjs/common';
 import { UserAdmin } from 'src/database.js';
+import { SystemConfig } from 'src/dtos/config.dto.js';
 import { CacheControl, JobName, SystemMetadataKey, UserMetadataKey } from 'src/enum.js';
 import { Resource } from 'src/resource-paths.js';
 import { UserService } from 'src/services/user.service.js';
+import { DeepPartial } from 'src/types.js';
 import { ImmichFileResponse } from 'src/utils/file.js';
 import { AuthFactory } from 'test/factories/auth.factory.js';
 import { UserFactory } from 'test/factories/user.factory.js';
@@ -89,6 +91,56 @@ describe(UserService.name, () => {
         pendingSteps: ['backup', 'synthetic_step'],
       });
     });
+
+    describe('geocoder step', () => {
+      const mockSettings = (
+        setup: { isOnboarded: boolean } | null,
+        reverseGeocoding: DeepPartial<SystemConfig['reverseGeocoding']>,
+      ) =>
+        mocks.systemMetadata.get.mockImplementation((key) =>
+          Promise.resolve(key === SystemMetadataKey.SystemConfig ? { reverseGeocoding } : setup),
+        );
+
+      it('shows the step once to an onboarded admin while the geocoder serves place names', async () => {
+        mockSettings({ isOnboarded: true }, { geocoder: { enabled: true } });
+        mocks.user.getMetadata.mockResolvedValue([{ key: UserMetadataKey.Onboarding, value: { isOnboarded: true } }]);
+
+        await expect(sut.getAdminOnboardingProgress(authStub.admin)).resolves.toEqual({
+          pendingSteps: ['geocoder', 'synthetic_step'],
+        });
+      });
+
+      it('places the step after the original setup on a new server', async () => {
+        mockSettings(null, { geocoder: { enabled: true } });
+        mocks.user.getMetadata.mockResolvedValue([]);
+
+        await expect(sut.getAdminOnboardingProgress(authStub.admin)).resolves.toEqual({
+          pendingSteps: ['server_privacy', 'storage_template', 'backup', 'geocoder', 'synthetic_step'],
+        });
+      });
+
+      it('hides the step after acknowledgement', async () => {
+        mockSettings({ isOnboarded: true }, { geocoder: { enabled: true } });
+        mocks.user.getMetadata.mockResolvedValue([{ key: UserMetadataKey.AdminOnboarding, value: { geocoder: true } }]);
+
+        await expect(sut.getAdminOnboardingProgress(authStub.admin)).resolves.toEqual({
+          pendingSteps: ['synthetic_step'],
+        });
+      });
+
+      it.each<[string, DeepPartial<SystemConfig['reverseGeocoding']>]>([
+        ['the geocoder is not the place data source yet', { geocoder: { enabled: false } }],
+        ['reverse geocoding is off', { enabled: false, geocoder: { enabled: true } }],
+      ])('keeps the step pending but hidden while %s', async (_, reverseGeocoding) => {
+        mockSettings({ isOnboarded: true }, reverseGeocoding);
+        mocks.user.getMetadata.mockResolvedValue([]);
+
+        await expect(sut.getAdminOnboardingProgress(authStub.admin)).resolves.toEqual({
+          pendingSteps: ['synthetic_step'],
+        });
+        expect(mocks.user.markAdminOnboardingStepSeen).not.toHaveBeenCalled();
+      });
+    });
   });
 
   describe('updateAdminOnboardingProgress', () => {
@@ -97,6 +149,14 @@ describe(UserService.name, () => {
         BadRequestException,
       );
       expect(mocks.user.markAdminOnboardingStepSeen).not.toHaveBeenCalled();
+    });
+
+    it('records the geocoder step', async () => {
+      mocks.user.markAdminOnboardingStepSeen.mockResolvedValue(true);
+
+      await sut.updateAdminOnboardingProgress(authStub.admin, { stepId: 'geocoder' });
+
+      expect(mocks.user.markAdminOnboardingStepSeen).toHaveBeenCalledWith(authStub.admin.user.id, 'geocoder');
     });
 
     it('records the step for the current admin and invalidates their progress', async () => {

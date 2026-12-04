@@ -1,11 +1,16 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { Updateable } from 'kysely';
 import { DateTime } from 'luxon';
-import { ADMIN_ONBOARDING_STEPS, LEGACY_ADMIN_ONBOARDING_STEPS } from 'src/constants.js';
+import {
+  ADMIN_ONBOARDING_STEPS,
+  GEOCODER_ADMIN_ONBOARDING_STEP,
+  LEGACY_ADMIN_ONBOARDING_STEPS,
+} from 'src/constants.js';
 import { StorageCore } from 'src/cores/storage.core.js';
 import { OnEvent, OnJob } from 'src/decorators.js';
 import { AuthDto } from 'src/dtos/auth.dto.js';
 import { CalendarHeatmapDto, CalendarHeatmapResponseDto } from 'src/dtos/calendar-heatmap.dto.js';
+import { SystemConfig } from 'src/dtos/config.dto.js';
 import { LicenseKeyDto, LicenseResponseDto } from 'src/dtos/license.dto.js';
 import {
   AdminOnboardingProgressResponseDto,
@@ -37,6 +42,9 @@ import { mimeTypes } from 'src/utils/mime-types.js';
 import { findOrFail } from 'src/utils/misc.js';
 import { getPreferences, getPreferencesPartial, mergePreferences } from 'src/utils/preferences.js';
 import { generateProfileImage } from 'src/utils/profile-image.js';
+
+const isAdminOnboardingStepApplicable = (stepId: string, { reverseGeocoding }: SystemConfig) =>
+  stepId !== GEOCODER_ADMIN_ONBOARDING_STEP || (reverseGeocoding.enabled && reverseGeocoding.geocoder.enabled);
 
 @Injectable()
 export class UserService extends BaseService {
@@ -255,9 +263,10 @@ export class UserService extends BaseService {
   }
 
   async getAdminOnboardingProgress({ user }: AuthDto): Promise<AdminOnboardingProgressResponseDto> {
-    const [setup, metadata] = await Promise.all([
+    const [setup, metadata, config] = await Promise.all([
       this.systemMetadataRepository.get(SystemMetadataKey.AdminOnboarding),
       this.userRepository.getMetadata(user.id),
+      this.getConfig({ withCache: true }),
     ]);
     const progress = metadata.find(
       (item): item is UserMetadataItem<UserMetadataKey.AdminOnboarding> => item.key === UserMetadataKey.AdminOnboarding,
@@ -266,7 +275,11 @@ export class UserService extends BaseService {
     const seen = new Set<string>(
       setup?.isOnboarded ? LEGACY_ADMIN_ONBOARDING_STEPS.filter((id) => id !== testNewAdminOnboardingStep) : [],
     );
-    return { pendingSteps: ADMIN_ONBOARDING_STEPS.filter((id) => !seen.has(id) && !Object.hasOwn(progress ?? {}, id)) };
+    return {
+      pendingSteps: ADMIN_ONBOARDING_STEPS.filter(
+        (id) => isAdminOnboardingStepApplicable(id, config) && !seen.has(id) && !Object.hasOwn(progress ?? {}, id),
+      ),
+    };
   }
 
   async updateAdminOnboardingProgress({ user }: AuthDto, { stepId }: AdminOnboardingProgressUpdateDto): Promise<void> {

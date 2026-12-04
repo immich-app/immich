@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { geocoderAdminOnboardingStepId } from '#lib/constants.ts';
   import { createMutation, createPreloadedQuery, createQuery } from '#lib/queries/client.ts';
   import { getServerConfigQuery } from '#lib/queries/server-info.query.ts';
   import { updateAdminOnboardingMutation } from '#lib/queries/system-metadata.query.ts';
@@ -14,6 +15,7 @@
     mdiCloudCheckOutline,
     mdiHarddisk,
     mdiIncognito,
+    mdiMapMarkerOutline,
     mdiThemeLightDark,
     mdiTranslate,
   } from '@mdi/js';
@@ -24,6 +26,7 @@
   import type { PageData } from './$types';
   import OnboardingBackup from './OnboardingBackup.svelte';
   import OnboardingCard from './OnboardingCard.svelte';
+  import OnboardingGeocoder from './OnboardingGeocoder.svelte';
   import OnboardingHello from './OnboardingHello.svelte';
   import OnboardingLanguage from './OnboardingLanguage.svelte';
   import OnboardingMobileApp from './OnboardingMobileApp.svelte';
@@ -34,7 +37,7 @@
 
   let { data }: { data: PageData } = $props();
 
-  type StepActions = { save?: () => Promise<unknown> };
+  type StepActions = { save?: () => Promise<unknown>; submit?: () => Promise<unknown> };
   type Step = {
     component: Component<Record<string, never>, StepActions>;
     title?: Translations;
@@ -54,6 +57,11 @@
     },
     backup: { component: OnboardingBackup, title: 'admin.backup_onboarding_title', icon: mdiCloudCheckOutline },
     mobile_app: { component: OnboardingMobileApp, title: 'mobile_app', icon: mdiCellphoneArrowDownVariant },
+    [geocoderAdminOnboardingStepId]: {
+      component: OnboardingGeocoder,
+      title: 'admin.geocoder_onboarding_title',
+      icon: mdiMapMarkerOutline,
+    },
   };
 
   const server = createPreloadedQuery(getServerConfigQuery);
@@ -105,6 +113,9 @@
       if (action === 'previous') {
         await goto(onboardingRoute(data.continueUrl, previous));
         return;
+      }
+      if (action === 'next') {
+        await stepActions?.submit?.();
       }
       if (currentStep && pendingAdminSteps.includes(currentStep) && progress.data) {
         await updateProgress.mutateAsync([{ adminOnboardingProgressUpdateDto: { stepId: currentStep } }]);

@@ -115,7 +115,7 @@ export class SystemConfigService extends BaseService {
     const newConfig = await this.updateConfig(dto);
     this.resourceRepository.send({
       userIds: await this.userRepository.getAdminIds(),
-      changed: [Resource.adminConfig()],
+      changed: [Resource.adminConfig(), Resource.myAdminOnboarding()],
     });
 
     await this.eventRepository.emit('ConfigUpdate', { newConfig, oldConfig });
