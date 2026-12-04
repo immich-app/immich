@@ -6,7 +6,7 @@ import { HistoryBuilder } from 'src/decorators.js';
 import { ImmichCookie, UserMetadataKey } from 'src/enum.js';
 import type { UserMetadataItem } from 'src/types.js';
 import { HumanReadableSize } from 'src/utils/bytes.js';
-import { nullAsEmptyString, nullToEmptyString, toEmail } from 'src/validation.js';
+import { emptyStringToNull, nullToEmptyString, toEmail } from 'src/validation.js';
 
 export type CookieResponse = {
   isSecure: boolean;
@@ -110,7 +110,7 @@ export function mapLoginResponse(entity: UserAdmin, accessToken: string): LoginR
 }
 
 const SignUpSchema = LoginCredentialSchema.extend({
-  name: nullAsEmptyString.describe('User name').meta({
+  name: emptyStringToNull.describe('User name').meta({
     example: 'Admin',
     ...new HistoryBuilder().noMoreMrEmptyString().getExtensions(),
   }),

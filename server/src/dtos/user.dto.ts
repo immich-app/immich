@@ -7,8 +7,8 @@ import { UserAvatarColor, UserAvatarColorSchema, UserMetadataKey, UserStatusSche
 import type { MaybeDehydrated, UserMetadataItem } from 'src/types.js';
 import { asDateTimeString } from 'src/utils/date.js';
 import {
+  emptyStringToNull,
   isoDatetimeToDate,
-  nullAsEmptyString,
   nullToEmptyString,
   sanitizeFilename,
   stringToBool,
@@ -18,7 +18,7 @@ import {
 export const UserUpdateMeSchema = z
   .object({
     email: toEmail.optional().describe('User email'),
-    name: nullAsEmptyString
+    name: emptyStringToNull
       .optional()
       .describe('User name')
       .meta(new HistoryBuilder().noMoreMrEmptyString().getExtensions()),
@@ -84,7 +84,7 @@ export const UserAdminCreateSchema = z
   .object({
     email: toEmail.describe('User email'),
     password: z.string().describe('User password'),
-    name: nullAsEmptyString.describe('User name').meta(new HistoryBuilder().noMoreMrEmptyString().getExtensions()),
+    name: emptyStringToNull.describe('User name').meta(new HistoryBuilder().noMoreMrEmptyString().getExtensions()),
     avatarColor: UserAvatarColorSchema.nullish(),
     pinCode: z.string().regex(pinCodeRegex).nullable().optional().describe('PIN code').meta({ example: '123456' }),
     storageLabel: z.string().pipe(sanitizeFilename).nullish().describe('Storage label'),
@@ -101,7 +101,7 @@ export class UserAdminUpdateDto extends createZodDto({
   email: toEmail.optional().describe('User email'),
   password: z.string().optional().describe('User password'),
   pinCode: z.string().regex(pinCodeRegex).nullable().optional().describe('PIN code').meta({ example: '123456' }),
-  name: nullAsEmptyString
+  name: emptyStringToNull
     .optional()
     .describe('User name')
     .meta(new HistoryBuilder().noMoreMrEmptyString().getExtensions()),

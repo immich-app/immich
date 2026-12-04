@@ -61,12 +61,12 @@ describe(UserAdminController.name, () => {
       });
     }
 
-    it.each([null, ''])('should store %j as an empty name', async (name) => {
+    it.each([null, ''])('should store %j as a null name', async (name) => {
       const { status } = await request(ctx.getHttpServer())
         .post(`/admin/users`)
         .send({ email: 'user@immich.app', password: 'test', name });
       expect(status).toBe(201);
-      expect(service.create).toHaveBeenCalledWith({ email: 'user@immich.app', password: 'test', name: '' });
+      expect(service.create).toHaveBeenCalledWith({ email: 'user@immich.app', password: 'test', name: null });
     });
 
     it(`should not allow decimal quota`, async () => {
@@ -104,11 +104,11 @@ describe(UserAdminController.name, () => {
       );
     });
 
-    it.each([null, ''])('should store %j as an empty name', async (name) => {
+    it.each([null, ''])('should store %j as a null name', async (name) => {
       const id = factory.uuid();
       const { status } = await request(ctx.getHttpServer()).put(`/admin/users/${id}`).send({ name });
       expect(status).toBe(200);
-      expect(service.update).toHaveBeenCalledWith(undefined, id, { name: '' });
+      expect(service.update).toHaveBeenCalledWith(undefined, id, { name: null });
     });
 
     it('should allow a null pinCode', async () => {
