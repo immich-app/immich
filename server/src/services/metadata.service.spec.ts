@@ -1456,11 +1456,12 @@ describe(MetadataService.name, () => {
 
     it('should handle string coordinates in face region bounding box calculation by limiting to 16 decimal places', async () => {
       const asset = AssetFactory.create();
-      const person = PersonFactory.create();
+      const name = 'person';
+      const person = PersonFactory.create({ name });
 
       mocks.assetJob.getForMetadataExtraction.mockResolvedValue(getForMetadataExtraction(asset));
       mocks.systemMetadata.get.mockResolvedValue({ metadata: { faces: { import: true } } });
-      const faceTags = makeFaceTags({ Name: person.name });
+      const faceTags = makeFaceTags({ Name: name });
 
       // Simulating EXIF returning a string with >16 decimal places
       faceTags.RegionInfo!.RegionList[0].Area.X = '0.48564814814814824';
@@ -1486,11 +1487,12 @@ describe(MetadataService.name, () => {
 
     it('should apply metadata face tags creating new people', async () => {
       const asset = AssetFactory.create();
-      const person = PersonFactory.create();
+      const name = 'person';
+      const person = PersonFactory.create({ name });
 
       mocks.assetJob.getForMetadataExtraction.mockResolvedValue(getForMetadataExtraction(asset));
       mocks.systemMetadata.get.mockResolvedValue({ metadata: { faces: { import: true } } });
-      mockReadTags(makeFaceTags({ Name: person.name }));
+      mockReadTags(makeFaceTags({ Name: name }));
       mocks.person.getDistinctNames.mockResolvedValue([]);
       mocks.person.createGroups.mockResolvedValue([PersonGroupFactory.create({ id: person.personGroupId })]);
       mocks.person.createAll.mockResolvedValue([person]);
@@ -1498,7 +1500,7 @@ describe(MetadataService.name, () => {
       await sut.handleMetadataExtraction({ id: asset.id });
       expect(mocks.assetJob.getForMetadataExtraction).toHaveBeenCalledWith(asset.id);
       expect(mocks.person.getDistinctNames).toHaveBeenCalledWith(asset.ownerId, { withHidden: true });
-      expect(mocks.person.createAll).toHaveBeenCalledWith([expect.objectContaining({ name: person.name })]);
+      expect(mocks.person.createAll).toHaveBeenCalledWith([expect.objectContaining({ name })]);
       expect(mocks.person.refreshFaces).toHaveBeenCalledWith(
         [
           {
@@ -1529,12 +1531,13 @@ describe(MetadataService.name, () => {
 
     it('should assign metadata face tags to existing persons', async () => {
       const asset = AssetFactory.create();
-      const person = PersonFactory.create();
+      const name = 'person';
+      const person = PersonFactory.create({ name });
 
       mocks.assetJob.getForMetadataExtraction.mockResolvedValue(getForMetadataExtraction(asset));
       mocks.systemMetadata.get.mockResolvedValue({ metadata: { faces: { import: true } } });
-      mockReadTags(makeFaceTags({ Name: person.name }));
-      mocks.person.getDistinctNames.mockResolvedValue([{ personGroupId: person.personGroupId, name: person.name }]);
+      mockReadTags(makeFaceTags({ Name: name }));
+      mocks.person.getDistinctNames.mockResolvedValue([{ personGroupId: person.personGroupId, name }]);
       mocks.person.createGroups.mockResolvedValue([]);
       mocks.person.createAll.mockResolvedValue([]);
       mocks.person.update.mockResolvedValue(person);
@@ -1617,11 +1620,12 @@ describe(MetadataService.name, () => {
         async ({ orientation, expected }) => {
           const { imgW, imgH, x1, x2, y1, y2 } = expected;
           const asset = AssetFactory.create();
-          const person = PersonFactory.create();
+          const name = 'person';
+          const person = PersonFactory.create({ name });
 
           mocks.assetJob.getForMetadataExtraction.mockResolvedValue(getForMetadataExtraction(asset));
           mocks.systemMetadata.get.mockResolvedValue({ metadata: { faces: { import: true } } });
-          mockReadTags(makeFaceTags({ Name: person.name }, orientation));
+          mockReadTags(makeFaceTags({ Name: name }, orientation));
           mocks.person.getDistinctNames.mockResolvedValue([]);
           mocks.person.createGroups.mockResolvedValue([PersonGroupFactory.create({ id: person.personGroupId })]);
           mocks.person.createAll.mockResolvedValue([person]);
@@ -1631,7 +1635,7 @@ describe(MetadataService.name, () => {
           expect(mocks.person.getDistinctNames).toHaveBeenCalledWith(asset.ownerId, {
             withHidden: true,
           });
-          expect(mocks.person.createAll).toHaveBeenCalledWith([expect.objectContaining({ name: person.name })]);
+          expect(mocks.person.createAll).toHaveBeenCalledWith([expect.objectContaining({ name })]);
           expect(mocks.person.refreshFaces).toHaveBeenCalledWith(
             [
               {

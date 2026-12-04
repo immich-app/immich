@@ -47,6 +47,17 @@ describe(SyncEntityType.PersonV1, () => {
     await ctx.assertSyncIsComplete(auth, [SyncRequestType.PeopleV1]);
   });
 
+  it('should sync an unnamed person with an empty name', async () => {
+    const { auth, ctx } = await setup();
+    await ctx.newPerson({ ownerId: auth.user.id, name: null });
+
+    const response = await ctx.syncStream(auth, [SyncRequestType.PeopleV1]);
+    expect(response).toEqual([
+      expect.objectContaining({ type: SyncEntityType.PersonV1, data: expect.objectContaining({ name: '' }) }),
+      expect.objectContaining({ type: SyncEntityType.SyncCompleteV1 }),
+    ]);
+  });
+
   it('should detect and sync a deleted person', async () => {
     const { auth, ctx } = await setup();
     const personRepo = ctx.get(PersonRepository);
@@ -90,5 +101,65 @@ describe(SyncEntityType.PersonV1, () => {
       expect.objectContaining({ type: SyncEntityType.SyncCompleteV1 }),
     ]);
     await ctx.assertSyncIsComplete(auth, [SyncRequestType.PeopleV1]);
+  });
+});
+
+describe(SyncEntityType.PersonV2, () => {
+  it('should detect and sync the first person', async () => {
+    const { auth, ctx } = await setup();
+    const { person } = await ctx.newPerson({ ownerId: auth.user.id });
+
+    const response = await ctx.syncStream(auth, [SyncRequestType.PeopleV2]);
+    expect(response).toEqual([
+      {
+        ack: expect.any(String),
+        data: expect.objectContaining({
+          id: person.personGroupId,
+          name: person.name,
+          isHidden: person.isHidden,
+          birthDate: person.birthDate,
+          faceAssetId: person.faceAssetId,
+          isFavorite: person.isFavorite,
+          ownerId: auth.user.id,
+          color: person.color,
+        }),
+        type: SyncEntityType.PersonV2,
+      },
+      expect.objectContaining({ type: SyncEntityType.SyncCompleteV1 }),
+    ]);
+
+    await ctx.syncAckAll(auth, response);
+    await ctx.assertSyncIsComplete(auth, [SyncRequestType.PeopleV2]);
+  });
+
+  it('should sync an unnamed person with a null name', async () => {
+    const { auth, ctx } = await setup();
+    await ctx.newPerson({ ownerId: auth.user.id, name: null });
+
+    const response = await ctx.syncStream(auth, [SyncRequestType.PeopleV2]);
+    expect(response).toEqual([
+      expect.objectContaining({ type: SyncEntityType.PersonV2, data: expect.objectContaining({ name: null }) }),
+      expect.objectContaining({ type: SyncEntityType.SyncCompleteV1 }),
+    ]);
+  });
+
+  it('should detect and sync a deleted person', async () => {
+    const { auth, ctx } = await setup();
+    const personRepo = ctx.get(PersonRepository);
+    const { person } = await ctx.newPerson({ ownerId: auth.user.id });
+    await personRepo.delete([person.personGroupId], person.ownerId);
+
+    const response = await ctx.syncStream(auth, [SyncRequestType.PeopleV2]);
+    expect(response).toEqual([
+      {
+        ack: expect.any(String),
+        data: { personId: person.personGroupId },
+        type: SyncEntityType.PersonDeleteV1,
+      },
+      expect.objectContaining({ type: SyncEntityType.SyncCompleteV1 }),
+    ]);
+
+    await ctx.syncAckAll(auth, response);
+    await ctx.assertSyncIsComplete(auth, [SyncRequestType.PeopleV2]);
   });
 });

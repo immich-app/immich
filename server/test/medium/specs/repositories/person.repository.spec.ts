@@ -361,7 +361,7 @@ describe(PersonRepository.name, () => {
       const { ctx, sut } = setup();
       const { user } = await ctx.newUser();
       await ctx.newPerson({ ownerId: user.id, name: 'Alice', birthDate: '1990-06-13', isHidden: true });
-      await ctx.newPerson({ ownerId: user.id, name: '', birthDate: '1990-06-13' });
+      await ctx.newPerson({ ownerId: user.id, name: null, birthDate: '1990-06-13' });
       await ctx.newPerson({ ownerId: user.id, name: 'Carol', birthDate: null });
 
       const people = await sut.forBirthdayMemories(user.id, target);
@@ -526,7 +526,7 @@ describe(PersonRepository.name, () => {
     it('should count faces on partner assets', async () => {
       const { ctx, sut } = setup(await getKyselyDB());
       const [{ user: owner }, { user: partner }] = [await ctx.newUser(), await ctx.newUser()];
-      const { result: person } = await ctx.newPerson({ ownerId: owner.id, name: '' });
+      const { result: person } = await ctx.newPerson({ ownerId: owner.id, name: null });
       for (let i = 0; i < 3; i++) {
         const { asset } = await ctx.newAsset({ ownerId: partner.id });
         await ctx.newAssetFace({ assetId: asset.id, personGroupId: person.personGroupId });
@@ -547,8 +547,8 @@ describe(PersonRepository.name, () => {
         .set({ isHidden: true })
         .where('personGroupId', '=', named.personGroupId)
         .execute();
-      await ctx.newPerson({ ownerId: owner.id, name: '' });
-      const { result: onPartnerAssets } = await ctx.newPerson({ ownerId: owner.id, name: '' });
+      await ctx.newPerson({ ownerId: owner.id, name: null });
+      const { result: onPartnerAssets } = await ctx.newPerson({ ownerId: owner.id, name: null });
       for (let i = 0; i < 3; i++) {
         const { asset } = await ctx.newAsset({ ownerId: partner.id });
         await ctx.newAssetFace({ assetId: asset.id, personGroupId: onPartnerAssets.personGroupId });
@@ -697,7 +697,7 @@ describe(PersonRepository.name, () => {
     it("should count a face once, and faces on other users' assets only in albums shared with the user", async () => {
       const { ctx, sut } = setup(await getKyselyDB());
       const [{ user }, { user: other }] = [await ctx.newUser(), await ctx.newUser()];
-      const { result: person } = await ctx.newPerson({ ownerId: user.id, name: '' });
+      const { result: person } = await ctx.newPerson({ ownerId: user.id, name: null });
       const ownAssetIds: string[] = [];
       for (let i = 0; i < 2; i++) {
         const { asset } = await ctx.newAsset({ ownerId: user.id });
@@ -724,7 +724,7 @@ describe(PersonRepository.name, () => {
     it('should require unnamed people to meet the minimum face count', async () => {
       const { ctx, sut } = setup(await getKyselyDB());
       const { user } = await ctx.newUser();
-      const { result: person } = await ctx.newPerson({ ownerId: user.id, name: '' });
+      const { result: person } = await ctx.newPerson({ ownerId: user.id, name: null });
       const { asset } = await ctx.newAsset({ ownerId: user.id });
       await ctx.newAssetFace({ assetId: asset.id, personGroupId: person.personGroupId });
 
@@ -734,7 +734,7 @@ describe(PersonRepository.name, () => {
     it("should use the user's minimum face count", async () => {
       const { ctx, sut } = setup(await getKyselyDB());
       const { user } = await ctx.newUser();
-      const { result: person } = await ctx.newPerson({ ownerId: user.id, name: '' });
+      const { result: person } = await ctx.newPerson({ ownerId: user.id, name: null });
       for (let i = 0; i < 2; i++) {
         const { asset } = await ctx.newAsset({ ownerId: user.id });
         await ctx.newAssetFace({ assetId: asset.id, personGroupId: person.personGroupId });

@@ -4054,6 +4054,28 @@ export type SyncPersonV1 = {
     /** Updated at */
     updatedAt: string;
 };
+export type SyncPersonV2 = {
+    /** Birth date */
+    birthDate: string | null;
+    /** Color */
+    color: string | null;
+    /** Created at */
+    createdAt: string;
+    /** Face asset ID */
+    faceAssetId: string | null;
+    /** Person ID */
+    id: string;
+    /** Is favorite */
+    isFavorite: boolean;
+    /** Is hidden */
+    isHidden: boolean;
+    /** Person name */
+    name: string | null;
+    /** Owner ID */
+    ownerId: string;
+    /** Updated at */
+    updatedAt: string;
+};
 export type SyncResetV1 = {};
 export type SyncStackDeleteV1 = {
     /** Stack ID */
@@ -9067,6 +9089,7 @@ export enum SyncEntityType {
     StackV1 = "StackV1",
     StackDeleteV1 = "StackDeleteV1",
     PersonV1 = "PersonV1",
+    PersonV2 = "PersonV2",
     PersonDeleteV1 = "PersonDeleteV1",
     AssetFaceV1 = "AssetFaceV1",
     AssetFaceV2 = "AssetFaceV2",
@@ -9104,6 +9127,7 @@ export enum SyncRequestType {
     StacksV1 = "StacksV1",
     UsersV1 = "UsersV1",
     PeopleV1 = "PeopleV1",
+    PeopleV2 = "PeopleV2",
     AssetFacesV2 = "AssetFacesV2",
     AssetFacesV3 = "AssetFacesV3",
     UserMetadataV1 = "UserMetadataV1",
@@ -9134,7 +9158,8 @@ export enum ServerFeatureLevel {
     FeatureLevel = 1,
     Passkeys = 2,
     SyncPendingReset = 3,
-    AlbumPinning = 4
+    AlbumPinning = 4,
+    SyncPeopleV2 = 5
 }
 export enum UserMetadataKey {
     Preferences = "preferences",

@@ -100,13 +100,13 @@ from
 where
   "person"."ownerId" = $1
   and "person"."isHidden" = $2
-  and "person"."name" != $3
+  and "person"."name" is not null
   and "person"."birthDate" is not null
   and (
-    date_part('month', person."birthDate")::int = $4
-    and date_part('day', person."birthDate")::int = $5
+    date_part('month', person."birthDate")::int = $3
+    and date_part('day', person."birthDate")::int = $4
   )
-  and date_part('year', person."birthDate")::int < $6
+  and date_part('year', person."birthDate")::int < $5
 
 -- PersonRepository.forBirthdayMemories (leap day fallback)
 select
@@ -120,19 +120,19 @@ from
 where
   "person"."ownerId" = $1
   and "person"."isHidden" = $2
-  and "person"."name" != $3
+  and "person"."name" is not null
   and "person"."birthDate" is not null
   and (
     (
-      date_part('month', person."birthDate")::int = $4
-      and date_part('day', person."birthDate")::int = $5
+      date_part('month', person."birthDate")::int = $3
+      and date_part('day', person."birthDate")::int = $4
     )
     or (
-      date_part('month', person."birthDate")::int = $6
-      and date_part('day', person."birthDate")::int = $7
+      date_part('month', person."birthDate")::int = $5
+      and date_part('day', person."birthDate")::int = $6
     )
   )
-  and date_part('year', person."birthDate")::int < $8
+  and date_part('year', person."birthDate")::int < $7
 
 -- PersonRepository.getFileSamples
 select
@@ -217,7 +217,7 @@ with
     where
       "person"."ownerId" = $6
       and (
-        "person"."name" != $7
+        "person"."name" is not null
         or "faces"."faceCount" >= coalesce(
           (
             select
@@ -225,7 +225,7 @@ with
             from
               "user_metadata"
             where
-              "userId" = $8
+              "userId" = $7
               and "key" = 'preferences'
           ),
           3
@@ -238,19 +238,19 @@ with
     from
       "people"
     where
-      "people"."isHidden" = $9
+      "people"."isHidden" = $8
     order by
       "people"."isHidden" asc,
       "people"."isFavorite" desc,
-      "people"."name" = '',
+      "people"."name" is null,
       "people"."faceCount" desc,
       "people"."name",
       "people"."createdAt",
       "people"."personGroupId"
     limit
-      $10
+      $9
     offset
-      $11
+      $10
   )
 select
   "counts"."total",
@@ -276,7 +276,7 @@ select
                   "person" as "other"
                   inner join "person_user" on "person_user"."personGroupId" = "other"."personGroupId"
                   and "person_user"."sharedById" = "other"."ownerId"
-                  and "person_user"."sharedWithId" = $12
+                  and "person_user"."sharedWithId" = $11
                 where
                   "other"."personGroupId" = "person"."personGroupId"
               ) as agg
@@ -300,7 +300,7 @@ select
                   and "user"."deletedAt" is null
                 where
                   "person_user"."personGroupId" = "person"."personGroupId"
-                  and "person_user"."sharedWithId" = $13
+                  and "person_user"."sharedWithId" = $12
                 order by
                   "user"."name"
               ) as agg
@@ -324,7 +324,7 @@ select
                   and "user"."deletedAt" is null
                 where
                   "person_user"."personGroupId" = "person"."personGroupId"
-                  and "person_user"."sharedById" = $14
+                  and "person_user"."sharedById" = $13
                 order by
                   "user"."name"
               ) as agg
@@ -339,7 +339,7 @@ from
       count(*) as "total",
       count(*) filter (
         where
-          "people"."isHidden" = $15
+          "people"."isHidden" = $14
       ) as "hidden"
     from
       "people"
@@ -416,7 +416,7 @@ with
     where
       "person"."ownerId" = $6
       and (
-        "person"."name" != $7
+        "person"."name" is not null
         or "faces"."faceCount" >= coalesce(
           (
             select
@@ -424,7 +424,7 @@ with
             from
               "user_metadata"
             where
-              "userId" = $8
+              "userId" = $7
               and "key" = 'preferences'
           ),
           3
@@ -437,7 +437,7 @@ with
     from
       "people"
     where
-      "people"."isHidden" = $9
+      "people"."isHidden" = $8
     order by
       "people"."isHidden" asc,
       "people"."isFavorite" desc,
@@ -455,18 +455,18 @@ with
           "face_search"
           inner join "person" as "closest" on "closest"."faceAssetId" = "face_search"."faceId"
         where
-          "closest"."ownerId" = $10
-          and "closest"."personGroupId" = $11
+          "closest"."ownerId" = $9
+          and "closest"."personGroupId" = $10
       ),
-      "people"."name" = '',
+      "people"."name" is null,
       "people"."faceCount" desc,
       "people"."name",
       "people"."createdAt",
       "people"."personGroupId"
     limit
-      $12
+      $11
     offset
-      $13
+      $12
   )
 select
   "counts"."total",
@@ -492,7 +492,7 @@ select
                   "person" as "other"
                   inner join "person_user" on "person_user"."personGroupId" = "other"."personGroupId"
                   and "person_user"."sharedById" = "other"."ownerId"
-                  and "person_user"."sharedWithId" = $14
+                  and "person_user"."sharedWithId" = $13
                 where
                   "other"."personGroupId" = "person"."personGroupId"
               ) as agg
@@ -516,7 +516,7 @@ select
                   and "user"."deletedAt" is null
                 where
                   "person_user"."personGroupId" = "person"."personGroupId"
-                  and "person_user"."sharedWithId" = $15
+                  and "person_user"."sharedWithId" = $14
                 order by
                   "user"."name"
               ) as agg
@@ -540,7 +540,7 @@ select
                   and "user"."deletedAt" is null
                 where
                   "person_user"."personGroupId" = "person"."personGroupId"
-                  and "person_user"."sharedById" = $16
+                  and "person_user"."sharedById" = $15
                 order by
                   "user"."name"
               ) as agg
@@ -555,7 +555,7 @@ from
       count(*) as "total",
       count(*) filter (
         where
-          "people"."isHidden" = $17
+          "people"."isHidden" = $16
       ) as "hidden"
     from
       "people"
@@ -1059,7 +1059,7 @@ from
 where
   (
     "person"."ownerId" = $1
-    and "person"."name" != $2
+    and "person"."name" is not null
   )
 
 -- PersonRepository.getStatistics
