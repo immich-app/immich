@@ -209,10 +209,10 @@ describe(PersonService.name, () => {
 
     it('should throw an error when person has no thumbnail', async () => {
       const auth = AuthFactory.create();
-      const person = PersonFactory.create({ thumbnailPath: '' });
+      const person = PersonFactory.create({ thumbnailPath: null });
       const ids = [{ personGroupId: person.personGroupId, ownerId: auth.user.id }];
 
-      mocks.person.getForThumbnail.mockResolvedValue({ thumbnailPath: '', sharedThumbnailPath: null });
+      mocks.person.getForThumbnail.mockResolvedValue({ thumbnailPath: null, sharedThumbnailPath: null });
       mocks.access.person.checkAccess.mockResolvedValue(new Set(ids));
       await expect(sut.getThumbnail(auth, person.personGroupId)).rejects.toBeInstanceOf(NotFoundException);
       expect(mocks.storage.createReadStream).not.toHaveBeenCalled();
@@ -221,17 +221,18 @@ describe(PersonService.name, () => {
 
     it('should serve the thumbnail', async () => {
       const auth = AuthFactory.create();
-      const person = PersonFactory.create();
+      const thumbnailPath = '/data/thumbs/person-thumbnail.jpg';
+      const person = PersonFactory.create({ thumbnailPath });
       const ids = [{ personGroupId: person.personGroupId, ownerId: auth.user.id }];
 
       mocks.person.getForThumbnail.mockResolvedValue({
-        thumbnailPath: person.thumbnailPath,
+        thumbnailPath,
         sharedThumbnailPath: null,
       });
       mocks.access.person.checkAccess.mockResolvedValue(new Set(ids));
       await expect(sut.getThumbnail(auth, person.personGroupId)).resolves.toEqual(
         new ImmichFileResponse({
-          path: person.thumbnailPath,
+          path: thumbnailPath,
           contentType: 'image/jpeg',
           cacheControl: CacheControl.PrivateWithoutCache,
         }),
@@ -241,17 +242,18 @@ describe(PersonService.name, () => {
 
     it('should fall back to a shared thumbnail', async () => {
       const auth = AuthFactory.create();
-      const person = PersonFactory.create();
+      const thumbnailPath = '/data/thumbs/person-thumbnail.jpg';
+      const person = PersonFactory.create({ thumbnailPath });
       const ids = [{ personGroupId: person.personGroupId, ownerId: auth.user.id }];
 
       mocks.person.getForThumbnail.mockResolvedValue({
-        thumbnailPath: '',
-        sharedThumbnailPath: person.thumbnailPath,
+        thumbnailPath: null,
+        sharedThumbnailPath: thumbnailPath,
       });
       mocks.access.person.checkAccess.mockResolvedValue(new Set(ids));
       await expect(sut.getThumbnail(auth, person.personGroupId)).resolves.toEqual(
         new ImmichFileResponse({
-          path: person.thumbnailPath,
+          path: thumbnailPath,
           contentType: 'image/jpeg',
           cacheControl: CacheControl.PrivateWithoutCache,
         }),
