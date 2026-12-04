@@ -1,5 +1,6 @@
 import type { geocoder } from '@immich/native-core';
 import { BadRequestException } from '@nestjs/common';
+import { GeocoderPlaceSearchWarning } from 'src/constants.js';
 import { defaults } from 'src/dtos/config.dto.js';
 import {
   DatabaseLock,
@@ -84,6 +85,7 @@ const setup = () => {
   mocks.geocoder.leasedGenerations.mockResolvedValue(['lagging-worker']);
   mocks.geocoder.plan.mockReturnValue(fresh);
   mocks.geocoder.credits.mockReturnValue([]);
+  mocks.geocoder.hasPlaceSearch.mockReturnValue(true);
   return { sut, mocks, config };
 };
 
@@ -289,6 +291,17 @@ describe(GeocoderService.name, () => {
     mocks.config.getWorker.mockReturnValue(ImmichWorker.Api);
     await sut.onBootstrap({ newConfig: config });
     expect(mocks.job.resume).not.toHaveBeenCalled();
+  });
+
+  it('reports a serving dataset without place search in the status', async () => {
+    const { sut, mocks } = setup();
+    mocks.geocoder.hasPlaceSearch.mockReturnValue(false);
+    expect(await sut.getStatus()).toMatchObject({
+      serving: { name: serving.name },
+      error: GeocoderPlaceSearchWarning,
+    });
+    mocks.geocoder.serving.mockReturnValue(null);
+    expect((await sut.getStatus()).error).toBeUndefined();
   });
 
   it('validates a new online selection with the mirror when it is absent locally', async () => {

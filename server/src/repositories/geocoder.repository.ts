@@ -91,10 +91,18 @@ export class GeocoderRepository {
     return { answer, stamp: reader.stamp };
   }
 
+  hasPlaceSearch() {
+    return !!this.reader?.searchEngine;
+  }
+
   async searchPlaces(name: string, options: geocoder.SearchPlacesOptions): Promise<GeocoderPlace[] | null> {
     const reader = this.reader;
-    if (!reader?.searchEngine) {
+    if (!reader) {
       return null;
+    }
+
+    if (!reader.searchEngine) {
+      return [];
     }
 
     const response = await reader.handle.searchPlaces(

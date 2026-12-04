@@ -8,6 +8,7 @@ import {
   GeocoderCleanupDelay,
   GeocoderHostOnlyPoiTier,
   GeocoderLockWarning,
+  GeocoderPlaceSearchWarning,
   GeocoderReconcileCron,
   GeocoderValidationTimeout,
   GeocoderWeeklyAuditBytes,
@@ -359,6 +360,7 @@ export class GeocoderService extends BaseService {
       }
     }
     const request = await this.systemMetadataRepository.get(requestKey);
+    const searchWarning = serving && !this.geocoderRepository.hasPlaceSearch() ? GeocoderPlaceSearchWarning : undefined;
     return mapGeocoderStatus(
       {
         enabled: config.enabled,
@@ -372,7 +374,7 @@ export class GeocoderService extends BaseService {
       serving,
       state,
       networkFilesystem,
-      [error, mountWarning].filter(Boolean).join(' ') || undefined,
+      [error, mountWarning, searchWarning].filter(Boolean).join(' ') || undefined,
     );
   }
 

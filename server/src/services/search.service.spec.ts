@@ -63,7 +63,7 @@ describe(SearchService.name, () => {
       expect(mocks.geocoder.searchPlaces).not.toHaveBeenCalled();
     });
 
-    it('reports place search as unavailable while no dataset search is open', async () => {
+    it('reports place search as unavailable while no dataset is open', async () => {
       setReverseGeocodingEnabled(sut, true);
       mocks.geocoder.searchPlaces.mockResolvedValue(null);
 
