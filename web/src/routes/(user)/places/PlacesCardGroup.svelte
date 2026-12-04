@@ -2,9 +2,10 @@
   import { Route } from '#lib/route.ts';
   import { placesViewSettings } from '#lib/stores/preferences.store.ts';
   import { getAssetMediaUrl } from '#lib/utils.ts';
-  import { getPlaceSearch } from '#lib/utils/location-utils.ts';
+  import { formatLocationLine, getPlaceSearch } from '#lib/utils/location-utils.ts';
   import {
     getPlaceKey,
+    getRepeatedCityNames,
     isPlacesGroupCollapsed,
     togglePlacesGroupCollapsing,
     type PlacesGroup,
@@ -24,6 +25,7 @@
 
   let isCollapsed = $derived(!!group && isPlacesGroupCollapsed($placesViewSettings, group.id));
   let iconRotation = $derived(isCollapsed ? 'rotate-0' : 'rotate-90');
+  let repeatedCityNames = $derived(getRepeatedCityNames(places));
 </script>
 
 {#if group}
@@ -61,6 +63,11 @@
             class="absolute bottom-2 w-full px-1 text-center text-sm font-medium text-ellipsis text-white capitalize backdrop-blur-[1px] hover:cursor-pointer"
           >
             {place.city}
+            {#if repeatedCityNames.has(place.city)}
+              <span class="block truncate text-xs font-normal normal-case opacity-90">
+                {formatLocationLine({ state: place.state, country: place.country })}
+              </span>
+            {/if}
             {#if showCounts}
               <span class="block text-xs font-normal normal-case opacity-90">
                 {$t('items_count', { values: { count: place.assetCount } })}

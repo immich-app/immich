@@ -60,6 +60,15 @@ export const collapseAllPlacesGroups = (groupIds: string[]) => {
 
 export const getPlaceKey = ({ country, state, city }: GeoSummaryCityDto) => JSON.stringify([country, state, city]);
 
+export const getRepeatedCityNames = (places: GeoSummaryCityDto[]) => {
+  const seen = new Set<string>();
+  const repeated = new Set<string>();
+  for (const { city } of places) {
+    (seen.has(city) ? repeated : seen).add(city);
+  }
+  return repeated;
+};
+
 export const expandAllPlacesGroups = () => {
   collapseAllPlacesGroups([]);
 };

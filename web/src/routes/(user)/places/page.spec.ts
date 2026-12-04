@@ -19,6 +19,7 @@ test('lists a card for each city', async ({ data, router, render, settle, app })
 
   await expect.element(app.places.card('Paris')).toBeInTheDocument();
   await expect.element(app.places.card('Tokyo')).toBeInTheDocument();
+  await expect.element(page.getByText('France')).not.toBeInTheDocument();
 });
 
 test('keeps cities of the same name in different states apart', async ({ data, router, render, settle, app }) => {
@@ -36,6 +37,8 @@ test('keeps cities of the same name in different states apart', async ({ data, r
     .getByRole('link', { name: /^Springfield/ })
     .elements()
     .map((link) => link.getAttribute('href'));
+  await expect.element(page.getByText('Illinois, United States')).toBeVisible();
+  await expect.element(page.getByText('Missouri, United States')).toBeVisible();
   expect(hrefs).toHaveLength(2);
   expect(hrefs).toEqual(
     expect.arrayContaining([
