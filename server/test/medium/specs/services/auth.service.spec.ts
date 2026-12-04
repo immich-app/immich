@@ -88,7 +88,7 @@ describe(AuthService.name, () => {
         isAdmin: user.isAdmin,
         isOnboarded: false,
         name: user.name,
-        profileImagePath: user.profileImagePath,
+        profileImagePath: '',
         userId: user.id,
         userEmail: user.email,
         shouldChangePassword: user.shouldChangePassword,
