@@ -119,9 +119,14 @@ export class GeocoderRepository {
     }
   }
 
-  async seedBytes(seed: string) {
-    const { files } = JSON.parse(await readFile(join(seed, '.generation.json'), 'utf8'));
-    return generationBytes(files);
+  async seedInfo(seed: string): Promise<{ stamp: geocoder.Stamp; bytes: number } | null> {
+    const stamp = await this.seedStamp(seed);
+    if (!stamp) {
+      return null;
+    }
+
+    const { files } = stamp as geocoder.Stamp & { files: Record<string, { size: number }> };
+    return { stamp, bytes: generationBytes(files) };
   }
 
   async cacheManifest(root: string, mirror: string, manifest: DatasetManifest) {

@@ -364,15 +364,13 @@ export class GeocoderService extends BaseService {
       Object.keys(axes).map((axis) => [axis, dto[axis as keyof typeof axes] ?? null]),
     ) as GeocoderConfig['customize'];
     const manifest = await this.cachedManifest(config);
-    const { seed } = this.paths;
-    const seedStamp = await this.geocoderRepository.seedStamp(seed);
-    const seedBytes = seedStamp ? await this.geocoderRepository.seedBytes(seed) : null;
+    const seed = await this.geocoderRepository.seedInfo(this.paths.seed);
     const presets = Object.values(GeocoderPreset).map((preset) =>
-      this.presetCard({ ...config, preset, customize }, manifest, seedStamp, seedBytes),
+      this.presetCard({ ...config, preset, customize }, manifest, seed?.stamp ?? null, seed?.bytes ?? null),
     );
     return {
       catalogDate: manifest?.build.date ?? null,
-      seedDate: seedStamp?.buildDate ?? null,
+      seedDate: seed?.stamp.buildDate ?? null,
       presets,
       axes: Object.fromEntries(
         Object.entries(axes).map(([axis, key]) => [axis, manifest ? this.axisValues(manifest, key) : []]),

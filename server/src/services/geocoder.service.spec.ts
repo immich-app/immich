@@ -737,8 +737,7 @@ describe('geocoder presets', () => {
 
   const presetSetup = () => {
     const context = setup();
-    context.mocks.geocoder.seedStamp.mockResolvedValue(seedStamp);
-    context.mocks.geocoder.seedBytes.mockResolvedValue(201);
+    context.mocks.geocoder.seedInfo.mockResolvedValue({ stamp: seedStamp, bytes: 201 });
     context.mocks.geocoder.cachedManifest.mockResolvedValue(null);
     return context;
   };
@@ -772,6 +771,8 @@ describe('geocoder presets', () => {
       null,
     );
     expect(mocks.geocoder.planUpdate).not.toHaveBeenCalled();
+    expect(mocks.geocoder.seedInfo).toHaveBeenCalledExactlyOnceWith('/build/geocoder/cities');
+    expect(mocks.geocoder.seedStamp).not.toHaveBeenCalled();
   });
 
   it('sizes each preset as a fresh install of the cached catalog', async () => {

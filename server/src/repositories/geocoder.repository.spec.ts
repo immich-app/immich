@@ -78,6 +78,16 @@ describe(GeocoderRepository.name, () => {
     );
   });
 
+  it('reads the seed stamp and its disk size from one stamp file', async () => {
+    await mkdir(seed());
+    const stamp = { buildDate: '2026-12-02', buildVersion: 1, patchVersion: 1, preset: 'cities', selection: {} };
+    const files = { 'admin_cells.bin': { size: 200 }, 'search/core.ent': { size: 1 } };
+    await writeFile(join(seed(), '.generation.json'), JSON.stringify({ ...stamp, files }));
+
+    await expect(datasets.seedInfo(seed())).resolves.toEqual({ stamp: { ...stamp, files }, bytes: 201 });
+    await expect(datasets.seedInfo(join(root, 'missing'))).resolves.toBeNull();
+  });
+
   it('lists the credits of the serving dataset', async () => {
     await writeSeed();
     const handle = placeReader('v2');
