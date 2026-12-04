@@ -145,7 +145,7 @@ describe(AuthService.name, () => {
       const auth = AuthFactory.create(user);
       const dto = { password: 'old-password', newPassword: 'new-password' };
 
-      mocks.user.getForChangePassword.mockResolvedValue({ id: user.id, password: '' });
+      mocks.user.getForChangePassword.mockResolvedValue({ id: user.id, password: null });
 
       await expect(sut.changePassword(auth, dto)).rejects.toBeInstanceOf(BadRequestException);
       expect(mocks.resource.send).not.toHaveBeenCalled();
@@ -1699,7 +1699,7 @@ describe(AuthService.name, () => {
       const auth = AuthFactory.create(user);
       const dto = { pinCode: '123456' };
 
-      mocks.user.getForPinCode.mockResolvedValue({ pinCode: null, password: '' });
+      mocks.user.getForPinCode.mockResolvedValue({ pinCode: null, password: null });
       mocks.user.update.mockResolvedValue(user);
 
       await sut.setupPinCode(auth, dto);
@@ -1711,7 +1711,7 @@ describe(AuthService.name, () => {
 
     it('should tell the user about the new PIN code', async () => {
       const user = UserFactory.create();
-      mocks.user.getForPinCode.mockResolvedValue({ pinCode: null, password: '' });
+      mocks.user.getForPinCode.mockResolvedValue({ pinCode: null, password: null });
       mocks.user.update.mockResolvedValue(user);
 
       await sut.setupPinCode(AuthFactory.create(user), { pinCode: '123456' });
@@ -1723,7 +1723,7 @@ describe(AuthService.name, () => {
       const user = UserFactory.create();
       const auth = AuthFactory.create(user);
 
-      mocks.user.getForPinCode.mockResolvedValue({ pinCode: '123456 (hashed)', password: '' });
+      mocks.user.getForPinCode.mockResolvedValue({ pinCode: '123456 (hashed)', password: null });
 
       await expect(sut.setupPinCode(auth, { pinCode: '123456' })).rejects.toThrow('User already has a PIN code');
       expect(mocks.resource.send).not.toHaveBeenCalled();
@@ -1736,7 +1736,7 @@ describe(AuthService.name, () => {
       const auth = AuthFactory.create(user);
       const dto = { pinCode: '123456', newPinCode: '012345' };
 
-      mocks.user.getForPinCode.mockResolvedValue({ pinCode: '123456 (hashed)', password: '' });
+      mocks.user.getForPinCode.mockResolvedValue({ pinCode: '123456 (hashed)', password: null });
       mocks.user.update.mockResolvedValue(user);
       mocks.crypto.compareBcrypt.mockImplementation((a, b) => `${a} (hashed)` === b);
 
@@ -1748,7 +1748,7 @@ describe(AuthService.name, () => {
 
     it('should fail if the PIN code does not match', async () => {
       const user = UserFactory.create();
-      mocks.user.getForPinCode.mockResolvedValue({ pinCode: '123456 (hashed)', password: '' });
+      mocks.user.getForPinCode.mockResolvedValue({ pinCode: '123456 (hashed)', password: null });
       mocks.crypto.compareBcrypt.mockImplementation((a, b) => `${a} (hashed)` === b);
 
       await expect(
@@ -1761,7 +1761,7 @@ describe(AuthService.name, () => {
     it('should reset the PIN code', async () => {
       const currentSession = SessionFactory.create();
       const user = UserFactory.create();
-      mocks.user.getForPinCode.mockResolvedValue({ pinCode: '123456 (hashed)', password: '' });
+      mocks.user.getForPinCode.mockResolvedValue({ pinCode: '123456 (hashed)', password: null });
       mocks.crypto.compareBcrypt.mockImplementation((a, b) => `${a} (hashed)` === b);
       mocks.session.lockAll.mockResolvedValue(void 0);
       mocks.session.update.mockResolvedValue(currentSession);
@@ -1774,7 +1774,7 @@ describe(AuthService.name, () => {
 
     it('should tell the user about the removed PIN code', async () => {
       const user = UserFactory.create();
-      mocks.user.getForPinCode.mockResolvedValue({ pinCode: '123456 (hashed)', password: '' });
+      mocks.user.getForPinCode.mockResolvedValue({ pinCode: '123456 (hashed)', password: null });
       mocks.crypto.compareBcrypt.mockImplementation((a, b) => `${a} (hashed)` === b);
       mocks.session.lockAll.mockResolvedValue(void 0);
 
@@ -1785,7 +1785,7 @@ describe(AuthService.name, () => {
 
     it('should throw if the PIN code does not match', async () => {
       const user = UserFactory.create();
-      mocks.user.getForPinCode.mockResolvedValue({ pinCode: '123456 (hashed)', password: '' });
+      mocks.user.getForPinCode.mockResolvedValue({ pinCode: '123456 (hashed)', password: null });
       mocks.crypto.compareBcrypt.mockImplementation((a, b) => `${a} (hashed)` === b);
 
       await expect(sut.resetPinCode(AuthFactory.create(user), { pinCode: '000000' })).rejects.toThrow('Wrong PIN code');
@@ -1797,7 +1797,7 @@ describe(AuthService.name, () => {
     it('should tell the user about the unlocked session', async () => {
       const user = UserFactory.create();
       const session = SessionFactory.create({ userId: user.id });
-      mocks.user.getForPinCode.mockResolvedValue({ pinCode: '123456 (hashed)', password: '' });
+      mocks.user.getForPinCode.mockResolvedValue({ pinCode: '123456 (hashed)', password: null });
       mocks.crypto.compareBcrypt.mockImplementation((a, b) => `${a} (hashed)` === b);
       mocks.session.update.mockResolvedValue(session);
 
@@ -1808,7 +1808,7 @@ describe(AuthService.name, () => {
 
     it('should not unlock with a wrong PIN code', async () => {
       const auth = AuthFactory.from().session().build();
-      mocks.user.getForPinCode.mockResolvedValue({ pinCode: '123456 (hashed)', password: '' });
+      mocks.user.getForPinCode.mockResolvedValue({ pinCode: '123456 (hashed)', password: null });
       mocks.crypto.compareBcrypt.mockImplementation((a, b) => `${a} (hashed)` === b);
 
       await expect(sut.unlockSession(auth, { pinCode: '000000' })).rejects.toThrow('Wrong PIN code');
