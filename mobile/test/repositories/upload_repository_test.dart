@@ -62,7 +62,7 @@ void main() {
   Future<UploadResult> upload() => sut.uploadFile(
     file: file,
     originalFileName: 'photo.jpg',
-    fields: const {'deviceAssetId': 'a1'},
+    fields: const {'isFavorite': 'false'},
     cancelToken: null,
     logContext: 'a1',
     httpClient: client,
