@@ -6,6 +6,7 @@ import {
   AssetOrder,
   AssetTypeEnum,
   AssetVisibility,
+  GeoSummaryGroup,
   MaintenanceAction,
   PartnerDirection,
   PeopleUsersUpsertType,
@@ -1620,40 +1621,66 @@ export class MockData {
     ];
   }
 
-  geoSummary(): SearchGeoSummaryResponseDto {
+  geoSummary({ groups, limit }: { groups: GeoSummaryGroup[]; limit?: number }): SearchGeoSummaryResponseDto {
     const assets = this.timelineAssets({ visibility: AssetVisibility.Timeline });
-    const groupBy = <T extends object>(keyOf: (asset: AssetResponseDto) => T | undefined) => {
-      const groups = new Map<string, T & { assetCount: number; coverAssetId: string }>();
+    const summarize = <T extends object>(
+      group: GeoSummaryGroup,
+      keyOf: (asset: AssetResponseDto) => T | undefined,
+      compare: (a: T & { assetCount: number }, b: T & { assetCount: number }) => number,
+    ) => {
+      if (!groups.includes(group)) {
+        return [];
+      }
+
+      type Summary = T & { assetCount: number; coverAssetId?: string };
+      const summaries = new Map<string, Summary>();
       for (const asset of assets) {
         const key = keyOf(asset);
         if (!key) {
           continue;
         }
         const id = JSON.stringify(key);
-        const group = groups.get(id) ?? { ...key, assetCount: 0, coverAssetId: asset.id };
-        group.assetCount++;
-        groups.set(id, group);
+        const summary: Summary = summaries.get(id) ?? { ...key, assetCount: 0 };
+        summary.assetCount++;
+        if (asset.type === AssetTypeEnum.Image) {
+          summary.coverAssetId ??= asset.id;
+        }
+        summaries.set(id, summary);
       }
-      return [...groups.values()].sort((a, b) => b.assetCount - a.assetCount);
+      return [...summaries.values()]
+        .filter((summary): summary is Summary & { coverAssetId: string } => !!summary.coverAssetId)
+        .sort(compare)
+        .slice(0, limit);
     };
+    const byCount = (a: { assetCount: number }, b: { assetCount: number }) => b.assetCount - a.assetCount;
 
     return {
       geocoded: assets.some((asset) => asset.exifInfo?.location),
-      countries: groupBy(({ exifInfo }) => (exifInfo?.country ? { country: exifInfo.country } : undefined)),
-      cities: groupBy(({ exifInfo }) =>
-        exifInfo?.city
-          ? { country: exifInfo.country ?? null, state: exifInfo.state ?? null, city: exifInfo.city }
-          : undefined,
-      ).sort((a, b) => a.city.localeCompare(b.city)),
-      landmarks: groupBy(({ exifInfo }) =>
-        exifInfo?.location?.landmark
-          ? {
-              countryCode: exifInfo.location.countryCode,
-              state: exifInfo.state ?? null,
-              city: exifInfo.city ?? null,
-              landmark: exifInfo.location.landmark,
-            }
-          : undefined,
+      countries: summarize(
+        GeoSummaryGroup.Countries,
+        ({ exifInfo }) => (exifInfo?.country ? { country: exifInfo.country } : undefined),
+        byCount,
+      ),
+      cities: summarize(
+        GeoSummaryGroup.Cities,
+        ({ exifInfo }) =>
+          exifInfo?.city
+            ? { country: exifInfo.country ?? null, state: exifInfo.state ?? null, city: exifInfo.city }
+            : undefined,
+        (a, b) => a.city.localeCompare(b.city),
+      ),
+      landmarks: summarize(
+        GeoSummaryGroup.Landmarks,
+        ({ exifInfo }) =>
+          exifInfo?.location?.landmark
+            ? {
+                countryCode: exifInfo.location.countryCode,
+                state: exifInfo.state ?? null,
+                city: exifInfo.city ?? null,
+                landmark: exifInfo.location.landmark,
+              }
+            : undefined,
+        byCount,
       ),
     };
   }

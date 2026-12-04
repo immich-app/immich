@@ -8,11 +8,19 @@ import {
   AssetOrderSchema,
   AssetTypeSchema,
   AssetVisibilitySchema,
+  GeoSummaryGroupSchema,
   SearchOrderField,
   SearchOrderFieldSchema,
 } from 'src/enum.js';
 import type { GeocoderPlace } from 'src/repositories/geocoder.repository.js';
-import { isoDatetimeToDate, latitudeSchema, longitudeSchema, nonEmptyPartial, stringToBool } from 'src/validation.js';
+import {
+  isoDatetimeToDate,
+  latitudeSchema,
+  longitudeSchema,
+  nonEmptyPartial,
+  queryParamArray,
+  stringToBool,
+} from 'src/validation.js';
 
 const ADDED_V3_2 = new HistoryBuilder().added('v3.2.0').getExtensions();
 const ADDED_V3_5 = new HistoryBuilder().added('v3.5.0').getExtensions();
@@ -493,9 +501,14 @@ export class SearchExploreResponseDto extends createZodDto({
   items: z.array(SearchExploreItemSchema),
 }) {}
 
+export class SearchGeoSummaryDto extends createZodDto({
+  groups: queryParamArray(GeoSummaryGroupSchema).describe('Lists to fill; the others come back empty'),
+  limit: z.coerce.number().int().min(1).optional().describe('Maximum number of entries in each list'),
+}) {}
+
 const geoSummaryGroupShape = {
   assetCount: z.int().min(1).describe('Number of assets in the group'),
-  coverAssetId: z.uuidv4().describe('ID of the most recent asset in the group'),
+  coverAssetId: z.uuidv4().describe('ID of an image in the group'),
 };
 
 const GeoSummaryCountrySchema = z
@@ -529,7 +542,26 @@ const GeoSummaryLandmarkSchema = z
 
 export class SearchGeoSummaryResponseDto extends createZodDto({
   geocoded: z.boolean().describe('Whether any summarized asset has a geocoder answer'),
-  countries: z.array(GeoSummaryCountrySchema).describe('Countries, most assets first'),
-  cities: z.array(GeoSummaryCitySchema).describe('Cities in name order'),
-  landmarks: z.array(GeoSummaryLandmarkSchema).describe('Landmarks, most assets first'),
+  countries: z.array(GeoSummaryCountrySchema).describe('Countries with images, most assets first'),
+  cities: z.array(GeoSummaryCitySchema).describe('Cities with images, in name order'),
+  landmarks: z.array(GeoSummaryLandmarkSchema).describe('Landmarks with images, most assets first'),
 }) {}
+
+type Geocoded = { geocoded: boolean };
+
+const withoutGeocoded = <T extends Geocoded>(rows: T[]) => rows.map(({ geocoded: _, ...group }) => group);
+
+export const mapGeoSummary = <C extends Geocoded, T extends Geocoded, L extends Geocoded>({
+  countries,
+  cities,
+  landmarks,
+}: {
+  countries: C[];
+  cities: T[];
+  landmarks: L[];
+}) => ({
+  geocoded: [...countries, ...cities, ...landmarks].some(({ geocoded }) => geocoded),
+  countries: withoutGeocoded(countries),
+  cities: withoutGeocoded(cities),
+  landmarks: withoutGeocoded(landmarks),
+});

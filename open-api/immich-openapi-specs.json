@@ -12423,9 +12423,33 @@
     },
     "/search/geo-summary": {
       "get": {
-        "description": "Retrieve asset counts and the most recent asset for each country, city and landmark the user has assets in. This endpoint is used by the explore, places and landmarks pages.",
+        "description": "Retrieve asset counts and a cover image for the requested countries, cities and landmarks the user has images in. This endpoint is used by the explore, places and landmarks pages.",
         "operationId": "getGeoSummary",
-        "parameters": [],
+        "parameters": [
+          {
+            "description": "Lists to fill; the others come back empty",
+            "in": "query",
+            "name": "groups",
+            "required": true,
+            "schema": {
+              "items": {
+                "$ref": "#/components/schemas/GeoSummaryGroup"
+              },
+              "type": "array"
+            }
+          },
+          {
+            "description": "Maximum number of entries in each list",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "maximum": 9007199254740991,
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -24475,7 +24499,7 @@
             ]
           },
           "coverAssetId": {
-            "description": "ID of the most recent asset in the group",
+            "description": "ID of an image in the group",
             "format": "uuid",
             "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
             "type": "string"
@@ -24511,7 +24535,7 @@
             "type": "string"
           },
           "coverAssetId": {
-            "description": "ID of the most recent asset in the group",
+            "description": "ID of an image in the group",
             "format": "uuid",
             "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
             "type": "string"
@@ -24523,6 +24547,15 @@
           "coverAssetId"
         ],
         "type": "object"
+      },
+      "GeoSummaryGroup": {
+        "description": "List of the geo summary",
+        "enum": [
+          "countries",
+          "cities",
+          "landmarks"
+        ],
+        "type": "string"
       },
       "GeoSummaryLandmarkDto": {
         "description": "Assets at one landmark of one city",
@@ -24548,7 +24581,7 @@
             ]
           },
           "coverAssetId": {
-            "description": "ID of the most recent asset in the group",
+            "description": "ID of an image in the group",
             "format": "uuid",
             "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
             "type": "string"
@@ -30445,14 +30478,14 @@
       "SearchGeoSummaryResponseDto": {
         "properties": {
           "cities": {
-            "description": "Cities in name order",
+            "description": "Cities with images, in name order",
             "items": {
               "$ref": "#/components/schemas/GeoSummaryCityDto"
             },
             "type": "array"
           },
           "countries": {
-            "description": "Countries, most assets first",
+            "description": "Countries with images, most assets first",
             "items": {
               "$ref": "#/components/schemas/GeoSummaryCountryDto"
             },
@@ -30463,7 +30496,7 @@
             "type": "boolean"
           },
           "landmarks": {
-            "description": "Landmarks, most assets first",
+            "description": "Landmarks with images, most assets first",
             "items": {
               "$ref": "#/components/schemas/GeoSummaryLandmarkDto"
             },

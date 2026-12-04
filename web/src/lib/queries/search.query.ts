@@ -1,6 +1,8 @@
+import { exploreGeoSummaryLimit } from '#lib/constants.ts';
 import { queryClient } from '#lib/queries/client.ts';
 import { QueryKeys } from '#lib/queries/query-keys.ts';
 import {
+  GeoSummaryGroup,
   getExploreData,
   getGeoSummary,
   getSearchSuggestions,
@@ -20,6 +22,7 @@ import { infiniteQueryOptions, queryOptions, type InfiniteData, type QueryKey } 
 type SearchSuggestionsParams = Parameters<typeof getSearchSuggestions>[0];
 type SearchPersonParams = Parameters<typeof searchPerson>[0];
 type SearchPlacesParams = Parameters<typeof searchPlaces>[0];
+type GeoSummaryParams = Parameters<typeof getGeoSummary>[0];
 
 export const getSearchSuggestionsQuery = (params: SearchSuggestionsParams) =>
   queryOptions({
@@ -58,10 +61,20 @@ export const getExploreDataQuery = () =>
     queryFn: ({ signal }) => getExploreData({ signal }),
   });
 
-export const getGeoSummaryQuery = () =>
+export const getGeoSummaryQuery = (params: GeoSummaryParams) =>
   queryOptions({
-    queryKey: QueryKeys.searchGeoSummary(),
-    queryFn: ({ signal }) => getGeoSummary({ signal }),
+    queryKey: QueryKeys.searchGeoSummary(params),
+    queryFn: ({ signal }) => getGeoSummary(params, { signal }),
+  });
+
+export const getCitySummaryQuery = () => getGeoSummaryQuery({ groups: [GeoSummaryGroup.Cities] });
+
+export const getLandmarkSummaryQuery = () => getGeoSummaryQuery({ groups: [GeoSummaryGroup.Landmarks] });
+
+export const getExploreGeoSummaryQuery = () =>
+  getGeoSummaryQuery({
+    groups: [GeoSummaryGroup.Countries, GeoSummaryGroup.Landmarks],
+    limit: exploreGeoSummaryLimit,
   });
 
 const searchResultsOptions = {

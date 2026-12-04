@@ -2635,7 +2635,7 @@ export type GeoSummaryCityDto = {
     city: string;
     /** Country name */
     country: string | null;
-    /** ID of the most recent asset in the group */
+    /** ID of an image in the group */
     coverAssetId: string;
     /** State/Province name */
     state: string | null;
@@ -2645,7 +2645,7 @@ export type GeoSummaryCountryDto = {
     assetCount: number;
     /** Country name */
     country: string;
-    /** ID of the most recent asset in the group */
+    /** ID of an image in the group */
     coverAssetId: string;
 };
 export type GeoSummaryLandmarkDto = {
@@ -2655,7 +2655,7 @@ export type GeoSummaryLandmarkDto = {
     city: string | null;
     /** Display country code (ISO 3166-1 alpha-2) */
     countryCode: string | null;
-    /** ID of the most recent asset in the group */
+    /** ID of an image in the group */
     coverAssetId: string;
     /** Landmark name */
     landmark: string;
@@ -2663,13 +2663,13 @@ export type GeoSummaryLandmarkDto = {
     state: string | null;
 };
 export type SearchGeoSummaryResponseDto = {
-    /** Cities in name order */
+    /** Cities with images, in name order */
     cities: GeoSummaryCityDto[];
-    /** Countries, most assets first */
+    /** Countries with images, most assets first */
     countries: GeoSummaryCountryDto[];
     /** Whether any summarized asset has a geocoder answer */
     geocoded: boolean;
-    /** Landmarks, most assets first */
+    /** Landmarks with images, most assets first */
     landmarks: GeoSummaryLandmarkDto[];
 };
 export type IdsFilter = {
@@ -7232,11 +7232,17 @@ export function getExploreData(opts?: Oazapfts.RequestOpts) {
 /**
  * Retrieve geo summary
  */
-export function getGeoSummary(opts?: Oazapfts.RequestOpts) {
+export function getGeoSummary({ groups, limit }: {
+    groups: GeoSummaryGroup[];
+    limit?: number;
+}, opts?: Oazapfts.RequestOpts) {
     return oazapfts.ok(oazapfts.fetchJson<{
         status: 200;
         data: SearchGeoSummaryResponseDto;
-    }>("/search/geo-summary", {
+    }>(`/search/geo-summary${QS.query(QS.explode({
+        groups,
+        limit
+    }))}`, {
         ...opts
     }));
 }
@@ -9315,6 +9321,11 @@ export enum JobName {
     GeocoderInstall = "GeocoderInstall",
     GeocoderUpdate = "GeocoderUpdate",
     GeocoderCleanup = "GeocoderCleanup"
+}
+export enum GeoSummaryGroup {
+    Countries = "countries",
+    Cities = "cities",
+    Landmarks = "landmarks"
 }
 export enum SearchOrderField {
     FileCreatedAt = "fileCreatedAt",

@@ -60,15 +60,28 @@ describe(SearchController.name, () => {
   });
 
   describe('GET /search/geo-summary', () => {
-    it('returns the summary for the authenticated user', async () => {
+    it('passes the requested groups and limit to the service', async () => {
       const auth = factory.auth();
       const summary = { geocoded: false, countries: [], cities: [], landmarks: [] };
       ctx.authenticate.mockResolvedValue(auth);
       service.getGeoSummary.mockResolvedValue(summary);
 
-      await request(ctx.getHttpServer()).get('/search/geo-summary').expect(200, summary);
+      await request(ctx.getHttpServer())
+        .get('/search/geo-summary')
+        .query({ groups: 'countries,landmarks', limit: 12 })
+        .expect(200, summary);
 
-      expect(service.getGeoSummary).toHaveBeenCalledWith(auth);
+      expect(service.getGeoSummary).toHaveBeenCalledWith(auth, { groups: ['countries', 'landmarks'], limit: 12 });
+    });
+
+    it.each([
+      { name: 'without groups', query: {} },
+      { name: 'with an unknown group', query: { groups: 'streets' } },
+      { name: 'with a limit below one', query: { groups: 'cities', limit: 0 } },
+    ])('rejects a request $name', async ({ query }) => {
+      await request(ctx.getHttpServer()).get('/search/geo-summary').query(query).expect(400);
+
+      expect(service.getGeoSummary).not.toHaveBeenCalled();
     });
   });
 

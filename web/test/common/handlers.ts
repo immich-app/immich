@@ -432,7 +432,7 @@ export const createHandlers = (data: MockData): Handlers => {
     searchSmart: ({ body }) => ({ json: data.searchAssets(body) }),
     searchLargeAssets: () => ({ json: data.searchLargeAssets() }),
     getExploreData: () => ({ json: data.exploreData() }),
-    getGeoSummary: () => ({ json: data.geoSummary() }),
+    getGeoSummary: ({ params }) => ({ json: data.geoSummary(params) }),
     getUniqueOriginalPaths: () => ({ json: data.uniqueOriginalPaths() }),
     getAssetsByOriginalPath: ({ params }) => ({ json: data.assetsByOriginalPath(params.path) }),
 

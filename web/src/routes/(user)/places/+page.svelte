@@ -2,13 +2,13 @@
   import UserPageLayout from '#lib/components/layouts/UserPageLayout.svelte';
   import OpenStreetMapCredit from '#lib/components/shared-components/OpenStreetMapCredit.svelte';
   import { createPreloadedQuery } from '#lib/queries/client.ts';
-  import { getGeoSummaryQuery } from '#lib/queries/search.query.ts';
+  import { getCitySummaryQuery } from '#lib/queries/search.query.ts';
   import { locale, placesViewSettings } from '#lib/stores/preferences.store.ts';
   import { t } from 'svelte-i18n';
   import PlacesControls from './PlacesControls.svelte';
   import PlacesList from './PlacesList.svelte';
 
-  const query = createPreloadedQuery(getGeoSummaryQuery);
+  const query = createPreloadedQuery(getCitySummaryQuery);
   const summary = $derived(query.data);
 
   let searchQuery = $state('');

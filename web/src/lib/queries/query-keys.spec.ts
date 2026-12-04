@@ -58,8 +58,11 @@ import {
   getQueuesQuery,
 } from '#lib/queries/queue.query.ts';
 import {
+  getCitySummaryQuery,
   getExploreDataQuery,
+  getExploreGeoSummaryQuery,
   getGeoSummaryQuery,
+  getLandmarkSummaryQuery,
   getSearchSuggestionsQuery,
   searchAssetsQuery,
   searchLargeAssetsQuery,
@@ -114,6 +117,7 @@ import {
 } from '#lib/queries/workflow.query.ts';
 import {
   CalendarHeatmapType,
+  GeoSummaryGroup,
   IntegrityReport,
   PartnerDirection,
   QueueName,
@@ -189,7 +193,10 @@ const queries: Record<string, QueryFactory> = {
   searchSmartQuery: () => searchSmartQuery({ query: 'beach' }),
   searchLargeAssetsQuery: () => searchLargeAssetsQuery(),
   getExploreDataQuery: () => getExploreDataQuery(),
-  getGeoSummaryQuery: () => getGeoSummaryQuery(),
+  getGeoSummaryQuery: () => getGeoSummaryQuery({ groups: [GeoSummaryGroup.Cities], limit: 5 }),
+  getCitySummaryQuery: () => getCitySummaryQuery(),
+  getLandmarkSummaryQuery: () => getLandmarkSummaryQuery(),
+  getExploreGeoSummaryQuery: () => getExploreGeoSummaryQuery(),
   getAboutInfoQuery: () => getAboutInfoQuery(),
   getVersionHistoryQuery: () => getVersionHistoryQuery(),
   getStorageQuery: () => getStorageQuery(),

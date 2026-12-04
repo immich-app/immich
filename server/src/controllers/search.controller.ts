@@ -10,6 +10,7 @@ import {
   PlacesResponseDto,
   RandomSearchDto,
   SearchExploreResponseDto,
+  SearchGeoSummaryDto,
   SearchGeoSummaryResponseDto,
   SearchPeopleDto,
   SearchPlacesDto,
@@ -142,11 +143,11 @@ export class SearchController {
   @Endpoint({
     summary: 'Retrieve geo summary',
     description:
-      'Retrieve asset counts and the most recent asset for each country, city and landmark the user has assets in. This endpoint is used by the explore, places and landmarks pages.',
+      'Retrieve asset counts and a cover image for the requested countries, cities and landmarks the user has images in. This endpoint is used by the explore, places and landmarks pages.',
     history: new HistoryBuilder().added('v3.5.0').alpha('v3.5.0'),
   })
-  getGeoSummary(@Auth() auth: AuthDto): Promise<SearchGeoSummaryResponseDto> {
-    return this.service.getGeoSummary(auth);
+  getGeoSummary(@Auth() auth: AuthDto, @Query() dto: SearchGeoSummaryDto): Promise<SearchGeoSummaryResponseDto> {
+    return this.service.getGeoSummary(auth, dto);
   }
 
   @Get('suggestions')

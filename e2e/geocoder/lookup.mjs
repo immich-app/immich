@@ -83,7 +83,7 @@ async function publicAsset(id, key) {
 }
 
 async function checkPlaceViews(id, city) {
-  const summary = await request('/search/geo-summary');
+  const summary = await request('/search/geo-summary?groups=countries,cities,landmarks');
   console.log('API geo summary', summary);
   assert.equal(summary.geocoded, true);
   const group = summary.cities.find((item) => item.city === city);

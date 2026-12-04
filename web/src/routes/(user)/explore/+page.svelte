@@ -12,7 +12,7 @@
   import { getAssetInfoQuery } from '#lib/queries/asset.query.ts';
   import { createPreloadedQuery, queryClient } from '#lib/queries/client.ts';
   import { getAllPeopleQuery } from '#lib/queries/person.query.ts';
-  import { getExploreDataQuery, getGeoSummaryQuery } from '#lib/queries/search.query.ts';
+  import { getExploreDataQuery, getExploreGeoSummaryQuery } from '#lib/queries/search.query.ts';
   import { Route } from '#lib/route.ts';
   import { getAssetMediaUrl, getPeopleThumbnailUrl, memoryLaneTitle } from '#lib/utils.ts';
   import { getLandmarkKey } from '#lib/utils/location-utils.ts';
@@ -32,7 +32,7 @@
   const queries = {
     explore: createPreloadedQuery(getExploreDataQuery),
     people: createPreloadedQuery(() => getAllPeopleQuery({ withHidden: false })),
-    geoSummary: createPreloadedQuery(getGeoSummaryQuery),
+    geoSummary: createPreloadedQuery(getExploreGeoSummaryQuery),
   };
   const explore = $derived(queries.explore.data);
   const geoSummary = $derived(queries.geoSummary.data);

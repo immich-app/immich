@@ -8,6 +8,7 @@ import type {
   WorkflowTrigger,
   getAllPeople,
   getAssetStatistics,
+  getGeoSummary,
   getMapMarkers,
   getMySharedLink,
   getSearchSuggestions,
@@ -138,7 +139,7 @@ export const QueryKeys = {
 
   // search
   searchExplore: () => ['search', 'explore'],
-  searchGeoSummary: () => ['search', 'geo-summary'],
+  searchGeoSummary: (params: Parameters<typeof getGeoSummary>[0]) => ['search', 'geo-summary', params],
   searchLargeAssets: () => ['search', 'large-assets'],
   searchMetadata: (dto: MetadataSearchDto) => ['search', 'metadata', dto],
   searchPerson: (...params: [Parameters<typeof searchPerson>[0]?]) => ['search', 'person', ...params],

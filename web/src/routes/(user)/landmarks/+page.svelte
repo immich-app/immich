@@ -8,7 +8,7 @@
   import { authManager } from '#lib/managers/auth-manager.svelte.ts';
   import { getAssetInfoQuery } from '#lib/queries/asset.query.ts';
   import { createPreloadedQuery, queryClient } from '#lib/queries/client.ts';
-  import { getGeoSummaryQuery } from '#lib/queries/search.query.ts';
+  import { getLandmarkSummaryQuery } from '#lib/queries/search.query.ts';
   import { locale } from '#lib/stores/preferences.store.ts';
   import { getAssetMediaUrl } from '#lib/utils.ts';
   import { formatLocationLine, getLandmarkKey } from '#lib/utils/location-utils.ts';
@@ -16,7 +16,7 @@
   import { AssetMediaSize } from '@immich/sdk';
   import { t } from 'svelte-i18n';
 
-  const query = createPreloadedQuery(getGeoSummaryQuery);
+  const query = createPreloadedQuery(getLandmarkSummaryQuery);
   const landmarks = $derived(query.data.landmarks);
 
   let searchQuery = $state('');
