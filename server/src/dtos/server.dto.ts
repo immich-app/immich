@@ -1,3 +1,4 @@
+import type { geocoder } from '@immich/native-core';
 import { createZodDto } from '@immich/nestjs-standard-schema/zod';
 import type { SemVer } from 'semver';
 import z from 'zod';
@@ -53,6 +54,17 @@ export class ServerPingResponse extends createZodDto({
   res: z.string().meta({ example: 'pong' }),
 }) {}
 
+const GeocoderCreditSchema = z
+  .object({
+    id: z.string().describe('Source identifier'),
+    text: z.string().describe('Attribution text'),
+    url: z.string().describe('Source URL'),
+    licence: z.string().describe('Licence name'),
+    licenceUrl: z.string().optional().describe('Licence URL'),
+  })
+  .describe('Source of the place names in the serving geocoder dataset')
+  .meta({ id: 'GeocoderCreditDto' });
+
 export class ServerAboutResponseDto extends createZodDto({
   version: z.string().describe('Server version'),
   versionUrl: z.string().describe('URL to version information'),
@@ -75,7 +87,20 @@ export class ServerAboutResponseDto extends createZodDto({
   thirdPartyBugFeatureUrl: z.string().optional().describe('Third-party bug/feature URL'),
   thirdPartyDocumentationUrl: z.string().optional().describe('Third-party documentation URL'),
   thirdPartySupportUrl: z.string().optional().describe('Third-party support URL'),
+  geocoderCredits: z
+    .array(GeocoderCreditSchema)
+    .optional()
+    .describe('Sources of the place names, when a geocoder dataset is serving')
+    .meta(new HistoryBuilder().added('v3.5.0').alpha('v3.5.0').getExtensions()),
 }) {}
+
+export const mapGeocoderCredit = ({ id, text, url, licence, licence_url }: geocoder.DataCredit) => ({
+  id,
+  text,
+  url,
+  licence,
+  ...(licence_url && { licenceUrl: licence_url }),
+});
 
 export class ServerApkLinksDto extends createZodDto({
   arm64v8a: z.string().describe('APK download link for ARM64 v8a architecture'),

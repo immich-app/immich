@@ -75,6 +75,10 @@ export class GeocoderRepository {
     return { name, path, source, stamp, bytes };
   }
 
+  credits(): geocoder.DataCredit[] {
+    return this.reader?.handle.credits() ?? [];
+  }
+
   async reverse(latitude: number, longitude: number) {
     const reader = this.reader;
     if (!reader) {

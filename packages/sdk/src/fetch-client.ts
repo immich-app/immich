@@ -3149,6 +3149,18 @@ export type SearchStatisticsResponseDto = {
     /** Total number of matching assets */
     total: number;
 };
+export type GeocoderCreditDto = {
+    /** Source identifier */
+    id: string;
+    /** Licence name */
+    licence: string;
+    /** Licence URL */
+    licenceUrl?: string;
+    /** Attribution text */
+    text: string;
+    /** Source URL */
+    url: string;
+};
 export type ServerAboutResponseDto = {
     /** Build identifier */
     build?: string;
@@ -3162,6 +3174,8 @@ export type ServerAboutResponseDto = {
     exiftool?: string;
     /** FFmpeg version */
     ffmpeg?: string;
+    /** Sources of the place names, when a geocoder dataset is serving */
+    geocoderCredits?: GeocoderCreditDto[];
     /** ImageMagick version */
     imagemagick?: string;
     /** libvips version */

@@ -24783,6 +24783,38 @@
         ],
         "type": "object"
       },
+      "GeocoderCreditDto": {
+        "description": "Source of the place names in the serving geocoder dataset",
+        "properties": {
+          "id": {
+            "description": "Source identifier",
+            "type": "string"
+          },
+          "licence": {
+            "description": "Licence name",
+            "type": "string"
+          },
+          "licenceUrl": {
+            "description": "Licence URL",
+            "type": "string"
+          },
+          "text": {
+            "description": "Attribution text",
+            "type": "string"
+          },
+          "url": {
+            "description": "Source URL",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "licence",
+          "text",
+          "url"
+        ],
+        "type": "object"
+      },
       "GeocoderGenerationDto": {
         "properties": {
           "buildDate": {
@@ -30523,6 +30555,24 @@
           "ffmpeg": {
             "description": "FFmpeg version",
             "type": "string"
+          },
+          "geocoderCredits": {
+            "description": "Sources of the place names, when a geocoder dataset is serving",
+            "items": {
+              "$ref": "#/components/schemas/GeocoderCreditDto"
+            },
+            "type": "array",
+            "x-immich-history": [
+              {
+                "state": "Added",
+                "version": "v3.5.0"
+              },
+              {
+                "state": "Alpha",
+                "version": "v3.5.0"
+              }
+            ],
+            "x-immich-state": "Alpha"
           },
           "imagemagick": {
             "description": "ImageMagick version",

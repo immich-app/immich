@@ -13,6 +13,7 @@ import {
   ServerStatsResponseDto,
   ServerStorageResponseDto,
   UsageByUserDto,
+  mapGeocoderCredit,
 } from 'src/dtos/server.dto.js';
 import { StorageFolder, SystemMetadataKey } from 'src/enum.js';
 import { UserStatsQueryResponse } from 'src/repositories/user.repository.js';
@@ -46,6 +47,7 @@ export class ServerService extends BaseService {
     const { buildMetadata } = this.configRepository.getEnv();
     const buildVersions = await this.serverInfoRepository.getBuildVersions();
     const licensed = await this.systemMetadataRepository.get(SystemMetadataKey.License);
+    const credits = this.geocoderRepository.credits();
 
     return {
       version,
@@ -53,6 +55,7 @@ export class ServerService extends BaseService {
       licensed: !!licensed,
       ...buildMetadata,
       ...buildVersions,
+      ...(credits.length > 0 && { geocoderCredits: credits.map((credit) => mapGeocoderCredit(credit)) }),
     };
   }
 
