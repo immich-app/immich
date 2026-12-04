@@ -324,8 +324,7 @@ class SyncStreamService {
       case SyncEntityType.userMetadataDeleteV1:
         return _syncStreamRepository.deleteUserMetadatasV1(data.cast());
       case SyncEntityType.personV1:
-      case SyncEntityType.personV2:
-        return _syncStreamRepository.updatePeopleV2(data.cast());
+        return _syncStreamRepository.updatePeopleV1(data.cast());
       case SyncEntityType.personDeleteV1:
         return _syncStreamRepository.deletePeopleV1(data.cast());
       case SyncEntityType.assetFaceV1:

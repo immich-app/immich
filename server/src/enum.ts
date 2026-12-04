@@ -1105,7 +1105,6 @@ export enum SyncRequestType {
   StacksV1 = 'StacksV1',
   UsersV1 = 'UsersV1',
   PeopleV1 = 'PeopleV1',
-  PeopleV2 = 'PeopleV2',
   /** @deprecated */
   AssetFacesV2 = 'AssetFacesV2',
   AssetFacesV3 = 'AssetFacesV3',
@@ -1191,7 +1190,6 @@ export enum SyncEntityType {
   StackDeleteV1 = 'StackDeleteV1',
 
   PersonV1 = 'PersonV1',
-  PersonV2 = 'PersonV2',
   PersonDeleteV1 = 'PersonDeleteV1',
 
   /** @deprecated */
@@ -1371,7 +1369,6 @@ export enum ServerFeatureLevel {
   Passkeys = 2,
   SyncPendingReset = 3,
   AlbumPinning = 4,
-  SyncPeopleV2 = 5,
 }
 
 export const ServerFeatureLevelSchema = z

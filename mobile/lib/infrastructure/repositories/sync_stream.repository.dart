@@ -790,7 +790,7 @@ class SyncStreamRepository extends DatabaseAccessor<Drift> with $SyncStreamRepos
     }
   }
 
-  Future<void> updatePeopleV2(Iterable<SyncPersonV2> data) async {
+  Future<void> updatePeopleV1(Iterable<SyncPersonV1> data) async {
     try {
       await _db.batch((batch) {
         for (final person in data) {
@@ -798,7 +798,7 @@ class SyncStreamRepository extends DatabaseAccessor<Drift> with $SyncStreamRepos
             createdAt: Value(person.createdAt),
             updatedAt: Value(person.updatedAt),
             ownerId: Value(person.ownerId),
-            name: Value(person.name ?? ''),
+            name: Value(person.name),
             faceAssetId: Value(person.faceAssetId),
             isFavorite: Value(person.isFavorite),
             isHidden: Value(person.isHidden),
@@ -814,7 +814,7 @@ class SyncStreamRepository extends DatabaseAccessor<Drift> with $SyncStreamRepos
         }
       });
     } catch (error, stack) {
-      _logger.severe('Error: updatePeopleV2', error, stack);
+      _logger.severe('Error: updatePeopleV1', error, stack);
       rethrow;
     }
   }
