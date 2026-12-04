@@ -88,7 +88,7 @@ export class SharedLinkEditDto extends createZodDto({
 }) {}
 
 export class SharedLinkLoginDto extends createZodDto({
-  password: z.string().describe('Shared link password').meta({ example: 'password' }),
+  password: z.string().min(1).describe('Shared link password').meta({ example: 'password' }),
 }) {}
 
 export class SharedLinkResponseDto extends createZodDto(SharedLinkResponseSchema) {}
