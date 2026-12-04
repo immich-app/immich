@@ -35,7 +35,9 @@ test('credits the sources of the serving place data with their notices', async (
   const credits = page.getByRole('list', { name: 'place_data' });
   await expect.element(credits.getByRole('link', { name: osm.text })).toHaveAttribute('href', osm.url);
   await expect.element(credits.getByRole('link', { name: osm.licence })).toHaveAttribute('href', osm.licenceUrl);
-  await expect.element(credits.getByRole('link', { name: codePointOpen.text })).toHaveAttribute('href', codePointOpen.url);
+  await expect
+    .element(credits.getByRole('link', { name: codePointOpen.text }))
+    .toHaveAttribute('href', codePointOpen.url);
   await expect.element(credits.getByText(codePointOpen.licence)).toBeVisible();
   for (const notice of [...osm.notices, ...codePointOpen.notices]) {
     await expect.element(credits.getByText(notice)).toBeVisible();
