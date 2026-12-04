@@ -1,8 +1,10 @@
+import { exploreGeoSummaryLimit } from '#lib/constants.ts';
 import { queryClient } from '#lib/queries/client.ts';
 import { QueryKeys } from '#lib/queries/query-keys.ts';
 import {
-  getAssetsByCity,
+  GeoSummaryGroup,
   getExploreData,
+  getGeoSummary,
   getSearchSuggestions,
   searchAssets,
   searchLargeAssets,
@@ -20,6 +22,7 @@ import { infiniteQueryOptions, queryOptions, type InfiniteData, type QueryKey } 
 type SearchSuggestionsParams = Parameters<typeof getSearchSuggestions>[0];
 type SearchPersonParams = Parameters<typeof searchPerson>[0];
 type SearchPlacesParams = Parameters<typeof searchPlaces>[0];
+type GeoSummaryParams = Parameters<typeof getGeoSummary>[0];
 
 export const getSearchSuggestionsQuery = (params: SearchSuggestionsParams) =>
   queryOptions({
@@ -42,10 +45,15 @@ export const searchPlacesQuery = (params: SearchPlacesParams) =>
     staleTime: 0,
   });
 
-export const formatPlaceLabel = ({ name, admin1name, admin2name, country, countryCode, type }: PlacesResponseDto) =>
-  country === undefined && countryCode === undefined && type === undefined
-    ? [name, admin1name, admin2name].filter(Boolean).join(', ')
-    : [...new Set([name, admin2name, admin1name, country].filter(Boolean))].join(', ');
+export const isGeocoderPlace = ({ country, countryCode, type }: PlacesResponseDto) =>
+  country !== undefined || countryCode !== undefined || type !== undefined;
+
+export const formatPlaceLabel = (place: PlacesResponseDto) => {
+  const { name, admin1name, admin2name, country } = place;
+  return isGeocoderPlace(place)
+    ? [...new Set([name, admin2name, admin1name, country].filter(Boolean))].join(', ')
+    : [name, admin1name, admin2name].filter(Boolean).join(', ');
+};
 
 export const getExploreDataQuery = () =>
   queryOptions({
@@ -53,10 +61,20 @@ export const getExploreDataQuery = () =>
     queryFn: ({ signal }) => getExploreData({ signal }),
   });
 
-export const getAssetsByCityQuery = () =>
+export const getGeoSummaryQuery = (params: GeoSummaryParams) =>
   queryOptions({
-    queryKey: QueryKeys.searchCities(),
-    queryFn: ({ signal }) => getAssetsByCity({ signal }),
+    queryKey: QueryKeys.searchGeoSummary(params),
+    queryFn: ({ signal }) => getGeoSummary(params, { signal }),
+  });
+
+export const getCitySummaryQuery = () => getGeoSummaryQuery({ groups: [GeoSummaryGroup.Cities] });
+
+export const getLandmarkSummaryQuery = () => getGeoSummaryQuery({ groups: [GeoSummaryGroup.Landmarks] });
+
+export const getExploreGeoSummaryQuery = () =>
+  getGeoSummaryQuery({
+    groups: [GeoSummaryGroup.Countries, GeoSummaryGroup.Landmarks],
+    limit: exploreGeoSummaryLimit,
   });
 
 const searchResultsOptions = {

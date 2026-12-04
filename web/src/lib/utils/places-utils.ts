@@ -1,5 +1,5 @@
 import { PlacesGroupBy, placesViewSettings, type PlacesViewSettings } from '#lib/stores/preferences.store.ts';
-import { type AssetResponseDto } from '@immich/sdk';
+import { type GeoSummaryCityDto } from '@immich/sdk';
 import { get } from 'svelte/store';
 
 /**
@@ -10,7 +10,7 @@ Places Grouping
 export interface PlacesGroup {
   id: string;
   name: string;
-  places: AssetResponseDto[];
+  places: GeoSummaryCityDto[];
 }
 
 /**
@@ -56,6 +56,17 @@ export const collapseAllPlacesGroups = (groupIds: string[]) => {
     collapsedGroups.push(...groupIds);
     return settings;
   });
+};
+
+export const getPlaceKey = ({ country, state, city }: GeoSummaryCityDto) => JSON.stringify([country, state, city]);
+
+export const getRepeatedCityNames = (places: GeoSummaryCityDto[]) => {
+  const seen = new Set<string>();
+  const repeated = new Set<string>();
+  for (const { city } of places) {
+    (seen.has(city) ? repeated : seen).add(city);
+  }
+  return repeated;
 };
 
 export const expandAllPlacesGroups = () => {

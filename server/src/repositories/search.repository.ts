@@ -3,6 +3,7 @@ import {
   expressionBuilder,
   sql,
   type Kysely,
+  type NotNull,
   type OrderByDirection,
   type Selectable,
   type ShallowDehydrateObject,
@@ -198,6 +199,10 @@ export interface GetStatesOptions {
 
 export interface GetCitiesOptions extends GetStatesOptions {
   state?: string;
+}
+
+export interface GeoSummaryOptions {
+  limit?: number;
 }
 
 export interface GetCameraModelsOptions {
@@ -480,6 +485,71 @@ export class SearchRepository {
       )
       .orderBy('asset_exif.city')
       .execute();
+  }
+
+  @GenerateSql({ params: [[DummyValue.UUID], { limit: 12 }] })
+  getCountrySummary(userIds: string[], options: GeoSummaryOptions = {}) {
+    return this.getGeoGroups(userIds, 'asset_exif.country', options)
+      .select('asset_exif.country')
+      .groupBy('asset_exif.country')
+      .orderBy('assetCount', 'desc')
+      .orderBy('asset_exif.country')
+      .$narrowType<{ country: NotNull }>()
+      .execute();
+  }
+
+  @GenerateSql({ params: [[DummyValue.UUID]] })
+  getCitySummary(userIds: string[], options: GeoSummaryOptions = {}) {
+    return this.getGeoGroups(userIds, 'asset_exif.city', options)
+      .select(['asset_exif.country', 'asset_exif.state', 'asset_exif.city'])
+      .groupBy(['asset_exif.country', 'asset_exif.state', 'asset_exif.city'])
+      .orderBy('asset_exif.city')
+      .orderBy('asset_exif.state')
+      .orderBy('asset_exif.country')
+      .$narrowType<{ city: NotNull }>()
+      .execute();
+  }
+
+  @GenerateSql({ params: [[DummyValue.UUID], { limit: 12 }] })
+  getLandmarkSummary(userIds: string[], options: GeoSummaryOptions = {}) {
+    return this.getGeoGroups(userIds, 'asset_exif.geocodeLandmark', options)
+      .select([
+        'asset_exif.geocodeCountryCode as countryCode',
+        'asset_exif.state',
+        'asset_exif.city',
+        'asset_exif.geocodeLandmark as landmark',
+      ])
+      .groupBy(['asset_exif.geocodeCountryCode', 'asset_exif.state', 'asset_exif.city', 'asset_exif.geocodeLandmark'])
+      .orderBy('assetCount', 'desc')
+      .orderBy('asset_exif.geocodeLandmark')
+      .orderBy('asset_exif.city')
+      .orderBy('asset_exif.state')
+      .orderBy('asset_exif.geocodeCountryCode')
+      .$narrowType<{ landmark: NotNull }>()
+      .execute();
+  }
+
+  private getGeoGroups(
+    userIds: string[],
+    name: 'asset_exif.country' | 'asset_exif.city' | 'asset_exif.geocodeLandmark',
+    { limit }: GeoSummaryOptions,
+  ) {
+    const images = sql`count(*) filter (where "asset"."type" = ${AssetType.Image})`;
+    return this.db
+      .selectFrom('asset')
+      .innerJoin('asset_exif', 'asset.id', 'asset_exif.assetId')
+      .select([
+        sql<number>`count(*)::int`.as('assetCount'),
+        sql<string>`max("asset"."id"::text) filter (where "asset"."type" = ${AssetType.Image})`.as('coverAssetId'),
+        sql<boolean>`bool_or(bool_or("asset_exif"."geocodeDatasetBuild" is not null)) over ()`.as('geocoded'),
+      ])
+      .where('asset.ownerId', '=', anyUuid(userIds))
+      .where('asset.visibility', '=', AssetVisibility.Timeline)
+      .where('asset.deletedAt', 'is', null)
+      .where(name, 'is not', null)
+      .where(name, '!=', '')
+      .having(images, '>', 0)
+      .$if(limit !== undefined, (qb) => qb.limit(limit!));
   }
 
   async upsert(assetId: string, embedding: string): Promise<void> {

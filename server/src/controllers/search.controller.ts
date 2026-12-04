@@ -10,6 +10,8 @@ import {
   PlacesResponseDto,
   RandomSearchDto,
   SearchExploreResponseDto,
+  SearchGeoSummaryDto,
+  SearchGeoSummaryResponseDto,
   SearchPeopleDto,
   SearchPlacesDto,
   SearchResponseDto,
@@ -134,6 +136,18 @@ export class SearchController {
   })
   getAssetsByCity(@Auth() auth: AuthDto): Promise<AssetResponseDto[]> {
     return this.service.getAssetsByCity(auth);
+  }
+
+  @Get('geo-summary')
+  @Authenticated({ permission: Permission.AssetRead })
+  @Endpoint({
+    summary: 'Retrieve geo summary',
+    description:
+      'Retrieve asset counts and a cover image for the requested countries, cities and landmarks the user has images in. This endpoint is used by the explore, places and landmarks pages.',
+    history: new HistoryBuilder().added('v3.5.0').alpha('v3.5.0'),
+  })
+  getGeoSummary(@Auth() auth: AuthDto, @Query() dto: SearchGeoSummaryDto): Promise<SearchGeoSummaryResponseDto> {
+    return this.service.getGeoSummary(auth, dto);
   }
 
   @Get('suggestions')

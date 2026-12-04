@@ -44,6 +44,26 @@ const visibilityPaths = [
   Resource.view(),
 ];
 
+const geocodedExif = {
+  latitude: 39,
+  longitude: -108,
+  city: 'Fixture Crossing',
+  state: 'Colorado',
+  country: 'United States',
+  geocodeLicence: 'Data © OpenStreetMap contributors, ODbL 1.0. https://osm.org/copyright',
+  geocodeDisplayName: 'Fixture Monument, Fixture Crossing, United States',
+  geocodeAddressLandmark: 'Fixture Monument',
+  geocodeAddressCity: 'Fixture Crossing',
+  geocodeAddressCountry: 'United States',
+  geocodeAddressCountryCode: 'us',
+  geocodeCountryCode: 'US',
+  geocodeLandmark: 'Fixture Monument',
+  geocodeLandmarkSource: 'poi',
+  geocodePreset: 'cities',
+  geocodeDatasetBuild: new Date('2026-12-01'),
+  geocodeDatasetVersion: 1,
+};
+
 describe(AssetService.name, () => {
   let sut: AssetService;
   let mocks: ServiceMocks;
@@ -118,6 +138,37 @@ describe(AssetService.name, () => {
         authStub.adminSharedLink.sharedLink?.id,
         new Set([asset.id]),
       );
+    });
+
+    it('should show the geocoder location to a shared link that shows metadata', async () => {
+      const asset = AssetFactory.from().exif(geocodedExif).build();
+      mocks.access.asset.checkSharedLinkAccess.mockResolvedValue(new Set([asset.id]));
+      mocks.asset.getById.mockResolvedValue(getForAsset(asset));
+
+      const result = await sut.get(authStub.adminSharedLink, asset.id);
+
+      expect(result).toMatchObject({
+        exifInfo: {
+          location: {
+            landmark: 'Fixture Monument',
+            answer: { displayName: 'Fixture Monument, Fixture Crossing, United States' },
+          },
+        },
+      });
+    });
+
+    it('should strip the coordinates and geocoder location for shared link if exif is disabled', async () => {
+      const asset = AssetFactory.from().exif(geocodedExif).build();
+      mocks.access.asset.checkSharedLinkAccess.mockResolvedValue(new Set([asset.id]));
+      mocks.asset.getById.mockResolvedValue(getForAsset(asset));
+
+      const result = await sut.get(
+        { ...authStub.adminSharedLink, sharedLink: { ...authStub.adminSharedLink.sharedLink!, showExif: false } },
+        asset.id,
+      );
+
+      expect(result).not.toHaveProperty('exifInfo');
+      expect(JSON.stringify(result)).not.toMatch(/Fixture|latitude|longitude/);
     });
 
     it('should strip metadata for shared link if exif is disabled', async () => {

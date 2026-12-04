@@ -1377,6 +1377,17 @@ export enum SearchOrderField {
 
 export const SearchOrderFieldSchema = z.enum(SearchOrderField).meta({ id: 'SearchOrderField' });
 
+export enum GeoSummaryGroup {
+  Countries = 'countries',
+  Cities = 'cities',
+  Landmarks = 'landmarks',
+}
+
+export const GeoSummaryGroupSchema = z
+  .enum(GeoSummaryGroup)
+  .describe('List of the geo summary')
+  .meta({ id: 'GeoSummaryGroup' });
+
 export enum ServerFeatureLevel {
   FeatureLevel = 1,
   Passkeys = 2,

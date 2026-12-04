@@ -2,7 +2,7 @@
   import { PlacesGroupBy, type PlacesViewSettings } from '#lib/stores/preferences.store.ts';
   import { type PlacesGroup } from '#lib/utils/places-utils.ts';
   import { normalizeSearchString } from '#lib/utils/string-utils.ts';
-  import { type AssetResponseDto } from '@immich/sdk';
+  import { type GeoSummaryCityDto } from '@immich/sdk';
   import { Icon } from '@immich/ui';
   import { mdiMapMarkerOff } from '@mdi/js';
   import { groupBy } from 'lodash-es';
@@ -10,7 +10,8 @@
   import PlacesCardGroup from './PlacesCardGroup.svelte';
 
   interface Props {
-    places?: AssetResponseDto[];
+    places?: GeoSummaryCityDto[];
+    showCounts?: boolean;
     searchQuery?: string;
     searchResultCount: number;
     userSettings: PlacesViewSettings;
@@ -19,6 +20,7 @@
 
   let {
     places = $bindable([]),
+    showCounts = false,
     searchQuery = '',
 
     searchResultCount = $bindable(0),
@@ -28,7 +30,7 @@
   }: Props = $props();
 
   interface PlacesGroupOption {
-    [option: string]: (places: AssetResponseDto[]) => PlacesGroup[];
+    [option: string]: (places: GeoSummaryCityDto[]) => PlacesGroup[];
   }
 
   const groupOptions: PlacesGroupOption = {
@@ -48,7 +50,7 @@
       const unknownCountry = $t('unknown_country');
 
       const groupedByCountry = groupBy(places, (place) => {
-        return place.exifInfo?.country ?? unknownCountry;
+        return place.country ?? unknownCountry;
       });
 
       const sortedByCountryName = Object.entries(groupedByCountry).sort(([a], [b]) => {
@@ -70,7 +72,7 @@
   const filteredPlaces = $derived.by(() => {
     const searchQueryNormalized = normalizeSearchString(searchQuery);
     return searchQueryNormalized
-      ? places.filter((place) => normalizeSearchString(place.exifInfo?.city ?? '').includes(searchQueryNormalized))
+      ? places.filter((place) => normalizeSearchString(place.city).includes(searchQueryNormalized))
       : places;
   });
 
@@ -89,10 +91,10 @@
 {#if places.length > 0}
   <!-- Album Cards -->
   {#if userSettings.groupBy === PlacesGroupBy.None}
-    <PlacesCardGroup places={groupedPlaces[0].places} />
+    <PlacesCardGroup places={groupedPlaces[0].places} {showCounts} />
   {:else}
     {#each groupedPlaces as placeGroup (placeGroup.id)}
-      <PlacesCardGroup places={placeGroup.places} group={placeGroup} />
+      <PlacesCardGroup places={placeGroup.places} group={placeGroup} {showCounts} />
     {/each}
   {/if}
 {:else}

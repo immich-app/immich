@@ -14,7 +14,7 @@ import {
 } from 'src/dtos/album.dto.js';
 import { BulkIdErrorReason, BulkIdResponseDto, BulkIdsDto } from 'src/dtos/asset-ids.response.dto.js';
 import { AuthDto, isMetadataHidden } from 'src/dtos/auth.dto.js';
-import { MapMarkerResponseDto } from 'src/dtos/map.dto.js';
+import { MapMarkerResponseDto, mapMarker } from 'src/dtos/map.dto.js';
 import { AlbumUserRole, Permission } from 'src/enum.js';
 import { AlbumAssetCount } from 'src/repositories/album.repository.js';
 import { Resource } from 'src/resource-paths.js';
@@ -99,7 +99,8 @@ export class AlbumService extends BaseService {
       return [];
     }
 
-    return this.mapRepository.getAlbumMapMarkers(id);
+    const markers = await this.mapRepository.getAlbumMapMarkers(id);
+    return markers.map((marker) => mapMarker(marker));
   }
 
   async create(auth: AuthDto, dto: CreateAlbumDto): Promise<AlbumResponseDto> {

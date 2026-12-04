@@ -1,3 +1,4 @@
+import { openStreetMapCopyrightUrl } from '#lib/constants.ts';
 import GeolocationPointPickerModal from '#lib/modals/GeolocationPointPickerModal.svelte';
 import { test } from '#test/unit/fixtures.ts';
 import { expect, vi } from 'vitest';
@@ -36,12 +37,24 @@ test('shows the geocoder location line and selects its coordinates', async ({ da
   expect(onClose).toHaveBeenCalledWith({ lat: 39, lng: -108 });
 });
 
+test('credits OpenStreetMap beside geocoder results', async ({ data }) => {
+  data.addPlaces({ ...place, country: 'United States', countryCode: 'US', type: 'town' });
+  await render(GeolocationPointPickerModal, { onClose: vi.fn() });
+
+  await page.getByPlaceholder('search_places').fill('Fixture');
+
+  await expect
+    .element(page.getByRole('link', { name: 'openstreetmap_contributors' }))
+    .toHaveAttribute('href', openStreetMapCopyrightUrl);
+});
+
 test('keeps the GeoNames label', async ({ data }) => {
   data.addPlaces(place);
   await render(GeolocationPointPickerModal, { onClose: vi.fn() });
 
   await page.getByPlaceholder('search_places').fill('Fixture');
   await expect.element(page.getByRole('button', { name: 'Fixture Crossing, Colorado, Mesa County' })).toBeVisible();
+  await expect.element(page.getByRole('link', { name: 'openstreetmap_contributors' })).not.toBeInTheDocument();
 });
 
 test('skips missing and repeated parts of a geocoder label', async ({ data }) => {

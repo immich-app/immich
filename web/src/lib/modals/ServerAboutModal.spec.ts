@@ -14,16 +14,32 @@ const osm = {
   notices: ['This dataset is a derivative database of OpenStreetMap, available under the ODbL 1.0.'],
 };
 
-test('credits the sources of the serving place data', async () => {
+const codePointOpen = {
+  id: 'codepoint-open',
+  text: 'Ordnance Survey Code-Point Open',
+  url: 'https://www.ordnancesurvey.co.uk/products/code-point-open',
+  licence: 'OGL v3.0',
+  notices: [
+    'Contains Ordnance Survey data © Crown copyright and database right 2022.',
+    'Contains Royal Mail data © Royal Mail copyright and database right 2022.',
+  ],
+};
+
+test('credits the sources of the serving place data with their notices', async () => {
   await render(ServerAboutModal, {
     onClose: vi.fn(),
-    info: payload.aboutInfo({ geocoderCredits: [osm] }),
+    info: payload.aboutInfo({ geocoderCredits: [osm, codePointOpen] }),
     versions: [],
   });
 
   const credits = page.getByRole('list', { name: 'place_data' });
   await expect.element(credits.getByRole('link', { name: osm.text })).toHaveAttribute('href', osm.url);
   await expect.element(credits.getByRole('link', { name: osm.licence })).toHaveAttribute('href', osm.licenceUrl);
+  await expect.element(credits.getByRole('link', { name: codePointOpen.text })).toHaveAttribute('href', codePointOpen.url);
+  await expect.element(credits.getByText(codePointOpen.licence)).toBeVisible();
+  for (const notice of [...osm.notices, ...codePointOpen.notices]) {
+    await expect.element(credits.getByText(notice)).toBeVisible();
+  }
 });
 
 test('leaves out place data credits while no dataset is serving', async () => {

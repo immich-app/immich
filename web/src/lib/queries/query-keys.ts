@@ -9,6 +9,7 @@ import type {
   getAllPeople,
   getAssetStatistics,
   getGeocoderPresets,
+  getGeoSummary,
   getMapMarkers,
   getMySharedLink,
   getSearchSuggestions,
@@ -143,8 +144,8 @@ export const QueryKeys = {
   queues: () => ['queues'],
 
   // search
-  searchCities: () => ['search', 'cities'],
   searchExplore: () => ['search', 'explore'],
+  searchGeoSummary: (params: Parameters<typeof getGeoSummary>[0]) => ['search', 'geo-summary', params],
   searchLargeAssets: () => ['search', 'large-assets'],
   searchMetadata: (dto: MetadataSearchDto) => ['search', 'metadata', dto],
   searchPerson: (...params: [Parameters<typeof searchPerson>[0]?]) => ['search', 'person', ...params],

@@ -3,12 +3,14 @@ import { beforeEach, vitest } from 'vitest';
 import { mapAsset } from 'src/dtos/asset-response.dto.js';
 import { defaults } from 'src/dtos/config.dto.js';
 import { SearchSuggestionType } from 'src/dtos/search.dto.js';
-import { AssetOrder, AssetVisibility, SearchOrderField } from 'src/enum.js';
+import { AssetOrder, AssetVisibility, GeoSummaryGroup, SearchOrderField } from 'src/enum.js';
 import { SearchService } from 'src/services/search.service.js';
 import { AssetFactory } from 'test/factories/asset.factory.js';
 import { AuthFactory } from 'test/factories/auth.factory.js';
+import { PartnerFactory } from 'test/factories/partner.factory.js';
+import { UserFactory } from 'test/factories/user.factory.js';
 import { authStub } from 'test/fixtures/auth.stub.js';
-import { getForAsset } from 'test/mappers.js';
+import { getForAsset, getForPartner } from 'test/mappers.js';
 import { newUuid } from 'test/small.factory.js';
 import { ServiceMocks, newTestService } from 'test/utils.js';
 
@@ -157,6 +159,60 @@ describe(SearchService.name, () => {
       const result = await sut.getExploreData(auth);
 
       expect(result).toEqual(expectedResponse);
+    });
+  });
+
+  describe('getGeoSummary', () => {
+    const country = { country: 'United States', assetCount: 2, coverAssetId: newUuid() };
+    const city = {
+      country: 'United States',
+      state: 'Illinois',
+      city: 'Springfield',
+      assetCount: 2,
+      coverAssetId: newUuid(),
+    };
+
+    it('summarizes the assets of the user and of partners shown in the timeline', async () => {
+      const auth = AuthFactory.create();
+      const inTimeline = UserFactory.create();
+      const notInTimeline = UserFactory.create();
+      mocks.partner.getAll.mockResolvedValue([
+        getForPartner(PartnerFactory.from({ inTimeline: true }).sharedBy(inTimeline).sharedWith(auth.user).build()),
+        getForPartner(PartnerFactory.from({ inTimeline: false }).sharedBy(notInTimeline).sharedWith(auth.user).build()),
+      ]);
+      mocks.search.getCitySummary.mockResolvedValue([{ ...city, geocoded: false }]);
+
+      await sut.getGeoSummary(auth, { groups: [GeoSummaryGroup.Cities] });
+
+      expect(mocks.search.getCitySummary).toHaveBeenCalledWith([auth.user.id, inTimeline.id], { limit: undefined });
+    });
+
+    it('queries only the requested groups, each with the limit', async () => {
+      const auth = AuthFactory.create();
+      mocks.partner.getAll.mockResolvedValue([]);
+      mocks.search.getCountrySummary.mockResolvedValue([{ ...country, geocoded: true }]);
+      mocks.search.getLandmarkSummary.mockResolvedValue([]);
+
+      await expect(
+        sut.getGeoSummary(auth, { groups: [GeoSummaryGroup.Countries, GeoSummaryGroup.Landmarks], limit: 12 }),
+      ).resolves.toEqual({ geocoded: true, countries: [country], cities: [], landmarks: [] });
+
+      expect(mocks.search.getCountrySummary).toHaveBeenCalledWith([auth.user.id], { limit: 12 });
+      expect(mocks.search.getLandmarkSummary).toHaveBeenCalledWith([auth.user.id], { limit: 12 });
+      expect(mocks.search.getCitySummary).not.toHaveBeenCalled();
+    });
+
+    it('reports no geocoder answers when no group has one', async () => {
+      const auth = AuthFactory.create();
+      mocks.partner.getAll.mockResolvedValue([]);
+      mocks.search.getCitySummary.mockResolvedValue([{ ...city, geocoded: false }]);
+
+      await expect(sut.getGeoSummary(auth, { groups: [GeoSummaryGroup.Cities] })).resolves.toEqual({
+        geocoded: false,
+        countries: [],
+        cities: [city],
+        landmarks: [],
+      });
     });
   });
 

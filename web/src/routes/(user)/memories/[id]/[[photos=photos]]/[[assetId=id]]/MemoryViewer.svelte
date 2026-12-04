@@ -3,6 +3,7 @@
   import ActionMenuItem from '#lib/components/ActionMenuItem.svelte';
   import OnEvents from '#lib/components/OnEvents.svelte';
   import BirthdayConfetti from '#lib/components/memories/BirthdayConfetti.svelte';
+  import OpenStreetMapCredit from '#lib/components/shared-components/OpenStreetMapCredit.svelte';
   import ButtonContextMenu from '#lib/components/shared-components/context-menu/ButtonContextMenu.svelte';
   import MenuOption from '#lib/components/shared-components/context-menu/MenuOption.svelte';
   import GalleryViewer from '#lib/components/shared-components/gallery-viewer/GalleryViewer.svelte';
@@ -580,10 +581,16 @@
                   },
                 )}
               </p>
+              {#if queries.asset.data?.exifInfo?.location?.landmark}
+                <p>{queries.asset.data.exifInfo.location.landmark}</p>
+              {/if}
               <p>
                 {queries.asset.data?.exifInfo?.city || ''}
                 {queries.asset.data?.exifInfo?.country || ''}
               </p>
+              {#if queries.asset.data?.exifInfo?.location}
+                <OpenStreetMapCredit />
+              {/if}
               {#if birthdayAge !== undefined}
                 <p class="mt-1 flex items-center gap-2">
                   <span class="rounded-sm bg-logo-yellow px-1.5 py-0.5 whitespace-nowrap text-black">

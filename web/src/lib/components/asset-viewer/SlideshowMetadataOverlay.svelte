@@ -1,5 +1,7 @@
 <script lang="ts">
+  import OpenStreetMapCredit from '#lib/components/shared-components/OpenStreetMapCredit.svelte';
   import { SlideshowMetadataOverlayMode, slideshowStore } from '#lib/stores/slideshow.store.ts';
+  import { formatLocationLine } from '#lib/utils/location-utils.ts';
   import { fromISODateTime, fromISODateTimeUTC } from '#lib/utils/timeline-util.ts';
   import type { AssetResponseDto } from '@immich/sdk';
   import { Text } from '@immich/ui';
@@ -25,7 +27,7 @@
   const dateString = $derived(dateTime.toLocaleString(DateTime.DATE_MED_WITH_WEEKDAY));
 
   const locationString = $derived(
-    [asset.exifInfo?.city, asset.exifInfo?.state, asset.exifInfo?.country].filter(Boolean).join(', '),
+    formatLocationLine({ ...asset.exifInfo, landmark: asset.exifInfo?.location?.landmark }),
   );
 
   const shouldShow = $derived.by(() => {
@@ -56,6 +58,9 @@
             {/if}
             {#if locationString}
               <Text>{locationString}</Text>
+              {#if asset.exifInfo?.location}
+                <OpenStreetMapCredit class="w-fit" />
+              {/if}
             {/if}
           </div>
         {/if}

@@ -18,11 +18,18 @@ describe(ServerService.name, () => {
   });
 
   describe('getAboutInfo', () => {
-    const buildVersions = { nodejs: 'v24', ffmpeg: '7', libvips: '8', exiftool: '13', imagemagick: '7' };
-
-    it('credits the sources of the serving geocoder dataset', async () => {
-      mocks.serverInfo.getBuildVersions.mockResolvedValue(buildVersions);
+    beforeEach(() => {
+      mocks.serverInfo.getBuildVersions.mockResolvedValue({
+        nodejs: 'v24.0.0',
+        ffmpeg: '7.1',
+        libvips: '8.17',
+        exiftool: '13.30',
+        imagemagick: '7.1',
+      });
       mocks.systemMetadata.get.mockResolvedValue(null);
+    });
+
+    it('credits the sources of the serving geocoder dataset with their notices', async () => {
       mocks.geocoder.credits.mockReturnValue([
         {
           id: 'osm',
@@ -30,26 +37,27 @@ describe(ServerService.name, () => {
           url: 'https://www.openstreetmap.org/copyright',
           licence: 'ODbL 1.0',
           licence_url: 'https://opendatacommons.org/licenses/odbl/1-0/',
+          notices: ['Contains information from OpenStreetMap'],
         },
+        { id: 'geonames', text: 'GeoNames', url: 'https://www.geonames.org', licence: 'CC BY 4.0' },
       ]);
 
-      await expect(sut.getAboutInfo()).resolves.toMatchObject({
-        geocoderCredits: [
-          {
-            id: 'osm',
-            text: '© OpenStreetMap contributors',
-            url: 'https://www.openstreetmap.org/copyright',
-            licence: 'ODbL 1.0',
-            licenceUrl: 'https://opendatacommons.org/licenses/odbl/1-0/',
-            notices: [],
-          },
-        ],
-      });
+      const { geocoderCredits } = await sut.getAboutInfo();
+
+      expect(geocoderCredits).toEqual([
+        {
+          id: 'osm',
+          text: '© OpenStreetMap contributors',
+          url: 'https://www.openstreetmap.org/copyright',
+          licence: 'ODbL 1.0',
+          licenceUrl: 'https://opendatacommons.org/licenses/odbl/1-0/',
+          notices: ['Contains information from OpenStreetMap'],
+        },
+        { id: 'geonames', text: 'GeoNames', url: 'https://www.geonames.org', licence: 'CC BY 4.0', notices: [] },
+      ]);
     });
 
     it('omits geocoder credits while no dataset is serving', async () => {
-      mocks.serverInfo.getBuildVersions.mockResolvedValue(buildVersions);
-      mocks.systemMetadata.get.mockResolvedValue(null);
       mocks.geocoder.credits.mockReturnValue([]);
 
       await expect(sut.getAboutInfo()).resolves.not.toHaveProperty('geocoderCredits');

@@ -78,6 +78,20 @@ describe(GeocoderRepository.name, () => {
     );
   });
 
+  it('lists the credits of the serving dataset', async () => {
+    await writeSeed();
+    const handle = placeReader('v2');
+    const credits = [
+      { id: 'osm', text: '© OpenStreetMap contributors', url: 'https://osm.org/copyright', licence: 'ODbL' },
+    ];
+    Object.assign(handle, { credits: vi.fn().mockReturnValue(credits) });
+
+    expect(datasets.credits()).toEqual([]);
+    await datasets.openSeed(seed());
+
+    expect(datasets.credits()).toEqual(credits);
+  });
+
   it('reports unavailable search before a reader is ready', async () => {
     await expect(datasets.searchPlaces('Fixture', placeSearchOptions)).resolves.toBeNull();
   });

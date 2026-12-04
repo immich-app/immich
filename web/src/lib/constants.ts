@@ -15,6 +15,8 @@ export const initialOnboardingSteps: readonly { id: string; admin?: true }[] = [
 
 export const legacyAdminOnboardingStepIds = initialOnboardingSteps.filter(({ admin }) => admin).map(({ id }) => id);
 
+export const openStreetMapCopyrightUrl = 'https://www.openstreetmap.org/copyright';
+
 export enum ProjectionType {
   EQUIRECTANGULAR = 'EQUIRECTANGULAR',
   CUBEMAP = 'CUBEMAP',
@@ -93,6 +95,7 @@ export const geocoderStatusPollInterval = 5000;
 export const correlationIdHeader = 'X-Correlation-ID';
 export const workflowLogsPageSize = 50;
 export const tagChangeConfirmationThreshold = 40;
+export const exploreGeoSummaryLimit = 20;
 
 export const fallbackLocale = {
   code: 'en-US',

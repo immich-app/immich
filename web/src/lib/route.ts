@@ -55,6 +55,7 @@ export const Route = {
   // explore
   explore: () => '/explore',
   places: () => '/places',
+  landmarks: () => '/landmarks',
 
   // folders
   folders: (params?: { path?: string }) => '/folders' + asQueryString(params),

@@ -11,6 +11,8 @@ import {
   PlacesResponseDto,
   RandomSearchDto,
   SearchFilter,
+  SearchGeoSummaryDto,
+  SearchGeoSummaryResponseDto,
   SearchPeopleDto,
   SearchPlacesDto,
   SearchResponseDto,
@@ -21,10 +23,11 @@ import {
   StatisticsSearchDto,
   isFullyAlbumConfined,
   isNewShapeRequest,
+  mapGeoSummary,
   mapGeocoderPlace,
   mapPlaces,
 } from 'src/dtos/search.dto.js';
-import { AssetOrder, AssetVisibility, Permission } from 'src/enum.js';
+import { AssetOrder, AssetVisibility, GeoSummaryGroup, Permission } from 'src/enum.js';
 import { AssetSearchScope } from 'src/repositories/search.repository.js';
 import { BaseService } from 'src/services/base.service.js';
 import { requireElevatedPermission } from 'src/utils/access.js';
@@ -216,6 +219,19 @@ export class SearchService extends BaseService {
     const userIds = await this.getUserIdsToSearch(auth);
     const assets = await this.searchRepository.getAssetsByCity(userIds);
     return assets.map((asset) => mapAsset(asset));
+  }
+
+  async getGeoSummary(auth: AuthDto, { groups, limit }: SearchGeoSummaryDto): Promise<SearchGeoSummaryResponseDto> {
+    const userIds = await this.getUserIdsToSearch(auth);
+    const requested = new Set(groups);
+    const options = { limit };
+    const [countries, cities, landmarks] = await Promise.all([
+      requested.has(GeoSummaryGroup.Countries) ? this.searchRepository.getCountrySummary(userIds, options) : [],
+      requested.has(GeoSummaryGroup.Cities) ? this.searchRepository.getCitySummary(userIds, options) : [],
+      requested.has(GeoSummaryGroup.Landmarks) ? this.searchRepository.getLandmarkSummary(userIds, options) : [],
+    ]);
+
+    return mapGeoSummary({ countries, cities, landmarks });
   }
 
   async getSearchSuggestions(auth: AuthDto, dto: SearchSuggestionRequestDto) {

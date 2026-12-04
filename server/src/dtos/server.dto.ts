@@ -76,7 +76,11 @@ export class ServerAboutResponseDto extends createZodDto({
   thirdPartyBugFeatureUrl: z.string().optional().describe('Third-party bug/feature URL'),
   thirdPartyDocumentationUrl: z.string().optional().describe('Third-party documentation URL'),
   thirdPartySupportUrl: z.string().optional().describe('Third-party support URL'),
-  geocoderCredits: z.array(GeocoderCreditSchema).optional().describe('Credits for the serving place data'),
+  geocoderCredits: z
+    .array(GeocoderCreditSchema)
+    .optional()
+    .describe('Sources of the place names, when a geocoder dataset is serving')
+    .meta(new HistoryBuilder().added('v3.5.0').alpha('v3.5.0').getExtensions()),
 }) {}
 
 export class ServerApkLinksDto extends createZodDto({

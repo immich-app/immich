@@ -147,6 +147,7 @@ export class MapRepository {
         'asset_exif.city',
         'asset_exif.state',
         'asset_exif.country',
+        'asset_exif.geocodeLandmark as landmark',
       ])
       .$narrowType<{ lat: NotNull; lon: NotNull }>();
   }

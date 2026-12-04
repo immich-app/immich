@@ -7,7 +7,8 @@ select
   "asset_exif"."longitude" as "lon",
   "asset_exif"."city",
   "asset_exif"."state",
-  "asset_exif"."country"
+  "asset_exif"."country",
+  "asset_exif"."geocodeLandmark" as "landmark"
 from
   "asset"
   inner join "asset_exif" on "asset"."id" = "asset_exif"."assetId"
@@ -27,7 +28,8 @@ select
   "asset_exif"."longitude" as "lon",
   "asset_exif"."city",
   "asset_exif"."state",
-  "asset_exif"."country"
+  "asset_exif"."country",
+  "asset_exif"."geocodeLandmark" as "landmark"
 from
   "asset"
   inner join "asset_exif" on "asset"."id" = "asset_exif"."assetId"

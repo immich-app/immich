@@ -74,7 +74,7 @@
       {#if info.geocoderCredits?.length}
         <div class="col-span-full">
           <Label size="small" color="primary" for="place-data">{$t('place_data')}</Label>
-          <GeocoderCredits id="place-data" credits={info.geocoderCredits} label={$t('place_data')} />
+          <GeocoderCredits id="place-data" credits={info.geocoderCredits} label={$t('place_data')} showNotices />
         </div>
       {/if}
 

@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { AuthDto } from 'src/dtos/auth.dto.js';
-import { MapMarkerDto, MapMarkerResponseDto, MapReverseGeocodeDto } from 'src/dtos/map.dto.js';
+import { MapMarkerDto, MapMarkerResponseDto, MapReverseGeocodeDto, mapMarker } from 'src/dtos/map.dto.js';
 import { BaseService } from 'src/services/base.service.js';
 import { getMyPartnerIds } from 'src/utils/asset.util.js';
 import { resolveLocation } from 'src/utils/geocode.js';
@@ -16,7 +16,8 @@ export class MapService extends BaseService {
 
     const albumIds = options.withSharedAlbums ? await this.albumRepository.getAllIds(auth.user.id) : [];
 
-    return this.mapRepository.getMapMarkers(auth.user.id, userIds, albumIds, options);
+    const markers = await this.mapRepository.getMapMarkers(auth.user.id, userIds, albumIds, options);
+    return markers.map((marker) => mapMarker(marker));
   }
 
   async reverseGeocode(dto: MapReverseGeocodeDto) {

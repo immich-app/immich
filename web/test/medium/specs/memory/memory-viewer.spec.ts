@@ -236,6 +236,28 @@ test.describe('memory viewer', () => {
     expect(api.getAssetInfo).toHaveBeenCalledWith({ params: { id: asset.id } });
   });
 
+  test('shows the landmark and credit of a geocoded asset', async ({ page, data, app }) => {
+    const [memory] = addMemories(data, [1]);
+    const [asset] = memory.assets;
+    data.addAssets({ ...asset, exifInfo: { city: 'Paris', country: 'France', location: factory.location() } });
+
+    await page.goto(Route.viewMemory({ id: memory.id, assetId: asset.id }));
+
+    await expect(app.memory.root.getByText('Eiffel Tower', { exact: true })).toBeVisible();
+    await expect(app.memory.root.getByRole('link', { name: 'openstreetmap_contributors' })).toBeVisible();
+  });
+
+  test('shows no credit for a location without a geocoder answer', async ({ page, data, app }) => {
+    const [memory] = addMemories(data, [1]);
+    const [asset] = memory.assets;
+    data.addAssets({ ...asset, exifInfo: { city: 'Paris', country: 'France' } });
+
+    await page.goto(Route.viewMemory({ id: memory.id, assetId: asset.id }));
+
+    await expect(app.memory.root.getByText('Paris')).toBeVisible();
+    await expect(app.memory.root.getByRole('link', { name: 'openstreetmap_contributors' })).toHaveCount(0);
+  });
+
   test('a failed full asset load shows an error', async ({ page, data, api, logger, app }) => {
     const [memory] = addMemories(data, [1]);
     const [asset] = memory.assets;

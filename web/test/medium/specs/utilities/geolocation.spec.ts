@@ -138,6 +138,38 @@ test.describe('geolocation', () => {
     expect(api.reverseGeocode).toHaveBeenCalledWith({ params: { lat: 48.8566, lon: 2.3522 } });
   });
 
+  test('shows the landmark and credit of a geocoder answer for a picked location', async ({ page, api, app }) => {
+    api.on({
+      reverseGeocode: () => ({
+        json: [
+          {
+            city: 'Paris',
+            state: 'Île-de-France',
+            country: 'France',
+            landmark: 'Eiffel Tower',
+            displayName: 'Eiffel Tower, Paris, Île-de-France, France',
+          },
+        ],
+      }),
+    });
+    await page.goto(Route.geolocationUtility());
+
+    await pickLocation(app, '48.8584', '2.2945');
+
+    await expect(app.geolocation.selectedLocation).toContainText('Eiffel Tower, Paris, France');
+    await expect(page.getByRole('link', { name: 'openstreetmap_contributors' })).toBeVisible();
+  });
+
+  test('shows no credit for a GeoNames answer', async ({ page, api, app }) => {
+    api.on({ reverseGeocode: () => ({ json: [{ city: 'Paris', country: 'France', state: null }] }) });
+    await page.goto(Route.geolocationUtility());
+
+    await pickLocation(app, '48.8566', '2.3522');
+
+    await expect(app.geolocation.selectedLocation).toContainText('Paris, France');
+    await expect(page.getByRole('link', { name: 'openstreetmap_contributors' })).toHaveCount(0);
+  });
+
   test('shows the coordinates when the place lookup fails', async ({ page, api, logger, app }) => {
     api.on({ reverseGeocode: () => ({ status: 500, json: { message: 'Server error', statusCode: 500 } }) });
     await page.goto(Route.geolocationUtility());
