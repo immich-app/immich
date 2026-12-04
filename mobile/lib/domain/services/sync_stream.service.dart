@@ -3,6 +3,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:collection/collection.dart';
 import 'package:immich_mobile/domain/models/asset/base_asset.model.dart';
 import 'package:immich_mobile/domain/models/store.model.dart';
 import 'package:immich_mobile/domain/models/sync_event.model.dart';
@@ -68,13 +69,7 @@ class SyncStreamService {
 
     final value = Store.get(StoreKey.syncMigrationStatus, "[]");
     final migrations = (jsonDecode(value) as List).cast<String>();
-    int previousLength = migrations.length;
-    await _runPreSyncTasks(migrations, serverVersion);
-
-    if (migrations.length != previousLength) {
-      _logger.info("Updated pre-sync migration status: $migrations");
-      await Store.put(StoreKey.syncMigrationStatus, jsonEncode(migrations));
-    }
+    await _saveMigrationChanges(migrations, () => _runPreSyncTasks(migrations, serverVersion));
 
     // Start the sync stream and handle events
     bool shouldReset = false;
@@ -93,15 +88,20 @@ class SyncStreamService {
       );
     }
 
-    previousLength = migrations.length;
-    await _runPostSyncTasks(migrations);
-
-    if (migrations.length != previousLength) {
-      _logger.info("Updated pre-sync migration status: $migrations");
-      await Store.put(StoreKey.syncMigrationStatus, jsonEncode(migrations));
-    }
+    await _saveMigrationChanges(migrations, () => _runPostSyncTasks(migrations));
 
     return true;
+  }
+
+  Future<void> _saveMigrationChanges(List<String> migrations, Future<void> Function() tasks) async {
+    final previous = [...migrations];
+    await tasks();
+    if (const ListEquality<String>().equals(previous, migrations)) {
+      return;
+    }
+
+    _logger.info("Updated sync migration status: $migrations");
+    await Store.put(StoreKey.syncMigrationStatus, jsonEncode(migrations));
   }
 
   Future<void> _runPreSyncTasks(List<String> migrations, ServerVersion serverVersion) async {

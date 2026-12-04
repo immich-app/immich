@@ -751,6 +751,18 @@ void main() {
       expect(storedTasks(), contains(replayTask.name));
     });
 
+    test('saves a task that ran while the replay marker was cleared', () async {
+      const assetTask = SyncMigrationTask.v20260597_ResetAssetV1AssetV2;
+      await storeTasks([...earlierTasks.where((task) => task != assetTask.name), replayTask.name]);
+
+      await syncWith(withoutGeocode);
+      await syncWith(withoutGeocode);
+
+      expect(storedTasks(), contains(assetTask.name));
+      expect(storedTasks(), isNot(contains(replayTask.name)));
+      verify(() => mockSyncApiRepo.deleteSyncAck([SyncEntityType.assetV1, SyncEntityType.assetV2])).called(1);
+    });
+
     test('keeps a completed reset when the replayed stream is interrupted', () async {
       var streams = 0;
       when(
