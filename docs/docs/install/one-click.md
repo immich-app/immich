@@ -25,6 +25,12 @@ https://marketplace.digitalocean.com/apps/immich
 
 https://www.vultr.com/marketplace/apps/immich
 
+### Weeny.Cloud
+
+https://weeny.cloud/deploy/immich
+
+The [setup guide](https://weeny.cloud/recipes/immich) covers first-admin registration and backups. Weeny.Cloud provides support for this deployment.
+
 ## Issues
 
 For issues, open an issue on the associated [GitHub Repository][github].
