@@ -25,7 +25,7 @@
         {/if}
       </Text>
       {#if showNotices}
-        {#each credit.notices as notice (notice)}
+        {#each credit.notices as notice, index (index)}
           <Text size="tiny" color="muted">{notice}</Text>
         {/each}
       {/if}
