@@ -36,13 +36,21 @@ describe(UserService.name, () => {
     );
   });
 
+  const mockSettings = (
+    setup: { isOnboarded: boolean } | null,
+    reverseGeocoding: DeepPartial<SystemConfig['reverseGeocoding']>,
+  ) =>
+    mocks.systemMetadata.get.mockImplementation((key) =>
+      Promise.resolve(key === SystemMetadataKey.SystemConfig ? { reverseGeocoding } : setup),
+    );
+
   describe('getAdminOnboardingProgress', () => {
     it('lists all steps in order on a new server', async () => {
       mocks.systemMetadata.get.mockResolvedValue(null);
       mocks.user.getMetadata.mockResolvedValue([]);
 
       await expect(sut.getAdminOnboardingProgress(authStub.admin)).resolves.toEqual({
-        pendingSteps: ['server_privacy', 'storage_template', 'backup', 'synthetic_step'],
+        pendingSteps: ['server_privacy', 'storage_template', 'backup', 'geocoder', 'synthetic_step'],
       });
       expect(mocks.systemMetadata.get).toHaveBeenCalledWith(SystemMetadataKey.AdminOnboarding);
       expect(mocks.user.getMetadata).toHaveBeenCalledWith(authStub.admin.user.id);
@@ -55,7 +63,7 @@ describe(UserService.name, () => {
       ]);
 
       await expect(sut.getAdminOnboardingProgress(authStub.admin)).resolves.toEqual({
-        pendingSteps: ['storage_template', 'backup', 'synthetic_step'],
+        pendingSteps: ['storage_template', 'backup', 'geocoder', 'synthetic_step'],
       });
     });
 
@@ -68,7 +76,7 @@ describe(UserService.name, () => {
         );
 
         await expect(sut.getAdminOnboardingProgress(authStub.admin)).resolves.toEqual({
-          pendingSteps: ['synthetic_step'],
+          pendingSteps: ['geocoder', 'synthetic_step'],
         });
       },
     );
@@ -76,7 +84,7 @@ describe(UserService.name, () => {
     it('keeps newly shipped steps hidden after acknowledgement', async () => {
       mocks.systemMetadata.get.mockResolvedValue({ isOnboarded: true });
       mocks.user.getMetadata.mockResolvedValue([
-        { key: UserMetadataKey.AdminOnboarding, value: { synthetic_step: true } },
+        { key: UserMetadataKey.AdminOnboarding, value: { geocoder: true, synthetic_step: true } },
       ]);
 
       await expect(sut.getAdminOnboardingProgress(authStub.admin)).resolves.toEqual({ pendingSteps: [] });
@@ -88,21 +96,13 @@ describe(UserService.name, () => {
       mocks.user.getMetadata.mockResolvedValue([]);
 
       await expect(sut.getAdminOnboardingProgress(authStub.admin)).resolves.toEqual({
-        pendingSteps: ['backup', 'synthetic_step'],
+        pendingSteps: ['backup', 'geocoder', 'synthetic_step'],
       });
     });
 
     describe('geocoder step', () => {
-      const mockSettings = (
-        setup: { isOnboarded: boolean } | null,
-        reverseGeocoding: DeepPartial<SystemConfig['reverseGeocoding']>,
-      ) =>
-        mocks.systemMetadata.get.mockImplementation((key) =>
-          Promise.resolve(key === SystemMetadataKey.SystemConfig ? { reverseGeocoding } : setup),
-        );
-
-      it('shows the step once to an onboarded admin while the geocoder serves place names', async () => {
-        mockSettings({ isOnboarded: true }, { geocoder: { enabled: true } });
+      it('shows the step once to an onboarded admin while reverse geocoding is on', async () => {
+        mockSettings({ isOnboarded: true }, {});
         mocks.user.getMetadata.mockResolvedValue([{ key: UserMetadataKey.Onboarding, value: { isOnboarded: true } }]);
 
         await expect(sut.getAdminOnboardingProgress(authStub.admin)).resolves.toEqual({
@@ -111,7 +111,7 @@ describe(UserService.name, () => {
       });
 
       it('places the step after the original setup on a new server', async () => {
-        mockSettings(null, { geocoder: { enabled: true } });
+        mockSettings(null, {});
         mocks.user.getMetadata.mockResolvedValue([]);
 
         await expect(sut.getAdminOnboardingProgress(authStub.admin)).resolves.toEqual({
@@ -120,7 +120,7 @@ describe(UserService.name, () => {
       });
 
       it('hides the step after acknowledgement', async () => {
-        mockSettings({ isOnboarded: true }, { geocoder: { enabled: true } });
+        mockSettings({ isOnboarded: true }, {});
         mocks.user.getMetadata.mockResolvedValue([{ key: UserMetadataKey.AdminOnboarding, value: { geocoder: true } }]);
 
         await expect(sut.getAdminOnboardingProgress(authStub.admin)).resolves.toEqual({
@@ -128,11 +128,8 @@ describe(UserService.name, () => {
         });
       });
 
-      it.each<[string, DeepPartial<SystemConfig['reverseGeocoding']>]>([
-        ['the geocoder is not the place data source yet', { geocoder: { enabled: false } }],
-        ['reverse geocoding is off', { enabled: false, geocoder: { enabled: true } }],
-      ])('keeps the step pending but hidden while %s', async (_, reverseGeocoding) => {
-        mockSettings({ isOnboarded: true }, reverseGeocoding);
+      it('keeps the step pending but hidden while reverse geocoding is off', async () => {
+        mockSettings({ isOnboarded: true }, { enabled: false });
         mocks.user.getMetadata.mockResolvedValue([]);
 
         await expect(sut.getAdminOnboardingProgress(authStub.admin)).resolves.toEqual({

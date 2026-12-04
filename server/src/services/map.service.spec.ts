@@ -121,10 +121,8 @@ describe(MapService.name, () => {
   });
 
   describe('reverseGeocode', () => {
-    it('queries the open dataset reader while the new geocoder is enabled', async () => {
-      const config = structuredClone(defaults);
-      config.reverseGeocoding.geocoder.enabled = true;
-      vi.spyOn(sut, 'getConfig').mockResolvedValue(config);
+    it('queries the open dataset reader while reverse geocoding is enabled', async () => {
+      vi.spyOn(sut, 'getConfig').mockResolvedValue(defaults);
       const stamp = {
         buildDate: '2026-12-02',
         buildVersion: 2,
@@ -161,8 +159,10 @@ describe(MapService.name, () => {
       expect(mocks.map.reverseGeocode).toHaveBeenCalledTimes(1);
     });
 
-    it('should reverse geocode a location', async () => {
-      vi.spyOn(sut, 'getConfig').mockResolvedValue(defaults);
+    it('should reverse geocode a location with GeoNames while reverse geocoding is off', async () => {
+      const config = structuredClone(defaults);
+      config.reverseGeocoding.enabled = false;
+      vi.spyOn(sut, 'getConfig').mockResolvedValue(config);
       mocks.map.reverseGeocode.mockResolvedValue({ city: 'foo', state: 'bar', country: 'baz' });
 
       await expect(sut.reverseGeocode({ lat: 42, lon: 69 })).resolves.toEqual([

@@ -216,7 +216,6 @@ describe('geocoder step', () => {
   const regeocodeCheckbox = () => page.getByRole('checkbox', { name: 'admin.geocoder_regeocode', exact: true });
 
   const showGeocoderStep = (data: MockData) => {
-    data.adminConfig.reverseGeocoding.geocoder.enabled = true;
     data.adminOnboardingSteps = ['geocoder'];
   };
 

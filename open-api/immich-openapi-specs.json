@@ -20293,10 +20293,6 @@
           "customize": {
             "$ref": "#/components/schemas/AdminConfigGeocoderCustomizeDto"
           },
-          "enabled": {
-            "description": "Serve the geocoder dataset",
-            "type": "boolean"
-          },
           "mirrorUrl": {
             "description": "Trusted dataset mirror base URL",
             "format": "uri",
@@ -20311,7 +20307,6 @@
         },
         "required": [
           "customize",
-          "enabled",
           "mirrorUrl",
           "preset",
           "updates"

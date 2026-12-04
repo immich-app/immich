@@ -59,7 +59,6 @@ const setup = () => {
   const { sut, mocks } = newTestService(GeocoderService);
   services.push(sut);
   const config = structuredClone(defaults);
-  config.reverseGeocoding.geocoder.enabled = true;
   config.reverseGeocoding.geocoder.updates = GeocoderUpdates.Mirror;
   mocks.database.isBusy.mockReturnValue(false);
   vi.spyOn(sut, 'getConfig').mockResolvedValue(config);
@@ -232,7 +231,7 @@ describe(GeocoderService.name, () => {
 
   it('leaves the dataset alone while disabled', async () => {
     const { sut, config, mocks } = setup();
-    config.reverseGeocoding.geocoder.enabled = false;
+    config.reverseGeocoding.enabled = false;
     expect(await sut.update({})).toBe(JobStatus.Skipped);
     expect(mocks.database.withLock).not.toHaveBeenCalled();
   });
@@ -350,7 +349,11 @@ describe(GeocoderService.name, () => {
     mocks.geocoder.cachedManifest.mockResolvedValue({ mirror: config.reverseGeocoding.geocoder.mirrorUrl, manifest });
     mocks.geocoder.seedStamp.mockResolvedValue(null);
     await expect(sut.validate({ newConfig: config, oldConfig: defaults })).rejects.toThrow('mirror');
-    expect(mocks.geocoder.matchesStamp).toHaveBeenCalledWith(config.reverseGeocoding.geocoder, stamp, manifest);
+    expect(mocks.geocoder.matchesStamp).toHaveBeenCalledWith(
+      { ...config.reverseGeocoding.geocoder, enabled: true },
+      stamp,
+      manifest,
+    );
   });
 
   it('recovers offline status from the live stamp after a database restore', async () => {
@@ -386,8 +389,10 @@ describe(GeocoderService.name, () => {
 
   it('reconciles bootstrap and config changes with a stable install id', async () => {
     const { sut, config, mocks } = setup();
+    const disabled = structuredClone(config);
+    disabled.reverseGeocoding.enabled = false;
     await sut.onBootstrap({ newConfig: config });
-    await sut.onConfigUpdate({ oldConfig: structuredClone(defaults), newConfig: config });
+    await sut.onConfigUpdate({ oldConfig: disabled, newConfig: config });
     const installs = mocks.job.queue.mock.calls.filter(([item]) => item.name === JobName.GeocoderInstall);
     expect(installs).toHaveLength(2);
     expect(installs[0]).toEqual(installs[1]);
@@ -661,10 +666,12 @@ describe(GeocoderService.name, () => {
     expect(mocks.event.emit).not.toHaveBeenCalled();
   });
 
-  it('aborts an active transfer when the geocoder is disabled', async () => {
+  it('aborts an active transfer when reverse geocoding is turned off', async () => {
     const { sut, mocks, config } = setup();
+    const disabled = structuredClone(config);
+    disabled.reverseGeocoding.enabled = false;
     mocks.geocoderMirror.download.mockImplementation(async (_base, _manifest, _files, _dest, signal) => {
-      await sut.onConfigUpdate({ oldConfig: config, newConfig: structuredClone(defaults) });
+      await sut.onConfigUpdate({ oldConfig: config, newConfig: disabled });
       signal.throwIfAborted();
     });
     expect(await sut.update({})).toBe(JobStatus.Skipped);
@@ -684,8 +691,10 @@ describe(GeocoderService.name, () => {
       error: 'integrity',
     });
     mocks.geocoder.current.mockResolvedValue('damaged');
+    const disabled = structuredClone(config);
+    disabled.reverseGeocoding.enabled = false;
     mocks.geocoderMirror.download.mockImplementation(async (_base, _manifest, _files, _dest, signal) => {
-      await sut.onConfigUpdate({ oldConfig: config, newConfig: structuredClone(defaults) });
+      await sut.onConfigUpdate({ oldConfig: config, newConfig: disabled });
       signal.throwIfAborted();
     });
     expect(await sut.install({ repair: 'damaged' })).toBe(JobStatus.Skipped);
@@ -906,16 +915,9 @@ describe('re-geocode requests', () => {
     );
   };
 
-  it.each([
-    ['reverse geocoding', 'enabled'],
-    ['the geocoder', 'geocoder'],
-  ] as const)('rejects a request while %s is off', async (_, flag) => {
+  it('rejects a request while reverse geocoding is off', async () => {
     const { sut, mocks, config } = setup();
-    if (flag === 'enabled') {
-      config.reverseGeocoding.enabled = false;
-    } else {
-      config.reverseGeocoding.geocoder.enabled = false;
-    }
+    config.reverseGeocoding.enabled = false;
     await expect(sut.createGeocodeRequest({ requestId, preset: GeocoderPreset.Cities, customize })).rejects.toThrow(
       BadRequestException,
     );
@@ -1013,11 +1015,11 @@ describe('re-geocode requests', () => {
     expect(mocks.systemMetadata.deleteMatching).toHaveBeenCalledWith(requestKey, { requestId });
   });
 
-  it('drops a remembered request when the geocoder is turned off', async () => {
+  it('drops a remembered request when reverse geocoding is turned off', async () => {
     const { sut, mocks, config } = setup();
     withMetadata(mocks, saved);
     const newConfig = structuredClone(config);
-    newConfig.reverseGeocoding.geocoder.enabled = false;
+    newConfig.reverseGeocoding.enabled = false;
 
     await sut.onConfigUpdate({ oldConfig: config, newConfig });
 
@@ -1025,21 +1027,21 @@ describe('re-geocode requests', () => {
     expect(mocks.job.queue).not.toHaveBeenCalledWith(expect.objectContaining({ name: JobName.AssetGeocodeQueueAll }));
   });
 
-  it('leaves dropping a request for the turned off geocoder to the microservices worker', async () => {
+  it('leaves dropping a request after reverse geocoding is turned off to the microservices worker', async () => {
     const { sut, mocks, config } = setup();
     mocks.config.getWorker.mockReturnValue(ImmichWorker.Api);
     withMetadata(mocks, saved);
-    config.reverseGeocoding.geocoder.enabled = false;
+    config.reverseGeocoding.enabled = false;
 
     await sut.onBootstrap({ newConfig: config });
 
     expect(mocks.systemMetadata.deleteMatching).not.toHaveBeenCalled();
   });
 
-  it('turns the geocoder off when its remembered request cannot be read', async () => {
+  it('closes the dataset when reverse geocoding is off and its remembered request cannot be read', async () => {
     const { sut, mocks, config } = setup();
     mocks.systemMetadata.get.mockRejectedValue(new Error('database offline'));
-    config.reverseGeocoding.geocoder.enabled = false;
+    config.reverseGeocoding.enabled = false;
 
     await sut.onBootstrap({ newConfig: config });
 

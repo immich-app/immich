@@ -56,7 +56,7 @@ export class SearchService extends BaseService {
 
   async searchPlaces({ name, ...options }: SearchPlacesDto): Promise<PlacesResponseDto[]> {
     const { reverseGeocoding } = await this.getConfig({ withCache: true });
-    if (reverseGeocoding.geocoder.enabled) {
+    if (reverseGeocoding.enabled) {
       const places = await this.geocoderRepository.searchPlaces(name, options);
       if (places) {
         return places.map((place) => mapGeocoderPlace(place));
@@ -229,8 +229,8 @@ export class SearchService extends BaseService {
     const userIds = await this.getUserIdsToSearch(auth);
     const requested = new Set(groups);
     const { reverseGeocoding } = await this.getConfig({ withCache: true });
-    if (!reverseGeocoding.geocoder.enabled) {
-      // Explore shows countries and landmarks only for geocoder answers, so skip both full scans while it is off.
+    if (!reverseGeocoding.enabled) {
+      // Explore shows countries and landmarks only for geocoder answers, so skip both full scans while reverse geocoding is off.
       requested.delete(GeoSummaryGroup.Countries);
       requested.delete(GeoSummaryGroup.Landmarks);
     }
@@ -247,7 +247,7 @@ export class SearchService extends BaseService {
   async getLandmarks(auth: AuthDto, { query, size, cursor }: SearchLandmarksDto): Promise<SearchLandmarksResponseDto> {
     const { offset } = decodeOffsetCursor(cursor);
     const { reverseGeocoding } = await this.getConfig({ withCache: true });
-    if (!reverseGeocoding.geocoder.enabled) {
+    if (!reverseGeocoding.enabled) {
       return { items: [], total: 0, nextCursor: null };
     }
 

@@ -86,7 +86,6 @@ final Map<String, Map<String, Object?>> openApiPatches = {
   },
   'AdminConfigReverseGeocodingDto': {
     'geocoder': {
-      'enabled': false,
       'updates': 'off',
       'preset': 'cities',
       'mirrorUrl': 'https://geoshenanigans-reverse-geocoding.t3.tigrisfiles.io/geocoder',

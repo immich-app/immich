@@ -4,7 +4,7 @@ import {
   getAdminOnboarding,
   getMyAdminOnboarding,
   setUserOnboarding,
-  updateAdminConfig,
+  updateMyAdminOnboarding,
   updateUserAdmin,
 } from '@immich/sdk';
 import { expect, test } from '@playwright/test';
@@ -23,6 +23,7 @@ test.describe('Registration', () => {
     const admin = await utils.adminSetup({ onboarding: true, completeAdminSteps: false });
     const headers = asBearerAuth(admin.accessToken);
     await setUserOnboarding({ onboardingDto: { isOnboarded: true } }, { headers });
+    await updateMyAdminOnboarding({ adminOnboardingProgressUpdateDto: { stepId: 'geocoder' } }, { headers });
 
     await expect(getAdminOnboarding({ headers })).resolves.toEqual({ isOnboarded: true });
     await expect(getMyAdminOnboarding({ headers })).resolves.toEqual({ pendingSteps: ['backup'] });
@@ -65,23 +66,11 @@ test.describe('Registration', () => {
     }
   });
 
-  test('offers the place dataset step once while the geocoder serves place names', async ({ context, page }) => {
-    const admin = await utils.adminSetup();
+  test('offers the place dataset step once to an onboarded admin', async ({ context, page }) => {
+    const admin = await utils.adminSetup({ onboarding: true, completeAdminSteps: false });
     const headers = asBearerAuth(admin.accessToken);
     await setUserOnboarding({ onboardingDto: { isOnboarded: true } }, { headers });
-    await expect(getMyAdminOnboarding({ headers })).resolves.toEqual({ pendingSteps: [] });
-
-    const config = await getAdminConfig({ headers });
-    const { reverseGeocoding } = config;
-    await updateAdminConfig(
-      {
-        adminConfigDto: {
-          ...config,
-          reverseGeocoding: { ...reverseGeocoding, geocoder: { ...reverseGeocoding.geocoder, enabled: true } },
-        },
-      },
-      { headers },
-    );
+    await updateMyAdminOnboarding({ adminOnboardingProgressUpdateDto: { stepId: 'backup' } }, { headers });
     try {
       await expect(getMyAdminOnboarding({ headers })).resolves.toEqual({ pendingSteps: ['geocoder'] });
       await utils.setAuthCookies(context, admin.accessToken);
@@ -143,6 +132,7 @@ test.describe('Registration', () => {
     await page.getByRole('button', { name: 'Storage Template' }).click();
     await page.getByRole('button', { name: 'Backups' }).click();
     await page.getByRole('button', { name: 'Mobile App' }).click();
+    await page.getByRole('button', { name: 'Place names' }).click();
     await page.getByRole('button', { name: 'Done' }).click();
 
     // success

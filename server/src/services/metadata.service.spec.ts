@@ -91,7 +91,6 @@ describe(MetadataService.name, () => {
   const setupGeocoding = () => {
     const asset = AssetFactory.create();
     const config = structuredClone(defaults);
-    config.reverseGeocoding.geocoder.enabled = true;
     vi.spyOn(sut, 'getConfig').mockResolvedValue(config);
     mocks.assetJob.getForMetadataExtraction.mockResolvedValue(getForMetadataExtraction(asset));
     mockReadTags({ GPSLatitude: 39, GPSLongitude: -108 });

@@ -585,6 +585,16 @@ jobs:
           username: ${{ github.repository_owner }}
           password: ${{ steps.token.outputs.token }}
 
+      - name: Fetch the geocoder fixture
+        env:
+          IMMICH_GEOCODER_FIXTURE_URL: ${{ vars.IMMICH_GEOCODER_FIXTURE_URL }}
+        run: |
+          if [ -z "$IMMICH_GEOCODER_FIXTURE_URL" ]; then
+            echo '::error::Set IMMICH_GEOCODER_FIXTURE_URL to the release download base URL of the geocoder fixture'
+            exit 1
+          fi
+          python3 -B geocoder/fixture.py geocoder/fixture
+
       - name: Start Docker Compose
         id: docker
         shell: bash
@@ -679,6 +689,16 @@ jobs:
           registry: ghcr.io
           username: ${{ github.repository_owner }}
           password: ${{ steps.token.outputs.token }}
+
+      - name: Fetch the geocoder fixture
+        env:
+          IMMICH_GEOCODER_FIXTURE_URL: ${{ vars.IMMICH_GEOCODER_FIXTURE_URL }}
+        run: |
+          if [ -z "$IMMICH_GEOCODER_FIXTURE_URL" ]; then
+            echo '::error::Set IMMICH_GEOCODER_FIXTURE_URL to the release download base URL of the geocoder fixture'
+            exit 1
+          fi
+          python3 -B geocoder/fixture.py geocoder/fixture
 
       - name: Docker build
         id: docker

@@ -5,7 +5,6 @@
   import SettingAccordion from '#lib/components/shared-components/settings/SettingAccordion.svelte';
   import SettingInputField from '#lib/components/shared-components/settings/SettingInputField.svelte';
   import SettingSelect from '#lib/components/shared-components/settings/SettingSelect.svelte';
-  import SettingSwitch from '#lib/components/shared-components/settings/SettingSwitch.svelte';
   import { SettingInputFieldType } from '#lib/constants.ts';
   import { createQuery } from '#lib/queries/client.ts';
   import type { AdminConfigKey } from '#lib/queries/config-admin.query.ts';
@@ -18,11 +17,12 @@
   type Props = {
     geocoder: AdminConfigGeocoderDto;
     saved: AdminConfigGeocoderDto;
-    reverseGeocodingEnabled: boolean;
+    enabled: boolean;
+    savedEnabled: boolean;
     regeocode?: boolean;
   };
 
-  let { geocoder = $bindable(), saved, reverseGeocodingEnabled, regeocode = $bindable(false) }: Props = $props();
+  let { geocoder = $bindable(), saved, enabled, savedEnabled, regeocode = $bindable(false) }: Props = $props();
 
   type Axis = keyof AdminConfigGeocoderDto['customize'] & keyof GeocoderAxesDto;
 
@@ -35,11 +35,8 @@
     { axis: 'names', key: 'reverseGeocoding.geocoder.customize.names', title: 'admin.geocoder_search_names' },
   ];
 
-  const statusQuery = createQuery(() => ({ ...getGeocoderStatusQuery(), enabled: saved.enabled }));
-  const presetsQuery = createQuery(() => ({
-    ...getGeocoderPresetsQuery(getGeocoderOverrides(geocoder)),
-    enabled: geocoder.enabled,
-  }));
+  const statusQuery = createQuery(() => ({ ...getGeocoderStatusQuery(), enabled: savedEnabled }));
+  const presetsQuery = createQuery(() => ({ ...getGeocoderPresetsQuery(getGeocoderOverrides(geocoder)), enabled }));
   const catalog = $derived(presetsQuery.data);
   const selectionChanged = $derived(isGeocoderSelectionChanged(geocoder, saved));
   const credits = $derived(statusQuery.data?.credits ?? []);
@@ -61,17 +58,8 @@
 </script>
 
 <div class="flex flex-col gap-4">
-  <SettingSwitch
-    title={$t('admin.geocoder_enabled_setting')}
-    subtitle={$t('admin.geocoder_enabled_setting_description')}
-    key="reverseGeocoding.geocoder.enabled"
-    bind:checked={geocoder.enabled}
-    disabled={!reverseGeocodingEnabled}
-    isEdited={geocoder.enabled !== saved.enabled}
-  />
-
-  {#if geocoder.enabled}
-    {#if saved.enabled}
+  {#if enabled}
+    {#if savedEnabled}
       <GeocoderStatus updatesEnabled={saved.updates === GeocoderUpdates.Mirror} />
     {/if}
 
@@ -83,7 +71,7 @@
       serving={statusQuery.data?.serving ?? null}
     />
 
-    {#if selectionChanged && reverseGeocodingEnabled}
+    {#if selectionChanged}
       <div class="flex items-start gap-2">
         <Checkbox id="geocoder-regeocode" size="tiny" bind:checked={regeocode} />
         <div class="flex flex-col">

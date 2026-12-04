@@ -13,7 +13,7 @@ import { createZstdDecompress } from 'node:zlib';
 import { GeocoderConcurrentDownloads } from 'src/constants.js';
 import type { SystemConfig } from 'src/dtos/config.dto.js';
 
-export type GeocoderConfig = SystemConfig['reverseGeocoding']['geocoder'];
+export type GeocoderConfig = SystemConfig['reverseGeocoding']['geocoder'] & { enabled: boolean };
 export type DatasetManifest = geocoder.Manifest;
 
 const mirrorUrl = (base: string, path: string) => {

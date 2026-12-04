@@ -42,6 +42,7 @@ import { Resource } from 'src/resource-paths.js';
 import { BaseService } from 'src/services/base.service.js';
 import type { GeocodingRequest, JobOf, SystemMetadata } from 'src/types.js';
 import {
+  asGeocoderConfig,
   asGeocodingTarget,
   cachedGeocoderManifest,
   geocoderPaths,
@@ -52,7 +53,7 @@ import {
 } from 'src/utils/geocode.js';
 import { batched, handlePromiseError } from 'src/utils/misc.js';
 
-type OfflineSeed = { config: GeocoderConfig; selection: geocoder.Selection };
+type OfflineSeed = { config: SelectionChoice; selection: geocoder.Selection };
 type State = SystemMetadata[SystemMetadataKey.GeocoderState];
 type Patch = Extract<geocoder.UpdatePlan, { kind: 'patch' }>;
 type SelectionChoice = Pick<GeocoderConfig, 'preset' | 'customize'>;
@@ -87,13 +88,13 @@ export class GeocoderService extends BaseService {
 
   @OnEvent({ name: 'ConfigInit' })
   async onBootstrap({ newConfig }: ArgOf<'ConfigInit'>) {
-    await this.configure(newConfig.reverseGeocoding.geocoder);
+    await this.configure(asGeocoderConfig(newConfig.reverseGeocoding));
   }
 
   @OnEvent({ name: 'ConfigValidate' })
   async validate({ newConfig, oldConfig }: ArgOf<'ConfigValidate'>) {
-    const config = newConfig.reverseGeocoding.geocoder;
-    if (!config.enabled || isEqual(config, oldConfig.reverseGeocoding.geocoder)) {
+    const config = asGeocoderConfig(newConfig.reverseGeocoding);
+    if (!config.enabled || isEqual(config, asGeocoderConfig(oldConfig.reverseGeocoding))) {
       return;
     }
     const manifest = await this.cachedManifest(config);
@@ -145,12 +146,13 @@ export class GeocoderService extends BaseService {
 
   @OnEvent({ name: 'ConfigUpdate', server: true })
   async onConfigUpdate({ newConfig, oldConfig }: ArgOf<'ConfigUpdate'>) {
-    if (isEqual(newConfig.reverseGeocoding.geocoder, oldConfig.reverseGeocoding.geocoder)) {
+    const config = asGeocoderConfig(newConfig.reverseGeocoding);
+    if (isEqual(config, asGeocoderConfig(oldConfig.reverseGeocoding))) {
       return;
     }
 
     this.active?.abort();
-    await this.configure(newConfig.reverseGeocoding.geocoder);
+    await this.configure(config);
   }
 
   private async configure(config: GeocoderConfig) {
@@ -317,7 +319,7 @@ export class GeocoderService extends BaseService {
 
   private async datasetConfig(withCache: boolean) {
     const { reverseGeocoding } = await this.getConfig({ withCache });
-    return reverseGeocoding.geocoder;
+    return asGeocoderConfig(reverseGeocoding);
   }
 
   async getStatus(): Promise<GeocoderStatusResponseDto> {
@@ -445,7 +447,7 @@ export class GeocoderService extends BaseService {
     customize,
   }: GeocodeRequestCreateDto): Promise<GeocodeRequestResponseDto> {
     const { reverseGeocoding } = await this.getConfig({ withCache: false });
-    if (!reverseGeocoding.enabled || !reverseGeocoding.geocoder.enabled) {
+    if (!reverseGeocoding.enabled) {
       throw new BadRequestException('Reverse geocoding is disabled');
     }
     if (!isSameChoice(reverseGeocoding.geocoder, { preset, customize })) {

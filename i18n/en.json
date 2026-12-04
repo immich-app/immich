@@ -95,8 +95,6 @@
     "geocoder_coverage": "Coverage detail",
     "geocoder_customize": "Customize",
     "geocoder_customize_description": "Override parts of the selected preset. Options left on the preset default follow the preset.",
-    "geocoder_enabled_setting": "Use the OpenStreetMap place dataset",
-    "geocoder_enabled_setting_description": "Look up place names offline with the dataset included in Immich. Larger presets download from the dataset mirror.",
     "geocoder_error": "Dataset error",
     "geocoder_included": "Included",
     "geocoder_jobs_link": "Run Missing or All in the <link>Geocoding job</link> to look up photos you already have.",

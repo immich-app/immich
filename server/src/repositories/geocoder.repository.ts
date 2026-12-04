@@ -48,6 +48,7 @@ type Reader = ServingGeneration & {
   lease?: FileHandle;
 };
 type CachedManifest = { mirror: string; manifest: DatasetManifest };
+type GeocoderSelectionConfig = Pick<GeocoderConfig, 'preset' | 'customize'>;
 const isMissing = (error: unknown) => (error as NodeJS.ErrnoException).code === 'ENOENT';
 const generationBytes = (files: Record<string, { size: number }>) =>
   Object.values(files).reduce((total, file) => total + file.size, 0);
@@ -149,13 +150,13 @@ export class GeocoderRepository {
     }
   }
 
-  private overrides(config: GeocoderConfig) {
+  private overrides(config: GeocoderSelectionConfig) {
     const { poiTier, ...axes } = config.customize;
     return Object.fromEntries(Object.entries({ ...axes, poi_tier: poiTier }).filter(([, value]) => value !== null));
   }
 
   matchesStamp(
-    config: GeocoderConfig,
+    config: GeocoderSelectionConfig,
     stamp: geocoder.Stamp,
     manifest: geocoder.Manifest | null,
     overrides: Partial<geocoder.Selection> = this.overrides(config),
@@ -163,7 +164,7 @@ export class GeocoderRepository {
     return geocoder.stampMatches(stamp, manifest, config.preset, overrides);
   }
 
-  resolveSelection(manifest: DatasetManifest, config: GeocoderConfig) {
+  resolveSelection(manifest: DatasetManifest, config: GeocoderSelectionConfig) {
     const wanted = geocoder.resolveSelection(manifest, config.preset, this.overrides(config), 'immich');
     geocoder.resolveFiles(manifest, wanted, false);
     return wanted;

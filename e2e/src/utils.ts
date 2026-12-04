@@ -660,10 +660,17 @@ export const utils = {
 
   resetAdminConfig: async (accessToken: string) => {
     const headers = asBearerAuth(accessToken);
-    const [defaults, { machineLearning }] = await Promise.all([getConfigDefaults({ headers }), getConfig({ headers })]);
+    const [defaults, { machineLearning, reverseGeocoding }] = await Promise.all([
+      getConfigDefaults({ headers }),
+      getConfig({ headers }),
+    ]);
     const adminConfigDto = {
       ...defaults,
       machineLearning: { ...defaults.machineLearning, enabled: machineLearning.enabled },
+      reverseGeocoding: {
+        ...defaults.reverseGeocoding,
+        geocoder: { ...defaults.reverseGeocoding.geocoder, updates: reverseGeocoding.geocoder.updates },
+      },
     };
     await updateConfig({ adminConfigDto }, { headers });
   },

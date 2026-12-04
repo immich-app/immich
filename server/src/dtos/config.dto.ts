@@ -323,7 +323,6 @@ const AdminConfigSchemaWithVisibility = z
         enabled: configBool.describe('Enabled').meta({ visibility: User }),
         geocoder: z
           .object({
-            enabled: configBool.describe('Serve the geocoder dataset'),
             preset: GeocoderPresetSchema,
             updates: GeocoderUpdatesSchema,
             mirrorUrl: z
@@ -828,7 +827,6 @@ export const defaults = Object.freeze<SystemConfig>({
   reverseGeocoding: {
     enabled: true,
     geocoder: {
-      enabled: false,
       preset: GeocoderPreset.Cities,
       updates: GeocoderUpdates.Mirror,
       mirrorUrl: 'https://geoshenanigans-reverse-geocoding.t3.tigrisfiles.io/geocoder',

@@ -392,8 +392,6 @@ export type AdminConfigGeocoderCustomizeDto = {
 };
 export type AdminConfigGeocoderDto = {
     customize: AdminConfigGeocoderCustomizeDto;
-    /** Serve the geocoder dataset */
-    enabled: boolean;
     /** Trusted dataset mirror base URL */
     mirrorUrl: string;
     preset: GeocoderPreset;

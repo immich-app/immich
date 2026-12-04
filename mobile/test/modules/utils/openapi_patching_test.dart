@@ -28,7 +28,6 @@ void main() {
     test('reads reverse geocoding settings from a server without dataset support', () {
       final config = AdminConfigReverseGeocodingDto.fromJson(<String, dynamic>{'enabled': true})!;
       expect(config.enabled, isTrue);
-      expect(config.geocoder.enabled, isFalse);
       expect(config.geocoder.preset, GeocoderPreset.cities);
       expect(config.geocoder.updates, GeocoderUpdates.off);
       expect(config.geocoder.customize.region, isNull);

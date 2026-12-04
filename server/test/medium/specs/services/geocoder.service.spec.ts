@@ -46,7 +46,6 @@ it('retains quarantine across a failed repair and clears it after a worker publi
   };
   const { sut: worker, ctx } = createService();
   const config = structuredClone(defaults);
-  config.reverseGeocoding.geocoder.enabled = true;
   config.reverseGeocoding.geocoder.updates = GeocoderUpdates.Mirror;
   vi.spyOn(worker, 'getConfig').mockResolvedValue(config);
   const geocoder = ctx.getMock(GeocoderRepository);
@@ -129,7 +128,6 @@ const newGeocodingService = () => {
     mock: [JobRepository, GeocoderRepository, MapRepository, ConfigRepository],
   });
   const config = structuredClone(defaults);
-  config.reverseGeocoding.geocoder.enabled = true;
   vi.spyOn(sut, 'getConfig').mockResolvedValue(config);
   ctx
     .getMock(ConfigRepository)

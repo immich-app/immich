@@ -34,7 +34,6 @@ const credit = {
 };
 
 const enableGeocoder = (data: MockData, updates = GeocoderUpdates.Mirror) => {
-  data.adminConfig.reverseGeocoding.geocoder.enabled = true;
   data.adminConfig.reverseGeocoding.geocoder.updates = updates;
   data.geocoderStatus = {
     enabled: true,
@@ -87,11 +86,14 @@ describe('reverse geocoding settings', () => {
     await app.admin.settings.open('admin.map_reverse_geocoding_settings');
   };
 
-  test('hides the dataset settings while the geocoder is off', async ({ render, api, app }) => {
+  test('hides the dataset settings while reverse geocoding is off', async ({ data, render, api, app }) => {
+    data.adminConfig.reverseGeocoding.enabled = false;
     await render(Page, load);
     await open(app);
 
-    await expect.element(page.getByRole('switch', { name: 'admin.geocoder_enabled_setting' })).toBeVisible();
+    await expect
+      .element(page.getByRole('switch', { name: 'admin.map_reverse_geocoding_enable_description' }))
+      .not.toBeChecked();
     await expect.element(preset('admin.geocoder_preset_cities')).not.toBeInTheDocument();
     expect(api.getGeocoderStatus).not.toHaveBeenCalled();
   });
@@ -110,8 +112,7 @@ describe('reverse geocoding settings', () => {
     await expect.element(page.getByText(credit.notices[0])).toBeVisible();
   });
 
-  test('offers every preset with the bundled size before the first dataset check', async ({ data, render, app }) => {
-    data.adminConfig.reverseGeocoding.geocoder.enabled = true;
+  test('offers every preset with the bundled size before the first dataset check', async ({ render, app }) => {
     await render(Page, load);
     await open(app);
 

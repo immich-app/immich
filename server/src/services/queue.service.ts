@@ -302,7 +302,7 @@ export class QueueService extends BaseService {
     const jobs: JobItem[] = [];
 
     if (
-      config.reverseGeocoding.geocoder.enabled &&
+      config.reverseGeocoding.enabled &&
       config.reverseGeocoding.geocoder.updates === 'mirror' &&
       config.nightlyTasks.geocoderUpdate
     ) {

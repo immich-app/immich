@@ -30,6 +30,7 @@ services:
       DB_PASSWORD: postgres
       DB_DATABASE_NAME: immich
       IMMICH_CONFIG_MACHINE_LEARNING_ENABLED: 'false'
+      IMMICH_CONFIG_REVERSE_GEOCODING_GEOCODER_UPDATES: 'off'
       IMMICH_TELEMETRY_INCLUDE: all
       IMMICH_ENV: testing
       IMMICH_TEST_NEW_ADMIN_ONBOARDING_STEP: backup
@@ -37,6 +38,12 @@ services:
       IMMICH_IGNORE_MOUNT_CHECK_ERRORS: 'true'
     volumes:
       - ./test-assets:/test-assets
+      - type: bind
+        source: ${IMMICH_GEOCODER_FIXTURE:-./geocoder/fixture}/seed/cities
+        target: /build/geocoder/cities
+        read_only: true
+        bind:
+          create_host_path: false
     depends_on:
       redis:
         condition: service_started

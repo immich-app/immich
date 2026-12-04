@@ -437,7 +437,7 @@ export class MetadataService extends BaseService {
       let lookupError: unknown;
       if (config.enabled && latitude !== null && longitude !== null) {
         try {
-          location = await resolveLocation(this.geocoderRepository, this.mapRepository, config.geocoder.enabled, {
+          location = await resolveLocation(this.geocoderRepository, this.mapRepository, config.enabled, {
             latitude,
             longitude,
           });
@@ -448,7 +448,7 @@ export class MetadataService extends BaseService {
       const previousBuild = asDateString(stored?.geocodeDatasetBuild ?? null);
       const samePoint = stored && latitude === stored.latitude && longitude === stored.longitude;
       let retain = samePoint && !!lookupError;
-      if (samePoint && previousBuild && config.enabled && config.geocoder.enabled) {
+      if (samePoint && previousBuild && config.enabled) {
         const sameSelection =
           stored.geocodePreset === location.geocodePreset && stored.geocodeSelection === location.geocodeSelection;
         retain =

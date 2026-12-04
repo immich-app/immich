@@ -16,9 +16,9 @@ import { ServiceMocks, newTestService } from 'test/utils.js';
 
 vitest.useFakeTimers();
 
-const setGeocoderEnabled = (sut: SearchService, enabled: boolean) => {
+const setReverseGeocodingEnabled = (sut: SearchService, enabled: boolean) => {
   const config = structuredClone(defaults);
-  config.reverseGeocoding.geocoder.enabled = enabled;
+  config.reverseGeocoding.enabled = enabled;
   vi.spyOn(sut, 'getConfig').mockResolvedValue(config);
 };
 
@@ -56,9 +56,9 @@ describe(SearchService.name, () => {
     const name = 'place';
     const options = { lang: 'en-GB', lat: 0, lon: -108, zoom: 0 };
 
-    it.each([false, true])('uses GeoNames when geocoder enabled is %s and search is unavailable', async (enabled) => {
+    it.each([false, true])('uses GeoNames when reverse geocoding is %s and search is unavailable', async (enabled) => {
       const config = structuredClone(defaults);
-      config.reverseGeocoding.geocoder.enabled = enabled;
+      config.reverseGeocoding.enabled = enabled;
       vi.spyOn(sut, 'getConfig').mockResolvedValue(config);
       if (enabled) {
         mocks.geocoder.searchPlaces.mockResolvedValue(null);
@@ -90,7 +90,6 @@ describe(SearchService.name, () => {
 
     it('returns the eight place fields from the geocoder', async () => {
       const config = structuredClone(defaults);
-      config.reverseGeocoding.geocoder.enabled = true;
       vi.spyOn(sut, 'getConfig').mockResolvedValue(config);
       const place = {
         name: 'Fixture Crossing',
@@ -111,7 +110,6 @@ describe(SearchService.name, () => {
 
     it('omits empty place fields and an unknown country code from the geocoder', async () => {
       const config = structuredClone(defaults);
-      config.reverseGeocoding.geocoder.enabled = true;
       vi.spyOn(sut, 'getConfig').mockResolvedValue(config);
       mocks.geocoder.searchPlaces.mockResolvedValue([
         {
@@ -130,7 +128,6 @@ describe(SearchService.name, () => {
 
     it('preserves an empty result from the serving generation', async () => {
       const config = structuredClone(defaults);
-      config.reverseGeocoding.geocoder.enabled = true;
       vi.spyOn(sut, 'getConfig').mockResolvedValue(config);
       mocks.geocoder.searchPlaces.mockResolvedValue([]);
 
@@ -178,7 +175,7 @@ describe(SearchService.name, () => {
       coverAssetId: newUuid(),
     };
 
-    beforeEach(() => setGeocoderEnabled(sut, true));
+    beforeEach(() => setReverseGeocodingEnabled(sut, true));
 
     it('summarizes the assets of the user and of partners shown in the timeline', async () => {
       const auth = AuthFactory.create();
@@ -210,9 +207,9 @@ describe(SearchService.name, () => {
       expect(mocks.search.getCitySummary).not.toHaveBeenCalled();
     });
 
-    it('skips the countries and landmarks while the geocoder is off', async () => {
+    it('skips the countries and landmarks while reverse geocoding is off', async () => {
       const auth = AuthFactory.create();
-      setGeocoderEnabled(sut, false);
+      setReverseGeocodingEnabled(sut, false);
       mocks.partner.getAll.mockResolvedValue([]);
       mocks.search.getCitySummary.mockResolvedValue([{ ...city, geocoded: false }]);
 
@@ -250,7 +247,7 @@ describe(SearchService.name, () => {
       coverAssetId: newUuid(),
     };
 
-    beforeEach(() => setGeocoderEnabled(sut, true));
+    beforeEach(() => setReverseGeocodingEnabled(sut, true));
 
     it('reads the first page of the landmarks matching the query', async () => {
       const auth = AuthFactory.create();
@@ -292,8 +289,8 @@ describe(SearchService.name, () => {
       expect(mocks.search.getLandmarkPage).not.toHaveBeenCalled();
     });
 
-    it('returns an empty page while the geocoder is off', async () => {
-      setGeocoderEnabled(sut, false);
+    it('returns an empty page while reverse geocoding is off', async () => {
+      setReverseGeocodingEnabled(sut, false);
 
       await expect(sut.getLandmarks(AuthFactory.create(), { size: 2 })).resolves.toEqual({
         items: [],

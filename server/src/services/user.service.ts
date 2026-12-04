@@ -44,7 +44,7 @@ import { getPreferences, getPreferencesPartial, mergePreferences } from 'src/uti
 import { generateProfileImage } from 'src/utils/profile-image.js';
 
 const isAdminOnboardingStepApplicable = (stepId: string, { reverseGeocoding }: SystemConfig) =>
-  stepId !== GEOCODER_ADMIN_ONBOARDING_STEP || (reverseGeocoding.enabled && reverseGeocoding.geocoder.enabled);
+  stepId !== GEOCODER_ADMIN_ONBOARDING_STEP || reverseGeocoding.enabled;
 
 @Injectable()
 export class UserService extends BaseService {

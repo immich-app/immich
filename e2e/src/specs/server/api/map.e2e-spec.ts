@@ -137,19 +137,43 @@ describe('/map', () => {
         name: 'Vaucluse',
         lat: -33.85897705866313,
         lon: 151.27849073027048,
-        results: [{ city: 'Vaucluse', state: 'New South Wales', country: 'Australia' }],
+        results: [
+          {
+            city: 'Vaucluse',
+            state: 'New South Wales',
+            country: 'Australia',
+            displayName: 'Vaucluse, New South Wales, Australia',
+            landmark: null,
+          },
+        ],
       },
       {
         name: 'Ravenhall',
         lat: -37.76573239917475,
         lon: 144.7524531648833,
-        results: [{ city: 'Ravenhall', state: 'Victoria', country: 'Australia' }],
+        results: [
+          {
+            city: 'Ravenhall',
+            state: 'Victoria',
+            country: 'Australia',
+            displayName: 'Ravenhall, Victoria, Australia',
+            landmark: null,
+          },
+        ],
       },
       {
         name: 'Scarborough',
         lat: -31.894346156789997,
         lon: 115.75761710390464,
-        results: [{ city: 'Scarborough', state: 'Western Australia', country: 'Australia' }],
+        results: [
+          {
+            city: 'Scarborough',
+            state: 'Western Australia',
+            country: 'Australia',
+            displayName: 'Scarborough, Western Australia, Australia',
+            landmark: null,
+          },
+        ],
       },
     ];
 
@@ -161,6 +185,14 @@ describe('/map', () => {
       expect(Array.isArray(body)).toBe(true);
       expect(body.length).toBe(results.length);
       expect(body).toEqual(results);
+    });
+
+    it('should return no place in the open ocean', async () => {
+      const { status, body } = await request(app)
+        .get('/map/reverse-geocode?lat=0&lon=0')
+        .set('Authorization', `Bearer ${admin.accessToken}`);
+      expect(status).toBe(200);
+      expect(body).toEqual([]);
     });
   });
 });

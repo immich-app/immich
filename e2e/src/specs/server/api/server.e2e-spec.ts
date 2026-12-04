@@ -55,6 +55,13 @@ describe('/server', () => {
         libvips: expect.any(String),
         exiftool: expect.any(String),
         licensed: false,
+        geocoderCredits: [
+          expect.objectContaining({
+            id: 'osm',
+            text: '© OpenStreetMap contributors',
+            url: 'https://www.openstreetmap.org/copyright',
+          }),
+        ],
       });
     });
   });

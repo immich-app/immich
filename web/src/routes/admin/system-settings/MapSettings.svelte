@@ -25,11 +25,7 @@
 
   const handleBeforeSave = () => {
     const { enabled, geocoder } = configToEdit.reverseGeocoding;
-    regeocodeOnSave =
-      regeocode &&
-      enabled &&
-      geocoder.enabled &&
-      isGeocoderSelectionChanged(geocoder, config.reverseGeocoding.geocoder);
+    regeocodeOnSave = regeocode && enabled && isGeocoderSelectionChanged(geocoder, config.reverseGeocoding.geocoder);
     return Promise.resolve(true);
   };
 
@@ -105,7 +101,8 @@
             <GeocoderSettings
               bind:geocoder={configToEdit.reverseGeocoding.geocoder}
               saved={config.reverseGeocoding.geocoder}
-              reverseGeocodingEnabled={configToEdit.reverseGeocoding.enabled}
+              enabled={configToEdit.reverseGeocoding.enabled}
+              savedEnabled={config.reverseGeocoding.enabled}
               bind:regeocode
             />
           </div>

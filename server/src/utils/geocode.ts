@@ -8,6 +8,7 @@ import type { SystemConfig } from 'src/dtos/config.dto.js';
 import type { AssetLocationDto, GeocodeAnswerDto } from 'src/dtos/location.dto.js';
 import { GeocodeLandmarkSourceSchema, GeocoderPresetSchema } from 'src/enum.js';
 import type { ConfigRepository } from 'src/repositories/config.repository.js';
+import type { GeocoderConfig } from 'src/repositories/geocoder-mirror.repository.js';
 import type { GeocoderRepository } from 'src/repositories/geocoder.repository.js';
 import type { GeoPoint, MapRepository } from 'src/repositories/map.repository.js';
 import type { GeocodingTarget } from 'src/types.js';
@@ -57,6 +58,11 @@ export const geocoderSearchBudget = ({ mode, poi_tier }: geocoder.Selection) => 
   return mode === 'admin-minimal' ? GeocoderSearchBudget.cities : GeocoderSearchBudget.streets;
 };
 
+export const asGeocoderConfig = ({ enabled, geocoder }: SystemConfig['reverseGeocoding']): GeocoderConfig => ({
+  ...geocoder,
+  enabled,
+});
+
 export function geocoderPaths(env: ConfigRepository) {
   const { storage, resourcePaths } = env.getEnv();
   return {
@@ -88,7 +94,7 @@ export async function geocodingTarget(
   env: ConfigRepository,
   config: SystemConfig['reverseGeocoding'],
 ): Promise<GeocodingReadiness> {
-  if (!config.enabled || !config.geocoder.enabled) {
+  if (!config.enabled) {
     return { reason: 'disabled' };
   }
   const serving = reader.serving();

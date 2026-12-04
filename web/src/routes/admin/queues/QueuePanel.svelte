@@ -42,7 +42,7 @@
     [QueueName.Geocoding]: {
       allText: $t('all'),
       missingText: $t('missing'),
-      disabled: !reverseGeocoding.enabled || !reverseGeocoding.geocoder.enabled,
+      disabled: !reverseGeocoding.enabled,
     },
     [QueueName.Library]: {
       missingText: $t('rescan'),

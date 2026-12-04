@@ -28,13 +28,13 @@ describe('/server-info', () => {
   });
 
   describe('GET /system-metadata/reverse-geocoding-state', () => {
-    it('should be empty while no place dataset is served', async () => {
+    it('should describe the bundled place dataset', async () => {
       const { status, body } = await request(app)
         .get('/system-metadata/reverse-geocoding-state')
         .set('Authorization', `Bearer ${admin.accessToken}`);
 
       expect(status).toBe(200);
-      expect(body).toEqual({ lastUpdate: null, lastImportFileName: null });
+      expect(body).toEqual({ lastUpdate: '2026-12-02', lastImportFileName: 'bundled-2026-12-02' });
     });
   });
 });

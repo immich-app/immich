@@ -163,7 +163,6 @@ const updatedConfig = Object.freeze<SystemConfig>({
   reverseGeocoding: {
     enabled: true,
     geocoder: {
-      enabled: false,
       preset: GeocoderPreset.Cities,
       updates: GeocoderUpdates.Mirror,
       mirrorUrl: 'https://geoshenanigans-reverse-geocoding.t3.tigrisfiles.io/geocoder',

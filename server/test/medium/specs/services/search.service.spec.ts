@@ -90,7 +90,6 @@ const seedSmartSearch = async ({ ctx }: ReturnType<typeof setup>, steps: number[
 const geocoderSetup = () => {
   const context = setup();
   const config = structuredClone(defaults);
-  config.reverseGeocoding.geocoder.enabled = true;
   vi.spyOn(context.sut, 'getConfig').mockResolvedValue(config);
   return context;
 };
