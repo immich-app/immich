@@ -18,12 +18,12 @@ describe(SessionController.name, () => {
   });
 
   describe('POST /sessions', () => {
-    it.each([null, ''])('should store %j as an empty device type and OS', async (value) => {
+    it.each([null, ''])('should store %j as a null device type and an empty OS', async (value) => {
       const { status } = await request(ctx.getHttpServer())
         .post('/sessions')
         .send({ deviceType: value, deviceOS: value });
       expect(status).toEqual(201);
-      expect(service.create).toHaveBeenCalledWith(undefined, { deviceType: '', deviceOS: '' });
+      expect(service.create).toHaveBeenCalledWith(undefined, { deviceType: null, deviceOS: '' });
     });
   });
 });
