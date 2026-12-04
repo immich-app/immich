@@ -2689,11 +2689,11 @@ export type GeoSummaryLandmarkDto = {
 export type SearchGeoSummaryResponseDto = {
     /** Cities with images, in name order */
     cities: GeoSummaryCityDto[];
-    /** Countries with images, most assets first */
+    /** Countries with images, most assets first; empty while the geocoder is off */
     countries: GeoSummaryCountryDto[];
     /** Whether any summarized asset has a geocoder answer */
     geocoded: boolean;
-    /** Landmarks with images, most assets first */
+    /** Landmarks with images, most assets first; empty while the geocoder is off */
     landmarks: GeoSummaryLandmarkDto[];
 };
 export type IdsFilter = {

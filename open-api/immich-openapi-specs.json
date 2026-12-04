@@ -30545,7 +30545,7 @@
             "type": "array"
           },
           "countries": {
-            "description": "Countries with images, most assets first",
+            "description": "Countries with images, most assets first; empty while the geocoder is off",
             "items": {
               "$ref": "#/components/schemas/GeoSummaryCountryDto"
             },
@@ -30556,7 +30556,7 @@
             "type": "boolean"
           },
           "landmarks": {
-            "description": "Landmarks with images, most assets first",
+            "description": "Landmarks with images, most assets first; empty while the geocoder is off",
             "items": {
               "$ref": "#/components/schemas/GeoSummaryLandmarkDto"
             },

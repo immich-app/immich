@@ -542,9 +542,13 @@ const GeoSummaryLandmarkSchema = z
 
 export class SearchGeoSummaryResponseDto extends createZodDto({
   geocoded: z.boolean().describe('Whether any summarized asset has a geocoder answer'),
-  countries: z.array(GeoSummaryCountrySchema).describe('Countries with images, most assets first'),
+  countries: z
+    .array(GeoSummaryCountrySchema)
+    .describe('Countries with images, most assets first; empty while the geocoder is off'),
   cities: z.array(GeoSummaryCitySchema).describe('Cities with images, in name order'),
-  landmarks: z.array(GeoSummaryLandmarkSchema).describe('Landmarks with images, most assets first'),
+  landmarks: z
+    .array(GeoSummaryLandmarkSchema)
+    .describe('Landmarks with images, most assets first; empty while the geocoder is off'),
 }) {}
 
 type Geocoded = { geocoded: boolean };
