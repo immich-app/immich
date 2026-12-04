@@ -30179,6 +30179,13 @@
             "type": [
               "string",
               "null"
+            ],
+            "x-immich-history": [
+              {
+                "description": "Empty strings are deprecated; use null instead. In v5, null will be returned instead of an empty string, and empty strings will be rejected.",
+                "state": "Updated",
+                "version": "v4.0.0"
+              }
             ]
           },
           "expiresAt": {
@@ -30196,6 +30203,13 @@
             "type": [
               "string",
               "null"
+            ],
+            "x-immich-history": [
+              {
+                "description": "Empty strings are deprecated; use null instead. In v5, null will be returned instead of an empty string, and empty strings will be rejected.",
+                "state": "Updated",
+                "version": "v4.0.0"
+              }
             ]
           },
           "showMetadata": {
@@ -30234,6 +30248,13 @@
             "type": [
               "string",
               "null"
+            ],
+            "x-immich-history": [
+              {
+                "description": "Empty strings are deprecated; use null instead. In v5, null will be returned instead of an empty string, and empty strings will be rejected.",
+                "state": "Updated",
+                "version": "v4.0.0"
+              }
             ]
           },
           "expiresAt": {
@@ -30251,6 +30272,13 @@
             "type": [
               "string",
               "null"
+            ],
+            "x-immich-history": [
+              {
+                "description": "Empty strings are deprecated; use null instead. In v5, null will be returned instead of an empty string, and empty strings will be rejected.",
+                "state": "Updated",
+                "version": "v4.0.0"
+              }
             ]
           },
           "showMetadata": {
