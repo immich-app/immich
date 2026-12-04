@@ -89,7 +89,7 @@ export class JobService extends BaseService {
       const response = await this.jobRepository.run(job);
       await this.eventRepository.emit('JobSuccess', { job, response });
       if (response && typeof response === 'string' && [JobStatus.Success, JobStatus.Skipped].includes(response)) {
-        await this.onDone(job);
+        await this.onDone(job, response);
       }
     } catch (error: Error | any) {
       await this.eventRepository.emit('JobError', { job, error });
@@ -100,10 +100,14 @@ export class JobService extends BaseService {
   }
 
   /** Queue follow up jobs */
-  private async onDone(item: JobItem) {
+  private async onDone(item: JobItem, status: JobStatus) {
     switch (item.name) {
       case JobName.SidecarCheck: {
-        await this.jobRepository.queue({ name: JobName.AssetExtractMetadata, data: item.data });
+        const { id, source, force } = item.data;
+        const shouldExtractMetadata = status === JobStatus.Success || source === 'upload' || force === true;
+        if (shouldExtractMetadata) {
+          await this.jobRepository.queue({ name: JobName.AssetExtractMetadata, data: { id, source } });
+        }
         break;
       }
 

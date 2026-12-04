@@ -422,7 +422,7 @@ export class MetadataService extends BaseService {
   async handleQueueSidecar({ force }: JobOf<JobName.SidecarQueueAll>): Promise<JobStatus> {
     for await (const assets of batched(this.assetJobRepository.streamForSidecar(force))) {
       await this.jobRepository.queueAll(
-        assets.map((asset) => ({ name: JobName.SidecarCheck, data: { id: asset.id } })),
+        assets.map((asset) => ({ name: JobName.SidecarCheck, data: { id: asset.id, force } })),
       );
     }
 
