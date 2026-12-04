@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { geocoderAdminOnboardingStepId } from '#lib/constants.ts';
   import { createMutation, createPreloadedQuery, createQuery } from '#lib/queries/client.ts';
   import { getServerConfigQuery } from '#lib/queries/server-info.query.ts';
   import { updateAdminOnboardingMutation } from '#lib/queries/system-metadata.query.ts';
@@ -56,7 +57,11 @@
     },
     backup: { component: OnboardingBackup, title: 'admin.backup_onboarding_title', icon: mdiCloudCheckOutline },
     mobile_app: { component: OnboardingMobileApp, title: 'mobile_app', icon: mdiCellphoneArrowDownVariant },
-    geocoder: { component: OnboardingGeocoder, title: 'admin.geocoder_onboarding_title', icon: mdiMapMarkerOutline },
+    [geocoderAdminOnboardingStepId]: {
+      component: OnboardingGeocoder,
+      title: 'admin.geocoder_onboarding_title',
+      icon: mdiMapMarkerOutline,
+    },
   };
 
   const server = createPreloadedQuery(getServerConfigQuery);

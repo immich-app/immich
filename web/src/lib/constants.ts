@@ -15,6 +15,8 @@ export const initialOnboardingSteps: readonly { id: string; admin?: true }[] = [
 
 export const legacyAdminOnboardingStepIds = initialOnboardingSteps.filter(({ admin }) => admin).map(({ id }) => id);
 
+export const geocoderAdminOnboardingStepId = 'geocoder';
+
 export const openStreetMapCopyrightUrl = 'https://www.openstreetmap.org/copyright';
 
 export enum ProjectionType {

@@ -1,4 +1,4 @@
-import { initialOnboardingSteps, legacyAdminOnboardingStepIds } from '#lib/constants.ts';
+import { geocoderAdminOnboardingStepId, initialOnboardingSteps, legacyAdminOnboardingStepIds } from '#lib/constants.ts';
 import { authManager } from '#lib/managers/auth-manager.svelte.ts';
 import { queryClient } from '#lib/queries/client.ts';
 import { getServerConfigQuery } from '#lib/queries/server-info.query.ts';
@@ -9,7 +9,10 @@ import { redirect } from '@sveltejs/kit';
 
 const initialStepIds = new Set(initialOnboardingSteps.map(({ id }) => id));
 
-export const adminOnboardingStepIds: readonly string[] = [...legacyAdminOnboardingStepIds, 'geocoder'];
+export const adminOnboardingStepIds: readonly string[] = [
+  ...legacyAdminOnboardingStepIds,
+  geocoderAdminOnboardingStepId,
+];
 
 export const getPendingAdminSteps = (
   progress: AdminOnboardingProgressResponseDto | null,
