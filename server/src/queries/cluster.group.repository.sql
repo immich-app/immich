@@ -63,7 +63,7 @@ where
   and "user"."deletedAt" is null
 order by
   "user"."id" = $2 desc,
-  "user"."name" asc
+  "user"."name" asc nulls first
 
 -- ClusterGroupRepository.deleteRequest
 delete from "cluster_group_request"

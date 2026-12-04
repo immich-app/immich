@@ -46,7 +46,7 @@ select
         order by
           "album_user"."role",
           "album_user"."userId" = $2 desc,
-          "user"."name" asc
+          "user"."name" asc nulls first
       ) as agg
   ) as "albumUsers",
   (
@@ -115,7 +115,7 @@ select
         order by
           "album_user"."role",
           "album_user"."userId" = $1 desc,
-          "user"."name" asc
+          "user"."name" asc nulls first
       ) as agg
   ) as "albumUsers"
 from
@@ -212,7 +212,7 @@ select
         order by
           "album_user"."role",
           "album_user"."userId" = $1 desc,
-          "user"."name" asc
+          "user"."name" asc nulls first
       ) as agg
   ) as "albumUsers",
   (
@@ -384,7 +384,7 @@ select
           "album_user"."albumId" = "album"."id"
         order by
           "album_user"."role",
-          "user"."name" asc
+          "user"."name" asc nulls first
       ) as agg
   ) as "albumUsers"
 from

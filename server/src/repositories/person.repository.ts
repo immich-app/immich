@@ -126,7 +126,7 @@ const withSharing = (userId: string) => (eb: ExpressionBuilder<DB, 'person'>) =>
       .select('person_user.role')
       .whereRef('person_user.personGroupId', '=', 'person.personGroupId')
       .where('person_user.sharedWithId', '=', userId)
-      .orderBy('user.name'),
+      .orderBy('user.name', (ob) => ob.asc().nullsFirst()),
   )
     .$castTo<PersonUser[]>()
     .as('sharedBy'),
@@ -140,7 +140,7 @@ const withSharing = (userId: string) => (eb: ExpressionBuilder<DB, 'person'>) =>
       .select('person_user.role')
       .whereRef('person_user.personGroupId', '=', 'person.personGroupId')
       .where('person_user.sharedById', '=', userId)
-      .orderBy('user.name'),
+      .orderBy('user.name', (ob) => ob.asc().nullsFirst()),
   )
     .$castTo<PersonUser[]>()
     .as('sharedWith'),
