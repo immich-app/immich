@@ -418,33 +418,6 @@ export class SearchRepository {
     });
   }
 
-  @GenerateSql({ params: [DummyValue.STRING] })
-  searchPlaces(placeName: string) {
-    return this.db
-      .selectFrom('geodata_places')
-      .selectAll()
-      .where(
-        () =>
-          // kysely doesn't support trigram %>> or <->>> operators
-          sql`
-            f_unaccent(name) %>> f_unaccent(${placeName}) or
-            f_unaccent("admin2Name") %>> f_unaccent(${placeName}) or
-            f_unaccent("admin1Name") %>> f_unaccent(${placeName}) or
-            f_unaccent("alternateNames") %>> f_unaccent(${placeName})
-          `,
-      )
-      .orderBy(
-        sql`
-          coalesce(f_unaccent(name) <->>> f_unaccent(${placeName}), 0.1) +
-          coalesce(f_unaccent("admin2Name") <->>> f_unaccent(${placeName}), 0.1) +
-          coalesce(f_unaccent("admin1Name") <->>> f_unaccent(${placeName}), 0.1) +
-          coalesce(f_unaccent("alternateNames") <->>> f_unaccent(${placeName}), 0.1)
-        `,
-      )
-      .limit(20)
-      .execute();
-  }
-
   @GenerateSql({ params: [[DummyValue.UUID]] })
   getAssetsByCity(userIds: string[]) {
     return this.db

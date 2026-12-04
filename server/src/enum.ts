@@ -396,7 +396,6 @@ export const ConfigSourceSchema = z
 
 export enum SystemMetadataKey {
   MediaLocation = 'MediaLocation',
-  ReverseGeocodingState = 'reverse-geocoding-state',
   FacialRecognitionState = 'facial-recognition-state',
   MemoriesState = 'memories-state',
   AdminOnboarding = 'admin-onboarding',
@@ -1054,7 +1053,6 @@ export enum VectorIndex {
 }
 
 export enum DatabaseLock {
-  GeodataImport = 100,
   Migrations = 200,
   SystemFileMounts = 300,
   StorageTemplateMigration = 420,

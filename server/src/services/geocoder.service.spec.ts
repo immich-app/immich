@@ -211,6 +211,14 @@ describe(GeocoderService.name, () => {
     expect(mocks.asset.updateGeocodeLocations).not.toHaveBeenCalled();
   });
 
+  it('retries a batch whose dataset closed during the lookup', async () => {
+    const { sut, mocks } = setup();
+    mocks.asset.getExifLocations.mockResolvedValue([pending]);
+    mocks.geocoder.reverse.mockResolvedValue(null);
+    await expect(sut.geocodeAssets({ ...geocoding, ids: ['asset'] })).rejects.toThrow('swapped during the batch');
+    expect(mocks.asset.updateGeocodeLocations).not.toHaveBeenCalled();
+  });
+
   it('discards the batch when its lookup came from a newly selected dataset', async () => {
     const { sut, mocks } = setup();
     mocks.asset.getExifLocations.mockResolvedValue([pending]);

@@ -486,20 +486,12 @@ export class ExifTestContext extends MediumTestContext<typeof MetadataService> {
         SystemMetadataRepository,
         TagRepository,
       ],
-      mock: [
-        ConfigRepository,
-        EventRepository,
-        GeocoderRepository,
-        LoggingRepository,
-        MapRepository,
-        StorageRepository,
-      ],
+      mock: [ConfigRepository, EventRepository, GeocoderRepository, LoggingRepository, StorageRepository],
     });
 
     this.getMock(ConfigRepository).getEnv.mockReturnValue(mockEnvData({}));
     this.getMock(EventRepository).emit.mockResolvedValue();
     this.getMock(GeocoderRepository).reverse.mockResolvedValue(null);
-    this.getMock(MapRepository).reverseGeocode.mockResolvedValue({ country: null, state: null, city: null });
     this.getMock(StorageRepository).stat.mockResolvedValue(mockStats as Stats);
   }
 
@@ -580,7 +572,6 @@ export class MetadataTestContext extends MediumTestContext<typeof MetadataServic
         GeocoderRepository,
         JobRepository,
         LoggingRepository,
-        MapRepository,
         StorageRepository,
       ],
     });
@@ -591,7 +582,6 @@ export class MetadataTestContext extends MediumTestContext<typeof MetadataServic
     this.getMock(ConfigRepository).getEnv.mockReturnValue(mockEnvData({}));
     this.getMock(EventRepository).emit.mockResolvedValue();
     this.getMock(GeocoderRepository).reverse.mockResolvedValue(null);
-    this.getMock(MapRepository).reverseGeocode.mockResolvedValue({ country: null, state: null, city: null });
 
     const storage = this.getMock(StorageRepository);
     storage.stat.mockImplementation((path) =>
@@ -809,7 +799,7 @@ const newMockRepository = <T>(key: ClassConstructor<T>) => {
     }
 
     case MapRepository: {
-      return automock(MapRepository, { args: [undefined, undefined, { setContext: () => {} }] });
+      return automock(MapRepository);
     }
 
     case TelemetryRepository: {

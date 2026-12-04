@@ -1,4 +1,4 @@
-import { BadRequestException, UnauthorizedException } from '@nestjs/common';
+import { BadRequestException, ServiceUnavailableException, UnauthorizedException } from '@nestjs/common';
 import { beforeEach, vitest } from 'vitest';
 import { mapAsset } from 'src/dtos/asset-response.dto.js';
 import { defaults } from 'src/dtos/config.dto.js';
@@ -56,36 +56,18 @@ describe(SearchService.name, () => {
     const name = 'place';
     const options = { lang: 'en-GB', lat: 0, lon: -108, zoom: 0 };
 
-    it.each([false, true])('uses GeoNames when reverse geocoding is %s and search is unavailable', async (enabled) => {
-      const config = structuredClone(defaults);
-      config.reverseGeocoding.enabled = enabled;
-      vi.spyOn(sut, 'getConfig').mockResolvedValue(config);
-      if (enabled) {
-        mocks.geocoder.searchPlaces.mockResolvedValue(null);
-      }
-      mocks.search.searchPlaces.mockResolvedValue([
-        {
-          id: 42,
-          name: 'my place',
-          latitude: 420,
-          longitude: 69,
-          admin1Code: null,
-          admin1Name: null,
-          admin2Code: null,
-          admin2Name: null,
-          alternateNames: null,
-          countryCode: 'US',
-          modificationDate: new Date(),
-        },
-      ]);
+    it('returns no places without searching while reverse geocoding is off', async () => {
+      setReverseGeocodingEnabled(sut, false);
 
-      await expect(sut.searchPlaces({ name, ...options })).resolves.toEqual([
-        { name: 'my place', latitude: 420, longitude: 69 },
-      ]);
-      expect(mocks.search.searchPlaces).toHaveBeenCalledWith(name);
-      if (!enabled) {
-        expect(mocks.geocoder.searchPlaces).not.toHaveBeenCalled();
-      }
+      await expect(sut.searchPlaces({ name, ...options })).resolves.toEqual([]);
+      expect(mocks.geocoder.searchPlaces).not.toHaveBeenCalled();
+    });
+
+    it('reports place search as unavailable while no dataset search is open', async () => {
+      setReverseGeocodingEnabled(sut, true);
+      mocks.geocoder.searchPlaces.mockResolvedValue(null);
+
+      await expect(sut.searchPlaces({ name, ...options })).rejects.toBeInstanceOf(ServiceUnavailableException);
     });
 
     it('returns the eight place fields from the geocoder', async () => {
@@ -105,7 +87,6 @@ describe(SearchService.name, () => {
       const { country_code: countryCode, ...fields } = place;
       await expect(sut.searchPlaces({ name, ...options })).resolves.toEqual([{ ...fields, countryCode }]);
       expect(mocks.geocoder.searchPlaces).toHaveBeenCalledWith(name, options);
-      expect(mocks.search.searchPlaces).not.toHaveBeenCalled();
     });
 
     it('omits empty place fields and an unknown country code from the geocoder', async () => {
@@ -132,7 +113,6 @@ describe(SearchService.name, () => {
       mocks.geocoder.searchPlaces.mockResolvedValue([]);
 
       await expect(sut.searchPlaces({ name })).resolves.toEqual([]);
-      expect(mocks.search.searchPlaces).not.toHaveBeenCalled();
     });
   });
 

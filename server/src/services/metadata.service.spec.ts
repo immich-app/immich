@@ -125,20 +125,6 @@ describe(MetadataService.name, () => {
     expect(sut).toBeDefined();
   });
 
-  describe('onBootstrapEvent', () => {
-    it('should pause and resume queue during init', async () => {
-      mocks.job.pause.mockResolvedValue();
-      mocks.map.init.mockResolvedValue();
-      mocks.job.resume.mockResolvedValue();
-
-      await sut.onBootstrap();
-
-      expect(mocks.job.pause).toHaveBeenCalledTimes(1);
-      expect(mocks.map.init).toHaveBeenCalledTimes(1);
-      expect(mocks.job.resume).toHaveBeenCalledTimes(1);
-    });
-  });
-
   describe('onConfigInit', () => {
     it('should update metadata processing concurrency', () => {
       sut.onConfigInit({ newConfig: defaults });
@@ -475,7 +461,6 @@ describe(MetadataService.name, () => {
           });
         } else if (failure === 'reader unavailable') {
           mocks.geocoder.reverse.mockResolvedValue(null);
-          mocks.map.reverseGeocode.mockResolvedValue({ city: 'Legacy', state: null, country: null });
         } else {
           mocks.geocoder.reverse.mockRejectedValue(new Error('lookup failed'));
         }
@@ -506,11 +491,40 @@ describe(MetadataService.name, () => {
       },
     );
 
+    it('keeps the place names of an unchanged point while no dataset is open', async () => {
+      const { asset, stored } = setupGeocoding();
+      mocks.asset.getExifLocations.mockResolvedValue([{ ...stored, geocodeDatasetBuild: null }]);
+      mocks.geocoder.reverse.mockResolvedValue(null);
+
+      await sut.handleMetadataExtraction({ id: asset.id });
+
+      const { exif } = mocks.asset.upsertExif.mock.calls[0][0] as UpsertExifOptions;
+      expect(exif).not.toHaveProperty('city');
+      expect(exif).not.toHaveProperty('geocodeDatasetBuild');
+    });
+
+    it('clears the place names of a moved point while no dataset is open', async () => {
+      const { asset, stored } = setupGeocoding();
+      mocks.asset.getExifLocations.mockResolvedValue([{ ...stored, latitude: 40, longitude: -109 }]);
+      mocks.geocoder.reverse.mockResolvedValue(null);
+
+      await sut.handleMetadataExtraction({ id: asset.id });
+
+      expect(mocks.asset.upsertExif).toHaveBeenCalledWith(
+        expect.objectContaining({
+          exif: expect.objectContaining({ city: null, state: null, country: null, geocodeDatasetBuild: null }),
+        }),
+      );
+    });
+
     it('should apply reverse geocoding', async () => {
       const asset = AssetFactory.from().exif({ latitude: 10, longitude: 20 }).build();
       mocks.assetJob.getForMetadataExtraction.mockResolvedValue(getForMetadataExtraction(asset));
       mocks.systemMetadata.get.mockResolvedValue({ reverseGeocoding: { enabled: true } });
-      mocks.map.reverseGeocode.mockResolvedValue({ city: 'City', state: 'State', country: 'Country' });
+      mocks.geocoder.reverse.mockResolvedValue({
+        answer: { licence: 'ODbL', address: { city: 'City', state: 'State', country: 'Country', country_code: 'cc' } },
+        stamp: geocoderStamp,
+      });
       mocks.storage.stat.mockResolvedValue({
         size: 123_456,
         mtime: asset.fileModifiedAt,

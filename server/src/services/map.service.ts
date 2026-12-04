@@ -1,6 +1,12 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, ServiceUnavailableException } from '@nestjs/common';
 import { AuthDto } from 'src/dtos/auth.dto.js';
-import { MapMarkerDto, MapMarkerResponseDto, MapReverseGeocodeDto, mapMarker } from 'src/dtos/map.dto.js';
+import {
+  MapMarkerDto,
+  MapMarkerResponseDto,
+  MapReverseGeocodeDto,
+  MapReverseGeocodeResponseDto,
+  mapMarker,
+} from 'src/dtos/map.dto.js';
 import { BaseService } from 'src/services/base.service.js';
 import { getMyPartnerIds } from 'src/utils/asset.util.js';
 import { resolveLocation } from 'src/utils/geocode.js';
@@ -20,17 +26,24 @@ export class MapService extends BaseService {
     return markers.map((marker) => mapMarker(marker));
   }
 
-  async reverseGeocode(dto: MapReverseGeocodeDto) {
-    const { lat: latitude, lon: longitude } = dto;
+  async reverseGeocode({
+    lat: latitude,
+    lon: longitude,
+  }: MapReverseGeocodeDto): Promise<MapReverseGeocodeResponseDto[]> {
     const { reverseGeocoding } = await this.getConfig({ withCache: true });
-    const location = await resolveLocation(this.geocoderRepository, this.mapRepository, reverseGeocoding.enabled, {
-      latitude,
-      longitude,
-    });
-    const { city, state, country, geocodeDisplayName: displayName, geocodeLandmark: landmark } = location;
-    if (location.geocodeDatasetBuild && !(city || state || country || landmark || displayName)) {
+    if (!reverseGeocoding.enabled) {
       return [];
     }
-    return [{ city, state, country, ...(location.geocodeDatasetBuild && { displayName, landmark }) }];
+
+    const location = await resolveLocation(this.geocoderRepository, { latitude, longitude });
+    if (!location) {
+      throw new ServiceUnavailableException('Place dataset not available');
+    }
+
+    const { city, state, country, geocodeDisplayName: displayName, geocodeLandmark: landmark } = location;
+    if (!(city || state || country || landmark || displayName)) {
+      return [];
+    }
+    return [{ city, state, country, displayName, landmark }];
   }
 }

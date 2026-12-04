@@ -12,7 +12,6 @@ import { GeocoderMirrorRepository, type DatasetManifest } from 'src/repositories
 import { GeocoderRepository } from 'src/repositories/geocoder.repository.js';
 import { JobRepository } from 'src/repositories/job.repository.js';
 import { LoggingRepository } from 'src/repositories/logging.repository.js';
-import { MapRepository } from 'src/repositories/map.repository.js';
 import { SystemMetadataRepository } from 'src/repositories/system-metadata.repository.js';
 import type { DB } from 'src/schema/index.js';
 import { GeocoderService } from 'src/services/geocoder.service.js';
@@ -125,7 +124,7 @@ const newGeocodingService = () => {
   const { sut, ctx } = newMediumService(GeocoderService, {
     database,
     real: [AssetRepository, AssetJobRepository, LoggingRepository],
-    mock: [JobRepository, GeocoderRepository, MapRepository, ConfigRepository],
+    mock: [JobRepository, GeocoderRepository, ConfigRepository],
   });
   const config = structuredClone(defaults);
   vi.spyOn(sut, 'getConfig').mockResolvedValue(config);
@@ -149,10 +148,9 @@ it('runs Missing and All using only stored coordinates and changes only distinct
   reader.reverse.mockImplementation((lat) =>
     Promise.resolve({
       stamp,
-      answer: lat === 39 ? { licence: 'ODbL', address: { village, country: 'USA', country_code: 'US' } } : {},
+      answer: lat === 39 ? { licence: 'ODbL', address: { village, country: 'United States', country_code: 'US' } } : {},
     }),
   );
-  ctx.getMock(MapRepository).getCountryName.mockResolvedValue('United States');
   const jobs = ctx.getMock(JobRepository);
   jobs.queue.mockResolvedValue();
   const { user } = await ctx.newUser();
@@ -184,7 +182,7 @@ it('runs Missing and All using only stored coordinates and changes only distinct
     city: village,
     geocodeAddressVillage: village,
     country: 'United States',
-    geocodeAddressCountry: 'USA',
+    geocodeAddressCountry: 'United States',
   });
   expect(empty.geocodeDatasetBuild).toBeTruthy();
   await rerun(false);

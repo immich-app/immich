@@ -557,11 +557,11 @@ export class GeocoderService extends BaseService {
       if (latitude === null || longitude === null || (!force && answered)) {
         continue;
       }
-      const location = await resolveLocation(this.geocoderRepository, this.mapRepository, true, {
-        latitude,
-        longitude,
-      });
-      if (!isSameGeocodingTarget(target, { preset: location.geocodePreset, selection: location.geocodeSelection })) {
+      const location = await resolveLocation(this.geocoderRepository, { latitude, longitude });
+      if (
+        !location ||
+        !isSameGeocodingTarget(target, { preset: location.geocodePreset, selection: location.geocodeSelection })
+      ) {
         if (await this.isCurrentGeocodingRequest(request)) {
           throw new Error(`Geocoding request ${requestId} read a dataset that was swapped during the batch`);
         }

@@ -288,30 +288,6 @@ where
   "cte"."distance" <= $4
 rollback
 
--- SearchRepository.searchPlaces
-select
-  *
-from
-  "geodata_places"
-where
-  f_unaccent (name) %>> f_unaccent ($1)
-  or f_unaccent ("admin2Name") %>> f_unaccent ($2)
-  or f_unaccent ("admin1Name") %>> f_unaccent ($3)
-  or f_unaccent ("alternateNames") %>> f_unaccent ($4)
-order by
-  coalesce(f_unaccent (name) <->>> f_unaccent ($5), 0.1) + coalesce(
-    f_unaccent ("admin2Name") <->>> f_unaccent ($6),
-    0.1
-  ) + coalesce(
-    f_unaccent ("admin1Name") <->>> f_unaccent ($7),
-    0.1
-  ) + coalesce(
-    f_unaccent ("alternateNames") <->>> f_unaccent ($8),
-    0.1
-  )
-limit
-  $9
-
 -- SearchRepository.getAssetsByCity
 with recursive
   "cte" as (

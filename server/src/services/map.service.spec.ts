@@ -1,9 +1,11 @@
+import { ServiceUnavailableException } from '@nestjs/common';
 import { defaults } from 'src/dtos/config.dto.js';
 import { MapService } from 'src/services/map.service.js';
 import { AlbumFactory } from 'test/factories/album.factory.js';
 import { AssetFactory } from 'test/factories/asset.factory.js';
 import { AuthFactory } from 'test/factories/auth.factory.js';
 import { PartnerFactory } from 'test/factories/partner.factory.js';
+import { geocoderStamp } from 'test/fixtures/geocoder.stub.js';
 import { userStub } from 'test/fixtures/user.stub.js';
 import { getForPartner } from 'test/mappers.js';
 import { ServiceMocks, newTestService } from 'test/utils.js';
@@ -121,55 +123,51 @@ describe(MapService.name, () => {
   });
 
   describe('reverseGeocode', () => {
-    it('queries the open dataset reader while reverse geocoding is enabled', async () => {
+    beforeEach(() => {
       vi.spyOn(sut, 'getConfig').mockResolvedValue(defaults);
-      const stamp = {
-        buildDate: '2026-12-02',
-        buildVersion: 2,
-        patchVersion: 1,
-        preset: 'cities',
-        selection: { region: 'test', mode: 'admin', quality: 'exact', names: 'en', poi_tier: 'none', water: 'none' },
-      };
-      mocks.geocoder.reverse.mockResolvedValueOnce({
+    });
+
+    it('returns the location line, display name and landmark of the serving dataset', async () => {
+      mocks.geocoder.reverse.mockResolvedValue({
         answer: {
           licence: 'ODbL',
-          address: { city: 'Fixture Crossing', country: 'USA', country_code: 'us' },
-          display_name: 'Crossing, USA',
+          address: { village: 'Fixture Crossing', state: 'Colorado', country: 'United States', country_code: 'us' },
+          display_name: 'Fixture Crossing, Colorado, United States',
         },
-        stamp,
+        stamp: geocoderStamp,
       });
-      mocks.map.getCountryName.mockResolvedValue('United States');
-      mocks.geocoder.reverse.mockResolvedValueOnce({ answer: {}, stamp });
-      mocks.geocoder.reverse.mockResolvedValueOnce(null);
-      mocks.map.reverseGeocode.mockResolvedValue({ city: 'Fallback', state: null, country: null });
+
       await expect(sut.reverseGeocode({ lat: 39, lon: -108 })).resolves.toEqual([
         {
           city: 'Fixture Crossing',
-          state: 'Fixture Crossing',
+          state: 'Colorado',
           country: 'United States',
-          displayName: 'Crossing, USA',
+          displayName: 'Fixture Crossing, Colorado, United States',
           landmark: null,
         },
       ]);
-      expect(mocks.map.getCountryName).toHaveBeenCalledWith('US');
-      await expect(sut.reverseGeocode({ lat: 0, lon: 0 })).resolves.toEqual([]);
-      await expect(sut.reverseGeocode({ lat: 1, lon: 0 })).resolves.toEqual([
-        { city: 'Fallback', state: null, country: null },
-      ]);
-      expect(mocks.map.reverseGeocode).toHaveBeenCalledTimes(1);
+      expect(mocks.geocoder.reverse).toHaveBeenCalledWith(39, -108);
     });
 
-    it('should reverse geocode a location with GeoNames while reverse geocoding is off', async () => {
+    it('returns no place for an empty answer', async () => {
+      mocks.geocoder.reverse.mockResolvedValue({ answer: {}, stamp: geocoderStamp });
+
+      await expect(sut.reverseGeocode({ lat: 0, lon: 0 })).resolves.toEqual([]);
+    });
+
+    it('returns no place while reverse geocoding is off', async () => {
       const config = structuredClone(defaults);
       config.reverseGeocoding.enabled = false;
       vi.spyOn(sut, 'getConfig').mockResolvedValue(config);
-      mocks.map.reverseGeocode.mockResolvedValue({ city: 'foo', state: 'bar', country: 'baz' });
 
-      await expect(sut.reverseGeocode({ lat: 42, lon: 69 })).resolves.toEqual([
-        { city: 'foo', state: 'bar', country: 'baz' },
-      ]);
+      await expect(sut.reverseGeocode({ lat: 39, lon: -108 })).resolves.toEqual([]);
+      expect(mocks.geocoder.reverse).not.toHaveBeenCalled();
+    });
 
-      expect(mocks.map.reverseGeocode).toHaveBeenCalledWith({ latitude: 42, longitude: 69 });
+    it('reports the place dataset as unavailable while no dataset is open', async () => {
+      mocks.geocoder.reverse.mockResolvedValue(null);
+
+      await expect(sut.reverseGeocode({ lat: 39, lon: -108 })).rejects.toBeInstanceOf(ServiceUnavailableException);
     });
   });
 });

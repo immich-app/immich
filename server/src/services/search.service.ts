@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable, ServiceUnavailableException } from '@nestjs/common';
 import { LRUMap } from 'mnemonist';
 import { AssetMapOptions, AssetResponseDto, MapAsset, mapAsset } from 'src/dtos/asset-response.dto.js';
 import { AuthDto } from 'src/dtos/auth.dto.js';
@@ -27,7 +27,6 @@ import {
   isNewShapeRequest,
   mapGeoSummary,
   mapGeocoderPlace,
-  mapPlaces,
 } from 'src/dtos/search.dto.js';
 import { AssetOrder, AssetVisibility, GeoSummaryGroup, Permission } from 'src/enum.js';
 import { AssetSearchScope } from 'src/repositories/search.repository.js';
@@ -56,15 +55,16 @@ export class SearchService extends BaseService {
 
   async searchPlaces({ name, ...options }: SearchPlacesDto): Promise<PlacesResponseDto[]> {
     const { reverseGeocoding } = await this.getConfig({ withCache: true });
-    if (reverseGeocoding.enabled) {
-      const places = await this.geocoderRepository.searchPlaces(name, options);
-      if (places) {
-        return places.map((place) => mapGeocoderPlace(place));
-      }
+    if (!reverseGeocoding.enabled) {
+      return [];
     }
 
-    const places = await this.searchRepository.searchPlaces(name);
-    return places.map((place) => mapPlaces(place));
+    const places = await this.geocoderRepository.searchPlaces(name, options);
+    if (!places) {
+      throw new ServiceUnavailableException('Place dataset not available');
+    }
+
+    return places.map((place) => mapGeocoderPlace(place));
   }
 
   async getExploreData(auth: AuthDto) {

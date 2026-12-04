@@ -15,7 +15,6 @@ import {
   AssetType,
   AssetVisibility,
   ChecksumAlgorithm,
-  DatabaseLock,
   ExifOrientation,
   ImmichWorker,
   JobName,
@@ -144,12 +143,6 @@ type Dates = {
 
 @Injectable()
 export class MetadataService extends BaseService {
-  @OnEvent({ name: 'AppBootstrap', workers: [ImmichWorker.Microservices] })
-  async onBootstrap() {
-    this.logger.log('Bootstrapping metadata service');
-    await this.init();
-  }
-
   @OnEvent({ name: 'AppShutdown' })
   async onShutdown() {
     await this.metadataRepository.teardown();
@@ -163,21 +156,6 @@ export class MetadataService extends BaseService {
   @OnEvent({ name: 'ConfigUpdate', workers: [ImmichWorker.Microservices], server: true })
   onConfigUpdate({ newConfig }: ArgOf<'ConfigUpdate'>) {
     this.metadataRepository.setMaxConcurrency(newConfig.job.metadataExtraction.concurrency);
-  }
-
-  private async init() {
-    this.logger.log('Initializing metadata service');
-
-    try {
-      await this.jobRepository.pause(QueueName.MetadataExtraction);
-      await this.databaseRepository.withLock(DatabaseLock.GeodataImport, () => this.mapRepository.init());
-      await this.jobRepository.resume(QueueName.MetadataExtraction);
-
-      this.logger.log(`Initialized local reverse geocoder`);
-    } catch (error: Error | any) {
-      this.logger.error(`Unable to initialize reverse geocoding: ${error}`, error?.stack);
-      throw new Error('Metadata service init failed', { cause: error });
-    }
   }
 
   private async linkLivePhotos(
@@ -434,20 +412,20 @@ export class MetadataService extends BaseService {
       const latitude = stored?.lockedProperties?.includes('latitude') ? stored.latitude : (exif.latitude ?? null);
       const longitude = stored?.lockedProperties?.includes('longitude') ? stored.longitude : (exif.longitude ?? null);
       let location = emptyLocation;
+      let answered = true;
       let lookupError: unknown;
       if (config.enabled && latitude !== null && longitude !== null) {
         try {
-          location = await resolveLocation(this.geocoderRepository, this.mapRepository, config.enabled, {
-            latitude,
-            longitude,
-          });
+          const resolved = await resolveLocation(this.geocoderRepository, { latitude, longitude });
+          answered = !!resolved;
+          location = resolved ?? emptyLocation;
         } catch (error) {
           lookupError = error;
         }
       }
       const previousBuild = asDateString(stored?.geocodeDatasetBuild ?? null);
       const samePoint = stored && latitude === stored.latitude && longitude === stored.longitude;
-      let retain = samePoint && !!lookupError;
+      let retain = samePoint && (!answered || !!lookupError);
       if (samePoint && previousBuild && config.enabled) {
         const sameSelection =
           stored.geocodePreset === location.geocodePreset && stored.geocodeSelection === location.geocodeSelection;

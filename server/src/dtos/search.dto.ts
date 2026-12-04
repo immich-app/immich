@@ -1,6 +1,5 @@
 import { createZodDto } from '@immich/nestjs-standard-schema/zod';
 import z from 'zod';
-import { Place } from 'src/database.js';
 import { HistoryBuilder } from 'src/decorators.js';
 import { AssetResponseSchema } from 'src/dtos/asset-response.dto.js';
 import {
@@ -448,16 +447,6 @@ export class SearchSuggestionRequestDto extends createZodDto({
     .describe('Include null values in suggestions')
     .meta(new HistoryBuilder().added('v1.111.0').stable('v2').getExtensions()),
 }) {}
-
-export function mapPlaces(place: Place): PlacesResponseDto {
-  return {
-    name: place.name,
-    latitude: place.latitude,
-    longitude: place.longitude,
-    admin1name: place.admin1Name ?? undefined,
-    admin2name: place.admin2Name ?? undefined,
-  };
-}
 
 export function mapGeocoderPlace(place: GeocoderPlace): PlacesResponseDto {
   return {

@@ -10,7 +10,6 @@ import { GeocodeLandmarkSourceSchema, GeocoderPresetSchema } from 'src/enum.js';
 import type { ConfigRepository } from 'src/repositories/config.repository.js';
 import type { GeocoderConfig } from 'src/repositories/geocoder-mirror.repository.js';
 import type { GeocoderRepository } from 'src/repositories/geocoder.repository.js';
-import type { GeoPoint, MapRepository } from 'src/repositories/map.repository.js';
 import type { GeocodingTarget } from 'src/types.js';
 import { asDateString } from 'src/utils/date.js';
 
@@ -46,6 +45,7 @@ const addressColumns = {
 } as const satisfies Record<keyof NonNullable<geocoder.ReverseAnswer['address']>, string>;
 
 type AddressColumn = (typeof addressColumns)[keyof typeof addressColumns];
+type GeoPoint = { latitude: number; longitude: number };
 export const selectionFingerprint = (selection: geocoder.Selection) =>
   createHash('sha256')
     .update(JSON.stringify(selection, Object.keys(selection).sort()))
@@ -203,19 +203,7 @@ export function mapStoredLocation(row: Partial<StoredLocation>): AssetLocationDt
   };
 }
 
-export async function resolveLocation(
-  reader: GeocoderRepository,
-  map: MapRepository,
-  enabled: boolean,
-  point: GeoPoint,
-) {
-  const lookup = enabled && (await reader.reverse(point.latitude, point.longitude));
-  if (!lookup) {
-    return { ...emptyLocation, ...(await map.reverseGeocode(point)) };
-  }
-  const location = mapGeocode(lookup.answer, lookup.stamp);
-  if (location.geocodeCountryCode) {
-    location.country = (await map.getCountryName(location.geocodeCountryCode)) ?? location.country;
-  }
-  return location;
+export async function resolveLocation(reader: GeocoderRepository, { latitude, longitude }: GeoPoint) {
+  const lookup = await reader.reverse(latitude, longitude);
+  return lookup ? mapGeocode(lookup.answer, lookup.stamp) : null;
 }

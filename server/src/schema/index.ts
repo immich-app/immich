@@ -55,7 +55,6 @@ import { AuthChallengeTable } from 'src/schema/tables/auth-challenge.table.js';
 import { ClusterGroupRequestTable } from 'src/schema/tables/cluster-group-request.table.js';
 import { ClusterGroupTable } from 'src/schema/tables/cluster-group.table.js';
 import { FaceSearchTable } from 'src/schema/tables/face-search.table.js';
-import { GeodataPlacesTable } from 'src/schema/tables/geodata-places.table.js';
 import { IntegrityReportTable } from 'src/schema/tables/integrity-report.table.js';
 import { LibraryTable } from 'src/schema/tables/library.table.js';
 import { MemoryAssetAuditTable } from 'src/schema/tables/memory-asset-audit.table.js';
@@ -63,7 +62,6 @@ import { MemoryAssetTable } from 'src/schema/tables/memory-asset.table.js';
 import { MemoryAuditTable } from 'src/schema/tables/memory-audit.table.js';
 import { MemoryTable } from 'src/schema/tables/memory.table.js';
 import { MoveTable } from 'src/schema/tables/move.table.js';
-import { NaturalEarthCountriesTable } from 'src/schema/tables/natural-earth-countries.table.js';
 import { NotificationTable } from 'src/schema/tables/notification.table.js';
 import { OcrSearchTable } from 'src/schema/tables/ocr-search.table.js';
 import { PartnerAuditTable } from 'src/schema/tables/partner-audit.table.js';
@@ -130,7 +128,6 @@ export class ImmichDatabase {
     ClusterGroupTable,
     ClusterGroupRequestTable,
     FaceSearchTable,
-    GeodataPlacesTable,
     IntegrityReportTable,
     LibraryTable,
     MemoryTable,
@@ -138,7 +135,6 @@ export class ImmichDatabase {
     MemoryAssetTable,
     MemoryAssetAuditTable,
     MoveTable,
-    NaturalEarthCountriesTable,
     NotificationTable,
     OcrSearchTable,
     PartnerAuditTable,
@@ -248,8 +244,6 @@ export interface DB {
 
   face_search: FaceSearchTable;
 
-  geodata_places: GeodataPlacesTable;
-
   integrity_report: IntegrityReportTable;
 
   library: LibraryTable;
@@ -264,8 +258,6 @@ export interface DB {
   notification: NotificationTable;
 
   move_history: MoveTable;
-
-  naturalearth_countries: NaturalEarthCountriesTable;
 
   partner: PartnerTable;
   partner_audit: PartnerAuditTable;

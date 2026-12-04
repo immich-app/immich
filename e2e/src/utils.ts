@@ -209,7 +209,7 @@ export const utils = {
     }
 
     if (tables.includes('system_metadata')) {
-      sql.push(`DELETE FROM "system_metadata" where "key" NOT IN ('reverse-geocoding-state', 'system-flags');`);
+      sql.push(`DELETE FROM "system_metadata" where "key" != 'system-flags';`);
     }
 
     const query = sql.join('\n');
