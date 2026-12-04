@@ -2,7 +2,7 @@
   import ServerAboutItem from '#lib/components/ServerAboutItem.svelte';
   import { locale } from '#lib/stores/preferences.store.ts';
   import { type ServerAboutResponseDto, type ServerVersionHistoryResponseDto } from '@immich/sdk';
-  import { Alert, Label, Modal, ModalBody } from '@immich/ui';
+  import { Alert, Label, Link, Modal, ModalBody } from '@immich/ui';
   import { DateTime } from 'luxon';
   import { t } from 'svelte-i18n';
 
@@ -68,6 +68,25 @@
           version={info.buildImage}
           versionHref={info.buildImageUrl}
         />
+      {/if}
+
+      {#if info.geocoderCredits?.length}
+        <div class="col-span-full">
+          <Label size="small" color="primary" for="place-name-sources">{$t('place_name_sources')}</Label>
+          <ul id="place-name-sources" class="list-none text-xs">
+            {#each info.geocoderCredits as credit (credit.id)}
+              <li>
+                <Link href={credit.url}>{credit.text}</Link>
+                <span>·</span>
+                {#if credit.licenceUrl}
+                  <Link href={credit.licenceUrl}>{credit.licence}</Link>
+                {:else}
+                  <span>{credit.licence}</span>
+                {/if}
+              </li>
+            {/each}
+          </ul>
+        </div>
       {/if}
 
       <div class="col-span-full">
