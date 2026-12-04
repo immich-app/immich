@@ -400,12 +400,15 @@ describe('/asset', () => {
         .send({ latitude: 38.5237354, longitude: -78.4886194 });
       expect(status).toEqual(200);
 
+      const getExifInfo = async () => {
+        const { exifInfo } = await getAssetInfo(
+          { id: user1Assets[0].id },
+          { headers: asBearerAuth(user1.accessToken) },
+        );
+        return exifInfo;
+      };
       await expect
-        .poll(
-          async () =>
-            (await getAssetInfo({ id: user1Assets[0].id }, { headers: asBearerAuth(user1.accessToken) })).exifInfo,
-          { timeout: 15_000 },
-        )
+        .poll(getExifInfo, { timeout: 15_000 })
         .toEqual(expect.objectContaining({ city: null, state: null, country: 'United States' }));
     });
 
