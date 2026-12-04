@@ -38,7 +38,10 @@ test('credits the sources of the serving place data with their notices', async (
   await expect
     .element(credits.getByRole('link', { name: codePointOpen.text }))
     .toHaveAttribute('href', codePointOpen.url);
-  await expect.element(credits.getByText(codePointOpen.licence)).toBeVisible();
+  await expect
+    .element(credits.getByRole('listitem').filter({ hasText: codePointOpen.text }))
+    .toMatchTextContent(codePointOpen.licence);
+  await expect.element(credits.getByRole('link', { name: codePointOpen.licence })).not.toBeInTheDocument();
   for (const notice of [...osm.notices, ...codePointOpen.notices]) {
     await expect.element(credits.getByText(notice)).toBeVisible();
   }
