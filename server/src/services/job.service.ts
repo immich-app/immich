@@ -7,6 +7,7 @@ import { ArgsOf } from 'src/repositories/event.repository.js';
 import { BaseService } from 'src/services/base.service.js';
 import type { JobItem } from 'src/types.js';
 import { hexOrBufferToBase64 } from 'src/utils/bytes.js';
+import { nullToEmptyString } from 'src/validation.js';
 
 const asJobItem = (dto: JobCreateDto): JobItem => {
   switch (dto.name) {
@@ -215,7 +216,7 @@ export class JobService extends BaseService {
               },
               exif: {
                 assetId: exif.assetId,
-                description: exif.description,
+                description: nullToEmptyString(exif.description),
                 exifImageWidth: exif.exifImageWidth,
                 exifImageHeight: exif.exifImageHeight,
                 fileSizeInByte: exif.fileSizeInByte,

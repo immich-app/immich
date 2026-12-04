@@ -21,6 +21,7 @@ import type { SyncAck } from 'src/types.js';
 import { hexOrBufferToBase64 } from 'src/utils/bytes.js';
 import { ClientDisconnectedError, waitForDrain } from 'src/utils/response.js';
 import { SerializeOptions, fromAck, serialize, toAck } from 'src/utils/sync.js';
+import { nullToEmptyString } from 'src/validation.js';
 
 type CheckpointMap = Partial<Record<SyncEntityType, SyncAck>>;
 type AssetLike = Omit<SyncAssetV2, 'checksum' | 'thumbhash'> & {
@@ -399,7 +400,11 @@ export class SyncService extends BaseService {
     const upsertType = SyncEntityType.AssetExifV1;
     const upserts = this.syncRepository.assetExif.getUpserts({ ...options, ack: checkpointMap[upsertType] });
     for await (const { updateId, ...data } of upserts) {
-      await send(response, { type: upsertType, ids: [updateId], data });
+      await send(response, {
+        type: upsertType,
+        ids: [updateId],
+        data: { ...data, description: nullToEmptyString(data.description) },
+      });
     }
   }
 
@@ -449,7 +454,11 @@ export class SyncService extends BaseService {
         );
 
         for await (const { updateId, ...data } of backfill) {
-          await send(response, { type: backfillType, ids: [partner.createId, updateId], data });
+          await send(response, {
+            type: backfillType,
+            ids: [partner.createId, updateId],
+            data: { ...data, description: nullToEmptyString(data.description) },
+          });
         }
 
         await sendEntityBackfillCompleteAck(response, backfillType, partner.createId);
@@ -464,7 +473,11 @@ export class SyncService extends BaseService {
 
     const upserts = this.syncRepository.partnerAssetExif.getUpserts({ ...options, ack: checkpointMap[upsertType] });
     for await (const { updateId, ...data } of upserts) {
-      await send(response, { type: upsertType, ids: [updateId], data });
+      await send(response, {
+        type: upsertType,
+        ids: [updateId],
+        data: { ...data, description: nullToEmptyString(data.description) },
+      });
     }
   }
 
@@ -665,7 +678,11 @@ export class SyncService extends BaseService {
         );
 
         for await (const { updateId, ...data } of backfill) {
-          await send(response, { type: backfillType, ids: [createId, updateId], data });
+          await send(response, {
+            type: backfillType,
+            ids: [createId, updateId],
+            data: { ...data, description: nullToEmptyString(data.description) },
+          });
         }
 
         await sendEntityBackfillCompleteAck(response, backfillType, createId);
@@ -684,7 +701,11 @@ export class SyncService extends BaseService {
         createCheckpoint,
       );
       for await (const { updateId, ...data } of updates) {
-        await send(response, { type: updateType, ids: [updateId], data });
+        await send(response, {
+          type: updateType,
+          ids: [updateId],
+          data: { ...data, description: nullToEmptyString(data.description) },
+        });
       }
     }
 
@@ -700,7 +721,11 @@ export class SyncService extends BaseService {
         });
         isFirst = false;
       }
-      await send(response, { type: createType, ids: [updateId], data });
+      await send(response, {
+        type: createType,
+        ids: [updateId],
+        data: { ...data, description: nullToEmptyString(data.description) },
+      });
     }
   }
 
