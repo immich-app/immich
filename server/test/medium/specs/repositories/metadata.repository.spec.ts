@@ -1,3 +1,4 @@
+import { Tags } from 'exiftool-vendored';
 import { Kysely } from 'kysely';
 import { mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -34,6 +35,21 @@ describe(MetadataRepository.name, () => {
 
       await sut.writeTags(sidecarFile, { Description: '' });
       expect(readFileSync(sidecarFile).toString()).toEqual(expect.stringContaining('rdf:Description'));
+    });
+
+    it('should write a null description as an empty description', async () => {
+      const { sut } = setup();
+      const dir = mkdtempSync(join(tmpdir(), 'metadata-medium-write-tags'));
+      const sidecarFile = join(dir, 'sidecar.xmp');
+
+      const tags: Record<'Description' | 'ImageDescription', string | null> = {
+        Description: null,
+        ImageDescription: null,
+      };
+      await sut.writeTags(sidecarFile, tags as Partial<Tags>);
+      await expect(sut.readTags(sidecarFile)).resolves.toEqual(
+        expect.objectContaining({ Description: '', ImageDescription: '' }),
+      );
     });
 
     it('should write an empty tags list', async () => {
