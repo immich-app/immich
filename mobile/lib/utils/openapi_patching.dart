@@ -58,6 +58,7 @@ final Map<String, Map<String, Object?>> openApiPatches = {
   'SyncUserV1': {'profileChangedAt': _now, 'hasProfileImage': false},
   'SyncAssetV1': {'isEdited': false},
   'SyncAlbumV3': {'isPinned': false},
+  'SyncAlbumV4': {'isPinned': false},
   'ServerFeaturesDto': {'ocr': false, 'realtimeTranscoding': false, 'backups': false},
   'SearchAssetResponseDto': {'nextCursor': null},
   'MemoriesResponse': {'duration': 5, 'sidebarWeb': false},

@@ -76,6 +76,7 @@ export const SYNC_TYPES_ORDER = [
   SyncRequestType.AlbumAssetsV2,
   SyncRequestType.AlbumsV2,
   SyncRequestType.AlbumsV3,
+  SyncRequestType.AlbumsV4,
   SyncRequestType.AlbumUsersV1,
   SyncRequestType.AlbumToAssetsV1,
   SyncRequestType.AssetExifsV1,
@@ -201,6 +202,7 @@ export class SyncService extends BaseService {
         this.syncPartnerAssetExifsV1(options, response, checkpointMap, sessionId),
       [SyncRequestType.AlbumsV2]: () => this.syncAlbumsV2(options, response, checkpointMap),
       [SyncRequestType.AlbumsV3]: () => this.syncAlbumsV3(options, response, checkpointMap),
+      [SyncRequestType.AlbumsV4]: () => this.syncAlbumsV4(options, response, checkpointMap),
       [SyncRequestType.AlbumUsersV1]: () => this.syncAlbumUsersV1(options, response, checkpointMap, sessionId),
       [SyncRequestType.AlbumAssetsV2]: () => this.syncAlbumAssetsV2(options, response, checkpointMap, sessionId),
       [SyncRequestType.AlbumToAssetsV1]: () => this.syncAlbumToAssetsV1(options, response, checkpointMap, sessionId),
@@ -504,6 +506,20 @@ export class SyncService extends BaseService {
         ids: [updateId],
         data: { ...data, description: nullToEmptyString(data.description) },
       });
+    }
+  }
+
+  private async syncAlbumsV4(options: SyncQueryOptions, response: Writable, checkpointMap: CheckpointMap) {
+    const deleteType = SyncEntityType.AlbumDeleteV1;
+    const deletes = this.syncRepository.album.getDeletes({ ...options, ack: checkpointMap[deleteType] });
+    for await (const { id, ...data } of deletes) {
+      await send(response, { type: deleteType, ids: [id], data });
+    }
+
+    const upsertType = SyncEntityType.AlbumV4;
+    const upserts = this.syncRepository.album.getUpserts({ ...options, ack: checkpointMap[upsertType] });
+    for await (const { updateId, ...data } of upserts) {
+      await send(response, { type: upsertType, ids: [updateId], data });
     }
   }
 

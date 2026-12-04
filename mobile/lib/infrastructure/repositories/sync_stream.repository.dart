@@ -544,13 +544,13 @@ class SyncStreamRepository extends DatabaseAccessor<Drift> with $SyncStreamRepos
     }
   }
 
-  Future<void> updateAlbumsV3(Iterable<SyncAlbumV3> data) async {
+  Future<void> updateAlbumsV4(Iterable<SyncAlbumV4> data) async {
     try {
       await _db.batch((batch) {
         for (final album in data) {
           final companion = RemoteAlbumEntityCompanion(
             name: Value(album.name),
-            description: Value(album.description),
+            description: Value(album.description ?? ''),
             isActivityEnabled: Value(album.isActivityEnabled),
             isPinned: Value(album.isPinned),
             order: Value(album.order.toAlbumAssetOrder()),
@@ -567,7 +567,7 @@ class SyncStreamRepository extends DatabaseAccessor<Drift> with $SyncStreamRepos
         }
       });
     } catch (error, stack) {
-      _logger.severe('Error: updateAlbumsV3', error, stack);
+      _logger.severe('Error: updateAlbumsV4', error, stack);
       rethrow;
     }
   }

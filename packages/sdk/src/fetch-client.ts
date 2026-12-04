@@ -3626,6 +3626,25 @@ export type SyncAlbumV3 = {
     /** Updated at */
     updatedAt: string;
 };
+export type SyncAlbumV4 = {
+    /** Created at */
+    createdAt: string;
+    /** Album description */
+    description: string | null;
+    /** Album ID */
+    id: string;
+    /** Is activity enabled */
+    isActivityEnabled: boolean;
+    /** Is album pinned */
+    isPinned: boolean;
+    /** Album name */
+    name: string;
+    order: AssetOrder;
+    /** Thumbnail asset ID */
+    thumbnailAssetId: string | null;
+    /** Updated at */
+    updatedAt: string;
+};
 export type SyncAssetDeleteV1 = {
     /** Asset ID */
     assetId: string;
@@ -9042,6 +9061,7 @@ export enum SyncEntityType {
     AlbumV1 = "AlbumV1",
     AlbumV2 = "AlbumV2",
     AlbumV3 = "AlbumV3",
+    AlbumV4 = "AlbumV4",
     AlbumDeleteV1 = "AlbumDeleteV1",
     AlbumUserV1 = "AlbumUserV1",
     AlbumUserBackfillV1 = "AlbumUserBackfillV1",
@@ -9082,6 +9102,7 @@ export enum SyncEntityType {
 export enum SyncRequestType {
     AlbumsV2 = "AlbumsV2",
     AlbumsV3 = "AlbumsV3",
+    AlbumsV4 = "AlbumsV4",
     AlbumUsersV1 = "AlbumUsersV1",
     AlbumToAssetsV1 = "AlbumToAssetsV1",
     AlbumAssetsV2 = "AlbumAssetsV2",
@@ -9134,7 +9155,8 @@ export enum ServerFeatureLevel {
     FeatureLevel = 1,
     Passkeys = 2,
     SyncPendingReset = 3,
-    AlbumPinning = 4
+    AlbumPinning = 4,
+    SyncAlbumsV4 = 6
 }
 export enum UserMetadataKey {
     Preferences = "preferences",

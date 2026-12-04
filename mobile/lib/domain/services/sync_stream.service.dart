@@ -249,7 +249,8 @@ class SyncStreamService {
         return _syncStreamRepository.updateAlbumsV1(data.cast());
       case SyncEntityType.albumV2:
       case SyncEntityType.albumV3:
-        return _syncStreamRepository.updateAlbumsV3(data.cast());
+      case SyncEntityType.albumV4:
+        return _syncStreamRepository.updateAlbumsV4(data.cast());
       case SyncEntityType.albumDeleteV1:
         return _syncStreamRepository.deleteAlbumsV1(data.cast());
       case SyncEntityType.albumUserV1:

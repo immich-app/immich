@@ -534,4 +534,28 @@ void main() {
       expect(remoteAssetRows, hasLength(2));
     });
   });
+
+  group('SyncStreamRepository - updateAlbumsV4()', () {
+    SyncAlbumV4 createAlbum({required String id, String? description}) => SyncAlbumV4(
+      id: id,
+      name: 'Album',
+      description: description,
+      createdAt: DateTime(2024, 1, 1),
+      updatedAt: DateTime(2024, 1, 1),
+      thumbnailAssetId: null,
+      isActivityEnabled: true,
+      isPinned: false,
+      order: AssetOrder.desc,
+    );
+
+    test('stores an album without description with an empty description', () async {
+      await sut.updateAlbumsV4([
+        createAlbum(id: 'no-description'),
+        createAlbum(id: 'described', description: 'Summer trip'),
+      ]);
+
+      final rows = await db.remoteAlbumEntity.select().get();
+      expect({for (final row in rows) row.id: row.description}, {'no-description': '', 'described': 'Summer trip'});
+    });
+  });
 }
