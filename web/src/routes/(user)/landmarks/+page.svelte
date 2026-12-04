@@ -2,46 +2,49 @@
   import UserPageLayout from '#lib/components/layouts/UserPageLayout.svelte';
   import EmptyPlaceholder from '#lib/components/shared-components/EmptyPlaceholder.svelte';
   import OpenStreetMapCredit from '#lib/components/shared-components/OpenStreetMapCredit.svelte';
-  import { landmarkRenderBatch } from '#lib/constants.ts';
+  import { timeDebounceOnSearch } from '#lib/constants.ts';
   import Portal from '#lib/elements/Portal.svelte';
   import SearchBar from '#lib/elements/SearchBar.svelte';
   import { assetViewerManager } from '#lib/managers/asset-viewer-manager.svelte.ts';
   import { authManager } from '#lib/managers/auth-manager.svelte.ts';
   import { getAssetInfoQuery } from '#lib/queries/asset.query.ts';
-  import { createPreloadedQuery, queryClient } from '#lib/queries/client.ts';
-  import { getLandmarkSummaryQuery } from '#lib/queries/search.query.ts';
+  import { createInfiniteQuery, queryClient } from '#lib/queries/client.ts';
+  import { getLandmarksQuery } from '#lib/queries/search.query.ts';
   import { locale } from '#lib/stores/preferences.store.ts';
   import { getAssetMediaUrl } from '#lib/utils.ts';
-  import { formatLocationLine, getLandmarkKey } from '#lib/utils/location-utils.ts';
-  import { normalizeSearchString } from '#lib/utils/string-utils.ts';
+  import { getLandmarkKey } from '#lib/utils/location-utils.ts';
   import { AssetMediaSize } from '@immich/sdk';
+  import { keepPreviousData } from '@tanstack/svelte-query';
+  import { debounce, uniqBy } from 'lodash-es';
+  import { onDestroy } from 'svelte';
   import { t } from 'svelte-i18n';
 
-  const query = createPreloadedQuery(getLandmarkSummaryQuery);
-  const landmarks = $derived(query.data.landmarks);
-
   let searchQuery = $state('');
-
-  const filteredLandmarks = $derived.by(() => {
-    const normalized = normalizeSearchString(searchQuery);
-    return normalized
-      ? landmarks.filter((item) => normalizeSearchString(formatLocationLine(item)).includes(normalized))
-      : landmarks;
+  let debouncedQuery = $state('');
+  const updateDebouncedQuery = debounce((value: string) => (debouncedQuery = value), timeDebounceOnSearch);
+  $effect(() => {
+    updateDebouncedQuery(searchQuery.trim());
   });
+  onDestroy(() => updateDebouncedQuery.cancel());
 
-  // A large library has hundreds of thousands of landmarks, too many cards to build at once.
-  let renderedCount = $derived(filteredLandmarks.length > 0 ? landmarkRenderBatch : 0);
-  const renderedLandmarks = $derived(filteredLandmarks.slice(0, renderedCount));
+  // A large library has hundreds of thousands of landmarks, so the page loads them a page at a time as it scrolls.
+  const query = createInfiniteQuery(() => ({
+    ...getLandmarksQuery(debouncedQuery),
+    placeholderData: keepPreviousData,
+  }));
+  // Paging by offset can repeat a landmark when the library changes between two pages.
+  const landmarks = $derived(uniqBy(query.data?.pages.flatMap(({ items }) => items) ?? [], getLandmarkKey));
+  const total = $derived(query.data?.pages[0]?.total ?? 0);
   let sentinel = $state<HTMLElement>();
 
   const observer = new IntersectionObserver((entries) => {
     if (entries.some(({ isIntersecting }) => isIntersecting)) {
-      renderedCount += landmarkRenderBatch;
+      void query.fetchNextPage();
     }
   });
 
   $effect(() => {
-    if (!sentinel || renderedCount >= filteredLandmarks.length) {
+    if (!sentinel) {
       return;
     }
 
@@ -59,19 +62,16 @@
   });
 </script>
 
-<UserPageLayout
-  title={$t('landmarks')}
-  description={filteredLandmarks.length === 0 ? undefined : `(${filteredLandmarks.length.toLocaleString($locale)})`}
->
+<UserPageLayout title={$t('landmarks')} description={total === 0 ? undefined : `(${total.toLocaleString($locale)})`}>
   {#snippet buttons()}
     <div class="h-10 w-48 sm:w-60 2xl:w-80">
       <SearchBar placeholder={$t('search_landmarks')} bind:name={searchQuery} showLoadingSpinner={false} />
     </div>
   {/snippet}
 
-  {#if filteredLandmarks.length > 0}
+  {#if landmarks.length > 0}
     <div class="mt-4 flex flex-row flex-wrap gap-4">
-      {#each renderedLandmarks as item (getLandmarkKey(item))}
+      {#each landmarks as item (getLandmarkKey(item))}
         <button type="button" class="relative" onclick={() => onViewAsset(item.coverAssetId)}>
           <div
             class="flex w-[calc((100vw-(72px+5rem))/2)] max-w-39 justify-center overflow-hidden rounded-xl brightness-75 filter"
@@ -93,7 +93,7 @@
         </button>
       {/each}
     </div>
-    {#if renderedCount < filteredLandmarks.length}
+    {#if query.hasNextPage && !query.isFetchingNextPage}
       <div bind:this={sentinel} class="h-px"></div>
     {/if}
   {:else}

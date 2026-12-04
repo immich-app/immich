@@ -96,7 +96,7 @@ export const correlationIdHeader = 'X-Correlation-ID';
 export const workflowLogsPageSize = 50;
 export const tagChangeConfirmationThreshold = 40;
 export const exploreGeoSummaryLimit = 20;
-export const landmarkRenderBatch = 200;
+export const landmarkPageSize = 200;
 
 export const fallbackLocale = {
   code: 'en-US',

@@ -10,6 +10,7 @@ import type {
   getAssetStatistics,
   getGeoSummary,
   getGeocoderPresets,
+  getLandmarks,
   getMapMarkers,
   getMySharedLink,
   getSearchSuggestions,
@@ -146,6 +147,11 @@ export const QueryKeys = {
   // search
   searchExplore: () => ['search', 'explore'],
   searchGeoSummary: (params: Parameters<typeof getGeoSummary>[0]) => ['search', 'geo-summary', params],
+  searchLandmarks: (params: Pick<NonNullable<Parameters<typeof getLandmarks>[0]>, 'query'>) => [
+    'search',
+    'landmarks',
+    params,
+  ],
   searchLargeAssets: () => ['search', 'large-assets'],
   searchMetadata: (dto: MetadataSearchDto) => ['search', 'metadata', dto],
   searchPerson: (...params: [Parameters<typeof searchPerson>[0]?]) => ['search', 'person', ...params],
