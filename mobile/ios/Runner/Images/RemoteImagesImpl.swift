@@ -137,7 +137,8 @@ class RemoteImageApiImpl: NSObject, RemoteImageApi {
       return request.completion(.failure(PigeonError(code: "", message: "Failed to decode image for request", details: nil)))
     }
 
-    let queue = width == nil && height == nil && isLargeImage(imageSource) ? ImageProcessing.largeImageQueue : ImageProcessing.queue
+    let isLarge = width == nil && height == nil && isLargeImage(imageSource)
+    let queue = isLarge ? ImageProcessing.largeImageQueue : ImageProcessing.queue
     queue.addOperation {
       if request.isCancelled {
         return request.completion(ImageProcessing.cancelledResult)
@@ -165,6 +166,10 @@ class RemoteImageApiImpl: NSObject, RemoteImageApi {
           return request.completion(ImageProcessing.cancelledResult)
         }
 
+        if isLarge {
+          ImageProcessing.largeImageQueue.isSuspended = true
+        }
+
         registry.remove(requestId: request.id)
         return request.completion(
                  .success([
@@ -172,6 +177,7 @@ class RemoteImageApiImpl: NSObject, RemoteImageApi {
                    "width": Int64(buffer.width),
                    "height": Int64(buffer.height),
                    "rowBytes": Int64(buffer.rowBytes),
+                   "held": isLarge ? 1 : 0,
                  ]))
       } catch {
         registry.remove(requestId: request.id)
@@ -219,6 +225,10 @@ class RemoteImageApiImpl: NSObject, RemoteImageApi {
 
   func cancelRequest(requestId: Int64) {
     Self.registry.remove(requestId: requestId)?.cancel()
+  }
+
+  func releaseHeldImage() {
+    ImageProcessing.largeImageQueue.isSuspended = false
   }
 
   func clearCache(completion: @escaping (Result<Int64, any Error>) -> Void) {
