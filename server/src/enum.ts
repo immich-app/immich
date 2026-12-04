@@ -1094,7 +1094,6 @@ export enum SyncRequestType {
   AssetOcrV1 = 'AssetOcrV1',
   AuthUsersV1 = 'AuthUsersV1',
   AuthUsersV2 = 'AuthUsersV2',
-  AuthUsersV3 = 'AuthUsersV3',
   MemoriesV1 = 'MemoriesV1',
   MemoriesV2 = 'MemoriesV2',
   MemoryToAssetsV1 = 'MemoryToAssetsV1',
@@ -1105,7 +1104,6 @@ export enum SyncRequestType {
   PartnerStacksV1 = 'PartnerStacksV1',
   StacksV1 = 'StacksV1',
   UsersV1 = 'UsersV1',
-  UsersV2 = 'UsersV2',
   PeopleV1 = 'PeopleV1',
   /** @deprecated */
   AssetFacesV2 = 'AssetFacesV2',
@@ -1122,10 +1120,8 @@ export const SyncRequestTypeSchema = z
 export enum SyncEntityType {
   AuthUserV1 = 'AuthUserV1',
   AuthUserV2 = 'AuthUserV2',
-  AuthUserV3 = 'AuthUserV3',
 
   UserV1 = 'UserV1',
-  UserV2 = 'UserV2',
   UserDeleteV1 = 'UserDeleteV1',
 
   /** @deprecated */
@@ -1373,7 +1369,6 @@ export enum ServerFeatureLevel {
   Passkeys = 2,
   SyncPendingReset = 3,
   AlbumPinning = 4,
-  SyncUsersV2 = 7,
 }
 
 export const ServerFeatureLevelSchema = z

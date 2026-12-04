@@ -67,9 +67,7 @@ export const SYNC_TYPES_ORDER = [
   SyncRequestType.PendingResetV1,
   SyncRequestType.AuthUsersV1,
   SyncRequestType.AuthUsersV2,
-  SyncRequestType.AuthUsersV3,
   SyncRequestType.UsersV1,
-  SyncRequestType.UsersV2,
   SyncRequestType.PartnersV1,
   SyncRequestType.AssetsV2,
   SyncRequestType.StacksV1,
@@ -192,9 +190,7 @@ export class SyncService extends BaseService {
     const handlers: Record<SyncRequestType, () => Promise<void>> = {
       [SyncRequestType.AuthUsersV1]: () => this.syncAuthUsersV1(options, response, checkpointMap),
       [SyncRequestType.AuthUsersV2]: () => this.syncAuthUsersV2(options, response, checkpointMap),
-      [SyncRequestType.AuthUsersV3]: () => this.syncAuthUsersV3(options, response, checkpointMap),
       [SyncRequestType.UsersV1]: () => this.syncUsersV1(options, response, checkpointMap),
-      [SyncRequestType.UsersV2]: () => this.syncUsersV2(options, response, checkpointMap),
       [SyncRequestType.PartnersV1]: () => this.syncPartnersV1(options, response, checkpointMap),
       [SyncRequestType.AssetsV2]: () => this.syncAssetsV2(options, response, checkpointMap),
       [SyncRequestType.AssetExifsV1]: () => this.syncAssetExifsV1(options, response, checkpointMap),
@@ -300,18 +296,6 @@ export class SyncService extends BaseService {
     }
   }
 
-  private async syncAuthUsersV3(options: SyncQueryOptions, response: Writable, checkpointMap: CheckpointMap) {
-    const upsertType = SyncEntityType.AuthUserV3;
-    const upserts = this.syncRepository.authUser.getUpserts({ ...options, ack: checkpointMap[upsertType] });
-    for await (const { updateId, profileImagePath, ...data } of upserts) {
-      await send(response, {
-        type: upsertType,
-        ids: [updateId],
-        data: { ...data, hasProfileImage: !!profileImagePath },
-      });
-    }
-  }
-
   private async syncUsersV1(options: SyncQueryOptions, response: Writable, checkpointMap: CheckpointMap) {
     const deleteType = SyncEntityType.UserDeleteV1;
     const deletes = this.syncRepository.user.getDeletes({ ...options, ack: checkpointMap[deleteType] });
@@ -326,24 +310,6 @@ export class SyncService extends BaseService {
         type: upsertType,
         ids: [updateId],
         data: { ...data, name: nullToEmptyString(data.name), hasProfileImage: !!profileImagePath },
-      });
-    }
-  }
-
-  private async syncUsersV2(options: SyncQueryOptions, response: Writable, checkpointMap: CheckpointMap) {
-    const deleteType = SyncEntityType.UserDeleteV1;
-    const deletes = this.syncRepository.user.getDeletes({ ...options, ack: checkpointMap[deleteType] });
-    for await (const { id, ...data } of deletes) {
-      await send(response, { type: deleteType, ids: [id], data });
-    }
-
-    const upsertType = SyncEntityType.UserV2;
-    const upserts = this.syncRepository.user.getUpserts({ ...options, ack: checkpointMap[upsertType] });
-    for await (const { updateId, profileImagePath, ...data } of upserts) {
-      await send(response, {
-        type: upsertType,
-        ids: [updateId],
-        data: { ...data, hasProfileImage: !!profileImagePath },
       });
     }
   }

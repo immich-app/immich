@@ -192,11 +192,9 @@ class SyncStreamService {
       case SyncEntityType.authUserV1:
         return _syncStreamRepository.updateAuthUsersV1(data.cast());
       case SyncEntityType.authUserV2:
-      case SyncEntityType.authUserV3:
-        return _syncStreamRepository.updateAuthUsersV3(data.cast());
+        return _syncStreamRepository.updateAuthUsersV2(data.cast());
       case SyncEntityType.userV1:
-      case SyncEntityType.userV2:
-        return _syncStreamRepository.updateUsersV2(data.cast());
+        return _syncStreamRepository.updateUsersV1(data.cast());
       case SyncEntityType.userDeleteV1:
         return _syncStreamRepository.deleteUsersV1(data.cast());
       case SyncEntityType.partnerV1:

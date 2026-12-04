@@ -117,12 +117,12 @@ class SyncStreamRepository extends DatabaseAccessor<Drift> with $SyncStreamRepos
     }
   }
 
-  Future<void> updateAuthUsersV3(Iterable<SyncAuthUserV3> data) async {
+  Future<void> updateAuthUsersV2(Iterable<SyncAuthUserV2> data) async {
     try {
       await _db.batch((batch) {
         for (final user in data) {
           final companion = AuthUserEntityCompanion(
-            name: Value(user.name ?? ''),
+            name: Value(user.name),
             email: Value(user.email),
             hasProfileImage: Value(user.hasProfileImage),
             profileChangedAt: Value(user.profileChangedAt),
@@ -141,7 +141,7 @@ class SyncStreamRepository extends DatabaseAccessor<Drift> with $SyncStreamRepos
         }
       });
     } catch (error, stack) {
-      _logger.severe('Error: SyncAuthUserV3', error, stack);
+      _logger.severe('Error: SyncAuthUserV2', error, stack);
       rethrow;
     }
   }
@@ -159,12 +159,12 @@ class SyncStreamRepository extends DatabaseAccessor<Drift> with $SyncStreamRepos
     }
   }
 
-  Future<void> updateUsersV2(Iterable<SyncUserV2> data) async {
+  Future<void> updateUsersV1(Iterable<SyncUserV1> data) async {
     try {
       await _db.batch((batch) {
         for (final user in data) {
           final companion = UserEntityCompanion(
-            name: Value(user.name ?? ''),
+            name: Value(user.name),
             email: Value(user.email),
             hasProfileImage: Value(user.hasProfileImage),
             profileChangedAt: Value(user.profileChangedAt),
@@ -175,7 +175,7 @@ class SyncStreamRepository extends DatabaseAccessor<Drift> with $SyncStreamRepos
         }
       });
     } catch (error, stack) {
-      _logger.severe('Error: SyncUserV2', error, stack);
+      _logger.severe('Error: SyncUserV1', error, stack);
       rethrow;
     }
   }

@@ -12,10 +12,10 @@ import 'package:immich_mobile/infrastructure/repositories/sync_stream.repository
 import 'package:immich_mobile/utils/datetime_helpers.dart';
 import 'package:openapi/api.dart';
 
-SyncUserV2 _createUser({String id = 'user-1', String? name = 'Test User'}) {
-  return SyncUserV2(
+SyncUserV1 _createUser({String id = 'user-1'}) {
+  return SyncUserV1(
     id: id,
-    name: name,
+    name: 'Test User',
     email: 'test@test.com',
     deletedAt: null,
     avatarColor: const Optional.absent(),
@@ -145,7 +145,7 @@ void main() {
       for (final orientation in flippedOrientations) {
         final assetId = 'asset-$orientation-degrees';
 
-        await sut.updateUsersV2([_createUser()]);
+        await sut.updateUsersV1([_createUser()]);
 
         final asset = _createAsset(
           id: assetId,
@@ -175,7 +175,7 @@ void main() {
       for (final orientation in nonFlippedOrientations) {
         final assetId = 'asset-$orientation-degrees';
 
-        await sut.updateUsersV2([_createUser()]);
+        await sut.updateUsersV1([_createUser()]);
 
         final asset = _createAsset(id: assetId, checksum: 'checksum-$orientation', fileName: 'normal_$orientation.jpg');
         await sut.updateAssetsV1([asset]);
@@ -203,7 +203,7 @@ void main() {
       const exifWidth = 3840;
       const exifHeight = 2160;
 
-      await sut.updateUsersV2([_createUser()]);
+      await sut.updateUsersV1([_createUser()]);
 
       final asset = _createAsset(
         id: assetId,
@@ -288,7 +288,7 @@ void main() {
     }
 
     test('same-id update keeps the child row and updates fields', () async {
-      await sut.updateUsersV2([_createUser()]);
+      await sut.updateUsersV1([_createUser()]);
       final asset = _createAsset(id: 'a', checksum: 'AAA', fileName: 'photo.jpg');
       await sut.updateAssetsV1([asset]);
       await seedExif(asset.id);
@@ -303,7 +303,7 @@ void main() {
     });
 
     test('reupload with a new id replaces the stale row and cascades its child', () async {
-      await sut.updateUsersV2([_createUser()]);
+      await sut.updateUsersV1([_createUser()]);
       final stale = _createAsset(id: 'stale', checksum: 'AAA', fileName: 'photo.jpg');
       await sut.updateAssetsV1([stale]);
       await seedExif(stale.id);
@@ -329,7 +329,7 @@ void main() {
     });
 
     test('library variant replaces only the matching library row', () async {
-      await sut.updateUsersV2([_createUser()]);
+      await sut.updateUsersV1([_createUser()]);
       final staleLib = _createAsset(id: 'stale-lib', checksum: 'AAA', fileName: 'photo.jpg', libraryId: 'lib-1');
       final keepNull = _createAsset(id: 'keep-null', checksum: staleLib.checksum, fileName: staleLib.originalFileName);
       await sut.updateAssetsV1([staleLib, keepNull]);
@@ -350,7 +350,7 @@ void main() {
     });
 
     test('batch-internal duplicates keep the last payload asset', () async {
-      await sut.updateUsersV2([_createUser()]);
+      await sut.updateUsersV1([_createUser()]);
       final first = _createAsset(id: 'first-id', checksum: 'AAA', fileName: 'photo.jpg');
       final last = _createAsset(id: 'last-id', checksum: first.checksum, fileName: first.originalFileName);
       final firstLib = _createAsset(
@@ -379,7 +379,7 @@ void main() {
         (db.remoteAssetEntity.select()..where((t) => t.id.equals(id))).getSingle();
 
     test('assets without dates group on the stored created_at', () async {
-      await sut.updateUsersV2([_createUser()]);
+      await sut.updateUsersV1([_createUser()]);
       final known = _createAsset(id: 'known', checksum: 'AAA', fileName: 'a.jpg', localDateTime: DateTime(2024, 1, 5));
       await sut.updateAssetsV1([known]);
 
@@ -412,7 +412,7 @@ void main() {
 
   group('SyncStreamRepository - deleteAssetOcrV1 (#32337)', () {
     test('removes OCR rows for deleted assets', () async {
-      await sut.updateUsersV2([_createUser()]);
+      await sut.updateUsersV1([_createUser()]);
       final known1 = _createAsset(
         id: 'known1',
         checksum: 'AAA',
@@ -475,7 +475,7 @@ void main() {
 
   group('SyncStreamRepository - resetAssetOcrV1()', () {
     test('removes all OCR rows and leaves remote assets', () async {
-      await sut.updateUsersV2([_createUser()]);
+      await sut.updateUsersV1([_createUser()]);
       final known1 = _createAsset(
         id: 'known1',
         checksum: 'AAA',
@@ -532,39 +532,6 @@ void main() {
       expect(emptyTable, isEmpty);
       final remoteAssetRows = await db.remoteAssetEntity.select().get();
       expect(remoteAssetRows, hasLength(2));
-    });
-  });
-
-  group('SyncStreamRepository - updateUsersV2()', () {
-    test('stores a user without a name with an empty name', () async {
-      await sut.updateUsersV2([_createUser(id: 'unnamed', name: null), _createUser(id: 'named', name: 'Alice')]);
-
-      final rows = await db.userEntity.select().get();
-      expect({for (final row in rows) row.id: row.name}, {'unnamed': '', 'named': 'Alice'});
-    });
-  });
-
-  group('SyncStreamRepository - updateAuthUsersV3()', () {
-    SyncAuthUserV3 createAuthUser({required String id, String? name}) => SyncAuthUserV3(
-      id: id,
-      name: name,
-      email: '$id@test.com',
-      deletedAt: null,
-      hasProfileImage: false,
-      profileChangedAt: DateTime(2024, 1, 1),
-      isAdmin: false,
-      oauthId: null,
-      pinCode: null,
-      quotaSizeInBytes: null,
-      quotaUsageInBytes: 0,
-      storageLabel: null,
-    );
-
-    test('stores an auth user without a name with an empty name', () async {
-      await sut.updateAuthUsersV3([createAuthUser(id: 'unnamed'), createAuthUser(id: 'named', name: 'Alice')]);
-
-      final rows = await db.authUserEntity.select().get();
-      expect({for (final row in rows) row.id: row.name}, {'unnamed': '', 'named': 'Alice'});
     });
   });
 }

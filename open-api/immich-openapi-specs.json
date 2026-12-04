@@ -29575,16 +29575,14 @@
           1,
           2,
           3,
-          4,
-          7
+          4
         ],
         "type": "integer",
         "x-enum-varnames": [
           "FeatureLevel",
           "Passkeys",
           "SyncPendingReset",
-          "AlbumPinning",
-          "SyncUsersV2"
+          "AlbumPinning"
         ]
       },
       "ServerFeaturesDto": {
@@ -33641,113 +33639,6 @@
         ],
         "type": "object"
       },
-      "SyncAuthUserV3": {
-        "properties": {
-          "avatarColor": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/UserAvatarColor"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "deletedAt": {
-            "description": "User deleted at",
-            "example": "2024-01-01T00:00:00.000Z",
-            "format": "date-time",
-            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "email": {
-            "description": "User email",
-            "type": "string"
-          },
-          "hasProfileImage": {
-            "description": "User has profile image",
-            "type": "boolean"
-          },
-          "id": {
-            "description": "User ID",
-            "format": "uuid",
-            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
-            "type": "string"
-          },
-          "isAdmin": {
-            "description": "User is admin",
-            "type": "boolean"
-          },
-          "name": {
-            "description": "User name",
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "oauthId": {
-            "description": "User OAuth ID",
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "pinCode": {
-            "description": "User pin code",
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "profileChangedAt": {
-            "description": "User profile changed at",
-            "example": "2024-01-01T00:00:00.000Z",
-            "format": "date-time",
-            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
-            "type": "string"
-          },
-          "quotaSizeInBytes": {
-            "description": "Quota size in bytes",
-            "maximum": 9007199254740991,
-            "minimum": -9007199254740991,
-            "type": [
-              "integer",
-              "null"
-            ]
-          },
-          "quotaUsageInBytes": {
-            "description": "Quota usage in bytes",
-            "maximum": 9007199254740991,
-            "minimum": -9007199254740991,
-            "type": "integer"
-          },
-          "storageLabel": {
-            "description": "User storage label",
-            "type": [
-              "string",
-              "null"
-            ]
-          }
-        },
-        "required": [
-          "deletedAt",
-          "email",
-          "hasProfileImage",
-          "id",
-          "isAdmin",
-          "name",
-          "oauthId",
-          "pinCode",
-          "profileChangedAt",
-          "quotaSizeInBytes",
-          "quotaUsageInBytes",
-          "storageLabel"
-        ],
-        "type": "object"
-      },
       "SyncCompleteV1": {
         "properties": {},
         "type": "object"
@@ -33757,9 +33648,7 @@
         "enum": [
           "AuthUserV1",
           "AuthUserV2",
-          "AuthUserV3",
           "UserV1",
-          "UserV2",
           "UserDeleteV1",
           "AssetV1",
           "AssetV2",
@@ -34263,7 +34152,6 @@
           "AssetOcrV1",
           "AuthUsersV1",
           "AuthUsersV2",
-          "AuthUsersV3",
           "MemoriesV1",
           "MemoriesV2",
           "MemoryToAssetsV1",
@@ -34274,7 +34162,6 @@
           "PartnerStacksV1",
           "StacksV1",
           "UsersV1",
-          "UsersV2",
           "PeopleV1",
           "AssetFacesV2",
           "AssetFacesV3",
@@ -34462,67 +34349,6 @@
           "name": {
             "description": "User name",
             "type": "string"
-          },
-          "profileChangedAt": {
-            "description": "User profile changed at",
-            "example": "2024-01-01T00:00:00.000Z",
-            "format": "date-time",
-            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
-            "type": "string"
-          }
-        },
-        "required": [
-          "deletedAt",
-          "email",
-          "hasProfileImage",
-          "id",
-          "name",
-          "profileChangedAt"
-        ],
-        "type": "object"
-      },
-      "SyncUserV2": {
-        "properties": {
-          "avatarColor": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/UserAvatarColor"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "deletedAt": {
-            "description": "User deleted at",
-            "example": "2024-01-01T00:00:00.000Z",
-            "format": "date-time",
-            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "email": {
-            "description": "User email",
-            "type": "string"
-          },
-          "hasProfileImage": {
-            "description": "User has profile image",
-            "type": "boolean"
-          },
-          "id": {
-            "description": "User ID",
-            "format": "uuid",
-            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
-            "type": "string"
-          },
-          "name": {
-            "description": "User name",
-            "type": [
-              "string",
-              "null"
-            ]
           },
           "profileChangedAt": {
             "description": "User profile changed at",
