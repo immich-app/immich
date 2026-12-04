@@ -1020,7 +1020,7 @@ const userInsert = (user: Partial<Insertable<UserTable>> & { clusterGroupId: str
     name: `User ${id}`,
     deletedAt: null,
     isAdmin: false,
-    profileImagePath: '',
+    profileImagePath: null,
     profileChangedAt: newDate(),
     shouldChangePassword: true,
     storageLabel: null,

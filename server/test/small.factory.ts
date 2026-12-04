@@ -112,7 +112,7 @@ const userAdminFactory = (user: Partial<UserAdmin> = {}) => {
     id = newUuid(),
     name = 'Test User',
     email = 'test@immich.cloud',
-    profileImagePath = '',
+    profileImagePath = null,
     profileChangedAt = newDate(),
     storageLabel = null,
     shouldChangePassword = false,

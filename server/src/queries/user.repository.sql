@@ -96,7 +96,7 @@ select
 from
   "user"
 where
-  "profileImagePath" != ''
+  "profileImagePath" is not null
 limit
   3
 

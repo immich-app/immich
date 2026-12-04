@@ -34,7 +34,7 @@ describe(SyncEntityType.UserV1, () => {
         data: {
           deletedAt: user.deletedAt,
           email: user.email,
-          hasProfileImage: user.profileImagePath !== '',
+          hasProfileImage: user.profileImagePath !== null,
           id: user.id,
           name: user.name,
           avatarColor: user.avatarColor,

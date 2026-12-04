@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { sql, type ExpressionBuilder, type Insertable, type Kysely, type Updateable } from 'kysely';
+import { sql, type ExpressionBuilder, type Insertable, type Kysely, type NotNull, type Updateable } from 'kysely';
 import { jsonArrayFrom } from 'kysely/helpers/postgres';
 import { DateTime } from 'luxon';
 import { InjectKysely } from 'nestjs-kysely';
@@ -93,8 +93,9 @@ export class UserRepository {
     return this.db
       .selectFrom('user')
       .select(['id', 'profileImagePath'])
-      .where('profileImagePath', '!=', sql.lit(''))
+      .where('profileImagePath', 'is not', null)
       .limit(sql.lit(3))
+      .$narrowType<{ profileImagePath: NotNull }>()
       .execute();
   }
 

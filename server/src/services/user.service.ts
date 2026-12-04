@@ -23,6 +23,7 @@ import { mimeTypes } from 'src/utils/mime-types.js';
 import { findOrFail } from 'src/utils/misc.js';
 import { getPreferences, getPreferencesPartial, mergePreferences } from 'src/utils/preferences.js';
 import { generateProfileImage } from 'src/utils/profile-image.js';
+import { nullToEmptyString } from 'src/validation.js';
 
 @Injectable()
 export class UserService extends BaseService {
@@ -125,17 +126,17 @@ export class UserService extends BaseService {
 
     return {
       userId: user.id,
-      profileImagePath: user.profileImagePath,
+      profileImagePath: nullToEmptyString(user.profileImagePath),
       profileChangedAt: user.profileChangedAt,
     };
   }
 
   async deleteProfileImage(auth: AuthDto): Promise<void> {
     const user = await this.findOrFail(auth.user.id, { withDeleted: false });
-    if (user.profileImagePath === '') {
+    if (user.profileImagePath === null) {
       throw new BadRequestException("Can't delete a missing profile Image");
     }
-    await this.userRepository.update(auth.user.id, { profileImagePath: '', profileChangedAt: new Date() });
+    await this.userRepository.update(auth.user.id, { profileImagePath: null, profileChangedAt: new Date() });
     this.sendProfileUpdate(auth.user.id);
     await this.jobRepository.queue({ name: JobName.FileDelete, data: { files: [user.profileImagePath] } });
   }
