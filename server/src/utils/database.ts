@@ -161,6 +161,7 @@ export function withVideoStream(eb: ExpressionBuilder<DB, 'asset_exif' | 'asset_
         'asset_video.frameCount',
         'asset_exif.fps as frameRate',
         'asset_video.timeBase',
+        'asset_video.timeBaseNum',
         eb
           .case()
           .when('asset_exif.orientation', '=', sql.lit(ExifOrientation.Rotate90CW.toString()))
@@ -180,7 +181,7 @@ export function withVideoStream(eb: ExpressionBuilder<DB, 'asset_exif' | 'asset_
         'asset_video.dvBlSignalCompatibilityId',
       ])
       .where('asset_video.assetId', 'is not', sql.lit(null)),
-  ).$castTo<(VideoStreamInfo & { timeBase: number }) | null>();
+  ).$castTo<(VideoStreamInfo & { timeBase: number; timeBaseNum: number }) | null>();
 }
 
 export function withVideoFormat(eb: ExpressionBuilder<DB, 'asset' | 'asset_video'>) {

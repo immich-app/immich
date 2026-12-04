@@ -8,7 +8,7 @@ import {
 } from 'src/constants.js';
 import { TranscodingService } from 'src/services/transcoding.service.js';
 import { VIDEO_STREAM_SESSION_PK_CONSTRAINT } from 'src/utils/database.js';
-import { eiffelTower, train, waterfall } from 'test/fixtures/media.stub.js';
+import { eiffelTower, mjpegAvi, train, waterfall } from 'test/fixtures/media.stub.js';
 import { ServiceMocks, mockSpawn, newTestService } from 'test/utils.js';
 
 describe(TranscodingService.name, () => {
@@ -486,19 +486,36 @@ describe(TranscodingService.name, () => {
 
       expect(mocks.process.spawn.mock.calls[0][1].toSorted()).toEqual(expected);
     });
+
+    it('passes the frame rate of a time base whose numerator is not 1 (MJPEG AVI, 33333/1000000)', async () => {
+      mocks.videoStream.getForTranscoding.mockResolvedValue(mjpegAvi);
+      mocks.process.spawn.mockReturnValue(mockSpawn(0, '', ''));
+
+      await sut.onSessionRequest({ sessionId, assetId, ownerId });
+      await sut.onSegmentRequest({ sessionId, assetId, variantIndex: 2, segmentIndex: 0 });
+
+      const args = mocks.process.spawn.mock.calls[0][1] as string[];
+      expect(args[args.indexOf('-r') + 1]).toBe('2061000000/68699313');
+    });
   });
 
   describe('FFmpeg seek per segment', () => {
     const eiffelSeeks = [
-      0, 1.98715, 3.994372222222222, 6.001594444444444, 8.008816666666666, 10.016038888888888, 12.023261111111111,
-      14.030483333333333, 16.037705555555554, 18.044927777777776, 20.052149999999997, 22.059372222222223,
+      0, 1.9871555555555556, 3.994377777777778, 6.0016, 8.008822222222221, 10.016044444444445, 12.023266666666666,
+      14.03048888888889, 16.03771111111111, 18.044933333333333, 20.052155555555554, 22.05937777777778,
     ];
     const waterfallSeeks = [
-      0, 1.994642826321467, 4.006047357065803, 6.0174518878101395, 8.028856418554476, 10.040260949298812,
+      0, 1.9946444444444444, 4.006055555555555, 6.017455555555555, 8.028866666666667, 10.040266666666666,
     ];
     const trainSeeks = [
       0, 1.9916666666666667, 3.9916666666666667, 5.991666666666666, 7.991666666666666, 9.991666666666667,
       11.991666666666667, 13.991666666666667, 15.991666666666667, 17.991666666666667, 19.991666666666667,
+    ];
+    const mjpegSeeks = [
+      0, 2.033313, 4.066626, 6.099939, 8.133252, 10.166565, 12.199878, 14.233191, 16.266504, 18.299817, 20.33313,
+      22.366443, 24.399756, 26.433069, 28.466382, 30.499695, 32.533008, 34.566321, 36.599634, 38.632947, 40.66626,
+      42.699573, 44.732886, 46.766199, 48.799512, 50.832825, 52.866138, 54.899451, 56.932764, 58.966077, 60.99939,
+      63.032703, 65.066016, 67.099329,
     ];
     const cases = [
       ...eiffelSeeks.map((expected, segmentIndex) => ({
@@ -516,6 +533,12 @@ describe(TranscodingService.name, () => {
       ...trainSeeks.map((expected, segmentIndex) => ({
         name: `${train.originalPath} K=${segmentIndex}`,
         fixture: train,
+        segmentIndex,
+        expected,
+      })),
+      ...mjpegSeeks.map((expected, segmentIndex) => ({
+        name: `${mjpegAvi.originalPath} K=${segmentIndex}`,
+        fixture: mjpegAvi,
         segmentIndex,
         expected,
       })),
