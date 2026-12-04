@@ -26,6 +26,7 @@ enum SyncMigrationTask {
   v20260128_ResetAssetV1, // Asset v2.5.0 has width and height information that were edited assets.
   v20260597_ResetAssetV1AssetV2, // Assets didn't include the uploadedAt column.
   v20260701_ResetAlbumsV1, // Album user migration dropped the owner. Sync fresh albums from the server to re-populate them.
+  v20261203_ResetExifV1Geocode,
 }
 
 class SyncStreamService {
@@ -68,7 +69,7 @@ class SyncStreamService {
     final value = Store.get(StoreKey.syncMigrationStatus, "[]");
     final migrations = (jsonDecode(value) as List).cast<String>();
     int previousLength = migrations.length;
-    await _runPreSyncTasks(migrations);
+    await _runPreSyncTasks(migrations, serverVersion);
 
     if (migrations.length != previousLength) {
       _logger.info("Updated pre-sync migration status: $migrations");
@@ -103,7 +104,7 @@ class SyncStreamService {
     return true;
   }
 
-  Future<void> _runPreSyncTasks(List<String> migrations) async {
+  Future<void> _runPreSyncTasks(List<String> migrations, ServerVersion serverVersion) async {
     if (!migrations.contains(SyncMigrationTask.v20260701_ResetAlbumsV1.name)) {
       _logger.info("Running pre-sync task: v20260701_ResetAlbumsV1");
       await _syncApiRepository.deleteSyncAck([SyncEntityType.albumV1]);
@@ -142,6 +143,31 @@ class SyncStreamService {
       await _syncApiRepository.deleteSyncAck([SyncEntityType.assetV1, SyncEntityType.assetV2]);
       migrations.add(SyncMigrationTask.v20260597_ResetAssetV1AssetV2.name);
     }
+
+    await _replayExifWithGeocode(migrations, serverVersion);
+  }
+
+  Future<void> _replayExifWithGeocode(List<String> migrations, ServerVersion serverVersion) async {
+    const task = SyncMigrationTask.v20261203_ResetExifV1Geocode;
+    if (!serverVersion.supportsSyncAssetExifGeocode) {
+      migrations.remove(task.name);
+      return;
+    }
+
+    if (migrations.contains(task.name)) {
+      return;
+    }
+
+    _logger.info("Running pre-sync task: ${task.name}");
+    await _syncApiRepository.deleteSyncAck([
+      SyncEntityType.assetExifV1,
+      SyncEntityType.partnerAssetExifV1,
+      SyncEntityType.partnerAssetExifBackfillV1,
+      SyncEntityType.albumAssetExifCreateV1,
+      SyncEntityType.albumAssetExifUpdateV1,
+      SyncEntityType.albumAssetExifBackfillV1,
+    ]);
+    migrations.add(task.name);
   }
 
   Future<void> _runPostSyncTasks(List<String> migrations) async {

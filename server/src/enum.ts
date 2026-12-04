@@ -1393,6 +1393,7 @@ export enum ServerFeatureLevel {
   Passkeys = 2,
   SyncPendingReset = 3,
   AlbumPinning = 4,
+  SyncAssetExifGeocode = 5,
 }
 
 export const ServerFeatureLevelSchema = z

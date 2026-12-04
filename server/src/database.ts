@@ -1,4 +1,4 @@
-import { ControlledTransaction, Kysely, Selectable, ShallowDehydrateObject } from 'kysely';
+import { ControlledTransaction, Kysely, Selectable, ShallowDehydrateObject, sql } from 'kysely';
 import { MapAsset } from 'src/dtos/asset-response.dto.js';
 import { PersonUserRole } from 'src/dtos/person.dto.js';
 import {
@@ -20,7 +20,7 @@ import { AssetExifTable } from 'src/schema/tables/asset-exif.table.js';
 import { AssetTable } from 'src/schema/tables/asset.table.js';
 import { PluginTable } from 'src/schema/tables/plugin.table.js';
 import type { UserMetadataItem } from 'src/types.js';
-import type { GeocodeKey } from 'src/utils/geocode.js';
+import { geocodeKeys, type GeocodeKey } from 'src/utils/geocode.js';
 
 export class TransactionHandle {
   constructor(private trx: ControlledTransaction<DB>) {}
@@ -329,6 +329,10 @@ const user2Columns = [
   'user2.profileChangedAt',
 ] as const;
 
+const syncGeocodeColumns = geocodeKeys
+  .filter((key): key is Exclude<GeocodeKey, 'geocodeDatasetBuild'> => key !== 'geocodeDatasetBuild')
+  .map((key) => `asset_exif.${key}` as const);
+
 export const columns = {
   asset: [
     'asset.id',
@@ -564,6 +568,8 @@ export const columns = {
     'asset_exif.profileDescription',
     'asset_exif.rating',
     'asset_exif.fps',
+    ...syncGeocodeColumns,
+    sql<string | null>`"asset_exif"."geocodeDatasetBuild"::text`.as('geocodeDatasetBuild'),
   ],
   syncAssetOcr: [
     'asset_ocr.id',

@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:drift/drift.dart' as drift;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -125,6 +127,34 @@ SyncAssetExifV1 _createExif({
   );
 }
 
+const _geocode = <String, Object?>{
+  'geocodeLicence': 'Data © OpenStreetMap contributors, ODbL 1.0',
+  'geocodeDisplayName': 'Big Ben, Bridge Street, Westminster, London',
+  'geocodeAddressRoad': 'Bridge Street',
+  'geocodeAddressCity': 'London',
+  'geocodeAddressCountryCode': 'gb',
+  'geocodePlaceNames': ['Big Ben', 'Palace of Westminster'],
+  'geocodePlaceCategories': ['tower', 'castle'],
+  'geocodePlaceDistancesM': [3, 41.5],
+  'geocodeWaterName': 'River Thames',
+  'geocodeWaterClass': 'natural',
+  'geocodeWaterType': 'water',
+  'geocodeWaterLandmark': false,
+  'geocodeIslandLandmark': null,
+  'geocodeCountryCode': 'GB',
+  'geocodeLandmark': 'Big Ben',
+  'geocodeLandmarkSource': 'poi',
+  'geocodePreset': 'cities',
+  'geocodeSelection': 'selection',
+  'geocodeDatasetBuild': '2026-12-02',
+  'geocodeDatasetVersion': 3,
+};
+
+SyncAssetExifV1 _createGeocodedExif(String assetId, Map<String, Object?> geocode) {
+  final exif = _createExif(assetId: assetId, width: 4, height: 3, orientation: '1').toJson();
+  return SyncAssetExifV1.fromJson(jsonDecode(jsonEncode({...exif, 'city': 'London', ...geocode})))!;
+}
+
 void main() {
   late Drift db;
   late SyncStreamRepository sut;
@@ -223,6 +253,78 @@ void main() {
 
       expect(result.width, equals(existingWidth), reason: 'Width should remain as originally set');
       expect(result.height, equals(existingHeight), reason: 'Height should remain as originally set');
+    });
+  });
+
+  group('SyncStreamRepository - geocoder exif fields', () {
+    const assetId = 'asset-geocoded';
+
+    Future<RemoteExifEntityData> storedExif() =>
+        (db.remoteExifEntity.select()..where((row) => row.assetId.equals(assetId))).getSingle();
+
+    setUp(() async {
+      await sut.updateUsersV1([_createUser()]);
+      await sut.updateAssetsV1([_createAsset(id: assetId, checksum: 'checksum-geocoded', fileName: 'geocoded.jpg')]);
+    });
+
+    test('stores a synced geocoder answer', () async {
+      await sut.updateAssetsExifV1([_createGeocodedExif(assetId, _geocode)]);
+
+      final exif = await storedExif();
+      expect(exif.geocodeLicence, 'Data © OpenStreetMap contributors, ODbL 1.0');
+      expect(exif.geocodeDisplayName, 'Big Ben, Bridge Street, Westminster, London');
+      expect(exif.geocodeAddressRoad, 'Bridge Street');
+      expect(exif.geocodeAddressHouseNumber, isNull);
+      expect(exif.geocodePlaceNames, ['Big Ben', 'Palace of Westminster']);
+      expect(exif.geocodePlaceCategories, ['tower', 'castle']);
+      expect(exif.geocodePlaceDistancesM, [3.0, 41.5]);
+      expect(exif.geocodeWaterName, 'River Thames');
+      expect(exif.geocodeWaterLandmark, isFalse);
+      expect(exif.geocodeIslandLandmark, isNull);
+      expect(exif.geocodeCountryCode, 'GB');
+      expect(exif.geocodeLandmark, 'Big Ben');
+      expect(exif.geocodeLandmarkSource, 'poi');
+      expect(exif.geocodePreset, 'cities');
+      expect(exif.geocodeDatasetBuild, '2026-12-02');
+      expect(exif.geocodeDatasetVersion, 3);
+    });
+
+    test('clears a stored answer when the server sends explicit nulls', () async {
+      await sut.updateAssetsExifV1([_createGeocodedExif(assetId, _geocode)]);
+      await sut.updateAssetsExifV1([
+        _createGeocodedExif(assetId, {for (final key in _geocode.keys) key: null}),
+      ]);
+
+      final exif = await storedExif();
+      expect(exif.geocodeLicence, isNull);
+      expect(exif.geocodeDisplayName, isNull);
+      expect(exif.geocodePlaceNames, isNull);
+      expect(exif.geocodePlaceDistancesM, isNull);
+      expect(exif.geocodeWaterLandmark, isNull);
+      expect(exif.geocodeLandmark, isNull);
+      expect(exif.geocodeDatasetBuild, isNull);
+      expect(exif.geocodeDatasetVersion, isNull);
+    });
+
+    test('keeps a stored answer when the payload omits the geocoder fields', () async {
+      await sut.updateAssetsExifV1([_createGeocodedExif(assetId, _geocode)]);
+      await sut.updateAssetsExifV1([_createGeocodedExif(assetId, const {})]);
+
+      final exif = await storedExif();
+      expect(exif.city, 'London');
+      expect(exif.geocodeLandmark, 'Big Ben');
+      expect(exif.geocodePlaceDistancesM, [3.0, 41.5]);
+      expect(exif.geocodeDatasetBuild, '2026-12-02');
+    });
+
+    test('stores no geocoder answer for a payload from an older server', () async {
+      await sut.updateAssetsExifV1([_createGeocodedExif(assetId, const {})]);
+
+      final exif = await storedExif();
+      expect(exif.city, 'London');
+      expect(exif.geocodeLandmark, isNull);
+      expect(exif.geocodePlaceNames, isNull);
+      expect(exif.geocodeDatasetBuild, isNull);
     });
   });
 

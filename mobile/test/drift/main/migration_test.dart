@@ -41,6 +41,34 @@ void main() {
     }
   });
 
+  group('v38 geocoder exif columns', () {
+    test('keeps existing exif rows with an empty geocoder answer', () async {
+      final schema = await verifier.schemaAt(37);
+      schema.rawDatabase.execute('''
+        INSERT INTO user_entity (id, name, email) VALUES ('user-1', 'User', 'user@immich.app');
+        INSERT INTO remote_asset_entity (id, name, type, checksum, owner_id, visibility) VALUES ('asset-1', 'a.jpg', 1, 'checksum-1', 'user-1', 0);
+        INSERT INTO remote_exif_entity (asset_id, city, state, latitude, longitude) VALUES ('asset-1', 'Paris', 'Ile-de-France', 48.85, 2.35);
+      ''');
+
+      final db = Drift(schema.newConnection());
+      await verifier.migrateAndValidate(db, 38);
+
+      final exif =
+          (await db
+                  .customSelect('SELECT * FROM remote_exif_entity')
+                  .getSingle())
+              .data;
+      final geocode = exif.entries.where(
+        (column) => column.key.startsWith('geocode_'),
+      );
+      expect(exif['city'], 'Paris');
+      expect(exif['latitude'], 48.85);
+      expect(geocode, hasLength(48));
+      expect(geocode.map((column) => column.value), everyElement(equals(null)));
+      await db.close();
+    });
+  });
+
   group('v35 group_date backfill', () {
     Future<List<Bucket>> loadBuckets(Drift db) => TimelineRepository(
       db,

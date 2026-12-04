@@ -187,7 +187,7 @@ async function changedExif() {
     .filter(Boolean)
     .map((line) => JSON.parse(line));
   await request('/sync/ack', 'POST', { acks: lines.map(({ ack }) => ack) });
-  return lines.filter(({ type }) => type === 'AssetExifV1').map(({ data }) => data.assetId);
+  return lines.filter(({ type }) => type === 'AssetExifV1').map(({ data }) => data);
 }
 
 async function uploadWithoutLookup() {
@@ -224,7 +224,19 @@ if (seed) {
   await reGeocode(false);
   await waitForExif(missing, 'Fixture Junction', status.serving.buildDate);
   await waitForExif(id, 'Fixture Crossing', original.location.datasetBuild);
-  assert.deepEqual(await changedExif(), [missing]);
+  const synced = await changedExif();
+  assert.deepEqual(
+    synced.map(({ assetId }) => assetId),
+    [missing],
+  );
+  const [answer] = synced;
+  assert.equal(answer.city, 'Fixture Junction');
+  assert.equal(answer.geocodeDatasetBuild, status.serving.buildDate);
+  assert.equal(answer.geocodeCountryCode, 'US');
+  assert.ok(answer.geocodeLicence);
+  assert.ok(
+    Object.entries(answer).some(([key, value]) => key.startsWith('geocodeAddress') && value === 'Fixture Junction'),
+  );
   await reGeocode(true);
   await waitForExif(id, 'Fixture Junction', status.serving.buildDate);
 }

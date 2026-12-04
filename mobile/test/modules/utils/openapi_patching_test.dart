@@ -111,4 +111,58 @@ void main() {
       expect(value['download']['unknownKey'], isNull);
     });
   });
+
+  group('SyncAssetExifV1 geocoder fields', () {
+    SyncAssetExifV1 decode(String geocodeFields) =>
+        SyncAssetExifV1.fromJson(jsonDecode('{"assetId": "asset-1", "city": "Paris"$geocodeFields}'))!;
+
+    test('decodes integral place distances as doubles', () {
+      final exif = decode(', "geocodePlaceNames": ["A", "B"], "geocodePlaceDistancesM": [3, 1.25]');
+
+      expect(exif.geocodePlaceNames.value, ['A', 'B']);
+      expect(exif.geocodePlaceDistancesM.value, [3.0, 1.25]);
+      expect(exif.geocodePlaceDistancesM.value!.first, isA<double>());
+    });
+
+    test('keeps explicit null place lists null', () {
+      final exif = decode(
+        ', "geocodePlaceNames": null, "geocodePlaceCategories": null, "geocodePlaceDistancesM": null, "geocodeLicence": null',
+      );
+
+      expect(exif.geocodePlaceNames.isPresent, isTrue);
+      expect(exif.geocodePlaceNames.value, isNull);
+      expect(exif.geocodePlaceCategories.value, isNull);
+      expect(exif.geocodePlaceDistancesM.value, isNull);
+      expect(exif.geocodeLicence.isPresent, isTrue);
+      expect(exif.geocodeLicence.value, isNull);
+    });
+
+    test('leaves geocoder fields absent when an older server omits them', () {
+      final exif = decode('');
+
+      expect(exif.city, 'Paris');
+      expect(exif.geocodeLandmark.isPresent, isFalse);
+      expect(exif.geocodePlaceNames.isPresent, isFalse);
+      expect(exif.geocodePlaceDistancesM.isPresent, isFalse);
+      expect(exif.geocodeDatasetBuild.isPresent, isFalse);
+    });
+
+    test('ignores keys it does not know', () {
+      final exif = decode(', "geocodeLandmark": "Big Ben", "geocodeFutureField": [1, 2]');
+
+      expect(exif.geocodeLandmark.value, 'Big Ben');
+      expect(exif.toJson().containsKey('geocodeFutureField'), isFalse);
+    });
+
+    test('decodes the stamp and landmark flags', () {
+      final exif = decode(
+        ', "geocodeDatasetBuild": "2026-12-02", "geocodeDatasetVersion": 3, "geocodeWaterLandmark": true, "geocodeIslandLandmark": false',
+      );
+
+      expect(exif.geocodeDatasetBuild.value, DateTime(2026, 12, 2));
+      expect(exif.geocodeDatasetVersion.value, 3);
+      expect(exif.geocodeWaterLandmark.value, isTrue);
+      expect(exif.geocodeIslandLandmark.value, isFalse);
+    });
+  });
 }
