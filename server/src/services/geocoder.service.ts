@@ -163,6 +163,13 @@ export class GeocoderService extends BaseService {
     this.openError = undefined;
     if (!this.enabled) {
       await this.readerLock.acquire('reader', () => this.geocoderRepository.close());
+      if (this.worker === ImmichWorker.Microservices) {
+        try {
+          await this.dropGeocodeRequest();
+        } catch (error) {
+          this.logger.warn(`Dropping the requested re-geocode: ${error}`);
+        }
+      }
       return;
     }
     if (config.updates === 'off') {
@@ -482,6 +489,16 @@ export class GeocoderService extends BaseService {
     });
     await this.clearGeocodeRequest(request.requestId);
     return true;
+  }
+
+  private async dropGeocodeRequest() {
+    const request = await this.systemMetadataRepository.get(requestKey);
+    if (!request) {
+      return;
+    }
+
+    this.logger.log(`Dropping geocoding request ${request.requestId}: the geocoder is off`);
+    await this.clearGeocodeRequest(request.requestId);
   }
 
   private async clearGeocodeRequest(requestId: string) {

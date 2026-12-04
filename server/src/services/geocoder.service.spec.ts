@@ -999,6 +999,40 @@ describe('re-geocode requests', () => {
     expect(mocks.systemMetadata.delete).toHaveBeenCalledWith(requestKey);
   });
 
+  it('drops a remembered request when the geocoder is turned off', async () => {
+    const { sut, mocks, config } = setup();
+    withMetadata(mocks, saved);
+    const newConfig = structuredClone(config);
+    newConfig.reverseGeocoding.geocoder.enabled = false;
+
+    await sut.onConfigUpdate({ oldConfig: config, newConfig });
+
+    expect(mocks.systemMetadata.delete).toHaveBeenCalledWith(requestKey);
+    expect(mocks.job.queue).not.toHaveBeenCalledWith(expect.objectContaining({ name: JobName.AssetGeocodeQueueAll }));
+  });
+
+  it('leaves dropping a request for the turned off geocoder to the microservices worker', async () => {
+    const { sut, mocks, config } = setup();
+    mocks.config.getWorker.mockReturnValue(ImmichWorker.Api);
+    withMetadata(mocks, saved);
+    config.reverseGeocoding.geocoder.enabled = false;
+
+    await sut.onBootstrap({ newConfig: config });
+
+    expect(mocks.systemMetadata.delete).not.toHaveBeenCalled();
+  });
+
+  it('turns the geocoder off when its remembered request cannot be read', async () => {
+    const { sut, mocks, config } = setup();
+    mocks.systemMetadata.get.mockRejectedValue(new Error('database offline'));
+    config.reverseGeocoding.geocoder.enabled = false;
+
+    await sut.onBootstrap({ newConfig: config });
+
+    expect(mocks.logger.warn).toHaveBeenCalledWith(expect.stringContaining('database offline'));
+    expect(mocks.geocoder.close).toHaveBeenCalled();
+  });
+
   it('keeps a newer request recorded while an older one started', async () => {
     const { sut, mocks, config } = setup();
     withMetadata(mocks, saved, { ...saved, requestId: '1e4b2a9c-7d3f-4e8a-b1c6-2f9d0a5e7b31' });
