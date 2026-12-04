@@ -26,6 +26,7 @@ import { Resource } from 'src/resource-paths.js';
 import type { LoginDetails } from 'src/services/auth.service.js';
 import { BaseService } from 'src/services/base.service.js';
 import { findOrFail } from 'src/utils/misc.js';
+import { nullToEmptyString } from 'src/validation.js';
 
 const RP_NAME = 'Immich';
 
@@ -60,7 +61,7 @@ export class PasskeyService extends BaseService {
       rpID: rpId,
       userID: new TextEncoder().encode(auth.user.id),
       userName: auth.user.email,
-      userDisplayName: auth.user.name,
+      userDisplayName: nullToEmptyString(auth.user.name),
       attestationType: 'none',
       excludeCredentials: passkeys.map(({ credentialId, transports }) => ({ id: credentialId, transports })),
       authenticatorSelection: { residentKey: 'required', userVerification: 'required' },

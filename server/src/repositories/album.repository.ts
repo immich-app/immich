@@ -28,7 +28,7 @@ const withAlbumUsers = (authUserId?: string) => (eb: ExpressionBuilder<DB, 'albu
       .select((eb) => jsonObjectFrom(eb.selectFrom(dummy).select(columns.user)).$notNull().as('user'))
       .orderBy('album_user.role')
       .$if(!!authUserId, (qb) => qb.orderBy((eb) => eb('album_user.userId', '=', authUserId!), 'desc'))
-      .orderBy('user.name', 'asc'),
+      .orderBy('user.name', (ob) => ob.asc().nullsFirst()),
   )
     .$notNull()
     .as('albumUsers');

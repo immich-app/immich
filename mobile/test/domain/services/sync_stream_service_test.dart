@@ -115,7 +115,7 @@ void main() {
       (_) async => ServerVersionResponseDto(major: 1, minor: 132, patch_: 0, prerelease: null, featureLevel: 1),
     );
 
-    when(() => mockSyncStreamRepo.updateUsersV1(any())).thenAnswer(successHandler);
+    when(() => mockSyncStreamRepo.updateUsersV2(any())).thenAnswer(successHandler);
     when(() => mockSyncStreamRepo.deleteUsersV1(any())).thenAnswer(successHandler);
     when(() => mockSyncStreamRepo.updatePartnerV1(any())).thenAnswer(successHandler);
     when(() => mockSyncStreamRepo.deletePartnerV1(any())).thenAnswer(successHandler);
@@ -194,7 +194,7 @@ void main() {
       verifyInOrder([
         () => mockSyncStreamRepo.deleteUsersV1(any()),
         () => mockSyncApiRepo.ack(["2"]),
-        () => mockSyncStreamRepo.updateUsersV1(any()),
+        () => mockSyncStreamRepo.updateUsersV2(any()),
         () => mockSyncApiRepo.ack(["5"]),
         () => mockSyncStreamRepo.deletePartnerV1(any()),
         () => mockSyncApiRepo.ack(["4"]),
@@ -212,7 +212,7 @@ void main() {
       verifyInOrder([
         () => mockSyncStreamRepo.deleteUsersV1(any()),
         () => mockSyncApiRepo.ack(["2"]),
-        () => mockSyncStreamRepo.updateUsersV1(any()),
+        () => mockSyncStreamRepo.updateUsersV2(any()),
         () => mockSyncApiRepo.ack(["1"]),
       ]);
       verifyNever(() => mockAbortCallbackWrapper());
@@ -221,7 +221,7 @@ void main() {
     test("does not process or ack when event list is empty", () async {
       await simulateEvents([]);
 
-      verifyNever(() => mockSyncStreamRepo.updateUsersV1(any()));
+      verifyNever(() => mockSyncStreamRepo.updateUsersV2(any()));
       verifyNever(() => mockSyncStreamRepo.deleteUsersV1(any()));
       verifyNever(() => mockSyncStreamRepo.updatePartnerV1(any()));
       verifyNever(() => mockSyncStreamRepo.deletePartnerV1(any()));
@@ -254,7 +254,7 @@ void main() {
       await handleEventsCallback(events, mockAbortCallbackWrapper.call, mockResetCallbackWrapper.call);
 
       verify(() => mockSyncStreamRepo.deleteUsersV1(any())).called(1);
-      verifyNever(() => mockSyncStreamRepo.updateUsersV1(any()));
+      verifyNever(() => mockSyncStreamRepo.updateUsersV2(any()));
       verifyNever(() => mockSyncStreamRepo.deletePartnerV1(any()));
 
       verify(() => mockAbortCallbackWrapper()).called(1);
@@ -304,7 +304,7 @@ void main() {
       processingCompleter.complete();
       await processingFuture;
 
-      verifyNever(() => mockSyncStreamRepo.updateUsersV1(any()));
+      verifyNever(() => mockSyncStreamRepo.updateUsersV2(any()));
 
       verify(() => mockSyncApiRepo.ack(["2"])).called(1);
     });
@@ -345,7 +345,7 @@ void main() {
       verifyInOrder([
         () => mockSyncStreamRepo.deleteMemoriesV1(any()),
         () => mockSyncApiRepo.ack(["6"]),
-        () => mockSyncStreamRepo.updateUsersV1(any()),
+        () => mockSyncStreamRepo.updateUsersV2(any()),
         () => mockSyncApiRepo.ack(["1"]),
         () => mockSyncStreamRepo.updateMemoryAssetsV1(any()),
         () => mockSyncApiRepo.ack(["7"]),

@@ -302,7 +302,7 @@ select
                   "person_user"."personGroupId" = "person"."personGroupId"
                   and "person_user"."sharedWithId" = $13
                 order by
-                  "user"."name"
+                  "user"."name" asc nulls first
               ) as agg
           ) as "sharedBy",
           (
@@ -326,7 +326,7 @@ select
                   "person_user"."personGroupId" = "person"."personGroupId"
                   and "person_user"."sharedById" = $14
                 order by
-                  "user"."name"
+                  "user"."name" asc nulls first
               ) as agg
           ) as "sharedWith"
         from
@@ -518,7 +518,7 @@ select
                   "person_user"."personGroupId" = "person"."personGroupId"
                   and "person_user"."sharedWithId" = $15
                 order by
-                  "user"."name"
+                  "user"."name" asc nulls first
               ) as agg
           ) as "sharedBy",
           (
@@ -542,7 +542,7 @@ select
                   "person_user"."personGroupId" = "person"."personGroupId"
                   and "person_user"."sharedById" = $16
                 order by
-                  "user"."name"
+                  "user"."name" asc nulls first
               ) as agg
           ) as "sharedWith"
         from
@@ -629,7 +629,7 @@ select
                   "person_user"."personGroupId" = "person"."personGroupId"
                   and "person_user"."sharedWithId" = $2
                 order by
-                  "user"."name"
+                  "user"."name" asc nulls first
               ) as agg
           ) as "sharedBy",
           (
@@ -653,7 +653,7 @@ select
                   "person_user"."personGroupId" = "person"."personGroupId"
                   and "person_user"."sharedById" = $3
                 order by
-                  "user"."name"
+                  "user"."name" asc nulls first
               ) as agg
           ) as "sharedWith"
         from
@@ -722,7 +722,7 @@ select
                   "person_user"."personGroupId" = "person"."personGroupId"
                   and "person_user"."sharedWithId" = $2
                 order by
-                  "user"."name"
+                  "user"."name" asc nulls first
               ) as agg
           ) as "sharedBy",
           (
@@ -746,7 +746,7 @@ select
                   "person_user"."personGroupId" = "person"."personGroupId"
                   and "person_user"."sharedById" = $3
                 order by
-                  "user"."name"
+                  "user"."name" asc nulls first
               ) as agg
           ) as "sharedWith"
         from
@@ -902,7 +902,7 @@ select
           "person_user"."personGroupId" = "person"."personGroupId"
           and "person_user"."sharedWithId" = $2
         order by
-          "user"."name"
+          "user"."name" asc nulls first
       ) as agg
   ) as "sharedBy",
   (
@@ -926,7 +926,7 @@ select
           "person_user"."personGroupId" = "person"."personGroupId"
           and "person_user"."sharedById" = $3
         order by
-          "user"."name"
+          "user"."name" asc nulls first
       ) as agg
   ) as "sharedWith"
 from
@@ -1008,7 +1008,7 @@ select
           "person_user"."personGroupId" = "person"."personGroupId"
           and "person_user"."sharedWithId" = $2
         order by
-          "user"."name"
+          "user"."name" asc nulls first
       ) as agg
   ) as "sharedBy",
   (
@@ -1032,7 +1032,7 @@ select
           "person_user"."personGroupId" = "person"."personGroupId"
           and "person_user"."sharedById" = $3
         order by
-          "user"."name"
+          "user"."name" asc nulls first
       ) as agg
   ) as "sharedWith"
 from
@@ -1273,7 +1273,7 @@ select
                   "person_user"."personGroupId" = "person"."personGroupId"
                   and "person_user"."sharedWithId" = $2
                 order by
-                  "user"."name"
+                  "user"."name" asc nulls first
               ) as agg
           ) as "sharedBy",
           (
@@ -1297,7 +1297,7 @@ select
                   "person_user"."personGroupId" = "person"."personGroupId"
                   and "person_user"."sharedById" = $3
                 order by
-                  "user"."name"
+                  "user"."name" asc nulls first
               ) as agg
           ) as "sharedWith"
         from

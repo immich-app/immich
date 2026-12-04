@@ -70,7 +70,7 @@ export class ClusterGroupRepository {
       .where('user.clusterGroupId', '=', clusterGroupId)
       .where('user.deletedAt', 'is', null)
       .orderBy((eb) => eb('user.id', '=', userId), 'desc')
-      .orderBy('user.name', 'asc')
+      .orderBy('user.name', (ob) => ob.asc().nullsFirst())
       .execute();
   }
 

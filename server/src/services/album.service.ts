@@ -23,6 +23,7 @@ import { addAssets, removeAssets } from 'src/utils/asset.util.js';
 import { asDateTimeString } from 'src/utils/date.js';
 import { findOrFail } from 'src/utils/misc.js';
 import { getPreferences } from 'src/utils/preferences.js';
+import { nullToEmptyString } from 'src/validation.js';
 
 const getUserIds = (album: { albumUsers: { user: { id: string } }[] }) => album.albumUsers.map(({ user }) => user.id);
 
@@ -139,7 +140,11 @@ export class AlbumService extends BaseService {
     });
 
     for (const { userId } of albumUsers) {
-      await this.eventRepository.emit('AlbumInvite', { id: album.id, userId, senderName: auth.user.name });
+      await this.eventRepository.emit('AlbumInvite', {
+        id: album.id,
+        userId,
+        senderName: nullToEmptyString(auth.user.name),
+      });
     }
 
     return this.mapWithMetadata(album);
@@ -331,7 +336,7 @@ export class AlbumService extends BaseService {
 
       await this.albumUserRepository.create({ userId, albumId: id, role });
       addedUserIds.push(userId);
-      await this.eventRepository.emit('AlbumInvite', { id, userId, senderName: auth.user.name });
+      await this.eventRepository.emit('AlbumInvite', { id, userId, senderName: nullToEmptyString(auth.user.name) });
     }
 
     if (addedUserIds.length > 0) {

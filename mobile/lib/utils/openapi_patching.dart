@@ -56,6 +56,7 @@ final Map<String, Map<String, Object?>> openApiPatches = {
   'UserAdminResponseDto': {'profileChangedAt': _now, 'clusterGroupId': ''},
   'LoginResponseDto': {'isOnboarded': false},
   'SyncUserV1': {'profileChangedAt': _now, 'hasProfileImage': false},
+  'SyncUserV2': {'profileChangedAt': _now, 'hasProfileImage': false},
   'SyncAssetV1': {'isEdited': false},
   'SyncAlbumV3': {'isPinned': false},
   'ServerFeaturesDto': {'ocr': false, 'realtimeTranscoding': false, 'backups': false},

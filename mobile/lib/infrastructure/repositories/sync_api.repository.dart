@@ -43,8 +43,12 @@ class SyncApiRepository {
     request.body = jsonEncode(
       SyncStreamDto(
         types: [
-          serverVersion.supports(.syncAuthUsersV2) ? SyncRequestType.authUsersV2 : SyncRequestType.authUsersV1,
-          SyncRequestType.usersV1,
+          serverVersion.supportsSyncUsersV2
+              ? SyncRequestType.authUsersV3
+              : serverVersion.supports(.syncAuthUsersV2)
+              ? SyncRequestType.authUsersV2
+              : SyncRequestType.authUsersV1,
+          serverVersion.supportsSyncUsersV2 ? SyncRequestType.usersV2 : SyncRequestType.usersV1,
           SyncRequestType.assetsV2,
           SyncRequestType.assetExifsV1,
           SyncRequestType.assetEditsV1,
@@ -141,8 +145,10 @@ class SyncApiRepository {
 
 const _kResponseMap = <SyncEntityType, Function(Object)>{
   SyncEntityType.authUserV1: SyncAuthUserV1.fromJson,
-  SyncEntityType.authUserV2: SyncAuthUserV2.fromJson,
-  SyncEntityType.userV1: SyncUserV1.fromJson,
+  SyncEntityType.authUserV2: SyncAuthUserV3.fromJson,
+  SyncEntityType.authUserV3: SyncAuthUserV3.fromJson,
+  SyncEntityType.userV1: SyncUserV2.fromJson,
+  SyncEntityType.userV2: SyncUserV2.fromJson,
   SyncEntityType.userDeleteV1: SyncUserDeleteV1.fromJson,
   SyncEntityType.partnerV1: SyncPartnerV1.fromJson,
   SyncEntityType.partnerDeleteV1: SyncPartnerDeleteV1.fromJson,

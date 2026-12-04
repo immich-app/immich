@@ -7,6 +7,7 @@ import { EmailTemplate } from 'src/repositories/email.repository.js';
 import { Resource } from 'src/resource-paths.js';
 import { BaseService } from 'src/services/base.service.js';
 import { getExternalDomain } from 'src/utils/misc.js';
+import { nullToEmptyString } from 'src/validation.js';
 
 @Injectable()
 export class NotificationAdminService extends BaseService {
@@ -41,7 +42,7 @@ export class NotificationAdminService extends BaseService {
       template: EmailTemplate.TEST_EMAIL,
       data: {
         baseUrl: getExternalDomain(server),
-        displayName: user.name,
+        displayName: nullToEmptyString(user.name),
       },
       customTemplate: tempTemplate!,
     });

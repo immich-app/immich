@@ -34,10 +34,10 @@ describe(UserController.name, () => {
       );
     });
 
-    it.each([null, ''])('should store %j as an empty name', async (name) => {
+    it.each([null, ''])('should store %j as a null name', async (name) => {
       const { status } = await request(ctx.getHttpServer()).put(`/users/me`).send({ name });
       expect(status).toBe(200);
-      expect(service.updateMe).toHaveBeenCalledWith(undefined, { name: '' });
+      expect(service.updateMe).toHaveBeenCalledWith(undefined, { name: null });
     });
 
     it('should allow an empty avatarColor', async () => {
