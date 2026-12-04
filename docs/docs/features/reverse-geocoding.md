@@ -76,7 +76,7 @@ Peak space used in the dataset folder:
 | Street addresses     | 11.21 GiB    | 11.21 GiB                | 25.04 GiB             |
 | Maximum quality      | 11.80 GiB    | 11.80 GiB                | 26.21 GiB             |
 
-When you switch datasets, the dataset in use keeps answering until the new one is ready, so add its serving copy to the first install. An update checks the free space before it writes anything and reports the shortfall in the status. Keep about 1 GiB more free space than the settings card shows, as the search index build can briefly use more than the card's estimate. Old copies are deleted an hour after the switch, once no worker uses them.
+Plan the dataset folder for the **During a daily update** column, which is the most the folder holds, the serving copy included. The settings card shows only the free space the first install needs. When you switch away from a downloaded dataset, the old one keeps answering until the new one is ready, so the first install needs that free space beside the old serving copy. The Cities dataset in the image is on container storage and takes no space in the dataset folder. Each install and update checks the free space before it writes anything and reports the shortfall in the status. Old copies are deleted an hour after the switch, once no worker uses them.
 
 On a filesystem without hard links, an update copies the files it would link, which needs up to another serving copy of free space.
 
