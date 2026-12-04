@@ -301,7 +301,8 @@ describe(GeocoderService.name, () => {
       error: GeocoderPlaceSearchWarning,
     });
     mocks.geocoder.serving.mockReturnValue(null);
-    expect((await sut.getStatus()).error).toBeUndefined();
+    const status = await sut.getStatus();
+    expect(status.error).toBeUndefined();
   });
 
   it('validates a new online selection with the mirror when it is absent locally', async () => {
