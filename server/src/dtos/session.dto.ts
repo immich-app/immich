@@ -2,7 +2,7 @@ import { createZodDto } from '@immich/nestjs-standard-schema/zod';
 import z from 'zod';
 import { Session } from 'src/database.js';
 import { HistoryBuilder } from 'src/decorators.js';
-import { nullAsEmptyString } from 'src/validation.js';
+import { nullAsEmptyString, nullToEmptyString } from 'src/validation.js';
 
 const SessionResponseSchema = z
   .object({
@@ -57,7 +57,7 @@ export const mapSession = (entity: Session, currentId?: string): SessionResponse
   expiresAt: entity.expiresAt?.toISOString(),
   current: currentId === entity.id,
   appVersion: entity.appVersion,
-  deviceOS: entity.deviceOS,
-  deviceType: entity.deviceType,
+  deviceOS: nullToEmptyString(entity.deviceOS),
+  deviceType: nullToEmptyString(entity.deviceType),
   isPendingSyncReset: entity.isPendingSyncReset,
 });
