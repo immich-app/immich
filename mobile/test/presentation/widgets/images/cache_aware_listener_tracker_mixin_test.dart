@@ -179,5 +179,35 @@ void main() {
       cache.clear();
       expect(completer.wasCancelled, isTrue);
     });
+
+    testWidgets('precache removing its listener for each image does not cancel while the UI listens', (tester) async {
+      final completer = TestImageCompleter(hadInitialImage: false);
+      final key = Object();
+
+      final stream = cache.putIfAbsent(key, () => completer)!;
+      final display = ImageStreamListener((image, _) => image.dispose());
+      late ImageStreamListener precacheListener;
+      precacheListener = ImageStreamListener(
+        (image, _) => tester.binding.addPostFrameCallback((_) {
+          image.dispose();
+          stream.removeListener(precacheListener);
+        }),
+      );
+      stream.addListener(display);
+      stream.addListener(precacheListener);
+
+      late ui.Image image;
+      await tester.runAsync(() async {
+        image = await createTestImage(width: 1, height: 1);
+      });
+      completer.setImage(ImageInfo(image: image.clone()));
+      completer.setImage(ImageInfo(image: image));
+      tester.binding.scheduleFrame();
+      await tester.pump();
+      expect(completer.wasCancelled, isFalse);
+
+      stream.removeListener(display);
+      expect(completer.wasCancelled, isTrue);
+    });
   });
 }
