@@ -501,6 +501,7 @@ describe(MetadataService.name, () => {
       const { exif } = mocks.asset.upsertExif.mock.calls[0][0] as UpsertExifOptions;
       expect(exif).not.toHaveProperty('city');
       expect(exif).not.toHaveProperty('geocodeDatasetBuild');
+      expect(mocks.logger.warn).not.toHaveBeenCalled();
     });
 
     it('clears the place names of a moved point while no dataset is open', async () => {
@@ -515,6 +516,40 @@ describe(MetadataService.name, () => {
           exif: expect.objectContaining({ city: null, state: null, country: null, geocodeDatasetBuild: null }),
         }),
       );
+      expect(mocks.logger.warn).toHaveBeenCalledExactlyOnceWith(
+        expect.stringContaining(`Saved asset ${asset.id} without place names`),
+      );
+    });
+
+    it('warns when a new asset is extracted while no dataset is open', async () => {
+      const { asset } = setupGeocoding();
+      mocks.geocoder.reverse.mockResolvedValue(null);
+
+      await sut.handleMetadataExtraction({ id: asset.id });
+
+      expect(mocks.asset.upsertExif).toHaveBeenCalledWith(
+        expect.objectContaining({
+          exif: expect.objectContaining({ latitude: 39, longitude: -108, city: null, geocodeDatasetBuild: null }),
+        }),
+      );
+      expect(mocks.asset.upsertJobStatus).toHaveBeenCalledWith(
+        expect.objectContaining({ assetId: asset.id, metadataExtractedAt: expect.any(Date) }),
+      );
+      expect(mocks.logger.warn).toHaveBeenCalledExactlyOnceWith(
+        expect.stringContaining(`Saved asset ${asset.id} without place names`),
+      );
+    });
+
+    it('does not warn about place names while reverse geocoding is disabled', async () => {
+      const { asset } = setupGeocoding();
+      const config = structuredClone(defaults);
+      config.reverseGeocoding.enabled = false;
+      vi.mocked(sut.getConfig).mockResolvedValue(config);
+
+      await sut.handleMetadataExtraction({ id: asset.id });
+
+      expect(mocks.geocoder.reverse).not.toHaveBeenCalled();
+      expect(mocks.logger.warn).not.toHaveBeenCalled();
     });
 
     it('should apply reverse geocoding', async () => {

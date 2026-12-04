@@ -444,6 +444,11 @@ export class MetadataService extends BaseService {
         if (lookupError) {
           throw lookupError;
         }
+        if (!answered && !retain) {
+          this.logger.warn(
+            `Saved asset ${exif.assetId} without place names because no geocoder dataset is open. Run the Missing geocoding job once it opens.`,
+          );
+        }
         return;
       }
     }
