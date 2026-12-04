@@ -7,7 +7,7 @@
   };
 
   const { action, size }: Props = $props();
-  const { title, icon, onAction } = $derived(action);
+  const { title, icon } = $derived(action);
 </script>
 
 {#if icon && (action.$if?.() ?? true)}
@@ -17,6 +17,7 @@
     color="primary"
     {icon}
     aria-label={title}
-    onclick={(event: MouseEvent) => onAction({ event, action })}
+    {...'href' in action ? { href: action.href } : {}}
+    onclick={(event: MouseEvent) => action.onAction?.({ event, action })}
   />
 {/if}

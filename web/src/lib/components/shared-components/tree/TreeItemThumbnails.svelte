@@ -5,10 +5,10 @@
   interface Props {
     items: TreeNode[];
     icon: string;
-    onClick: (path: string) => void;
+    href: (path: string) => string;
   }
 
-  let { items, icon, onClick }: Props = $props();
+  let { items, icon, href }: Props = $props();
 </script>
 
 {#if items.length > 0}
@@ -17,9 +17,9 @@
   >
     <!-- eslint-disable-next-line svelte/require-each-key -->
     {#each items as item}
-      <button
-        class="flex flex-col place-items-center gap-2 rounded-xl px-4 py-2 hover:bg-immich-primary/10 dark:hover:bg-immich-primary/40"
-        onclick={() => onClick(item.value)}
+      <a
+        class="flex flex-col place-items-center gap-2 rounded-xl px-4 py-2 text-center hover:bg-immich-primary/10 dark:hover:bg-immich-primary/40"
+        href={href(item.value)}
         title={item.value}
         type="button"
       >
@@ -27,7 +27,7 @@
         <p class="w-full overflow-clip text-sm text-nowrap text-ellipsis whitespace-pre-wrap dark:text-gray-200">
           {item.value}
         </p>
-      </button>
+      </a>
     {/each}
   </div>
 {/if}

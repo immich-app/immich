@@ -9,9 +9,15 @@
   };
 
   const { action, disabled = false }: Props = $props();
-  const { title, icon, onAction } = $derived(action);
+  const { title, icon } = $derived(action);
 </script>
 
 {#if icon && isEnabled(action)}
-  <MenuOption {icon} text={title} {disabled} onClick={(event: Event) => onAction({ event, action })} />
+  <MenuOption
+    {icon}
+    text={title}
+    {disabled}
+    {...'href' in action ? { href: action.href } : {}}
+    onClick={(event: Event) => action.onAction?.({ event, action })}
+  />
 {/if}

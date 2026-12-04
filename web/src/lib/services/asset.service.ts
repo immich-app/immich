@@ -84,7 +84,6 @@ import {
 import { DateTime } from 'luxon';
 import { type MessageFormatter } from 'svelte-i18n';
 import { get } from 'svelte/store';
-import { goto } from '$app/navigation';
 
 export const getAssetBulkActions = ($t: MessageFormatter, album?: AlbumResponseDto) => {
   const assetIds = assetMultiSelectManager.assets.map((asset) => asset.id);
@@ -493,7 +492,7 @@ export const getAssetActions = (
     title: $t('view_in_timeline'),
     icon: mdiImageSearch,
     $if: () => isOwner && asset.visibility !== AssetVisibility.Locked && !asset.isArchived && !asset.isTrashed,
-    onAction: () => goto(Route.photos({ at: asset.stackPrimaryAssetId ?? asset.id })),
+    href: Route.photos({ at: asset.stackPrimaryAssetId ?? asset.id }),
   };
 
   const ViewSimilar: ActionItem = {
@@ -501,7 +500,7 @@ export const getAssetActions = (
     icon: mdiCompare,
     $if: () =>
       asset.visibility !== AssetVisibility.Locked && !asset.isArchived && !asset.isTrashed && smartSearchEnabled,
-    onAction: () => goto(Route.search({ queryAssetId: asset.stackPrimaryAssetId ?? asset.id })),
+    href: Route.search({ queryAssetId: asset.stackPrimaryAssetId ?? asset.id }),
   };
 
   const RefreshFacesJob: ActionItem = {

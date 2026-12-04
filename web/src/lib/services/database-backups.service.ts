@@ -35,7 +35,7 @@ export const getDatabaseBackupActions = ($t: MessageFormatter, filename: string)
   const Download: ActionItem = {
     title: $t('download'),
     icon: mdiDownload,
-    onAction: () => handleDownloadDatabaseBackup(filename),
+    href: downloadDatabaseBackupHref(filename),
   };
 
   const Delete: ActionItem = {
@@ -76,8 +76,8 @@ const handleDeleteDatabaseBackup = async (filename: string) => {
   });
 };
 
-const handleDownloadDatabaseBackup = (filename: string) => {
-  location.assign(getBaseUrl() + '/admin/database-backups/' + filename);
+const downloadDatabaseBackupHref = (filename: string) => {
+  return getBaseUrl() + '/admin/database-backups/' + filename;
 };
 
 export const handleUploadDatabaseBackup = async () => {

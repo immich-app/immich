@@ -8,7 +8,7 @@
   };
 
   const { action, variant = 'ghost' }: Props = $props();
-  const { title, icon, color = 'secondary', onAction } = $derived(action);
+  const { title, icon, color = 'secondary' } = $derived(action);
 </script>
 
 {#if action.$if?.() ?? true}
@@ -17,7 +17,8 @@
     size="small"
     {color}
     leadingIcon={icon}
-    onclick={(event: MouseEvent) => onAction({ event, action })}
+    {...'href' in action ? { href: action.href } : {}}
+    onclick={(event: MouseEvent) => action.onAction?.({ event, action })}
     title={action.data?.title}
   >
     {title}

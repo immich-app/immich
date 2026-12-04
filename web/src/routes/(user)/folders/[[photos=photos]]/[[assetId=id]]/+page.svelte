@@ -26,7 +26,7 @@
   import { ActionButton, CommandPaletteDefaultProvider, IconButton, Text } from '@immich/ui';
   import { mdiDotsVertical, mdiFolder, mdiFolderHome, mdiFolderOutline, mdiSelectAll } from '@mdi/js';
   import { t } from 'svelte-i18n';
-  import { afterNavigate, beforeNavigate, goto, refreshAll } from '$app/navigation';
+  import { afterNavigate, beforeNavigate, refreshAll } from '$app/navigation';
   import type { PageData } from './$types';
 
   interface Props {
@@ -42,9 +42,9 @@
   let folderScrollContainer: HTMLElement | undefined = $state();
   let savedScrollTop = 0;
 
-  const handleNavigateToFolder = (folderName: string) => navigateToView(joinPaths(data.tree.path, folderName));
-
   const getLinkForPath = (path: string) => Route.folders({ path });
+
+  const navigateToFolderHref = (folderName: string) => getLinkForPath(joinPaths(data.tree.path, folderName));
 
   beforeNavigate(({ to, shallow, type }) => {
     if (shallow && type === 'goto') return;
@@ -63,10 +63,6 @@
       folderScrollContainer.scrollTop = savedScrollTop;
     }
   });
-
-  const navigateToView = (path: string) => {
-    return goto(getLinkForPath(path), { reset: false });
-  };
 
   const triggerAssetUpdate = async () => {
     assetMultiSelectManager.clear();
@@ -117,7 +113,7 @@
   <TreeBreadcrumbs node={data.tree} icon={mdiFolderHome} title={$t('folders')} getLink={getLinkForPath} />
 
   <section class="mt-2 h-[calc(100%-(--spacing(25)))] immich-scrollbar overflow-auto" bind:this={folderScrollContainer}>
-    <TreeItemThumbnails items={data.tree.children} icon={mdiFolder} onClick={handleNavigateToFolder} />
+    <TreeItemThumbnails items={data.tree.children} icon={mdiFolder} href={navigateToFolderHref} />
 
     <!-- Assets -->
     {#if data.pathAssets && data.pathAssets.length > 0}

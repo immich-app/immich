@@ -24,7 +24,6 @@
   import { ActionButton, CommandPaletteDefaultProvider, Text } from '@immich/ui';
   import { mdiDotsVertical, mdiTag, mdiTagMultiple } from '@mdi/js';
   import { t } from 'svelte-i18n';
-  import { goto } from '$app/navigation';
   import type { PageData } from './$types';
 
   interface Props {
@@ -40,11 +39,9 @@
   let timelineManager = $state<TimelineManager>() as TimelineManager;
   const options = $derived({ deferInit: !tag, tagId: tag?.id });
 
-  const handleNavigation = (child: string) => navigateToView(joinPaths(tag.path, child));
-
   const getLink = (path: string) => Route.tags({ path });
 
-  const navigateToView = (path: string) => goto(getLink(path));
+  const navigationHref = (child: string) => getLink(joinPaths(tag.path, child));
 
   const handleSetVisibility = (assetIds: string[]) => {
     timelineManager.removeAssets(assetIds);
@@ -73,11 +70,11 @@
     {#if tag.hasAssets}
       <Timeline enableRouting={true} bind:timelineManager {options} assetInteraction={assetMultiSelectManager}>
         {#snippet empty()}
-          <TreeItemThumbnails items={tag.children} icon={mdiTag} onClick={handleNavigation} />
+          <TreeItemThumbnails items={tag.children} icon={mdiTag} href={navigationHref} />
         {/snippet}
       </Timeline>
     {:else}
-      <TreeItemThumbnails items={tag.children} icon={mdiTag} onClick={handleNavigation} />
+      <TreeItemThumbnails items={tag.children} icon={mdiTag} href={navigationHref} />
     {/if}
   </section>
 </UserPageLayout>
