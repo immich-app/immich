@@ -1,30 +1,18 @@
 <script lang="ts">
   import GeocoderCredits from '#lib/components/GeocoderCredits.svelte';
+  import GeocoderPresetCards from '#lib/components/admin-settings/GeocoderPresetCards.svelte';
   import GeocoderStatus from '#lib/components/admin-settings/GeocoderStatus.svelte';
   import SettingAccordion from '#lib/components/shared-components/settings/SettingAccordion.svelte';
   import SettingInputField from '#lib/components/shared-components/settings/SettingInputField.svelte';
   import SettingSelect from '#lib/components/shared-components/settings/SettingSelect.svelte';
-  import SettingSourceHint from '#lib/components/shared-components/settings/SettingSourceHint.svelte';
   import SettingSwitch from '#lib/components/shared-components/settings/SettingSwitch.svelte';
   import { SettingInputFieldType } from '#lib/constants.ts';
   import { createQuery } from '#lib/queries/client.ts';
-  import { createAdminConfigField, type AdminConfigKey } from '#lib/queries/config-admin.query.ts';
+  import type { AdminConfigKey } from '#lib/queries/config-admin.query.ts';
   import { getGeocoderPresetsQuery, getGeocoderStatusQuery } from '#lib/queries/geocoder.query.ts';
-  import { locale } from '#lib/stores/preferences.store.ts';
-  import { getByteUnitString } from '#lib/utils/byte-units.ts';
-  import {
-    geocoderPresetText,
-    getGeocoderOverrides,
-    isGeocoderSelectionChanged,
-    isGeocoderServingPreset,
-  } from '#lib/utils/geocoder.ts';
-  import {
-    GeocoderUpdates,
-    type AdminConfigGeocoderDto,
-    type GeocoderAxesDto,
-    type GeocoderPresetDto,
-  } from '@immich/sdk';
-  import { Alert, Badge, Checkbox, Heading, Label, Text } from '@immich/ui';
+  import { getGeocoderOverrides, isGeocoderSelectionChanged } from '#lib/utils/geocoder.ts';
+  import { GeocoderUpdates, type AdminConfigGeocoderDto, type GeocoderAxesDto } from '@immich/sdk';
+  import { Alert, Checkbox, Heading, Label, Text } from '@immich/ui';
   import { t, type Translations } from 'svelte-i18n';
 
   type Props = {
@@ -47,40 +35,14 @@
     { axis: 'names', key: 'reverseGeocoding.geocoder.customize.names', title: 'admin.geocoder_search_names' },
   ];
 
-  const presetField = createAdminConfigField(() => 'reverseGeocoding.geocoder.preset');
   const statusQuery = createQuery(() => ({ ...getGeocoderStatusQuery(), enabled: saved.enabled }));
   const presetsQuery = createQuery(() => ({
     ...getGeocoderPresetsQuery(getGeocoderOverrides(geocoder)),
     enabled: geocoder.enabled,
   }));
   const catalog = $derived(presetsQuery.data);
-  const selected = $derived(catalog?.presets.find(({ preset }) => preset === geocoder.preset));
   const selectionChanged = $derived(isGeocoderSelectionChanged(geocoder, saved));
-  const needsUpdates = $derived(
-    geocoder.updates === GeocoderUpdates.Off &&
-      !!selected &&
-      !selected.bundled &&
-      !isGeocoderServingPreset(statusQuery.data?.serving ?? null, selected),
-  );
   const credits = $derived(statusQuery.data?.credits ?? []);
-
-  const formatBytes = (bytes: number) => getByteUnitString(bytes, $locale);
-
-  const presetSizes = ({ bundled, downloadBytes, diskBytes, updateBytes }: GeocoderPresetDto) => {
-    if (downloadBytes !== null && diskBytes !== null && updateBytes !== null) {
-      return $t('admin.geocoder_preset_sizes', {
-        values: {
-          download: formatBytes(downloadBytes),
-          disk: formatBytes(diskBytes),
-          update: formatBytes(updateBytes),
-        },
-      });
-    }
-    if (diskBytes !== null) {
-      return $t('admin.geocoder_preset_disk', { values: { disk: formatBytes(diskBytes) } });
-    }
-    return bundled ? '' : $t('admin.geocoder_preset_sizes_unknown');
-  };
 
   const axisOptions = (axis: Axis) => {
     const current = geocoder.customize[axis];
@@ -113,57 +75,13 @@
       <GeocoderStatus updatesEnabled={saved.updates === GeocoderUpdates.Mirror} />
     {/if}
 
-    <fieldset class="flex flex-col gap-2">
-      <legend class="mb-2">
-        <Heading size="tiny" color="primary">{$t('admin.geocoder_preset_setting')}</Heading>
-        <Text size="small">{$t('admin.geocoder_preset_setting_description')}</Text>
-      </legend>
-      {#if presetsQuery.isError}
-        <Alert size="small" color="danger">{$t('errors.failed_to_load_geocoder_presets')}</Alert>
-      {/if}
-      {#each catalog?.presets ?? [] as card (card.preset)}
-        {const text = geocoderPresetText[card.preset]}
-        {const disabled = presetField.isLocked || (!!catalog?.catalogDate && !card.available)}
-        <label
-          class="flex items-start gap-3 rounded-2xl border-2 p-4 transition-colors {geocoder.preset === card.preset
-            ? 'border-primary bg-primary/5'
-            : 'border-primary/10 hover:border-primary/20'} {disabled
-            ? 'cursor-not-allowed opacity-50'
-            : 'cursor-pointer'}"
-        >
-          <input
-            type="radio"
-            name="geocoder-preset"
-            class="mt-1 accent-primary focus-visible:ring"
-            value={card.preset}
-            checked={geocoder.preset === card.preset}
-            {disabled}
-            onchange={() => (geocoder.preset = card.preset)}
-          />
-          <div class="flex flex-col gap-1">
-            <div class="flex items-center gap-2">
-              <span class="font-medium">{$t(text.title)}</span>
-              {#if card.bundled}
-                <Badge size="tiny" color="success" shape="round">{$t('admin.geocoder_included')}</Badge>
-              {/if}
-            </div>
-            <Text size="small" color="muted">{$t(text.description)}</Text>
-            {#if card.error}
-              <Text size="tiny" color="danger">{card.error}</Text>
-            {:else if catalog?.catalogDate && !card.available}
-              <Text size="tiny" color="muted">{$t('admin.geocoder_preset_unavailable')}</Text>
-            {:else}
-              <Text size="tiny" color="muted">{presetSizes(card)}</Text>
-            {/if}
-          </div>
-        </label>
-      {/each}
-      <SettingSourceHint field={presetField.field} />
-    </fieldset>
-
-    {#if needsUpdates}
-      <Alert size="small" color="warning">{$t('admin.geocoder_preset_needs_updates')}</Alert>
-    {/if}
+    <GeocoderPresetCards
+      bind:preset={geocoder.preset}
+      {catalog}
+      isError={presetsQuery.isError}
+      updates={geocoder.updates}
+      serving={statusQuery.data?.serving ?? null}
+    />
 
     {#if selectionChanged && reverseGeocodingEnabled}
       <div class="flex items-start gap-2">
