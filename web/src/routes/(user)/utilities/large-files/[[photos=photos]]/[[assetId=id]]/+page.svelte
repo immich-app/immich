@@ -4,6 +4,7 @@
   import UserPageLayout from '#lib/components/layouts/UserPageLayout.svelte';
   import Portal from '#lib/elements/Portal.svelte';
   import { assetViewerManager } from '#lib/managers/asset-viewer-manager.svelte.ts';
+  import { getAuthStatusQuery } from '#lib/queries/auth.query.ts';
   import { createPreloadedQuery, queryClient } from '#lib/queries/client.ts';
   import { searchLargeAssetsQuery } from '#lib/queries/search.query.ts';
   import { handlePromiseError } from '#lib/utils.ts';
@@ -20,7 +21,9 @@
 
   let { data }: Props = $props();
 
-  const query = createPreloadedQuery(searchLargeAssetsQuery);
+  const authStatus = createPreloadedQuery(getAuthStatusQuery);
+  const largeAssetsOptions = $derived(searchLargeAssetsQuery(authStatus.data.isElevated));
+  const query = createPreloadedQuery(() => largeAssetsOptions);
   const assets = $derived(query.data);
   let asset = $derived(data.asset);
 
@@ -52,7 +55,13 @@
 
   const onAssetsDelete = (assetIds: string[]) => {
     const ids = new Set(assetIds);
-    queryClient.setQueryData(searchLargeAssetsQuery().queryKey, (assets) => assets?.filter(({ id }) => !ids.has(id)));
+    queryClient.setQueryData(largeAssetsOptions.queryKey, (response) => {
+      if (!response) {
+        return;
+      }
+      const items = response.assets.items.filter(({ id }) => !ids.has(id));
+      return { ...response, assets: { ...response.assets, items, count: items.length } };
+    });
   };
 
   const onViewAsset = async (asset: AssetResponseDto) => {

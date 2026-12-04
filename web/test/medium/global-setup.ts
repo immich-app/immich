@@ -27,7 +27,7 @@ const warmUp = async (config: FullConfig) => {
     Route.trash(),
     Route.albums(),
     Route.memories(),
-    Route.search({ originalFileName: 'warm-up' }),
+    Route.search({ filter: { originalFileName: { like: 'warm-up' } } }),
   ];
   for (const route of routes) {
     await page.goto(route, { waitUntil: 'networkidle' });
