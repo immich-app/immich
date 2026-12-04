@@ -12,7 +12,7 @@ import type { ImageDimensions, MaybeDehydrated } from 'src/types.js';
 import { asDateString, asDateTimeString } from 'src/utils/date.js';
 import { hasSomeDefined } from 'src/utils/misc.js';
 import { transformFaceBoundingBox } from 'src/utils/transform.js';
-import { hexColor, nullAsEmptyString, stringToBool, uniqueIds } from 'src/validation.js';
+import { hexColor, nullAsEmptyString, nullToEmptyString, stringToBool, uniqueIds } from 'src/validation.js';
 
 const PersonCreateSchema = z
   .object({
@@ -293,7 +293,7 @@ export function mapPerson(
     id: person.personGroupId,
     name: person.name,
     birthDate: asDateString(person.birthDate),
-    thumbnailPath: person.thumbnailPath,
+    thumbnailPath: nullToEmptyString(person.thumbnailPath),
     isHidden: person.isHidden,
     isFavorite: person.isFavorite,
     color: person.color ?? undefined,
