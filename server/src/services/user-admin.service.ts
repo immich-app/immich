@@ -88,7 +88,7 @@ export class UserAdminService extends BaseService {
       }
     }
 
-    if (dto.password !== undefined && !dto.password.trim()) {
+    if (dto.password?.trim() === '') {
       throw new BadRequestException('Password cannot be empty');
     }
 
