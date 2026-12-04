@@ -21,6 +21,7 @@ import type { SyncAck } from 'src/types.js';
 import { hexOrBufferToBase64 } from 'src/utils/bytes.js';
 import { ClientDisconnectedError, waitForDrain } from 'src/utils/response.js';
 import { SerializeOptions, fromAck, serialize, toAck } from 'src/utils/sync.js';
+import { nullToEmptyString } from 'src/validation.js';
 
 type CheckpointMap = Partial<Record<SyncEntityType, SyncAck>>;
 type AssetLike = Omit<SyncAssetV2, 'checksum' | 'thumbhash'> & {
@@ -482,7 +483,7 @@ export class SyncService extends BaseService {
       await send(response, {
         type: upsertType,
         ids: [updateId],
-        data: syncAlbumV3ToV2({ ...data, description: data.description ?? '' }),
+        data: syncAlbumV3ToV2({ ...data, description: nullToEmptyString(data.description) }),
       });
     }
   }
@@ -501,7 +502,7 @@ export class SyncService extends BaseService {
       await send(response, {
         type: upsertType,
         ids: [updateId],
-        data: { ...data, description: data.description ?? '' },
+        data: { ...data, description: nullToEmptyString(data.description) },
       });
     }
   }
