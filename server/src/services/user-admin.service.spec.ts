@@ -130,13 +130,11 @@ describe(UserAdminService.name, () => {
       });
     });
 
-    it('should not set an empty string for password', async () => {
-      mocks.user.update.mockResolvedValue(userStub.user1);
-      await sut.update(authStub.admin, userStub.user1.id, { password: '' });
-      expect(mocks.user.update).toHaveBeenCalledWith(userStub.user1.id, {
-        password: null,
-        updatedAt: expect.any(Date),
-      });
+    it.each(['', ' '.repeat(3)])('should reject %j as a password', async (password) => {
+      await expect(sut.update(authStub.admin, userStub.user1.id, { password })).rejects.toBeInstanceOf(
+        BadRequestException,
+      );
+      expect(mocks.user.update).not.toHaveBeenCalled();
       expect(mocks.crypto.hashBcrypt).not.toHaveBeenCalled();
     });
 
