@@ -1,0 +1,60 @@
+import {
+  formatLocationLine,
+  getFullAddress,
+  getPlaceSearch,
+} from '#lib/utils/location-utils.ts';
+import { factory } from '#test/unit/factories.ts';
+
+describe('getFullAddress', () => {
+  it('returns the display name when the answer has street level detail', () => {
+    const location = factory.location();
+
+    expect(getFullAddress(location)).toBe(location.answer.displayName);
+  });
+
+  it.each([
+    { name: 'city level answer', address: { city: 'Paris', state: 'Île-de-France', country: 'France' } },
+    { name: 'answer without address', address: undefined },
+  ])('returns nothing for a $name', ({ address }) => {
+    const location = factory.location({ answer: { displayName: 'Paris, Île-de-France, France', address } });
+
+    expect(getFullAddress(location)).toBeUndefined();
+  });
+
+  it('returns nothing without a display name', () => {
+    const location = factory.location({ answer: { address: { road: 'Avenue Anatole France' } } });
+
+    expect(getFullAddress(location)).toBeUndefined();
+  });
+});
+
+describe('formatLocationLine', () => {
+  it('puts the landmark first and skips missing parts', () => {
+    expect(formatLocationLine({ landmark: 'Eiffel Tower', city: 'Paris', state: null, country: 'France' })).toBe(
+      'Eiffel Tower, Paris, France',
+    );
+  });
+
+  it('joins the city, state and country without a landmark', () => {
+    expect(formatLocationLine({ city: 'Paris', state: 'Île-de-France', country: 'France' })).toBe(
+      'Paris, Île-de-France, France',
+    );
+  });
+});
+
+describe('getPlaceSearch', () => {
+  it('filters by every known part of the place', () => {
+    expect(getPlaceSearch({ country: 'United States', state: 'Illinois', city: 'Springfield' })).toEqual({
+      country: 'United States',
+      state: 'Illinois',
+      city: 'Springfield',
+    });
+  });
+
+  it('leaves out missing parts instead of searching for empty values', () => {
+    expect(getPlaceSearch({ country: 'Monaco', state: null, city: 'Monaco' })).toEqual({
+      country: 'Monaco',
+      city: 'Monaco',
+    });
+  });
+});

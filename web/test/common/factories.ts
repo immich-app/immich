@@ -5,6 +5,8 @@ import {
   AssetOrder,
   AssetTypeEnum,
   AssetVisibility,
+  GeocodeLandmarkSource,
+  GeocoderPreset,
   IntegrityReport,
   MemoryType,
   PersonUpdateStrategy,
@@ -21,6 +23,7 @@ import {
   type ApiKeyResponseDto,
   type AssetEditActionItemResponseDto,
   type AssetFaceResponseDto,
+  type AssetLocationDto,
   type AssetOcrResponseDto,
   type AssetResponseDto,
   type AuthStatusResponseDto,
@@ -173,6 +176,31 @@ const asset = (overrides: Partial<AssetResponseDto> = {}): AssetResponseDto => {
     },
   };
 };
+
+const location = (overrides: Partial<AssetLocationDto> = {}): AssetLocationDto => ({
+  answer: {
+    licence: 'Data © OpenStreetMap contributors, ODbL 1.0. https://osm.org/copyright',
+    displayName: 'Eiffel Tower, 5, Avenue Anatole France, Gros-Caillou, Paris, Île-de-France, 75007, France',
+    address: {
+      landmark: 'Eiffel Tower',
+      houseNumber: '5',
+      road: 'Avenue Anatole France',
+      suburb: 'Gros-Caillou',
+      city: 'Paris',
+      state: 'Île-de-France',
+      postcode: '75007',
+      country: 'France',
+      countryCode: 'fr',
+    },
+  },
+  countryCode: 'FR',
+  landmark: 'Eiffel Tower',
+  landmarkSource: GeocodeLandmarkSource.Poi,
+  preset: GeocoderPreset.Streets,
+  datasetBuild: '2026-12-01',
+  datasetVersion: 2,
+  ...overrides,
+});
 
 const alphanumeric = (length: number) =>
   Array.from({ length }, () => 'abcdefghijklmnopqrstuvwxyz0123456789'[random.nextInt(0, 36)]).join('');
@@ -710,6 +738,7 @@ export const factory = {
   user,
   preferences,
   asset,
+  location,
   album,
   albumUsers,
   memory,
