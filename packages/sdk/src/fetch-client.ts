@@ -290,6 +290,20 @@ export type AdminConfigNightlyTasksDto = {
     /** Sync quota usage */
     syncQuotaUsage: boolean;
 };
+export type AdminConfigAppriseDto = {
+    /** Apprise configuration ID the username and password belong to */
+    configId: string;
+    /** Whether Apprise notifications are enabled */
+    enabled: boolean;
+    /** Apprise API password */
+    password: string;
+    /** Request timeout in seconds */
+    timeout: number;
+    /** Apprise API server URL */
+    url: string;
+    /** Apprise API username */
+    username: string;
+};
 export type AdminConfigSmtpTransportDto = {
     /** SMTP server hostname */
     host: string;
@@ -314,6 +328,7 @@ export type AdminConfigSmtpDto = {
     transport: AdminConfigSmtpTransportDto;
 };
 export type AdminConfigNotificationsDto = {
+    apprise: AdminConfigAppriseDto;
     smtp: AdminConfigSmtpDto;
 };
 export type AdminConfigOAuthDto = {
@@ -717,6 +732,20 @@ export type CalendarHeatmapResponseDto = {
 export type AlbumsResponse = {
     defaultAssetOrder: AssetOrder;
 };
+export type AppriseNotificationsResponse = {
+    /** Whether to receive Apprise notifications for album invites */
+    albumInvite: boolean;
+    /** Whether to receive Apprise notifications for album updates */
+    albumUpdate: boolean;
+    /** Whether Apprise notifications are enabled */
+    enabled: boolean;
+    /** Tag to notify in that configuration */
+    tag: string;
+    /** Apprise URLs to notify */
+    urls: string[];
+    /** Whether to notify through the Apprise configuration set by the administrator instead of the URLs */
+    useServerConfig: boolean;
+};
 export type CastResponse = {
     /** Whether Google Cast is enabled */
     gCastEnabled: boolean;
@@ -786,6 +815,7 @@ export type TagsResponse = {
 };
 export type UserPreferencesResponseDto = {
     albums: AlbumsResponse;
+    appriseNotifications: AppriseNotificationsResponse;
     cast: CastResponse;
     download: DownloadResponse;
     emailNotifications: EmailNotificationsResponse;
@@ -800,6 +830,20 @@ export type UserPreferencesResponseDto = {
 };
 export type AlbumsUpdate = {
     defaultAssetOrder?: AssetOrder;
+};
+export type AppriseNotificationsUpdate = {
+    /** Whether to receive Apprise notifications for album invites */
+    albumInvite?: boolean;
+    /** Whether to receive Apprise notifications for album updates */
+    albumUpdate?: boolean;
+    /** Whether Apprise notifications are enabled */
+    enabled?: boolean;
+    /** Tag to notify in that configuration */
+    tag?: string;
+    /** Apprise URLs to notify */
+    urls?: string[];
+    /** Whether to notify through the Apprise configuration set by the administrator instead of the URLs */
+    useServerConfig?: boolean;
 };
 export type AvatarUpdate = {
     color?: UserAvatarColor;
@@ -873,6 +917,7 @@ export type TagsUpdate = {
 };
 export type UserPreferencesUpdateDto = {
     albums?: AlbumsUpdate;
+    appriseNotifications?: AppriseNotificationsUpdate;
     avatar?: AvatarUpdate;
     cast?: CastUpdate;
     download?: DownloadUpdate;
@@ -946,6 +991,8 @@ export type AlbumResponseDto = {
     id: string;
     /** Activity feed enabled */
     isActivityEnabled: boolean;
+    /** Is album pinned */
+    isPinned: boolean;
     /** Last modified asset timestamp */
     lastModifiedAssetTimestamp?: string;
     order?: AssetOrder;
@@ -999,6 +1046,8 @@ export type UpdateAlbumDto = {
     description?: string | null;
     /** Enable activity feed */
     isActivityEnabled?: boolean;
+    /** Is album pinned */
+    isPinned?: boolean;
     order?: AssetOrder;
 };
 export type BulkIdsDto = {
@@ -1679,11 +1728,16 @@ export type UserConfigMapDto = {
     /** Light map style URL */
     lightStyle: string;
 };
+export type UserConfigAppriseDto = {
+    /** Whether Apprise notifications are enabled */
+    enabled: boolean;
+};
 export type UserConfigSmtpDto = {
     /** Whether SMTP email notifications are enabled */
     enabled: boolean;
 };
 export type UserConfigNotificationsDto = {
+    apprise: UserConfigAppriseDto;
     smtp: UserConfigSmtpDto;
 };
 export type UserConfigOAuthDto = {
@@ -2032,6 +2086,12 @@ export type NotificationUpdateAllDto = {
     ids: string[];
     /** Date when notifications were read */
     readAt?: string | null;
+};
+export type AppriseTagsResponseDto = {
+    /** Whether the Apprise configuration set by the administrator can be used */
+    enabled: boolean;
+    /** Tags in that configuration */
+    tags: string[];
 };
 export type NotificationUpdateDto = {
     /** Date when notification was read */
@@ -3547,6 +3607,25 @@ export type SyncAlbumV2 = {
     /** Updated at */
     updatedAt: string;
 };
+export type SyncAlbumV3 = {
+    /** Created at */
+    createdAt: string;
+    /** Album description */
+    description: string;
+    /** Album ID */
+    id: string;
+    /** Is activity enabled */
+    isActivityEnabled: boolean;
+    /** Is album pinned */
+    isPinned: boolean;
+    /** Album name */
+    name: string;
+    order: AssetOrder;
+    /** Thumbnail asset ID */
+    thumbnailAssetId: string | null;
+    /** Updated at */
+    updatedAt: string;
+};
 export type SyncAssetDeleteV1 = {
     /** Asset ID */
     assetId: string;
@@ -4389,6 +4468,18 @@ export function previewNotificationTemplateAdmin({ name, templateDto }: {
         ...opts,
         method: "POST",
         body: templateDto
+    })));
+}
+/**
+ * Test Apprise connection
+ */
+export function sendTestAppriseAdmin({ adminConfigAppriseDto }: {
+    adminConfigAppriseDto: AdminConfigAppriseDto;
+}, opts?: Oazapfts.RequestOpts) {
+    return oazapfts.ok(oazapfts.fetchText("/admin/notifications/test-apprise", oazapfts.json({
+        ...opts,
+        method: "POST",
+        body: adminConfigAppriseDto
     })));
 }
 /**
@@ -6164,6 +6255,17 @@ export function updateNotifications({ notificationUpdateAllDto }: {
         method: "PUT",
         body: notificationUpdateAllDto
     })));
+}
+/**
+ * Retrieve Apprise tags
+ */
+export function getAppriseTags(opts?: Oazapfts.RequestOpts) {
+    return oazapfts.ok(oazapfts.fetchJson<{
+        status: 200;
+        data: AppriseTagsResponseDto;
+    }>("/notifications/apprise/tags", {
+        ...opts
+    }));
 }
 /**
  * Delete a notification
@@ -8863,6 +8965,7 @@ export enum JobName {
     PersonGenerateThumbnail = "PersonGenerateThumbnail",
     SessionCleanup = "SessionCleanup",
     SendMail = "SendMail",
+    SendApprise = "SendApprise",
     SidecarQueueAll = "SidecarQueueAll",
     SidecarCheck = "SidecarCheck",
     SidecarWrite = "SidecarWrite",
@@ -8938,6 +9041,7 @@ export enum SyncEntityType {
     PartnerStackV1 = "PartnerStackV1",
     AlbumV1 = "AlbumV1",
     AlbumV2 = "AlbumV2",
+    AlbumV3 = "AlbumV3",
     AlbumDeleteV1 = "AlbumDeleteV1",
     AlbumUserV1 = "AlbumUserV1",
     AlbumUserBackfillV1 = "AlbumUserBackfillV1",
@@ -8977,6 +9081,7 @@ export enum SyncEntityType {
 }
 export enum SyncRequestType {
     AlbumsV2 = "AlbumsV2",
+    AlbumsV3 = "AlbumsV3",
     AlbumUsersV1 = "AlbumUsersV1",
     AlbumToAssetsV1 = "AlbumToAssetsV1",
     AlbumAssetsV2 = "AlbumAssetsV2",
@@ -9028,7 +9133,8 @@ export enum ReleaseType {
 export enum ServerFeatureLevel {
     FeatureLevel = 1,
     Passkeys = 2,
-    SyncPendingReset = 3
+    SyncPendingReset = 3,
+    AlbumPinning = 4
 }
 export enum UserMetadataKey {
     Preferences = "preferences",

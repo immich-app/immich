@@ -1542,6 +1542,56 @@
         "x-immich-state": "Internal"
       }
     },
+    "/admin/notifications/test-apprise": {
+      "post": {
+        "description": "Check that the Apprise API server can be reached with the provided login, without sending anything.",
+        "operationId": "sendTestAppriseAdmin",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdminConfigAppriseDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          },
+          {
+            "api_key": []
+          }
+        ],
+        "summary": "Test Apprise connection",
+        "tags": [
+          "Notifications (admin)"
+        ],
+        "x-immich-admin-only": true,
+        "x-immich-history": [
+          {
+            "state": "Added",
+            "version": "v4.0.0"
+          },
+          {
+            "state": "Beta",
+            "version": "v4.0.0"
+          }
+        ],
+        "x-immich-permission": "notification.create",
+        "x-immich-state": "Beta"
+      }
+    },
     "/admin/notifications/test-email": {
       "post": {
         "description": "Send a test email using the provided SMTP configuration.",
@@ -9276,6 +9326,52 @@
         ],
         "x-immich-permission": "notification.update",
         "x-immich-state": "Stable"
+      }
+    },
+    "/notifications/apprise/tags": {
+      "get": {
+        "description": "Retrieve the tags in the Apprise configuration set by the administrator.",
+        "operationId": "getAppriseTags",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppriseTagsResponseDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          },
+          {
+            "api_key": []
+          }
+        ],
+        "summary": "Retrieve Apprise tags",
+        "tags": [
+          "Notifications"
+        ],
+        "x-immich-history": [
+          {
+            "state": "Added",
+            "version": "v4.0.0"
+          },
+          {
+            "state": "Beta",
+            "version": "v4.0.0"
+          }
+        ],
+        "x-immich-permission": "notification.read",
+        "x-immich-state": "Beta"
       }
     },
     "/notifications/{id}": {
@@ -19323,6 +19419,45 @@
         ],
         "type": "object"
       },
+      "AdminConfigAppriseDto": {
+        "properties": {
+          "configId": {
+            "description": "Apprise configuration ID the username and password belong to",
+            "type": "string"
+          },
+          "enabled": {
+            "description": "Whether Apprise notifications are enabled",
+            "type": "boolean"
+          },
+          "password": {
+            "description": "Apprise API password",
+            "type": "string"
+          },
+          "timeout": {
+            "description": "Request timeout in seconds",
+            "maximum": 300,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "url": {
+            "description": "Apprise API server URL",
+            "type": "string"
+          },
+          "username": {
+            "description": "Apprise API username",
+            "type": "string"
+          }
+        },
+        "required": [
+          "configId",
+          "enabled",
+          "password",
+          "timeout",
+          "url",
+          "username"
+        ],
+        "type": "object"
+      },
       "AdminConfigBackupsDto": {
         "properties": {
           "beta": {
@@ -20219,11 +20354,15 @@
       },
       "AdminConfigNotificationsDto": {
         "properties": {
+          "apprise": {
+            "$ref": "#/components/schemas/AdminConfigAppriseDto"
+          },
           "smtp": {
             "$ref": "#/components/schemas/AdminConfigSmtpDto"
           }
         },
         "required": [
+          "apprise",
           "smtp"
         ],
         "type": "object"
@@ -20726,6 +20865,10 @@
             "description": "Activity feed enabled",
             "type": "boolean"
           },
+          "isPinned": {
+            "description": "Is album pinned",
+            "type": "boolean"
+          },
           "lastModifiedAssetTimestamp": {
             "description": "Last modified asset timestamp",
             "format": "date-time",
@@ -20759,6 +20902,7 @@
           "hasSharedLink",
           "id",
           "isActivityEnabled",
+          "isPinned",
           "shared",
           "updatedAt"
         ],
@@ -21056,6 +21200,100 @@
             "type": "array"
           }
         },
+        "type": "object"
+      },
+      "AppriseNotificationsResponse": {
+        "properties": {
+          "albumInvite": {
+            "description": "Whether to receive Apprise notifications for album invites",
+            "type": "boolean"
+          },
+          "albumUpdate": {
+            "description": "Whether to receive Apprise notifications for album updates",
+            "type": "boolean"
+          },
+          "enabled": {
+            "description": "Whether Apprise notifications are enabled",
+            "type": "boolean"
+          },
+          "tag": {
+            "description": "Tag to notify in that configuration",
+            "type": "string"
+          },
+          "urls": {
+            "description": "Apprise URLs to notify",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "useServerConfig": {
+            "description": "Whether to notify through the Apprise configuration set by the administrator instead of the URLs",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "albumInvite",
+          "albumUpdate",
+          "enabled",
+          "tag",
+          "urls",
+          "useServerConfig"
+        ],
+        "type": "object"
+      },
+      "AppriseNotificationsUpdate": {
+        "properties": {
+          "albumInvite": {
+            "description": "Whether to receive Apprise notifications for album invites",
+            "type": "boolean"
+          },
+          "albumUpdate": {
+            "description": "Whether to receive Apprise notifications for album updates",
+            "type": "boolean"
+          },
+          "enabled": {
+            "description": "Whether Apprise notifications are enabled",
+            "type": "boolean"
+          },
+          "tag": {
+            "description": "Tag to notify in that configuration",
+            "pattern": "^((?!all$)[\\da-z][\\w-]*)?$",
+            "type": "string"
+          },
+          "urls": {
+            "description": "Apprise URLs to notify",
+            "items": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "useServerConfig": {
+            "description": "Whether to notify through the Apprise configuration set by the administrator instead of the URLs",
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
+      "AppriseTagsResponseDto": {
+        "properties": {
+          "enabled": {
+            "description": "Whether the Apprise configuration set by the administrator can be used",
+            "type": "boolean"
+          },
+          "tags": {
+            "description": "Tags in that configuration",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "enabled",
+          "tags"
+        ],
         "type": "object"
       },
       "AssetBulkDeleteDto": {
@@ -23896,6 +24134,7 @@
           "PersonGenerateThumbnail",
           "SessionCleanup",
           "SendMail",
+          "SendApprise",
           "SidecarQueueAll",
           "SidecarCheck",
           "SidecarWrite",
@@ -29335,13 +29574,15 @@
         "enum": [
           1,
           2,
-          3
+          3,
+          4
         ],
         "type": "integer",
         "x-enum-varnames": [
           "FeatureLevel",
           "Passkeys",
-          "SyncPendingReset"
+          "SyncPendingReset",
+          "AlbumPinning"
         ]
       },
       "ServerFeaturesDto": {
@@ -32160,6 +32401,68 @@
         ],
         "type": "object"
       },
+      "SyncAlbumV3": {
+        "properties": {
+          "createdAt": {
+            "description": "Created at",
+            "example": "2024-01-01T00:00:00.000Z",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+            "type": "string"
+          },
+          "description": {
+            "description": "Album description",
+            "type": "string"
+          },
+          "id": {
+            "description": "Album ID",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
+            "type": "string"
+          },
+          "isActivityEnabled": {
+            "description": "Is activity enabled",
+            "type": "boolean"
+          },
+          "isPinned": {
+            "description": "Is album pinned",
+            "type": "boolean"
+          },
+          "name": {
+            "description": "Album name",
+            "type": "string"
+          },
+          "order": {
+            "$ref": "#/components/schemas/AssetOrder"
+          },
+          "thumbnailAssetId": {
+            "description": "Thumbnail asset ID",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "updatedAt": {
+            "description": "Updated at",
+            "example": "2024-01-01T00:00:00.000Z",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "createdAt",
+          "description",
+          "id",
+          "isActivityEnabled",
+          "isPinned",
+          "name",
+          "order",
+          "thumbnailAssetId",
+          "updatedAt"
+        ],
+        "type": "object"
+      },
       "SyncAssetDeleteV1": {
         "properties": {
           "assetId": {
@@ -33371,6 +33674,7 @@
           "PartnerStackV1",
           "AlbumV1",
           "AlbumV2",
+          "AlbumV3",
           "AlbumDeleteV1",
           "AlbumUserV1",
           "AlbumUserBackfillV1",
@@ -33836,6 +34140,7 @@
         "description": "Sync request type",
         "enum": [
           "AlbumsV2",
+          "AlbumsV3",
           "AlbumUsersV1",
           "AlbumToAssetsV1",
           "AlbumAssetsV2",
@@ -34693,6 +34998,10 @@
             "description": "Enable activity feed",
             "type": "boolean"
           },
+          "isPinned": {
+            "description": "Is album pinned",
+            "type": "boolean"
+          },
           "order": {
             "$ref": "#/components/schemas/AssetOrder"
           }
@@ -35225,6 +35534,18 @@
         ],
         "type": "string"
       },
+      "UserConfigAppriseDto": {
+        "properties": {
+          "enabled": {
+            "description": "Whether Apprise notifications are enabled",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "enabled"
+        ],
+        "type": "object"
+      },
       "UserConfigClipDto": {
         "properties": {
           "enabled": {
@@ -35462,11 +35783,15 @@
       },
       "UserConfigNotificationsDto": {
         "properties": {
+          "apprise": {
+            "$ref": "#/components/schemas/UserConfigAppriseDto"
+          },
           "smtp": {
             "$ref": "#/components/schemas/UserConfigSmtpDto"
           }
         },
         "required": [
+          "apprise",
           "smtp"
         ],
         "type": "object"
@@ -35653,6 +35978,9 @@
           "albums": {
             "$ref": "#/components/schemas/AlbumsResponse"
           },
+          "appriseNotifications": {
+            "$ref": "#/components/schemas/AppriseNotificationsResponse"
+          },
           "cast": {
             "$ref": "#/components/schemas/CastResponse"
           },
@@ -35689,6 +36017,7 @@
         },
         "required": [
           "albums",
+          "appriseNotifications",
           "cast",
           "download",
           "emailNotifications",
@@ -35707,6 +36036,9 @@
         "properties": {
           "albums": {
             "$ref": "#/components/schemas/AlbumsUpdate"
+          },
+          "appriseNotifications": {
+            "$ref": "#/components/schemas/AppriseNotificationsUpdate"
           },
           "avatar": {
             "$ref": "#/components/schemas/AvatarUpdate"
