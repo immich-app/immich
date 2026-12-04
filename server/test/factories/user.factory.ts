@@ -22,7 +22,7 @@ export class UserFactory {
       password: '',
       pinCode: null,
       createdAt: newDate(),
-      profileImagePath: '',
+      profileImagePath: null,
       isAdmin: false,
       shouldChangePassword: false,
       avatarColor: null,
