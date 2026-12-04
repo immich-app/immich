@@ -3,11 +3,13 @@ import { SearchSuggestionType } from 'src/dtos/search.dto.js';
 import { AlbumUserRole, AssetOrder, AssetVisibility, SearchOrderField } from 'src/enum.js';
 import { AccessRepository } from 'src/repositories/access.repository.js';
 import { AssetRepository } from 'src/repositories/asset.repository.js';
+import { ConfigRepository } from 'src/repositories/config.repository.js';
 import { DatabaseRepository } from 'src/repositories/database.repository.js';
 import { LoggingRepository } from 'src/repositories/logging.repository.js';
 import { PartnerRepository } from 'src/repositories/partner.repository.js';
 import { PersonRepository } from 'src/repositories/person.repository.js';
 import { SearchRepository } from 'src/repositories/search.repository.js';
+import { SystemMetadataRepository } from 'src/repositories/system-metadata.repository.js';
 import { DB } from 'src/schema/index.js';
 import { SearchService } from 'src/services/search.service.js';
 import { SmartCursor } from 'src/utils/search-cursor.js';
@@ -32,10 +34,12 @@ const setup = (db?: Kysely<DB>) => {
     real: [
       AccessRepository,
       AssetRepository,
+      ConfigRepository,
       DatabaseRepository,
       SearchRepository,
       PartnerRepository,
       PersonRepository,
+      SystemMetadataRepository,
     ],
     mock: [LoggingRepository],
   });
@@ -140,6 +144,26 @@ describe(SearchService.name, () => {
     await expect(sut.searchLargeAssets(auth, { size: 250 })).resolves.toEqual([
       expect.objectContaining({ id: visibleAsset.id }),
     ]);
+  });
+
+  describe('searchFaces', () => {
+    it('should return the closest faces of the user with their person', async () => {
+      const { sut, ctx } = setup();
+      const { user } = await ctx.newUser();
+      const { result: person } = await ctx.newPerson({ ownerId: user.id, name: 'Alice' });
+      const { asset } = await ctx.newAsset({ ownerId: user.id });
+      const { assetFace } = await ctx.newAssetFace({ assetId: asset.id, personGroupId: person.personGroupId });
+      await ctx.database
+        .insertInto('face_search')
+        .values({ faceId: assetFace.id, embedding: angledVector(0) })
+        .execute();
+      const auth = factory.auth({ user: { id: user.id } });
+      const embedding = JSON.parse(angledVector(0)) as number[];
+
+      await expect(sut.searchFaces(auth, { embedding, modelName: 'buffalo_l', size: 10 })).resolves.toEqual([
+        { id: assetFace.id, assetId: asset.id, personId: person.personGroupId, distance: expect.closeTo(0, 5) },
+      ]);
+    });
   });
 
   describe('searchStatistics', () => {

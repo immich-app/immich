@@ -6,6 +6,8 @@ import { SystemConfig } from 'src/dtos/config.dto.js';
 import { PersonResponseDto, mapPerson } from 'src/dtos/person.dto.js';
 import {
   DEFAULT_SEARCH_ORDER,
+  FaceSearchDto,
+  FaceSearchResponseDto,
   LargeAssetSearchDto,
   MetadataSearchDto,
   PlacesResponseDto,
@@ -28,7 +30,7 @@ import { AssetSearchScope } from 'src/repositories/search.repository.js';
 import { BaseService } from 'src/services/base.service.js';
 import { requireElevatedPermission } from 'src/utils/access.js';
 import { getMyPartnerIds } from 'src/utils/asset.util.js';
-import { isSmartSearchEnabled } from 'src/utils/misc.js';
+import { isFacialRecognitionEnabled, isSmartSearchEnabled } from 'src/utils/misc.js';
 import {
   decodeMetadataCursor,
   decodeSmartCursor,
@@ -44,6 +46,28 @@ export class SearchService extends BaseService {
   async searchPerson(auth: AuthDto, dto: SearchPeopleDto): Promise<PersonResponseDto[]> {
     const people = await this.personRepository.getByName(auth.user.id, dto.name, { withHidden: dto.withHidden });
     return people.map((person) => mapPerson(person));
+  }
+
+  async searchFaces(auth: AuthDto, dto: FaceSearchDto): Promise<FaceSearchResponseDto[]> {
+    const { machineLearning } = await this.getConfig({ withCache: true });
+    if (!isFacialRecognitionEnabled(machineLearning)) {
+      throw new BadRequestException('Facial recognition is not enabled');
+    }
+    if (dto.modelName !== machineLearning.facialRecognition.modelName) {
+      throw new BadRequestException(`Model ${dto.modelName} is not the configured facial recognition model`);
+    }
+
+    const faces = await this.searchRepository.searchUserFaces({
+      userId: auth.user.id,
+      embedding: JSON.stringify(dto.embedding),
+      numResults: dto.size,
+    });
+    return faces.map(({ id, assetId, personGroupId, distance }) => ({
+      id,
+      assetId,
+      personId: personGroupId,
+      distance,
+    }));
   }
 
   async searchPlaces(dto: SearchPlacesDto): Promise<PlacesResponseDto[]> {

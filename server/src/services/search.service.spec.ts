@@ -43,6 +43,41 @@ describe(SearchService.name, () => {
     });
   });
 
+  describe('searchFaces', () => {
+    const embedding = Array.from({ length: 512 }, () => 0.1);
+
+    it('should search the faces of the user', async () => {
+      const auth = AuthFactory.create();
+      const face = { id: newUuid(), assetId: newUuid(), personGroupId: newUuid(), distance: 0.2 };
+      mocks.search.searchUserFaces.mockResolvedValue([face]);
+
+      await expect(sut.searchFaces(auth, { embedding, modelName: 'buffalo_l', size: 5 })).resolves.toEqual([
+        { id: face.id, assetId: face.assetId, personId: face.personGroupId, distance: 0.2 },
+      ]);
+      expect(mocks.search.searchUserFaces).toHaveBeenCalledWith({
+        userId: auth.user.id,
+        embedding: JSON.stringify(embedding),
+        numResults: 5,
+      });
+    });
+
+    it('should fail when facial recognition is disabled', async () => {
+      mocks.systemMetadata.get.mockResolvedValue({ machineLearning: { facialRecognition: { enabled: false } } });
+
+      await expect(
+        sut.searchFaces(AuthFactory.create(), { embedding, modelName: 'buffalo_l', size: 5 }),
+      ).rejects.toThrowError(BadRequestException);
+      expect(mocks.search.searchUserFaces).not.toHaveBeenCalled();
+    });
+
+    it('should fail for an embedding from another model', async () => {
+      await expect(
+        sut.searchFaces(AuthFactory.create(), { embedding, modelName: 'antelopev2', size: 5 }),
+      ).rejects.toThrowError(BadRequestException);
+      expect(mocks.search.searchUserFaces).not.toHaveBeenCalled();
+    });
+  });
+
   describe('searchPlaces', () => {
     it('should search places', async () => {
       mocks.search.searchPlaces.mockResolvedValue([

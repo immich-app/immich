@@ -380,6 +380,23 @@ export class SearchPeopleDto extends createZodDto({
   withHidden: stringToBool.optional().describe('Include hidden people'),
 }) {}
 
+export class FaceSearchDto extends createZodDto({
+  embedding: z
+    .array(z.number().meta({ format: 'double' }))
+    .length(512)
+    .refine((embedding) => embedding.some((value) => value !== 0), 'Embedding must not be all zeros')
+    .describe('Face embedding (512 values) from the facial recognition model'),
+  modelName: z.string().describe('Facial recognition model that made the embedding; must match the configured one'),
+  size: z.int().min(1).max(1000).default(10).describe('Number of results to return'),
+}) {}
+
+export class FaceSearchResponseDto extends createZodDto({
+  id: z.uuidv4().describe('Face ID'),
+  assetId: z.uuidv4().describe('Asset ID'),
+  personId: z.uuidv4().nullable().describe('Person ID, null if the face is not assigned to a person'),
+  distance: z.number().meta({ format: 'double' }).describe('Cosine distance to the embedding (0 = identical)'),
+}) {}
+
 export class PlacesResponseDto extends createZodDto({
   name: z.string().describe('Place name'),
   latitude: z.number().meta({ format: 'double' }).describe('Latitude coordinate'),

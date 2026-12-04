@@ -181,6 +181,12 @@ export interface FaceEmbeddingSearch extends Omit<SearchEmbeddingOptions, 'userI
   minBirthDate?: Date | null;
 }
 
+export interface UserFaceEmbeddingSearch {
+  userId: string;
+  embedding: string;
+  numResults: number;
+}
+
 export interface FaceSearchResult {
   distance: number;
   id: string;
@@ -410,6 +416,34 @@ export class SearchRepository {
         .selectFrom('cte')
         .selectAll()
         .where('cte.distance', '<=', maxDistance)
+        .execute();
+    });
+  }
+
+  @GenerateSql({ params: [{ userId: DummyValue.UUID, embedding: DummyValue.VECTOR, numResults: 10 }] })
+  searchUserFaces({ userId, embedding, numResults }: UserFaceEmbeddingSearch) {
+    if (!z.int().min(1).max(1000).validate(numResults)) {
+      throw new Error(`Invalid value for 'numResults': ${numResults}`);
+    }
+
+    return this.db.transaction().execute(async (trx) => {
+      await sql`set local vchordrq.probes = ${sql.lit(probes[VectorIndex.Face])}`.execute(trx);
+      return await trx
+        .selectFrom('asset_face')
+        .innerJoin('face_search', 'face_search.faceId', 'asset_face.id')
+        .select([
+          'asset_face.id',
+          'asset_face.assetId',
+          'asset_face.personGroupId',
+          sql<number>`face_search.embedding <=> ${embedding}`.as('distance'),
+        ])
+        .where('asset_face.ownerId', '=', userId)
+        .where('asset_face.deletedAt', 'is', null)
+        .where('asset_face.isVisible', '=', true)
+        .where('asset_face.assetDeletedAt', 'is', null)
+        .where('asset_face.assetVisibility', 'in', [AssetVisibility.Timeline, AssetVisibility.Archive])
+        .orderBy('distance')
+        .limit(numResults)
         .execute();
     });
   }

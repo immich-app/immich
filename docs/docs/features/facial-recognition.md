@@ -63,6 +63,12 @@ The algorithm has some subtle differences compared to DBSCAN:
 If you didn't import your assets at once or if the server was able to process jobs faster than you could upload them, it's possible that the clustering was suboptimal. If you haven't put effort into the current results, it may be worth re-running facial recognition on all assets for the best starting point. If it's too late for that, you can also manually assign a selection of unassigned faces and queue _Missing_ for Facial Recognition to help it learn and assign more faces automatically.
 :::
 
+## Searching faces by embedding
+
+The `POST /api/search/faces` endpoint lets other applications, such as a doorbell camera integration, recognize faces with your library. The application computes a face embedding with the same model as your server (for example by calling the machine learning service), and the endpoint returns the closest faces in your own library with their asset, person and cosine distance. Matching thresholds are up to the application. An API key needs the `face.read` permission.
+
+The request must name the configured facial recognition model, and it is rejected if the model differs. After changing the model, re-run face detection on all assets before relying on the results, since faces detected earlier keep the old model's embeddings.
+
 ## Configuration
 
 Navigating to Administration > Settings > Machine Learning Settings > Facial Recognition will show the options available.

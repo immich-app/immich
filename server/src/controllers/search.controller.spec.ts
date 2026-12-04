@@ -191,6 +191,60 @@ describe(SearchController.name, () => {
       });
     });
 
+    describe('POST /search/faces', () => {
+      const embedding = Array.from({ length: 512 }, () => 0.1);
+
+      it('should reject an embedding of the wrong length', async () => {
+        const { status, body } = await request(ctx.getHttpServer())
+          .post('/search/faces')
+          .send({ embedding: [0.1, 0.2], modelName: 'buffalo_l' });
+        expect(status).toBe(400);
+        expect(body).toEqual(
+          errorDto.validationError([
+            { path: ['embedding'], message: 'Too small: expected array to have exactly 512 items' },
+          ]),
+        );
+      });
+
+      it('should require a model name', async () => {
+        const { status, body } = await request(ctx.getHttpServer()).post('/search/faces').send({ embedding });
+        expect(status).toBe(400);
+        expect(body).toEqual(
+          errorDto.validationError([
+            { path: ['modelName'], message: 'Invalid input: expected string, received undefined' },
+          ]),
+        );
+      });
+
+      it('should reject an all-zero embedding', async () => {
+        const { status, body } = await request(ctx.getHttpServer())
+          .post('/search/faces')
+          .send({ embedding: Array.from({ length: 512 }, () => 0), modelName: 'buffalo_l' });
+        expect(status).toBe(400);
+        expect(body).toEqual(
+          errorDto.validationError([{ path: ['embedding'], message: 'Embedding must not be all zeros' }]),
+        );
+      });
+
+      it('should reject a size over 1000', async () => {
+        const { status, body } = await request(ctx.getHttpServer())
+          .post('/search/faces')
+          .send({ embedding, modelName: 'buffalo_l', size: 1001 });
+        expect(status).toBe(400);
+        expect(body).toEqual(
+          errorDto.validationError([{ path: ['size'], message: 'Too big: expected number to be <=1000' }]),
+        );
+      });
+
+      it('should default the size to 10', async () => {
+        const { status } = await request(ctx.getHttpServer())
+          .post('/search/faces')
+          .send({ embedding, modelName: 'buffalo_l' });
+        expect(status).toBe(200);
+        expect(service.searchFaces).toHaveBeenCalledWith(undefined, { embedding, modelName: 'buffalo_l', size: 10 });
+      });
+    });
+
     describe('GET /search/places', () => {
       it('should require a name', async () => {
         const { status, body } = await request(ctx.getHttpServer()).get('/search/places').send({});

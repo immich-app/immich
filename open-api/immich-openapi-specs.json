@@ -12315,6 +12315,65 @@
         "x-immich-state": "Stable"
       }
     },
+    "/search/faces": {
+      "post": {
+        "description": "Find the faces in your own library closest to a face embedding made by the configured facial recognition model.",
+        "operationId": "searchFaces",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FaceSearchDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/FaceSearchResponseDto"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          },
+          {
+            "api_key": []
+          }
+        ],
+        "summary": "Search faces by embedding",
+        "tags": [
+          "Search"
+        ],
+        "x-immich-history": [
+          {
+            "state": "Added",
+            "version": "v4.0.0"
+          },
+          {
+            "state": "Alpha",
+            "version": "v4.0.0"
+          }
+        ],
+        "x-immich-permission": "face.read",
+        "x-immich-state": "Alpha"
+      }
+    },
     "/search/large-assets": {
       "post": {
         "deprecated": true,
@@ -23875,6 +23934,73 @@
         },
         "required": [
           "id"
+        ],
+        "type": "object"
+      },
+      "FaceSearchDto": {
+        "properties": {
+          "embedding": {
+            "description": "Face embedding (512 values) from the facial recognition model",
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "maxItems": 512,
+            "minItems": 512,
+            "type": "array"
+          },
+          "modelName": {
+            "description": "Facial recognition model that made the embedding; must match the configured one",
+            "type": "string"
+          },
+          "size": {
+            "default": 10,
+            "description": "Number of results to return",
+            "maximum": 1000,
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "embedding",
+          "modelName"
+        ],
+        "type": "object"
+      },
+      "FaceSearchResponseDto": {
+        "properties": {
+          "assetId": {
+            "description": "Asset ID",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
+            "type": "string"
+          },
+          "distance": {
+            "description": "Cosine distance to the embedding (0 = identical)",
+            "format": "double",
+            "type": "number"
+          },
+          "id": {
+            "description": "Face ID",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
+            "type": "string"
+          },
+          "personId": {
+            "description": "Person ID, null if the face is not assigned to a person",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "assetId",
+          "distance",
+          "id",
+          "personId"
         ],
         "type": "object"
       },

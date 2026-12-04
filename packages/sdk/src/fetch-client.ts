@@ -2441,6 +2441,24 @@ export type SearchExploreResponseDto = {
     fieldName: string;
     items: SearchExploreItem[];
 };
+export type FaceSearchDto = {
+    /** Face embedding (512 values) from the facial recognition model */
+    embedding: number[];
+    /** Facial recognition model that made the embedding; must match the configured one */
+    modelName: string;
+    /** Number of results to return */
+    size?: number;
+};
+export type FaceSearchResponseDto = {
+    /** Asset ID */
+    assetId: string;
+    /** Cosine distance to the embedding (0 = identical) */
+    distance: number;
+    /** Face ID */
+    id: string;
+    /** Person ID, null if the face is not assigned to a person */
+    personId: string | null;
+};
 export type IdsFilter = {
     all?: string[];
     "any"?: string[];
@@ -6979,6 +6997,21 @@ export function getExploreData(opts?: Oazapfts.RequestOpts) {
     }>("/search/explore", {
         ...opts
     }));
+}
+/**
+ * Search faces by embedding
+ */
+export function searchFaces({ faceSearchDto }: {
+    faceSearchDto: FaceSearchDto;
+}, opts?: Oazapfts.RequestOpts) {
+    return oazapfts.ok(oazapfts.fetchJson<{
+        status: 200;
+        data: FaceSearchResponseDto[];
+    }>("/search/faces", oazapfts.json({
+        ...opts,
+        method: "POST",
+        body: faceSearchDto
+    })));
 }
 /**
  * Search large assets

@@ -289,6 +289,30 @@ where
   "cte"."distance" <= $4
 rollback
 
+-- SearchRepository.searchUserFaces
+begin
+set
+  local vchordrq.probes = 1
+select
+  "asset_face"."id",
+  "asset_face"."assetId",
+  "asset_face"."personGroupId",
+  face_search.embedding <=> $1 as "distance"
+from
+  "asset_face"
+  inner join "face_search" on "face_search"."faceId" = "asset_face"."id"
+where
+  "asset_face"."ownerId" = $2
+  and "asset_face"."deletedAt" is null
+  and "asset_face"."isVisible" = $3
+  and "asset_face"."assetDeletedAt" is null
+  and "asset_face"."assetVisibility" in ($4, $5)
+order by
+  "distance"
+limit
+  $6
+commit
+
 -- SearchRepository.searchPlaces
 select
   *

@@ -5,6 +5,8 @@ import { AssetResponseDto } from 'src/dtos/asset-response.dto.js';
 import type { AuthDto } from 'src/dtos/auth.dto.js';
 import { PersonResponseDto } from 'src/dtos/person.dto.js';
 import {
+  FaceSearchDto,
+  FaceSearchResponseDto,
   LargeAssetSearchDto,
   MetadataSearchDto,
   PlacesResponseDto,
@@ -89,6 +91,19 @@ export class SearchController {
   })
   searchSmart(@Auth() auth: AuthDto, @Body() dto: SmartSearchDto): Promise<SearchResponseDto> {
     return this.service.searchSmart(auth, dto);
+  }
+
+  @Post('faces')
+  @Authenticated({ permission: Permission.FaceRead })
+  @HttpCode(HttpStatus.OK)
+  @Endpoint({
+    summary: 'Search faces by embedding',
+    description:
+      'Find the faces in your own library closest to a face embedding made by the configured facial recognition model.',
+    history: new HistoryBuilder().added('v4.0.0').alpha('v4.0.0'),
+  })
+  searchFaces(@Auth() auth: AuthDto, @Body() dto: FaceSearchDto): Promise<FaceSearchResponseDto[]> {
+    return this.service.searchFaces(auth, dto);
   }
 
   @Get('explore')
