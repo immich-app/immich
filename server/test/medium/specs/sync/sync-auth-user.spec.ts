@@ -17,6 +17,35 @@ beforeAll(async () => {
   defaultDatabase = await getKyselyDB();
 });
 
+describe(SyncEntityType.AuthUserV1, () => {
+  it('should sync a user without an oauth id with an empty oauth id', async () => {
+    const { auth, ctx } = await setup(await getKyselyDB());
+
+    const response = await ctx.syncStream(auth, [SyncRequestType.AuthUsersV1]);
+    expect(response).toEqual([
+      expect.objectContaining({ type: SyncEntityType.AuthUserV1, data: expect.objectContaining({ oauthId: '' }) }),
+      expect.objectContaining({ type: SyncEntityType.SyncCompleteV1 }),
+    ]);
+
+    await ctx.syncAckAll(auth, response);
+    await ctx.assertSyncIsComplete(auth, [SyncRequestType.AuthUsersV1]);
+  });
+
+  it('should sync a user with an oauth id', async () => {
+    const { auth, user, ctx } = await setup(await getKyselyDB());
+    await ctx.get(UserRepository).update(user.id, { oauthId: 'oauth-id' });
+
+    const response = await ctx.syncStream(auth, [SyncRequestType.AuthUsersV1]);
+    expect(response).toEqual([
+      expect.objectContaining({
+        type: SyncEntityType.AuthUserV1,
+        data: expect.objectContaining({ oauthId: 'oauth-id' }),
+      }),
+      expect.objectContaining({ type: SyncEntityType.SyncCompleteV1 }),
+    ]);
+  });
+});
+
 describe(SyncEntityType.AuthUserV2, () => {
   it('should detect and sync the first user', async () => {
     const { auth, user, ctx } = await setup(await getKyselyDB());
