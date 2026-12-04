@@ -489,7 +489,7 @@ describe(PersonService.name, () => {
       const config = await ctx.getConfig();
       const { user } = await ctx.newUser();
       const { asset } = await ctx.newAsset({ ownerId: user.id });
-      await ctx.newExif({ assetId: asset.id, description: '' });
+      await ctx.newExif({ assetId: asset.id, description: null });
       await ctx.newAssetFile({
         assetId: asset.id,
         type: AssetFileType.Preview,
