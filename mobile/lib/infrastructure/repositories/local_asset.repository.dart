@@ -257,6 +257,11 @@ class LocalAssetRepository extends DatabaseAccessor<Drift> with $LocalAssetRepos
 
   Future<void> updatePreviousChecksum(String id, String checksum) async {
     final query = _db.localAssetEntity.update()..where((row) => row.id.equals(id));
-    await query.write(LocalAssetEntityCompanion(previousChecksum: Value(checksum)));
+    await query.write(
+      LocalAssetEntityCompanion.custom(
+        previousChecksum: Variable(checksum),
+        checksum: coalesce([_db.localAssetEntity.checksum, Variable(checksum)]),
+      ),
+    );
   }
 }
