@@ -40,7 +40,7 @@
   },
   "dependencies": {
     "@extism/extism": "2.0.0-rc13",
-    "@futo-org/backups-orchestrator-api": "1.30.0",
+    "@futo-org/backups-orchestrator-api": "1.34.1",
     "@immich/native-core": "workspace:*",
     "@immich/nestjs-standard-schema": "^0.1.0",
     "@immich/plugin-sdk": "workspace:*",

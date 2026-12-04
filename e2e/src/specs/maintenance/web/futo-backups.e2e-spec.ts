@@ -106,7 +106,7 @@ test.describe('FUTO Backups', () => {
     await page.getByRole('button', { name: 'Back up now', exact: true }).click();
 
     const dialog = page.getByRole('dialog');
-    await expect(dialog.getByRole('heading', { name: 'Backing up your library' })).toBeVisible();
+    await expect(dialog.getByRole('heading', { name: 'Backing up', exact: true })).toBeVisible();
     await expect(dialog.getByRole('heading', { name: 'Backup complete' })).toBeVisible({ timeout: 45_000 });
   });
 
@@ -143,7 +143,7 @@ test.describe('FUTO Backups', () => {
     await expect(dialog.filter({ hasText: 'Where would you like to restore from?' })).toBeVisible();
     await dialog.getByText('Local Storage').click();
 
-    await expect(dialog.filter({ hasText: 'Create local backend' })).toBeVisible();
+    await expect(dialog.filter({ hasText: 'Add local storage' })).toBeVisible();
     await dialog.getByLabel('Path').fill('/local-backend');
     await dialog.getByRole('button', { name: 'Save' }).click();
 
