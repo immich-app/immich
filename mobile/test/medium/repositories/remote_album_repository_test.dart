@@ -6,11 +6,11 @@ import '../repository_context.dart';
 
 void main() {
   late MediumRepositoryContext ctx;
-  late DriftRemoteAlbumRepository sut;
+  late RemoteAlbumRepository sut;
 
   setUp(() async {
     ctx = MediumRepositoryContext();
-    sut = DriftRemoteAlbumRepository(ctx.db);
+    sut = RemoteAlbumRepository(ctx.db);
   });
 
   tearDown(() async {
@@ -41,6 +41,21 @@ void main() {
       final updated = await sut.get(album.id);
       expect(updated?.thumbnailAssetId, thumbnail.id);
       expect(updated?.assetCount, 1);
+    });
+  });
+
+  group('updateAlbum', () {
+    test('persists the pinned state', () async {
+      final user = await ctx.newUser();
+      final album = await ctx.newRemoteAlbum(ownerId: user.id);
+
+      final before = await sut.get(album.id);
+      expect(before?.isPinned, isFalse);
+
+      await sut.updateAlbum(before!.copyWith(isPinned: true));
+
+      final after = await sut.get(album.id);
+      expect(after?.isPinned, isTrue);
     });
   });
 

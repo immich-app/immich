@@ -1,18 +1,12 @@
-import { getConfig, updateConfig, type ServerFeaturesDto, type SystemConfigDto } from '@immich/sdk';
-import { toastManager, type ActionItem } from '@immich/ui';
+import { executeMutation } from '#lib/queries/client.ts';
+import { updateAdminConfigMutation } from '#lib/queries/config-admin.query.ts';
+import { copyToClipboard, downloadJson } from '#lib/utils.ts';
+import type { AdminConfigDto } from '@immich/sdk';
+import type { ActionItem } from '@immich/ui';
 import { mdiContentCopy, mdiDownload, mdiUpload } from '@mdi/js';
-import { isEqual } from 'lodash-es';
 import type { MessageFormatter } from 'svelte-i18n';
-import { eventManager } from '$lib/managers/event-manager.svelte';
-import { copyToClipboard, downloadJson } from '$lib/utils';
-import { handleError } from '$lib/utils/handle-error';
-import { getFormatter } from '$lib/utils/i18n';
 
-export const getSystemConfigActions = (
-  $t: MessageFormatter,
-  featureFlags: ServerFeaturesDto,
-  config: SystemConfigDto,
-) => {
+export const getSystemConfigActions = ($t: MessageFormatter, config: AdminConfigDto) => {
   const CopyToClipboard: ActionItem = {
     title: $t('copy_to_clipboard'),
     description: $t('admin.copy_config_to_clipboard_description'),
@@ -36,7 +30,6 @@ export const getSystemConfigActions = (
     title: $t('import_from_json'),
     description: $t('admin.import_config_from_json_description'),
     icon: mdiUpload,
-    $if: () => !featureFlags.configFile,
     onAction: () => handleUploadConfig(),
     shortcuts: { shift: true, key: 'u' },
   };
@@ -44,26 +37,7 @@ export const getSystemConfigActions = (
   return { CopyToClipboard, Download, Upload };
 };
 
-export const handleSystemConfigSave = async (update: Partial<SystemConfigDto>) => {
-  const $t = await getFormatter();
-  const config = await getConfig();
-  const systemConfigDto = { ...config, ...update };
-
-  if (isEqual(config, systemConfigDto)) {
-    return;
-  }
-
-  try {
-    const newConfig = await updateConfig({ systemConfigDto });
-
-    eventManager.emit('SystemConfigUpdate', newConfig);
-    toastManager.primary($t('settings_saved'));
-  } catch (error) {
-    handleError(error, $t('errors.unable_to_save_settings'));
-  }
-};
-
-export const handleUploadConfig = () => {
+const handleUploadConfig = () => {
   const input = document.createElement('input');
   input.setAttribute('type', 'file');
   input.setAttribute('accept', '.json');
@@ -76,8 +50,7 @@ export const handleUploadConfig = () => {
     }
     const reader = async () => {
       const text = await file.text();
-      const newConfig = JSON.parse(text);
-      await handleSystemConfigSave(newConfig);
+      await executeMutation(updateAdminConfigMutation, JSON.parse(text));
     };
     reader()
       .catch((error) => console.error('Error handling JSON config upload', error))

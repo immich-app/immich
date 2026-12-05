@@ -1,15 +1,17 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:drift/drift.dart' hide isNotNull, isNull;
 import 'package:drift/native.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:immich_mobile/data/db/main/database.dart';
 import 'package:immich_mobile/domain/models/store.model.dart';
 import 'package:immich_mobile/domain/services/store.service.dart';
 import 'package:immich_mobile/entities/store.entity.dart';
-import 'package:immich_mobile/infrastructure/repositories/db.repository.dart';
 import 'package:immich_mobile/infrastructure/repositories/settings.repository.dart';
 import 'package:immich_mobile/infrastructure/repositories/store.repository.dart';
+import 'package:immich_mobile/platform/connectivity_api.g.dart';
 import 'package:immich_mobile/repositories/upload.repository.dart';
 import 'package:immich_mobile/services/foreground_upload.service.dart';
 import 'package:mocktail/mocktail.dart';
@@ -19,14 +21,16 @@ import '../fixtures/asset.stub.dart';
 import '../infrastructure/repository.mock.dart';
 import '../mocks/asset_entity.mock.dart';
 import '../repository.mocks.dart';
+import '../service.mocks.dart';
 
 void main() {
   late ForegroundUploadService sut;
   late MockUploadRepository mockUploadRepository;
   late MockStorageRepository mockStorageRepository;
-  late MockDriftBackupRepository mockBackupRepository;
+  late MockBackupRepository mockBackupRepository;
   late MockConnectivityApi mockConnectivityApi;
   late MockAssetMediaRepository mockAssetMediaRepository;
+  late MockAssetService mockAssetService;
   late Drift db;
 
   setUpAll(() async {
@@ -36,7 +40,7 @@ void main() {
       (MethodCall methodCall) async => 'test',
     );
     db = Drift(DatabaseConnection(NativeDatabase.memory(), closeStreamsSynchronously: true));
-    await StoreService.init(storeRepository: DriftStoreRepository(db));
+    await StoreService.init(storeRepository: StoreRepository(db));
     await SettingsRepository.ensureInitialized(db);
 
     await Store.put(StoreKey.serverEndpoint, 'http://demo.immich.app');
@@ -49,9 +53,13 @@ void main() {
   setUp(() {
     mockUploadRepository = MockUploadRepository();
     mockStorageRepository = MockStorageRepository();
-    mockBackupRepository = MockDriftBackupRepository();
+    mockBackupRepository = MockBackupRepository();
     mockConnectivityApi = MockConnectivityApi();
     mockAssetMediaRepository = MockAssetMediaRepository();
+    mockAssetService = MockAssetService();
+    when(() => mockAssetService.getLocalAsset(any())).thenAnswer((_) async => null);
+    when(() => mockAssetService.stackEditedUpload(any(), any(), any())).thenAnswer((_) async {});
+    when(() => mockBackupRepository.markIfUnsupported(any(), any())).thenAnswer((_) async => false);
 
     sut = ForegroundUploadService(
       mockUploadRepository,
@@ -59,6 +67,7 @@ void main() {
       mockBackupRepository,
       mockConnectivityApi,
       mockAssetMediaRepository,
+      mockAssetService,
     );
   });
 
@@ -195,6 +204,98 @@ void main() {
       await sut.uploadSingleAsset(asset, null, callbacks: const UploadCallbacks());
 
       expect(names, equals(['DJI_0001.jpg']));
+    });
+
+    test('stacks a plain photo after its upload', () async {
+      final asset = LocalAssetStub.image1.copyWith(checksum: 'sha');
+      final mockEntity = MockAssetEntity();
+      final stillFile = File('/path/to/photo.jpg');
+
+      when(() => mockEntity.isLivePhoto).thenReturn(false);
+      when(() => mockStorageRepository.getAssetEntityForAsset(asset)).thenAnswer((_) async => mockEntity);
+      when(() => mockStorageRepository.isAssetAvailableLocally(asset.id)).thenAnswer((_) async => true);
+      when(() => mockStorageRepository.getFileForAsset(asset.id)).thenAnswer((_) async => stillFile);
+      when(() => mockAssetMediaRepository.getOriginalFilename(asset.id)).thenAnswer((_) async => 'photo.jpg');
+      captureFields();
+
+      await sut.uploadSingleAsset(asset, null, callbacks: const UploadCallbacks());
+
+      verify(() => mockAssetService.getLocalAsset(asset.id)).called(1);
+      verify(() => mockAssetService.stackEditedUpload(asset.localId!, 'remote-1', 'sha')).called(1);
+      verifyNoMoreInteractions(mockAssetService);
+    });
+
+    test('stacks the still of a live photo, not its video', () async {
+      final asset = LocalAssetStub.image1.copyWith(checksum: 'sha');
+      final mockEntity = MockAssetEntity();
+      final stillFile = File('/path/to/still.heic');
+      final videoFile = File('/path/to/motion.mov');
+
+      when(() => mockEntity.isLivePhoto).thenReturn(true);
+      when(() => mockStorageRepository.getAssetEntityForAsset(asset)).thenAnswer((_) async => mockEntity);
+      when(() => mockStorageRepository.isAssetAvailableLocally(asset.id)).thenAnswer((_) async => true);
+      when(() => mockStorageRepository.getFileForAsset(asset.id)).thenAnswer((_) async => stillFile);
+      when(() => mockStorageRepository.getMotionFileForAsset(asset)).thenAnswer((_) async => videoFile);
+      when(() => mockAssetMediaRepository.getOriginalFilename(asset.id)).thenAnswer((_) async => 'live.heic');
+      captureFields();
+
+      await sut.uploadSingleAsset(asset, null, callbacks: const UploadCallbacks());
+
+      verify(() => mockAssetService.getLocalAsset(asset.id)).called(1);
+      verify(() => mockAssetService.stackEditedUpload(asset.localId!, 'remote-2', 'sha')).called(1);
+      verifyNoMoreInteractions(mockAssetService);
+    });
+
+    test('does not upload a photo the server already has', () async {
+      final asset = LocalAssetStub.image1.copyWith(checksum: 'sha');
+      final succeeded = <String>[];
+      when(() => mockAssetService.getLocalAsset(asset.id)).thenAnswer((_) async => asset.copyWith(remoteId: 'remote'));
+
+      await sut.uploadSingleAsset(
+        asset,
+        null,
+        callbacks: UploadCallbacks(onSuccess: (_, remoteId) => succeeded.add(remoteId)),
+      );
+
+      expect(succeeded, equals(['remote']));
+      verify(() => mockAssetService.stackEditedUpload(asset.localId!, 'remote', 'sha')).called(1);
+      verifyZeroInteractions(mockStorageRepository);
+      verifyZeroInteractions(mockUploadRepository);
+    });
+  });
+
+  group('uploadCandidates', () {
+    test('skips and reports a file the server does not accept in both backup runs and manual upload', () async {
+      final refused = LocalAssetStub.image1;
+      final accepted = LocalAssetStub.image2;
+      final mockEntity = MockAssetEntity();
+      final errors = <String>[];
+      final callbacks = UploadCallbacks(onError: (id, _) => errors.add(id));
+
+      when(() => mockEntity.isLivePhoto).thenReturn(false);
+      when(() => mockStorageRepository.clearCache()).thenAnswer((_) async {});
+      when(() => mockStorageRepository.getAssetEntityForAsset(refused)).thenAnswer((_) async => mockEntity);
+      when(() => mockStorageRepository.getAssetEntityForAsset(accepted)).thenAnswer((_) async => mockEntity);
+      when(() => mockStorageRepository.isAssetAvailableLocally(any())).thenAnswer((_) async => true);
+      when(() => mockStorageRepository.getFileForAsset(refused.id)).thenAnswer((_) async => File('/path/AAAAA.djvu'));
+      when(() => mockStorageRepository.getFileForAsset(accepted.id)).thenAnswer((_) async => File('/path/IMG_1.JPG'));
+      when(() => mockAssetMediaRepository.getOriginalFilename(refused.id)).thenAnswer((_) async => 'AAAAA');
+      when(() => mockAssetMediaRepository.getOriginalFilename(accepted.id)).thenAnswer((_) async => 'IMG_1.JPG');
+      when(() => mockBackupRepository.getCandidates('user')).thenAnswer((_) async => [refused, accepted]);
+      when(() => mockBackupRepository.markIfUnsupported(refused.id, '.djvu')).thenAnswer((_) async => true);
+      when(() => mockConnectivityApi.getCapabilities()).thenAnswer((_) async => [NetworkCapability.unmetered]);
+      final uploaded = captureOriginalFileNames();
+
+      await sut.uploadCandidates('user', Completer(), callbacks: callbacks);
+      await sut.uploadCandidates('user', Completer(), callbacks: callbacks, useSequentialUpload: true);
+
+      expect(uploaded, ['IMG_1.JPG', 'IMG_1.JPG']);
+      expect(errors, [refused.localId, refused.localId]);
+
+      await sut.uploadManual([refused], callbacks: callbacks);
+
+      expect(uploaded, hasLength(2));
+      expect(errors, [refused.localId, refused.localId, refused.localId]);
     });
   });
 }

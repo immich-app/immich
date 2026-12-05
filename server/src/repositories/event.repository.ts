@@ -1,15 +1,16 @@
 import { Injectable } from '@nestjs/common';
 import { ModuleRef, Reflector } from '@nestjs/core';
-import _ from 'lodash';
+import { orderBy } from 'lodash-es';
 import { Socket } from 'socket.io';
-import { SystemConfig } from 'src/config';
-import { Asset } from 'src/database';
-import { EventConfig } from 'src/decorators';
-import { AuthDto } from 'src/dtos/auth.dto';
-import { ImmichWorker, JobStatus, MetadataKey, QueueName, UserAvatarColor, UserStatus } from 'src/enum';
-import { ConfigRepository } from 'src/repositories/config.repository';
-import { LoggingRepository } from 'src/repositories/logging.repository';
-import { JobItem, JobSource, UploadFile } from 'src/types';
+import { Asset } from 'src/database.js';
+import { EventConfig } from 'src/decorators.js';
+import { AuthDto } from 'src/dtos/auth.dto.js';
+import { SystemConfig } from 'src/dtos/config.dto.js';
+import type { MaintenanceStatusResponseDto } from 'src/dtos/maintenance.dto.js';
+import { ImmichWorker, JobStatus, MetadataKey, QueueName, UserAvatarColor, UserStatus } from 'src/enum.js';
+import { ConfigRepository } from 'src/repositories/config.repository.js';
+import { LoggingRepository } from 'src/repositories/logging.repository.js';
+import type { JobItem, JobSource, UploadFile } from 'src/types.js';
 
 type EmitHandlers = Partial<{ [T in EmitEvent]: Array<EventItem<T>> }>;
 
@@ -41,15 +42,19 @@ type EventMap = {
   AlbumUpdate: [{ id: string; userIds: string[]; recipientIds: string[] }];
   AlbumInvite: [{ id: string; userId: string; senderName: string }];
 
+  // cluster group events
+  ClusterGroupRequest: [{ clusterGroupId: string; userId: string; senderName: string }];
+
   // asset events
   AssetCreate: [{ asset: Pick<Asset, 'id' | 'ownerId'>; file?: UploadFile }];
-  AssetTag: [{ assetId: string }];
+  AssetTag: [{ assetId: string; userId: string }];
   AssetUntag: [{ assetId: string }];
   AssetHide: [{ assetId: string; userId: string }];
   AssetShow: [{ assetId: string; userId: string }];
   AssetTrash: [{ assetId: string; userId: string }];
   AssetDelete: [{ assetId: string; userId: string }];
   AssetMetadataExtracted: [{ assetId: string; userId: string; source?: JobSource }];
+  AssetOcrExtracted: [{ assetId: string; userId: string }];
 
   // asset bulk events
   AssetTrashAll: [{ assetIds: string[]; userId: string }];
@@ -66,6 +71,10 @@ type EventMap = {
   JobSuccess: [JobSuccessEvent];
   /** job finishes with error */
   JobError: [JobErrorEvent];
+
+  LibraryCreate: [];
+  LibraryUpdate: [];
+  LibraryDelete: [];
 
   // queue events
   QueueStart: [QueueStartEvent];
@@ -102,6 +111,9 @@ type EventMap = {
 
   // websocket events
   WebsocketConnect: [{ userId: string }];
+
+  MaintenanceStatus: [MaintenanceStatusResponseDto];
+  MaintenanceWebsocketConnect: [{ clientId: string; isAuthenticated: boolean }];
 };
 
 export type AppRestartEvent = {
@@ -127,7 +139,7 @@ type UserEvent = {
   isAdmin: boolean;
   shouldChangePassword: boolean;
   avatarColor: UserAvatarColor | null;
-  oauthId: string;
+  oauthId: string | null;
   storageLabel: string | null;
   quotaSizeInBytes: number | null;
   quotaUsageInBytes: number;
@@ -202,7 +214,7 @@ export class EventRepository {
       }
     }
 
-    const handlers = _.orderBy(items, ['priority'], ['asc']);
+    const handlers = orderBy(items, ['priority'], ['asc']);
 
     // register by priority
     for (const handler of handlers) {

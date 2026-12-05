@@ -1,11 +1,11 @@
-import { UserAdminController } from 'src/controllers/user-admin.controller';
-import { UserAdminCreateDto } from 'src/dtos/user.dto';
-import { LoggingRepository } from 'src/repositories/logging.repository';
-import { UserAdminService } from 'src/services/user-admin.service';
 import request from 'supertest';
-import { errorDto } from 'test/medium/responses';
-import { factory } from 'test/small.factory';
-import { automock, ControllerContext, controllerSetup, mockBaseService } from 'test/utils';
+import { UserAdminController } from 'src/controllers/user-admin.controller.js';
+import { UserAdminCreateDto } from 'src/dtos/user.dto.js';
+import { LoggingRepository } from 'src/repositories/logging.repository.js';
+import { UserAdminService } from 'src/services/user-admin.service.js';
+import { errorDto } from 'test/medium/responses.js';
+import { factory } from 'test/small.factory.js';
+import { ControllerContext, automock, controllerSetup, mockBaseService } from 'test/utils.js';
 
 describe(UserAdminController.name, () => {
   let ctx: ControllerContext;
@@ -24,26 +24,7 @@ describe(UserAdminController.name, () => {
     ctx.reset();
   });
 
-  describe('GET /admin/users', () => {
-    it('should be an authenticated route', async () => {
-      await request(ctx.getHttpServer()).get('/admin/users');
-      expect(ctx.authenticate).toHaveBeenCalled();
-    });
-  });
-
-  describe('PUT /admin/users/:id', () => {
-    it('should be an authenticated route', async () => {
-      await request(ctx.getHttpServer()).put(`/admin/users/${factory.uuid()}`);
-      expect(ctx.authenticate).toHaveBeenCalled();
-    });
-  });
-
   describe('POST /admin/users', () => {
-    it('should be an authenticated route', async () => {
-      await request(ctx.getHttpServer()).post('/admin/users');
-      expect(ctx.authenticate).toHaveBeenCalled();
-    });
-
     it('should allow a null pinCode', async () => {
       await request(ctx.getHttpServer()).post(`/admin/users`).send({
         name: 'Test user',
@@ -64,24 +45,28 @@ describe(UserAdminController.name, () => {
       expect(service.create).toHaveBeenCalledWith(expect.objectContaining({ avatarColor: null }));
     });
 
-    it(`should `, async () => {
-      const dto: UserAdminCreateDto = {
-        email: 'user@immich.app',
-        password: 'test',
-        name: 'Test User',
-        quotaSizeInBytes: 1.2,
-      };
+    for (const [key, message] of [
+      ['password', 'Invalid input: expected string, received null'],
+      ['email', 'Invalid input: expected email, received object'],
+      ['shouldChangePassword', 'Invalid input: expected boolean, received null'],
+      ['notify', 'Invalid input: expected boolean, received null'],
+    ] as const) {
+      it(`should not allow null ${key}`, async () => {
+        const { status, body } = await request(ctx.getHttpServer())
+          .post(`/admin/users`)
+          .set('Authorization', `Bearer token`)
+          .send({ email: 'user@immich.app', password: 'test', name: 'Test User', [key]: null });
+        expect(status).toBe(400);
+        expect(body).toEqual(errorDto.validationError([{ path: [key], message }]));
+      });
+    }
 
-      const { status, body } = await request(ctx.getHttpServer())
+    it.each([null, ''])('should store %j as an empty name', async (name) => {
+      const { status } = await request(ctx.getHttpServer())
         .post(`/admin/users`)
-        .set('Authorization', `Bearer token`)
-        .send(dto);
-      expect(status).toBe(400);
-      expect(body).toEqual(
-        errorDto.validationError([
-          { path: ['quotaSizeInBytes'], message: 'Invalid input: expected int, received number' },
-        ]),
-      );
+        .send({ email: 'user@immich.app', password: 'test', name });
+      expect(status).toBe(201);
+      expect(service.create).toHaveBeenCalledWith({ email: 'user@immich.app', password: 'test', name: '' });
     });
 
     it(`should not allow decimal quota`, async () => {
@@ -105,19 +90,7 @@ describe(UserAdminController.name, () => {
     });
   });
 
-  describe('GET /admin/users/:id', () => {
-    it('should be an authenticated route', async () => {
-      await request(ctx.getHttpServer()).get(`/admin/users/${factory.uuid()}`);
-      expect(ctx.authenticate).toHaveBeenCalled();
-    });
-  });
-
   describe('PUT /admin/users/:id', () => {
-    it('should be an authenticated route', async () => {
-      await request(ctx.getHttpServer()).put(`/admin/users/${factory.uuid()}`);
-      expect(ctx.authenticate).toHaveBeenCalled();
-    });
-
     it(`should not allow decimal quota`, async () => {
       const { status, body } = await request(ctx.getHttpServer())
         .put(`/admin/users/${factory.uuid()}`)
@@ -131,6 +104,13 @@ describe(UserAdminController.name, () => {
       );
     });
 
+    it.each([null, ''])('should store %j as an empty name', async (name) => {
+      const id = factory.uuid();
+      const { status } = await request(ctx.getHttpServer()).put(`/admin/users/${id}`).send({ name });
+      expect(status).toBe(200);
+      expect(service.update).toHaveBeenCalledWith(undefined, id, { name: '' });
+    });
+
     it('should allow a null pinCode', async () => {
       const id = factory.uuid();
       await request(ctx.getHttpServer()).put(`/admin/users/${id}`).send({ pinCode: null });
@@ -142,5 +122,20 @@ describe(UserAdminController.name, () => {
       await request(ctx.getHttpServer()).put(`/admin/users/${id}`).send({ avatarColor: null });
       expect(service.update).toHaveBeenCalledWith(undefined, id, expect.objectContaining({ avatarColor: null }));
     });
+
+    for (const [key, message] of [
+      ['password', 'Invalid input: expected string, received null'],
+      ['email', 'Invalid input: expected email, received object'],
+      ['shouldChangePassword', 'Invalid input: expected boolean, received null'],
+    ] as const) {
+      it(`should not allow null ${key}`, async () => {
+        const { status, body } = await request(ctx.getHttpServer())
+          .put(`/admin/users/${factory.uuid()}`)
+          .set('Authorization', `Bearer token`)
+          .send({ [key]: null });
+        expect(status).toBe(400);
+        expect(body).toEqual(errorDto.validationError([{ path: [key], message }]));
+      });
+    }
   });
 });

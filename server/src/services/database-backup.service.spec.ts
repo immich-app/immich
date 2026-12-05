@@ -1,13 +1,24 @@
 import { BadRequestException } from '@nestjs/common';
 import { DateTime } from 'luxon';
-import { PassThrough, Readable } from 'node:stream';
-import { defaults, SystemConfig } from 'src/config';
-import { StorageCore } from 'src/cores/storage.core';
-import { ImmichWorker, JobStatus, StorageFolder } from 'src/enum';
-import { MaintenanceHealthRepository } from 'src/maintenance/maintenance-health.repository';
-import { DatabaseBackupService } from 'src/services/database-backup.service';
-import { systemConfigStub } from 'test/fixtures/system-config.stub';
-import { automock, AutoMocked, getMocks, mockDuplex, mockSpawn, ServiceMocks } from 'test/utils';
+import { Duplex, PassThrough, Readable } from 'node:stream';
+import { StorageCore } from 'src/cores/storage.core.js';
+import { SystemConfig, defaults } from 'src/dtos/config.dto.js';
+import { ImmichWorker, JobStatus, StorageFolder } from 'src/enum.js';
+import { MaintenanceHealthRepository } from 'src/maintenance/maintenance-health.repository.js';
+import { Resource } from 'src/resource-paths.js';
+import { DatabaseBackupService } from 'src/services/database-backup.service.js';
+import { systemConfigStub } from 'test/fixtures/system-config.stub.js';
+import { mockEnvData } from 'test/repositories/config.repository.mock.js';
+import { mockAdmins } from 'test/repositories/user.repository.mock.js';
+import {
+  AutoMocked,
+  ServiceMocks,
+  automock,
+  expectResourceEvents,
+  getMocks,
+  mockDuplex,
+  mockSpawn,
+} from 'test/utils.js';
 
 describe(DatabaseBackupService.name, () => {
   let sut: DatabaseBackupService;
@@ -16,6 +27,8 @@ describe(DatabaseBackupService.name, () => {
 
   beforeEach(() => {
     mocks = getMocks();
+    mocks.process.isCommandAvailable.mockResolvedValue(false);
+    mocks.user.getAdminIds.mockResolvedValue([]);
     maintenanceHealthRepositoryMock = automock(MaintenanceHealthRepository, {
       args: [mocks.logger],
       strict: false,
@@ -31,6 +44,7 @@ describe(DatabaseBackupService.name, () => {
       mocks.cron as never,
       mocks.job as never,
       maintenanceHealthRepositoryMock as never,
+      mocks.resource as never,
     );
   });
 
@@ -176,7 +190,8 @@ describe(DatabaseBackupService.name, () => {
       // create a service instance with a URL connection that includes libpqcompat
       const dbUrl = 'postgresql://postgres:pwd@host:5432/immich?sslmode=require&uselibpqcompat=true';
       const configMock = {
-        getEnv: () => ({ database: { config: { connectionType: 'url', url: dbUrl }, skipMigrations: false } }),
+        getEnv: () =>
+          mockEnvData({ database: { config: { connectionType: 'url', url: dbUrl }, skipMigrations: false } }),
         getWorker: () => ImmichWorker.Api,
         isDev: () => false,
       } as unknown as any;
@@ -216,6 +231,12 @@ describe(DatabaseBackupService.name, () => {
       `);
     });
 
+    it('should abort the backup and remove the temporary file when the signal is aborted', async () => {
+      await expect(sut.createDatabaseBackup('', AbortSignal.abort())).rejects.toThrow('The operation was aborted');
+      expect(mocks.storage.unlink).toHaveBeenCalled();
+      expect(mocks.storage.rename).not.toHaveBeenCalled();
+    });
+
     it('should run a database backup successfully', async () => {
       const result = await sut.handleBackupDatabase();
       expect(result).toBe(JobStatus.Success);
@@ -226,6 +247,27 @@ describe(DatabaseBackupService.name, () => {
       const result = await sut.handleBackupDatabase();
       expect(result).toBe(JobStatus.Success);
       expect(mocks.storage.rename).toHaveBeenCalled();
+    });
+
+    it('should compress with gzip when pigz is not installed', async () => {
+      await sut.handleBackupDatabase();
+      expect(mocks.process.isCommandAvailable).toHaveBeenCalledWith('pigz');
+      expect(mocks.process.spawnDuplexStream).toHaveBeenLastCalledWith('gzip', ['--rsyncable']);
+    });
+
+    it.each([
+      { cores: 1, processes: '1' },
+      { cores: 8, processes: '6' },
+      { cores: 72, processes: '32' },
+    ])('should compress with pigz on $processes of $cores cores when it is installed', async ({ cores, processes }) => {
+      mocks.process.isCommandAvailable.mockResolvedValue(true);
+      mocks.process.availableParallelism.mockReturnValue(cores);
+      await sut.handleBackupDatabase();
+      expect(mocks.process.spawnDuplexStream).toHaveBeenLastCalledWith('pigz', [
+        '--rsyncable',
+        '--processes',
+        processes,
+      ]);
     });
 
     it('should fail if pg_dump fails', async () => {
@@ -250,6 +292,25 @@ describe(DatabaseBackupService.name, () => {
         throw new Error('error');
       });
       await expect(sut.handleBackupDatabase()).rejects.toThrow('error');
+    });
+
+    it('should destroy the spawned processes if the write stream fails', async () => {
+      const spawned: Duplex[] = [];
+      mocks.process.spawnDuplexStream.mockImplementation(() => {
+        const duplex = mockDuplex()('command', 0, 'data', '');
+        spawned.push(duplex);
+        return duplex;
+      });
+      mocks.storage.createWriteStream.mockImplementation(() => {
+        throw new Error('ENOENT: no such file or directory');
+      });
+
+      await expect(sut.handleBackupDatabase()).rejects.toThrow('ENOENT');
+
+      expect(spawned).toHaveLength(2);
+      for (const stream of spawned) {
+        expect(stream.destroyed).toBe(true);
+      }
     });
 
     it('should fail if rename fails', async () => {
@@ -288,7 +349,7 @@ describe(DatabaseBackupService.name, () => {
     it.each`
       postgresVersion
       ${'13.99.99'}
-      ${'19.0.0'}
+      ${'20.0.0'}
     `(`should fail if postgres version $postgresVersion is not supported`, async ({ postgresVersion }) => {
       mocks.database.getPostgresVersion.mockResolvedValue(postgresVersion);
       const result = await sut.handleBackupDatabase();
@@ -565,6 +626,48 @@ describe(DatabaseBackupService.name, () => {
         `);
       });
     });
+
+    describe('using an unparsable URL', () => {
+      beforeEach(() => {
+        // unix domain socket URLs cannot be parsed by `new URL`
+        const dbUrl = 'socket://mypg:mypwd@/var/run/postgresql?db=myimmich';
+        const configMock = {
+          getEnv: () => ({ database: { config: { connectionType: 'url', url: dbUrl }, skipMigrations: false } }),
+          getWorker: () => ImmichWorker.Api,
+          isDev: () => false,
+        } as unknown as any;
+
+        sut = new DatabaseBackupService(
+          mocks.logger as never,
+          mocks.storage as never,
+          configMock as never,
+          mocks.systemMetadata as never,
+          mocks.process,
+          mocks.database as never,
+          mocks.user as never,
+          mocks.cron as never,
+          mocks.job as never,
+          void 0 as never,
+        );
+      });
+
+      it('should fallback to reasonable defaults', async () => {
+        await expect(sut.buildPostgresLaunchArguments('pg_dump')).resolves.toMatchInlineSnapshot(`
+          {
+            "args": [
+              "socket://mypg:mypwd@/var/run/postgresql?db=myimmich",
+              "--clean",
+              "--if-exists",
+            ],
+            "bin": "/usr/lib/postgresql/14/bin/pg_dump",
+            "databaseMajorVersion": 14,
+            "databasePassword": "",
+            "databaseUsername": "postgres",
+            "databaseVersion": "14.10 (Debian 14.10-1.pgdg120+1)",
+          }
+        `);
+      });
+    });
   });
 
   describe('uploadBackup', () => {
@@ -572,11 +675,20 @@ describe(DatabaseBackupService.name, () => {
       await expect(sut.uploadBackup({ originalname: 'invalid backup' } as never)).rejects.toThrowError(
         new BadRequestException('Invalid backup name!'),
       );
+      expect(mocks.resource.send).not.toHaveBeenCalled();
     });
 
     it('should write file', async () => {
       await sut.uploadBackup({ originalname: 'path.sql.gz', buffer: 'buffer' } as never);
       expect(mocks.storage.createOrOverwriteFile).toBeCalledWith('/data/backups/uploaded-path.sql.gz', 'buffer');
+    });
+
+    it('should tell every admin', async () => {
+      const adminIds = mockAdmins(mocks.user);
+
+      await sut.uploadBackup({ originalname: 'path.sql.gz', buffer: 'buffer' } as never);
+
+      expectResourceEvents(mocks, { userIds: adminIds, changed: [Resource.databaseBackups()] });
     });
   });
 
@@ -619,6 +731,15 @@ describe(DatabaseBackupService.name, () => {
       await expect(sut.deleteBackup(['filename'])).rejects.toThrowError(
         new BadRequestException('Invalid backup name!'),
       );
+      expect(mocks.resource.send).not.toHaveBeenCalled();
+    });
+
+    it('should tell every admin', async () => {
+      const adminIds = mockAdmins(mocks.user);
+
+      await sut.deleteBackup(['filename.sql']);
+
+      expectResourceEvents(mocks, { userIds: adminIds, changed: [Resource.databaseBackups()] });
     });
 
     it('should unlink the target file', async () => {

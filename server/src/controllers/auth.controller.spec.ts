@@ -1,11 +1,11 @@
 import { BadRequestException } from '@nestjs/common';
-import { AuthController } from 'src/controllers/auth.controller';
-import { LoginResponseDto } from 'src/dtos/auth.dto';
-import { AuthService } from 'src/services/auth.service';
 import request from 'supertest';
-import { mediumFactory } from 'test/medium.factory';
-import { errorDto } from 'test/medium/responses';
-import { ControllerContext, controllerSetup, mockBaseService } from 'test/utils';
+import { AuthController } from 'src/controllers/auth.controller.js';
+import { LoginResponseDto } from 'src/dtos/auth.dto.js';
+import { AuthService } from 'src/services/auth.service.js';
+import { mediumFactory } from 'test/medium.factory.js';
+import { errorDto } from 'test/medium/responses.js';
+import { ControllerContext, controllerSetup, mockBaseService } from 'test/utils.js';
 
 describe(AuthController.name, () => {
   let ctx: ControllerContext;
@@ -50,6 +50,12 @@ describe(AuthController.name, () => {
       expect(body).toEqual(
         errorDto.validationError([{ path: ['name'], message: 'Invalid input: expected string, received undefined' }]),
       );
+    });
+
+    it.each([null, ''])('should store %j as an empty name', async (name) => {
+      const { status } = await request(ctx.getHttpServer()).post('/auth/admin-sign-up').send({ name, email, password });
+      expect(status).toEqual(201);
+      expect(service.adminSignUp).toHaveBeenCalledWith({ name: '', email, password });
     });
 
     it('should require a valid email', async () => {
@@ -199,28 +205,7 @@ describe(AuthController.name, () => {
     });
   });
 
-  describe('POST /auth/logout', () => {
-    it('should be an authenticated route', async () => {
-      await request(ctx.getHttpServer()).post('/auth/logout');
-      expect(ctx.authenticate).toHaveBeenCalled();
-    });
-  });
-
-  describe('POST /auth/change-password', () => {
-    it('should be an authenticated route', async () => {
-      await request(ctx.getHttpServer())
-        .post('/auth/change-password')
-        .send({ password: 'password', newPassword: 'Password1234', invalidateSessions: false });
-      expect(ctx.authenticate).toHaveBeenCalled();
-    });
-  });
-
   describe('POST /auth/pin-code', () => {
-    it('should be an authenticated route', async () => {
-      await request(ctx.getHttpServer()).post('/auth/pin-code').send({ pinCode: '123456' });
-      expect(ctx.authenticate).toHaveBeenCalled();
-    });
-
     it('should reject 5 digits', async () => {
       const { status, body } = await request(ctx.getHttpServer()).post('/auth/pin-code').send({ pinCode: '12345' });
       expect(status).toEqual(400);
@@ -252,24 +237,68 @@ describe(AuthController.name, () => {
     });
   });
 
-  describe('PUT /auth/pin-code', () => {
+  describe('POST /auth/code', () => {
     it('should be an authenticated route', async () => {
-      await request(ctx.getHttpServer()).put('/auth/pin-code').send({ pinCode: '123456', newPinCode: '654321' });
+      await request(ctx.getHttpServer())
+        .post('/auth/code')
+        .send({ codeChallenge: 'a'.repeat(43) });
       expect(ctx.authenticate).toHaveBeenCalled();
+    });
+
+    it.each([
+      { name: 'missing', codeChallenge: undefined },
+      { name: 'too short', codeChallenge: 'a'.repeat(42) },
+      { name: 'too long', codeChallenge: 'a'.repeat(44) },
+      { name: 'not base64url', codeChallenge: `${'a'.repeat(42)}=` },
+    ])('should reject a $name code challenge', async ({ codeChallenge }) => {
+      const { status } = await request(ctx.getHttpServer()).post('/auth/code').send({ codeChallenge });
+      expect(status).toEqual(400);
+      expect(service.createCode).not.toHaveBeenCalled();
+    });
+
+    it('should respond with 201', async () => {
+      service.createCode.mockResolvedValue({ code: 'code' });
+      const { status, body } = await request(ctx.getHttpServer())
+        .post('/auth/code')
+        .send({ codeChallenge: 'E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM' });
+      expect(status).toEqual(201);
+      expect(body).toEqual({ code: 'code' });
     });
   });
 
-  describe('DELETE /auth/pin-code', () => {
-    it('should be an authenticated route', async () => {
-      await request(ctx.getHttpServer()).delete('/auth/pin-code').send({ pinCode: '123456' });
-      expect(ctx.authenticate).toHaveBeenCalled();
-    });
-  });
+  describe('POST /auth/exchange', () => {
+    const codeVerifier = 'dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk';
 
-  describe('GET /auth/status', () => {
-    it('should be an authenticated route', async () => {
-      await request(ctx.getHttpServer()).get('/auth/status');
-      expect(ctx.authenticate).toHaveBeenCalled();
+    it('should not be an authenticated route', async () => {
+      service.exchangeCode.mockResolvedValue({ accessToken: 'token' } as LoginResponseDto);
+      await request(ctx.getHttpServer()).post('/auth/exchange').send({ code: 'code', codeVerifier });
+      expect(ctx.authenticate).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      { name: 'a missing code', dto: { codeVerifier } },
+      { name: 'an empty code', dto: { code: '', codeVerifier } },
+      { name: 'a too short code verifier', dto: { code: 'code', codeVerifier: 'a'.repeat(42) } },
+      { name: 'a too long code verifier', dto: { code: 'code', codeVerifier: 'a'.repeat(129) } },
+      { name: 'a non base64url code verifier', dto: { code: 'code', codeVerifier: `${'a'.repeat(42)}~` } },
+    ])('should reject $name', async ({ dto }) => {
+      const { status } = await request(ctx.getHttpServer()).post('/auth/exchange').send(dto);
+      expect(status).toEqual(400);
+      expect(service.exchangeCode).not.toHaveBeenCalled();
+    });
+
+    it('should respond with 201 and set the auth cookies', async () => {
+      service.exchangeCode.mockResolvedValue({ accessToken: 'token' } as LoginResponseDto);
+      const { status, headers } = await request(ctx.getHttpServer())
+        .post('/auth/exchange')
+        .send({ code: 'code', codeVerifier });
+      expect(status).toEqual(201);
+      expect(headers['set-cookie']).toEqual([
+        expect.stringContaining('immich_access_token=token; Max-Age=34560000; Path=/; Expires='),
+        expect.stringContaining('immich_auth_type=code; Max-Age=34560000; Path=/; Expires='),
+        expect.stringContaining('immich_is_authenticated=true; Max-Age=34560000; Path=/; Expires='),
+      ]);
+      expect(service.exchangeCode).toHaveBeenCalledWith({ code: 'code', codeVerifier }, expect.anything());
     });
   });
 });

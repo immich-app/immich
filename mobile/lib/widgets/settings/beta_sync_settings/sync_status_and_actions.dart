@@ -1,37 +1,46 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:immich_mobile/domain/services/local_album.service.dart';
+import 'package:immich_mobile/domain/services/memory.service.dart';
+import 'package:immich_mobile/entities/store.entity.dart';
 import 'package:immich_mobile/extensions/build_context_extensions.dart';
 import 'package:immich_mobile/extensions/platform_extensions.dart';
-import 'package:immich_mobile/extensions/translate_extensions.dart';
 import 'package:immich_mobile/generated/translations.g.dart';
 import 'package:immich_mobile/providers/app_settings.provider.dart';
+import 'package:immich_mobile/providers/auth.provider.dart';
 import 'package:immich_mobile/providers/background_sync.provider.dart';
 import 'package:immich_mobile/providers/infrastructure/album.provider.dart';
 import 'package:immich_mobile/providers/infrastructure/asset.provider.dart';
 import 'package:immich_mobile/providers/infrastructure/db.provider.dart';
-import 'package:immich_mobile/providers/infrastructure/memory.provider.dart';
 import 'package:immich_mobile/providers/infrastructure/storage.provider.dart';
 import 'package:immich_mobile/providers/infrastructure/trash_sync.provider.dart';
-import 'package:immich_mobile/providers/server_info.provider.dart';
 import 'package:immich_mobile/providers/sync_status.provider.dart';
+import 'package:immich_mobile/providers/websocket.provider.dart';
+import 'package:immich_mobile/routing/router.dart';
 import 'package:immich_mobile/services/app_settings.service.dart';
 import 'package:immich_mobile/widgets/settings/beta_sync_settings/entity_count_tile.dart';
-import 'package:immich_mobile/widgets/settings/setting_group_title.dart';
-import 'package:immich_mobile/widgets/settings/setting_list_tile.dart';
+import 'package:immich_ui/immich_ui.dart';
+import 'package:logging/logging.dart';
 import 'package:path/path.dart' as path;
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 
-class SyncStatusAndActions extends HookConsumerWidget {
+class SyncStatusAndActions extends ConsumerStatefulWidget {
   const SyncStatusAndActions({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final serverVersion = ref.watch(serverInfoProvider.select((value) => value.serverVersion));
+  ConsumerState<SyncStatusAndActions> createState() => _SyncStatusAndActionsState();
+}
 
+class _SyncStatusAndActionsState extends ConsumerState<SyncStatusAndActions> {
+  bool _isResetting = false;
+
+  @override
+  Widget build(BuildContext context) {
     Future<void> exportDatabase() async {
       try {
         // WAL Checkpoint to ensure all changes are written to the database
@@ -45,9 +54,7 @@ class SyncStatusAndActions extends HookConsumerWidget {
             return;
           }
 
-          context.scaffoldMessenger.showSnackBar(
-            SnackBar(content: Text("Database file not found".t(context: context))),
-          );
+          context.scaffoldMessenger.showSnackBar(const SnackBar(content: Text('Database file not found')));
           return;
         }
 
@@ -77,8 +84,32 @@ class SyncStatusAndActions extends HookConsumerWidget {
           return;
         }
 
+        context.scaffoldMessenger.showSnackBar(const SnackBar(content: Text('Database exported successfully')));
+      } catch (e) {
+        if (!context.mounted) {
+          return;
+        }
+
+        context.scaffoldMessenger.showSnackBar(SnackBar(content: Text('Failed to export database: $e')));
+      }
+    }
+
+    Future<void> clearFileCache() async {
+      try {
+        await ref.read(storageRepositoryProvider).clearCache();
+
+        if (!context.mounted) {
+          return;
+        }
+
         context.scaffoldMessenger.showSnackBar(
-          SnackBar(content: Text("Database exported successfully".t(context: context))),
+          SnackBar(
+            duration: const Duration(seconds: 2),
+            content: Text(
+              context.t.clear_file_cache_success,
+              style: context.textTheme.bodyLarge?.copyWith(color: context.primaryColor),
+            ),
+          ),
         );
       } catch (e) {
         if (!context.mounted) {
@@ -86,13 +117,15 @@ class SyncStatusAndActions extends HookConsumerWidget {
         }
 
         context.scaffoldMessenger.showSnackBar(
-          SnackBar(content: Text("Failed to export database: $e".t(context: context))),
+          SnackBar(
+            duration: const Duration(seconds: 2),
+            content: Text(
+              context.t.clear_file_cache_error,
+              style: context.textTheme.bodyLarge?.copyWith(color: context.colorScheme.error),
+            ),
+          ),
         );
       }
-    }
-
-    Future<void> clearFileCache() async {
-      await ref.read(storageRepositoryProvider).clearCache();
     }
 
     Future<void> resetSqliteDb(BuildContext context) {
@@ -106,23 +139,26 @@ class SyncStatusAndActions extends HookConsumerWidget {
               TextButton(onPressed: () => context.pop(), child: Text(context.t.cancel)),
               TextButton(
                 onPressed: () async {
-                  await ref.read(driftProvider).reset();
-                  if (!context.mounted) {
-                    return;
-                  }
-
                   context.pop();
-                  unawaited(
-                    showDialog<void>(
-                      context: context,
-                      barrierDismissible: false,
-                      builder: (ctx) => AlertDialog(
-                        title: Text(context.t.reset_sqlite_success),
-                        content: Text(context.t.reset_sqlite_done),
-                        actions: [TextButton(onPressed: () => ctx.pop(), child: Text(context.t.ok))],
-                      ),
-                    ),
-                  );
+                  setState(() => _isResetting = true);
+                  final db = ref.read(driftProvider);
+                  final router = ref.read(appRouterProvider);
+                  ref.read(websocketProvider.notifier).disconnect();
+                  try {
+                    await ref.read(authProvider.notifier).logout();
+                  } catch (error, stackTrace) {
+                    Logger('SyncStatusAndActions').warning('Logout failed, resetting anyway', error, stackTrace);
+                  }
+                  try {
+                    await db.reset();
+                    await Store.clear();
+                  } catch (_) {
+                    if (mounted) {
+                      setState(() => _isResetting = false);
+                    }
+                    rethrow;
+                  }
+                  unawaited(router.replaceAll([const LoginRoute()]));
                 },
                 child: Text(context.t.confirm, style: TextStyle(color: context.colorScheme.error)),
               ),
@@ -138,10 +174,10 @@ class SyncStatusAndActions extends HookConsumerWidget {
         const _SyncStatsCounts(),
         const Divider(height: 10),
         const SizedBox(height: 16),
-        SettingGroupTitle(title: "jobs".t(context: context)),
+        SettingGroupTitle(title: context.t.jobs),
         SettingListTile(
-          title: "sync_local".t(context: context),
-          subtitle: "tap_to_run_job".t(context: context),
+          title: context.t.sync_local,
+          subtitle: context.t.tap_to_run_job,
           leading: const Icon(Icons.sync),
           trailing: _SyncStatusIcon(status: ref.watch(syncStatusProvider).localSyncStatus),
           onTap: () {
@@ -149,26 +185,26 @@ class SyncStatusAndActions extends HookConsumerWidget {
           },
         ),
         SettingListTile(
-          title: "sync_remote".t(context: context),
-          subtitle: "tap_to_run_job".t(context: context),
+          title: context.t.sync_remote,
+          subtitle: context.t.tap_to_run_job,
           leading: const Icon(Icons.cloud_sync),
           trailing: _SyncStatusIcon(status: ref.watch(syncStatusProvider).remoteSyncStatus),
           onTap: () {
             unawaited(ref.read(backgroundSyncProvider).syncRemote());
           },
         ),
-        if (CurrentPlatform.isIOS && serverVersion.isAtLeast(major: 2, minor: 5))
+        if (CurrentPlatform.isIOS)
           SettingListTile(
-            title: "Sync Cloud Ids".t(context: context),
+            title: 'Sync Cloud Ids',
             leading: const Icon(Icons.cloud_circle_rounded),
-            subtitle: "tap_to_run_job".t(context: context),
+            subtitle: context.t.tap_to_run_job,
             trailing: _SyncStatusIcon(status: ref.watch(syncStatusProvider).cloudIdSyncStatus),
             onTap: ref.watch(backgroundSyncProvider).syncCloudIds,
           ),
         SettingListTile(
-          title: "hash_asset".t(context: context),
+          title: context.t.hash_asset,
           leading: const Icon(Icons.tag),
-          subtitle: "tap_to_run_job".t(context: context),
+          subtitle: context.t.tap_to_run_job,
           trailing: _SyncStatusIcon(status: ref.watch(syncStatusProvider).hashJobStatus),
           onTap: () {
             unawaited(ref.read(backgroundSyncProvider).hashAssets());
@@ -176,31 +212,33 @@ class SyncStatusAndActions extends HookConsumerWidget {
         ),
         const Divider(height: 1),
         const SizedBox(height: 16),
-        SettingGroupTitle(title: "actions".t(context: context)),
+        SettingGroupTitle(title: context.t.actions),
         ListTile(
-          title: Text(
-            "clear_file_cache".t(context: context),
-            style: const TextStyle(fontWeight: FontWeight.w500),
-          ),
+          title: Text(context.t.clear_file_cache, style: const TextStyle(fontWeight: FontWeight.w500)),
           leading: const Icon(Icons.playlist_remove_rounded),
           onTap: clearFileCache,
         ),
-        ListTile(
-          title: Text(
-            "export_database".t(context: context),
-            style: const TextStyle(fontWeight: FontWeight.w500),
+        if (!kReleaseMode)
+          ListTile(
+            title: Text(context.t.export_database, style: const TextStyle(fontWeight: FontWeight.w500)),
+            subtitle: Text(context.t.export_database_description),
+            leading: const Icon(Icons.download),
+            onTap: exportDatabase,
           ),
-          subtitle: Text("export_database_description".t(context: context)),
-          leading: const Icon(Icons.download),
-          onTap: exportDatabase,
-        ),
         ListTile(
           title: Text(
-            "reset_sqlite".t(context: context),
+            context.t.reset_sqlite,
             style: TextStyle(color: context.colorScheme.error, fontWeight: FontWeight.w500),
           ),
           leading: Icon(Icons.settings_backup_restore_rounded, color: context.colorScheme.error),
+          trailing: _isResetting
+              ? const SizedBox.square(dimension: 20, child: CircularProgressIndicator(strokeWidth: 2))
+              : null,
           onTap: () async {
+            if (_isResetting) {
+              return;
+            }
+
             await resetSqliteDb(context);
           },
         ),
@@ -230,10 +268,11 @@ class _SyncStatsCounts extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final db = ref.watch(driftProvider);
     final assetService = ref.watch(assetServiceProvider);
-    final localAlbumService = ref.watch(localAlbumServiceProvider);
+    final localAlbumService = LocalAlbumService(db.localAlbumRepository);
     final remoteAlbumService = ref.watch(remoteAlbumServiceProvider);
-    final memoryService = ref.watch(driftMemoryServiceProvider);
+    final memoryService = MemoryService(db.memoryRepository);
     final appSettingsService = ref.watch(appSettingsServiceProvider);
 
     Future<List<dynamic>> loadCounts() async {
@@ -254,18 +293,14 @@ class _SyncStatsCounts extends ConsumerWidget {
         }
 
         if (snapshot.hasError) {
-          return ListView(
-            children: [
-              Padding(
-                padding: const EdgeInsets.all(16.0),
-                child: Center(
-                  child: Text(
-                    "Error occur, reset the local database by tapping the button below",
-                    style: context.textTheme.bodyLarge,
-                  ),
-                ),
+          return Padding(
+            padding: const EdgeInsets.all(16.0),
+            child: Center(
+              child: Text(
+                context.t.reset_sqlite_error_hint,
+                style: context.textTheme.bodyLarge?.copyWith(color: context.colorScheme.error),
               ),
-            ],
+            ),
           );
         }
 
@@ -282,7 +317,7 @@ class _SyncStatsCounts extends ConsumerWidget {
           mainAxisAlignment: MainAxisAlignment.start,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            SettingGroupTitle(title: "assets".t(context: context)),
+            SettingGroupTitle(title: context.t.assets),
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
               // 1. Wrap in IntrinsicHeight
@@ -295,24 +330,16 @@ class _SyncStatsCounts extends ConsumerWidget {
                   spacing: 8.0,
                   children: [
                     Expanded(
-                      child: EntityCountTile(
-                        label: "local".t(context: context),
-                        count: localAssetCount,
-                        icon: Icons.smartphone,
-                      ),
+                      child: EntityCountTile(label: context.t.local, count: localAssetCount, icon: Icons.smartphone),
                     ),
                     Expanded(
-                      child: EntityCountTile(
-                        label: "remote".t(context: context),
-                        count: remoteAssetCount,
-                        icon: Icons.cloud,
-                      ),
+                      child: EntityCountTile(label: context.t.remote, count: remoteAssetCount, icon: Icons.cloud),
                     ),
                   ],
                 ),
               ),
             ),
-            SettingGroupTitle(title: "albums".t(context: context)),
+            SettingGroupTitle(title: context.t.albums),
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
               child: IntrinsicHeight(
@@ -323,24 +350,16 @@ class _SyncStatsCounts extends ConsumerWidget {
                   spacing: 8.0,
                   children: [
                     Expanded(
-                      child: EntityCountTile(
-                        label: "local".t(context: context),
-                        count: localAlbumCount,
-                        icon: Icons.smartphone,
-                      ),
+                      child: EntityCountTile(label: context.t.local, count: localAlbumCount, icon: Icons.smartphone),
                     ),
                     Expanded(
-                      child: EntityCountTile(
-                        label: "remote".t(context: context),
-                        count: remoteAlbumCount,
-                        icon: Icons.cloud,
-                      ),
+                      child: EntityCountTile(label: context.t.remote, count: remoteAlbumCount, icon: Icons.cloud),
                     ),
                   ],
                 ),
               ),
             ),
-            SettingGroupTitle(title: "other".t(context: context)),
+            SettingGroupTitle(title: context.t.other),
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
               child: IntrinsicHeight(
@@ -351,18 +370,10 @@ class _SyncStatsCounts extends ConsumerWidget {
                   spacing: 8.0,
                   children: [
                     Expanded(
-                      child: EntityCountTile(
-                        label: "memories".t(context: context),
-                        count: memoryCount,
-                        icon: Icons.calendar_today,
-                      ),
+                      child: EntityCountTile(label: context.t.memories, count: memoryCount, icon: Icons.calendar_today),
                     ),
                     Expanded(
-                      child: EntityCountTile(
-                        label: "hashed_assets".t(context: context),
-                        count: localHashedCount,
-                        icon: Icons.tag,
-                      ),
+                      child: EntityCountTile(label: context.t.hashed_assets, count: localHashedCount, icon: Icons.tag),
                     ),
                   ],
                 ),
@@ -371,7 +382,7 @@ class _SyncStatsCounts extends ConsumerWidget {
             // To be removed once the experimental feature is stable
             if (CurrentPlatform.isAndroid &&
                 appSettingsService.getSetting<bool>(AppSettingsEnum.manageLocalMediaAndroid)) ...[
-              SettingGroupTitle(title: "trash".t(context: context)),
+              SettingGroupTitle(title: context.t.trash),
               Consumer(
                 builder: (context, ref, _) {
                   final counts = ref.watch(trashedAssetsCountProvider);
@@ -387,17 +398,13 @@ class _SyncStatsCounts extends ConsumerWidget {
                           children: [
                             Expanded(
                               child: EntityCountTile(
-                                label: "local".t(context: context),
+                                label: context.t.local,
                                 count: c.total,
                                 icon: Icons.delete_outline,
                               ),
                             ),
                             Expanded(
-                              child: EntityCountTile(
-                                label: "hashed_assets".t(context: context),
-                                count: c.hashed,
-                                icon: Icons.tag,
-                              ),
+                              child: EntityCountTile(label: context.t.hashed_assets, count: c.hashed, icon: Icons.tag),
                             ),
                           ],
                         ),

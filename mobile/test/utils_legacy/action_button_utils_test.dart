@@ -70,6 +70,7 @@ RemoteAlbum createRemoteAlbum({
     createdAt: DateTime.now(),
     updatedAt: DateTime.now(),
     isActivityEnabled: isActivityEnabled,
+    isPinned: false,
     isShared: isShared,
     order: AlbumAssetOrder.asc,
     assetCount: 0,
@@ -86,7 +87,6 @@ void main() {
         asset: asset,
         isOwner: true,
         isArchived: false,
-        isTrashEnabled: true,
         isInLockedView: false,
         currentAlbum: null,
         advancedTroubleshooting: false,
@@ -97,7 +97,6 @@ void main() {
       expect(context.asset, isA<BaseAsset>());
       expect(context.isOwner, isTrue);
       expect(context.isArchived, isFalse);
-      expect(context.isTrashEnabled, isTrue);
       expect(context.isInLockedView, isFalse);
       expect(context.currentAlbum, isNull);
       expect(context.source, ActionSource.timeline);
@@ -117,7 +116,6 @@ void main() {
           asset: mergedAsset,
           isOwner: true,
           isArchived: false,
-          isTrashEnabled: true,
           isInLockedView: false,
           currentAlbum: null,
           advancedTroubleshooting: false,
@@ -133,7 +131,6 @@ void main() {
           asset: mergedAsset,
           isOwner: true,
           isArchived: false,
-          isTrashEnabled: true,
           isInLockedView: true,
           currentAlbum: null,
           advancedTroubleshooting: false,
@@ -152,7 +149,6 @@ void main() {
           asset: remoteAsset,
           isOwner: true,
           isArchived: false,
-          isTrashEnabled: true,
           isInLockedView: false,
           currentAlbum: null,
           advancedTroubleshooting: false,
@@ -169,7 +165,6 @@ void main() {
           asset: remoteAsset,
           isOwner: true,
           isArchived: false,
-          isTrashEnabled: true,
           isInLockedView: true,
           currentAlbum: null,
           advancedTroubleshooting: false,
@@ -186,7 +181,6 @@ void main() {
           asset: localAsset,
           isOwner: true,
           isArchived: false,
-          isTrashEnabled: true,
           isInLockedView: false,
           currentAlbum: null,
           advancedTroubleshooting: false,
@@ -205,7 +199,6 @@ void main() {
           asset: remoteAsset,
           isOwner: true,
           isArchived: false,
-          isTrashEnabled: true,
           isInLockedView: false,
           currentAlbum: null,
           advancedTroubleshooting: false,
@@ -222,7 +215,6 @@ void main() {
           asset: remoteAsset,
           isOwner: false,
           isArchived: false,
-          isTrashEnabled: true,
           isInLockedView: false,
           currentAlbum: null,
           advancedTroubleshooting: false,
@@ -239,7 +231,6 @@ void main() {
           asset: remoteAsset,
           isOwner: true,
           isArchived: false,
-          isTrashEnabled: true,
           isInLockedView: true,
           currentAlbum: null,
           advancedTroubleshooting: false,
@@ -256,7 +247,6 @@ void main() {
           asset: localAsset,
           isOwner: true,
           isArchived: false,
-          isTrashEnabled: true,
           isInLockedView: false,
           currentAlbum: null,
           advancedTroubleshooting: false,
@@ -273,7 +263,6 @@ void main() {
           asset: remoteAsset,
           isOwner: true,
           isArchived: true,
-          isTrashEnabled: true,
           isInLockedView: false,
           currentAlbum: null,
           advancedTroubleshooting: false,
@@ -292,7 +281,6 @@ void main() {
           asset: remoteAsset,
           isOwner: true,
           isArchived: true,
-          isTrashEnabled: true,
           isInLockedView: false,
           currentAlbum: null,
           advancedTroubleshooting: false,
@@ -309,7 +297,6 @@ void main() {
           asset: remoteAsset,
           isOwner: true,
           isArchived: false,
-          isTrashEnabled: true,
           isInLockedView: false,
           currentAlbum: null,
           advancedTroubleshooting: false,
@@ -326,7 +313,6 @@ void main() {
           asset: remoteAsset,
           isOwner: false,
           isArchived: true,
-          isTrashEnabled: true,
           isInLockedView: false,
           currentAlbum: null,
           advancedTroubleshooting: false,
@@ -345,7 +331,6 @@ void main() {
           asset: remoteAsset,
           isOwner: true,
           isArchived: false,
-          isTrashEnabled: true,
           isInLockedView: false,
           currentAlbum: null,
           advancedTroubleshooting: false,
@@ -362,7 +347,6 @@ void main() {
           asset: mergedAsset,
           isOwner: true,
           isArchived: false,
-          isTrashEnabled: true,
           isInLockedView: false,
           currentAlbum: null,
           advancedTroubleshooting: false,
@@ -379,7 +363,6 @@ void main() {
           asset: remoteAsset,
           isOwner: true,
           isArchived: false,
-          isTrashEnabled: true,
           isInLockedView: true,
           currentAlbum: null,
           advancedTroubleshooting: false,
@@ -398,7 +381,6 @@ void main() {
           asset: remoteAsset,
           isOwner: true,
           isArchived: false,
-          isTrashEnabled: true,
           isInLockedView: false,
           isStacked: false,
           currentAlbum: null,
@@ -415,7 +397,6 @@ void main() {
           asset: remoteAsset,
           isOwner: true,
           isArchived: false,
-          isTrashEnabled: true,
           isInLockedView: true,
           currentAlbum: null,
           isStacked: false,
@@ -434,7 +415,6 @@ void main() {
           asset: remoteAsset,
           isOwner: true,
           isArchived: false,
-          isTrashEnabled: true,
           isInLockedView: false,
           currentAlbum: null,
           advancedTroubleshooting: false,
@@ -452,7 +432,6 @@ void main() {
           asset: remoteAsset,
           isOwner: true,
           isArchived: false,
-          isTrashEnabled: false,
           isInLockedView: false,
           currentAlbum: null,
           advancedTroubleshooting: false,
@@ -472,7 +451,6 @@ void main() {
           asset: remoteAsset,
           isOwner: true,
           isArchived: false,
-          isTrashEnabled: true,
           isInLockedView: false,
           currentAlbum: null,
           advancedTroubleshooting: false,
@@ -491,7 +469,6 @@ void main() {
           asset: remoteAsset,
           isOwner: true,
           isArchived: false,
-          isTrashEnabled: true,
           isInLockedView: false,
           currentAlbum: null,
           advancedTroubleshooting: false,
@@ -510,7 +487,6 @@ void main() {
           asset: localAsset,
           isOwner: true,
           isArchived: false,
-          isTrashEnabled: true,
           isInLockedView: false,
           currentAlbum: null,
           advancedTroubleshooting: false,
@@ -527,7 +503,6 @@ void main() {
           asset: remoteAsset,
           isOwner: true,
           isArchived: false,
-          isTrashEnabled: true,
           isInLockedView: false,
           currentAlbum: null,
           advancedTroubleshooting: false,
@@ -543,7 +518,6 @@ void main() {
           asset: mergedAsset,
           isOwner: true,
           isArchived: false,
-          isTrashEnabled: true,
           isInLockedView: false,
           currentAlbum: null,
           advancedTroubleshooting: false,
@@ -562,7 +536,6 @@ void main() {
           asset: localAsset,
           isOwner: true,
           isArchived: false,
-          isTrashEnabled: true,
           isInLockedView: false,
           currentAlbum: null,
           advancedTroubleshooting: false,
@@ -581,7 +554,6 @@ void main() {
           asset: mergedAsset,
           isOwner: true,
           isArchived: false,
-          isTrashEnabled: true,
           isInLockedView: false,
           currentAlbum: album,
           advancedTroubleshooting: false,
@@ -597,7 +569,6 @@ void main() {
           asset: mergedAsset,
           isOwner: true,
           isArchived: false,
-          isTrashEnabled: true,
           isInLockedView: false,
           currentAlbum: null,
           advancedTroubleshooting: false,
@@ -616,7 +587,6 @@ void main() {
           asset: remoteAsset,
           isOwner: true,
           isArchived: false,
-          isTrashEnabled: true,
           isInLockedView: false,
           currentAlbum: null,
           advancedTroubleshooting: false,
@@ -633,7 +603,6 @@ void main() {
           asset: remoteAsset,
           isOwner: false,
           isArchived: false,
-          isTrashEnabled: true,
           isInLockedView: false,
           currentAlbum: null,
           advancedTroubleshooting: false,
@@ -650,7 +619,6 @@ void main() {
           asset: remoteAsset,
           isOwner: true,
           isArchived: false,
-          isTrashEnabled: true,
           isInLockedView: true,
           currentAlbum: null,
           advancedTroubleshooting: false,
@@ -667,7 +635,6 @@ void main() {
           asset: localAsset,
           isOwner: true,
           isArchived: false,
-          isTrashEnabled: true,
           isInLockedView: false,
           currentAlbum: null,
           advancedTroubleshooting: false,
@@ -679,6 +646,25 @@ void main() {
       });
     });
 
+    group('viewInTimeline button', () {
+      test('should show when owner and opened from a deep link', () {
+        final remoteAsset = createRemoteAsset();
+        final context = ActionButtonContext(
+          asset: remoteAsset,
+          isOwner: true,
+          isArchived: false,
+          isInLockedView: false,
+          currentAlbum: null,
+          advancedTroubleshooting: false,
+          isStacked: false,
+          source: ActionSource.viewer,
+          timelineOrigin: TimelineOrigin.deepLink,
+        );
+
+        expect(ActionButtonType.viewInTimeline.shouldShow(context), isTrue);
+      });
+    });
+
     group('setAlbumCover button', () {
       test('should show when owner, not locked, has album, and selectedCount is 1', () {
         final album = createRemoteAlbum();
@@ -686,7 +672,6 @@ void main() {
           asset: mergedAsset,
           isOwner: true,
           isArchived: false,
-          isTrashEnabled: true,
           isInLockedView: false,
           currentAlbum: album,
           advancedTroubleshooting: false,
@@ -704,7 +689,6 @@ void main() {
           asset: mergedAsset,
           isOwner: false,
           isArchived: false,
-          isTrashEnabled: true,
           isInLockedView: false,
           currentAlbum: album,
           advancedTroubleshooting: false,
@@ -722,7 +706,6 @@ void main() {
           asset: mergedAsset,
           isOwner: true,
           isArchived: false,
-          isTrashEnabled: true,
           isInLockedView: true,
           currentAlbum: album,
           advancedTroubleshooting: false,
@@ -739,7 +722,6 @@ void main() {
           asset: mergedAsset,
           isOwner: true,
           isArchived: false,
-          isTrashEnabled: true,
           isInLockedView: false,
           currentAlbum: null,
           advancedTroubleshooting: false,
@@ -757,7 +739,6 @@ void main() {
           asset: mergedAsset,
           isOwner: true,
           isArchived: false,
-          isTrashEnabled: true,
           isInLockedView: false,
           currentAlbum: album,
           advancedTroubleshooting: false,
@@ -775,7 +756,6 @@ void main() {
           asset: mergedAsset,
           isOwner: true,
           isArchived: false,
-          isTrashEnabled: true,
           isInLockedView: false,
           currentAlbum: album,
           advancedTroubleshooting: false,
@@ -795,7 +775,6 @@ void main() {
           asset: mergedAsset,
           isOwner: true,
           isArchived: false,
-          isTrashEnabled: true,
           isInLockedView: false,
           currentAlbum: album,
           advancedTroubleshooting: false,
@@ -812,7 +791,6 @@ void main() {
           asset: mergedAsset,
           isOwner: true,
           isArchived: false,
-          isTrashEnabled: true,
           isInLockedView: false,
           currentAlbum: album,
           advancedTroubleshooting: false,
@@ -829,7 +807,6 @@ void main() {
           asset: mergedAsset,
           isOwner: true,
           isArchived: false,
-          isTrashEnabled: true,
           isInLockedView: false,
           currentAlbum: album,
           advancedTroubleshooting: false,
@@ -845,7 +822,6 @@ void main() {
           asset: mergedAsset,
           isOwner: true,
           isArchived: false,
-          isTrashEnabled: true,
           isInLockedView: false,
           currentAlbum: null,
           advancedTroubleshooting: false,
@@ -863,7 +839,6 @@ void main() {
           asset: mergedAsset,
           isOwner: true,
           isArchived: false,
-          isTrashEnabled: true,
           isInLockedView: false,
           currentAlbum: null,
           advancedTroubleshooting: true,
@@ -879,7 +854,6 @@ void main() {
           asset: mergedAsset,
           isOwner: true,
           isArchived: false,
-          isTrashEnabled: true,
           isInLockedView: false,
           currentAlbum: null,
           advancedTroubleshooting: false,
@@ -899,7 +873,6 @@ void main() {
         asset: remoteAsset,
         isOwner: true,
         isArchived: false,
-        isTrashEnabled: true,
         isInLockedView: false,
         currentAlbum: null,
         advancedTroubleshooting: false,
@@ -916,7 +889,6 @@ void main() {
         asset: remoteAsset,
         isOwner: true,
         isArchived: false,
-        isTrashEnabled: true,
         isInLockedView: false,
         currentAlbum: null,
         advancedTroubleshooting: false,
@@ -933,7 +905,6 @@ void main() {
         asset: remoteAsset,
         isOwner: false,
         isArchived: true,
-        isTrashEnabled: true,
         isInLockedView: false,
         currentAlbum: null,
         advancedTroubleshooting: false,
@@ -955,7 +926,6 @@ void main() {
         asset: asset,
         isOwner: true,
         isArchived: false,
-        isTrashEnabled: true,
         isInLockedView: false,
         currentAlbum: null,
         advancedTroubleshooting: false,
@@ -974,7 +944,6 @@ void main() {
             asset: asset,
             isOwner: true,
             isArchived: false,
-            isTrashEnabled: true,
             isInLockedView: false,
             currentAlbum: album,
             advancedTroubleshooting: false,
@@ -988,7 +957,6 @@ void main() {
             asset: createRemoteAsset(),
             isOwner: true,
             isArchived: false,
-            isTrashEnabled: true,
             isInLockedView: false,
             currentAlbum: null,
             advancedTroubleshooting: false,
@@ -1003,7 +971,6 @@ void main() {
             asset: asset,
             isOwner: true,
             isArchived: false,
-            isTrashEnabled: true,
             isInLockedView: false,
             currentAlbum: album,
             advancedTroubleshooting: false,
@@ -1018,7 +985,6 @@ void main() {
             asset: asset,
             isOwner: true,
             isArchived: false,
-            isTrashEnabled: true,
             isInLockedView: false,
             currentAlbum: album,
             advancedTroubleshooting: false,
@@ -1032,102 +998,6 @@ void main() {
           expect(widget, isA<Widget>());
         }
       }
-    });
-  });
-
-  group('ActionButtonBuilder', () {
-    test('should return buttons that should show', () {
-      final remoteAsset = createRemoteAsset();
-      final context = ActionButtonContext(
-        asset: remoteAsset,
-        isOwner: true,
-        isArchived: false,
-        isTrashEnabled: true,
-        isInLockedView: false,
-        currentAlbum: null,
-        advancedTroubleshooting: false,
-        isStacked: false,
-        source: ActionSource.timeline,
-      );
-
-      final widgets = ActionButtonBuilder.build(context);
-
-      expect(widgets, isNotEmpty);
-      expect(widgets.length, greaterThan(0));
-    });
-
-    test('should include album-specific buttons when album is present', () {
-      final remoteAsset = createRemoteAsset();
-      final album = createRemoteAlbum(isActivityEnabled: true, isShared: true);
-      final context = ActionButtonContext(
-        asset: remoteAsset,
-        isOwner: true,
-        isArchived: false,
-        isTrashEnabled: true,
-        isInLockedView: false,
-        currentAlbum: album,
-        advancedTroubleshooting: false,
-        isStacked: false,
-        source: ActionSource.timeline,
-      );
-
-      final widgets = ActionButtonBuilder.build(context);
-
-      expect(widgets, isNotEmpty);
-    });
-
-    test('should only include local buttons for local assets', () {
-      final localAsset = createLocalAsset();
-      final context = ActionButtonContext(
-        asset: localAsset,
-        isOwner: true,
-        isArchived: false,
-        isTrashEnabled: true,
-        isInLockedView: false,
-        currentAlbum: null,
-        advancedTroubleshooting: false,
-        isStacked: false,
-        source: ActionSource.timeline,
-      );
-
-      final widgets = ActionButtonBuilder.build(context);
-
-      expect(widgets, isNotEmpty);
-    });
-
-    test('should respect archived state', () {
-      final remoteAsset = createRemoteAsset();
-
-      final archivedContext = ActionButtonContext(
-        asset: remoteAsset,
-        isOwner: true,
-        isArchived: true,
-        isTrashEnabled: true,
-        isInLockedView: false,
-        currentAlbum: null,
-        advancedTroubleshooting: false,
-        isStacked: false,
-        source: ActionSource.timeline,
-      );
-
-      final archivedWidgets = ActionButtonBuilder.build(archivedContext);
-
-      final nonArchivedContext = ActionButtonContext(
-        asset: remoteAsset,
-        isOwner: true,
-        isArchived: false,
-        isTrashEnabled: true,
-        isInLockedView: false,
-        currentAlbum: null,
-        advancedTroubleshooting: false,
-        isStacked: false,
-        source: ActionSource.timeline,
-      );
-
-      final nonArchivedWidgets = ActionButtonBuilder.build(nonArchivedContext);
-
-      expect(archivedWidgets, isNotEmpty);
-      expect(nonArchivedWidgets, isNotEmpty);
     });
   });
 }

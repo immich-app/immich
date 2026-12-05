@@ -1,9 +1,20 @@
-FROM node:24.18.0-trixie-slim@sha256:ae91dcc111a68c9d2d81ff2a17bda61be126426176fde6fe7d08ab13b7f50573
+FROM ghcr.io/immich-app/base-server-dev:202612011108@sha256:9035fda1d757dd24b2d98dd23e9d36e4b83989439708e87b2dd8dd81cb50bbc6
+ENV COREPACK_ENABLE_DOWNLOAD_PROMPT=0 \
+  CI=1 \
+  COREPACK_HOME=/tmp
+
+RUN npm install --global corepack@latest && \
+  corepack enable pnpm
+
 WORKDIR /usr/src/app
+
 COPY package* pnpm* .pnpmfile.cjs ./
-COPY ./packages ./packages/
+COPY ./packages/e2e-auth-server/package.json ./packages/e2e-auth-server/
+
 WORKDIR /usr/src/app/packages/e2e-auth-server
-RUN corepack enable
 RUN pnpm install --frozen-lockfile
+
+COPY ./packages/e2e-auth-server ./
+
 EXPOSE 2286
 CMD ["pnpm", "run", "start"]

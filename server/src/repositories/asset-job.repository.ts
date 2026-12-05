@@ -1,13 +1,12 @@
 import { Injectable } from '@nestjs/common';
-import { Kysely, sql } from 'kysely';
-import { jsonArrayFrom } from 'kysely/helpers/postgres';
+import { sql, type Kysely } from 'kysely';
+import { jsonArrayFrom, jsonObjectFrom } from 'kysely/helpers/postgres';
 import { InjectKysely } from 'nestjs-kysely';
-import { columns } from 'src/database';
-import { DummyValue, GenerateSql } from 'src/decorators';
-import { AssetFileType, AssetStatus, AssetType, AssetVisibility } from 'src/enum';
-import { DB } from 'src/schema';
+import { columns } from 'src/database.js';
+import { DummyValue, GenerateSql } from 'src/decorators.js';
+import { AssetFileType, AssetStatus, AssetType, AssetVisibility } from 'src/enum.js';
+import { DB } from 'src/schema/index.js';
 import {
-  anyUuid,
   asUuid,
   withAudioStream,
   withDefaultVisibility,
@@ -19,8 +18,8 @@ import {
   withFiles,
   withVideoFormat,
   withVideoStream,
-} from 'src/utils/database';
-import { mimeTypes } from 'src/utils/mime-types';
+} from 'src/utils/database.js';
+import { mimeTypes } from 'src/utils/mime-types.js';
 
 @Injectable()
 export class AssetJobRepository {
@@ -151,6 +150,8 @@ export class AssetJobRepository {
       .select(columns.asset)
       .select(withFaces)
       .select((eb) => withFiles(eb, AssetFileType.Sidecar))
+      .innerJoin('user', 'user.id', 'asset.ownerId')
+      .select(['user.clusterGroupId'])
       .where('asset.id', '=', id)
       .executeTakeFirst();
   }
@@ -234,7 +235,18 @@ export class AssetJobRepository {
       .select(['asset.id', 'asset.visibility'])
       .$call(withExifInner)
       .select((eb) => withFaces(eb, true, true))
-      .select((eb) => withFiles(eb, AssetFileType.Preview))
+      .select(withEdits)
+      .select((eb) =>
+        jsonObjectFrom(
+          eb
+            .selectFrom('asset_file')
+            .select(columns.assetFiles)
+            .whereRef('asset_file.assetId', '=', 'asset.id')
+            .where('asset_file.type', '=', sql.lit(AssetFileType.Preview))
+            .orderBy('asset_file.isEdited', 'desc')
+            .limit(sql.lit(1)),
+        ).as('previewFile'),
+      )
       .where('asset.id', '=', id)
       .executeTakeFirst();
   }
@@ -243,25 +255,9 @@ export class AssetJobRepository {
   getForOcr(id: string) {
     return this.db
       .selectFrom('asset')
-      .select((eb) => ['asset.visibility', withFilePath(eb, AssetFileType.Preview).as('previewFile')])
+      .select((eb) => ['asset.ownerId', 'asset.visibility', withFilePath(eb, AssetFileType.Preview).as('previewFile')])
       .where('asset.id', '=', id)
       .executeTakeFirst();
-  }
-
-  @GenerateSql({ params: [[DummyValue.UUID]] })
-  getForSyncAssets(ids: string[]) {
-    return this.db
-      .selectFrom('asset')
-      .select([
-        'asset.id',
-        'asset.isOffline',
-        'asset.libraryId',
-        'asset.originalPath',
-        'asset.status',
-        'asset.fileModifiedAt',
-      ])
-      .where('asset.id', '=', anyUuid(ids))
-      .execute();
   }
 
   @GenerateSql({ params: [DummyValue.UUID] })
@@ -293,8 +289,8 @@ export class AssetJobRepository {
                   .select(['stack_asset.id'])
                   .whereRef('stack_asset.stackId', '=', 'stack.id')
                   .whereRef('stack_asset.id', '!=', 'stack.primaryAssetId')
-                  .where('stack_asset.visibility', '=', sql.val(AssetVisibility.Timeline))
-                  .where('stack_asset.status', '!=', sql.val(AssetStatus.Deleted)),
+                  .where('stack_asset.visibility', '=', sql.lit(AssetVisibility.Timeline))
+                  .where('stack_asset.status', '!=', sql.lit(AssetStatus.Deleted)),
               ).as('assets'),
             ])
             .as('stack_result'),
@@ -317,19 +313,17 @@ export class AssetJobRepository {
       .select(['asset.id'])
       .where('asset.type', '=', sql.lit(AssetType.Video))
       .$if(!force, (qb) =>
-        qb
-          .where((eb) =>
-            eb.not(
-              eb.exists(
-                eb
-                  .selectFrom('asset_file')
-                  .select('asset_file.id')
-                  .whereRef('asset_file.assetId', '=', 'asset.id')
-                  .where('asset_file.type', '=', sql.lit(AssetFileType.EncodedVideo)),
-              ),
+        qb.where((eb) =>
+          eb.not(
+            eb.exists(
+              eb
+                .selectFrom('asset_file')
+                .select('asset_file.id')
+                .whereRef('asset_file.assetId', '=', 'asset.id')
+                .where('asset_file.type', '=', sql.lit(AssetFileType.EncodedVideo)),
             ),
-          )
-          .where('asset.visibility', '!=', sql.lit(AssetVisibility.Hidden)),
+          ),
+        ),
       )
       .where('asset.deletedAt', 'is', null)
       .stream();
@@ -408,11 +402,7 @@ export class AssetJobRepository {
 
   @GenerateSql({ params: [DummyValue.DATE], stream: true })
   streamForDeletedJob(trashedBefore: Date) {
-    return this.db
-      .selectFrom('asset')
-      .select(['id', 'isOffline'])
-      .where('asset.deletedAt', '<=', trashedBefore)
-      .stream();
+    return this.db.selectFrom('asset').select(['id']).where('asset.deletedAt', '<=', trashedBefore).stream();
   }
 
   @GenerateSql({ params: [], stream: true })

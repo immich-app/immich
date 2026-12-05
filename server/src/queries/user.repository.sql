@@ -8,6 +8,7 @@ select
   "avatarColor",
   "profileImagePath",
   "profileChangedAt",
+  "clusterGroupId",
   "createdAt",
   "updatedAt",
   "deletedAt",
@@ -47,6 +48,7 @@ select
   "avatarColor",
   "profileImagePath",
   "profileChangedAt",
+  "clusterGroupId",
   "createdAt",
   "updatedAt",
   "deletedAt",
@@ -72,6 +74,15 @@ select
           "user"."id" = "user_metadata"."userId"
       ) as agg
   ) as "metadata"
+from
+  "user"
+where
+  "user"."isAdmin" = $1
+  and "user"."deletedAt" is null
+
+-- UserRepository.getAdminIds
+select
+  "user"."id"
 from
   "user"
 where
@@ -126,6 +137,7 @@ select
   "avatarColor",
   "profileImagePath",
   "profileChangedAt",
+  "clusterGroupId",
   "createdAt",
   "updatedAt",
   "deletedAt",
@@ -165,6 +177,7 @@ select
   "avatarColor",
   "profileImagePath",
   "profileChangedAt",
+  "clusterGroupId",
   "createdAt",
   "updatedAt",
   "deletedAt",
@@ -190,6 +203,7 @@ select
   "avatarColor",
   "profileImagePath",
   "profileChangedAt",
+  "clusterGroupId",
   "createdAt",
   "updatedAt",
   "deletedAt",
@@ -237,6 +251,7 @@ select
   "avatarColor",
   "profileImagePath",
   "profileChangedAt",
+  "clusterGroupId",
   "createdAt",
   "updatedAt",
   "deletedAt",
@@ -275,6 +290,7 @@ select
   "avatarColor",
   "profileImagePath",
   "profileChangedAt",
+  "clusterGroupId",
   "createdAt",
   "updatedAt",
   "deletedAt",

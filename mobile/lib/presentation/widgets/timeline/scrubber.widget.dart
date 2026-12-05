@@ -2,17 +2,20 @@ import 'dart:async';
 
 import 'package:collection/collection.dart';
 import 'package:flutter/material.dart';
+import 'package:freezed_annotation/freezed_annotation.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:immich_mobile/constants/constants.dart';
 import 'package:immich_mobile/domain/models/timeline.model.dart';
 import 'package:immich_mobile/extensions/build_context_extensions.dart';
+import 'package:immich_mobile/extensions/datetime_extensions.dart';
 import 'package:immich_mobile/extensions/theme_extensions.dart';
 import 'package:immich_mobile/presentation/widgets/timeline/constants.dart';
 import 'package:immich_mobile/presentation/widgets/timeline/segment.model.dart';
 import 'package:immich_mobile/presentation/widgets/timeline/timeline.state.dart';
 import 'package:immich_mobile/providers/haptic_feedback.provider.dart';
-import 'package:immich_mobile/utils/debounce.dart';
 import 'package:intl/intl.dart' hide TextDirection;
+
+part 'scrubber.widget.freezed.dart';
 
 /// A widget that will display a BoxScrollView with a ScrollThumb that can be dragged
 /// for quick navigation of the BoxScrollView.
@@ -29,7 +32,7 @@ class Scrubber extends ConsumerStatefulWidget {
 
   final double bottomPadding;
 
-  final double? monthSegmentSnappingOffset;
+  final ValueChanged<Segment> scrollSegmentToTop;
 
   final bool snapToMonth;
 
@@ -38,12 +41,11 @@ class Scrubber extends ConsumerStatefulWidget {
 
   Scrubber({
     super.key,
-    Key? scrollThumbKey,
     required this.layoutSegments,
     required this.timelineHeight,
     this.topPadding = 0,
     this.bottomPadding = 0,
-    this.monthSegmentSnappingOffset,
+    required this.scrollSegmentToTop,
     this.snapToMonth = true,
     this.hasAppBar = true,
     required this.child,
@@ -61,7 +63,7 @@ List<_Segment> _buildSegments({required List<Segment> layoutSegments, required d
     return [];
   }
 
-  final formatter = DateFormat.yMMM();
+  final formatter = DateFormat.yMMM(resolvedDateTimeLocale());
   DateTime? lastDate;
   double lastOffset = -offsetThreshold;
   for (final layoutSegment in layoutSegments) {
@@ -89,8 +91,6 @@ class ScrubberState extends ConsumerState<Scrubber> with TickerProviderStateMixi
   bool _isDragging = false;
   List<_Segment> _segments = [];
   int _monthCount = 0;
-  DateTime? _currentScrubberDate;
-  Debouncer? _scrubberDebouncer;
 
   late AnimationController _thumbAnimationController;
   Timer? _fadeOutTimer;
@@ -134,7 +134,12 @@ class ScrubberState extends ConsumerState<Scrubber> with TickerProviderStateMixi
   void didUpdateWidget(covariant Scrubber oldWidget) {
     super.didUpdateWidget(oldWidget);
 
-    if (oldWidget.layoutSegments.lastOrNull?.endOffset != widget.layoutSegments.lastOrNull?.endOffset) {
+    final trackChanged =
+        oldWidget.timelineHeight != widget.timelineHeight ||
+        oldWidget.topPadding != widget.topPadding ||
+        oldWidget.bottomPadding != widget.bottomPadding;
+
+    if (trackChanged || oldWidget.layoutSegments.lastOrNull?.endOffset != widget.layoutSegments.lastOrNull?.endOffset) {
       _segments = _buildSegments(layoutSegments: widget.layoutSegments, timelineHeight: _scrubberHeight);
       _monthCount = getMonthCount();
     }
@@ -145,7 +150,6 @@ class ScrubberState extends ConsumerState<Scrubber> with TickerProviderStateMixi
     _thumbAnimationController.dispose();
     _labelAnimationController.dispose();
     _fadeOutTimer?.cancel();
-    _scrubberDebouncer?.dispose();
     super.dispose();
   }
 
@@ -167,44 +171,26 @@ class ScrubberState extends ConsumerState<Scrubber> with TickerProviderStateMixi
       return false;
     }
 
-    if (notification is ScrollStartNotification || notification is ScrollUpdateNotification) {
-      ref.read(timelineStateProvider.notifier).setScrolling(true);
-    } else if (notification is ScrollEndNotification) {
-      ref.read(timelineStateProvider.notifier).setScrolling(false);
-    }
-
-    setState(() {
-      if (notification is ScrollUpdateNotification) {
-        _thumbTopOffset = _currentOffset;
-        if (_labelAnimation.status != AnimationStatus.reverse) {
+    switch (notification) {
+      case ScrollStartNotification():
+        ref.read(timelineStateProvider.notifier).setScrolling(true);
+        _fadeOutTimer?.cancel();
+      case ScrollUpdateNotification():
+        ref.read(timelineStateProvider.notifier).setScrolling(true);
+        _fadeOutTimer?.cancel();
+        if (_labelAnimationController.status.isForwardOrCompleted) {
           unawaited(_labelAnimationController.reverse());
         }
-        if (_thumbAnimationController.status != AnimationStatus.forward) {
+        if (!_thumbAnimationController.status.isForwardOrCompleted) {
           unawaited(_thumbAnimationController.forward());
         }
-      }
-      _resetThumbTimer();
-    });
+        setState(() => _thumbTopOffset = _currentOffset);
+      case ScrollEndNotification():
+        ref.read(timelineStateProvider.notifier).setScrolling(false);
+        _resetThumbTimer();
+    }
 
     return false;
-  }
-
-  void _onScrubberDateChanged(DateTime date) {
-    if (_currentScrubberDate != date) {
-      // Date changed, immediately set scrubbing to true
-      _currentScrubberDate = date;
-      ref.read(timelineStateProvider.notifier).setScrubbing(true);
-
-      // Initialize debouncer if needed
-      _scrubberDebouncer ??= Debouncer(interval: const Duration(milliseconds: 50));
-
-      // Debounce setting scrubbing to false
-      _scrubberDebouncer!.run(() {
-        if (_currentScrubberDate == date) {
-          ref.read(timelineStateProvider.notifier).setScrubbing(false);
-        }
-      });
-    }
   }
 
   void _onDragStart(DragStartDetails _) {
@@ -230,6 +216,7 @@ class ScrubberState extends ConsumerState<Scrubber> with TickerProviderStateMixi
     }
 
     final dragPosition = _calculateDragPosition(details);
+    final isAtTrackBottom = dragPosition >= _scrubberHeight;
     final nearestMonthSegment = _findNearestMonthSegment(dragPosition);
 
     if (nearestMonthSegment != null) {
@@ -237,16 +224,10 @@ class ScrubberState extends ConsumerState<Scrubber> with TickerProviderStateMixi
       if (_lastLabel != label) {
         ref.read(hapticFeedbackProvider.notifier).selectionClick();
         _lastLabel = label;
-
-        // Notify timeline state of the new scrubber date position
-        if (_monthCount >= kMinMonthsToEnableScrubberSnap) {
-          _onScrubberDateChanged(nearestMonthSegment.date);
-        }
       }
     }
 
-    if (_monthCount < kMinMonthsToEnableScrubberSnap || !widget.snapToMonth) {
-      // If there are less than kMinMonthsToEnableScrubberSnap months, we don't need to snap to segments
+    if (_monthCount < kMinMonthsToEnableScrubberSnap || !widget.snapToMonth || isAtTrackBottom) {
       setState(() {
         _thumbTopOffset = dragPosition;
         _scrollController.jumpTo((dragPosition / _scrubberHeight) * _scrollController.position.maxScrollExtent);
@@ -273,14 +254,10 @@ class ScrubberState extends ConsumerState<Scrubber> with TickerProviderStateMixi
   /// - The relative position would be 100 - 50 = 50 (50 pixels into the scrubber area)
   double _calculateDragPosition(DragUpdateDetails details) {
     if (widget.hasAppBar) {
-      final dragAreaTop = widget.topPadding;
-      final dragAreaBottom = widget.timelineHeight - widget.bottomPadding;
-      final dragAreaHeight = dragAreaBottom - dragAreaTop;
-
-      final relativePosition = details.globalPosition.dy - dragAreaTop;
+      final relativePosition = details.globalPosition.dy - widget.topPadding;
 
       // Make sure the position stays within the scrubber's bounds
-      return relativePosition.clamp(0.0, dragAreaHeight);
+      return relativePosition.clamp(0.0, _scrubberHeight);
     }
 
     // Get the local position relative to the gesture detector
@@ -320,7 +297,7 @@ class ScrubberState extends ConsumerState<Scrubber> with TickerProviderStateMixi
       final layoutSegmentIndex = _findLayoutSegmentIndex(segment);
 
       if (layoutSegmentIndex >= 0) {
-        _scrollToLayoutSegment(layoutSegmentIndex);
+        widget.scrollSegmentToTop(widget.layoutSegments[layoutSegmentIndex]);
       }
     });
   }
@@ -332,29 +309,11 @@ class ScrubberState extends ConsumerState<Scrubber> with TickerProviderStateMixi
     });
   }
 
-  void _scrollToLayoutSegment(int layoutSegmentIndex) {
-    final layoutSegment = widget.layoutSegments[layoutSegmentIndex];
-    final maxScrollExtent = _scrollController.position.maxScrollExtent;
-    final viewportHeight = _scrollController.position.viewportDimension;
-
-    final targetScrollOffset = layoutSegment.startOffset;
-    final centeredOffset = targetScrollOffset - (viewportHeight / 4) + 100 + (widget.monthSegmentSnappingOffset ?? 0.0);
-
-    _scrollController.jumpTo(centeredOffset.clamp(0.0, maxScrollExtent));
-  }
-
   void _onDragEnd(DragEndDetails _) {
     unawaited(_labelAnimationController.reverse());
     setState(() {
       _isDragging = false;
     });
-
-    ref.read(timelineStateProvider.notifier).setScrubbing(false);
-
-    // Reset scrubber tracking when drag ends
-    _currentScrubberDate = null;
-    _scrubberDebouncer?.dispose();
-    _scrubberDebouncer = null;
 
     _resetThumbTimer();
   }
@@ -363,10 +322,8 @@ class ScrubberState extends ConsumerState<Scrubber> with TickerProviderStateMixi
   Widget build(BuildContext ctx) {
     Text? label;
     if (_scrollController.hasClients == true) {
-      // Cache to avoid multiple calls to [_currentOffset]
-      final scrollOffset = _currentOffset;
       final labelText =
-          _segments.lastWhereOrNull((segment) => segment.startOffset <= scrollOffset)?.scrollLabel ??
+          _segments.lastWhereOrNull((segment) => segment.startOffset <= _thumbTopOffset)?.scrollLabel ??
           _segments.firstOrNull?.scrollLabel;
       label = labelText != null
           ? Text(
@@ -597,25 +554,12 @@ class _SlideFadeTransition extends StatelessWidget {
   }
 }
 
-class _Segment {
-  final DateTime date;
-  final double startOffset;
-  final String scrollLabel;
-  final bool showSegment;
-
-  const _Segment({required this.date, required this.startOffset, required this.scrollLabel, this.showSegment = false});
-
-  _Segment copyWith({DateTime? date, double? startOffset, String? scrollLabel, bool? showSegment}) {
-    return _Segment(
-      date: date ?? this.date,
-      startOffset: startOffset ?? this.startOffset,
-      scrollLabel: scrollLabel ?? this.scrollLabel,
-      showSegment: showSegment ?? this.showSegment,
-    );
-  }
-
-  @override
-  String toString() {
-    return 'Segment(scrollLabel: $scrollLabel, date: $date)';
-  }
+@freezed
+abstract class _Segment with _$Segment {
+  const factory _Segment({
+    required DateTime date,
+    required double startOffset,
+    required String scrollLabel,
+    @Default(false) bool showSegment,
+  }) = __Segment;
 }

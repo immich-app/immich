@@ -1,9 +1,6 @@
 <script lang="ts">
-  import type { Shortcut } from '$lib/actions/shortcut';
-  import { shortcut as bindShortcut, shortcutLabel as computeShortcutLabel } from '$lib/actions/shortcut';
-  import { optionClickCallbackStore, selectedIdStore } from '$lib/stores/context-menu.store';
-  import { generateId } from '$lib/utils/generate-id';
-  import { Icon, type IconLike } from '@immich/ui';
+  import { optionClickCallbackStore, selectedIdStore } from '#lib/stores/context-menu.store.ts';
+  import { Icon, shortcutLabel as computeShortcutLabel, shortcuts, type IconLike, type Shortcut } from '@immich/ui';
 
   interface Props {
     text: string;
@@ -11,7 +8,8 @@
     icon?: IconLike;
     activeColor?: string;
     textColor?: string;
-    onClick: () => void;
+    onClick: (event: KeyboardEvent | MouseEvent) => void;
+    disabled?: boolean;
     shortcut?: Shortcut | null;
     shortcutLabel?: string;
   }
@@ -23,29 +21,30 @@
     activeColor = 'bg-slate-300',
     textColor = 'text-immich-fg dark:text-immich-dark-bg',
     onClick,
+    disabled = false,
     shortcut = null,
     shortcutLabel = '',
   }: Props = $props();
 
-  let id: string = generateId();
+  const id = $props.id();
+  const isActive = $derived($selectedIdStore === id);
 
-  let isActive = $derived($selectedIdStore === id);
+  const handleClick = (event: MouseEvent) => {
+    if (disabled) {
+      return;
+    }
 
-  const handleClick = () => {
     // eslint-disable-next-line unicorn/no-optional-chaining-on-undeclared-variable
     $optionClickCallbackStore?.();
-    onClick();
+    onClick(event);
   };
 
   if (shortcut && !shortcutLabel) {
     shortcutLabel = computeShortcutLabel(shortcut);
   }
-  const bindShortcutIfSet = shortcut
-    ? (n: HTMLElement) => bindShortcut(n, { shortcut, onShortcut: onClick })
-    : () => {};
 </script>
 
-<svelte:document use:bindShortcutIfSet />
+<svelte:window {@attach shortcuts(shortcut && !disabled ? [{ shortcut, onShortcut: onClick }] : [])} />
 
 <!-- svelte-ignore a11y_click_events_have_key_events -->
 <!-- svelte-ignore a11y_mouse_events_have_key_events -->
@@ -54,9 +53,14 @@
   onclick={handleClick}
   onmouseover={() => ($selectedIdStore = id)}
   onmouseleave={() => ($selectedIdStore = undefined)}
-  class="w-full p-4 text-start text-sm font-medium {textColor} flex cursor-pointer items-center gap-2 border-gray-200 focus:ring-2 focus:outline-none focus:ring-inset {isActive
-    ? activeColor
-    : 'bg-slate-100'}"
+  class={[
+    'w-full p-4 text-start text-sm font-medium',
+    textColor,
+    'flex items-center gap-2 border-gray-200 focus:ring-2 focus:outline-none focus:ring-inset',
+    disabled ? 'cursor-not-allowed opacity-50' : 'cursor-pointer',
+    isActive && !disabled ? activeColor : 'bg-slate-100',
+  ]}
+  aria-disabled={disabled ? 'true' : undefined}
   role="menuitem"
 >
   {#if icon}

@@ -1,31 +1,37 @@
-import { BadRequestException } from '@nestjs/common';
+import { BadRequestException, UnauthorizedException } from '@nestjs/common';
 import { hash } from 'bcrypt';
 import { Kysely } from 'kysely';
-import { AuthType } from 'src/enum';
-import { AccessRepository } from 'src/repositories/access.repository';
-import { ConfigRepository } from 'src/repositories/config.repository';
-import { CryptoRepository } from 'src/repositories/crypto.repository';
-import { DatabaseRepository } from 'src/repositories/database.repository';
-import { EventRepository } from 'src/repositories/event.repository';
-import { LoggingRepository } from 'src/repositories/logging.repository';
-import { SessionRepository } from 'src/repositories/session.repository';
-import { StorageRepository } from 'src/repositories/storage.repository';
-import { SystemMetadataRepository } from 'src/repositories/system-metadata.repository';
-import { TelemetryRepository } from 'src/repositories/telemetry.repository';
-import { UserRepository } from 'src/repositories/user.repository';
-import { DB } from 'src/schema';
-import { AuthService } from 'src/services/auth.service';
-import { mediumFactory, newMediumService } from 'test/medium.factory';
-import { factory } from 'test/small.factory';
-import { getKyselyDB } from 'test/utils';
+import { AuthType } from 'src/enum.js';
+import { AccessRepository } from 'src/repositories/access.repository.js';
+import { AuthChallengeRepository } from 'src/repositories/auth-challenge.repository.js';
+import { ClusterGroupRepository } from 'src/repositories/cluster-group.repository.js';
+import { ConfigRepository } from 'src/repositories/config.repository.js';
+import { CryptoRepository } from 'src/repositories/crypto.repository.js';
+import { DatabaseRepository } from 'src/repositories/database.repository.js';
+import { EventRepository } from 'src/repositories/event.repository.js';
+import { LoggingRepository } from 'src/repositories/logging.repository.js';
+import { ResourceRepository } from 'src/repositories/resource.repository.js';
+import { SessionRepository } from 'src/repositories/session.repository.js';
+import { StorageRepository } from 'src/repositories/storage.repository.js';
+import { SystemMetadataRepository } from 'src/repositories/system-metadata.repository.js';
+import { TelemetryRepository } from 'src/repositories/telemetry.repository.js';
+import { UserRepository } from 'src/repositories/user.repository.js';
+import { DB } from 'src/schema/index.js';
+import { AuthService } from 'src/services/auth.service.js';
+import { mediumFactory, newMediumService } from 'test/medium.factory.js';
+import { factory } from 'test/small.factory.js';
+import { getKyselyDB } from 'test/utils.js';
 
 let defaultDatabase: Kysely<DB>;
 
+// eslint-disable-next-line unicorn/no-unnecessary-parameters
 const setup = (db?: Kysely<DB>) => {
   return newMediumService(AuthService, {
     database: db || defaultDatabase,
     real: [
       AccessRepository,
+      AuthChallengeRepository,
+      ClusterGroupRepository,
       ConfigRepository,
       CryptoRepository,
       DatabaseRepository,
@@ -33,7 +39,7 @@ const setup = (db?: Kysely<DB>) => {
       SystemMetadataRepository,
       UserRepository,
     ],
-    mock: [LoggingRepository, StorageRepository, EventRepository, TelemetryRepository],
+    mock: [ResourceRepository, LoggingRepository, StorageRepository, EventRepository, TelemetryRepository],
   });
 };
 
@@ -151,6 +157,51 @@ describe(AuthService.name, () => {
       const response = sut.changePassword(auth, dto);
       await expect(response).rejects.toThrow(BadRequestException);
       await expect(response).rejects.toThrow('Wrong password');
+    });
+  });
+
+  describe('exchangeCode', () => {
+    const codeVerifier = 'dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk';
+    const codeChallenge = 'E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM';
+
+    it('should create a session for the user of the code', async () => {
+      const { sut, ctx } = setup();
+      const { user } = await ctx.newUser();
+      const { session } = await ctx.newSession({ userId: user.id });
+      const { code } = await sut.createCode(factory.auth({ session, user }), { codeChallenge });
+
+      await expect(sut.exchangeCode({ code, codeVerifier }, mediumFactory.loginDetails())).resolves.toEqual(
+        expect.objectContaining({ accessToken: expect.any(String), userId: user.id }),
+      );
+
+      await expect(ctx.get(SessionRepository).getByUserId(user.id)).resolves.toHaveLength(2);
+    });
+
+    it('should reject a code that was already used', async () => {
+      const { sut, ctx } = setup();
+      const { user } = await ctx.newUser();
+      const { session } = await ctx.newSession({ userId: user.id });
+      const { code } = await sut.createCode(factory.auth({ session, user }), { codeChallenge });
+      await sut.exchangeCode({ code, codeVerifier }, mediumFactory.loginDetails());
+
+      await expect(sut.exchangeCode({ code, codeVerifier }, mediumFactory.loginDetails())).rejects.toBeInstanceOf(
+        UnauthorizedException,
+      );
+    });
+
+    it('should keep the code usable after a wrong code verifier', async () => {
+      const { sut, ctx } = setup();
+      const { user } = await ctx.newUser();
+      const { session } = await ctx.newSession({ userId: user.id });
+      const { code } = await sut.createCode(factory.auth({ session, user }), { codeChallenge });
+
+      await expect(
+        sut.exchangeCode({ code, codeVerifier: 'x'.repeat(43) }, mediumFactory.loginDetails()),
+      ).rejects.toBeInstanceOf(UnauthorizedException);
+
+      await expect(sut.exchangeCode({ code, codeVerifier }, mediumFactory.loginDetails())).resolves.toEqual(
+        expect.objectContaining({ userId: user.id }),
+      );
     });
   });
 });

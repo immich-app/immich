@@ -1,4 +1,4 @@
-# Supported Media Formats
+# Supported media formats
 
 Immich supports a number of image and video formats, the most common of which are outlined here.
 
@@ -8,24 +8,24 @@ For the full list, refer to the [Immich source code](https://github.com/immich-a
 
 ## Image formats
 
-| Format      | Extension(s)                  |     Supported?     | Notes           |
-| :---------- | :---------------------------- | :----------------: | :-------------- |
-| `AVIF`      | `.avif`                       | :white_check_mark: |                 |
-| `BMP`       | `.bmp`                        | :white_check_mark: |                 |
-| `GIF`       | `.gif`                        | :white_check_mark: |                 |
-| `HEIC`      | `.heic`                       | :white_check_mark: |                 |
-| `HEIF`      | `.heif`                       | :white_check_mark: |                 |
-| `JPEG 2000` | `.jp2`                        | :white_check_mark: |                 |
-| `JPEG`      | `.jpeg` `.jpg` `.jpe` `.insp` | :white_check_mark: |                 |
-| `JPEG XL`   | `.jxl`                        | :white_check_mark: |                 |
-| `MPO`       | `.mpo`                        | :white_check_mark: | Multi-Picture   |
-| `PNG`       | `.png`                        | :white_check_mark: |                 |
-| `PSD`       | `.psd`                        | :white_check_mark: | Adobe Photoshop |
-| `RAW`       | `.raw`                        | :white_check_mark: |                 |
-| `RW2`       | `.rw2`                        | :white_check_mark: |                 |
-| `SVG`       | `.svg`                        | :white_check_mark: |                 |
-| `TIFF`      | `.tif` `.tiff`                | :white_check_mark: |                 |
-| `WEBP`      | `.webp`                       | :white_check_mark: |                 |
+| Format      | Extension(s)                          |     Supported?     | Notes           |
+| :---------- | :------------------------------------ | :----------------: | :-------------- |
+| `AVIF`      | `.avif`                               | :white_check_mark: |                 |
+| `BMP`       | `.bmp`                                | :white_check_mark: |                 |
+| `GIF`       | `.gif`                                | :white_check_mark: |                 |
+| `HEIC`      | `.heic`                               | :white_check_mark: |                 |
+| `HEIF`      | `.heif`                               | :white_check_mark: |                 |
+| `JPEG 2000` | `.jp2`                                | :white_check_mark: |                 |
+| `JPEG`      | `.jfif` `.jpeg` `.jpg` `.jpe` `.insp` | :white_check_mark: |                 |
+| `JPEG XL`   | `.jxl`                                | :white_check_mark: |                 |
+| `MPO`       | `.mpo`                                | :white_check_mark: | Multi-Picture   |
+| `PNG`       | `.png`                                | :white_check_mark: |                 |
+| `PSD`       | `.psd`                                | :white_check_mark: | Adobe Photoshop |
+| `RAW`       | `.raw`                                | :white_check_mark: |                 |
+| `RW2`       | `.rw2`                                | :white_check_mark: |                 |
+| `SVG`       | `.svg`                                | :white_check_mark: |                 |
+| `TIFF`      | `.tif` `.tiff`                        | :white_check_mark: |                 |
+| `WEBP`      | `.webp`                               | :white_check_mark: |                 |
 
 ## Video formats
 

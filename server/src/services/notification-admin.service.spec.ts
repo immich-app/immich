@@ -1,12 +1,18 @@
-import { defaults, SystemConfig } from 'src/config';
-import { EmailTemplate } from 'src/repositories/email.repository';
-import { NotificationService } from 'src/services/notification.service';
-import { userStub } from 'test/fixtures/user.stub';
-import { newTestService, ServiceMocks } from 'test/utils';
+import { SystemConfig, defaults } from 'src/dtos/config.dto.js';
+import { EmailTemplate } from 'src/repositories/email.repository.js';
+import { Resource } from 'src/resource-paths.js';
+import { NotificationAdminService } from 'src/services/notification-admin.service.js';
+import { NotificationService } from 'src/services/notification.service.js';
+import { AuthFactory } from 'test/factories/auth.factory.js';
+import { UserFactory } from 'test/factories/user.factory.js';
+import { notificationStub } from 'test/fixtures/notification.stub.js';
+import { userStub } from 'test/fixtures/user.stub.js';
+import { ServiceMocks, expectResourceEvents, newTestService } from 'test/utils.js';
 
 const smtpTransport = Object.freeze<SystemConfig>({
   ...defaults,
   notifications: {
+    ...defaults.notifications,
     smtp: {
       ...defaults.notifications.smtp,
       enabled: true,
@@ -107,6 +113,45 @@ describe(NotificationService.name, () => {
           replyTo: 'demo@immich.app',
         }),
       );
+    });
+  });
+});
+
+describe(NotificationAdminService.name, () => {
+  let sut: NotificationAdminService;
+  let mocks: ServiceMocks;
+
+  const apprise = { ...defaults.notifications.apprise, enabled: true, url: 'http://apprise:8000', configId: 'immich' };
+
+  beforeEach(() => {
+    ({ sut, mocks } = newTestService(NotificationAdminService));
+  });
+
+  describe('create', () => {
+    it('should tell only the recipient', async () => {
+      const [admin, recipient] = [UserFactory.create({ isAdmin: true }), UserFactory.create()];
+      mocks.notification.create.mockResolvedValue(notificationStub.albumEvent);
+
+      await sut.create(AuthFactory.create(admin), { userId: recipient.id, title: 'Hello' });
+
+      expectResourceEvents(mocks, { userIds: [recipient.id], changed: [Resource.notifications()] });
+    });
+  });
+
+  describe('sendTestApprise', () => {
+    it('checks the connection without sending anything', async () => {
+      mocks.apprise.verify.mockResolvedValue();
+
+      await expect(sut.sendTestApprise(apprise)).resolves.toBeUndefined();
+
+      expect(mocks.apprise.verify).toHaveBeenCalledWith(expect.objectContaining({ url: 'http://apprise:8000' }));
+      expect(mocks.apprise.notify).not.toHaveBeenCalled();
+    });
+
+    it('reports a failed verification as a bad request', async () => {
+      mocks.apprise.verify.mockRejectedValue(new Error('Authentication failed'));
+
+      await expect(sut.sendTestApprise(apprise)).rejects.toThrow('Apprise check failed: Authentication failed');
     });
   });
 });

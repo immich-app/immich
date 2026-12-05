@@ -33,6 +33,10 @@ class _ImmichColumnButtonState extends State<ImmichColumnButton> {
   bool get _isDisabled => widget.disabled || _isLoading;
 
   Future<void> _runAction(FutureOr<void> Function() action) async {
+    if (_running) {
+      return;
+    }
+
     setState(() => _running = true);
     try {
       await action();
@@ -78,7 +82,7 @@ class _ImmichColumnButtonState extends State<ImmichColumnButton> {
               maxLines: 2,
               textAlign: .center,
               overflow: .ellipsis,
-              style: const .new(fontSize: ImmichTextSize.label, fontWeight: .w500),
+              style: const .new(fontSize: ImmichTextSize.body, fontWeight: .w500),
             ),
           ],
         ),

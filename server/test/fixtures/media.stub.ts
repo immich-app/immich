@@ -7,14 +7,15 @@ import {
   DvSignalCompatibility,
   H264Profile,
   HevcProfile,
-} from 'src/enum';
-import { AudioStreamInfo, VideoFormat, VideoInfo, VideoStreamInfo } from 'src/types';
+} from 'src/enum.js';
+import type { AudioStreamInfo, VideoFormat, VideoInfo, VideoStreamInfo } from 'src/types.js';
 
 const probeStubDefaultFormat: VideoFormat = {
   formatName: 'mov,mp4,m4a,3gp,3g2,mj2',
   formatLongName: 'QuickTime / MOV',
   duration: 0,
   bitrate: 0,
+  isFragmented: false,
 };
 
 const probeStubDefaultVideoStream: VideoStreamInfo[] = [
@@ -186,6 +187,7 @@ export const videoInfoStub = {
       formatLongName: 'MPEG-TS (MPEG-2 Transport Stream)',
       duration: 0,
       bitrate: 0,
+      isFragmented: false,
     },
   }),
   videoStreamHDR: Object.freeze<VideoInfo>({
@@ -288,6 +290,31 @@ export const videoInfoStub = {
       },
     ],
   }),
+  videoStreamRotatedHorizontal2160p: Object.freeze<VideoInfo>({
+    ...probeStubDefault,
+    videoStreams: [
+      {
+        index: 0,
+        height: 3840,
+        width: 2160,
+        codecName: 'h264',
+        frameCount: 100,
+        rotation: 90,
+        bitrate: 0,
+        colorPrimaries: ColorPrimaries.Bt709,
+        colorTransfer: ColorTransfer.Bt709,
+        colorMatrix: ColorMatrix.Bt709,
+        pixelFormat: 'yuv420p',
+        frameRate: 60,
+        timeBase: 600,
+        profile: H264Profile.High,
+        level: null,
+        dvBlSignalCompatibilityId: null,
+        dvLevel: null,
+        dvProfile: null,
+      },
+    ],
+  }),
   videoStreamOddHeight: Object.freeze<VideoInfo>({
     ...probeStubDefault,
     videoStreams: [
@@ -364,6 +391,7 @@ export const videoInfoStub = {
       formatLongName: 'Matroska / WebM',
       duration: 0,
       bitrate: 0,
+      isFragmented: false,
     },
   }),
   videoStreamVp9: Object.freeze<VideoInfo>({
@@ -374,6 +402,7 @@ export const videoInfoStub = {
       formatLongName: 'Matroska / WebM',
       duration: 0,
       bitrate: 0,
+      isFragmented: false,
     },
   }),
   videoStreamH264: Object.freeze<VideoInfo>({
@@ -388,6 +417,7 @@ export const videoInfoStub = {
       formatLongName: 'AVI (Audio Video Interleaved)',
       duration: 0,
       bitrate: 0,
+      isFragmented: false,
     },
   }),
   videoStreamReserved: Object.freeze<VideoInfo>({
@@ -451,28 +481,6 @@ export const videoInfoStub = {
       },
     ],
   }),
-  videoStreamWithProfileLevel: Object.freeze<VideoInfo>({
-    ...probeStubDefault,
-    videoStreams: [
-      {
-        ...probeStubDefaultVideoStream[0],
-        codecName: 'h264',
-        profile: 100,
-        level: 40,
-      },
-    ],
-  }),
-  audioStreamAAC: Object.freeze<VideoInfo>({
-    ...probeStubDefault,
-    audioStreams: [
-      {
-        index: 1,
-        codecName: 'aac',
-        profile: 2,
-        bitrate: 128_000,
-      },
-    ],
-  }),
 };
 
 interface SelectedStreams {
@@ -515,18 +523,19 @@ export const eiffelTower = {
   },
   audioStream: { codecName: 'aac', bitrate: 125_629, index: 1, profile: AacProfile.Lc },
   packets: {
-    totalDuration: 2_012_441,
+    totalDuration: 2_012_606,
     packetCount: 557,
     outputFrames: 557,
     keyframePts: [0, 462_502, 925_004, 1_210_454, 1_387_506, 1_542_878, 1_850_008],
-    keyframeAccDuration: [3613, 466_077, 928_541, 1_213_968, 1_391_005, 1_546_364, 1_853_469],
-    keyframeOwnDuration: [3613, 3613, 3613, 3613, 3613, 3613, 3613],
+    keyframeAccDuration: [3613, 466_115, 928_617, 1_214_067, 1_391_119, 1_546_491, 1_853_621],
+    keyframeOwnDuration: [3613, 3613, 3613, 3613, 3613, 3614, 3613],
   },
   format: {
     formatName: 'mov,mp4,m4a,3gp,3g2,mj2',
     formatLongName: 'QuickTime / MOV',
     duration: 22_616,
     bitrate: 5_128_622,
+    isFragmented: false,
   },
 };
 
@@ -568,6 +577,7 @@ export const waterfall = {
     formatLongName: 'QuickTime / MOV',
     duration: 10_359,
     bitrate: 43_363_499,
+    isFragmented: false,
   },
 };
 
@@ -595,23 +605,24 @@ export const train = {
   },
   audioStream: { codecName: 'aac', bitrate: 175_477, index: 1, profile: AacProfile.Lc },
   packets: {
-    totalDuration: 12_290,
+    totalDuration: 13_043,
     packetCount: 1229,
-    outputFrames: 1304,
+    outputFrames: 1229,
     keyframePts: [
       0, 601, 1201, 1802, 2402, 3003, 3604, 4204, 4805, 5405, 6006, 6607, 7207, 7808, 8408, 9009, 9609, 10_210, 10_811,
       11_411, 12_062, 12_703,
     ],
     keyframeAccDuration: [
-      10, 580, 1180, 1780, 2380, 2980, 3580, 4180, 4780, 5380, 5980, 6580, 7180, 7780, 8380, 8980, 9580, 10_180, 10_780,
-      11_380, 11_780, 12_100,
+      10, 581, 1181, 1782, 2382, 2983, 3584, 4184, 4785, 5385, 5986, 6587, 7187, 7788, 8388, 8989, 9589, 10_190, 10_791,
+      11_391, 12_022, 12_662,
     ],
-    keyframeOwnDuration: [10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10],
+    keyframeOwnDuration: [10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 11, 10, 10, 10, 10, 10, 10, 10, 10, 20, 20],
   },
   format: {
     formatName: 'mov,mp4,m4a,3gp,3g2,mj2',
     formatLongName: 'QuickTime / MOV',
     duration: 21_738,
     bitrate: 12_595_191,
+    isFragmented: false,
   },
 };

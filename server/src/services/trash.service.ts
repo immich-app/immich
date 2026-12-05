@@ -1,11 +1,13 @@
 import { Injectable } from '@nestjs/common';
-import { JOBS_ASSET_PAGINATION_SIZE } from 'src/constants';
-import { OnEvent, OnJob } from 'src/decorators';
-import { BulkIdsDto } from 'src/dtos/asset-ids.response.dto';
-import { AuthDto } from 'src/dtos/auth.dto';
-import { TrashResponseDto } from 'src/dtos/trash.dto';
-import { JobName, JobStatus, Permission, QueueName } from 'src/enum';
-import { BaseService } from 'src/services/base.service';
+import { ASSET_VISIBILITY_DEPENDENT_PATHS } from 'src/constants.js';
+import { OnEvent, OnJob } from 'src/decorators.js';
+import { BulkIdsDto } from 'src/dtos/asset-ids.response.dto.js';
+import { AuthDto } from 'src/dtos/auth.dto.js';
+import { TrashResponseDto } from 'src/dtos/trash.dto.js';
+import { JobName, JobStatus, Permission, QueueName } from 'src/enum.js';
+import { Resource } from 'src/resource-paths.js';
+import { BaseService } from 'src/services/base.service.js';
+import { batched } from 'src/utils/misc.js';
 
 @Injectable()
 export class TrashService extends BaseService {
@@ -16,7 +18,14 @@ export class TrashService extends BaseService {
     }
 
     await this.requireAccess({ auth, permission: Permission.AssetDelete, ids });
-    await this.trashRepository.restoreAll(ids);
+    const count = await this.trashRepository.restoreAll(ids);
+    if (count > 0) {
+      this.resourceRepository.send({
+        userIds: [auth.user.id],
+        changed: [Resource.assets(), ...ASSET_VISIBILITY_DEPENDENT_PATHS],
+      });
+    }
+
     await this.eventRepository.emit('AssetRestoreAll', { assetIds: ids, userId: auth.user.id });
 
     this.logger.log(`Restored ${ids.length} asset(s) from trash`);
@@ -27,6 +36,10 @@ export class TrashService extends BaseService {
   async restore(auth: AuthDto): Promise<TrashResponseDto> {
     const count = await this.trashRepository.restore(auth.user.id);
     if (count > 0) {
+      this.resourceRepository.send({
+        userIds: [auth.user.id],
+        changed: [Resource.assets(), ...ASSET_VISIBILITY_DEPENDENT_PATHS],
+      });
       this.logger.log(`Restored ${count} asset(s) from trash`);
     }
     return { count };
@@ -35,6 +48,7 @@ export class TrashService extends BaseService {
   async empty(auth: AuthDto): Promise<TrashResponseDto> {
     const count = await this.trashRepository.empty(auth.user.id);
     if (count > 0) {
+      this.resourceRepository.send({ userIds: [auth.user.id], changed: [Resource.assets()] });
       await this.jobRepository.queue({ name: JobName.AssetEmptyTrash, data: {} });
     }
     return { count };
@@ -47,39 +61,16 @@ export class TrashService extends BaseService {
 
   @OnJob({ name: JobName.AssetEmptyTrash, queue: QueueName.BackgroundTask })
   async handleEmptyTrash() {
-    const assets = this.trashRepository.getDeletedIds();
-
     let count = 0;
-    const batch: string[] = [];
-    for await (const { id } of assets) {
-      batch.push(id);
-
-      if (batch.length === JOBS_ASSET_PAGINATION_SIZE) {
-        await this.handleBatch(batch);
-        count += batch.length;
-        batch.length = 0;
-      }
+    for await (const assets of batched(this.trashRepository.getDeletedIds())) {
+      await this.jobRepository.queueAll(
+        assets.map(({ id }) => ({ name: JobName.AssetDelete, data: { id, deleteOnDisk: true } })),
+      );
+      count += assets.length;
     }
-
-    await this.handleBatch(batch);
-    count += batch.length;
-    batch.length = 0;
 
     this.logger.log(`Queued ${count} asset(s) for deletion from the trash`);
 
     return JobStatus.Success;
-  }
-
-  private async handleBatch(ids: string[]) {
-    this.logger.debug(`Queueing ${ids.length} asset(s) for deletion from the trash`);
-    await this.jobRepository.queueAll(
-      ids.map((assetId) => ({
-        name: JobName.AssetDelete,
-        data: {
-          id: assetId,
-          deleteOnDisk: true,
-        },
-      })),
-    );
   }
 }

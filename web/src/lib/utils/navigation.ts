@@ -1,21 +1,17 @@
+import { assetCacheManager } from '#lib/managers/AssetCacheManager.svelte.ts';
+import { Route } from '#lib/route.ts';
 import { goto } from '$app/navigation';
 import { page } from '$app/state';
 import type { RouteId } from '$app/types';
-import { assetCacheManager } from '$lib/managers/AssetCacheManager.svelte';
-import { Route } from '$lib/route';
 
 export type AssetGridRouteSearchParams = {
   at: string | null | undefined;
 };
-export const isExternalUrl = (url: string): boolean => {
-  return new URL(url, location.href).origin !== location.origin;
-};
 
-export const isPhotosRoute = (route?: string | null) => !!route?.startsWith('/(user)/photos/[[assetId=id]]');
+const isPhotosRoute = (route?: string | null) => !!route?.startsWith('/(user)/photos/[[assetId=id]]');
 const isSharedLinkSlugRoute = (route?: string | null) => !!route?.startsWith('/(user)/s/[slug]');
 export const isSharedLinkRoute = (route?: string | null) =>
   !!route?.startsWith('/(user)/share/[key]') || isSharedLinkSlugRoute(route);
-export const isSearchRoute = (route?: string | null) => !!route?.startsWith('/(user)/search');
 export const isAlbumsRoute = (route?: string | null) => !!route?.startsWith('/(user)/albums/[albumId=id]');
 export const isPeopleRoute = (route?: string | null) => !!route?.startsWith('/(user)/people/[personId]');
 export const isLockedFolderRoute = (route?: string | null) => !!route?.startsWith('/(user)/locked');
@@ -44,7 +40,7 @@ export function currentUrlReplaceAssetId(assetId: string) {
   // always remove the assetGridScrollTargetParams
   params.delete('at');
   const paramsString = params.toString();
-  const searchparams = paramsString == '' ? '' : '?' + params.toString();
+  const searchparams = paramsString === '' ? '' : '?' + params.toString();
   // this contains special casing for the /photos/:assetId photos route, which hangs directly
   // off / instead of a subpath, unlike every other asset-containing route.
   return isPhotosRoute(page.route.id)
@@ -53,7 +49,7 @@ export function currentUrlReplaceAssetId(assetId: string) {
 }
 
 function replaceScrollTarget(url: string, searchParams?: AssetGridRouteSearchParams | null) {
-  const parsed = new URL(url, page.url);
+  const parsed = new URL(url, page.url.href);
 
   const { at: assetId } = searchParams || { at: null };
 
@@ -74,9 +70,7 @@ function currentUrl() {
 }
 
 interface Route {
-  /**
-   * The route to target, or 'current' to stay on current route.
-   */
+  /** The route to target, or 'current' to stay on current route. */
   targetRoute: string | 'current';
 }
 
@@ -95,10 +89,9 @@ type ImmichRoute = AssetRoute | AssetGridRoute;
 type NavOptions = {
   /* navigate even if url is the same */
   forceNavigate?: boolean | undefined;
-  replaceState?: boolean | undefined;
-  noScroll?: boolean | undefined;
-  keepFocus?: boolean | undefined;
-  invalidateAll?: boolean | undefined;
+  replace?: boolean | undefined;
+  reset?: boolean | undefined;
+  refreshAll?: boolean | undefined;
   state?: App.PageState | undefined;
 };
 
@@ -140,24 +133,9 @@ export function navigate(change: ImmichRoute, options?: NavOptions): Promise<voi
   throw `Invalid navigation: ${JSON.stringify(change)}`;
 }
 
-export const clearQueryParam = async (queryParam: string, url: URL) => {
-  if (!url.searchParams.has(queryParam)) {
-    return;
-  }
-
-  url.searchParams.delete(queryParam);
-  await goto(url, { keepFocus: true });
-};
-
-export const getQueryValue = (queryKey: string) => {
-  const url = location.href;
-  const urlObject = new URL(url);
-  return urlObject.searchParams.get(queryKey);
-};
-
 export const setQueryValue = async (queryKey: string, queryValue: string) => {
   const url = location.href;
   const urlObject = new URL(url);
   urlObject.searchParams.set(queryKey, queryValue);
-  await goto(urlObject, { keepFocus: true });
+  await goto(urlObject, { reset: false });
 };

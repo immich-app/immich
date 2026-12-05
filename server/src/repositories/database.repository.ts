@@ -1,31 +1,35 @@
 import { schemaDiff, schemaFromCode, schemaFromDatabase } from '@immich/sql-tools';
 import { Injectable } from '@nestjs/common';
 import AsyncLock from 'async-lock';
-import { FileMigrationProvider, Kysely, Migrator, sql } from 'kysely';
+import { IsolationLevel, Kysely, sql } from 'kysely';
+import { FileMigrationProvider, Migrator } from 'kysely/migration';
 import { InjectKysely } from 'nestjs-kysely';
 import { readdir } from 'node:fs/promises';
 import { join } from 'node:path';
-import semver from 'semver';
+import { diff } from 'semver';
 import {
   EXTENSION_NAMES,
   POSTGRES_VERSION_RANGE,
-  serverVersion,
+  VECTORCHORD_LIST_SLACK_FACTOR,
+  VECTORCHORD_VERSION_RANGE,
   VECTOR_EXTENSIONS,
   VECTOR_INDEX_TABLES,
   VECTOR_VERSION_RANGE,
-  VECTORCHORD_LIST_SLACK_FACTOR,
-  VECTORCHORD_VERSION_RANGE,
-} from 'src/constants';
-import { GenerateSql } from 'src/decorators';
-import { DatabaseExtension, DatabaseLock, VectorIndex } from 'src/enum';
-import { ConfigRepository } from 'src/repositories/config.repository';
-import { LoggingRepository } from 'src/repositories/logging.repository';
-import 'src/schema'; // make sure all schema definitions are imported for schemaFromCode
-import { DB } from 'src/schema';
-import { immich_uuid_v7 } from 'src/schema/functions';
-import { ExtensionVersion, VectorExtension } from 'src/types';
-import { vectorIndexQuery } from 'src/utils/database';
-import z from 'zod';
+  serverVersion,
+} from 'src/constants.js';
+import { TransactionHandle } from 'src/database.js';
+import { GenerateSql } from 'src/decorators.js';
+import { DatabaseExtension, DatabaseLock, VectorIndex } from 'src/enum.js';
+import { ConfigRepository } from 'src/repositories/config.repository.js';
+import { LoggingRepository } from 'src/repositories/logging.repository.js';
+import { immich_uuid_v7 } from 'src/schema/functions.js';
+// eslint-disable-next-line import-x/no-duplicates
+import 'src/schema/index.js'; // make sure all schema definitions are imported for schemaFromCode
+
+// eslint-disable-next-line import-x/no-duplicates
+import { DB } from 'src/schema/index.js';
+import type { ExtensionVersion, VectorExtension } from 'src/types.js';
+import { vectorIndexQuery } from 'src/utils/database.js';
 
 export let cachedVectorExtension: VectorExtension | undefined;
 export async function getVectorExtension(runner: Kysely<DB>): Promise<VectorExtension> {
@@ -110,11 +114,13 @@ export class DatabaseRepository {
   async createExtension(extension: DatabaseExtension): Promise<void> {
     this.logger.log(`Creating ${EXTENSION_NAMES[extension]} extension`);
     await sql`CREATE EXTENSION IF NOT EXISTS ${sql.raw(extension)} CASCADE`.execute(this.db);
-    if (extension === DatabaseExtension.VectorChord) {
-      const dbName = sql.id(await this.getDatabaseName());
-      await sql`ALTER DATABASE ${dbName} SET vchordrq.probes = 1`.execute(this.db);
-      await sql`SET vchordrq.probes = 1`.execute(this.db);
+    if (extension !== DatabaseExtension.VectorChord) {
+      return;
     }
+
+    const dbName = sql.id(await this.getDatabaseName());
+    await sql`ALTER DATABASE ${dbName} SET vchordrq.probes = 1`.execute(this.db);
+    await sql`SET vchordrq.probes = 1`.execute(this.db);
   }
 
   async dropExtension(extension: DatabaseExtension): Promise<void> {
@@ -133,7 +139,7 @@ export class DatabaseRepository {
     }
     targetVersion ??= availableVersion;
 
-    if (!semver.diff(installedVersion, targetVersion)) {
+    if (!diff(installedVersion, targetVersion)) {
       return;
     }
 
@@ -172,9 +178,10 @@ export class DatabaseRepository {
         continue;
       }
 
+      const includesAll = (...values: string[]) => values.every((v) => row.indexdef.toLowerCase().includes(v));
       switch (vectorExtension) {
         case DatabaseExtension.Vector: {
-          if (!row.indexdef.toLowerCase().includes('using hnsw')) {
+          if (!includesAll('halfvec', 'using hnsw')) {
             promises.push(this.reindexVectors(indexName));
           }
           break;
@@ -187,7 +194,7 @@ export class DatabaseRepository {
               const targetLists = this.targetListCount(count);
               this.logger.log(`targetLists=${targetLists}, current=${lists} for ${indexName} of ${count} rows`);
               if (
-                !row.indexdef.toLowerCase().includes('using vchordrq') ||
+                !includesAll('halfvec', 'using vchordrq') ||
                 // slack factor is to avoid frequent reindexing if the count is borderline
                 (lists !== targetLists && lists !== this.targetListCount(count * VECTORCHORD_LIST_SLACK_FACTOR))
               ) {
@@ -221,6 +228,7 @@ export class DatabaseRepository {
       );
       return;
     }
+    await sql`ALTER TABLE ${sql.raw(table)} SET (toast_tuple_target = 8160)`.execute(this.db);
     const dimSize = await this.getDimensionSize(table);
     lists ||= this.targetListCount(await this.getRowCount(table));
     await this.db.transaction().execute(async (tx) => {
@@ -237,15 +245,26 @@ export class DatabaseRepository {
       await sql`
         ALTER TABLE ${sql.raw(table)}
         ALTER COLUMN embedding
-        SET DATA TYPE vector(${sql.raw(String(dimSize))})`.execute(tx);
+        SET DATA TYPE halfvec(${sql.raw(String(dimSize))})
+      `.execute(tx);
       await sql.raw(vectorIndexQuery({ vectorExtension, table, indexName, lists })).execute(tx);
     });
-    try {
-      await sql`VACUUM ANALYZE ${sql.raw(table)}`.execute(this.db);
-    } catch (error: any) {
-      this.logger.warn(`Failed to vacuum table '${table}'. The DB will temporarily use more disk space: ${error}`);
-    }
     this.logger.log(`Reindexed ${indexName}`);
+    void this.vacuum({ table }).catch((error) => this.logger.warn(`Failed to vacuum ${table}: ${error}`));
+  }
+
+  async vacuum({ analyze = false, table }: { analyze?: boolean; table?: keyof DB } = {}): Promise<void> {
+    try {
+      await sql`VACUUM ${sql.raw(analyze ? 'ANALYZE' : '')} ${sql.raw(table ?? '')}`.execute(this.db);
+      this.logger.log(`Vacuumed ${table ?? 'database'} with analyze=${analyze}`);
+    } catch (error) {
+      this.logger.warn(`Failed to vacuum ${table || 'database'}: ${error}`);
+      this.logger.warn('If using Docker, consider increasing shm_size for the database.');
+    }
+  }
+
+  reindex(table: keyof DB, { concurrently = false } = {}): Promise<unknown> {
+    return sql`REINDEX TABLE ${sql.raw(concurrently ? 'CONCURRENTLY' : '')} ${sql.raw(table)}`.execute(this.db);
   }
 
   private async getDatabaseName(): Promise<string> {
@@ -275,6 +294,7 @@ export class DatabaseRepository {
       functions: { ignoreExtra: false },
       parameters: { ignoreExtra: true },
       extensions: { ignoreExtra: true },
+      ignorePrefixes: ['futo_backups_'],
     });
 
     return drift;
@@ -292,13 +312,7 @@ export class DatabaseRepository {
     `.execute(this.db);
 
     const dimSize = rows[0]?.dimsize;
-    if (
-      !z
-        .int()
-        .min(1)
-        .max(2 ** 16)
-        .safeParse(dimSize).success
-    ) {
+    if (!(dimSize >= 1 && dimSize <= 2 ** 16)) {
       this.logger.warn(`Could not retrieve dimension size of column '${column}' in table '${table}', assuming 512`);
       return 512;
     }
@@ -306,16 +320,6 @@ export class DatabaseRepository {
   }
 
   async setDimensionSize(dimSize: number): Promise<void> {
-    if (
-      !z
-        .int()
-        .min(1)
-        .max(2 ** 16)
-        .safeParse(dimSize).success
-    ) {
-      throw new Error(`Invalid CLIP dimension size: ${dimSize}`);
-    }
-
     // this is done in two transactions to handle concurrent writes
     await this.db.transaction().execute(async (trx) => {
       await sql`delete from ${sql.table('smart_search')}`.execute(trx);
@@ -330,7 +334,7 @@ export class DatabaseRepository {
       await sql`drop index if exists clip_index`.execute(trx);
       await trx.schema
         .alterTable('smart_search')
-        .alterColumn('embedding', (col) => col.setDataType(sql.raw(`vector(${dimSize})`)))
+        .alterColumn('embedding', (col) => col.setDataType(sql.raw(`halfvec(${dimSize})`)))
         .execute();
       await sql
         .raw(vectorIndexQuery({ vectorExtension, table: 'smart_search', indexName: VectorIndex.Clip }))
@@ -339,7 +343,7 @@ export class DatabaseRepository {
     });
     probes[VectorIndex.Clip] = 1;
 
-    await sql`vacuum analyze ${sql.table('smart_search')}`.execute(this.db);
+    await this.vacuum({ analyze: true, table: 'smart_search' });
   }
 
   async deleteAllSearchEmbeddings(): Promise<void> {
@@ -350,7 +354,7 @@ export class DatabaseRepository {
     if (count < 128_000) {
       return 1;
     }
-    // eslint-disable-next-line unicorn/prefer-minimal-ternary
+
     return count < 2_048_000 ? 1 << (32 - Math.clz32(count / 1000)) : 1 << (33 - Math.clz32(Math.sqrt(count)));
   }
 
@@ -366,14 +370,14 @@ export class DatabaseRepository {
     return count;
   }
 
-  async runMigrations(): Promise<void> {
+  async runMigrations(): Promise<number> {
     this.logger.log('Running migrations');
 
     const migrator = this.createMigrator();
 
-    const { error, results } = await migrator.migrateToLatest();
+    const { error, results = [] } = await migrator.migrateToLatest();
 
-    for (const result of results ?? []) {
+    for (const result of results) {
       if (result.status === 'Success') {
         this.logger.log(`Migration "${result.migrationName}" succeeded`);
       } else if (result.status === 'Error') {
@@ -385,7 +389,7 @@ export class DatabaseRepository {
       this.logger.error(`Migrations failed: ${error}`);
 
       const missing =
-        error instanceof Error ? error.message.match(/previously executed migration (.+) is missing/u) : null;
+        error instanceof Error ? /previously executed migration (.+) is missing/u.exec(error.message) : null;
       if (missing) {
         throw new Error(
           `Migration "${missing[1]}" was already applied to this database but is not in this version of Immich (${serverVersion}). ` +
@@ -398,6 +402,7 @@ export class DatabaseRepository {
     }
 
     this.logger.log('Finished running migrations');
+    return results.length;
   }
 
   async migrateFilePaths(sourceFolder: string, targetFolder: string): Promise<void> {
@@ -468,6 +473,10 @@ export class DatabaseRepository {
     await this.asyncLock.acquire(DatabaseLock[lock], () => {});
   }
 
+  async transaction(isolationLevel: IsolationLevel) {
+    return new TransactionHandle(await this.db.startTransaction().setIsolationLevel(isolationLevel).execute());
+  }
+
   private async acquireLock(lock: DatabaseLock, connection: Kysely<DB>): Promise<void> {
     await sql`SELECT pg_advisory_lock(${lock})`.execute(connection);
   }
@@ -483,35 +492,6 @@ export class DatabaseRepository {
     await sql`SELECT pg_advisory_unlock(${lock})`.execute(connection);
   }
 
-  async revertLastMigration(): Promise<string | undefined> {
-    this.logger.debug('Reverting last migration');
-
-    const migrator = this.createMigrator();
-    const { error, results } = await migrator.migrateDown();
-
-    for (const result of results ?? []) {
-      if (result.status === 'Success') {
-        this.logger.log(`Reverted migration "${result.migrationName}"`);
-      } else if (result.status === 'Error') {
-        this.logger.warn(`Failed to revert migration "${result.migrationName}"`);
-      }
-    }
-
-    if (error) {
-      this.logger.error(`Failed to revert migrations: ${error}`);
-      throw error;
-    }
-
-    const reverted = results?.find((result) => result.direction === 'Down' && result.status === 'Success');
-    if (!reverted) {
-      this.logger.debug('No migrations to revert');
-      return undefined;
-    }
-
-    this.logger.debug('Finished reverting migration');
-    return reverted.migrationName;
-  }
-
   private createMigrator(): Migrator {
     return new Migrator({
       db: this.db,
@@ -521,8 +501,8 @@ export class DatabaseRepository {
       provider: new FileMigrationProvider({
         fs: { readdir },
         path: { join },
-        // eslint-disable-next-line unicorn/prefer-module
-        migrationFolder: join(__dirname, '..', 'schema/migrations'),
+        import: (filePath) => import(filePath),
+        migrationFolder: join(import.meta.dirname, '..', 'schema/migrations'),
       }),
     });
   }

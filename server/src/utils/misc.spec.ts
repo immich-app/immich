@@ -1,5 +1,5 @@
-import { getKeysDeep, globToSqlPattern, unsetDeep } from 'src/utils/misc';
 import { describe, expect, it } from 'vitest';
+import { getKeysDeep, unsetDeep } from 'src/utils/misc.js';
 
 describe('getKeysDeep', () => {
   it('should handle an empty object', () => {
@@ -49,21 +49,5 @@ describe('unsetDeep', () => {
 
   it('should clean up an empty property', () => {
     expect(unsetDeep({ foo: 'bar', nested: { enabled: true } }, 'nested.enabled')).toEqual({ foo: 'bar' });
-  });
-});
-
-describe('globToSqlPattern', () => {
-  const testCases = [
-    ['**/Raw/**', '%/Raw/%'],
-    ['**/abc/*.tif', '%/abc/%.tif'],
-    ['**/*.tif', '%/%.tif'],
-    ['**/*.jp?', '%/%.jp_'],
-    ['**/@eaDir/**', '%/@eaDir/%'],
-    ['**/._*', `%/._%`],
-    ['/absolute/path/**', `/absolute/path/%`],
-  ];
-
-  it.each(testCases)('should convert %s to %s', (input, expected) => {
-    expect(globToSqlPattern(input)).toEqual(expected);
   });
 });

@@ -49,10 +49,12 @@ export class TreeNode extends Map<string, TreeNode> {
       // segments common to all subtrees can be collapsed together
       curPart = curPart === null ? part : joinPaths(curPart, part);
       const next = current.get(curPart);
-      if (next) {
-        current = next;
-        curPart = null;
+      if (!next) {
+        continue;
       }
+
+      current = next;
+      curPart = null;
     }
     return current;
   }
@@ -110,10 +112,10 @@ export class TreeNode extends Map<string, TreeNode> {
   }
 }
 
-export const normalizeTreePath = (path: string) =>
+const normalizeTreePath = (path: string) =>
   path.length > 1 && path[path.length - 1] === '/' ? path.slice(0, -1) : path;
 
-export function getPathParts(path: string) {
+function getPathParts(path: string) {
   const parts = path.split('/');
   if (path[0] === '/') {
     parts[0] = '/';

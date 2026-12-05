@@ -1,8 +1,8 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
-import { serverVersion } from 'src/constants';
-import { StorageCore } from 'src/cores/storage.core';
-import { OnEvent } from 'src/decorators';
-import { LicenseKeyDto, LicenseResponseDto } from 'src/dtos/license.dto';
+import { serverVersion } from 'src/constants.js';
+import { StorageCore } from 'src/cores/storage.core.js';
+import { OnEvent } from 'src/decorators.js';
+import { LicenseKeyDto, LicenseResponseDto } from 'src/dtos/license.dto.js';
 import {
   ServerAboutResponseDto,
   ServerApkLinksDto,
@@ -13,18 +13,19 @@ import {
   ServerStatsResponseDto,
   ServerStorageResponseDto,
   UsageByUserDto,
-} from 'src/dtos/server.dto';
-import { StorageFolder, SystemMetadataKey } from 'src/enum';
-import { UserStatsQueryResponse } from 'src/repositories/user.repository';
-import { BaseService } from 'src/services/base.service';
-import { asHumanReadable } from 'src/utils/bytes';
-import { mimeTypes } from 'src/utils/mime-types';
+} from 'src/dtos/server.dto.js';
+import { StorageFolder, SystemMetadataKey } from 'src/enum.js';
+import { UserStatsQueryResponse } from 'src/repositories/user.repository.js';
+import { Resource } from 'src/resource-paths.js';
+import { BaseService } from 'src/services/base.service.js';
+import { asHumanReadable } from 'src/utils/bytes.js';
+import { mimeTypes } from 'src/utils/mime-types.js';
 import {
   isDuplicateDetectionEnabled,
   isFacialRecognitionEnabled,
   isOcrEnabled,
   isSmartSearchEnabled,
-} from 'src/utils/misc';
+} from 'src/utils/misc.js';
 
 @Injectable()
 export class ServerService extends BaseService {
@@ -36,7 +37,8 @@ export class ServerService extends BaseService {
         isOnboarded: true,
       });
     }
-    this.logger.log(`Feature Flags: ${JSON.stringify(await this.getFeatures(), null, 2)}`);
+    this.logger.log(`Feature Flags: ${JSON.stringify(await this.getFeatures())}`);
+    this.logger.log(`Native Core: v${this.serverInfoRepository.getNativeCoreVersion()}`);
   }
 
   async getAboutInfo(): Promise<ServerAboutResponseDto> {
@@ -95,6 +97,7 @@ export class ServerService extends BaseService {
       facialRecognition: isFacialRecognitionEnabled(machineLearning),
       duplicateDetection: isDuplicateDetectionEnabled(machineLearning),
       map: map.enabled,
+      backups: true,
       reverseGeocoding: reverseGeocoding.enabled,
       importFaces: metadata.faces.import,
       sidecar: true,
@@ -120,6 +123,7 @@ export class ServerService extends BaseService {
       trashDays: config.trash.days,
       userDeleteDelay: config.user.deleteDelay,
       oauthButtonText: config.oauth.buttonText,
+      oauthAccountManagementUrl: config.oauth.accountManagementUrl,
       isInitialized,
       isOnboarded: onboarding?.isOnboarded || false,
       externalDomain: config.server.externalDomain,
@@ -175,6 +179,10 @@ export class ServerService extends BaseService {
 
   async deleteLicense(): Promise<void> {
     await this.systemMetadataRepository.delete(SystemMetadataKey.License);
+    this.resourceRepository.send({
+      userIds: await this.userRepository.getAdminIds(),
+      changed: [Resource.serverLicense(), Resource.serverAbout()],
+    });
   }
 
   async getLicense(): Promise<LicenseResponseDto> {
@@ -202,6 +210,10 @@ export class ServerService extends BaseService {
     const licenseData = { ...dto, activatedAt: new Date() };
 
     await this.systemMetadataRepository.set(SystemMetadataKey.License, licenseData);
+    this.resourceRepository.send({
+      userIds: await this.userRepository.getAdminIds(),
+      changed: [Resource.serverLicense(), Resource.serverAbout()],
+    });
 
     return licenseData;
   }

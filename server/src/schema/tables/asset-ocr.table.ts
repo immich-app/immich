@@ -2,20 +2,30 @@ import {
   AfterDeleteTrigger,
   Column,
   ForeignKeyColumn,
-  Generated,
   PrimaryGeneratedColumn,
   Table,
+  Timestamp,
+  TriggerFunction,
+  UpdateDateColumn,
+  type Generated,
 } from '@immich/sql-tools';
-import { UpdateIdColumn } from 'src/decorators';
-import { asset_ocr_delete_audit } from 'src/schema/functions';
-import { AssetTable } from 'src/schema/tables/asset.table';
+import { UpdateIdColumn, UpdatedAtTrigger } from 'src/decorators.js';
+import { asset_ocr_delete_audit, asset_ocr_set_is_pending_reset } from 'src/schema/functions.js';
+import { AssetTable } from 'src/schema/tables/asset.table.js';
 
 @Table('asset_ocr')
+@UpdatedAtTrigger('asset_ocr_updatedAt')
 @AfterDeleteTrigger({
   scope: 'statement',
   function: asset_ocr_delete_audit,
   referencingOldTableAs: 'old',
   when: 'pg_trigger_depth() = 0',
+})
+@TriggerFunction({
+  timing: 'after',
+  actions: ['truncate'],
+  scope: 'statement',
+  function: asset_ocr_set_is_pending_reset,
 })
 export class AssetOcrTable {
   @PrimaryGeneratedColumn()
@@ -60,6 +70,9 @@ export class AssetOcrTable {
 
   @Column({ type: 'boolean', default: true })
   isVisible!: Generated<boolean>;
+
+  @UpdateDateColumn()
+  updatedAt!: Generated<Timestamp>;
 
   @UpdateIdColumn({ index: true })
   updateId!: Generated<string>;
