@@ -172,7 +172,7 @@ Override the default notifications text with notification templates. More inform
 
 Overrides the domain name in email notifications. The URL should not include a trailing slash.
 
-### Shared Link Domain
+### Shared link domain
 
 Overrides the domain name in shared links. The URL should not include a trailing slash.
 
