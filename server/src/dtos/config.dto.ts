@@ -454,6 +454,9 @@ const AdminConfigSchemaWithVisibility = z
         externalDomain: emptyOrUrl('External domain must be an empty string or a valid URL')
           .describe('External domain')
           .meta({ visibility: User }),
+        sharedLinkDomain: emptyOrUrl('Shared link domain must be an empty string or a valid URL')
+          .describe('Shared link domain')
+          .meta({ visibility: User }),
         loginPageMessage: z.string().describe('Login page message').meta({ visibility: Public }),
         publicUsers: configBool.describe('Public users').meta({ visibility: User }),
       })
@@ -881,6 +884,7 @@ export const defaults = Object.freeze<SystemConfig>({
   },
   server: {
     externalDomain: '',
+    sharedLinkDomain: '',
     loginPageMessage: '',
     publicUsers: true,
   },

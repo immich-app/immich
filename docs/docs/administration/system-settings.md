@@ -170,7 +170,11 @@ Override the default notifications text with notification templates. More inform
 
 ### External domain
 
-Overrides the domain name in shared links and email notifications. The URL should not include a trailing slash.
+Overrides the domain name in email notifications. The URL should not include a trailing slash.
+
+### Shared link domain
+
+Overrides the domain name in shared links. The URL should not include a trailing slash.
 
 ### Welcome message
 

@@ -9,6 +9,7 @@ abstract class ServerConfig with _$ServerConfig {
     required int trashDays,
     required String oauthButtonText,
     required String externalDomain,
+    required String sharedLinkDomain,
     required String mapDarkStyleUrl,
     required String mapLightStyleUrl,
   }) = _ServerConfig;
@@ -17,6 +18,7 @@ abstract class ServerConfig with _$ServerConfig {
     trashDays: dto.trashDays,
     oauthButtonText: dto.oauthButtonText,
     externalDomain: dto.externalDomain,
+    sharedLinkDomain: dto.sharedLinkDomain,
     mapDarkStyleUrl: dto.mapDarkStyleUrl,
     mapLightStyleUrl: dto.mapLightStyleUrl,
   );
