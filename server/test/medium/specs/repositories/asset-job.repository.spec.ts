@@ -1,6 +1,7 @@
 import { Kysely } from 'kysely';
-import { AssetFileType } from 'src/enum.js';
+import { AacProfile, AssetFileType, AssetType } from 'src/enum.js';
 import { AssetJobRepository } from 'src/repositories/asset-job.repository.js';
+import { AssetRepository } from 'src/repositories/asset.repository.js';
 import { LoggingRepository } from 'src/repositories/logging.repository.js';
 import { DB } from 'src/schema/index.js';
 import { BaseService } from 'src/services/base.service.js';
@@ -109,6 +110,24 @@ describe(AssetJobRepository.name, () => {
       const stream = sut.streamForThumbnailJob({ force: false, fullsizeEnabled: true });
       await expect(consume(stream)).resolves.not.toEqual(
         expect.arrayContaining([expect.objectContaining({ id: asset.id })]),
+      );
+    });
+  });
+
+  describe('getForGenerateThumbnailJob', () => {
+    it('should return the audio stream of a video without a video stream', async () => {
+      const { ctx, sut } = setup();
+      const { user } = await ctx.newUser();
+      const { asset } = await ctx.newAsset({ ownerId: user.id, type: AssetType.Video });
+      const audioStream = { index: 0, codecName: 'aac', profile: AacProfile.Lc, bitrate: 48_000 };
+      await ctx.get(AssetRepository).upsertExif({
+        exif: { assetId: asset.id, description: '' },
+        audio: { assetId: asset.id, ...audioStream },
+        lockedPropertiesBehavior: 'skip',
+      });
+
+      await expect(sut.getForGenerateThumbnailJob(asset.id)).resolves.toEqual(
+        expect.objectContaining({ audioStream, videoStream: null, format: null }),
       );
     });
   });

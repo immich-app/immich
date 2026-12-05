@@ -393,9 +393,16 @@ describe(MediaService.name, () => {
         ...getForGenerateThumbnail(asset),
         ...probeStub.noVideoStreams,
       });
-      await expect(sut.handleGenerateThumbnails({ id: asset.id })).rejects.toThrowError();
+      await expect(sut.handleGenerateThumbnails({ id: asset.id })).resolves.toBe(JobStatus.Skipped);
       expect(mocks.media.generateThumbnail).not.toHaveBeenCalled();
       expect(mocks.asset.update).not.toHaveBeenCalledWith();
+    });
+
+    it('should throw an error if video metadata is missing', async () => {
+      const asset = AssetFactory.from({ type: AssetType.Video }).exif().build();
+      mocks.assetJob.getForGenerateThumbnailJob.mockResolvedValue(getForGenerateThumbnail(asset));
+      await expect(sut.handleGenerateThumbnails({ id: asset.id })).rejects.toThrowError('Missing video metadata');
+      expect(mocks.media.generateThumbnail).not.toHaveBeenCalled();
     });
 
     it('should skip invisible assets', async () => {

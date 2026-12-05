@@ -212,6 +212,12 @@ export class MediaService extends BaseService {
 
     let generated: Awaited<ReturnType<MediaService['generateImageThumbnails']>>;
     if (asset.type === AssetType.Video || asset.originalFileName.toLowerCase().endsWith('.gif')) {
+      // extraction stored an audio stream and no video stream, so there is nothing to render from
+      if (!asset.videoStream && asset.audioStream) {
+        this.logger.verbose(`Thumbnail generation skipped for asset ${id}: no usable video stream`);
+        return JobStatus.Skipped;
+      }
+
       this.logger.verbose(`Thumbnail generation for video ${id} ${asset.originalPath}`);
       generated = await this.generateVideoThumbnails(asset, config);
     } else if (asset.type === AssetType.Image) {
