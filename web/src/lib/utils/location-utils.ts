@@ -3,18 +3,17 @@ import { omitBy } from 'lodash-es';
 import { t } from 'svelte-i18n';
 import { derived } from 'svelte/store';
 
+// A postcode or a county-level district alone only repeats the place line with one more unit, so neither opens the line.
 const addressDetailKeys = [
   'houseNumber',
   'road',
   'square',
-  'postcode',
   'suburb',
   'quarter',
   'neighbourhood',
   'cityBlock',
   'cityDistrict',
   'borough',
-  'district',
   'locality',
   'isolatedDwelling',
   'farm',

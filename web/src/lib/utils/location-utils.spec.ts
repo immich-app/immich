@@ -19,6 +19,14 @@ describe('getFullAddress', () => {
   it.each([
     { name: 'city level answer', address: { city: 'Paris', state: 'Île-de-France', country: 'France' } },
     { name: 'answer without address', address: undefined },
+    {
+      name: 'answer whose only detail is a postcode',
+      address: { city: 'Takoma Park', state: 'Maryland', postcode: '20912', country: 'United States' },
+    },
+    {
+      name: 'answer whose only detail is a county-level district',
+      address: { city: 'Khodabandeh', district: 'Sojas Rud District', state: 'Zanjan Province', country: 'Iran' },
+    },
   ])('returns nothing for a $name', ({ address }) => {
     const location = factory.location({ answer: { displayName: 'Paris, Île-de-France, France', address } });
 
