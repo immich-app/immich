@@ -102,6 +102,8 @@ You do not need to redo any machine learning jobs after enabling hardware accele
 
 You can confirm the device is being recognized and used by checking its utilization. There are many tools to display this, such as `nvtop` for NVIDIA or Intel, `intel_gpu_top` for Intel, and `radeontop` for AMD.
 
+If you are using CUDA under WSL2, you may see warnings about `/sys/class/drm/card0/device/vendor`. These warnings do not necessarily indicate a problem — CUDA inference may still work normally. To confirm, you can start a Face Detection job and observe the GPU activity.
+
 You can also check the logs of the `immich-machine-learning` container. When a Smart Search or Face Detection job begins, or when you search with text in Immich, you should either see a log for `Available ORT providers` containing the relevant provider (e.g. `CUDAExecutionProvider` in the case of CUDA), a `Loaded ANN model` log entry without errors in the case of ARM NN, or a `Loaded RKNN model ... threads sharing its weights` log entry for RKNN.
 
 #### Single compose file
