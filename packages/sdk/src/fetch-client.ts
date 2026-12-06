@@ -31,7 +31,7 @@ export type ActivityResponseDto = {
     /** Asset ID (if activity is for an asset) */
     assetId: string | null;
     /** Asset type (for asset_added activities) */
-    assetType?: (AssetTypeEnum) | null;
+    assetType?: AssetTypeEnum | null;
     /** Comment text (for comment activities) */
     comment?: string | null;
     /** Creation date */

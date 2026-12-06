@@ -56,10 +56,10 @@
             }
           },
           {
+            "description": "Include asset_added activities",
+            "in": "query",
             "name": "withAdditions",
             "required": false,
-            "in": "query",
-            "description": "Include asset_added activities",
             "schema": {
               "type": "boolean"
             }
@@ -19032,13 +19032,15 @@
             ]
           },
           "assetType": {
-            "allOf": [
+            "anyOf": [
               {
                 "$ref": "#/components/schemas/AssetTypeEnum"
+              },
+              {
+                "type": "null"
               }
             ],
-            "description": "Asset type (for asset_added activities)",
-            "nullable": true
+            "description": "Asset type (for asset_added activities)"
           },
           "comment": {
             "description": "Comment text (for comment activities)",
@@ -19056,8 +19058,10 @@
           },
           "groupId": {
             "description": "Grouping key shared by additions made in one batch (for asset_added activities)",
-            "nullable": true,
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "id": {
             "description": "Activity ID",
