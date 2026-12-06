@@ -1,6 +1,21 @@
 import { isHttpError } from '@immich/sdk';
 import { toastManager } from '@immich/ui';
 
+// keeps very long errors (e.g. many validation errors at once) from flooding the toast
+const MAX_SERVER_ERROR_LENGTH = 200;
+
+export function truncateServerErrorMessage(message: string, maxLength = MAX_SERVER_ERROR_LENGTH) {
+  if (message.length <= maxLength) {
+    return message;
+  }
+
+  // look one character past the limit so a space exactly at the limit counts as a word boundary
+  const boundary = message.slice(0, maxLength + 1).lastIndexOf(' ');
+  // fall back to a hard cut if the only boundary would throw away most of the message
+  const end = boundary > maxLength / 2 ? boundary : maxLength;
+  return `${message.slice(0, end).trimEnd()}…`;
+}
+
 export function getServerErrorMessage(error: unknown) {
   if (!isHttpError(error)) {
     return;
@@ -47,7 +62,7 @@ export function handleError(error: unknown, localizedMessage: string, options?: 
   try {
     let serverMessage = getServerErrorMessage(error);
     if (serverMessage) {
-      serverMessage = `${serverMessage.slice(0, 75)}\n(Immich Server Error)`;
+      serverMessage = `${truncateServerErrorMessage(serverMessage)}\n(Immich Server Error)`;
     }
 
     const errorMessage = serverMessage || localizedMessage;
