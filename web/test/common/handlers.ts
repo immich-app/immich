@@ -27,10 +27,12 @@ export const createHandlers = (data: MockData): Handlers => {
     getUserConfig: () => ({ json: data.userConfig }),
     getAdminConfig: () => ({ json: data.adminConfig }),
     getAdminConfigDefaults: () => ({ json: data.adminConfig }),
+    getAdminConfigFields: () => ({ json: data.adminConfigFields }),
     updateAdminConfig: ({ body }) => ({ json: data.updateAdminConfig(body) }),
     getAdminStorageTemplateOptions: () => ({ json: data.storageTemplateOptions }),
     previewStorageTemplate: ({ body }) => ({ json: { preview: data.previewStorageTemplate(body.template) } }),
     sendTestEmailAdmin: () => ({ json: { messageId: 'test-message-id' } }),
+    sendTestAppriseAdmin: () => ({ status: 204 }),
     getServerFeatures: () => ({ json: data.serverFeatures }),
     getAboutInfo: () => ({ json: data.aboutInfo }),
     getStorage: () => ({ json: data.storage }),
@@ -262,6 +264,24 @@ export const createHandlers = (data: MockData): Handlers => {
     },
     deleteTag: ({ params }) => (data.deleteTag(params.id) ? { status: 204 } : notFound),
     bulkTagAssets: ({ body }) => ({ json: { count: data.tagAssets(body.assetIds, body.tagIds) } }),
+    queryTagsForAssets: ({ body }) => ({
+      json: data.tagList().flatMap((tag) => {
+        const assetIds = body.assetIds.filter((id) => data.getAsset(id)?.tags?.some(({ id }) => id === tag.id));
+        return assetIds.length > 0 ? { tagId: tag.id, assetIds } : [];
+      }),
+    }),
+    bulkUntagAssets: ({ body }) => ({
+      json: {
+        count: new Set(
+          body.tagIds.flatMap((id) =>
+            data
+              .untagAssets(id, body.assetIds)
+              .filter(({ success }) => success)
+              .map(({ id }) => id),
+          ),
+        ).size,
+      },
+    }),
     untagAssets: ({ params, body }) => ({ json: data.untagAssets(params.id, body.ids) }),
     getSearchSuggestions: ({ params }) => ({ json: data.searchSuggestions(params) as string[] }),
 
@@ -296,7 +316,12 @@ export const createHandlers = (data: MockData): Handlers => {
       const person = data.reassignFace(body.id, params.id);
       return person ? { json: person } : notFound;
     },
-    createFace: () => ({ status: 201 }),
+    createFace: ({ body: { assetId, personId, x, y, width, height, ...size } }) => {
+      const person = data.getPerson(personId);
+      const box = { boundingBoxX1: x, boundingBoxY1: y, boundingBoxX2: x + width, boundingBoxY2: y + height };
+      data.addFaces(assetId, factory.face({ ...size, ...box, person }));
+      return { status: 201 };
+    },
     getAllPeople: ({ params = {} }) => ({ json: data.peoplePage(params) }),
     mergePeople: ({ body }) => ({ json: data.mergePeople(body.ids) }),
     reassignFaces: ({ params }) => {
@@ -341,8 +366,11 @@ export const createHandlers = (data: MockData): Handlers => {
     },
     removeUserFromAlbum: ({ params }) =>
       data.removeUserFromAlbum(params.id, params.userId) ? { status: 204 } : notFound,
+    updateAlbumUser: ({ params, body }) =>
+      data.updateAlbumUser(params.id, params.userId, body.role) ? { status: 200 } : notFound,
     getAlbumMapMarkers: ({ params }) => ({ json: data.mapMarkers(params.id) }),
     getMapMarkers: () => ({ json: data.mapMarkers() }),
+    reverseGeocode: () => ({ json: [] }),
     getAlbumInfo: ({ params }) => {
       const album = data.getAlbum(params.id);
       return album ? { json: album } : notFound;

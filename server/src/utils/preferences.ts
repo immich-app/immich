@@ -41,6 +41,14 @@ const getDefaultPreferences = (): UserPreferences => {
       albumInvite: true,
       albumUpdate: true,
     },
+    appriseNotifications: {
+      enabled: false,
+      albumInvite: true,
+      albumUpdate: true,
+      urls: [],
+      useServerConfig: false,
+      tag: '',
+    },
     download: {
       archiveSize: HumanReadableSize.GiB * 4,
       includeEmbeddedVideos: false,

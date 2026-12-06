@@ -1,8 +1,8 @@
 <script lang="ts">
-  import SearchPeople from '#lib/components/faces-page/PeopleSearch.svelte';
+  import PeopleSearch from '#lib/components/faces-page/PeopleSearch.svelte';
   import { timeBeforeShowLoadingSpinner } from '#lib/constants.ts';
   import { assetViewerManager } from '#lib/managers/asset-viewer-manager.svelte.ts';
-  import { queryClient } from '#lib/queries/client.ts';
+  import { createQuery } from '#lib/queries/client.ts';
   import { getAllPeopleQuery } from '#lib/queries/person.query.ts';
   import { getPeopleThumbnailUrl } from '#lib/utils.ts';
   import { zoomImageToBase64 } from '#lib/utils/people-utils.ts';
@@ -10,7 +10,6 @@
   import { AssetTypeEnum, type AssetFaceResponseDto, type PersonResponseDto } from '@immich/sdk';
   import { IconButton, LoadingSpinner } from '@immich/ui';
   import { mdiArrowLeftThin, mdiClose, mdiMagnify, mdiPlus } from '@mdi/js';
-  import { createQuery } from '@tanstack/svelte-query';
   import { t } from 'svelte-i18n';
   import { linear } from 'svelte/easing';
   import { fly } from 'svelte/transition';
@@ -27,10 +26,10 @@
 
   let { editedFace, assetId, assetType, onClose, onCreatePerson, onReassign }: Props = $props();
 
-  const query = createQuery(
-    () => ({ ...getAllPeopleQuery({ withHidden: true, closestAssetId: editedFace.id }), staleTime: 0 }),
-    () => queryClient,
-  );
+  const query = createQuery(() => ({
+    ...getAllPeopleQuery({ withHidden: true, closestAssetId: editedFace.id }),
+    staleTime: 0,
+  }));
   const allPeople = $derived(query.data?.people ?? []);
 
   // loading spinners
@@ -110,7 +109,7 @@
         onclick={onClose}
       />
       <div class="flex w-full">
-        <SearchPeople
+        <PeopleSearch
           type="input"
           bind:searchName
           bind:showLoadingSpinner={isShowLoadingSearch}

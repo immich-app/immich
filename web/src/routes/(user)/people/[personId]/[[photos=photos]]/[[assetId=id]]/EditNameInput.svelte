@@ -1,6 +1,6 @@
 <script lang="ts">
   import ImageThumbnail from '#lib/components/assets/thumbnail/ImageThumbnail.svelte';
-  import SearchPeople from '#lib/components/faces-page/PeopleSearch.svelte';
+  import PeopleSearch from '#lib/components/faces-page/PeopleSearch.svelte';
   import { Draft } from '#lib/utils/draft.svelte.ts';
   import { type PersonResponseDto } from '@immich/sdk';
   import { Button } from '@immich/ui';
@@ -39,7 +39,7 @@
 >
   <ImageThumbnail circle shadow url={thumbnailData} altText={person.name} widthStyle="2rem" heightStyle="2rem" />
   <form class="ms-4 flex w-full justify-between gap-16" autocomplete="off" {onsubmit}>
-    <SearchPeople
+    <PeopleSearch
       bind:searchName={draft.value}
       bind:searchedPeopleLocal={suggestedPeople}
       type="input"

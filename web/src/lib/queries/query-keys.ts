@@ -11,7 +11,10 @@ import type {
   getMapMarkers,
   getMySharedLink,
   getSearchSuggestions,
+  getTimeBucket,
+  getTimeBuckets,
   getUsersForPeople,
+  reverseGeocode,
   searchMemories,
   searchPerson,
   searchPlaces,
@@ -30,6 +33,7 @@ export const QueryKeys = {
   // system settings
   adminConfig: () => ['admin', 'config'],
   adminConfigDefaults: () => [...QueryKeys.adminConfig(), 'defaults'],
+  adminConfigFields: () => [...QueryKeys.adminConfig(), 'fields'],
   storageTemplate: () => [...QueryKeys.adminConfig(), 'storage-template'],
   storageTemplatePreview: (params: { template: string }) => [...QueryKeys.storageTemplate(), 'preview', params],
 
@@ -67,6 +71,9 @@ export const QueryKeys = {
 
   // assets
   assetStatistics: (params: Parameters<typeof getAssetStatistics>[0]) => ['assets', 'statistics', params],
+  asset: ({ id, ...params }: IdParams & { key?: string; slug?: string }) => ['assets', id, params],
+  assetOcr: ({ id }: IdParams) => ['assets', id, 'ocr'],
+  assetEdits: ({ id }: IdParams) => ['assets', id, 'edits'],
 
   // auth
   authStatus: () => ['auth', 'status'],
@@ -95,6 +102,7 @@ export const QueryKeys = {
 
   // map
   mapMarkers: (...params: [Parameters<typeof getMapMarkers>[0]?]) => ['map', 'markers', ...params],
+  mapReverseGeocode: (params: Parameters<typeof reverseGeocode>[0]) => ['map', 'reverse-geocode', params],
 
   // memories
   memories: (...params: [MemoryParams?]) => ['memories', ...params],
@@ -102,6 +110,7 @@ export const QueryKeys = {
 
   // notifications
   notifications: (params: { unread: boolean }) => ['notifications', params],
+  appriseTags: () => ['notifications', 'apprise', 'tags'],
 
   // partners
   partners: (...params: [{ direction: PartnerDirection }?]) => ['partners', ...params],
@@ -161,6 +170,11 @@ export const QueryKeys = {
 
   // tags
   tags: () => ['tags'],
+  tagsForAssets: (params: { assetIds: string[] }) => [...QueryKeys.tags(), 'assets', 'search', params],
+
+  // timeline
+  timeBuckets: (params: Parameters<typeof getTimeBuckets>[0]) => ['timeline', 'buckets', params],
+  timeBucket: (params: Parameters<typeof getTimeBucket>[0]) => ['timeline', 'bucket', params],
 
   // users
   users: () => ['users'],

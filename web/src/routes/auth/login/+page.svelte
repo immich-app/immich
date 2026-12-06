@@ -2,7 +2,7 @@
   import AuthPageLayout from '#lib/components/layouts/AuthPageLayout.svelte';
   import { eventManager } from '#lib/managers/event-manager.svelte.ts';
   import { loginMutation } from '#lib/queries/auth.query.ts';
-  import { MutationCancelledError, createPreloadedQuery } from '#lib/queries/client.ts';
+  import { MutationCancelledError, createMutation, createPreloadedQuery } from '#lib/queries/client.ts';
   import { getPublicConfigQuery } from '#lib/queries/config-public.query.ts';
   import { finishOAuthMutation } from '#lib/queries/oauth.query.ts';
   import { loginWithPasskeyMutation } from '#lib/queries/passkey.query.ts';
@@ -14,7 +14,6 @@
   import { Alert, Button, Field, Input, PasswordInput, Stack } from '@immich/ui';
   import { mdiShieldKeyOutline } from '@mdi/js';
   import { browserSupportsWebAuthn } from '@simplewebauthn/browser';
-  import { createMutation } from '@tanstack/svelte-query';
   import { onMount } from 'svelte';
   import { t } from 'svelte-i18n';
   import { goto } from '$app/navigation';

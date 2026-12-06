@@ -563,7 +563,17 @@ test('saves the notification settings', async ({ router, render, settle, api, ap
   await settle();
 
   expect(api.updateMyPreferences).toHaveBeenCalledWith({
-    body: { emailNotifications: { enabled: false, albumInvite: false, albumUpdate: false } },
+    body: {
+      emailNotifications: { enabled: false, albumInvite: false, albumUpdate: false },
+      appriseNotifications: {
+        enabled: false,
+        albumInvite: false,
+        albumUpdate: false,
+        urls: [],
+        useServerConfig: false,
+        tag: '',
+      },
+    },
   });
   await expect.element(app.toast('saved_settings')).toBeVisible();
 });
@@ -579,7 +589,17 @@ test('keeps the notification settings when saving fails', async ({ router, rende
   await settle();
 
   expect(api.updateMyPreferences).toHaveBeenCalledWith({
-    body: { emailNotifications: { enabled: false, albumInvite: false, albumUpdate: false } },
+    body: {
+      emailNotifications: { enabled: false, albumInvite: false, albumUpdate: false },
+      appriseNotifications: {
+        enabled: false,
+        albumInvite: false,
+        albumUpdate: false,
+        urls: [],
+        useServerConfig: false,
+        tag: '',
+      },
+    },
   });
   expect(logger.error).toHaveBeenCalledWith(/handleError/);
   await expect.element(app.toast(/Server error/)).toBeVisible();
@@ -695,6 +715,27 @@ test('removes the server product key', async ({ data, router, render, settle, ap
   expect(api.deleteServerLicense).toHaveBeenCalled();
   expect(api.deleteUserLicense).not.toHaveBeenCalled();
   await expect.element(app.settings.purchase.productKeyInput).toBeVisible();
+});
+
+test('shows when the server license was activated', async ({ data, router, render, app }) => {
+  data.setServerLicense({ licenseKey: serverKey, activationKey: 'activation-key' });
+  await router.goto(Route.userSettings({ isOpen: OpenQueryParam.PURCHASE_SETTINGS }));
+
+  await render(Page, load);
+
+  await expect.element(app.settings.purchase.activatedTime).toBeVisible();
+  await expect.element(app.settings.purchase.serverActivated).not.toBeInTheDocument();
+});
+
+test('shows the server as licensed when it has no license details', async ({ data, router, render, api, app }) => {
+  data.aboutInfo.licensed = true;
+  await router.goto(Route.userSettings({ isOpen: OpenQueryParam.PURCHASE_SETTINGS }));
+
+  await render(Page, load);
+
+  await expect.element(app.settings.purchase.serverActivated).toBeVisible();
+  expect(api.getServerLicense).toHaveBeenCalled();
+  await expect.element(app.settings.purchase.activatedTime).not.toBeInTheDocument();
 });
 
 test('shows the supporter badge', async ({ data, router, render, settle, api, app }) => {

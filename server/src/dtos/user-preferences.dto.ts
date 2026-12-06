@@ -77,6 +77,23 @@ const EmailNotificationsUpdateSchema = z
   .optional()
   .meta({ id: 'EmailNotificationsUpdate' });
 
+const appriseTagRegex = /^((?!all$)[\da-z][\w-]*)?$/i;
+
+const AppriseNotificationsUpdateSchema = z
+  .object({
+    enabled: z.boolean().optional().describe('Whether Apprise notifications are enabled'),
+    albumInvite: z.boolean().optional().describe('Whether to receive Apprise notifications for album invites'),
+    albumUpdate: z.boolean().optional().describe('Whether to receive Apprise notifications for album updates'),
+    urls: z.array(z.string().min(1)).optional().describe('Apprise URLs to notify'),
+    useServerConfig: z
+      .boolean()
+      .optional()
+      .describe('Whether to notify through the Apprise configuration set by the administrator instead of the URLs'),
+    tag: z.string().regex(appriseTagRegex).optional().describe('Tag to notify in that configuration'),
+  })
+  .optional()
+  .meta({ id: 'AppriseNotificationsUpdate' });
+
 const DownloadUpdateSchema = z
   .object({
     archiveSize: z.int().min(1).optional().describe('Maximum archive size in bytes'),
@@ -165,6 +182,19 @@ const EmailNotificationsResponseSchema = z
   })
   .meta({ id: 'EmailNotificationsResponse' });
 
+const AppriseNotificationsResponseSchema = z
+  .object({
+    enabled: z.boolean().describe('Whether Apprise notifications are enabled'),
+    albumInvite: z.boolean().describe('Whether to receive Apprise notifications for album invites'),
+    albumUpdate: z.boolean().describe('Whether to receive Apprise notifications for album updates'),
+    urls: z.array(z.string()).describe('Apprise URLs to notify'),
+    useServerConfig: z
+      .boolean()
+      .describe('Whether to notify through the Apprise configuration set by the administrator instead of the URLs'),
+    tag: z.string().describe('Tag to notify in that configuration'),
+  })
+  .meta({ id: 'AppriseNotificationsResponse' });
+
 const DownloadResponseSchema = z
   .object({
     archiveSize: z.int().describe('Maximum archive size in bytes'),
@@ -197,6 +227,7 @@ export class UserPreferencesUpdateDto extends createZodDto({
   cast: CastUpdateSchema,
   download: DownloadUpdateSchema,
   emailNotifications: EmailNotificationsUpdateSchema,
+  appriseNotifications: AppriseNotificationsUpdateSchema,
   folders: FoldersUpdateSchema,
   memories: MemoriesUpdateSchema,
   people: PeopleUpdateSchema,
@@ -216,6 +247,7 @@ export class UserPreferencesResponseDto extends createZodDto({
   sharedLinks: SharedLinksResponseSchema,
   tags: TagsResponseSchema,
   emailNotifications: EmailNotificationsResponseSchema,
+  appriseNotifications: AppriseNotificationsResponseSchema,
   download: DownloadResponseSchema,
   purchase: PurchaseResponseSchema,
   cast: CastResponseSchema,
@@ -225,3 +257,9 @@ export class UserPreferencesResponseDto extends createZodDto({
 export const mapPreferences = (preferences: UserPreferences): UserPreferencesResponseDto => {
   return preferences;
 };
+
+/** Admins see a user's preferences without their Apprise URLs, which often contain tokens. */
+export const mapAdminPreferences = (preferences: UserPreferences): UserPreferencesResponseDto => ({
+  ...mapPreferences(preferences),
+  appriseNotifications: { ...preferences.appriseNotifications, urls: [] },
+});

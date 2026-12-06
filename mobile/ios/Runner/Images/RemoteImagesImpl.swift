@@ -132,14 +132,16 @@ class RemoteImageApiImpl: NSObject, RemoteImageApi {
         ]))
     }
 
-    ImageProcessing.queue.addOperation {
+    guard let imageSource = CGImageSourceCreateWithData(data as CFData, nil) else {
+      registry.remove(requestId: request.id)
+      return request.completion(.failure(PigeonError(code: "", message: "Failed to decode image for request", details: nil)))
+    }
+
+    let isLarge = width == nil && height == nil && isLargeImage(imageSource)
+    let queue = isLarge ? ImageProcessing.largeImageQueue : ImageProcessing.queue
+    queue.addOperation {
       if request.isCancelled {
         return request.completion(ImageProcessing.cancelledResult)
-      }
-
-      guard let imageSource = CGImageSourceCreateWithData(data as CFData, nil) else {
-        registry.remove(requestId: request.id)
-        return request.completion(.failure(PigeonError(code: "", message: "Failed to decode image for request", details: nil)))
       }
 
       var options: [NSString: Any] = decodeOptions
@@ -164,6 +166,10 @@ class RemoteImageApiImpl: NSObject, RemoteImageApi {
           return request.completion(ImageProcessing.cancelledResult)
         }
 
+        if isLarge {
+          ImageProcessing.largeImageQueue.isSuspended = true
+        }
+
         registry.remove(requestId: request.id)
         return request.completion(
                  .success([
@@ -171,12 +177,22 @@ class RemoteImageApiImpl: NSObject, RemoteImageApi {
                    "width": Int64(buffer.width),
                    "height": Int64(buffer.height),
                    "rowBytes": Int64(buffer.rowBytes),
+                   "held": isLarge ? 1 : 0,
                  ]))
       } catch {
         registry.remove(requestId: request.id)
         return request.completion(.failure(PigeonError(code: "", message: "Failed to convert image for request: \(error)", details: nil)))
       }
     }
+  }
+
+  private static func isLargeImage(_ imageSource: CGImageSource) -> Bool {
+    guard let properties = CGImageSourceCopyPropertiesAtIndex(imageSource, 0, nil) as? [CFString: Any],
+          let width = properties[kCGImagePropertyPixelWidth] as? Double,
+          let height = properties[kCGImagePropertyPixelHeight] as? Double else {
+      return false
+    }
+    return width * height * 4 > Double(ImageProcessing.largeImageThreshold)
   }
 
   /// Returns the longest rendered edge needed to cover the requested size.
@@ -209,6 +225,10 @@ class RemoteImageApiImpl: NSObject, RemoteImageApi {
 
   func cancelRequest(requestId: Int64) {
     Self.registry.remove(requestId: requestId)?.cancel()
+  }
+
+  func releaseHeldImage() {
+    ImageProcessing.largeImageQueue.isSuspended = false
   }
 
   func clearCache(completion: @escaping (Result<Int64, any Error>) -> Void) {

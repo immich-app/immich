@@ -1,10 +1,9 @@
 <script lang="ts">
   import AlbumCover from '#lib/components/album-page/AlbumCover.svelte';
   import { getAlbumQuery } from '#lib/queries/album.query.ts';
-  import { queryClient } from '#lib/queries/client.ts';
+  import { createQuery } from '#lib/queries/client.ts';
   import { IconButton, LoadingSpinner, Text } from '@immich/ui';
   import { mdiTrashCanOutline } from '@mdi/js';
-  import { createQuery } from '@tanstack/svelte-query';
   import { t } from 'svelte-i18n';
 
   interface Props {
@@ -14,10 +13,7 @@
 
   let { albumId, onDelete }: Props = $props();
 
-  const query = createQuery(
-    () => getAlbumQuery(albumId),
-    () => queryClient,
-  );
+  const query = createQuery(() => getAlbumQuery(albumId));
   const album = $derived(query.data);
 </script>
 

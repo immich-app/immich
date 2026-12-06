@@ -1,8 +1,9 @@
-import { Body, Controller, Get, HttpCode, HttpStatus, Post, Put } from '@nestjs/common';
-import { ApiTags } from '@nestjs/swagger';
+import { Body, Controller, Get, HttpCode, HttpStatus, Patch, Post, Put } from '@nestjs/common';
+import { ApiExcludeEndpoint, ApiTags } from '@nestjs/swagger';
 import { Endpoint, HistoryBuilder } from 'src/decorators.js';
 import {
   AdminConfigDto,
+  AdminConfigFieldDto,
   StorageTemplateOptionsResponseDto,
   StorageTemplatePreviewDto,
   StorageTemplatePreviewResponseDto,
@@ -42,12 +43,36 @@ export class ConfigAdminController {
     return this.service.getAdminConfigDefaults();
   }
 
+  @Get('fields')
+  @Authenticated({ permission: Permission.AdminConfigRead, admin: true })
+  @Endpoint({
+    summary: 'Get the admin configuration fields',
+    description:
+      'Retrieve, for every configuration property, the effective value, every source that sets it (default, database, config file, or environment variable), and whether it can be changed.',
+    history: HistoryBuilder.v4().alpha('v4.0.0'),
+  })
+  getAdminConfigFields(): Promise<AdminConfigFieldDto[]> {
+    return this.service.getAdminConfigFields();
+  }
+
+  @Patch()
+  @Authenticated({ permission: Permission.AdminConfigUpdate, admin: true })
+  @ApiExcludeEndpoint()
+  @Endpoint({
+    summary: 'Update the system configuration',
+    description: 'Update the system configuration with a new system configuration.',
+    history: new HistoryBuilder().added('v4.0.0').stable('v4.0.0'),
+  })
+  updateAdminConfigPatch(@Body() dto: AdminConfigDto): Promise<AdminConfigDto> {
+    return this.service.updateAdminConfig(dto);
+  }
+
   @Put()
   @Authenticated({ permission: Permission.AdminConfigUpdate, admin: true })
   @Endpoint({
     summary: 'Update the system configuration',
     description: 'Update the system configuration with a new system configuration.',
-    history: new HistoryBuilder().added('v3.2.0').alpha('v3.2.0'),
+    history: new HistoryBuilder().added('v3.2.0').alpha('v3.2.0').patchMigration('v4.0.0'),
   })
   updateAdminConfig(@Body() dto: AdminConfigDto): Promise<AdminConfigDto> {
     return this.service.updateAdminConfig(dto);

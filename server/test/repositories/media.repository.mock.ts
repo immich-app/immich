@@ -8,8 +8,8 @@ export const newMediaRepositoryMock = (): Mocked<RepositoryInterface<MediaReposi
     writeExif: vitest.fn().mockImplementation(() => Promise.resolve()),
     copyTagGroup: vitest.fn().mockImplementation(() => Promise.resolve()),
     generateThumbhash: vitest.fn().mockResolvedValue(Buffer.from('')),
-    decodeImage: vitest.fn().mockResolvedValue({ data: Buffer.from(''), info: {} }),
-    extract: vitest.fn().mockResolvedValue(null),
+    decodeImage: vitest.fn().mockResolvedValue({ [Symbol.dispose]: vitest.fn() }),
+    getEmbeddedImages: vitest.fn().mockResolvedValue([]),
     probe: vitest.fn(),
     probePackets: vitest.fn().mockResolvedValue({
       totalDuration: 0,
@@ -20,6 +20,7 @@ export const newMediaRepositoryMock = (): Mocked<RepositoryInterface<MediaReposi
       keyframeOwnDuration: [],
     }),
     transcode: vitest.fn(),
-    getImageMetadata: vitest.fn(),
+    getVideoFrame: vitest.fn().mockResolvedValue(Buffer.from('')),
+    getImageMetadata: vitest.fn().mockResolvedValue({ width: 0, height: 0 }),
   };
 };

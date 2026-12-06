@@ -438,6 +438,11 @@
           {
             "state": "Alpha",
             "version": "v3.2.0"
+          },
+          {
+            "description": "This endpoint now also supports PATCH, in addition to PUT. PATCH will become the default in v5, and then PUT will be dropped in v6. Please migrate accordingly.",
+            "state": "Updated",
+            "version": "v4.0.0"
           }
         ],
         "x-immich-permission": "adminConfig.update",
@@ -485,6 +490,56 @@
           {
             "state": "Alpha",
             "version": "v3.2.0"
+          }
+        ],
+        "x-immich-permission": "adminConfig.read",
+        "x-immich-state": "Alpha"
+      }
+    },
+    "/admin/config/fields": {
+      "get": {
+        "description": "Retrieve, for every configuration property, the effective value, every source that sets it (default, database, config file, or environment variable), and whether it can be changed.",
+        "operationId": "getAdminConfigFields",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/AdminConfigFieldDto"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          },
+          {
+            "api_key": []
+          }
+        ],
+        "summary": "Get the admin configuration fields",
+        "tags": [
+          "Config (admin)"
+        ],
+        "x-immich-admin-only": true,
+        "x-immich-history": [
+          {
+            "state": "Added",
+            "version": "v4.0.0"
+          },
+          {
+            "state": "Alpha",
+            "version": "v4.0.0"
           }
         ],
         "x-immich-permission": "adminConfig.read",
@@ -1494,6 +1549,56 @@
         ],
         "x-immich-permission": "notification.create",
         "x-immich-state": "Internal"
+      }
+    },
+    "/admin/notifications/test-apprise": {
+      "post": {
+        "description": "Check that the Apprise API server can be reached with the provided login, without sending anything.",
+        "operationId": "sendTestAppriseAdmin",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdminConfigAppriseDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          },
+          {
+            "api_key": []
+          }
+        ],
+        "summary": "Test Apprise connection",
+        "tags": [
+          "Notifications (admin)"
+        ],
+        "x-immich-admin-only": true,
+        "x-immich-history": [
+          {
+            "state": "Added",
+            "version": "v4.0.0"
+          },
+          {
+            "state": "Beta",
+            "version": "v4.0.0"
+          }
+        ],
+        "x-immich-permission": "notification.create",
+        "x-immich-state": "Beta"
       }
     },
     "/admin/notifications/test-email": {
@@ -5245,6 +5350,11 @@
                 "description": "Specifying 'original' is deprecated. Use the original endpoint directly instead",
                 "state": "Updated",
                 "version": "v3"
+              },
+              {
+                "description": "Specifying 'original' is no longer supported. Use the original endpoint instead",
+                "state": "Updated",
+                "version": "v4.0.0"
               }
             ]
           },
@@ -5851,6 +5961,106 @@
         ],
         "x-immich-permission": "auth.changePassword",
         "x-immich-state": "Stable"
+      }
+    },
+    "/auth/code": {
+      "post": {
+        "description": "Create a one-time code that the mobile app exchanges for a session.",
+        "operationId": "createAuthCode",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AuthCodeCreateDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthCodeResponseDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          },
+          {
+            "api_key": []
+          }
+        ],
+        "summary": "Create app login code",
+        "tags": [
+          "Authentication"
+        ],
+        "x-immich-history": [
+          {
+            "state": "Added",
+            "version": "v4.0.0"
+          },
+          {
+            "state": "Alpha",
+            "version": "v4.0.0"
+          }
+        ],
+        "x-immich-permission": "session.create",
+        "x-immich-state": "Alpha"
+      }
+    },
+    "/auth/exchange": {
+      "post": {
+        "description": "Exchange a one-time code and its code verifier for a session.",
+        "operationId": "exchangeAuthCode",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AuthCodeExchangeDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LoginResponseDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "summary": "Exchange app login code",
+        "tags": [
+          "Authentication"
+        ],
+        "x-immich-history": [
+          {
+            "state": "Added",
+            "version": "v4.0.0"
+          },
+          {
+            "state": "Alpha",
+            "version": "v4.0.0"
+          }
+        ],
+        "x-immich-state": "Alpha"
       }
     },
     "/auth/login": {
@@ -9132,6 +9342,52 @@
         "x-immich-state": "Stable"
       }
     },
+    "/notifications/apprise/tags": {
+      "get": {
+        "description": "Retrieve the tags in the Apprise configuration set by the administrator.",
+        "operationId": "getAppriseTags",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppriseTagsResponseDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          },
+          {
+            "api_key": []
+          }
+        ],
+        "summary": "Retrieve Apprise tags",
+        "tags": [
+          "Notifications"
+        ],
+        "x-immich-history": [
+          {
+            "state": "Added",
+            "version": "v4.0.0"
+          },
+          {
+            "state": "Beta",
+            "version": "v4.0.0"
+          }
+        ],
+        "x-immich-permission": "notification.read",
+        "x-immich-state": "Beta"
+      }
+    },
     "/notifications/{id}": {
       "delete": {
         "description": "Delete a specific notification.",
@@ -9753,64 +10009,6 @@
         ],
         "x-immich-permission": "partner.delete",
         "x-immich-state": "Stable"
-      },
-      "post": {
-        "deprecated": true,
-        "description": "Create a new partner to share assets with.",
-        "operationId": "createPartnerDeprecated",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "id",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "201": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/PartnerResponseDto"
-                }
-              }
-            },
-            "description": ""
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          },
-          {
-            "cookie": []
-          },
-          {
-            "api_key": []
-          }
-        ],
-        "summary": "Create a partner",
-        "tags": [
-          "Partners",
-          "Deprecated"
-        ],
-        "x-immich-history": [
-          {
-            "state": "Added",
-            "version": "v1"
-          },
-          {
-            "replacementId": "createPartner",
-            "state": "Deprecated",
-            "version": "v1"
-          }
-        ],
-        "x-immich-permission": "partner.create",
-        "x-immich-state": "Deprecated"
       },
       "put": {
         "description": "Specify whether a partner's assets should appear in the user's timeline.",
@@ -16366,6 +16564,60 @@
       }
     },
     "/tags/assets": {
+      "delete": {
+        "description": "Remove multiple tags from multiple assets in a single request.",
+        "operationId": "bulkUntagAssets",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TagBulkAssetsDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TagBulkAssetsResponseDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          },
+          {
+            "api_key": []
+          }
+        ],
+        "summary": "Untag assets",
+        "tags": [
+          "Tags"
+        ],
+        "x-immich-history": [
+          {
+            "state": "Added",
+            "version": "v4.0.0"
+          },
+          {
+            "state": "Stable",
+            "version": "v4.0.0"
+          }
+        ],
+        "x-immich-permission": "tag.asset",
+        "x-immich-state": "Stable"
+      },
       "put": {
         "description": "Add multiple tags to multiple assets in a single request.",
         "operationId": "bulkTagAssets",
@@ -16422,6 +16674,65 @@
           }
         ],
         "x-immich-permission": "tag.asset",
+        "x-immich-state": "Stable"
+      }
+    },
+    "/tags/assets/search": {
+      "post": {
+        "description": "Retrieve all tags associated with the specified assets.",
+        "operationId": "queryTagsForAssets",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TagsForAssetsDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/TagsForAssetsResponseDto"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          },
+          {
+            "api_key": []
+          }
+        ],
+        "summary": "Retrieve tags for assets",
+        "tags": [
+          "Tags"
+        ],
+        "x-immich-history": [
+          {
+            "state": "Added",
+            "version": "v4.0.0"
+          },
+          {
+            "state": "Stable",
+            "version": "v4.0.0"
+          }
+        ],
+        "x-immich-permission": "tag.read",
         "x-immich-state": "Stable"
       }
     },
@@ -16785,6 +17096,15 @@
             }
           },
           {
+            "description": "Filter by GPS coordinates (true for assets with coordinates only, false for assets without)",
+            "in": "query",
+            "name": "hasCoordinates",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
             "description": "Filter by favorite status (true for favorites only, false for non-favorites only)",
             "in": "query",
             "name": "isFavorite",
@@ -16981,6 +17301,15 @@
             "schema": {
               "example": "11.075683,49.416711,11.117589,49.454875",
               "type": "string"
+            }
+          },
+          {
+            "description": "Filter by GPS coordinates (true for assets with coordinates only, false for assets without)",
+            "in": "query",
+            "name": "hasCoordinates",
+            "required": false,
+            "schema": {
+              "type": "boolean"
             }
           },
           {
@@ -18804,7 +19133,7 @@
     "contact": {},
     "description": "Immich API",
     "title": "Immich",
-    "version": "3.4.0-rc.0"
+    "version": "4.0.0-rc.0"
   },
   "tags": [
     {
@@ -19120,12 +19449,47 @@
         ],
         "type": "object"
       },
-      "AdminConfigBackupsDto": {
+      "AdminConfigAppriseDto": {
         "properties": {
-          "beta": {
-            "description": "Whether the backups feature is enabled",
+          "configId": {
+            "description": "Apprise configuration ID the username and password belong to",
+            "type": "string"
+          },
+          "enabled": {
+            "description": "Whether Apprise notifications are enabled",
             "type": "boolean"
           },
+          "password": {
+            "description": "Apprise API password",
+            "type": "string"
+          },
+          "timeout": {
+            "description": "Request timeout in seconds",
+            "maximum": 300,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "url": {
+            "description": "Apprise API server URL",
+            "type": "string"
+          },
+          "username": {
+            "description": "Apprise API username",
+            "type": "string"
+          }
+        },
+        "required": [
+          "configId",
+          "enabled",
+          "password",
+          "timeout",
+          "url",
+          "username"
+        ],
+        "type": "object"
+      },
+      "AdminConfigBackupsDto": {
+        "properties": {
           "database": {
             "$ref": "#/components/schemas/AdminConfigDatabaseBackupDto"
           }
@@ -19502,6 +19866,57 @@
           "minFaces",
           "minScore",
           "modelName"
+        ],
+        "type": "object"
+      },
+      "AdminConfigFieldDto": {
+        "description": "Resolution details of a configuration property",
+        "properties": {
+          "envName": {
+            "description": "Environment variable that overrides the property",
+            "type": "string"
+          },
+          "isEditable": {
+            "description": "Whether the value can be changed, which is false when the config file or an environment variable sets it",
+            "type": "boolean"
+          },
+          "key": {
+            "description": "Dotted path of the property, for example \"ffmpeg.crf\"",
+            "type": "string"
+          },
+          "sources": {
+            "description": "Every source that defines the property, lowest priority first",
+            "items": {
+              "$ref": "#/components/schemas/AdminConfigFieldSourceDto"
+            },
+            "type": "array"
+          },
+          "value": {
+            "description": "Effective value"
+          }
+        },
+        "required": [
+          "envName",
+          "isEditable",
+          "key",
+          "sources",
+          "value"
+        ],
+        "type": "object"
+      },
+      "AdminConfigFieldSourceDto": {
+        "description": "Value of a configuration property from one source",
+        "properties": {
+          "source": {
+            "$ref": "#/components/schemas/ConfigSource"
+          },
+          "value": {
+            "description": "Value defined by this source"
+          }
+        },
+        "required": [
+          "source",
+          "value"
         ],
         "type": "object"
       },
@@ -19965,11 +20380,15 @@
       },
       "AdminConfigNotificationsDto": {
         "properties": {
+          "apprise": {
+            "$ref": "#/components/schemas/AdminConfigAppriseDto"
+          },
           "smtp": {
             "$ref": "#/components/schemas/AdminConfigSmtpDto"
           }
         },
         "required": [
+          "apprise",
           "smtp"
         ],
         "type": "object"
@@ -20432,16 +20851,24 @@
           },
           "description": {
             "description": "Album description",
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "x-immich-history": [
               {
                 "state": "Added",
                 "version": "v1"
               },
               {
-                "description": "An empty string is returned instead of null for backwards compatibility; null will be returned in v4.",
+                "description": "An empty string is returned instead of null for backwards compatibility.",
                 "state": "Updated",
                 "version": "v3"
+              },
+              {
+                "description": "Empty strings are deprecated; use null instead. In v5, null will be returned instead of an empty string, and empty strings will be rejected.",
+                "state": "Updated",
+                "version": "v4.0.0"
               }
             ]
           },
@@ -20462,6 +20889,10 @@
           },
           "isActivityEnabled": {
             "description": "Activity feed enabled",
+            "type": "boolean"
+          },
+          "isPinned": {
+            "description": "Is album pinned",
             "type": "boolean"
           },
           "lastModifiedAssetTimestamp": {
@@ -20497,6 +20928,7 @@
           "hasSharedLink",
           "id",
           "isActivityEnabled",
+          "isPinned",
           "shared",
           "updatedAt"
         ],
@@ -20796,6 +21228,100 @@
         },
         "type": "object"
       },
+      "AppriseNotificationsResponse": {
+        "properties": {
+          "albumInvite": {
+            "description": "Whether to receive Apprise notifications for album invites",
+            "type": "boolean"
+          },
+          "albumUpdate": {
+            "description": "Whether to receive Apprise notifications for album updates",
+            "type": "boolean"
+          },
+          "enabled": {
+            "description": "Whether Apprise notifications are enabled",
+            "type": "boolean"
+          },
+          "tag": {
+            "description": "Tag to notify in that configuration",
+            "type": "string"
+          },
+          "urls": {
+            "description": "Apprise URLs to notify",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "useServerConfig": {
+            "description": "Whether to notify through the Apprise configuration set by the administrator instead of the URLs",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "albumInvite",
+          "albumUpdate",
+          "enabled",
+          "tag",
+          "urls",
+          "useServerConfig"
+        ],
+        "type": "object"
+      },
+      "AppriseNotificationsUpdate": {
+        "properties": {
+          "albumInvite": {
+            "description": "Whether to receive Apprise notifications for album invites",
+            "type": "boolean"
+          },
+          "albumUpdate": {
+            "description": "Whether to receive Apprise notifications for album updates",
+            "type": "boolean"
+          },
+          "enabled": {
+            "description": "Whether Apprise notifications are enabled",
+            "type": "boolean"
+          },
+          "tag": {
+            "description": "Tag to notify in that configuration",
+            "pattern": "^((?!all$)[\\da-z][\\w-]*)?$",
+            "type": "string"
+          },
+          "urls": {
+            "description": "Apprise URLs to notify",
+            "items": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "useServerConfig": {
+            "description": "Whether to notify through the Apprise configuration set by the administrator instead of the URLs",
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
+      "AppriseTagsResponseDto": {
+        "properties": {
+          "enabled": {
+            "description": "Whether the Apprise configuration set by the administrator can be used",
+            "type": "boolean"
+          },
+          "tags": {
+            "description": "Tags in that configuration",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "enabled",
+          "tags"
+        ],
+        "type": "object"
+      },
       "AssetBulkDeleteDto": {
         "properties": {
           "force": {
@@ -20831,7 +21357,17 @@
           },
           "description": {
             "description": "Asset description",
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ],
+            "x-immich-history": [
+              {
+                "description": "Empty strings are deprecated; use null instead. In v5, null will be returned instead of an empty string, and empty strings will be rejected.",
+                "state": "Updated",
+                "version": "v4.0.0"
+              }
+            ]
           },
           "duplicateId": {
             "description": "Duplicate ID",
@@ -21556,7 +22092,6 @@
       "AssetMediaSize": {
         "description": "Asset media size",
         "enum": [
-          "original",
           "fullsize",
           "preview",
           "thumbnail"
@@ -22008,21 +22543,6 @@
             },
             "type": "array"
           },
-          "resized": {
-            "description": "Is resized",
-            "type": "boolean",
-            "x-immich-history": [
-              {
-                "state": "Added",
-                "version": "v1"
-              },
-              {
-                "state": "Deprecated",
-                "version": "v1.113.0"
-              }
-            ],
-            "x-immich-state": "Deprecated"
-          },
           "stack": {
             "anyOf": [
               {
@@ -22186,6 +22706,55 @@
           "pcm_s16le"
         ],
         "type": "string"
+      },
+      "AuthCodeCreateDto": {
+        "properties": {
+          "codeChallenge": {
+            "description": "PKCE code challenge (S256, base64url)",
+            "format": "sha256_base64url",
+            "pattern": "^[A-Za-z0-9_-]{43}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "codeChallenge"
+        ],
+        "type": "object"
+      },
+      "AuthCodeExchangeDto": {
+        "properties": {
+          "code": {
+            "description": "One-time code",
+            "minLength": 1,
+            "type": "string"
+          },
+          "codeVerifier": {
+            "contentEncoding": "base64url",
+            "description": "PKCE code verifier (base64url)",
+            "format": "base64url",
+            "maxLength": 128,
+            "minLength": 43,
+            "pattern": "^(?:[A-Za-z0-9_-]{4})*(?:[A-Za-z0-9_-]{2,3})?$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "codeVerifier"
+        ],
+        "type": "object"
+      },
+      "AuthCodeResponseDto": {
+        "properties": {
+          "code": {
+            "description": "One-time code",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code"
+        ],
+        "type": "object"
       },
       "AuthStatusResponseDto": {
         "properties": {
@@ -22460,6 +23029,16 @@
         ],
         "type": "string"
       },
+      "ConfigSource": {
+        "description": "Where a configuration value comes from",
+        "enum": [
+          "default",
+          "database",
+          "file",
+          "env"
+        ],
+        "type": "string"
+      },
       "ContributorCountResponseDto": {
         "properties": {
           "assetCount": {
@@ -22515,9 +23094,14 @@
                 "version": "v1"
               },
               {
-                "description": "Sending an empty string is deprecated; send null instead. Empty strings will no longer be coerced to null in v4.",
+                "description": "Sending an empty string is deprecated; send null instead.",
                 "state": "Updated",
                 "version": "v3"
+              },
+              {
+                "description": "Empty strings are deprecated; use null instead. In v5, null will be returned instead of an empty string, and empty strings will be rejected.",
+                "state": "Updated",
+                "version": "v4.0.0"
               }
             ]
           }
@@ -23558,8 +24142,6 @@
           "LibraryDeleteCheck",
           "LibraryDelete",
           "LibraryRemoveAsset",
-          "LibraryScanAssetsQueueAll",
-          "LibrarySyncAssets",
           "LibrarySyncFilesQueueAll",
           "LibrarySyncFiles",
           "LibraryScanQueueAll",
@@ -23578,6 +24160,7 @@
           "PersonGenerateThumbnail",
           "SessionCleanup",
           "SendMail",
+          "SendApprise",
           "SidecarQueueAll",
           "SidecarCheck",
           "SidecarWrite",
@@ -23784,11 +24367,31 @@
           },
           "name": {
             "description": "User name",
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ],
+            "x-immich-history": [
+              {
+                "description": "Empty strings are deprecated; use null instead. In v5, null will be returned instead of an empty string, and empty strings will be rejected.",
+                "state": "Updated",
+                "version": "v4.0.0"
+              }
+            ]
           },
           "profileImagePath": {
             "description": "Profile image path",
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ],
+            "x-immich-history": [
+              {
+                "description": "Empty strings are deprecated; use null instead. In v5, null will be returned instead of an empty string, and empty strings will be rejected.",
+                "state": "Updated",
+                "version": "v4.0.0"
+              }
+            ]
           },
           "shouldChangePassword": {
             "description": "Should change password",
@@ -25699,7 +26302,17 @@
           },
           "name": {
             "description": "User name",
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ],
+            "x-immich-history": [
+              {
+                "description": "Empty strings are deprecated; use null instead. In v5, null will be returned instead of an empty string, and empty strings will be rejected.",
+                "state": "Updated",
+                "version": "v4.0.0"
+              }
+            ]
           },
           "profileChangedAt": {
             "description": "Profile change date",
@@ -25708,7 +26321,17 @@
           },
           "profileImagePath": {
             "description": "Profile image path",
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ],
+            "x-immich-history": [
+              {
+                "description": "Empty strings are deprecated; use null instead. In v5, null will be returned instead of an empty string, and empty strings will be rejected.",
+                "state": "Updated",
+                "version": "v4.0.0"
+              }
+            ]
           }
         },
         "required": [
@@ -26043,7 +26666,17 @@
           },
           "name": {
             "description": "Person name",
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ],
+            "x-immich-history": [
+              {
+                "description": "Empty strings are deprecated; use null instead. In v5, null will be returned instead of an empty string, and empty strings will be rejected.",
+                "state": "Updated",
+                "version": "v4.0.0"
+              }
+            ]
           },
           "userId": {
             "description": "Restrict the update to the person record of this User ID",
@@ -26076,7 +26709,17 @@
           },
           "name": {
             "description": "User name",
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ],
+            "x-immich-history": [
+              {
+                "description": "Empty strings are deprecated; use null instead. In v5, null will be returned instead of an empty string, and empty strings will be rejected.",
+                "state": "Updated",
+                "version": "v4.0.0"
+              }
+            ]
           },
           "profileChangedAt": {
             "description": "Profile change date",
@@ -26085,7 +26728,17 @@
           },
           "profileImagePath": {
             "description": "Profile image path",
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ],
+            "x-immich-history": [
+              {
+                "description": "Empty strings are deprecated; use null instead. In v5, null will be returned instead of an empty string, and empty strings will be rejected.",
+                "state": "Updated",
+                "version": "v4.0.0"
+              }
+            ]
           },
           "role": {
             "$ref": "#/components/schemas/PersonUserRole",
@@ -26351,7 +27004,17 @@
           },
           "name": {
             "description": "Person name",
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ],
+            "x-immich-history": [
+              {
+                "description": "Empty strings are deprecated; use null instead. In v5, null will be returned instead of an empty string, and empty strings will be rejected.",
+                "state": "Updated",
+                "version": "v4.0.0"
+              }
+            ]
           }
         },
         "type": "object"
@@ -26385,7 +27048,17 @@
             ]
           },
           "name": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ],
+            "x-immich-history": [
+              {
+                "description": "Empty strings are deprecated; use null instead. In v5, null will be returned instead of an empty string, and empty strings will be rejected.",
+                "state": "Updated",
+                "version": "v4.0.0"
+              }
+            ]
           },
           "role": {
             "$ref": "#/components/schemas/PersonUserRole"
@@ -26456,7 +27129,17 @@
           },
           "name": {
             "description": "Person name",
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ],
+            "x-immich-history": [
+              {
+                "description": "Empty strings are deprecated; use null instead. In v5, null will be returned instead of an empty string, and empty strings will be rejected.",
+                "state": "Updated",
+                "version": "v4.0.0"
+              }
+            ]
           },
           "otherPeople": {
             "items": {
@@ -26480,7 +27163,17 @@
           },
           "thumbnailPath": {
             "description": "Thumbnail path",
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ],
+            "x-immich-history": [
+              {
+                "description": "Empty strings are deprecated; use null instead. In v5, null will be returned instead of an empty string, and empty strings will be rejected.",
+                "state": "Updated",
+                "version": "v4.0.0"
+              }
+            ]
           },
           "updatedAt": {
             "description": "Last update date",
@@ -26560,7 +27253,17 @@
           },
           "name": {
             "description": "Person name",
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ],
+            "x-immich-history": [
+              {
+                "description": "Empty strings are deprecated; use null instead. In v5, null will be returned instead of an empty string, and empty strings will be rejected.",
+                "state": "Updated",
+                "version": "v4.0.0"
+              }
+            ]
           },
           "userId": {
             "description": "Restrict the update to the person record of this User ID",
@@ -28336,19 +29039,6 @@
               }
             ],
             "x-immich-state": "Deprecated"
-          },
-          "total": {
-            "description": "Total number of matching assets",
-            "maximum": 9007199254740991,
-            "minimum": 0,
-            "type": "integer",
-            "x-immich-history": [
-              {
-                "state": "Deprecated",
-                "version": "v3.0.0"
-              }
-            ],
-            "x-immich-state": "Deprecated"
           }
         },
         "required": [
@@ -28356,8 +29046,7 @@
           "facets",
           "items",
           "nextCursor",
-          "nextPage",
-          "total"
+          "nextPage"
         ],
         "type": "object"
       },
@@ -28911,12 +29600,16 @@
         "description": "Server feature level",
         "enum": [
           1,
-          2
+          2,
+          3,
+          4
         ],
         "type": "integer",
         "x-enum-varnames": [
           "FeatureLevel",
-          "Passkeys"
+          "Passkeys",
+          "SyncPendingReset",
+          "AlbumPinning"
         ]
       },
       "ServerFeaturesDto": {
@@ -29241,11 +29934,31 @@
         "properties": {
           "deviceOS": {
             "description": "Device OS",
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ],
+            "x-immich-history": [
+              {
+                "description": "Empty strings are deprecated; use null instead. In v5, null will be returned instead of an empty string, and empty strings will be rejected.",
+                "state": "Updated",
+                "version": "v4.0.0"
+              }
+            ]
           },
           "deviceType": {
             "description": "Device type",
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ],
+            "x-immich-history": [
+              {
+                "description": "Empty strings are deprecated; use null instead. In v5, null will be returned instead of an empty string, and empty strings will be rejected.",
+                "state": "Updated",
+                "version": "v4.0.0"
+              }
+            ]
           },
           "duration": {
             "description": "Session duration in seconds",
@@ -29275,11 +29988,31 @@
           },
           "deviceOS": {
             "description": "Device OS",
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ],
+            "x-immich-history": [
+              {
+                "description": "Empty strings are deprecated; use null instead. In v5, null will be returned instead of an empty string, and empty strings will be rejected.",
+                "state": "Updated",
+                "version": "v4.0.0"
+              }
+            ]
           },
           "deviceType": {
             "description": "Device type",
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ],
+            "x-immich-history": [
+              {
+                "description": "Empty strings are deprecated; use null instead. In v5, null will be returned instead of an empty string, and empty strings will be rejected.",
+                "state": "Updated",
+                "version": "v4.0.0"
+              }
+            ]
           },
           "expiresAt": {
             "description": "Expiration date",
@@ -29336,11 +30069,31 @@
           },
           "deviceOS": {
             "description": "Device OS",
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ],
+            "x-immich-history": [
+              {
+                "description": "Empty strings are deprecated; use null instead. In v5, null will be returned instead of an empty string, and empty strings will be rejected.",
+                "state": "Updated",
+                "version": "v4.0.0"
+              }
+            ]
           },
           "deviceType": {
             "description": "Device type",
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ],
+            "x-immich-history": [
+              {
+                "description": "Empty strings are deprecated; use null instead. In v5, null will be returned instead of an empty string, and empty strings will be rejected.",
+                "state": "Updated",
+                "version": "v4.0.0"
+              }
+            ]
           },
           "expiresAt": {
             "description": "Expiration date",
@@ -29711,7 +30464,17 @@
           "name": {
             "description": "User name",
             "example": "Admin",
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ],
+            "x-immich-history": [
+              {
+                "description": "Empty strings are deprecated; use null instead. In v5, null will be returned instead of an empty string, and empty strings will be rejected.",
+                "state": "Updated",
+                "version": "v4.0.0"
+              }
+            ]
           },
           "password": {
             "description": "User password",
@@ -29844,6 +30607,17 @@
               }
             ],
             "x-immich-state": "Deprecated"
+          },
+          "cursor": {
+            "description": "Cursor for the next page of results",
+            "minLength": 1,
+            "type": "string",
+            "x-immich-history": [
+              {
+                "state": "Added",
+                "version": "v4.0.0"
+              }
+            ]
           },
           "filter": {
             "$ref": "#/components/schemas/SearchFilter",
@@ -31654,6 +32428,68 @@
         ],
         "type": "object"
       },
+      "SyncAlbumV3": {
+        "properties": {
+          "createdAt": {
+            "description": "Created at",
+            "example": "2024-01-01T00:00:00.000Z",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+            "type": "string"
+          },
+          "description": {
+            "description": "Album description",
+            "type": "string"
+          },
+          "id": {
+            "description": "Album ID",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
+            "type": "string"
+          },
+          "isActivityEnabled": {
+            "description": "Is activity enabled",
+            "type": "boolean"
+          },
+          "isPinned": {
+            "description": "Is album pinned",
+            "type": "boolean"
+          },
+          "name": {
+            "description": "Album name",
+            "type": "string"
+          },
+          "order": {
+            "$ref": "#/components/schemas/AssetOrder"
+          },
+          "thumbnailAssetId": {
+            "description": "Thumbnail asset ID",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "updatedAt": {
+            "description": "Updated at",
+            "example": "2024-01-01T00:00:00.000Z",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "createdAt",
+          "description",
+          "id",
+          "isActivityEnabled",
+          "isPinned",
+          "name",
+          "order",
+          "thumbnailAssetId",
+          "updatedAt"
+        ],
+        "type": "object"
+      },
       "SyncAssetDeleteV1": {
         "properties": {
           "assetId": {
@@ -32865,6 +33701,7 @@
           "PartnerStackV1",
           "AlbumV1",
           "AlbumV2",
+          "AlbumV3",
           "AlbumDeleteV1",
           "AlbumUserV1",
           "AlbumUserBackfillV1",
@@ -32899,7 +33736,8 @@
           "UserMetadataDeleteV1",
           "SyncAckV1",
           "SyncResetV1",
-          "SyncCompleteV1"
+          "SyncCompleteV1",
+          "SyncPendingResetV1"
         ],
         "type": "string"
       },
@@ -33220,6 +34058,18 @@
         ],
         "type": "object"
       },
+      "SyncPendingResetV1": {
+        "properties": {
+          "type": {
+            "$ref": "#/components/schemas/SyncRequestType",
+            "description": "Sync request type to reset"
+          }
+        },
+        "required": [
+          "type"
+        ],
+        "type": "object"
+      },
       "SyncPersonDeleteV1": {
         "properties": {
           "personId": {
@@ -33316,14 +34166,12 @@
       "SyncRequestType": {
         "description": "Sync request type",
         "enum": [
-          "AlbumsV1",
           "AlbumsV2",
+          "AlbumsV3",
           "AlbumUsersV1",
           "AlbumToAssetsV1",
-          "AlbumAssetsV1",
           "AlbumAssetsV2",
           "AlbumAssetExifsV1",
-          "AssetsV1",
           "AssetsV2",
           "AssetExifsV1",
           "AssetEditsV1",
@@ -33336,17 +34184,16 @@
           "MemoryToAssetsV1",
           "MemoryToAssetsV2",
           "PartnersV1",
-          "PartnerAssetsV1",
           "PartnerAssetsV2",
           "PartnerAssetExifsV1",
           "PartnerStacksV1",
           "StacksV1",
           "UsersV1",
           "PeopleV1",
-          "AssetFacesV1",
           "AssetFacesV2",
           "AssetFacesV3",
-          "UserMetadataV1"
+          "UserMetadataV1",
+          "PendingResetV1"
         ],
         "type": "string"
       },
@@ -33649,7 +34496,7 @@
       "TagBulkAssetsResponseDto": {
         "properties": {
           "count": {
-            "description": "Number of assets tagged",
+            "description": "Number of assets tagged/untagged",
             "maximum": 9007199254740991,
             "minimum": -9007199254740991,
             "type": "integer"
@@ -33764,6 +34611,48 @@
         },
         "required": [
           "tags"
+        ],
+        "type": "object"
+      },
+      "TagsForAssetsDto": {
+        "properties": {
+          "assetIds": {
+            "description": "Asset IDs to retrieve tags for",
+            "items": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
+              "type": "string"
+            },
+            "maxItems": 10000,
+            "minItems": 1,
+            "type": "array"
+          }
+        },
+        "required": [
+          "assetIds"
+        ],
+        "type": "object"
+      },
+      "TagsForAssetsResponseDto": {
+        "properties": {
+          "assetIds": {
+            "description": "Asset IDs associated with the tag",
+            "items": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "tagId": {
+            "description": "Tag ID",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "tagId"
         ],
         "type": "object"
       },
@@ -34121,14 +35010,23 @@
                 "version": "v1"
               },
               {
-                "description": "Sending an empty string is deprecated; send null instead. Empty strings will no longer be coerced to null in v4.",
+                "description": "Sending an empty string is deprecated; send null instead.",
                 "state": "Updated",
                 "version": "v3"
+              },
+              {
+                "description": "Empty strings are deprecated; use null instead. In v5, null will be returned instead of an empty string, and empty strings will be rejected.",
+                "state": "Updated",
+                "version": "v4.0.0"
               }
             ]
           },
           "isActivityEnabled": {
             "description": "Enable activity feed",
+            "type": "boolean"
+          },
+          "isPinned": {
+            "description": "Is album pinned",
             "type": "boolean"
           },
           "order": {
@@ -34156,7 +35054,17 @@
           },
           "description": {
             "description": "Asset description",
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ],
+            "x-immich-history": [
+              {
+                "description": "Empty strings are deprecated; use null instead. In v5, null will be returned instead of an empty string, and empty strings will be rejected.",
+                "state": "Updated",
+                "version": "v4.0.0"
+              }
+            ]
           },
           "isFavorite": {
             "description": "Mark as favorite",
@@ -34330,7 +35238,17 @@
           },
           "name": {
             "description": "User name",
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ],
+            "x-immich-history": [
+              {
+                "description": "Empty strings are deprecated; use null instead. In v5, null will be returned instead of an empty string, and empty strings will be rejected.",
+                "state": "Updated",
+                "version": "v4.0.0"
+              }
+            ]
           },
           "notify": {
             "description": "Send notification email",
@@ -34448,11 +35366,31 @@
           },
           "name": {
             "description": "User name",
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ],
+            "x-immich-history": [
+              {
+                "description": "Empty strings are deprecated; use null instead. In v5, null will be returned instead of an empty string, and empty strings will be rejected.",
+                "state": "Updated",
+                "version": "v4.0.0"
+              }
+            ]
           },
           "oauthId": {
             "description": "OAuth ID",
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ],
+            "x-immich-history": [
+              {
+                "description": "Empty strings are deprecated; use null instead. In v5, null will be returned instead of an empty string, and empty strings will be rejected.",
+                "state": "Updated",
+                "version": "v4.0.0"
+              }
+            ]
           },
           "profileChangedAt": {
             "description": "Profile change date",
@@ -34461,7 +35399,17 @@
           },
           "profileImagePath": {
             "description": "Profile image path",
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ],
+            "x-immich-history": [
+              {
+                "description": "Empty strings are deprecated; use null instead. In v5, null will be returned instead of an empty string, and empty strings will be rejected.",
+                "state": "Updated",
+                "version": "v4.0.0"
+              }
+            ]
           },
           "quotaSizeInBytes": {
             "description": "Storage quota in bytes",
@@ -34549,7 +35497,17 @@
           },
           "name": {
             "description": "User name",
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ],
+            "x-immich-history": [
+              {
+                "description": "Empty strings are deprecated; use null instead. In v5, null will be returned instead of an empty string, and empty strings will be rejected.",
+                "state": "Updated",
+                "version": "v4.0.0"
+              }
+            ]
           },
           "password": {
             "description": "User password",
@@ -34602,6 +35560,18 @@
           "amber"
         ],
         "type": "string"
+      },
+      "UserConfigAppriseDto": {
+        "properties": {
+          "enabled": {
+            "description": "Whether Apprise notifications are enabled",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "enabled"
+        ],
+        "type": "object"
       },
       "UserConfigClipDto": {
         "properties": {
@@ -34840,11 +35810,15 @@
       },
       "UserConfigNotificationsDto": {
         "properties": {
+          "apprise": {
+            "$ref": "#/components/schemas/UserConfigAppriseDto"
+          },
           "smtp": {
             "$ref": "#/components/schemas/UserConfigSmtpDto"
           }
         },
         "required": [
+          "apprise",
           "smtp"
         ],
         "type": "object"
@@ -35031,6 +36005,9 @@
           "albums": {
             "$ref": "#/components/schemas/AlbumsResponse"
           },
+          "appriseNotifications": {
+            "$ref": "#/components/schemas/AppriseNotificationsResponse"
+          },
           "cast": {
             "$ref": "#/components/schemas/CastResponse"
           },
@@ -35067,6 +36044,7 @@
         },
         "required": [
           "albums",
+          "appriseNotifications",
           "cast",
           "download",
           "emailNotifications",
@@ -35085,6 +36063,9 @@
         "properties": {
           "albums": {
             "$ref": "#/components/schemas/AlbumsUpdate"
+          },
+          "appriseNotifications": {
+            "$ref": "#/components/schemas/AppriseNotificationsUpdate"
           },
           "avatar": {
             "$ref": "#/components/schemas/AvatarUpdate"
@@ -35144,7 +36125,17 @@
           },
           "name": {
             "description": "User name",
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ],
+            "x-immich-history": [
+              {
+                "description": "Empty strings are deprecated; use null instead. In v5, null will be returned instead of an empty string, and empty strings will be rejected.",
+                "state": "Updated",
+                "version": "v4.0.0"
+              }
+            ]
           },
           "profileChangedAt": {
             "description": "Profile change date",
@@ -35153,7 +36144,17 @@
           },
           "profileImagePath": {
             "description": "Profile image path",
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ],
+            "x-immich-history": [
+              {
+                "description": "Empty strings are deprecated; use null instead. In v5, null will be returned instead of an empty string, and empty strings will be rejected.",
+                "state": "Updated",
+                "version": "v4.0.0"
+              }
+            ]
           }
         },
         "required": [
@@ -35195,7 +36196,17 @@
           },
           "name": {
             "description": "User name",
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ],
+            "x-immich-history": [
+              {
+                "description": "Empty strings are deprecated; use null instead. In v5, null will be returned instead of an empty string, and empty strings will be rejected.",
+                "state": "Updated",
+                "version": "v4.0.0"
+              }
+            ]
           }
         },
         "type": "object"

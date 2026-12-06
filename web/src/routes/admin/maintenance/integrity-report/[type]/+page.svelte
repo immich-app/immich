@@ -1,12 +1,12 @@
 <script lang="ts">
   import AdminPageLayout from '#lib/components/layouts/AdminPageLayout.svelte';
   import IntegrityReportTableItem from '#lib/components/maintenance/integrity/IntegrityReportTableItem.svelte';
+  import { createInfiniteQuery, createQuery } from '#lib/queries/client.ts';
   import { getIntegrityReportQuery } from '#lib/queries/integrity-admin.query.ts';
   import { getQueuesLegacyQuery } from '#lib/queries/queue.query.ts';
   import { Route } from '#lib/route.ts';
   import { getIntegrityReportActions } from '#lib/services/integrity.service.ts';
   import { Button, Table, TableBody, TableHeader, TableHeading } from '@immich/ui';
-  import { createInfiniteQuery, createQuery } from '@tanstack/svelte-query';
   import { untrack } from 'svelte';
   import { t } from 'svelte-i18n';
   import type { PageData } from './$types';

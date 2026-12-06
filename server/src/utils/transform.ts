@@ -1,4 +1,4 @@
-import { Matrix, applyToPoint, compose, flipX, flipY, identity, rotate, scale, translate } from 'transformation-matrix';
+import { Matrix, applyToPoint, compose, flipX, flipY, identity, rotate, translate } from 'transformation-matrix';
 import { AssetEditAction, AssetEditActionItem } from 'src/dtos/editing.dto.js';
 import { AssetOcrResponseDto } from 'src/dtos/ocr.dto.js';
 import type { ImageDimensions } from 'src/types.js';
@@ -27,40 +27,6 @@ export const getOutputDimensions = (
   }
 
   return { width, height };
-};
-
-export const createAffineMatrix = (
-  edits: AssetEditActionItem[],
-  scalingParameters?: {
-    pointSpace: ImageDimensions;
-    targetSpace: ImageDimensions;
-  },
-): Matrix => {
-  let scalingMatrix: Matrix = identity();
-
-  if (scalingParameters) {
-    const { pointSpace, targetSpace } = scalingParameters;
-    const scaleX = targetSpace.width / pointSpace.width;
-    scalingMatrix = scale(scaleX);
-  }
-
-  return compose(
-    scalingMatrix,
-    ...edits.map((edit) => {
-      switch (edit.action) {
-        case 'rotate': {
-          const angleInRadians = (-edit.parameters.angle * Math.PI) / 180;
-          return rotate(angleInRadians);
-        }
-        case 'mirror': {
-          return edit.parameters.axis === 'horizontal' ? flipY() : flipX();
-        }
-        default: {
-          return identity();
-        }
-      }
-    }),
-  );
 };
 
 export type Point = { x: number; y: number };
@@ -150,7 +116,7 @@ export const transformPoints = (
   };
 };
 
-type FaceBoundingBox = {
+export type FaceBoundingBox = {
   boundingBoxX1: number;
   boundingBoxX2: number;
   boundingBoxY1: number;
@@ -187,6 +153,32 @@ export const transformFaceBoundingBox = (
     boundingBoxY2: Math.trunc(Math.max(p1.y, p2.y)),
     imageWidth: currentWidth,
     imageHeight: currentHeight,
+  };
+};
+
+export const inverseTransformFaceBoundingBox = (
+  box: FaceBoundingBox,
+  edits: AssetEditActionItem[],
+  { editedDimensions, originalDimensions }: { editedDimensions: ImageDimensions; originalDimensions: ImageDimensions },
+): FaceBoundingBox => {
+  if (edits.length === 0) {
+    return box;
+  }
+
+  const scale = editedDimensions.width / box.imageWidth;
+  const points: Point[] = [
+    { x: box.boundingBoxX1 * scale, y: box.boundingBoxY1 * scale },
+    { x: box.boundingBoxX2 * scale, y: box.boundingBoxY2 * scale },
+  ];
+
+  const [p1, p2] = transformPoints(points, edits, editedDimensions, { inverse: true }).points;
+  return {
+    boundingBoxX1: Math.round(Math.min(p1.x, p2.x)),
+    boundingBoxY1: Math.round(Math.min(p1.y, p2.y)),
+    boundingBoxX2: Math.round(Math.max(p1.x, p2.x)),
+    boundingBoxY2: Math.round(Math.max(p1.y, p2.y)),
+    imageWidth: originalDimensions.width,
+    imageHeight: originalDimensions.height,
   };
 };
 

@@ -59,7 +59,6 @@
     "backup_settings": "ڈیٹا بیس ڈمپ کی ترتیبات",
     "backup_settings_description": "ڈیٹا بیس ڈمپ کی ترتیبات کا نظم کریں.",
     "cleared_jobs": "ملازمتیں اس کے لیے صاف کی گئیں: {job}",
-    "config_set_by_file": "Config فی الحال ایک config فائل کے ذریعہ ترتیب دی گئی ہے",
     "confirm_delete_library": "کیا آپ واقعی {library} لائبریری کو حذف کرنا چاہتے ہیں؟",
     "confirm_delete_library_assets": "کیا آپ واقعی اس لائبریری کو حذف کرنا چاہتے ہیں؟ یہ Immich سے {count, plural, one {# contained asset} دیگر {all # contained assets}} کو حذف کر دے گا اور اسے کالعدم نہیں کیا جا سکتا۔ فائلیں ڈسک پر موجود رہیں گی۔",
     "confirm_email_below": "تصدیق کرنے کے لیے، نیچے ای میل ٹائپ کریں {email}",

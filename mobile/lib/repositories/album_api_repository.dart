@@ -76,6 +76,7 @@ class AlbumApiRepository extends ApiRepository {
     String? description,
     String? thumbnailAssetId,
     bool? isActivityEnabled,
+    bool? isPinned,
     AlbumAssetOrder? order,
   }) async {
     AssetOrder? apiOrder;
@@ -95,6 +96,7 @@ class AlbumApiRepository extends ApiRepository {
               ? const Optional.absent()
               : Optional.present(thumbnailAssetId),
           isActivityEnabled: isActivityEnabled == null ? const Optional.absent() : Optional.present(isActivityEnabled),
+          isPinned: isPinned == null ? const Optional.absent() : Optional.present(isPinned),
           order: apiOrder == null ? const Optional.absent() : Optional.present(apiOrder),
         ),
       ),
@@ -131,11 +133,12 @@ extension on AlbumResponseDto {
       name: albumName,
       ownerId: user.id,
       ownerName: user.name,
-      description: description,
+      description: description ?? '',
       createdAt: createdAt,
       updatedAt: updatedAt,
       thumbnailAssetId: albumThumbnailAssetId,
       isActivityEnabled: isActivityEnabled,
+      isPinned: isPinned,
       order: order.orElse(null) == AssetOrder.asc ? AlbumAssetOrder.asc : AlbumAssetOrder.desc,
       assetCount: assetCount,
       isShared: albumUsers.length > 2,
