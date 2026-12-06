@@ -230,7 +230,21 @@
       viewer.addEventListener(events.ZoomUpdatedEvent.type, zoomHandler, { passive: true });
     }
 
-    const onReadyHandler = () => updateOcrBoxes(ocrManager.showOverlay, false);
+    const centerOnCroppedArea = () => {
+      const { panoData } = viewer.state.textureData;
+      const isPartial = panoData.croppedWidth < panoData.fullWidth || panoData.croppedHeight < panoData.fullHeight;
+      const hasInitialView = panoData.initialHeading != null && panoData.initialPitch != null;
+      if (!isPartial || hasInitialView) {
+        return;
+      }
+      viewer.rotate({ textureX: panoData.croppedWidth / 2, textureY: panoData.croppedHeight / 2 });
+    };
+
+    const onReadyHandler = () => {
+      centerOnCroppedArea();
+      updateOcrBoxes(ocrManager.showOverlay, false);
+    };
+
     const updateHandler = () => updateOcrBoxes(ocrManager.showOverlay, true);
     viewer.addEventListener(events.ReadyEvent.type, onReadyHandler);
     viewer.addEventListener(events.PositionUpdatedEvent.type, updateHandler);
