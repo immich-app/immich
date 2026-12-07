@@ -594,8 +594,8 @@ importers:
         specifier: workspace:*
         version: link:../packages/plugin-sdk
       '@immich/sql-tools':
-        specifier: ^0.8.0
-        version: 0.8.0
+        specifier: ^0.8.1
+        version: 0.8.1
       '@immich/walkrs':
         specifier: 0.0.17
         version: 0.0.17
@@ -3223,8 +3223,8 @@ packages:
     resolution: {integrity: sha512-RWSHO5UEza6zUrF1vncsbkeTT59MuWlUz6Ys47Dkujb+FqjBOsXnzQb0v8d5g4iTtIfXZzQKTWgvfIMY3GbzrA==}
     hasBin: true
 
-  '@immich/sql-tools@0.8.0':
-    resolution: {integrity: sha512-u39/5G5sTCuq2GZn4aTMgPhJZKtvPEyaapYBGMTTFw0doI4LW1hzM2cBXFOl8hr2pBDIot055C6iLbA21+RZ2A==}
+  '@immich/sql-tools@0.8.1':
+    resolution: {integrity: sha512-XIDFVC9rlr5VwVQD2nWbCqd1R8jNOoguOYvDVUSLEUkFxjS3O3UtO79rxyG7AzYLLkT6+aJ8Mzh9Q7Rtbh4gXA==}
     hasBin: true
 
   '@immich/ui@0.90.0':
@@ -16494,7 +16494,7 @@ snapshots:
       pg-connection-string: 2.14.1
       postgres: 3.4.9
 
-  '@immich/sql-tools@0.8.0':
+  '@immich/sql-tools@0.8.1':
     dependencies:
       commander: 15.1.0
       graph-data-structure: 4.5.0
