@@ -197,7 +197,7 @@ export const handleRemoveUserFromAlbum = async (album: AlbumResponseDto, albumUs
 const handleLeaveAlbum = async (album: AlbumResponseDto) => {
   const $t = await getFormatter();
 
-  await executeMutation(removeUserFromAlbumMutation, [{ id: album.id, userId: 'me' }], {
+  await executeMutation(removeUserFromAlbumMutation, [{ id: album.id, userId: authManager.user.id }], {
     confirm: { title: $t('leave_album'), prompt: $t('are_you_sure_to_do_this'), confirmText: $t('leave') },
     onSuccess: () => leaveAlbumPage(album),
   });

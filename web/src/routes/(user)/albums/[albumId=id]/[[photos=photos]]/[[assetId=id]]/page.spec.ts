@@ -241,5 +241,5 @@ test('leaves an album', async ({ data, router, render, settle, api, app }) => {
   await app.dialogButton('leave').click();
   await settle();
 
-  expect(api.removeUserFromAlbum).toHaveBeenCalledWith({ params: { id: album.id, userId: 'me' } });
+  expect(api.removeUserFromAlbum).toHaveBeenCalledWith({ params: { id: album.id, userId: data.user.id } });
 });
