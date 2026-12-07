@@ -6,6 +6,9 @@ on:
 
 permissions: {}
 
+env:
+  MISE_ENV: ci
+
 jobs:
   fix-formatting:
     runs-on: ubuntu-latest

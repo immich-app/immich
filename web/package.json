@@ -1,6 +1,6 @@
 {
   "name": "immich-web",
-  "version": "3.4.0-rc.0",
+  "version": "4.0.0-rc.0",
   "license": "GNU Affero General Public License version 3",
   "type": "module",
   "imports": {
@@ -33,7 +33,7 @@
   },
   "dependencies": {
     "@formatjs/icu-messageformat-parser": "^3.0.0",
-    "@futo-org/backups-orchestrator-ui": "1.22.0",
+    "@futo-org/backups-orchestrator-ui": "1.34.1",
     "@immich/justified-layout-wasm": "^0.4.3",
     "@immich/sdk": "workspace:*",
     "@immich/ui": "^0.95.1",
@@ -48,7 +48,7 @@
     "@simplewebauthn/browser": "14.0.0",
     "@tanstack/svelte-query": "^6.3.2",
     "@types/geojson": "^7946.0.16",
-    "@zoom-image/core": "^0.43.0",
+    "@zoom-image/core": "^0.43.1",
     "@zoom-image/svelte": "^0.3.0",
     "dom-to-image": "^2.6.0",
     "fabric": "^7.0.0",
@@ -96,7 +96,7 @@
     "@types/justified-layout": "^4.1.4",
     "@types/lodash-es": "^4.17.12",
     "@types/luxon": "^3.4.2",
-    "@types/node": "^26.6.6",
+    "@types/node": "^26.6.11",
     "@types/qrcode": "^1.5.5",
     "@typescript/native": "npm:typescript@^7.0.2",
     "@vitest/browser-playwright": "5.1.2",

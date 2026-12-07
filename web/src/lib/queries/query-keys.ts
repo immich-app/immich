@@ -33,6 +33,7 @@ export const QueryKeys = {
   // system settings
   adminConfig: () => ['admin', 'config'],
   adminConfigDefaults: () => [...QueryKeys.adminConfig(), 'defaults'],
+  adminConfigFields: () => [...QueryKeys.adminConfig(), 'fields'],
   storageTemplate: () => [...QueryKeys.adminConfig(), 'storage-template'],
   storageTemplatePreview: (params: { template: string }) => [...QueryKeys.storageTemplate(), 'preview', params],
 
@@ -109,6 +110,7 @@ export const QueryKeys = {
 
   // notifications
   notifications: (params: { unread: boolean }) => ['notifications', params],
+  appriseTags: () => ['notifications', 'apprise', 'tags'],
 
   // partners
   partners: (...params: [{ direction: PartnerDirection }?]) => ['partners', ...params],
@@ -168,6 +170,7 @@ export const QueryKeys = {
 
   // tags
   tags: () => ['tags'],
+  tagsForAssets: (params: { assetIds: string[] }) => [...QueryKeys.tags(), 'assets', 'search', params],
 
   // timeline
   timeBuckets: (params: Parameters<typeof getTimeBuckets>[0]) => ['timeline', 'buckets', params],

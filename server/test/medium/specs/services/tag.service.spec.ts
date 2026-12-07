@@ -161,6 +161,65 @@ describe(TagService.name, () => {
     });
   });
 
+  describe('getAllForAssets', () => {
+    it('should not return tags of a partner asset', async () => {
+      const { sut, ctx } = setup();
+      const { user: owner } = await ctx.newUser();
+      const { user: partner } = await ctx.newUser();
+      await ctx.newPartner({ sharedById: partner.id, sharedWithId: owner.id, inTimeline: true });
+      const { asset } = await ctx.newAsset({ ownerId: partner.id });
+      const [tag] = await upsertTags(ctx.get(TagRepository), { userId: partner.id, tags: ['tag-1'] });
+      await ctx.newTagAsset({ tagIds: [tag.id], assetIds: [asset.id] });
+
+      await expect(sut.getAllForAssets(factory.auth({ user: owner }), [asset.id])).rejects.toThrow(
+        'Not found or no asset.update access',
+      );
+    });
+  });
+
+  describe('bulkTagAssets', () => {
+    it('should only untag the requested tags from the requested assets', async () => {
+      const { sut, ctx } = setup();
+      ctx.getMock(EventRepository).emit.mockResolvedValue();
+      const { user } = await ctx.newUser();
+      const auth = factory.auth({ user });
+      const { asset: assetA } = await ctx.newAsset({ ownerId: user.id });
+      const { asset: assetB } = await ctx.newAsset({ ownerId: user.id });
+      const [tagX, tagY] = await upsertTags(ctx.get(TagRepository), { userId: user.id, tags: ['tag-x', 'tag-y'] });
+      await sut.bulkTagAssets(auth, { tagIds: [tagX.id, tagY.id], assetIds: [assetA.id, assetB.id] });
+
+      await expect(sut.bulkUntagAssets(auth, { tagIds: [tagX.id], assetIds: [assetA.id] })).resolves.toEqual({
+        count: 1,
+      });
+
+      const tagRepository = ctx.get(TagRepository);
+      await expect(tagRepository.getAssetIds(tagX.id, [assetA.id, assetB.id])).resolves.toEqual(new Set([assetB.id]));
+      await expect(tagRepository.getAssetIds(tagY.id, [assetA.id, assetB.id])).resolves.toEqual(
+        new Set([assetA.id, assetB.id]),
+      );
+    });
+
+    it('should tag and untag more pairs than fit in one query', async () => {
+      const { sut, ctx } = setup();
+      ctx.getMock(EventRepository).emit.mockResolvedValue();
+      const { user } = await ctx.newUser();
+      const auth = factory.auth({ user });
+      const assetIds: string[] = [];
+      for (let index = 0; index < 256; index++) {
+        const { asset } = await ctx.newAsset({ ownerId: user.id });
+        assetIds.push(asset.id);
+      }
+      const tags = await upsertTags(ctx.get(TagRepository), {
+        userId: user.id,
+        tags: Array.from({ length: 256 }, (_, index) => `tag-${index}`),
+      });
+      const tagIds = tags.map(({ id }) => id);
+
+      await expect(sut.bulkTagAssets(auth, { tagIds, assetIds })).resolves.toEqual({ count: 256 });
+      await expect(sut.bulkUntagAssets(auth, { tagIds, assetIds })).resolves.toEqual({ count: 256 });
+    });
+  });
+
   describe('removeAssets', () => {
     it('should not remove assets from a tag of another user', async () => {
       const { sut, ctx } = setup();

@@ -62,6 +62,7 @@ export class AssetMediaOptionsDto extends createZodDto({
   size: AssetMediaSizeSchema.optional().meta(
     new HistoryBuilder()
       .updated('v3', "Specifying 'original' is deprecated. Use the original endpoint directly instead")
+      .updated('v4.0.0', "Specifying 'original' is no longer supported. Use the original endpoint instead")
       .getExtensions(),
   ),
   edited: stringToBool.default(false).optional().describe('Return edited asset if available'),

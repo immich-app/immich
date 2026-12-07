@@ -164,6 +164,7 @@ export class AlbumService extends BaseService {
         description: dto.description,
         albumThumbnailAssetId: dto.albumThumbnailAssetId,
         isActivityEnabled: dto.isActivityEnabled,
+        isPinned: dto.isPinned,
         order: dto.order,
       },
       auth.user.id,
@@ -343,11 +344,7 @@ export class AlbumService extends BaseService {
     return this.mapWithMetadata(await this.findOrFail(id, auth.user.id));
   }
 
-  async removeUser(auth: AuthDto, id: string, userId: string | 'me'): Promise<void> {
-    if (userId === 'me') {
-      userId = auth.user.id;
-    }
-
+  async removeUser(auth: AuthDto, id: string, userId: string): Promise<void> {
     const album = await this.findOrFail(id, auth.user.id);
 
     const exists = album.albumUsers.find(({ user: { id } }) => id === userId);

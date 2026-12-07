@@ -18,6 +18,9 @@ concurrency:
 
 permissions: {}
 
+env:
+  MISE_ENV: ci
+
 jobs:
   publish:
     name: CLI Publish

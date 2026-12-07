@@ -321,7 +321,7 @@ export const utils = {
     return response;
   },
 
-  userSetup: async (accessToken: string, dto: UserAdminCreateDto) => {
+  userSetup: async (accessToken: string, dto: UserAdminCreateDto & { password: string }) => {
     await createUserAdmin({ userAdminCreateDto: dto }, { headers: asBearerAuth(accessToken) });
     return login({
       loginCredentialDto: { email: dto.email, password: dto.password },
@@ -653,8 +653,13 @@ export const utils = {
   },
 
   resetAdminConfig: async (accessToken: string) => {
-    const defaultConfig = await getConfigDefaults({ headers: asBearerAuth(accessToken) });
-    await updateConfig({ adminConfigDto: defaultConfig }, { headers: asBearerAuth(accessToken) });
+    const headers = asBearerAuth(accessToken);
+    const [defaults, { machineLearning }] = await Promise.all([getConfigDefaults({ headers }), getConfig({ headers })]);
+    const adminConfigDto = {
+      ...defaults,
+      machineLearning: { ...defaults.machineLearning, enabled: machineLearning.enabled },
+    };
+    await updateConfig({ adminConfigDto }, { headers });
   },
 
   isQueueEmpty: async (accessToken: string, queue: keyof QueuesResponseLegacyDto) => {

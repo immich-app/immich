@@ -18,6 +18,7 @@ import {
   type ActivityCreateDto,
   type ActivityResponseDto,
   type AdminConfigDto,
+  type AdminConfigFieldDto,
   type AlbumResponseDto,
   type AlbumUserRole,
   type ApiKeyResponseDto,
@@ -172,6 +173,7 @@ export class MockData {
   readonly versionHistory = payload.versionHistory();
   readonly mediaTypes = payload.mediaTypes();
   adminConfig = payload.adminConfig();
+  adminConfigFields: AdminConfigFieldDto[] = [];
   readonly serverVersion = payload.serverVersion();
   readonly queues = payload.queues();
   readonly notifications = payload.notifications();
@@ -954,7 +956,11 @@ export class MockData {
 
       const existing = asset.tags ?? [];
       const added = tags.filter((tag) => existing.every(({ id }) => id !== tag.id));
-      count += added.length;
+      if (added.length === 0) {
+        continue;
+      }
+
+      count++;
       this.assets.set(assetId, { ...asset, tags: [...existing, ...added] });
     }
     return count;

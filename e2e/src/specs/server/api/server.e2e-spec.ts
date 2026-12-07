@@ -109,7 +109,7 @@ describe('/server', () => {
         configFile: false,
         duplicateDetection: false,
         facialRecognition: false,
-        backups: false,
+        backups: true,
         map: true,
         reverseGeocoding: true,
         importFaces: false,
