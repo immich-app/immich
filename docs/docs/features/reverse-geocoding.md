@@ -70,7 +70,7 @@ Space in the dataset folder. The peaks were measured. The last column is the fol
 
 | Dataset              | Serving copy | Peak, first install | Peak, daily update | Needed for daily updates |
 | :------------------- | :----------- | :------------------ | :----------------- | :----------------------- |
-| Cities               | 201 MiB      | 302 MiB             | 508 MiB            | 570 MiB                  |
+| Cities               | 201 MiB      | 302 MiB             | 508 MiB            | 618 MiB                  |
 | Places and landmarks | 771 MiB      | 1.07 GiB            | 1.82 GiB           | 1.91 GiB                 |
 | Streets              | 3.66 GiB     | 3.98 GiB            | 7.64 GiB           | 7.73 GiB                 |
 | Street addresses     | 11.21 GiB    | 11.21 GiB           | 25.04 GiB          | 25.57 GiB                |
