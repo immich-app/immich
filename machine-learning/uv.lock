@@ -864,7 +864,7 @@ wheels = [
 
 [[package]]
 name = "immich-ml"
-version = "4.0.0rc0"
+version = "4.0.0rc1"
 source = { editable = "." }
 dependencies = [
     { name = "fastapi" },
