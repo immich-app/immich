@@ -94,7 +94,7 @@ export class HlsService extends BaseService {
     await this.requireAccess({ auth, permission: Permission.AssetView, ids: [assetId] });
 
     const session = await this.videoStreamRepository.getSession(sessionId);
-    if (!session) {
+    if (session?.assetId !== assetId) {
       throw new NotFoundException('Session not found');
     }
 
@@ -122,6 +122,12 @@ export class HlsService extends BaseService {
 
   async endSession(auth: AuthDto, assetId: string, sessionId: string): Promise<void> {
     await this.requireAccess({ auth, permission: Permission.AssetView, ids: [assetId] });
+
+    // no-op instead of 404: players also end sessions that already expired
+    const session = await this.videoStreamRepository.getSession(sessionId);
+    if (session?.assetId !== assetId) {
+      return;
+    }
 
     this.websocketRepository.serverSend('HlsSessionEnd', { sessionId });
   }
