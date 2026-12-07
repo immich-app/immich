@@ -52,12 +52,12 @@ export class SessionController {
     return this.service.deleteAll(auth);
   }
 
-  @Put(':id')
+  @Patch(':id')
   @Authenticated({ permission: Permission.SessionUpdate })
   @Endpoint({
     summary: 'Update a session',
     description: 'Update a specific session identified by id.',
-    history: new HistoryBuilder().added('v1').beta('v1').stable('v2').patchMigration('v3.0.0'),
+    history: new HistoryBuilder().added('v1').beta('v1').stable('v2').patchMigration('v3.0.0').patchDefault('v4.0.0'),
   })
   updateSession(
     @Auth() auth: AuthDto,
@@ -67,10 +67,11 @@ export class SessionController {
     return this.service.update(auth, id, dto);
   }
 
-  @Patch(':id')
+  // TODO(v5): remove in favor of PATCH
+  @Put(':id')
   @ApiExcludeEndpoint()
   @Authenticated({ permission: Permission.SessionUpdate })
-  updateSessionV3(
+  updateSessionPut(
     @Auth() auth: AuthDto,
     @Param() { id }: UUIDParamDto,
     @Body() dto: SessionUpdateDto,
