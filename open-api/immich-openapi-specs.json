@@ -23021,6 +23021,7 @@
           "password": {
             "description": "Current password",
             "example": "password",
+            "minLength": 1,
             "type": "string"
           }
         },
@@ -24401,6 +24402,7 @@
           "password": {
             "description": "User password",
             "example": "password",
+            "minLength": 1,
             "type": "string"
           }
         },
@@ -27436,6 +27438,7 @@
           "password": {
             "description": "User password (required if PIN code is not provided)",
             "example": "password",
+            "minLength": 1,
             "type": "string"
           },
           "pinCode": {
@@ -27455,6 +27458,7 @@
           "password": {
             "description": "User password (required if PIN code is not provided)",
             "example": "password",
+            "minLength": 1,
             "type": "string"
           },
           "pinCode": {
@@ -30189,6 +30193,7 @@
           "password": {
             "description": "User password (required if PIN code is not provided)",
             "example": "password",
+            "minLength": 1,
             "type": "string"
           },
           "pinCode": {
@@ -30357,6 +30362,7 @@
           "password": {
             "description": "Shared link password",
             "example": "password",
+            "minLength": 1,
             "type": "string"
           }
         },
@@ -30537,6 +30543,7 @@
           "password": {
             "description": "User password",
             "example": "password",
+            "minLength": 1,
             "type": "string"
           }
         },
@@ -35313,7 +35320,8 @@
             "type": "boolean"
           },
           "password": {
-            "description": "User password",
+            "description": "User password (required unless OAuth is enabled)",
+            "minLength": 1,
             "type": "string"
           },
           "pinCode": {
@@ -35348,8 +35356,7 @@
         },
         "required": [
           "email",
-          "name",
-          "password"
+          "name"
         ],
         "type": "object"
       },
@@ -35569,6 +35576,7 @@
           },
           "password": {
             "description": "User password",
+            "minLength": 1,
             "type": "string"
           },
           "pinCode": {
