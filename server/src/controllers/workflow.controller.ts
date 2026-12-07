@@ -77,13 +77,13 @@ export class WorkflowController {
     return this.service.share(auth, id);
   }
 
-  @Put(':id')
+  @Patch(':id')
   @Authenticated({ permission: Permission.WorkflowUpdate })
   @Endpoint({
     summary: 'Update a workflow',
     description:
       'Update the information of a specific workflow by its ID. This endpoint can be used to update the workflow name, description, trigger type, filters and actions order, etc.',
-    history: new HistoryBuilder().added('v3.0.0').patchMigration('v3.0.0'),
+    history: new HistoryBuilder().added('v3.0.0').patchMigration('v3.0.0').patchDefault('v4.0.0'),
   })
   updateWorkflow(
     @Auth() auth: AuthDto,
@@ -93,10 +93,11 @@ export class WorkflowController {
     return this.service.update(auth, id, dto);
   }
 
-  @Patch(':id')
+  // TODO(v5): remove in favor of PATCH
+  @Put(':id')
   @ApiExcludeEndpoint()
   @Authenticated({ permission: Permission.WorkflowUpdate })
-  updateWorkflowV3(
+  updateWorkflowPut(
     @Auth() auth: AuthDto,
     @Param() { id }: UUIDParamDto,
     @Body() dto: WorkflowUpdateDto,
