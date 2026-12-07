@@ -88,7 +88,7 @@ export type OAuthProfile = z.infer<typeof OAuthProfileSchema>;
 const LoginCredentialSchema = z
   .object({
     email: toEmail.describe('User email').meta({ example: 'testuser@email.com' }),
-    password: z.string().describe('User password').meta({ example: 'password' }),
+    password: z.string().min(1).describe('User password').meta({ example: 'password' }),
   })
   .meta({ id: 'LoginCredentialDto' });
 
@@ -120,6 +120,7 @@ const PinCodeResetSchema = z.object({
   pinCode: z.string().regex(pinCodeRegex).optional().describe('New PIN code (4-6 digits)').meta({ example: '123456' }),
   password: z
     .string()
+    .min(1)
     .optional()
     .describe('User password (required if PIN code is not provided)')
     .meta({ example: 'password' }),
@@ -156,7 +157,7 @@ export class LogoutResponseDto extends createZodDto({
 export class SignUpDto extends createZodDto(SignUpSchema) {}
 
 export class ChangePasswordDto extends createZodDto({
-  password: z.string().describe('Current password').meta({ example: 'password' }),
+  password: z.string().min(1).describe('Current password').meta({ example: 'password' }),
   newPassword: z.string().min(8).describe('New password (min 8 characters)').meta({ example: 'password' }),
   invalidateSessions: z.boolean().default(false).optional().describe('Invalidate all other sessions'),
 }) {}
