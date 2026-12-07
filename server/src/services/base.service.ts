@@ -6,6 +6,7 @@ import { StorageCore } from 'src/cores/storage.core.js';
 import { UserAdmin } from 'src/database.js';
 import { mapLoginResponse } from 'src/dtos/auth.dto.js';
 import { SystemConfig } from 'src/dtos/config.dto.js';
+import { SystemMetadataKey } from 'src/enum.js';
 import { AccessRepository } from 'src/repositories/access.repository.js';
 import { ActivityRepository } from 'src/repositories/activity.repository.js';
 import { AlbumUserRepository } from 'src/repositories/album-user.repository.js';
@@ -336,7 +337,12 @@ export class BaseService {
 
   async isSetupAvailable(): Promise<boolean> {
     const { setup } = this.configRepository.getEnv();
-    return setup.allow && !(await this.userRepository.hasAdmin());
+    if (!setup.allow) {
+      return false;
+    }
+
+    const state = await this.systemMetadataRepository.get(SystemMetadataKey.Setup);
+    return !state?.isComplete;
   }
 
   async requireSetupAvailable(): Promise<void> {
@@ -369,6 +375,10 @@ export class BaseService {
 
     const clusterGroup = await this.clusterGroupRepository.create();
     const user = await this.userRepository.create({ ...payload, clusterGroupId: clusterGroup.id });
+
+    if (dto.isAdmin) {
+      await this.systemMetadataRepository.set(SystemMetadataKey.Setup, { isComplete: true });
+    }
 
     await this.eventRepository.emit('UserCreate', user);
 
