@@ -3150,11 +3150,13 @@
             }
           },
           {
-            "description": "Album user ID, or \"me\" to reference the current user.",
+            "description": "Album user ID",
             "in": "path",
             "name": "userId",
             "required": true,
             "schema": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
               "type": "string"
             },
             "x-immich-history": [
@@ -3162,6 +3164,11 @@
                 "description": "\"me\" as a value is deprecated",
                 "state": "Updated",
                 "version": "v3"
+              },
+              {
+                "description": "\"me\" is no longer supported; use the user ID instead",
+                "state": "Updated",
+                "version": "v4.0.0"
               }
             ]
           }
@@ -3219,11 +3226,13 @@
             }
           },
           {
-            "description": "Album user ID, or \"me\" to reference the current user.",
+            "description": "Album user ID",
             "in": "path",
             "name": "userId",
             "required": true,
             "schema": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
               "type": "string"
             },
             "x-immich-history": [
@@ -3231,6 +3240,11 @@
                 "description": "\"me\" as a value is deprecated",
                 "state": "Updated",
                 "version": "v3"
+              },
+              {
+                "description": "\"me\" is no longer supported; use the user ID instead",
+                "state": "Updated",
+                "version": "v4.0.0"
               }
             ]
           }
