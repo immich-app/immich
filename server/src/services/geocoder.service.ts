@@ -8,8 +8,10 @@ import {
   GeocoderCleanupDelay,
   GeocoderHostOnlyPoiTier,
   GeocoderLockWarning,
+  GeocoderPlaceSearchBuildingWarning,
   GeocoderPlaceSearchWarning,
   GeocoderReconcileCron,
+  GeocoderSeedSearchDir,
   GeocoderValidationTimeout,
   GeocoderWeeklyAuditBytes,
 } from 'src/constants.js';
@@ -29,6 +31,7 @@ import {
   BootstrapEventPriority,
   DatabaseLock,
   GeocoderPhase,
+  GeocoderPlaceSearch,
   GeocoderPreset,
   ImmichWorker,
   JobName,
@@ -39,7 +42,7 @@ import {
 import type { AssetGeocodeUpdate } from 'src/repositories/asset.repository.js';
 import type { ArgOf } from 'src/repositories/event.repository.js';
 import type { GeocoderConfig } from 'src/repositories/geocoder-mirror.repository.js';
-import type { DatasetPaths } from 'src/repositories/geocoder.repository.js';
+import type { DatasetPaths, ServingGeneration } from 'src/repositories/geocoder.repository.js';
 import { Resource } from 'src/resource-paths.js';
 import { BaseService } from 'src/services/base.service.js';
 import type { GeocodingRequest, JobOf, SystemMetadata } from 'src/types.js';
@@ -213,7 +216,7 @@ export class GeocoderService extends BaseService {
     } catch (error) {
       this.logger.warn(`Checking geocoder volume: ${error}`);
     }
-    await this.reload();
+    await this.reload(true);
     if (this.scheduled) {
       this.cronRepository.update({ name: 'geocoder-reconcile', start: true });
     } else {
@@ -254,8 +257,9 @@ export class GeocoderService extends BaseService {
     await this.readerLock.acquire('reader', () => this.geocoderRepository.close());
   }
 
+  /** retrySeedSearch also queues a seed search build that failed for this bundled dataset before (at start-up). */
   @OnEvent({ name: 'GeocoderDatasetSwapped', server: true })
-  async reload() {
+  async reload(retrySeedSearch = false) {
     if (!this.enabled) {
       return;
     }
@@ -263,13 +267,82 @@ export class GeocoderService extends BaseService {
     if (this.enabled) {
       await this.openServing(state?.badGeneration, this.offlineSeed);
     }
-    if (this.enabled && this.worker === ImmichWorker.Microservices) {
-      try {
-        await this.startGeocodeRequest();
-      } catch (error) {
-        this.logger.warn(`Starting the requested re-geocode: ${error}`);
-      }
+    if (!this.enabled || this.worker !== ImmichWorker.Microservices) {
+      return;
     }
+    try {
+      await this.queueSeedSearch(state, retrySeedSearch);
+    } catch (error) {
+      this.logger.warn(`Queueing the place search build of the bundled dataset: ${error}`);
+    }
+    try {
+      await this.startGeocodeRequest();
+    } catch (error) {
+      this.logger.warn(`Starting the requested re-geocode: ${error}`);
+    }
+  }
+
+  private async queueSeedSearch(state: State | null, retry: boolean) {
+    const serving = this.geocoderRepository.serving();
+    if (serving?.source !== 'bundled' || this.geocoderRepository.hasPlaceSearch()) {
+      return;
+    }
+    const failed = state?.seedSearch?.name === serving.name && state.seedSearch.state === GeocoderPlaceSearch.Error;
+    if (!failed || retry) {
+      await this.jobRepository.queue({ name: JobName.GeocoderSeedSearch });
+    }
+  }
+
+  @OnJob({ name: JobName.GeocoderSeedSearch, queue: QueueName.GeocoderDataset })
+  async buildSeedSearch() {
+    const { enabled } = await this.datasetConfig(true);
+    if (!enabled) {
+      return JobStatus.Skipped;
+    }
+    return this.databaseRepository.withLock(DatabaseLock.GeocoderDataset, async () => {
+      const datasets = this.geocoderRepository;
+      const serving = datasets.serving();
+      if (serving?.source !== 'bundled' || datasets.hasPlaceSearch()) {
+        return JobStatus.Skipped;
+      }
+      const save = async (seedSearch: NonNullable<State['seedSearch']>) => {
+        const state = await this.systemMetadataRepository.get(stateKey);
+        await this.systemMetadataRepository.set(stateKey, { ...state, seedSearch });
+      };
+      const { name } = serving;
+      const { searchBytes, searchScratch } = geocoderSearchBudget(serving.stamp.selection);
+      const { availableBytes } = await datasets.disk(this.paths.root);
+      const shortfall = Math.max(0, searchBytes + searchScratch - availableBytes);
+      if (shortfall) {
+        const error = `Building the place search index needs ${shortfall} more bytes`;
+        this.logger.warn(error);
+        await save({ name, state: GeocoderPlaceSearch.Error, error, shortfall });
+        return JobStatus.Failed;
+      }
+      await save({ name, state: GeocoderPlaceSearch.Building });
+      const started = Date.now();
+      try {
+        if (!(await datasets.buildSeedSearch())) {
+          await save({ name, state: GeocoderPlaceSearch.Unavailable });
+          return JobStatus.Skipped;
+        }
+      } catch (error) {
+        await save({ name, state: GeocoderPlaceSearch.Error, error: errorMessage(error) });
+        throw error;
+      }
+      this.logger.log(`Built the place search index of ${name} in ${Date.now() - started} ms`);
+      await save({ name, state: GeocoderPlaceSearch.Ready });
+      await this.eventRepository.emit('GeocoderSearchReady');
+      return JobStatus.Success;
+    });
+  }
+
+  @OnEvent({ name: 'GeocoderSearchReady', server: true })
+  async reopenSeedSearch() {
+    if (!this.enabled) {
+      return;
+    }
+    await this.readerLock.acquire('reader', () => this.geocoderRepository.reopenSeedSearch());
   }
 
   private async openServing(badGeneration?: string, offlineSeed?: OfflineSeed) {
@@ -328,7 +401,7 @@ export class GeocoderService extends BaseService {
             throw new Error('The bundled geocoder dataset failed its integrity audit');
           }
         }
-        await datasets.openSeed(seed);
+        await datasets.openSeed({ root, seed });
       }
       return warning;
     });
@@ -360,7 +433,7 @@ export class GeocoderService extends BaseService {
       }
     }
     const request = await this.systemMetadataRepository.get(requestKey);
-    const searchWarning = serving && !this.geocoderRepository.hasPlaceSearch() ? GeocoderPlaceSearchWarning : undefined;
+    const placeSearch = this.placeSearch(serving, state);
     return mapGeocoderStatus(
       {
         enabled: config.enabled,
@@ -374,8 +447,31 @@ export class GeocoderService extends BaseService {
       serving,
       state,
       networkFilesystem,
-      [error, mountWarning, searchWarning].filter(Boolean).join(' ') || undefined,
+      placeSearch.state,
+      [error, mountWarning, placeSearch.warning].filter(Boolean).join(' ') || undefined,
     );
+  }
+
+  private placeSearch(serving: ServingGeneration | null, state: State | null) {
+    if (this.geocoderRepository.hasPlaceSearch()) {
+      return { state: GeocoderPlaceSearch.Ready };
+    }
+    if (!serving) {
+      return { state: GeocoderPlaceSearch.Unavailable };
+    }
+    const seedSearch =
+      serving.source === 'bundled' && state?.seedSearch?.name === serving.name ? state.seedSearch : null;
+    switch (seedSearch?.state) {
+      case GeocoderPlaceSearch.Building: {
+        return { state: GeocoderPlaceSearch.Building, warning: GeocoderPlaceSearchBuildingWarning };
+      }
+      case GeocoderPlaceSearch.Error: {
+        return { state: GeocoderPlaceSearch.Error, warning: `${GeocoderPlaceSearchWarning} ${seedSearch.error}` };
+      }
+      default: {
+        return { state: GeocoderPlaceSearch.Unavailable, warning: GeocoderPlaceSearchWarning };
+      }
+    }
   }
 
   async getPresets(dto: GeocoderPresetsQueryDto): Promise<GeocoderPresetsResponseDto> {
@@ -385,8 +481,9 @@ export class GeocoderService extends BaseService {
     ) as GeocoderConfig['customize'];
     const manifest = await this.cachedManifest(config);
     const seed = await this.geocoderRepository.seedInfo(this.paths.seed);
+    const seedBytes = seed && seed.bytes + (await this.seedSearchBytes(seed.stamp));
     const presets = Object.values(GeocoderPreset).map((preset) =>
-      this.presetCard({ ...config, preset, customize }, manifest, seed?.stamp ?? null, seed?.bytes ?? null),
+      this.presetCard({ ...config, preset, customize }, manifest, seed?.stamp ?? null, seedBytes),
     );
     return {
       catalogDate: manifest?.build.date ?? null,
@@ -396,6 +493,12 @@ export class GeocoderService extends BaseService {
         Object.entries(axes).map(([axis, key]) => [axis, manifest ? this.axisValues(manifest, key) : []]),
       ) as GeocoderPresetsResponseDto['axes'],
     };
+  }
+
+  /** The bundled dataset's place search index on this device, or the budget of the one it builds on first start. */
+  private async seedSearchBytes(seed: geocoder.Stamp) {
+    const built = await this.geocoderRepository.indexBytes(join(this.paths.root, GeocoderSeedSearchDir));
+    return built ?? geocoderSearchBudget(seed.selection).searchBytes;
   }
 
   private axisValues(manifest: geocoder.Manifest, key: keyof geocoder.Selection) {
@@ -619,8 +722,9 @@ export class GeocoderService extends BaseService {
     const current = await datasets.current(root);
     const generations = await datasets.generations(root);
     const names = generations.filter((name) => name !== current);
+    const seedSearchPending = !!current && (await this.sweepSeedSearch(root, current));
     if (!current || names.length === 0) {
-      return names.length > 0;
+      return names.length > 0 || seedSearchPending;
     }
     const { unsafeLocks } = await datasets.disk(root);
     const retired = await Promise.all(
@@ -631,13 +735,34 @@ export class GeocoderService extends BaseService {
     );
     retired.sort((a, b) => b.retired - a.retired);
     const cutoff = Date.now() - GeocoderCleanupDelay;
-    let pending = false;
+    let pending = seedSearchPending;
     for (const generation of unsafeLocks ? retired.slice(1) : retired) {
       if ((!unsafeLocks && generation.retired > cutoff) || !(await datasets.removeGeneration(root, generation.name))) {
         pending = true;
       }
     }
     return pending;
+  }
+
+  /**
+  Removes the bundled dataset's place search index once the live generation has served past the clean-up delay,
+  on a local filesystem. A later fallback to the bundled dataset builds it again. Returns true to check again later.
+  */
+  private async sweepSeedSearch(root: string, current: string) {
+    const datasets = this.geocoderRepository;
+    const index = join(root, GeocoderSeedSearchDir);
+    if (datasets.serving()?.name !== current || (await datasets.indexBytes(index)) === null) {
+      return false;
+    }
+    const { network } = await datasets.disk(root);
+    if (network) {
+      return false;
+    }
+    if ((await datasets.currentSince(root)) > Date.now() - GeocoderCleanupDelay) {
+      return true;
+    }
+    await datasets.remove(index);
+    return false;
   }
 
   private async retainedForPublish(root: string, unsafeLocks?: boolean) {

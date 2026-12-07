@@ -5,6 +5,7 @@ import {
   AudioCodec,
   CQMode,
   Colorspace,
+  GeocoderPlaceSearch,
   GeocoderPreset,
   GeocoderUpdates,
   ImageEffort,
@@ -132,6 +133,7 @@ const geocoderStatus = (): ResponseOf<'getGeocoderStatus'> => ({
   desiredSelection: null,
   serving: null,
   networkFilesystem: false,
+  placeSearch: GeocoderPlaceSearch.Unavailable,
   credits: [],
 });
 

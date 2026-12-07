@@ -1,7 +1,7 @@
 import request from 'supertest';
 import { GeocoderAdminController } from 'src/controllers/geocoder-admin.controller.js';
 import { defaults } from 'src/dtos/config.dto.js';
-import { GeocoderPreset, Permission } from 'src/enum.js';
+import { GeocoderPlaceSearch, GeocoderPreset, Permission } from 'src/enum.js';
 import { GeocoderService } from 'src/services/geocoder.service.js';
 import { ControllerContext, controllerSetup, mockBaseService } from 'test/utils.js';
 
@@ -32,6 +32,7 @@ describe(GeocoderAdminController.name, () => {
         desiredSelection: null,
         serving: null,
         networkFilesystem: false,
+        placeSearch: GeocoderPlaceSearch.Unavailable,
         credits: [],
       });
       await request(ctx.getHttpServer()).get('/admin/geocoder/status').expect(200);

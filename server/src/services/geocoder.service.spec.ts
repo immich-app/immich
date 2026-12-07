@@ -1,10 +1,16 @@
 import type { geocoder } from '@immich/native-core';
 import { BadRequestException } from '@nestjs/common';
-import { GeocoderPlaceSearchWarning } from 'src/constants.js';
+import {
+  GeocoderCleanupDelay,
+  GeocoderPlaceSearchBuildingWarning,
+  GeocoderPlaceSearchWarning,
+  GeocoderSearchBudget,
+} from 'src/constants.js';
 import { defaults } from 'src/dtos/config.dto.js';
 import {
   DatabaseLock,
   GeocoderPhase,
+  GeocoderPlaceSearch,
   GeocoderPreset,
   GeocoderUpdates,
   ImmichWorker,
@@ -786,6 +792,220 @@ describe(GeocoderService.name, () => {
   });
 });
 
+const seedLive = { ...serving, name: 'latest', path: '/datasets/generations/latest', source: 'live' as const };
+const seedSetup = () => {
+  const context = setup();
+  context.mocks.geocoder.hasPlaceSearch.mockReturnValue(false);
+  context.mocks.geocoder.buildSeedSearch.mockResolvedValue(true);
+  context.mocks.geocoder.indexBytes.mockResolvedValue(null);
+  context.mocks.geocoder.disk.mockResolvedValue({ availableBytes: 1024 ** 3, network: false });
+  return context;
+};
+const savedSeedSearch = (mocks: ReturnType<typeof setup>['mocks']) =>
+  mocks.systemMetadata.set.mock.calls.map(([, value]) => (value as { seedSearch?: unknown }).seedSearch);
+const sweepSetup = (servedFor: number, network = false) => {
+  const context = seedSetup();
+  const { mocks } = context;
+  mocks.geocoder.serving.mockReturnValue(seedLive);
+  mocks.geocoder.current.mockResolvedValue(seedLive.name);
+  mocks.geocoder.generations.mockResolvedValue([seedLive.name]);
+  mocks.geocoder.indexBytes.mockResolvedValue(63_000_000);
+  mocks.geocoder.disk.mockResolvedValue({ availableBytes: 1000, network });
+  mocks.geocoder.currentSince.mockResolvedValue(Date.now() - servedFor);
+  return context;
+};
+
+describe('seed place search', () => {
+  it('queues the seed index build before the install on first start', async () => {
+    const { sut, config, mocks } = seedSetup();
+    await sut.onBootstrap({ newConfig: config });
+    expect(mocks.job.queue.mock.calls.map(([{ name }]) => name)).toEqual([
+      JobName.GeocoderSeedSearch,
+      JobName.GeocoderCleanup,
+      JobName.GeocoderInstall,
+    ]);
+  });
+
+  it('queues the seed index build with updates off', async () => {
+    const { sut, config, mocks } = seedSetup();
+    config.reverseGeocoding.geocoder.updates = GeocoderUpdates.Off;
+    await sut.onBootstrap({ newConfig: config });
+    expect(mocks.job.queue.mock.calls.map(([{ name }]) => name)).toEqual([
+      JobName.GeocoderSeedSearch,
+      JobName.GeocoderCleanup,
+    ]);
+  });
+
+  it.each([
+    [
+      'the API worker',
+      (mocks: ReturnType<typeof setup>['mocks']) => mocks.config.getWorker.mockReturnValue(ImmichWorker.Api),
+    ],
+    [
+      'a seed that searches',
+      (mocks: ReturnType<typeof setup>['mocks']) => mocks.geocoder.hasPlaceSearch.mockReturnValue(true),
+    ],
+    [
+      'a live generation',
+      (mocks: ReturnType<typeof setup>['mocks']) => mocks.geocoder.serving.mockReturnValue(seedLive),
+    ],
+  ])('queues no seed index build on %s', async (_, arrange) => {
+    const { sut, config, mocks } = seedSetup();
+    arrange(mocks);
+    await sut.onBootstrap({ newConfig: config });
+    expect(mocks.job.queue).not.toHaveBeenCalledWith({ name: JobName.GeocoderSeedSearch });
+  });
+
+  it('retries a failed seed index build at start-up but not on a periodic reload', async () => {
+    const { sut, config, mocks } = seedSetup();
+    mocks.systemMetadata.get.mockResolvedValue({
+      seedSearch: { name: serving.name, state: GeocoderPlaceSearch.Error, error: 'disk full' },
+    });
+    await sut.onBootstrap({ newConfig: config });
+    expect(mocks.job.queue).toHaveBeenCalledWith({ name: JobName.GeocoderSeedSearch });
+    mocks.job.queue.mockClear();
+    await sut.reload();
+    expect(mocks.job.queue).not.toHaveBeenCalled();
+    mocks.systemMetadata.get.mockResolvedValue({
+      seedSearch: { name: 'bundled-2026-11-01', state: GeocoderPlaceSearch.Error, error: 'disk full' },
+    });
+    await sut.reload();
+    expect(mocks.job.queue).toHaveBeenCalledExactlyOnceWith({ name: JobName.GeocoderSeedSearch });
+  });
+
+  it('builds the seed index under the dataset lock and tells every worker', async () => {
+    const { sut, config, mocks } = seedSetup();
+    await sut.onBootstrap({ newConfig: config });
+    mocks.geocoder.buildSeedSearch.mockImplementation(() => {
+      expect(savedSeedSearch(mocks)).toEqual([{ name: serving.name, state: GeocoderPlaceSearch.Building }]);
+      return Promise.resolve(true);
+    });
+    expect(await sut.buildSeedSearch()).toBe(JobStatus.Success);
+    expect(mocks.database.withLock).toHaveBeenCalledWith(DatabaseLock.GeocoderDataset, expect.any(Function));
+    expect(mocks.geocoder.disk).toHaveBeenCalledWith('/datasets');
+    expect(savedSeedSearch(mocks)).toEqual([
+      { name: serving.name, state: GeocoderPlaceSearch.Building },
+      { name: serving.name, state: GeocoderPlaceSearch.Ready },
+    ]);
+    expect(mocks.event.emit).toHaveBeenCalledExactlyOnceWith('GeocoderSearchReady');
+  });
+
+  it('records the shortfall instead of building without the free space', async () => {
+    const { sut, config, mocks } = seedSetup();
+    await sut.onBootstrap({ newConfig: config });
+    const { searchBytes, searchScratch } = GeocoderSearchBudget.cities;
+    mocks.geocoder.disk.mockResolvedValue({ availableBytes: searchBytes, network: false });
+    expect(await sut.buildSeedSearch()).toBe(JobStatus.Failed);
+    expect(mocks.geocoder.buildSeedSearch).not.toHaveBeenCalled();
+    expect(savedSeedSearch(mocks)).toEqual([
+      {
+        name: serving.name,
+        state: GeocoderPlaceSearch.Error,
+        error: `Building the place search index needs ${searchScratch} more bytes`,
+        shortfall: searchScratch,
+      },
+    ]);
+    expect(mocks.event.emit).not.toHaveBeenCalled();
+  });
+
+  it('records a failed seed index build', async () => {
+    const { sut, config, mocks } = seedSetup();
+    await sut.onBootstrap({ newConfig: config });
+    mocks.geocoder.buildSeedSearch.mockRejectedValue(new Error('sort failed'));
+    await expect(sut.buildSeedSearch()).rejects.toThrow('sort failed');
+    expect(savedSeedSearch(mocks).at(-1)).toEqual({
+      name: serving.name,
+      state: GeocoderPlaceSearch.Error,
+      error: 'sort failed',
+    });
+  });
+
+  it.each([
+    [
+      'a live generation serves',
+      (mocks: ReturnType<typeof setup>['mocks']) => mocks.geocoder.serving.mockReturnValue(seedLive),
+    ],
+    [
+      'the seed already searches',
+      (mocks: ReturnType<typeof setup>['mocks']) => mocks.geocoder.hasPlaceSearch.mockReturnValue(true),
+    ],
+  ])('skips the seed index build when %s', async (_, arrange) => {
+    const { sut, config, mocks } = seedSetup();
+    await sut.onBootstrap({ newConfig: config });
+    arrange(mocks);
+    expect(await sut.buildSeedSearch()).toBe(JobStatus.Skipped);
+    expect(mocks.geocoder.buildSeedSearch).not.toHaveBeenCalled();
+  });
+
+  it('reopens the seed index when another worker built it', async () => {
+    const { sut, config, mocks } = seedSetup();
+    mocks.config.getWorker.mockReturnValue(ImmichWorker.Api);
+    await sut.onBootstrap({ newConfig: config });
+    await sut.reopenSeedSearch();
+    expect(mocks.geocoder.reopenSeedSearch).toHaveBeenCalledOnce();
+  });
+
+  it('reports the seed index state in the status', async () => {
+    const { sut, mocks } = seedSetup();
+    expect(await sut.getStatus()).toMatchObject({
+      placeSearch: GeocoderPlaceSearch.Unavailable,
+      error: GeocoderPlaceSearchWarning,
+    });
+    mocks.systemMetadata.get.mockResolvedValue({
+      seedSearch: { name: serving.name, state: GeocoderPlaceSearch.Building },
+    });
+    expect(await sut.getStatus()).toMatchObject({
+      placeSearch: GeocoderPlaceSearch.Building,
+      error: GeocoderPlaceSearchBuildingWarning,
+    });
+    mocks.systemMetadata.get.mockResolvedValue({
+      seedSearch: { name: serving.name, state: GeocoderPlaceSearch.Error, error: 'sort failed' },
+    });
+    expect(await sut.getStatus()).toMatchObject({
+      placeSearch: GeocoderPlaceSearch.Error,
+      error: `${GeocoderPlaceSearchWarning} sort failed`,
+    });
+    mocks.systemMetadata.get.mockResolvedValue({
+      seedSearch: { name: 'bundled-2026-11-01', state: GeocoderPlaceSearch.Building },
+    });
+    expect(await sut.getStatus()).toMatchObject({ placeSearch: GeocoderPlaceSearch.Unavailable });
+    mocks.geocoder.hasPlaceSearch.mockReturnValue(true);
+    const ready = await sut.getStatus();
+    expect(ready.placeSearch).toBe(GeocoderPlaceSearch.Ready);
+    expect(ready.error).toBeUndefined();
+  });
+
+  describe('clean-up', () => {
+    it('removes the seed index once the live generation has served past the delay', async () => {
+      const { sut, mocks } = sweepSetup(GeocoderCleanupDelay + 1000);
+      await sut.cleanup();
+      expect(mocks.geocoder.indexBytes).toHaveBeenCalledWith('/datasets/seed-search');
+      expect(mocks.geocoder.remove).toHaveBeenCalledWith('/datasets/seed-search');
+      expect(mocks.job.queue).not.toHaveBeenCalled();
+    });
+
+    it('keeps the seed index until the live generation has served past the delay', async () => {
+      const { sut, mocks } = sweepSetup(1000);
+      await sut.cleanup();
+      expect(mocks.geocoder.remove).not.toHaveBeenCalledWith('/datasets/seed-search');
+      expect(mocks.job.queue).toHaveBeenCalledExactlyOnceWith({ name: JobName.GeocoderCleanup });
+    });
+
+    it('keeps the seed index on a network filesystem', async () => {
+      const { sut, mocks } = sweepSetup(GeocoderCleanupDelay + 1000, true);
+      await sut.cleanup();
+      expect(mocks.geocoder.remove).not.toHaveBeenCalledWith('/datasets/seed-search');
+    });
+
+    it('keeps the seed index while the bundled dataset serves', async () => {
+      const { sut, mocks } = sweepSetup(GeocoderCleanupDelay + 1000);
+      mocks.geocoder.serving.mockReturnValue(serving);
+      await sut.cleanup();
+      expect(mocks.geocoder.remove).not.toHaveBeenCalledWith('/datasets/seed-search');
+    });
+  });
+});
+
 describe('geocoder presets', () => {
   const seedStamp = { ...stamp, buildDate: '2026-11-30' };
   const catalog = {
@@ -805,6 +1025,7 @@ describe('geocoder presets', () => {
   const presetSetup = () => {
     const context = setup();
     context.mocks.geocoder.seedInfo.mockResolvedValue({ stamp: seedStamp, bytes: 201 });
+    context.mocks.geocoder.indexBytes.mockResolvedValue(60);
     context.mocks.geocoder.cachedManifest.mockResolvedValue(null);
     return context;
   };
@@ -828,7 +1049,7 @@ describe('geocoder presets', () => {
         names: 'en',
       },
       downloadBytes: null,
-      diskBytes: 201,
+      diskBytes: 261,
       updateBytes: null,
     });
     expect(result.presets[1]).toMatchObject({ preset: GeocoderPreset.Standard, available: false, bundled: false });
@@ -840,6 +1061,17 @@ describe('geocoder presets', () => {
     expect(mocks.geocoder.planUpdate).not.toHaveBeenCalled();
     expect(mocks.geocoder.seedInfo).toHaveBeenCalledExactlyOnceWith('/build/geocoder/cities');
     expect(mocks.geocoder.seedStamp).not.toHaveBeenCalled();
+    expect(mocks.geocoder.indexBytes).toHaveBeenCalledExactlyOnceWith('/datasets/seed-search');
+  });
+
+  it('counts the seed index the device builds on first start in the bundled disk cost', async () => {
+    const { sut, mocks } = presetSetup();
+    mocks.geocoder.indexBytes.mockResolvedValue(null);
+    const result = await sut.getPresets({});
+    expect(result.presets[0]).toMatchObject({
+      bundled: true,
+      diskBytes: 201 + GeocoderSearchBudget.cities.searchBytes,
+    });
   });
 
   it('sizes each preset as a fresh install of the cached catalog', async () => {

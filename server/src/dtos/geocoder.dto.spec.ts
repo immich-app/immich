@@ -5,7 +5,7 @@ import {
   mapGeocoderCredit,
   mapGeocoderStatus,
 } from 'src/dtos/geocoder.dto.js';
-import { GeocoderPhase, GeocoderPreset } from 'src/enum.js';
+import { GeocoderPhase, GeocoderPlaceSearch, GeocoderPreset } from 'src/enum.js';
 
 it.each([
   ['https://example.com/dataset', true],
@@ -24,19 +24,28 @@ it.each([
 
 it('maps the status to the public selection and excludes private metadata', () => {
   const selection = { region: 'test', mode: 'admin', poi_tier: 'major', water: 'none', quality: 'full', names: 'en' };
-  const state = { private: true, phase: GeocoderPhase.Downloading };
+  const seedSearch = { name: 'bundled-2026-12-02', state: GeocoderPlaceSearch.Building };
+  const state = { private: true, phase: GeocoderPhase.Downloading, seedSearch };
   const result = mapGeocoderStatus(
     { enabled: true, desiredPreset: GeocoderPreset.Cities, credits: [] },
     selection,
     null,
     state,
     false,
+    GeocoderPlaceSearch.Building,
   );
   expect(result.desiredSelection).toMatchObject({ poiTier: 'major' });
   expect(result.desiredSelection).not.toHaveProperty('poi_tier');
   expect(result).not.toHaveProperty('private');
+  expect(result).not.toHaveProperty('seedSearch');
+  expect(result.placeSearch).toBe(GeocoderPlaceSearch.Building);
   expect(GeocoderStatusResponseDto.schema.safeParse(result).success).toBe(true);
-  for (const invalid of [{ phase: 'other' }, { desiredPreset: 'other' }, { lastAudit: 'yesterday' }]) {
+  for (const invalid of [
+    { phase: 'other' },
+    { desiredPreset: 'other' },
+    { lastAudit: 'yesterday' },
+    { placeSearch: 'other' },
+  ]) {
     expect(GeocoderStatusResponseDto.schema.safeParse({ ...result, ...invalid }).success).toBe(false);
   }
 });
@@ -55,6 +64,7 @@ it('reports a serving generation with a retired publisher preset', () => {
     },
     null,
     false,
+    GeocoderPlaceSearch.Ready,
   );
   expect(result.serving?.preset).toBeNull();
   expect(GeocoderStatusResponseDto.schema.safeParse(result).success).toBe(true);

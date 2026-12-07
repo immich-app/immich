@@ -663,6 +663,8 @@ export type GeocoderStatusResponseDto = {
     networkFilesystem: boolean;
     /** Latest dataset job phase */
     phase?: GeocoderPhase;
+    /** Whether place search answers on this worker */
+    placeSearch: GeocoderPlaceSearch;
     /** Bytes required to stage the update */
     requiredBytes?: number;
     /** Generation currently open on this worker */
@@ -8960,6 +8962,12 @@ export enum GeocoderPhase {
     Ready = "ready",
     Error = "error"
 }
+export enum GeocoderPlaceSearch {
+    Ready = "ready",
+    Building = "building",
+    Error = "error",
+    Unavailable = "unavailable"
+}
 export enum GeocoderSource {
     Bundled = "bundled",
     Live = "live"
@@ -9429,7 +9437,8 @@ export enum JobName {
     IntegrityDeleteReports = "IntegrityDeleteReports",
     GeocoderInstall = "GeocoderInstall",
     GeocoderUpdate = "GeocoderUpdate",
-    GeocoderCleanup = "GeocoderCleanup"
+    GeocoderCleanup = "GeocoderCleanup",
+    GeocoderSeedSearch = "GeocoderSeedSearch"
 }
 export enum GeoSummaryGroup {
     Countries = "countries",

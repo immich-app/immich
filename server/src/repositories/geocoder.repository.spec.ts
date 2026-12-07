@@ -48,6 +48,8 @@ describe(GeocoderRepository.name, () => {
 
   const placeSearchOptions = { lang: 'en-GB', lat: 0, lon: -108, zoom: 0 };
   const seed = () => join(root, 'seed');
+  const paths = () => ({ root, seed: seed() });
+  const seedSearch = () => join(root, 'seed-search');
 
   const writeSeed = async () => {
     await mkdir(seed());
@@ -67,11 +69,11 @@ describe(GeocoderRepository.name, () => {
   it.each(['v2', 'v3'] as const)('passes supported options to the %s search engine', async (engine) => {
     await writeSeed();
     const handle = placeReader(engine);
-    await datasets.openSeed(seed());
+    await datasets.openSeed(paths());
 
     await expect(datasets.searchPlaces('Fixture', placeSearchOptions)).resolves.toEqual([]);
     expect(datasets.hasPlaceSearch()).toBe(true);
-    expect(handle.openPlaceSearch).toHaveBeenCalledExactlyOnceWith({ build: 'never' });
+    expect(handle.openPlaceSearch).toHaveBeenCalledExactlyOnceWith({ build: 'never', indexDir: seedSearch() });
     expect(handle.searchPlaces).toHaveBeenCalledExactlyOnceWith(
       'Fixture',
       20,
@@ -98,7 +100,7 @@ describe(GeocoderRepository.name, () => {
     Object.assign(handle, { credits: vi.fn().mockReturnValue(credits) });
 
     expect(datasets.credits()).toEqual([]);
-    await datasets.openSeed(seed());
+    await datasets.openSeed(paths());
 
     expect(datasets.credits()).toEqual(credits);
   });
@@ -113,23 +115,139 @@ describe(GeocoderRepository.name, () => {
     { engine: 'mixed', reason: 'The installed regions ship different place search engines' },
   ] as const)('finds no places if opening the $engine index fails', async ({ engine, reason }) => {
     await writeSeed();
+    await datasets.init(root);
+    await mkdir(join(root, 'generations', 'latest'));
+    await writeFile(
+      join(root, 'generations', 'latest', '.generation.json'),
+      await readFile(join(seed(), '.generation.json')),
+    );
     const handle = placeReader(engine);
     const warn = vi.spyOn(logger, 'warn').mockImplementation(() => {});
     handle.openPlaceSearch.mockRejectedValue(new Error(reason));
-    await datasets.openSeed(seed());
+    await datasets.openLive(root, 'latest');
 
-    expect(datasets.serving()?.path).toBe(seed());
+    expect(datasets.serving()?.name).toBe('latest');
     await expect(datasets.searchPlaces('Fixture', placeSearchOptions)).resolves.toEqual([]);
     expect(datasets.hasPlaceSearch()).toBe(false);
     expect(handle.searchPlaces).not.toHaveBeenCalled();
     expect(warn).toHaveBeenCalledExactlyOnceWith(expect.stringContaining(reason));
   });
 
+  it('serves the seed before its place search index opens, and logs a missing index at debug level', async () => {
+    await writeSeed();
+    const handle = placeReader('v3');
+    const search = Promise.withResolvers<string>();
+    handle.openPlaceSearch.mockReturnValueOnce(search.promise);
+    const warn = vi.spyOn(logger, 'warn').mockImplementation(() => {});
+    const debug = vi.spyOn(logger, 'debug').mockImplementation(() => {});
+    const opening = datasets.openSeed(paths());
+    await vi.waitFor(() => expect(handle.openPlaceSearch).toHaveBeenCalledOnce());
+    expect(datasets.serving()?.name).toBe('bundled-2026-12-02');
+    expect(datasets.hasPlaceSearch()).toBe(false);
+    search.reject(new Error('missing search index'));
+    await opening;
+    expect(datasets.hasPlaceSearch()).toBe(false);
+    expect(debug).toHaveBeenCalledExactlyOnceWith(expect.stringContaining('missing search index'));
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  it('builds the seed index at background priority into the seed-search directory', async () => {
+    await writeSeed();
+    const handle = placeReader('v3');
+    handle.openPlaceSearch.mockRejectedValueOnce(new Error('missing search index'));
+    vi.spyOn(logger, 'debug').mockImplementation(() => {});
+    await expect(datasets.buildSeedSearch()).resolves.toBe(false);
+    await datasets.openSeed(paths());
+    expect(datasets.hasPlaceSearch()).toBe(false);
+
+    await expect(datasets.buildSeedSearch()).resolves.toBe(true);
+    expect(handle.openPlaceSearch).toHaveBeenLastCalledWith({
+      build: 'ifStale',
+      indexDir: seedSearch(),
+      background: true,
+    });
+    expect(datasets.hasPlaceSearch()).toBe(true);
+    await expect(datasets.buildSeedSearch()).resolves.toBe(true);
+    expect(handle.openPlaceSearch).toHaveBeenCalledTimes(2);
+  });
+
+  it('leaves a reader that replaced the seed during its index build alone', async () => {
+    await writeSeed();
+    const bundled = placeReader('v3');
+    bundled.openPlaceSearch.mockRejectedValueOnce(new Error('missing search index'));
+    vi.spyOn(logger, 'debug').mockImplementation(() => {});
+    await datasets.openSeed(paths());
+    const build = Promise.withResolvers<string>();
+    bundled.openPlaceSearch.mockReturnValueOnce(build.promise);
+    const building = datasets.buildSeedSearch();
+
+    await datasets.init(root);
+    await mkdir(join(root, 'generations', 'latest'));
+    await writeFile(
+      join(root, 'generations', 'latest', '.generation.json'),
+      await readFile(join(seed(), '.generation.json')),
+    );
+    const live = placeReader('v3');
+    live.openPlaceSearch.mockRejectedValueOnce(new Error('no index'));
+    vi.spyOn(logger, 'warn').mockImplementation(() => {});
+    const swap = datasets.openLive(root, 'latest');
+    await vi.waitFor(() => expect(datasets.serving()?.name).toBe('latest'));
+    build.resolve('built');
+    await building;
+    await swap;
+    expect(datasets.hasPlaceSearch()).toBe(false);
+  });
+
+  it('builds no seed index for a live generation', async () => {
+    await writeSeed();
+    await datasets.init(root);
+    await mkdir(join(root, 'generations', 'latest'));
+    await writeFile(
+      join(root, 'generations', 'latest', '.generation.json'),
+      await readFile(join(seed(), '.generation.json')),
+    );
+    const live = placeReader('v3');
+    live.openPlaceSearch.mockRejectedValueOnce(new Error('no index'));
+    vi.spyOn(logger, 'warn').mockImplementation(() => {});
+    await datasets.openLive(root, 'latest');
+    await expect(datasets.buildSeedSearch()).resolves.toBe(false);
+    await datasets.reopenSeedSearch();
+    expect(live.openPlaceSearch).toHaveBeenCalledOnce();
+  });
+
+  it('reopens the seed index after another worker built it, without waiting on a running build', async () => {
+    await writeSeed();
+    const handle = placeReader('v3');
+    vi.spyOn(logger, 'debug').mockImplementation(() => {});
+    handle.openPlaceSearch.mockRejectedValueOnce(new Error('missing search index'));
+    await datasets.openSeed(paths());
+    handle.openPlaceSearch.mockRejectedValueOnce(new Error(`search index is being built at ${seedSearch()}`));
+    await datasets.reopenSeedSearch();
+    expect(datasets.hasPlaceSearch()).toBe(false);
+
+    await datasets.reopenSeedSearch();
+    expect(handle.openPlaceSearch).toHaveBeenLastCalledWith({ build: 'never', indexDir: seedSearch() });
+    expect(datasets.hasPlaceSearch()).toBe(true);
+    await datasets.reopenSeedSearch();
+    expect(handle.openPlaceSearch).toHaveBeenCalledTimes(3);
+  });
+
+  it('sizes an index directory and reads when the current generation was published', async () => {
+    await expect(datasets.indexBytes(seedSearch())).resolves.toBeNull();
+    await mkdir(join(seedSearch(), 'planet'), { recursive: true });
+    await writeFile(join(seedSearch(), 'search_meta.json'), '{}');
+    await writeFile(join(seedSearch(), 'planet', 'core.ent'), 'abcd');
+    await expect(datasets.indexBytes(seedSearch())).resolves.toBe(6);
+    await writeFile(join(root, 'current'), 'latest');
+    await utimes(join(root, 'current'), 1000, 1000);
+    await expect(datasets.currentSince(root)).resolves.toBe(1_000_000);
+  });
+
   it('searches the new reader while the previous reader closes', async () => {
     await writeSeed();
     const bundled = placeReader('v2');
     const closed = Promise.withResolvers<void>();
-    await datasets.openSeed(seed());
+    await datasets.openSeed(paths());
     await datasets.init(root);
     await mkdir(join(root, 'generations', 'updated'));
     await writeFile(

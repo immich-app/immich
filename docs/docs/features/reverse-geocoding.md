@@ -76,7 +76,7 @@ Space in the dataset folder. The peaks were measured. The last column is the fol
 | Street addresses     | 11.21 GiB    | 11.21 GiB           | 25.04 GiB          | 25.57 GiB                |
 | Maximum quality      | 11.80 GiB    | 11.80 GiB           | 26.21 GiB          | 26.74 GiB                |
 
-Each install and update checks the free space before it writes anything and reports the shortfall in the status. The check asks for a little more than an update uses, so plan the dataset folder for the **Needed for daily updates** column. The settings card shows only the free space the first install needs. When you switch away from a downloaded dataset, the old one keeps answering until the new one is ready, so the first install needs that free space beside the old serving copy. The Cities dataset in the image is on container storage and takes no space in the dataset folder. Old copies are deleted an hour after the switch, once no worker uses them.
+Each install and update checks the free space before it writes anything and reports the shortfall in the status. The check asks for a little more than an update uses, so plan the dataset folder for the **Needed for daily updates** column. The settings card shows only the free space the first install needs. When you switch away from a downloaded dataset, the old one keeps answering until the new one is ready, so the first install needs that free space beside the old serving copy. The Cities dataset in the image is on container storage. Only its place search index, about 70 MB, goes in the dataset folder: the server builds it there when it first starts, and deletes it an hour after a downloaded dataset takes over. Old copies are deleted an hour after the switch, once no worker uses them.
 
 On a filesystem without hard links, an update copies the files it would link, which needs up to another serving copy of free space.
 
@@ -86,6 +86,7 @@ With **Dataset updates** set to **Download from the dataset mirror**, the defaul
 
 - The mirror publishes a new build every day and keeps the daily patches for up to 14 days. A dataset within that window usually downloads only the patches, about 100 KB a day for Cities. An older dataset downloads in full.
 - The Cities dataset in the image is usually two to four weeks old by the time you install a release. The first check therefore usually downloads Cities in full, about 94 MiB, once.
+- The Cities dataset in the image ships without its place search index. On first start, and with updates off too, the server builds it first, in the background (under a minute on most servers). Place search finds no places until then, and reverse geocoding answers throughout.
 - An update verifies every file against the published checksums, builds the place search index on your server, tests the new copy and then switches all workers to it. The dataset in use keeps answering until the switch.
 - When the mirror cannot be reached or an update fails, Immich keeps the dataset it has and tries again at the next check. The status shows the error.
 - The nightly check also rereads the dataset in use and compares it with its checksums: every night for datasets under 1 GiB, once a week for larger ones. A damaged copy is downloaded again, and the Cities dataset in the image answers in the meantime.

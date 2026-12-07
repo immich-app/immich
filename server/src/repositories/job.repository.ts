@@ -290,6 +290,9 @@ export class JobRepository {
           removeOnFail: true,
         };
       }
+      case JobName.GeocoderSeedSearch: {
+        return { jobId: 'geocoder-seed-search', removeOnComplete: true, removeOnFail: true };
+      }
       case JobName.GeocoderCleanup: {
         return {
           delay: GeocoderCleanupDelay,

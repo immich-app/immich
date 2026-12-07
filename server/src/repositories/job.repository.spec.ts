@@ -68,6 +68,15 @@ describe(JobRepository.name, () => {
     });
   });
 
+  it('keeps one pending seed place search build and permits a retry after it settles', () => {
+    const sut = newJobRepository(newFailedQueue(0));
+    expect(sut['getJobOptions']({ name: JobName.GeocoderSeedSearch })).toEqual({
+      jobId: 'geocoder-seed-search',
+      removeOnComplete: true,
+      removeOnFail: true,
+    });
+  });
+
   it('delays and deduplicates cleanup until after the retirement grace period', () => {
     const sut = newJobRepository(newFailedQueue(0));
     expect(sut['getJobOptions']({ name: JobName.GeocoderCleanup })).toEqual({

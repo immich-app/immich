@@ -1,15 +1,26 @@
 import type { Kysely } from 'kysely';
 import { randomUUID } from 'node:crypto';
+import { GeocoderCleanupDelay } from 'src/constants.js';
 import { DATABASE_PARAMETER_CHUNK_SIZE } from 'src/decorators.js';
 import { defaults } from 'src/dtos/config.dto.js';
-import { GeocoderPhase, GeocoderUpdates, JobName, JobStatus, SystemMetadataKey } from 'src/enum.js';
+import {
+  GeocoderPhase,
+  GeocoderPlaceSearch,
+  GeocoderUpdates,
+  ImmichWorker,
+  JobName,
+  JobStatus,
+  SystemMetadataKey,
+} from 'src/enum.js';
 import { AssetJobRepository } from 'src/repositories/asset-job.repository.js';
 import { AssetRepository } from 'src/repositories/asset.repository.js';
 import { ConfigRepository } from 'src/repositories/config.repository.js';
+import { CronRepository } from 'src/repositories/cron.repository.js';
+import { CryptoRepository } from 'src/repositories/crypto.repository.js';
 import { DatabaseRepository } from 'src/repositories/database.repository.js';
 import { EventRepository } from 'src/repositories/event.repository.js';
 import { GeocoderMirrorRepository, type DatasetManifest } from 'src/repositories/geocoder-mirror.repository.js';
-import { GeocoderRepository } from 'src/repositories/geocoder.repository.js';
+import { GeocoderRepository, type ServingGeneration } from 'src/repositories/geocoder.repository.js';
 import { JobRepository } from 'src/repositories/job.repository.js';
 import { LoggingRepository } from 'src/repositories/logging.repository.js';
 import { SystemMetadataRepository } from 'src/repositories/system-metadata.repository.js';
@@ -254,4 +265,267 @@ it('reads stored points for more IDs than one query can bind', async () => {
   await ctx.newExif({ assetId: asset.id, latitude: 39, longitude: -108 });
   const ids = [...Array.from({ length: 2 * DATABASE_PARAMETER_CHUNK_SIZE }, () => randomUUID()), asset.id];
   expect(await repo.getExifLocations(ids)).toMatchObject([{ assetId: asset.id, latitude: 39 }]);
+});
+
+const geocoderState = () => new SystemMetadataRepository(database).get(SystemMetadataKey.GeocoderState);
+const placeSearchOf = async (sut: GeocoderService) => {
+  const { placeSearch } = await sut.getStatus();
+  return placeSearch;
+};
+
+describe('the seed place search index', () => {
+  const root = '/datasets';
+  const index = `${root}/seed-search`;
+  const seedOf = (buildDate: string): ServingGeneration => ({
+    name: `bundled-${buildDate}`,
+    source: 'bundled',
+    path: '/build/geocoder/cities',
+    bytes: 40,
+    stamp: { ...geocoderStamp, buildDate },
+  });
+  const live: ServingGeneration = {
+    name: 'latest',
+    source: 'live',
+    path: `${root}/generations/latest`,
+    bytes: 50,
+    stamp: { ...geocoderStamp, buildDate: '2026-12-03' },
+  };
+
+  /** One device: the seed index on its disk, the current pointer, and each worker's reader. */
+  const newDevice = (seed: ServingGeneration) => {
+    const disk = { seedIndex: null as string | null, current: null as string | null, builds: 0, seed };
+    const config = structuredClone(defaults);
+    const workers: { sut: GeocoderService }[] = [];
+    const newWorker = (worker: ImmichWorker) => {
+      const { sut, ctx } = newMediumService(GeocoderService, {
+        database,
+        real: [LoggingRepository, SystemMetadataRepository, DatabaseRepository],
+        mock: [
+          GeocoderRepository,
+          GeocoderMirrorRepository,
+          ConfigRepository,
+          JobRepository,
+          EventRepository,
+          CronRepository,
+          CryptoRepository,
+        ],
+      });
+      vi.spyOn(sut, 'getConfig').mockImplementation(() => Promise.resolve(config));
+      const env = ctx.getMock(ConfigRepository);
+      env.getEnv.mockReturnValue(mockEnvData({ storage: { geocoderLocation: root, ignoreMountCheckErrors: false } }));
+      env.getWorker.mockReturnValue(worker);
+      ctx.getMock(CryptoRepository).hashSha256.mockReturnValue(Buffer.from('key'));
+      const jobs = ctx.getMock(JobRepository);
+      jobs.queue.mockResolvedValue();
+      jobs.pause.mockResolvedValue();
+      jobs.resume.mockResolvedValue();
+      const cron = ctx.getMock(CronRepository);
+      cron.create.mockReturnValue(undefined);
+      cron.update.mockReturnValue(undefined);
+      ctx.getMock(EventRepository).emit.mockResolvedValue();
+      const reader = { serving: null as ServingGeneration | null, search: false };
+      const datasets = ctx.getMock(GeocoderRepository);
+      datasets.serving.mockImplementation(() => reader.serving);
+      datasets.hasPlaceSearch.mockImplementation(() => reader.search);
+      datasets.current.mockImplementation(() => Promise.resolve(disk.current));
+      datasets.generations.mockImplementation(() => Promise.resolve(disk.current ? [disk.current] : []));
+      datasets.readStamp.mockImplementation((path) =>
+        Promise.resolve(path === disk.seed.path ? disk.seed.stamp : live.stamp),
+      );
+      datasets.matchesStamp.mockReturnValue(true);
+      datasets.cachedManifest.mockResolvedValue(null);
+      datasets.seedStamp.mockImplementation(() => Promise.resolve(disk.seed.stamp));
+      datasets.credits.mockReturnValue([]);
+      datasets.disk.mockResolvedValue({ availableBytes: 1024 ** 3, network: false });
+      datasets.withWriter.mockImplementation((_root, work) => work());
+      datasets.resetStaging.mockResolvedValue();
+      datasets.remove.mockImplementation((path) => {
+        if (path === index) {
+          disk.seedIndex = null;
+        }
+        return Promise.resolve();
+      });
+      datasets.indexBytes.mockImplementation((path) =>
+        Promise.resolve(path === index && disk.seedIndex ? 60_000_000 : null),
+      );
+      datasets.currentSince.mockResolvedValue(Date.now() - GeocoderCleanupDelay - 1000);
+      datasets.close.mockImplementation(() => {
+        reader.serving = null;
+        reader.search = false;
+        return Promise.resolve();
+      });
+      datasets.openSeed.mockImplementation(() => {
+        reader.serving = disk.seed;
+        reader.search = disk.seedIndex === disk.seed.name;
+        return Promise.resolve();
+      });
+      datasets.openLive.mockImplementation(() => {
+        reader.serving = live;
+        reader.search = true;
+        return Promise.resolve();
+      });
+      datasets.reopenSeedSearch.mockImplementation(() => {
+        if (reader.serving?.source === 'bundled') {
+          reader.search = disk.seedIndex === reader.serving.name;
+        }
+        return Promise.resolve();
+      });
+      datasets.buildSeedSearch.mockImplementation(() => {
+        if (reader.serving?.source !== 'bundled') {
+          return Promise.resolve(false);
+        }
+        disk.builds++;
+        disk.seedIndex = reader.serving.name;
+        reader.search = true;
+        return Promise.resolve(true);
+      });
+      const queued = () => jobs.queue.mock.calls.map(([{ name }]) => name);
+      const handle = { sut, ctx, datasets, reader, jobs, queued };
+      workers.push(handle);
+      return handle;
+    };
+    /** The event bus: a server event reaches every worker. */
+    const broadcast = async (event: 'GeocoderSearchReady' | 'GeocoderDatasetSwapped') => {
+      for (const { sut } of workers) {
+        await (event === 'GeocoderSearchReady' ? sut.reopenSeedSearch() : sut.reload());
+      }
+    };
+    const shutdown = async () => {
+      for (const { sut } of workers.splice(0)) {
+        await sut.onShutdown();
+      }
+    };
+    return { disk, config, newWorker, broadcast, shutdown };
+  };
+
+  beforeEach(async () => {
+    await new SystemMetadataRepository(database).delete(SystemMetadataKey.GeocoderState);
+  });
+
+  it('builds once on an offline boot and reuses the index after a restart', async () => {
+    const device = newDevice(seedOf('2026-12-02'));
+    device.config.reverseGeocoding.geocoder.updates = GeocoderUpdates.Off;
+    const microservices = device.newWorker(ImmichWorker.Microservices);
+    const api = device.newWorker(ImmichWorker.Api);
+    await microservices.sut.onBootstrap({ newConfig: device.config });
+    await api.sut.onBootstrap({ newConfig: device.config });
+    expect(microservices.reader.serving?.source).toBe('bundled');
+    expect(microservices.queued()).toEqual([JobName.GeocoderSeedSearch, JobName.GeocoderCleanup]);
+    expect(api.queued()).toEqual([]);
+    expect(await placeSearchOf(api.sut)).toBe(GeocoderPlaceSearch.Unavailable);
+
+    expect(await microservices.sut.buildSeedSearch()).toBe(JobStatus.Success);
+    expect(microservices.ctx.getMock(EventRepository).emit).toHaveBeenCalledWith('GeocoderSearchReady');
+    await device.broadcast('GeocoderSearchReady');
+    expect(await geocoderState()).toMatchObject({ seedSearch: { name: 'bundled-2026-12-02', state: 'ready' } });
+    expect(await placeSearchOf(api.sut)).toBe(GeocoderPlaceSearch.Ready);
+    await device.shutdown();
+
+    const restarted = device.newWorker(ImmichWorker.Microservices);
+    await restarted.sut.onBootstrap({ newConfig: device.config });
+    expect(restarted.reader.search).toBe(true);
+    expect(restarted.queued()).not.toContain(JobName.GeocoderSeedSearch);
+    expect(await restarted.sut.buildSeedSearch()).toBe(JobStatus.Skipped);
+    expect(device.disk.builds).toBe(1);
+    await device.shutdown();
+  });
+
+  it('searches an expired seed after the seed build, then swaps to the live index', async () => {
+    const device = newDevice(seedOf('2026-11-01'));
+    device.config.reverseGeocoding.geocoder.updates = GeocoderUpdates.Mirror;
+    const microservices = device.newWorker(ImmichWorker.Microservices);
+    const api = device.newWorker(ImmichWorker.Api);
+    await microservices.sut.onBootstrap({ newConfig: device.config });
+    await api.sut.onBootstrap({ newConfig: device.config });
+    expect(microservices.queued()).toEqual([
+      JobName.GeocoderSeedSearch,
+      JobName.GeocoderCleanup,
+      JobName.GeocoderInstall,
+    ]);
+
+    await microservices.sut.buildSeedSearch();
+    await device.broadcast('GeocoderSearchReady');
+    expect(api.reader.search).toBe(true);
+
+    device.disk.current = live.name;
+    await device.broadcast('GeocoderDatasetSwapped');
+    expect(api.reader.serving?.name).toBe(live.name);
+    expect(await placeSearchOf(api.sut)).toBe(GeocoderPlaceSearch.Ready);
+    expect(device.disk.seedIndex).toBe('bundled-2026-11-01');
+    await microservices.sut.cleanup();
+    expect(device.disk.seedIndex).toBeNull();
+    expect(device.disk.builds).toBe(1);
+    await device.shutdown();
+  });
+
+  it.each([
+    ['falls back to the seed index', 'bundled-2026-12-02', []],
+    ['queues the seed index build', null, [JobName.GeocoderSeedSearch]],
+  ])('%s when the live generation is quarantined', async (_, seedIndex, jobs) => {
+    const device = newDevice(seedOf('2026-12-02'));
+    device.config.reverseGeocoding.geocoder.updates = GeocoderUpdates.Mirror;
+    device.disk.current = live.name;
+    device.disk.seedIndex = seedIndex;
+    const microservices = device.newWorker(ImmichWorker.Microservices);
+    await microservices.sut.onBootstrap({ newConfig: device.config });
+    expect(microservices.reader.serving?.name).toBe(live.name);
+    microservices.jobs.queue.mockClear();
+
+    await new SystemMetadataRepository(database).set(SystemMetadataKey.GeocoderState, {
+      phase: GeocoderPhase.Error,
+      badGeneration: live.name,
+    });
+    await device.broadcast('GeocoderDatasetSwapped');
+    expect(microservices.reader.serving?.source).toBe('bundled');
+    expect(microservices.reader.search).toBe(!!seedIndex);
+    expect(microservices.queued()).toEqual(jobs);
+    await device.shutdown();
+  });
+
+  it('rebuilds for a new seed date', async () => {
+    const device = newDevice(seedOf('2026-12-02'));
+    device.config.reverseGeocoding.geocoder.updates = GeocoderUpdates.Off;
+    device.disk.seedIndex = 'bundled-2026-11-01';
+    await new SystemMetadataRepository(database).set(SystemMetadataKey.GeocoderState, {
+      seedSearch: { name: 'bundled-2026-11-01', state: GeocoderPlaceSearch.Ready },
+    });
+    const microservices = device.newWorker(ImmichWorker.Microservices);
+    await microservices.sut.onBootstrap({ newConfig: device.config });
+    expect(microservices.reader.search).toBe(false);
+    expect(microservices.queued()).toContain(JobName.GeocoderSeedSearch);
+    expect(await placeSearchOf(microservices.sut)).toBe(GeocoderPlaceSearch.Unavailable);
+    expect(await microservices.sut.buildSeedSearch()).toBe(JobStatus.Success);
+    expect(device.disk.seedIndex).toBe('bundled-2026-12-02');
+    expect(await geocoderState()).toMatchObject({ seedSearch: { name: 'bundled-2026-12-02', state: 'ready' } });
+    expect(await placeSearchOf(microservices.sut)).toBe(GeocoderPlaceSearch.Ready);
+    await device.shutdown();
+  });
+
+  it("leaves the API worker's 'never' open to fail while the build runs, without blocking it", async () => {
+    const device = newDevice(seedOf('2026-12-02'));
+    const microservices = device.newWorker(ImmichWorker.Microservices);
+    const api = device.newWorker(ImmichWorker.Api);
+    await microservices.sut.onBootstrap({ newConfig: device.config });
+    await api.sut.onBootstrap({ newConfig: device.config });
+    const build = Promise.withResolvers<boolean>();
+    const finish = microservices.datasets.buildSeedSearch.getMockImplementation()!;
+    microservices.datasets.buildSeedSearch.mockImplementationOnce(async () => {
+      await build.promise;
+      return finish();
+    });
+    const job = microservices.sut.buildSeedSearch();
+    await vi.waitFor(async () => expect(await placeSearchOf(api.sut)).toBe(GeocoderPlaceSearch.Building));
+
+    await api.sut.reopenSeedSearch();
+    expect(api.datasets.reopenSeedSearch).toHaveBeenCalledOnce();
+    expect(api.reader.search).toBe(false);
+    const { error } = await api.sut.getStatus();
+    expect(error).toContain('is being built');
+
+    build.resolve(true);
+    expect(await job).toBe(JobStatus.Success);
+    await device.broadcast('GeocoderSearchReady');
+    expect(api.reader.search).toBe(true);
+    await device.shutdown();
+  });
 });

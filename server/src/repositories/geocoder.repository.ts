@@ -18,7 +18,12 @@ import {
 } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { GeocoderNetworkFilesystems, GeocoderPlaceSearchLimit, GeocoderSmokeCities } from 'src/constants.js';
+import {
+  GeocoderNetworkFilesystems,
+  GeocoderPlaceSearchLimit,
+  GeocoderSeedSearchDir,
+  GeocoderSmokeCities,
+} from 'src/constants.js';
 import { type DatasetManifest, type GeocoderConfig } from 'src/repositories/geocoder-mirror.repository.js';
 import { LoggingRepository } from 'src/repositories/logging.repository.js';
 import { ProcessRepository } from 'src/repositories/process.repository.js';
@@ -46,6 +51,8 @@ type Reader = ServingGeneration & {
   handle: geocoder.Geocoder;
   searchEngine?: geocoder.DatasetInfo['searchEngine'];
   lease?: FileHandle;
+  /** Where the place search index lives when not inside the dataset: the bundled seed's, which is never written. */
+  indexDir?: string;
 };
 type CachedManifest = { mirror: string; manifest: DatasetManifest };
 type GeocoderSelectionConfig = Pick<GeocoderConfig, 'preset' | 'customize'>;
@@ -262,13 +269,6 @@ export class GeocoderRepository {
       }
       const bytes = generationBytes(files);
       handle = await geocoder.open(path);
-      let searchEngine: Reader['searchEngine'];
-      try {
-        await handle.openPlaceSearch({ build: 'never' });
-        searchEngine = handle.info().searchEngine;
-      } catch (error) {
-        this.logger.warn(`Opening geocoder place search at ${path}: ${error}`);
-      }
       return {
         name: source === 'bundled' ? `bundled-${buildDate}` : name,
         source,
@@ -276,7 +276,6 @@ export class GeocoderRepository {
         bytes,
         stamp: { buildDate, buildVersion, patchVersion, preset, selection },
         handle,
-        searchEngine,
         lease,
       };
     } catch (error) {
@@ -286,14 +285,88 @@ export class GeocoderRepository {
     }
   }
 
+  private async openSearch(reader: Reader) {
+    try {
+      await reader.handle.openPlaceSearch(
+        reader.indexDir ? { build: 'never', indexDir: reader.indexDir } : { build: 'never' },
+      );
+      reader.searchEngine = reader.handle.info().searchEngine;
+    } catch (error) {
+      if (reader.indexDir) {
+        this.logger.debug(`No place search index for ${reader.name} in ${reader.indexDir} yet: ${error}`);
+      } else {
+        this.logger.warn(`Opening geocoder place search at ${reader.path}: ${error}`);
+      }
+    }
+  }
+
   async openLive(root: string, name: string) {
     await mkdir(join(root, 'readers'), { recursive: true });
     const lease = (await this.lock(join(root, 'readers', name), '-s'))!;
-    await this.replaceReader(await this.openReader(join(root, 'generations', name), name, 'live', lease));
+    const reader = await this.openReader(join(root, 'generations', name), name, 'live', lease);
+    await this.openSearch(reader);
+    await this.replaceReader(reader);
   }
 
-  async openSeed(seed: string) {
-    await this.replaceReader(await this.openReader(seed, 'bundled', 'bundled'));
+  /**
+  Serves the bundled dataset at once and then opens its place search index, which the device builds into
+  <root>/seed-search (buildSeedSearch): the bundled files are read-only and ship no index.
+  */
+  async openSeed({ root, seed }: DatasetPaths) {
+    const reader = await this.openReader(seed, 'bundled', 'bundled');
+    reader.indexDir = join(root, GeocoderSeedSearchDir);
+    await this.replaceReader(reader);
+    await this.openSearch(reader);
+  }
+
+  /**
+  Builds the serving bundled dataset's place search index at background priority, unless it already searches.
+  Returns false when no bundled dataset is serving.
+  */
+  async buildSeedSearch() {
+    const reader = this.reader;
+    if (reader?.source !== 'bundled' || !reader.indexDir) {
+      return false;
+    }
+    if (!reader.searchEngine) {
+      await reader.handle.openPlaceSearch({ build: 'ifStale', indexDir: reader.indexDir, background: true });
+      if (this.reader === reader) {
+        reader.searchEngine = reader.handle.info().searchEngine;
+      }
+    }
+    return true;
+  }
+
+  /** Opens the bundled dataset's place search index once another worker has built it. */
+  async reopenSeedSearch() {
+    const reader = this.reader;
+    if (reader?.source === 'bundled' && reader.indexDir && !reader.searchEngine) {
+      await this.openSearch(reader);
+    }
+  }
+
+  async indexBytes(dir: string) {
+    try {
+      let bytes = 0;
+      for (const entry of await readdir(dir, { recursive: true, withFileTypes: true })) {
+        if (!entry.isFile()) {
+          continue;
+        }
+        const { size } = await stat(join(entry.parentPath, entry.name));
+        bytes += size;
+      }
+      return bytes;
+    } catch (error) {
+      if (isMissing(error)) {
+        return null;
+      }
+      throw error;
+    }
+  }
+
+  async currentSince(root: string) {
+    const { mtimeMs } = await stat(join(root, 'current'));
+    return mtimeMs;
   }
 
   private async replaceReader(reader?: Reader) {

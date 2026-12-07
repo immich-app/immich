@@ -32,6 +32,7 @@ import {
   TranscodeTarget,
   UserMetadataKey,
   type GeocoderPhase,
+  type GeocoderPlaceSearch,
   type GeocoderPreset,
 } from 'src/enum.js';
 
@@ -328,6 +329,7 @@ export type JobItem =
   | { name: JobName.GeocoderInstall; data?: { repair?: string; selectionKey?: string } }
   | { name: JobName.GeocoderUpdate; data?: INightlyJob }
   | { name: JobName.GeocoderCleanup; data?: IBaseJob }
+  | { name: JobName.GeocoderSeedSearch; data?: IBaseJob }
 
   // Thumbnails
   | { name: JobName.AssetGenerateThumbnailsQueueAll; data: IBaseJob }
@@ -533,6 +535,8 @@ export interface SystemMetadata extends Record<SystemMetadataKey, Record<string,
     error?: string;
     requiredBytes?: number;
     shortfall?: number;
+    /** The bundled generation whose place search index the last seed search job built, or failed to build. */
+    seedSearch?: { name: string; state: GeocoderPlaceSearch; error?: string; shortfall?: number };
   };
   [SystemMetadataKey.GeocodeRequest]: {
     requestId: string;

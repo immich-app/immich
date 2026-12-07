@@ -115,6 +115,7 @@ type EventMap = {
   MaintenanceStatus: [MaintenanceStatusResponseDto];
   MaintenanceWebsocketConnect: [{ clientId: string; isAuthenticated: boolean }];
   GeocoderDatasetSwapped: [];
+  GeocoderSearchReady: [];
 };
 
 export type AppRestartEvent = {

@@ -29,6 +29,7 @@ export const GeocodingRetry = {
   backoff: { type: 'exponential', delay: Duration.fromObject({ seconds: 10 }).as('milliseconds') },
 } as const;
 export const GeocoderCleanupDelay = Duration.fromObject({ hours: 1 }).as('milliseconds');
+export const GeocoderSeedSearchDir = 'seed-search';
 export const GeocoderWeeklyAuditBytes = 1024 ** 3;
 export const GeocoderAuditInterval = {
   daily: Duration.fromObject({ days: 1 }).as('milliseconds'),
@@ -362,5 +363,7 @@ export const GeocoderSmokeCities: Record<string, [number, number, string]> = {
 export const GeocoderNetworkFilesystems = new Set([0x69_69, 0xff_53_4d_42, 0xfe_53_4d_42]);
 export const GeocoderPlaceSearchWarning =
   'The serving dataset has no usable place search index, so place search finds no places.';
+export const GeocoderPlaceSearchBuildingWarning =
+  'The place search index of the bundled dataset is being built. Place search finds no places until it is ready.';
 export const GeocoderLockWarning =
   'Multi-host geocoder volumes need server-side file locks. This mount keeps only the current and previous generations.';

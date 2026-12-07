@@ -1018,6 +1018,7 @@ export enum JobName {
   GeocoderInstall = 'GeocoderInstall',
   GeocoderUpdate = 'GeocoderUpdate',
   GeocoderCleanup = 'GeocoderCleanup',
+  GeocoderSeedSearch = 'GeocoderSeedSearch',
 }
 
 export const JobNameSchema = z.enum(JobName).describe('Job name').meta({ id: 'JobName' });
@@ -1448,3 +1449,15 @@ export enum GeocoderPhase {
 }
 
 export const GeocoderPhaseSchema = z.enum(GeocoderPhase).describe('Dataset job phase').meta({ id: 'GeocoderPhase' });
+
+export enum GeocoderPlaceSearch {
+  Ready = 'ready',
+  Building = 'building',
+  Error = 'error',
+  Unavailable = 'unavailable',
+}
+
+export const GeocoderPlaceSearchSchema = z
+  .enum(GeocoderPlaceSearch)
+  .describe('Place search state of this worker')
+  .meta({ id: 'GeocoderPlaceSearch' });

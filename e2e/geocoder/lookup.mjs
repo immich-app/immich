@@ -55,6 +55,7 @@ for (let i = 0; i < 90; i++) {
   status = await request('/admin/geocoder/status');
   if (
     status.serving?.preset === preset &&
+    status.placeSearch === 'ready' &&
     (seed ? status.serving.source === 'bundled' : status.serving.source === 'live' && status.phase === 'ready')
   ) {
     break;
@@ -64,6 +65,8 @@ for (let i = 0; i < 90; i++) {
 console.log(mode, status);
 assert.equal(status.serving?.source, seed ? 'bundled' : 'live');
 assert.equal(status.serving?.preset, preset);
+// The seed ships no place search index: the server builds it on first start.
+assert.equal(status.placeSearch, 'ready');
 if (!seed) assert.equal(status.phase, 'ready');
 
 if (preset === 'addresses') {

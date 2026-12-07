@@ -6,6 +6,7 @@ import { test } from '#test/unit/fixtures.ts';
 import {
   ConfigSource,
   GeocoderPhase,
+  GeocoderPlaceSearch,
   GeocoderPreset,
   GeocoderSource,
   GeocoderUpdates,
@@ -48,6 +49,7 @@ const enableGeocoder = (data: MockData, updates = GeocoderUpdates.Mirror) => {
       bytes: 201 * 1024 ** 2,
     },
     networkFilesystem: false,
+    placeSearch: GeocoderPlaceSearch.Ready,
     phase: GeocoderPhase.Ready,
     credits: [credit],
   };

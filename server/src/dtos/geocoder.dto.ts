@@ -2,7 +2,13 @@ import type { geocoder } from '@immich/native-core';
 import { createZodDto } from '@immich/nestjs-standard-schema/zod';
 import z from 'zod';
 import { GeocoderCustomizeSchema } from 'src/dtos/config.dto.js';
-import { GeocoderPhaseSchema, GeocoderPresetSchema, SystemMetadataKey } from 'src/enum.js';
+import {
+  GeocoderPhaseSchema,
+  GeocoderPlaceSearchSchema,
+  GeocoderPresetSchema,
+  SystemMetadataKey,
+  type GeocoderPlaceSearch,
+} from 'src/enum.js';
 import type { ServingGeneration } from 'src/repositories/geocoder.repository.js';
 import type { SystemMetadata } from 'src/types.js';
 
@@ -65,6 +71,7 @@ export class GeocoderStatusResponseDto extends createZodDto({
     .nullable()
     .describe('Generation currently open on this worker'),
   networkFilesystem: z.boolean().describe('Whether the dataset is on a network filesystem'),
+  placeSearch: GeocoderPlaceSearchSchema.describe('Whether place search answers on this worker'),
   phase: GeocoderPhaseSchema.optional().describe('Latest dataset job phase'),
   lastCheck: z.iso.datetime().optional().describe('Start of the latest update check'),
   lastAudit: z.iso.datetime().optional().describe('Start of the latest completed integrity audit'),
@@ -163,6 +170,7 @@ export function mapGeocoderStatus(
   serving: ServingGeneration | null,
   state: SystemMetadata[SystemMetadataKey.GeocoderState] | null,
   networkFilesystem: boolean,
+  placeSearch: GeocoderPlaceSearch,
   error?: string,
 ): GeocoderStatusResponseDto {
   return {
@@ -177,6 +185,7 @@ export function mapGeocoderStatus(
       selection: mapSelection(serving.stamp.selection),
     },
     networkFilesystem,
+    placeSearch,
     error,
     phase: state?.phase,
     lastAudit: state?.lastAudit,

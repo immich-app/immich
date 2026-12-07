@@ -153,6 +153,11 @@ export class NotificationService extends BaseService {
     this.websocketRepository.serverSend('GeocoderDatasetSwapped');
   }
 
+  @OnEvent({ name: 'GeocoderSearchReady' })
+  onGeocoderSearchReady() {
+    this.websocketRepository.serverSend('GeocoderSearchReady');
+  }
+
   @OnEvent({ name: 'LibraryCreate' })
   onLibraryCreate() {
     this.websocketRepository.serverSend('LibraryCreate');

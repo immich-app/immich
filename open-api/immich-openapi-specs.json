@@ -24857,6 +24857,16 @@
         ],
         "type": "string"
       },
+      "GeocoderPlaceSearch": {
+        "description": "Place search state of this worker",
+        "enum": [
+          "ready",
+          "building",
+          "error",
+          "unavailable"
+        ],
+        "type": "string"
+      },
       "GeocoderPreset": {
         "description": "Geocoder dataset preset",
         "enum": [
@@ -25078,6 +25088,10 @@
             "$ref": "#/components/schemas/GeocoderPhase",
             "description": "Latest dataset job phase"
           },
+          "placeSearch": {
+            "$ref": "#/components/schemas/GeocoderPlaceSearch",
+            "description": "Whether place search answers on this worker"
+          },
           "requiredBytes": {
             "description": "Bytes required to stage the update",
             "maximum": 9007199254740991,
@@ -25108,6 +25122,7 @@
           "desiredSelection",
           "enabled",
           "networkFilesystem",
+          "placeSearch",
           "serving"
         ],
         "type": "object"
@@ -25372,7 +25387,8 @@
           "IntegrityDeleteReports",
           "GeocoderInstall",
           "GeocoderUpdate",
-          "GeocoderCleanup"
+          "GeocoderCleanup",
+          "GeocoderSeedSearch"
         ],
         "type": "string"
       },
