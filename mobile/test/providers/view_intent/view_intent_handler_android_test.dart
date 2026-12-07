@@ -215,7 +215,6 @@ void main() {
 
 AuthState _authState({required bool isAuthenticated}) {
   return AuthState(
-    deviceId: 'device-1',
     userId: 'user-1',
     userEmail: 'user@example.com',
     isAuthenticated: isAuthenticated,
