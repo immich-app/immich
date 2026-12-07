@@ -33,7 +33,7 @@
   } from '@immich/sdk';
   import { ActionButton, CommandPaletteDefaultProvider, Icon, IconButton, LoadingSpinner } from '@immich/ui';
   import { mdiArrowLeft, mdiClose, mdiDotsVertical, mdiImageOffOutline, mdiSelectAll } from '@mdi/js';
-  import { onMount, tick } from 'svelte';
+  import { onMount } from 'svelte';
   import { t } from 'svelte-i18n';
   import { afterNavigate, goto } from '$app/navigation';
   import { page } from '$app/state';
@@ -100,6 +100,14 @@
     }
   });
 
+  onMount(() => {
+    const previousScrollRestoration = history.scrollRestoration;
+    history.scrollRestoration = 'manual';
+    return () => {
+      history.scrollRestoration = previousScrollRestoration;
+    };
+  });
+
   afterNavigate(({ from, shallow, type }) => {
     if (shallow && type === 'goto') return;
 
@@ -117,13 +125,11 @@
       previousRoute = Route.explore();
     }
 
-    tick()
-      .then(() => {
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => {
         window.scrollTo(0, scrollYHistory);
-      })
-      .catch(() => {
-        // do nothing
       });
+    });
   });
 
   const handleSetVisibility = (assetIds: string[]) => {
