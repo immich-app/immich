@@ -233,7 +233,7 @@
     const centerOnCroppedArea = () => {
       const { panoData } = viewer.state.textureData;
       const isPartial = panoData.croppedWidth < panoData.fullWidth || panoData.croppedHeight < panoData.fullHeight;
-      const hasInitialView = panoData.initialHeading != null && panoData.initialPitch != null;
+      const hasInitialView = panoData.initialHeading !== undefined && panoData.initialPitch !== undefined;
       if (!isPartial || hasInitialView) {
         return;
       }
