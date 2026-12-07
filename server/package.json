@@ -44,7 +44,7 @@
     "@immich/native-core": "workspace:*",
     "@immich/nestjs-standard-schema": "^0.1.0",
     "@immich/plugin-sdk": "workspace:*",
-    "@immich/sql-tools": "^0.8.0",
+    "@immich/sql-tools": "^0.8.1",
     "@immich/walkrs": "0.0.17",
     "@nestjs/bullmq": "^12.0.0",
     "@nestjs/common": "^12.0.0",
