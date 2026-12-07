@@ -679,8 +679,8 @@ export type UserAdminCreateDto = {
     name: string | null;
     /** Send notification email */
     notify?: boolean;
-    /** User password */
-    password: string;
+    /** User password (required unless OAuth is enabled) */
+    password?: string;
     /** PIN code */
     pinCode?: string | null;
     /** Storage quota in bytes */
