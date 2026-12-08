@@ -235,7 +235,7 @@ export const createApp = () => {
       editButton: button('edit_tag'),
       deleteButton: button('delete_tag'),
       explorerLink: (name: string) => sidebar.getByRole('link', { name, exact: true }),
-      child: (name: string) => main.getByRole('button', { name, exact: true }),
+      child: (name: string) => main.getByRole('link', { name, exact: true }),
       form: {
         tagInput: page.getByLabelText('tag', { exact: true }),
         nameInput: page.getByLabelText('name', { exact: true }),
@@ -283,6 +283,7 @@ export const createApp = () => {
       signUpButton: button('sign_up'),
       changePasswordButton: button('to_change_password'),
       button,
+      link: (name: string) => page.getByRole('link', { name, exact: true }),
       text: (text: string) => page.getByText(text, { exact: true }),
     },
     settings: {
