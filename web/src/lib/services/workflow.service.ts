@@ -98,7 +98,7 @@ export const getWorkflowActions = ($t: MessageFormatter, workflow: WorkflowRespo
   const Edit: ActionItem = {
     title: $t('edit'),
     icon: mdiPencil,
-    onAction: () => goto(Route.viewWorkflow(workflow)),
+    href: Route.viewWorkflow(workflow),
   };
 
   const Delete: ActionItem = {
