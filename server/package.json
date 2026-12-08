@@ -77,7 +77,7 @@
     "compression": "^1.8.0",
     "cookie": "^2.0.0",
     "cookie-parser": "^1.4.7",
-    "cron": "4.4.2",
+    "cron": "4.4.0",
     "exiftool-vendored": "^39.0.0",
     "express": "^5.1.0",
     "fluent-ffmpeg": "^2.1.2",
