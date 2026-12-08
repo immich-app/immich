@@ -179,6 +179,27 @@ describe('reverse geocoding settings', () => {
     await expect.element(page.getByText('admin.geocoder_unreachable', { exact: true })).toBeVisible();
   });
 
+  test.for(['map', 'mirror'])(
+    'saves a %s edit with an unchanged Custom selection during an outage',
+    async (edit, { data, render, app, api, settle }) => {
+      data.adminConfig.reverseGeocoding.geocoder.customize.region = 'europe';
+      await render(Page, load);
+      await open(app);
+      if (edit === 'mirror') {
+        await app.admin.settings.open('advanced');
+        await page.getByRole('textbox', { name: 'admin.geocoder_mirror_url_setting' }).fill('https://repaired.example');
+      } else {
+        await app.admin.settings.open('admin.map_settings');
+        await page.getByRole('switch', { name: 'admin.map_enable_description' }).click();
+      }
+      await expect.element(app.admin.settings.saveButton).toBeEnabled();
+      await app.admin.settings.saveButton.click();
+      await settle();
+      expect(api.updateAdminConfig).toHaveBeenCalled();
+      expect(api.updateAdminConfig.calls.at(-1)?.body.reverseGeocoding?.geocoder.customize.region).toBe('europe');
+    },
+  );
+
   test('keeps a saved override the catalog does not list', async ({ data, render, app }) => {
     enableGeocoder(data);
     data.adminConfig.reverseGeocoding.geocoder.customize.region = 'test';
@@ -371,35 +392,41 @@ describe('reverse geocoding settings', () => {
     });
   });
 
-  test('can select a preset that already has the locked region', async ({ data, render, app, api, settle }) => {
-    enableGeocoder(data);
-    data.adminConfig.reverseGeocoding.geocoder.customize.region = 'planet';
-    data.adminConfigFields = [
-      {
-        key: 'reverseGeocoding.geocoder.customize.region',
-        envName: 'REGION',
-        value: 'planet',
-        sources: [{ source: ConfigSource.Env, value: 'planet' }],
-        isEditable: false,
-      },
-    ];
-    await render(Page, load);
-    await open(app);
-    await preset('admin.geocoder_preset_standard').click();
-    await expect.element(preset('admin.geocoder_preset_standard')).toBeChecked();
-    await app.admin.settings.saveButton.click();
-    await settle();
-    expect(api.updateAdminConfig).toHaveBeenCalledWith({
-      body: expect.objectContaining({
-        reverseGeocoding: expect.objectContaining({
-          geocoder: expect.objectContaining({
-            preset: 'standard',
-            customize: expect.objectContaining({ region: 'planet' }),
+  test.for(['planet', 'europe'])(
+    'can select a preset while preserving the locked region %s',
+    async (region, { data, render, app, api, settle }) => {
+      enableGeocoder(data);
+      data.adminConfig.reverseGeocoding.geocoder.customize.region = region;
+      data.adminConfigFields = [
+        {
+          key: 'reverseGeocoding.geocoder.customize.region',
+          envName: 'REGION',
+          value: region,
+          sources: [{ source: ConfigSource.Env, value: region }],
+          isEditable: false,
+        },
+      ];
+      await render(Page, load);
+      await open(app);
+      await expect.element(preset('admin.geocoder_preset_standard')).toBeEnabled();
+      await preset('admin.geocoder_preset_standard').click();
+      await expect
+        .element(preset(region === 'planet' ? 'admin.geocoder_preset_standard' : 'admin.geocoder_custom'))
+        .toBeChecked();
+      await app.admin.settings.saveButton.click();
+      await settle();
+      expect(api.updateAdminConfig).toHaveBeenCalledWith({
+        body: expect.objectContaining({
+          reverseGeocoding: expect.objectContaining({
+            geocoder: expect.objectContaining({
+              preset: 'standard',
+              customize: expect.objectContaining({ region }),
+            }),
           }),
         }),
-      }),
-    });
-  });
+      });
+    },
+  );
 
   test('follows a queued same-preset Custom install until the new selection serves', async ({ data, render, app }) => {
     enableGeocoder(data);
@@ -452,7 +479,7 @@ describe('reverse geocoding settings', () => {
     await expect.element(page.getByRole('button', { name: 'admin.geocoder_install_dataset' })).toBeEnabled();
   });
 
-  test('waits for the catalog before starting or saving Custom', async ({ data, render, app, api }) => {
+  test('waits for the catalog before starting a new Custom draft', async ({ data, render, app, api }) => {
     enableGeocoder(data);
     data.adminConfig.reverseGeocoding.geocoder.customize.region = 'europe';
     const pending = Promise.withResolvers<void>();
@@ -466,7 +493,7 @@ describe('reverse geocoding settings', () => {
       await render(Page, load);
       await open(app);
       await expect.element(preset('admin.geocoder_custom')).toBeDisabled();
-      await expect.element(app.admin.settings.saveButton).toBeDisabled();
+      await expect.element(app.admin.settings.saveButton).toBeEnabled();
       pending.resolve();
       await expect.element(preset('admin.geocoder_custom')).toBeEnabled();
     } finally {

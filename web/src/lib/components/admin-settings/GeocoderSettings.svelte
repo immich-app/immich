@@ -81,7 +81,11 @@
   const choice = $derived(datasetChoice(geocoder));
   const customReady = $derived(!!catalog?.catalogDate && !!offered?.some((card) => card.preset === geocoder.preset));
   $effect(() => {
-    saveDisabled = enabled && choice === 'custom' && !customReady;
+    saveDisabled =
+      enabled &&
+      choice === 'custom' &&
+      !customReady &&
+      (geocoder.preset !== saved.preset || !isEqual(custom, savedOverrides));
   });
   let planned = $state<typeof custom>({});
   const debounceMs = 250;
@@ -112,12 +116,17 @@
   };
   const canPick = (row: DatasetChoice) => {
     if (row === 'custom') return !!catalog?.catalogDate && !!customStart && axes.some((axis) => !axisLocked(axis));
-    if (locked('preset') && saved.preset !== row) return false;
-    const base = cardFor(row)?.selection;
-    return axes.every(
-      (axis) => !axisLocked(axis) || saved.customize[axis] === null || saved.customize[axis] === base?.[axis],
-    );
+    return !locked('preset') || saved.preset === row;
   };
+  const canUseSeed = $derived(
+    canPick(GeocoderPreset.Cities) &&
+      axes.every(
+        (axis) =>
+          !axisLocked(axis) ||
+          saved.customize[axis] === null ||
+          saved.customize[axis] === cardFor(GeocoderPreset.Cities)?.selection?.[axis],
+      ),
+  );
   function startFrom(preset: GeocoderPreset) {
     const base = offered?.find((card) => card.preset === preset)?.selection;
     if (base) geocoder = { ...geocoder, preset, customize: keepLocked(base) };
@@ -185,7 +194,7 @@
     <SettingSwitch
       title={$t('admin.geocoder_nightly')}
       checked={updates}
-      disabled={disabled || locked('updates') || (updates && !canPick(GeocoderPreset.Cities))}
+      disabled={disabled || locked('updates') || (updates && !canUseSeed)}
       subtitle={typeof largest === 'number'
         ? $t('admin.geocoder_settings_nightly_sizes', { values: { largest: nightlyUpperBound(largest, $locale) } })
         : $t('admin.geocoder_settings_nightly')}

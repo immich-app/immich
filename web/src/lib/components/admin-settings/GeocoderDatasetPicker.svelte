@@ -21,7 +21,7 @@
   } from '@immich/sdk';
   import { Alert, Badge, Icon } from '@immich/ui';
   import { mdiAlertOutline, mdiMapMarkerOutline } from '@mdi/js';
-  import type { Snippet } from 'svelte';
+  import { tick, type Snippet } from 'svelte';
   import { t, type Translations } from 'svelte-i18n';
 
   interface Props {
@@ -83,6 +83,13 @@
     onAxis,
     onRetry,
   }: Props = $props();
+  let radioChoice = $derived(choice);
+  async function selectDataset(row: DatasetChoice) {
+    onPick(row);
+    await tick();
+    radioChoice = choice;
+  }
+
   const id = $props.id();
   const secondsPerHour = 3600;
   const cardFor = (preset: GeocoderPreset) => catalog?.presets.find((card) => card.preset === preset);
@@ -209,9 +216,9 @@
             type="radio"
             name={id}
             value={row}
-            checked={row === choice}
+            bind:group={radioChoice}
             disabled={rowDisabled}
-            onchange={() => onPick(row)}
+            onchange={() => selectDataset(row)}
             class="size-4 shrink-0 accent-primary"
           />
           <span class="min-w-0 grow">
