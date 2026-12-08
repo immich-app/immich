@@ -666,11 +666,11 @@ export class GeocoderService extends BaseService {
     if (!manifest) {
       return fallback;
     }
-    try {
-      datasets.resolveSelection(manifest, { ...config, customize: defaults.reverseGeocoding.geocoder.customize });
-    } catch {
-      return fallback;
-    }
+    const offered = manifest.presets.find(
+      ({ id, audience }) =>
+        id === config.preset && (Array.isArray(audience) ? audience.includes('immich') : audience === 'immich'),
+    );
+    if (!offered) return fallback;
     try {
       const wanted = datasets.resolveSelection(manifest, config);
       const { date, version, patch_version } = manifest.build;
@@ -685,7 +685,7 @@ export class GeocoderService extends BaseService {
       if (plan.kind !== 'fresh') {
         throw new Error(`Unexpected ${plan.kind} plan for a fresh install`);
       }
-      const preset = manifest.presets.find(({ id, selections }) => id === config.preset && isEqual(wanted, selections));
+      const preset = isEqual(wanted, offered.selections) ? offered : undefined;
       const estimates =
         preset && 'update_estimates' in preset ? updateEstimatesSchema.safeParse(preset.update_estimates).data : null;
       return {

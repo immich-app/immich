@@ -250,31 +250,37 @@ describe(GeocoderMirrorRepository.name, () => {
     }
   });
 
-  it('keeps local seed figures after a mirror serves an invalid catalog', async () => {
-    const { sut, mocks } = newTestService(GeocoderService, { geocoderMirror: mirror, geocoder: datasets });
-    const config = structuredClone(defaults);
-    config.reverseGeocoding.geocoder.mirrorUrl = 'https://example.test';
-    vi.spyOn(sut, 'getConfig').mockResolvedValue(config);
-    mocks.config.getEnv.mockReturnValue(
-      mockEnvData({ storage: { geocoderLocation: root, ignoreMountCheckErrors: false } }),
-    );
-    const stamp = { preset: 'cities', selection: wanted, buildDate: first, buildVersion: 2, patchVersion: 3 };
-    const seed = vi.spyOn(datasets, 'seedInfo').mockResolvedValue({ stamp, bytes: 170 });
-    const index = vi.spyOn(datasets, 'indexBytes').mockResolvedValue(20);
-    vi.stubGlobal(
-      'fetch',
-      vi.fn().mockResolvedValueOnce(Response.json({ latest })).mockResolvedValueOnce(Response.json({})),
-    );
-    try {
-      const result = await sut.getPresets({});
-      expect(result).toMatchObject({ catalogDate: null, seedDate: first, seedDiskBytes: 170 });
-      expect(result.presets[0]).toMatchObject({ available: true, bundled: true, diskBytes: 170 });
-      expect(result.presets.slice(1).every((card) => !card.available)).toBe(true);
-    } finally {
-      seed.mockRestore();
-      index.mockRestore();
-    }
-  });
+  it.each([{}, { ...manifest(latest, second), files: {} }])(
+    'keeps local seed figures after a mirror serves an invalid catalog',
+    async (broken) => {
+      const { sut, mocks } = newTestService(GeocoderService, { geocoderMirror: mirror, geocoder: datasets });
+      const config = structuredClone(defaults);
+      config.reverseGeocoding.geocoder.mirrorUrl = 'https://example.test';
+      vi.spyOn(sut, 'getConfig').mockResolvedValue(config);
+      mocks.config.getEnv.mockReturnValue(
+        mockEnvData({ storage: { geocoderLocation: root, ignoreMountCheckErrors: false } }),
+      );
+      const stamp = { preset: 'cities', selection: wanted, buildDate: first, buildVersion: 2, patchVersion: 3 };
+      const seed = vi.spyOn(datasets, 'seedInfo').mockResolvedValue({ stamp, bytes: 170 });
+      const index = vi.spyOn(datasets, 'indexBytes').mockResolvedValue(20);
+      vi.stubGlobal(
+        'fetch',
+        vi
+          .fn()
+          .mockResolvedValueOnce(Response.json({ latest, oldest_patches: first, build_version: 2, patch_version: 3 }))
+          .mockResolvedValueOnce(Response.json(broken)),
+      );
+      try {
+        const result = await sut.getPresets({});
+        expect(result).toMatchObject({ catalogDate: null, seedDate: first, seedDiskBytes: 170 });
+        expect(result.presets[0]).toMatchObject({ available: true, bundled: true, diskBytes: 170 });
+        expect(result.presets.slice(1).every((card) => !card.available)).toBe(true);
+      } finally {
+        seed.mockRestore();
+        index.mockRestore();
+      }
+    },
+  );
 
   it('can probe assembly links concurrently', async () => {
     await datasets.withWriter(root, async () => {

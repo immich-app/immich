@@ -1125,7 +1125,7 @@ describe('geocoder presets', () => {
   const seedStamp = { ...stamp, buildDate: '2026-11-30' };
   const catalog = {
     build: { date: latest.latest, version: 32, patch_version: 32 },
-    presets: [],
+    presets: Object.values(GeocoderPreset).map((id) => ({ id, audience: 'immich', selections: wanted })),
     axes: {
       region: { values: { europe: { label: 'Europe', order: 2 }, planet: { label: 'Planet', order: 1 } } },
       mode: { values: { admin: { label: 'Admin only', order: 1 } } },
@@ -1140,6 +1140,7 @@ describe('geocoder presets', () => {
 
   const presetSetup = () => {
     const context = setup();
+    context.mocks.geocoderMirror.target.mockResolvedValue({ latest, manifest: catalog });
     context.config.reverseGeocoding.geocoder.updates = GeocoderUpdates.Off;
     context.mocks.geocoderMirror.patchHop.mockResolvedValue(null);
     context.mocks.geocoder.seedInfo.mockResolvedValue({ stamp: seedStamp, bytes: 261 });
@@ -1184,14 +1185,13 @@ describe('geocoder presets', () => {
 
   it('uses the seed when the mirror omits Cities and respects local overrides', async () => {
     const { sut, mocks } = presetSetup();
-    mocks.geocoderMirror.target.mockResolvedValue({ latest, manifest: catalog });
+    mocks.geocoderMirror.target.mockResolvedValue({
+      latest,
+      manifest: { ...catalog, presets: catalog.presets.filter(({ id }) => id !== 'cities') },
+    });
     mocks.geocoder.matchesStamp.mockImplementation(
       (config, stamp, manifest) => !manifest && config.preset === stamp.preset && !config.customize.region,
     );
-    mocks.geocoder.resolveSelection.mockImplementation((_manifest, config) => {
-      if (config.preset === GeocoderPreset.Cities) throw new Error('Not offered');
-      return wanted;
-    });
     const options = { updates: GeocoderUpdates.Mirror };
     const normal = await sut.getPresets(options);
     expect(normal.presets[0]).toMatchObject({
@@ -1298,6 +1298,7 @@ describe('geocoder presets', () => {
       presets: [
         {
           id: 'cities',
+          audience: 'immich',
           selections: wanted,
           recommended_memory_bytes: 2048,
           update_estimates: { ssd_seconds: [13, 13], hdd_seconds: [22, 34] },
@@ -1387,13 +1388,10 @@ describe('geocoder presets', () => {
     const { sut, mocks, config } = presetSetup();
     mocks.geocoder.cachedManifest.mockResolvedValue({
       mirror: config.reverseGeocoding.geocoder.mirrorUrl,
-      manifest: catalog,
-    });
-    mocks.geocoder.resolveSelection.mockImplementation((_manifest, { preset }) => {
-      if (preset === GeocoderPreset.Max) {
-        throw new Error('Unavailable geocoder preset: max for immich');
-      }
-      return wanted;
+      manifest: {
+        ...catalog,
+        presets: catalog.presets.map((preset) => (preset.id === 'max' ? { ...preset, audience: 'host' } : preset)),
+      },
     });
     const { presets } = await sut.getPresets({});
     expect(presets.at(-1)).toEqual(expect.objectContaining({ preset: GeocoderPreset.Max, available: false }));
