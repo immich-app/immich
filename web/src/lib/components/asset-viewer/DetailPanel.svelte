@@ -97,6 +97,15 @@
     return Route.folders({ path: getParentPath(asset.originalPath) });
   };
 
+  const openAssetFolder = (event: MouseEvent & { currentTarget: HTMLAnchorElement }) => {
+    if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
+      return;
+    }
+
+    event.preventDefault();
+    return goto(event.currentTarget.href, { state: { openedFolderFromAsset: true } });
+  };
+
   onDestroy(() => {
     assetViewerManager.closeEditFacesPanel();
   });
@@ -175,7 +184,12 @@
           {#if assetViewerManager.isShowAssetPath}
             <p class="pb-2 text-xs break-all opacity-50 hover:text-primary" transition:slide={{ duration: 250 }}>
               <!-- eslint-disable-next-line svelte/no-navigation-without-resolve this is supposed to be treated as an absolute/external link -->
-              <a href={getAssetFolderHref(asset)} title={$t('go_to_folder')} class="whitespace-pre-wrap">
+              <a
+                href={getAssetFolderHref(asset)}
+                title={$t('go_to_folder')}
+                class="whitespace-pre-wrap"
+                onclick={openAssetFolder}
+              >
                 {asset.originalPath}
               </a>
             </p>

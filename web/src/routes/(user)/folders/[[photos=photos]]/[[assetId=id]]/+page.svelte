@@ -24,9 +24,10 @@
   import { toTimelineAsset } from '#lib/utils/timeline-util.ts';
   import { joinPaths } from '#lib/utils/tree-utils.ts';
   import { ActionButton, CommandPaletteDefaultProvider, IconButton, Text } from '@immich/ui';
-  import { mdiDotsVertical, mdiFolder, mdiFolderHome, mdiFolderOutline, mdiSelectAll } from '@mdi/js';
+  import { mdiArrowLeft, mdiDotsVertical, mdiFolder, mdiFolderHome, mdiFolderOutline, mdiSelectAll } from '@mdi/js';
   import { t } from 'svelte-i18n';
   import { afterNavigate, beforeNavigate, goto, refreshAll } from '$app/navigation';
+  import { page } from '$app/state';
   import type { PageData } from './$types';
 
   interface Props {
@@ -90,6 +91,19 @@
 </script>
 
 <UserPageLayout title={data.meta.title}>
+  {#snippet buttons()}
+    {#if page.state.openedFolderFromAsset}
+      <IconButton
+        icon={mdiArrowLeft}
+        aria-label={$t('back')}
+        shape="round"
+        color="secondary"
+        variant="ghost"
+        onclick={() => history.back()}
+      />
+    {/if}
+  {/snippet}
+
   {#snippet sidebar()}
     <Sidebar>
       <SkipLink target={`#${headerId}`} text={$t('skip_to_folders')} breakpoint="md" />

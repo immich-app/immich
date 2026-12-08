@@ -3,6 +3,30 @@ import { factory } from '#test/common/factories.ts';
 import { expect, test } from '#test/medium/fixtures.ts';
 
 test.describe('folders', () => {
+  test('the folder opened from photo details can return to that photo', async ({ page, data, app }) => {
+    const asset = factory.asset({ originalPath: '/library/trip/beach.jpg', originalFileName: 'beach.jpg' });
+    data.addAssets(asset);
+    const folderUrl = Route.folders({ path: '/library/trip' });
+    const assetUrl = Route.viewAsset(asset);
+    const backButton = page.getByRole('button', { name: 'back', exact: true });
+
+    await page.goto(folderUrl);
+    await expect(app.timeline.thumbnail(asset)).toBeVisible();
+    await expect(backButton).toHaveCount(0);
+
+    await page.goto(assetUrl);
+    await app.viewer.waitForAsset(asset);
+    await app.viewer.infoButton.click();
+    await app.viewer.detailPanel.getByRole('button', { name: 'show_file_location' }).click();
+    await app.viewer.detailPanel.getByRole('link', { name: asset.originalPath }).click();
+
+    await expect(page).toHaveURL(folderUrl);
+    await backButton.click();
+
+    await expect(page).toHaveURL(assetUrl);
+    await app.viewer.waitForAsset(asset);
+  });
+
   test('trashing the only asset in a folder closes the viewer on the folder', async ({ page, data, api, app }) => {
     const asset = factory.asset({ originalPath: '/library/trip/beach.jpg', originalFileName: 'beach.jpg' });
     data.addAssets(asset);

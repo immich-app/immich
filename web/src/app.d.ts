@@ -6,6 +6,10 @@ import 'svelte-i18n';
 // See https://kit.svelte.dev/docs/types#app
 // for information about these interfaces
 declare namespace App {
+  interface PageState {
+    openedFolderFromAsset?: boolean;
+  }
+
   interface PageData {
     meta: {
       title: string;
