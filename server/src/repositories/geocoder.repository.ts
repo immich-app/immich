@@ -449,15 +449,20 @@ export class GeocoderRepository {
     }
   }
 
-  async canLink(root: string, source: string) {
-    const probe = join(root, 'scratch', `.link-probe-${randomUUID()}`);
+  async canLink(root: string, source?: string) {
+    const probe = join(root, `.link-probe-${randomUUID()}`);
+    const local = probe + '.source';
     try {
-      await link(source, probe);
+      await mkdir(root, { recursive: true });
+      if (!source) await writeFile(local, '', { flag: 'wx' });
+      await link(source ?? local, probe);
+      return true;
     } catch {
       return false;
+    } finally {
+      await rm(probe, { force: true });
+      if (!source) await rm(local, { force: true });
     }
-    await rm(probe);
-    return true;
   }
 
   plan(request: geocoder.PlanRequest, auditPath?: string) {

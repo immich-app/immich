@@ -1280,7 +1280,7 @@ export class GeocoderService extends BaseService {
     request: geocoder.PlanRequest,
     plan: Extract<geocoder.UpdatePlan, { kind: 'patch' | 'fresh' }>,
   ) {
-    if (await this.geocoderRepository.canLink(root, join(root, '.lock'))) {
+    if (await this.geocoderRepository.canLink(root)) {
       return 0;
     }
     const dates = plan.kind === 'patch' ? plan.dates : [request.latest.latest];

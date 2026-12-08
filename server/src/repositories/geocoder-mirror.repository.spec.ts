@@ -284,10 +284,29 @@ describe(GeocoderMirrorRepository.name, () => {
   );
 
   it('can probe assembly links concurrently', async () => {
-    await datasets.withWriter(root, async () => {
-      const probes = await Promise.all(Array.from({ length: 8 }, () => datasets.canLink(root, join(root, '.lock'))));
-      expect(probes.every(Boolean)).toBe(true);
+    const probes = await Promise.all(Array.from({ length: 8 }, () => datasets.canLink(root)));
+    expect(probes.every(Boolean)).toBe(true);
+  });
+
+  it('keeps the free space figure of each row while an install waits or writes', async () => {
+    const { sut, mocks } = newTestService(GeocoderService, { geocoderMirror: mirror, geocoder: datasets });
+    const config = structuredClone(defaults);
+    config.reverseGeocoding.geocoder.mirrorUrl = base;
+    vi.spyOn(sut, 'getConfig').mockResolvedValue(config);
+    const volume = join(root, 'datasets');
+    mocks.config.getEnv.mockReturnValue(
+      mockEnvData({ storage: { geocoderLocation: volume, ignoreMountCheckErrors: false } }),
+    );
+    const rows = async () => {
+      const { presets } = await sut.getPresets({ includeNightly: false });
+      return presets.map(({ updateBytes }) => updateBytes);
+    };
+    const idle = await rows();
+    expect(idle[0]).toEqual(expect.any(Number));
+    await datasets.withWriter(volume, async () => {
+      expect(await rows()).toEqual(idle);
     });
+    expect(await rows()).toEqual(idle);
   });
 
   it('keeps transient HTTP failures retryable and rejects mirror redirects', async () => {
