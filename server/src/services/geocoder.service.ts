@@ -572,7 +572,8 @@ export class GeocoderService extends BaseService {
         ),
       );
     let presets = await cards();
-    if (!customized && presets.some((card) => card.error)) {
+    // A listed preset that fails to resolve means a malformed catalog: offer the seed and the mirror retry.
+    if (!customized && presets.some((card) => card.error && !card.selection)) {
       manifest = null;
       presets = await cards();
     }
@@ -758,6 +759,7 @@ export class GeocoderService extends BaseService {
         downloadBytes,
         diskBytes,
         updateBytes,
+        ...(!budget && !bundled && { error: GeocoderSearchSizesMissing }),
       };
     } catch (error) {
       return { ...card, available: true, error: errorMessage(error) };

@@ -149,6 +149,15 @@ test('keeps bundled Cities selectable when the planner returns a dataset error',
   await expect.element(page.getByText('Missing update files').last()).toBeVisible();
 });
 
+test('disables a dataset the mirror cannot install and says why', async ({ data, render }) => {
+  const refused = 'The mirror has no search index sizes for this selection';
+  Object.assign(data.geocoderPresets.presets[1], { diskBytes: null, updateBytes: null, error: refused });
+  await render(Page, load);
+  await expect.element(radio('preset_standard')).toBeDisabled();
+  await expect.element(page.getByText(refused).first()).toBeVisible();
+  await expect.element(radio('preset_streets')).toBeEnabled();
+});
+
 test('uses the measured hard-drive range in the maximum quality warning', async ({ data, render }) => {
   data.geocoderPresets.presets[3].recommendedMemoryBytes = 1234;
   data.geocoderPresets.presets[3].updateSeconds = { ssd: [657, 657], hdd: [1953, 8425] };

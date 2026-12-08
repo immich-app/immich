@@ -340,6 +340,36 @@ describe('reverse geocoding settings', () => {
     await expect.element(page.getByText('admin.geocoder_region_help', { exact: true })).toBeVisible();
   });
 
+  test('refuses to save a Custom selection the mirror cannot install', async ({ data, render, app, api }) => {
+    enableGeocoder(data);
+    const refused = 'The mirror has no search index sizes for this selection';
+    api.on({
+      getGeocoderPresets: ({ params }) => ({
+        json:
+          params?.region === 'europe'
+            ? {
+                ...data.geocoderPresets,
+                presets: data.geocoderPresets.presets.map((card) => ({
+                  ...card,
+                  diskBytes: null,
+                  updateBytes: null,
+                  error: refused,
+                })),
+              }
+            : data.geocoderPresets,
+      }),
+    });
+    await render(Page, load);
+    await open(app);
+    await preset('admin.geocoder_custom').click();
+    await page.getByRole('checkbox', { name: 'admin.geocoder_world' }).click();
+
+    const pane = document.querySelector('[data-pane=custom]')!;
+    await expect.element(page.elementLocator(pane).getByRole('button', { name: 'retry' })).toBeVisible();
+    expect(pane.textContent).toContain(refused);
+    await expect.element(app.admin.settings.saveButton).toBeDisabled();
+  });
+
   test('locks the preset cards set by an environment variable', async ({ data, render, app }) => {
     enableGeocoder(data);
     const envName = 'IMMICH_CONFIG_REVERSE_GEOCODING_GEOCODER_PRESET';

@@ -80,13 +80,6 @@
   const savedChoice = $derived(datasetChoice(saved));
   const choice = $derived(datasetChoice(geocoder));
   const customReady = $derived(!!catalog?.catalogDate && !!offered?.some((card) => card.preset === geocoder.preset));
-  $effect(() => {
-    saveDisabled =
-      enabled &&
-      choice === 'custom' &&
-      !customReady &&
-      (geocoder.preset !== saved.preset || !isEqual(custom, savedOverrides));
-  });
   let planned = $state<typeof custom>({});
   const debounceMs = 250;
   $effect(() => {
@@ -105,6 +98,16 @@
     if (checkingCustom) return;
     const estimates = Object.keys(custom).length > 0 ? preview.data : catalog;
     return estimates?.presets.find((card) => card.preset === geocoder.preset);
+  });
+  const customUnavailable = $derived(
+    choice === 'custom' && !checkingCustom && (preview.isError || !customCard?.available || !!customCard.error),
+  );
+  $effect(() => {
+    saveDisabled =
+      enabled &&
+      choice === 'custom' &&
+      (!customReady || customUnavailable) &&
+      (geocoder.preset !== saved.preset || !isEqual(custom, savedOverrides));
   });
   const largest = $derived(catalog?.presets.find((card) => card.preset === GeocoderPreset.Max)?.nightlyBytes);
   const keepLocked = (values: AdminConfigGeocoderDto['customize']) => {
@@ -158,9 +161,7 @@
       savedBase={saved.preset}
       {savedSelection}
       servingName={statusQuery.data?.serving?.preset ?? GeocoderPreset.Cities}
-      customUnavailable={choice === 'custom' &&
-        !checkingCustom &&
-        (preview.isError || !customCard?.available || !!customCard.error)}
+      {customUnavailable}
       onRetryCustom={() => void preview.refetch()}
       {choice}
       {catalog}

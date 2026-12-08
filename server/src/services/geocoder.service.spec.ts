@@ -1444,16 +1444,25 @@ describe('geocoder presets', () => {
     );
   });
 
-  it('retains transport figures and the measured seed when search sizes are missing', async () => {
+  it('refuses a download without search sizes but keeps the bundled seed and transport figures', async () => {
     const { sut, mocks } = presetSetup();
     mocks.geocoder.searchBudget.mockReturnValue(null);
     mocks.geocoder.resolve.mockReturnValue({
       files: {},
       objects: [{ path: 'packed', bytes: 456, files: [], unit: true }],
     });
-    const { presets } = await sut.getPresets({ updates: GeocoderUpdates.Mirror });
+    const { catalogDate, presets } = await sut.getPresets({ updates: GeocoderUpdates.Mirror });
+    expect(catalogDate).toBe(latest.latest);
     expect(presets[0]).toMatchObject({ available: true, downloadBytes: 456, diskBytes: 261, updateBytes: null });
-    expect(presets[1]).toMatchObject({ available: true, downloadBytes: 456, diskBytes: null, updateBytes: null });
+    expect(presets[0].error).toBeUndefined();
+    expect(presets[1]).toMatchObject({
+      available: true,
+      selection: expect.objectContaining({ region: 'planet' }),
+      downloadBytes: 456,
+      diskBytes: null,
+      updateBytes: null,
+      error: GeocoderSearchSizesMissing,
+    });
     expect(mocks.geocoder.planUpdate).not.toHaveBeenCalled();
   });
 
