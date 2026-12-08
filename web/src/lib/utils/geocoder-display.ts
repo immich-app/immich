@@ -1,0 +1,127 @@
+import { convertToBytes, getByteUnitString, getBytesWithUnit } from '#lib/utils/byte-units.ts';
+import type { getFormatter } from '#lib/utils/i18n.ts';
+import { GeocoderPreset, type GeocoderAxesDto, type GeocoderAxisValueDto } from '@immich/sdk';
+import type { Translations } from 'svelte-i18n';
+
+type Translate = Awaited<ReturnType<typeof getFormatter>>;
+export type DatasetChoice = GeocoderPreset | 'custom';
+export const datasetChoices = [...Object.values(GeocoderPreset), 'custom'] as const;
+export const datasetNames: Record<DatasetChoice, Translations> = {
+  cities: 'admin.geocoder_preset_cities',
+  standard: 'admin.geocoder_preset_standard',
+  streets: 'admin.geocoder_preset_streets',
+  max: 'admin.geocoder_preset_max',
+  custom: 'admin.geocoder_custom',
+};
+export const exampleKeys: Record<GeocoderPreset, Translations> = {
+  cities: 'admin.geocoder_example_cities',
+  standard: 'admin.geocoder_example_standard',
+  streets: 'admin.geocoder_example_streets',
+  max: 'admin.geocoder_example_max',
+};
+export const exampleModes: Record<string, GeocoderPreset> = {
+  'admin-minimal': GeocoderPreset.Cities,
+  admin: GeocoderPreset.Standard,
+  'no-addresses': GeocoderPreset.Streets,
+  full: GeocoderPreset.Max,
+};
+export const fields = [
+  ['region', 'admin.geocoder_region'],
+  ['mode', 'admin.geocoder_level'],
+  ['poiTier', 'admin.geocoder_points_of_interest'],
+  ['water', 'admin.geocoder_water'],
+  ['quality', 'admin.geocoder_precision'],
+  ['names', 'admin.geocoder_search_names'],
+] as const;
+const axisLabels: Record<keyof GeocoderAxesDto, Record<string, Translations>> = {
+  region: {
+    planet: 'admin.geocoder_world',
+    europe: 'admin.geocoder_europe',
+    africa: 'admin.geocoder_africa',
+    antarctica: 'admin.geocoder_antarctica',
+    asia: 'admin.geocoder_asia',
+    'central-america': 'admin.geocoder_central_america',
+    'north-america': 'admin.geocoder_north_america',
+    oceania: 'admin.geocoder_oceania',
+    'south-america': 'admin.geocoder_south_america',
+  },
+  mode: {
+    'admin-minimal': 'admin.geocoder_cities_and_towns',
+    admin: 'admin.geocoder_suburbs',
+    'no-addresses': 'admin.geocoder_preset_streets',
+    full: 'admin.geocoder_house_numbers',
+  },
+  poiTier: {
+    none: 'none',
+    landmarks: 'admin.geocoder_landmarks',
+    major: 'admin.geocoder_major',
+    notable: 'admin.geocoder_notable',
+    all: 'all',
+  },
+  water: { none: 'none', major: 'admin.geocoder_large_lakes', all: 'all', 'all-exact': 'admin.geocoder_exact_shores' },
+  quality: { simplified: 'admin.geocoder_simplified', exact: 'admin.geocoder_exact' },
+  names: { en: 'admin.geocoder_local_names', all: 'admin.geocoder_all_languages' },
+};
+
+export const formatFeatureCount = (count: number, locale: string) =>
+  new Intl.NumberFormat(locale, {
+    notation: count >= 1_000_000 ? 'compact' : 'standard',
+    compactDisplay: 'long',
+    maximumFractionDigits: 1,
+  }).format(count);
+
+export function formatAxisValue(
+  axis: keyof GeocoderAxesDto,
+  option: GeocoderAxisValueDto,
+  t: Translate,
+  locale: string,
+) {
+  const key = axisLabels[axis][option.value];
+  const label = key ? t(key) : option.label;
+  if (axis === 'quality' && option.precisionMeters) {
+    return t('admin.geocoder_precision_label', {
+      values: { label, meters: Math.floor(option.precisionMeters).toLocaleString(locale) },
+    });
+  }
+  if ((axis === 'poiTier' || axis === 'water') && option.value !== 'none' && typeof option.count === 'number') {
+    return t('admin.geocoder_tier_count', { values: { label, count: formatFeatureCount(option.count, locale) } });
+  }
+  return label;
+}
+
+const secondsPerMinute = 60;
+const secondsPerHour = 3600;
+const secondsIncrement = 5;
+const nearMinute = 45;
+
+export function formatUpdateSeconds([low, high]: number[], t: Translate) {
+  const duration = (seconds: number) => {
+    if (seconds < secondsPerMinute) {
+      return t('admin.geocoder_seconds', {
+        values: { n: seconds < secondsIncrement ? seconds : Math.round(seconds / secondsIncrement) * secondsIncrement },
+      });
+    }
+    if (seconds < secondsPerHour) {
+      return t('admin.geocoder_minutes', { values: { n: Math.round(seconds / secondsPerMinute) } });
+    }
+    const hours = Math.floor(seconds / secondsPerHour);
+    const minutes = Math.floor((seconds % secondsPerHour) / secondsPerMinute);
+    return minutes
+      ? t('admin.geocoder_hours_minutes', { values: { hours, minutes } })
+      : t('admin.geocoder_hours', { values: { n: hours } });
+  };
+  if (low === high) {
+    return low >= nearMinute && low < secondsPerMinute
+      ? t('admin.geocoder_under', { values: { time: duration(secondsPerMinute) } })
+      : t('admin.geocoder_about', { values: { time: duration(low) } });
+  }
+  const key =
+    high >= secondsPerHour && high % secondsPerMinute ? 'admin.geocoder_time_over' : 'admin.geocoder_time_range';
+  return t(key, { values: { low: duration(low), high: duration(high) } });
+}
+
+export function nightlyUpperBound(bytes: number, locale: string) {
+  const [, unit] = getBytesWithUnit(bytes);
+  const unitBytes = convertToBytes(1, unit);
+  return getByteUnitString((Math.floor(bytes / unitBytes) + 1) * unitBytes, locale);
+}

@@ -27,6 +27,7 @@
   import OnboardingBackup from './OnboardingBackup.svelte';
   import OnboardingCard from './OnboardingCard.svelte';
   import OnboardingGeocoder from './OnboardingGeocoder.svelte';
+  import OnboardingGeocoderUpgrade from './OnboardingGeocoderUpgrade.svelte';
   import OnboardingHello from './OnboardingHello.svelte';
   import OnboardingLanguage from './OnboardingLanguage.svelte';
   import OnboardingMobileApp from './OnboardingMobileApp.svelte';
@@ -72,11 +73,12 @@
   const finishUser = createMutation(setUserOnboardingMutation);
 
   let saving = $state(false);
+  let saveFailed = $state(false);
   let stepActions = $state<StepActions>();
   const pendingAdminSteps = $derived(
     data.isAdmin ? getPendingAdminSteps(progress.data ?? null, server.data.isOnboarded) : [],
   );
-  const steps = $derived(getOnboardingSteps(user.data.isOnboarded, pendingAdminSteps));
+  const steps = $derived(getOnboardingSteps(user.data.isOnboarded, pendingAdminSteps, data.newServerGeocoding));
   const index = $derived(
     Math.max(
       0,
@@ -85,6 +87,10 @@
   );
   const stepId = $derived(steps[index]);
   const step = $derived(stepId ? stepDetails[stepId] : undefined);
+  const placeNames = $derived(stepId === geocoderAdminOnboardingStepId && !server.data.isOnboarded);
+  const StepComponent = $derived(
+    stepId === geocoderAdminOnboardingStepId && !placeNames ? OnboardingGeocoderUpgrade : step?.component,
+  );
   const previousStep = $derived(steps[index - 1]);
   const nextStep = $derived(steps[index + 1] ?? pendingAdminSteps.find((id) => id !== stepId));
   const needsServerSetup = $derived(data.isAdmin && !server.data.isOnboarded);
@@ -106,6 +112,7 @@
     const next = nextStep;
     const previous = previousStep;
     saving = true;
+    saveFailed = false;
     try {
       if (action !== 'skip') {
         await stepActions?.save?.();
@@ -128,37 +135,50 @@
       }
       await goto(next ? onboardingRoute(data.continueUrl, next) : data.continueUrl, { replaceState: !next });
     } catch {
-      return;
+      saveFailed = true;
     } finally {
       saving = false;
     }
   };
 </script>
 
-<section id="onboarding-page" class="flex min-h-dvh min-w-dvw p-4">
+<section id="onboarding-page" class="flex min-w-0 p-4 {placeNames ? 'h-dvh' : 'min-h-dvh'}">
   <div class="flex w-full flex-col">
     {#if steps.length > 1}
-      <div class="h-2 rounded-md bg-gray-300 dark:bg-gray-600">
+      <div
+        class="h-2 shrink-0 rounded-md bg-gray-300 dark:bg-gray-600"
+        role="progressbar"
+        aria-label={$t('setup_progress', { values: { step: index + 1, total: steps.length } })}
+        aria-valuemin={1}
+        aria-valuenow={index + 1}
+        aria-valuemax={steps.length}
+      >
         <div
           class="progress-bar h-2 rounded-md bg-primary transition-all duration-200 ease-out"
           style="width: {(index / steps.length) * 100}%"
         ></div>
       </div>
     {/if}
-    <div class="m-auto flex w-[min(100%,800px)] place-content-center place-items-center py-8">
+    <div
+      class="m-auto flex place-content-center place-items-center {placeNames
+        ? 'min-h-0 w-full max-w-[1100px] grow py-2'
+        : 'w-[min(100%,800px)] py-8'}"
+    >
       <OnboardingCard
         title={stepTitle(stepId)}
         icon={step?.icon}
+        {placeNames}
+        saveFailed={placeNames && saveFailed}
         disabled={saving}
         onNext={() => navigate('next')}
-        onSkip={isAdminStep && stepActions?.save ? () => navigate('skip') : undefined}
+        onSkip={!placeNames && isAdminStep && stepActions?.save ? () => navigate('skip') : undefined}
         onPrevious={() => navigate('previous')}
         previousTitle={stepTitle(previousStep)}
         nextTitle={stepTitle(nextStep)}
       >
-        {#if step}
+        {#if StepComponent}
           {#key stepId}
-            <step.component bind:this={stepActions} />
+            <StepComponent bind:this={stepActions} />
           {/key}
         {/if}
       </OnboardingCard>

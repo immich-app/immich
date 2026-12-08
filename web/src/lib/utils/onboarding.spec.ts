@@ -27,12 +27,12 @@ describe('onboarding step order', () => {
     ]);
   });
 
-  it('shows the geocoder step after the original setup', () => {
+  it('shows the geocoder step between Backups and Mobile App', () => {
     const pending = getPendingAdminSteps(
       { pendingSteps: ['server_privacy', 'storage_template', 'backup', 'geocoder'] },
       false,
     );
-    expect(getOnboardingSteps(false, pending).slice(-2)).toEqual(['mobile_app', 'geocoder']);
+    expect(getOnboardingSteps(false, pending).slice(-3)).toEqual(['backup', 'geocoder', 'mobile_app']);
     expect(getOnboardingSteps(true, getPendingAdminSteps({ pendingSteps: ['geocoder'] }, true))).toEqual(['geocoder']);
   });
 

@@ -463,11 +463,11 @@ describe('geocoder step', () => {
     await render(Page, load);
 
     await regeocodeCheckbox().click();
-    await page.getByRole('button', { name: 'mobile_app', exact: true }).click();
+    await page.getByRole('button', { name: 'user_privacy', exact: true }).click();
     await settle();
 
     expect(api.createGeocodeRequest).not.toHaveBeenCalled();
     expect(api.updateMyAdminOnboarding).not.toHaveBeenCalled();
-    expect(router.url.searchParams.get('step')).toBe('mobile_app');
+    expect(router.url.searchParams.get('step')).toBe('user_privacy');
   });
 });

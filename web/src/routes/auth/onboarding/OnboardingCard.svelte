@@ -16,6 +16,8 @@
     onPrevious?: () => void;
     onSkip?: () => void;
     disabled: boolean;
+    placeNames?: boolean;
+    saveFailed?: boolean;
   }
 
   let {
@@ -26,6 +28,8 @@
     nextTitle,
     onSkip,
     disabled,
+    placeNames = false,
+    saveFailed = false,
     onNext,
     onPrevious,
   }: Props = $props();
@@ -33,24 +37,33 @@
 
 <div
   id="onboarding-card"
-  class="flex w-full max-w-4xl flex-col gap-4 rounded-3xl border-2 border-gray-500 bg-gray-50 p-8 text-black dark:border-gray-700 dark:bg-immich-dark-gray dark:text-immich-dark-fg"
+  class="flex w-full flex-col rounded-3xl border-2 border-gray-500 bg-gray-50 text-black dark:border-gray-700 dark:bg-immich-dark-gray dark:text-immich-dark-fg {placeNames
+    ? 'max-h-full gap-3.5 overflow-auto px-6 py-5 max-[759px]:px-4'
+    : 'max-w-4xl gap-4 p-8'}"
   in:fade={{ duration: 250 }}
 >
   {#if title || icon}
-    <div class="flex w-fit items-center justify-center gap-2">
+    <div class="flex w-fit items-center justify-center gap-2 {placeNames ? '-mb-2.5' : ''}">
       {#if icon}
         <Icon {icon} size="30" class="text-primary" />
       {/if}
       {#if title}
-        <p class="text-xl font-medium text-primary">
+        <h1 class="text-xl font-medium text-primary">
           {title}
-        </p>
+        </h1>
       {/if}
     </div>
   {/if}
   {@render children?.()}
 
-  <div class="flex pt-4">
+  {#if saveFailed}
+    <p role="alert" class="rounded-xl bg-danger-50 px-3 py-2 text-sm">
+      <strong>{$t('admin.geocoder_save_failed')}</strong>
+      {$t('admin.geocoder_save_retry')}
+    </p>
+  {/if}
+  <div class="flex items-center" class:pt-4={!placeNames}>
+    {#if placeNames && disabled}<span class="text-sm" role="status">{$t('admin.geocoder_saving')}</span>{/if}
     {#if previousTitle}
       <div class="flex w-full place-content-start">
         <Button

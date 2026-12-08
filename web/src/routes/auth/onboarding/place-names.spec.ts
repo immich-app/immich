@@ -1,0 +1,228 @@
+import en from '#i18n/en.json';
+import { queryClient } from '#lib/queries/client.ts';
+import { getServerConfigQuery } from '#lib/queries/server-info.query.ts';
+import { Route } from '#lib/route.ts';
+import { test } from '#test/unit/fixtures.ts';
+import { GeocoderPreset, GeocoderUpdates } from '@immich/sdk';
+import { addMessages, locale } from 'svelte-i18n';
+import { expect } from 'vitest';
+import { page } from 'vitest/browser';
+import '../../../app.css';
+import Page from './+page.svelte';
+import { load } from './+page.ts';
+
+const radio = (id: string) => page.getByRole('radio', { name: new RegExp(id) });
+const next = () => page.getByRole('button', { name: 'mobile_app' });
+test.beforeEach(async ({ data, router }) => {
+  data.isOnboarded = false;
+  data.serverConfig.isOnboarded = false;
+  data.adminOnboardingSteps = ['geocoder'];
+  data.adminConfig.reverseGeocoding.geocoder.updates = GeocoderUpdates.Mirror;
+  data.geocoderPresets.catalogDate = '2026-12-02';
+  for (const card of data.geocoderPresets.presets) {
+    card.available = true;
+    card.downloadBytes = 25;
+    card.updateBytes = 100;
+    card.selection = {
+      region: 'planet',
+      mode: 'admin',
+      quality: 'simplified',
+      poiTier: 'major',
+      names: 'all',
+      water: 'none',
+    };
+  }
+  data.geocoderPresets.axes.region = [
+    { value: 'planet', label: 'World' },
+    { value: 'europe', label: 'Europe' },
+  ];
+  await queryClient.refetchQueries({ queryKey: getServerConfigQuery().queryKey, exact: true });
+  await router.goto(Route.onboarding({ step: 'geocoder' }));
+});
+
+test('keeps all panes in the layout and exposes the selected one', async ({ render }) => {
+  await render(Page, load);
+  const group = page.getByRole('radiogroup', { name: 'admin.geocoder_preset_setting' });
+  await expect.element(group).toBeVisible();
+  await expect.element(page.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '8');
+  const panes = [...document.querySelectorAll<HTMLElement>('[aria-live="polite"] [data-pane]')];
+  expect(panes).toHaveLength(5);
+  const card = document.querySelector('#onboarding-card')!;
+  const initial = card.getBoundingClientRect().height;
+  for (const pane of panes) {
+    await group.getByRole('radio').nth(panes.indexOf(pane)).click();
+    expect(panes.filter((item) => getComputedStyle(item).visibility === 'visible')).toEqual([pane]);
+    expect(new Set(panes.map((item) => item.getBoundingClientRect().top)).size).toBe(1);
+    expect(card.getBoundingClientRect().height).toBe(initial);
+  }
+  expect(page.getByRole('combobox').all()).toHaveLength(7);
+});
+
+test('switching updates off selects Cities and saves it', async ({ render, api, settle }) => {
+  await render(Page, load);
+  await radio('preset_streets').click();
+  const toggle = page.getByRole('switch');
+  const card = document.querySelector('#onboarding-card')!;
+  const previousHeight = card.getBoundingClientRect().height;
+  await toggle.click();
+  await expect.element(toggle).toHaveAttribute('aria-describedby');
+  await expect.element(radio('preset_cities')).toBeChecked();
+  await expect.element(radio('preset_streets')).toBeDisabled();
+  expect(card.getBoundingClientRect().height).toBe(previousHeight);
+  await next().click();
+  await settle();
+  expect(api.updateMyAdminOnboarding).toHaveBeenCalledWith({ body: { stepId: 'geocoder' } });
+  expect(api.updateAdminConfig).toHaveBeenCalledWith({
+    body: expect.objectContaining({
+      reverseGeocoding: expect.objectContaining({
+        geocoder: expect.objectContaining({ preset: GeocoderPreset.Cities, updates: GeocoderUpdates.Off }),
+      }),
+    }),
+  });
+});
+
+test('allows picking while checking sizes', async ({ render, data, api }) => {
+  const pending = Promise.withResolvers<void>();
+  api.on({
+    getGeocoderPresets: async () => {
+      await pending.promise;
+      return { json: data.geocoderPresets };
+    },
+  });
+  await render(Page, load);
+  await radio('preset_streets').click();
+  await expect.element(radio('preset_streets')).toBeChecked();
+  await expect.element(page.getByText('admin.geocoder_checking_sizes').first()).toBeVisible();
+  pending.resolve();
+});
+
+test('explains an unreachable mirror and leaves Cities available', async ({ data, render }) => {
+  data.geocoderPresets.catalogDate = null;
+  await render(Page, load);
+  await expect.element(radio('preset_cities')).toBeEnabled();
+  await expect.element(radio('preset_standard')).toBeDisabled();
+  await expect.element(page.getByRole('button', { name: 'retry' })).toBeVisible();
+});
+
+test('keeps bundled Cities selectable when the planner returns a dataset error', async ({ data, render }) => {
+  data.geocoderPresets.presets[0].error = 'Missing update files';
+  await render(Page, load);
+  await expect.element(radio('preset_cities')).toBeEnabled();
+  await expect.element(page.getByText('Missing update files').last()).toBeVisible();
+});
+
+test('uses the measured hard-drive range in the maximum quality warning', async ({ data, render }) => {
+  data.geocoderPresets.presets[3].updateSeconds = { ssd: [657, 657], hdd: [1953, 8425] };
+  await render(Page, load);
+  await radio('preset_max').click();
+  await expect.element(page.getByText('admin.geocoder_ssd_warning_hour')).toBeVisible();
+});
+
+test('names the local mirror folder and links the data attribution', async ({ data, render }) => {
+  data.adminConfig.reverseGeocoding.geocoder.mirrorUrl = 'file:///srv/place%20data';
+  await render(Page, load);
+  addMessages('en', en);
+  await locale.set('en');
+  try {
+    await expect.element(page.getByText('/srv/place data', { exact: true })).toBeVisible();
+    expect(document.querySelector('bdi')?.textContent).toBe('/srv/place data');
+    await expect
+      .element(page.getByRole('link', { name: 'OpenStreetMap contributors' }))
+      .toHaveAttribute('href', 'https://www.openstreetmap.org/copyright');
+  } finally {
+    await locale.set('dev');
+  }
+});
+
+test('disables unavailable presets and allows a selection with a disk shortfall', async ({ data, render }) => {
+  data.geocoderPresets.presets[1].available = false;
+  data.geocoderPresets.freeBytes = 10;
+  await render(Page, load);
+  await expect.element(radio('preset_standard')).toBeDisabled();
+  await radio('preset_streets').click();
+  await expect
+    .element(
+      page.elementLocator(document.querySelector('[data-pane="streets"]')!).getByText('admin.geocoder_shortfall'),
+    )
+    .toBeVisible();
+});
+
+test('disables the controls when an axis is locked', async ({ data, render }) => {
+  data.adminConfigFields = [
+    {
+      key: 'reverseGeocoding.geocoder.customize.region',
+      sources: [],
+      value: 'planet',
+      isEditable: false,
+      envName: 'REGION',
+    },
+  ];
+  await render(Page, load);
+  await expect.element(page.getByRole('switch')).toBeDisabled();
+  await expect.element(radio('preset_cities')).toBeDisabled();
+  await expect.element(page.getByText('admin.geocoder_choice_locked')).toBeVisible();
+});
+
+test('resets the axes from a preset and saves the planner selection for Europe', async ({
+  data,
+  api,
+  render,
+  settle,
+}) => {
+  data.geocoderPresets.presets[2].selection!.mode = 'no-addresses';
+  data.geocoderPresets.axes.mode = [
+    { value: 'admin', label: 'Admin' },
+    { value: 'no-addresses', label: 'Streets' },
+  ];
+  api.on({
+    getGeocoderPresets: ({ params }) => ({
+      json: {
+        ...data.geocoderPresets,
+        presets: data.geocoderPresets.presets.map((card) => ({
+          ...card,
+          selection: { ...card.selection!, region: params?.region ?? 'planet' },
+          downloadBytes: params?.region ? 123 : 456,
+        })),
+      },
+    }),
+  });
+  await render(Page, load);
+  await radio('geocoder_custom').click();
+  await page.getByRole('combobox', { name: 'admin.geocoder_start_from' }).selectOptions(GeocoderPreset.Streets);
+  await expect.element(page.getByRole('combobox', { name: 'admin.geocoder_level' })).toHaveValue('no-addresses');
+  await page.getByRole('combobox', { name: 'admin.geocoder_region' }).selectOptions('europe');
+  await expect.element(page.getByText('123 B', { exact: true })).toBeVisible();
+  await next().click();
+  await settle();
+  expect(api.updateAdminConfig).toHaveBeenCalledWith({
+    body: expect.objectContaining({
+      reverseGeocoding: expect.objectContaining({
+        geocoder: expect.objectContaining({
+          preset: GeocoderPreset.Streets,
+          customize: expect.objectContaining({ region: 'europe', mode: 'no-addresses' }),
+        }),
+      }),
+    }),
+  });
+  expect(api.updateMyAdminOnboarding).toHaveBeenCalledWith({ body: { stepId: 'geocoder' } });
+});
+
+test('shows a pending save and a failed save in the footer', async ({ data, api, render, logger, settle }) => {
+  const pending = Promise.withResolvers<void>();
+  api.on({
+    updateAdminConfig: async () => {
+      await pending.promise;
+      return { status: 500, json: { message: 'failed', statusCode: 500 } };
+    },
+  });
+  await render(Page, load);
+  await radio('preset_streets').click();
+  await next().click();
+  await expect.element(page.getByText('admin.geocoder_saving')).toBeVisible();
+  pending.resolve();
+  await settle();
+  await expect.element(page.getByText('admin.geocoder_save_failed')).toBeVisible();
+  expect(data.seenAdminOnboardingSteps.has('geocoder')).toBe(false);
+  expect(api.updateAdminConfig).toHaveBeenCalled();
+  expect(logger.error).toHaveBeenCalledWith(/handleError/);
+});

@@ -1,7 +1,7 @@
 import { geocoderAdminOnboardingStepId } from '#lib/constants.ts';
 import { authManager } from '#lib/managers/auth-manager.svelte.ts';
 import { queryClient } from '#lib/queries/client.ts';
-import { getAdminConfigFieldsQuery } from '#lib/queries/config-admin.query.ts';
+import { getAdminConfigFieldsQuery, getAdminConfigQuery } from '#lib/queries/config-admin.query.ts';
 import { getServerConfigQuery } from '#lib/queries/server-info.query.ts';
 import { getMyAdminOnboardingQuery, getUserOnboardingQuery } from '#lib/queries/user.query.ts';
 import { Route } from '#lib/route.ts';
@@ -28,7 +28,9 @@ export const load = (async ({ url }) => {
     isAdmin ? queryClient.query(getMyAdminOnboardingQuery()) : null,
   ]);
   const adminSteps = isAdmin ? getPendingAdminSteps(progress, server.isOnboarded) : [];
-  const steps = getOnboardingSteps(user.isOnboarded, adminSteps);
+  const config = isAdmin && !server.isOnboarded ? await queryClient.query(getAdminConfigQuery()) : undefined;
+  const newServerGeocoding = config?.reverseGeocoding.enabled;
+  const steps = getOnboardingSteps(user.isOnboarded, adminSteps, newServerGeocoding);
   const requestedStep = url.searchParams.get('step');
 
   if (steps.length === 0 && (!isAdmin || server.isOnboarded)) {
@@ -37,7 +39,7 @@ export const load = (async ({ url }) => {
   if (requestedStep !== null && !steps.includes(requestedStep)) {
     redirect(307, onboardingRoute(continueUrl, steps[0]));
   }
-  if (adminSteps.some((id) => configFieldSteps.has(id))) {
+  if (steps.some((id) => configFieldSteps.has(id))) {
     await queryClient.query(getAdminConfigFieldsQuery());
   }
 
@@ -46,6 +48,7 @@ export const load = (async ({ url }) => {
   return {
     isAdmin,
     continueUrl,
+    newServerGeocoding,
     meta: {
       title: $t('onboarding'),
     },

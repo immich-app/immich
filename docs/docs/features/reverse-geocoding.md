@@ -16,14 +16,14 @@ During metadata extraction, Immich looks up the place of every photo with GPS co
 
 ## Datasets
 
-Choose the dataset under **Administration → Settings → Map & GPS Settings → Reverse Geocoding**. Each card lists the download, the size on disk and the free space an install needs, taken from the latest build on the dataset mirror.
+During setup, choose a dataset on the **Place names** step. You can change it later under **Administration → Settings → Map & GPS Settings → Reverse Geocoding**. Each card lists the download, the size on disk and the free space an install needs, taken from the latest build on the dataset mirror.
 
 | Dataset              | Adds                                                                       | Download                           | On disk   |
 | :------------------- | :------------------------------------------------------------------------- | :--------------------------------- | :-------- |
 | Cities               | Countries, states and cities                                               | Included, 94 MiB when it refreshes | 201 MiB   |
 | Places and landmarks | Suburbs, postcodes and major landmarks such as airports, parks and palaces | 314 MiB                            | 771 MiB   |
 | Streets              | Street names and postcodes, without house numbers                          | 2.26 GiB                           | 3.66 GiB  |
-| Maximum quality      | House numbers, all named points of interest and exact boundaries                                     | 7.47 GiB                           | 11.80 GiB |
+| Maximum quality      | House numbers, all named points of interest and exact boundaries           | 7.47 GiB                           | 11.80 GiB |
 
 These sizes were measured on a planet build from October 2026. They grow as OpenStreetMap grows.
 

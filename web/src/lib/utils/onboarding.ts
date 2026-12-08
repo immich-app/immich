@@ -22,9 +22,17 @@ export const getPendingAdminSteps = (
   progress?.pendingSteps.filter((id) => supportedSteps.includes(id)) ??
   (isServerOnboarded ? [] : legacyAdminOnboardingStepIds);
 
-export const getOnboardingSteps = (isUserOnboarded: boolean, pendingAdminSteps: readonly string[]): string[] => [
+export const getOnboardingSteps = (
+  isUserOnboarded: boolean,
+  pendingAdminSteps: readonly string[],
+  newServerGeocoding?: boolean,
+): string[] => [
   ...initialOnboardingSteps
-    .filter(({ admin, id }) => (admin ? pendingAdminSteps.includes(id) : !isUserOnboarded))
+    .filter(({ admin, id }) => {
+      if (!admin) return !isUserOnboarded;
+      if (newServerGeocoding !== undefined) return id !== geocoderAdminOnboardingStepId || newServerGeocoding;
+      return pendingAdminSteps.includes(id);
+    })
     .map(({ id }) => id),
   ...pendingAdminSteps.filter((id) => !initialStepIds.has(id)),
 ];
