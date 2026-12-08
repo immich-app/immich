@@ -14,6 +14,7 @@ import {
   GeocoderPlaceSearchWarning,
   GeocoderProgressInterval,
   GeocoderReconcileCron,
+  GeocoderSearchSizesMissing,
   GeocoderSeedSearchDir,
   GeocoderValidationTimeout,
   GeocoderWeeklyAuditBytes,
@@ -1070,7 +1071,6 @@ export class GeocoderService extends BaseService {
     const { manifest, latest, wanted } = await this.target(config, signal);
     await this.geocoderRepository.cacheManifest(root, config.mirrorUrl, manifest);
     const budget = this.geocoderRepository.searchBudget(manifest, wanted);
-    if (!budget) throw new Error('The mirror has no search index sizes for this selection');
     await this.geocoderRepository.resetStaging(root);
     const { availableBytes, unsafeLocks } = await this.geocoderRepository.disk(root);
     const request: geocoder.PlanRequest = {
@@ -1078,7 +1078,8 @@ export class GeocoderService extends BaseService {
       wanted,
       builds: { [latest.latest]: { manifest } },
       local: bad || this.openError ? null : (serving?.stamp ?? null),
-      ...budget,
+      // The plan kind doesn't depend on the search figures, which only size the staging.
+      ...(budget ?? { searchBytes: 0, searchScratch: 0 }),
       baseCopyBytes:
         serving && !(await this.geocoderRepository.canLink(root, join(serving.path, '.generation.json')))
           ? serving.dataBytes
@@ -1119,6 +1120,10 @@ export class GeocoderService extends BaseService {
       await save({ phase: GeocoderPhase.Ready, badGeneration: undefined });
       return JobStatus.Success;
     }
+    if (!budget) {
+      throw new Error(GeocoderSearchSizesMissing);
+    }
+
     const copyBytes = await this.assemblyCopyBytes(root, request, plan);
     const requiredBytes = plan.disk.total + copyBytes;
     const shortfall = Math.max(0, requiredBytes - availableBytes);

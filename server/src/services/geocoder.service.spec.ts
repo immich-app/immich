@@ -1,7 +1,12 @@
 import type { geocoder } from '@immich/native-core';
 import { BadRequestException } from '@nestjs/common';
 import assert from 'node:assert/strict';
-import { GeocoderCleanupDelay, GeocoderPlaceSearchBuildingWarning, GeocoderPlaceSearchWarning } from 'src/constants.js';
+import {
+  GeocoderCleanupDelay,
+  GeocoderPlaceSearchBuildingWarning,
+  GeocoderPlaceSearchWarning,
+  GeocoderSearchSizesMissing,
+} from 'src/constants.js';
 import { defaults, type SystemConfig } from 'src/dtos/config.dto.js';
 import {
   DatabaseLock,
@@ -483,9 +488,24 @@ describe(GeocoderService.name, () => {
   it('ends an install before staging if the mirror lacks search sizes', async () => {
     const { sut, mocks } = setup();
     mocks.geocoder.searchBudget.mockReturnValue(null);
-    await expect(sut.update({})).rejects.toThrow(/search index sizes/i);
+    await expect(sut.update({})).rejects.toThrow(GeocoderSearchSizesMissing);
     expect(mocks.geocoderMirror.download).not.toHaveBeenCalled();
   });
+
+  it.each(['current', 'ahead'] as const)(
+    'audits and keeps a %s dataset ready when the mirror lacks its search sizes',
+    async (kind) => {
+      const { sut, mocks } = setup();
+      mocks.geocoder.searchBudget.mockReturnValue(null);
+      mocks.geocoder.plan.mockReturnValue({ kind, disk });
+      expect(await sut.update({ nightly: true })).toBe(JobStatus.Success);
+      expect(mocks.geocoder.plan).toHaveBeenCalledWith(expect.anything(), serving.path);
+      expect(mocks.systemMetadata.set).toHaveBeenLastCalledWith(
+        key,
+        expect.objectContaining({ phase: GeocoderPhase.Ready, error: undefined }),
+      );
+    },
+  );
 
   it('reports the queued selection even before its manifest has been cached', async () => {
     const { sut, config, mocks } = setup();
