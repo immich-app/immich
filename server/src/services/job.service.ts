@@ -7,13 +7,10 @@ import { ArgsOf } from 'src/repositories/event.repository.js';
 import { BaseService } from 'src/services/base.service.js';
 import type { JobItem } from 'src/types.js';
 import { hexOrBufferToBase64 } from 'src/utils/bytes.js';
+import { asGeocoderConfig, geocoderInstallKey } from 'src/utils/geocode.js';
 
 const asJobItem = (dto: JobCreateDto): JobItem => {
   switch (dto.name) {
-    case ManualJobName.GeocoderUpdate: {
-      return { name: JobName.GeocoderUpdate };
-    }
-
     case ManualJobName.TagCleanup: {
       return { name: JobName.TagCleanup };
     }
@@ -83,6 +80,13 @@ const asJobItem = (dto: JobCreateDto): JobItem => {
 @Injectable()
 export class JobService extends BaseService {
   async create(dto: JobCreateDto): Promise<void> {
+    if (dto.name === ManualJobName.GeocoderUpdate) {
+      const { reverseGeocoding } = await this.getConfig({ withCache: false });
+      const selectionKey = geocoderInstallKey(asGeocoderConfig(reverseGeocoding), this.cryptoRepository);
+      await this.jobRepository.queue({ name: JobName.GeocoderInstall, data: { selectionKey } });
+      return;
+    }
+
     await this.jobRepository.queue(asJobItem(dto));
   }
 

@@ -44,7 +44,7 @@ it('retains quarantine across a failed repair and clears it after a worker publi
   const createService = () => {
     const service = newMediumService(GeocoderService, {
       database,
-      real: [LoggingRepository, SystemMetadataRepository, DatabaseRepository],
+      real: [LoggingRepository, SystemMetadataRepository, DatabaseRepository, CryptoRepository],
       mock: [GeocoderRepository, GeocoderMirrorRepository, ConfigRepository, JobRepository, EventRepository],
     });
     service.ctx.getMock(ConfigRepository).getEnv.mockReturnValue(
@@ -91,6 +91,7 @@ it('retains quarantine across a failed repair and clears it after a worker publi
   disk.seedInfo.mockResolvedValue(null);
   disk.credits.mockReturnValue([]);
   disk.hasPlaceSearch.mockReturnValue(true);
+  readerCtx.getMock(JobRepository).isGeocoderInstallPending.mockResolvedValue(false);
   expect(await reader.getStatus()).toMatchObject({
     lastCheck: expect.any(String),
     phase: GeocoderPhase.Error,

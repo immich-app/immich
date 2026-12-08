@@ -431,7 +431,7 @@ describe('reverse geocoding settings', () => {
   test('follows a queued same-preset Custom install until the new selection serves', async ({ data, render, app }) => {
     enableGeocoder(data);
     data.adminConfig.reverseGeocoding.geocoder.customize.region = 'europe';
-    data.geocoderStatus.desiredSelection = null;
+    data.geocoderStatus.desiredSelection = data.geocoderStatus.serving!.selection;
     data.geocoderStatus.installQueued = true;
     await render(Page, load);
     await open(app);

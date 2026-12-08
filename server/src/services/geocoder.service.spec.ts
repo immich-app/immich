@@ -2,7 +2,7 @@ import type { geocoder } from '@immich/native-core';
 import { BadRequestException } from '@nestjs/common';
 import assert from 'node:assert/strict';
 import { GeocoderCleanupDelay, GeocoderPlaceSearchBuildingWarning, GeocoderPlaceSearchWarning } from 'src/constants.js';
-import { defaults } from 'src/dtos/config.dto.js';
+import { defaults, type SystemConfig } from 'src/dtos/config.dto.js';
 import {
   DatabaseLock,
   GeocoderPhase,
@@ -468,6 +468,18 @@ describe(GeocoderService.name, () => {
     );
   });
 
+  it('keeps the saved install pending when the serving stamp supplies an inferred region', async () => {
+    const { sut, mocks, config } = setup();
+    config.reverseGeocoding.geocoder.mirrorUrl = 'https://new.example.test/';
+    const europe = { ...wanted, region: 'europe' };
+    mocks.geocoder.serving.mockReturnValue({ ...serving, stamp: { ...stamp, selection: europe } });
+    mocks.job.isGeocoderInstallPending.mockResolvedValue(true);
+    expect(await sut.getStatus()).toMatchObject({
+      desiredSelection: expect.objectContaining({ region: 'europe' }),
+      installQueued: true,
+    });
+  });
+
   it('ends an install before staging if the mirror lacks search sizes', async () => {
     const { sut, mocks } = setup();
     mocks.geocoder.searchBudget.mockReturnValue(null);
@@ -485,16 +497,60 @@ describe(GeocoderService.name, () => {
     await expect(sut.getStatus()).resolves.toMatchObject({ installQueued: false });
   });
 
-  it('reconciles bootstrap and config changes with a stable install id', async () => {
+  it('reconciles bootstrap and a saved change with a stable install id', async () => {
     const { sut, config, mocks } = setup();
     const disabled = structuredClone(config);
     disabled.reverseGeocoding.enabled = false;
     await sut.onBootstrap({ newConfig: config });
-    await sut.onConfigUpdate({ oldConfig: disabled, newConfig: config });
+    await sut.onSelectionSaved({ oldConfig: disabled, newConfig: config });
     const installs = mocks.job.queue.mock.calls.filter(([item]) => item.name === JobName.GeocoderInstall);
-    expect(installs).toHaveLength(2);
-    expect(installs[0]).toEqual(installs[1]);
+    expect(installs).toEqual([
+      [{ name: JobName.GeocoderInstall, data: { selectionKey: Buffer.from('key').toString('hex') } }],
+      [{ name: JobName.GeocoderInstall, data: { selectionKey: Buffer.from('key').toString('hex') } }],
+    ]);
     expect(mocks.geocoderMirror.target).not.toHaveBeenCalled();
+  });
+
+  it('leaves queueing a saved change to the process that saved it', async () => {
+    const { sut, config, mocks } = setup();
+    const disabled = structuredClone(config);
+    disabled.reverseGeocoding.enabled = false;
+    await sut.onConfigUpdate({ oldConfig: disabled, newConfig: config });
+    expect(mocks.job.queue).not.toHaveBeenCalledWith(expect.objectContaining({ name: JobName.GeocoderInstall }));
+  });
+
+  it.each<[string, (config: SystemConfig) => void]>([
+    ['an unchanged selection', () => {}],
+    [
+      'updates turned off',
+      ({ reverseGeocoding }) => {
+        reverseGeocoding.geocoder.updates = GeocoderUpdates.Off;
+      },
+    ],
+    [
+      'reverse geocoding turned off',
+      ({ reverseGeocoding }) => {
+        reverseGeocoding.enabled = false;
+      },
+    ],
+  ])('queues no install for %s', async (_, change) => {
+    const { sut, config, mocks } = setup();
+    const newConfig = structuredClone(config);
+    change(newConfig);
+    await sut.onSelectionSaved({ oldConfig: config, newConfig });
+    expect(mocks.job.queue).not.toHaveBeenCalled();
+  });
+
+  it('keeps a run that already reconciles the saved selection when the change reaches its worker', async () => {
+    const { sut, config, mocks } = setup();
+    const previous = structuredClone(config);
+    previous.reverseGeocoding.geocoder.customize.region = 'europe';
+    mocks.geocoderMirror.download.mockImplementation(async (_base, _manifest, _files, _dest, signal) => {
+      await sut.onConfigUpdate({ oldConfig: previous, newConfig: config });
+      signal.throwIfAborted();
+    });
+    expect(await sut.update({})).toBe(JobStatus.Success);
+    expect(mocks.geocoder.publish).toHaveBeenCalled();
   });
 
   it.each(['current', 'ahead'] as const)('keeps serving a %s generation', async (kind) => {

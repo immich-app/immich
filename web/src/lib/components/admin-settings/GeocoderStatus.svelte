@@ -30,7 +30,10 @@
   const cancel = createMutation(cancelGeocoderDownloadMutation);
   const download = $derived(status?.download);
   const serving = $derived(status?.serving);
-  const pendingInstall = $derived(status && (!serving || !status.desiredSelection || isGeocoderInstalling(status)));
+  const queued = $derived(status?.installQueued);
+  const pendingInstall = $derived(
+    status && (queued || !status.desiredSelection || !serving || isGeocoderInstalling(status)),
+  );
   const ready = $derived(
     serving && !pendingInstall && (status?.phase === GeocoderPhase.Ready || !status?.phase) && !status?.error,
   );
@@ -38,7 +41,6 @@
   const desiredName = $derived(
     desiredChoice === 'custom' ? $t(datasetNames.custom) : presetTitle(status?.desiredPreset),
   );
-  const queued = $derived(pendingInstall && status?.installQueued);
   const installAction = $derived(pendingInstall && !queued && (!status?.phase || status.phase === GeocoderPhase.Ready));
   const bytes = (value: number) => getByteUnitString(value, $locale);
   const timeLeft = (seconds: number) => {

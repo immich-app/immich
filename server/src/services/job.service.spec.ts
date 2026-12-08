@@ -1,6 +1,8 @@
+import { defaults } from 'src/dtos/config.dto.js';
 import { AssetType, ImmichWorker, JobName, JobStatus, ManualJobName, QueueName } from 'src/enum.js';
 import { JobService } from 'src/services/job.service.js';
 import type { JobItem } from 'src/types.js';
+import { asGeocoderConfig } from 'src/utils/geocode.js';
 import { AssetFactory } from 'test/factories/asset.factory.js';
 import { newUuid } from 'test/small.factory.js';
 import { ServiceMocks, newTestService } from 'test/utils.js';
@@ -19,9 +21,15 @@ describe(JobService.name, () => {
     expect(sut).toBeDefined();
   });
 
-  it('queues a manual geocoder update', async () => {
+  it('queues a manual geocoder update as the install of the saved selection', async () => {
+    vi.spyOn(sut, 'getConfig').mockResolvedValue(defaults);
+    mocks.crypto.hashSha256.mockReturnValue(Buffer.from('desired'));
     await sut.create({ name: ManualJobName.GeocoderUpdate });
-    expect(mocks.job.queue).toHaveBeenCalledExactlyOnceWith({ name: JobName.GeocoderUpdate });
+    expect(mocks.crypto.hashSha256).toHaveBeenCalledWith(JSON.stringify(asGeocoderConfig(defaults.reverseGeocoding)));
+    expect(mocks.job.queue).toHaveBeenCalledExactlyOnceWith({
+      name: JobName.GeocoderInstall,
+      data: { selectionKey: Buffer.from('desired').toString('hex') },
+    });
   });
 
   describe('onJobRun', () => {

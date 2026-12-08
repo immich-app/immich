@@ -55,6 +55,7 @@ import {
   asGeocoderConfig,
   asGeocodingTarget,
   cachedGeocoderManifest,
+  geocoderInstallKey,
   geocoderPaths,
   geocodingTarget,
   isSameGeocodingTarget,
@@ -95,7 +96,7 @@ export class GeocoderService extends BaseService {
   private readerLock = new AsyncLock();
   private quarantined = new Set<string>();
   private downloadingCheck?: string;
-  private active?: AbortController;
+  private active?: { config: GeocoderConfig; cancel: AbortController };
   private scheduled = false;
   private openError?: string;
   private selectionError?: string;
@@ -117,7 +118,11 @@ export class GeocoderService extends BaseService {
   @OnEvent({ name: 'ConfigInit' })
   async onBootstrap({ newConfig }: ArgOf<'ConfigInit'>) {
     try {
-      await this.configure(asGeocoderConfig(newConfig.reverseGeocoding));
+      const config = asGeocoderConfig(newConfig.reverseGeocoding);
+      await this.configure(config);
+      if (this.worker === ImmichWorker.Microservices && config.enabled && config.updates === 'mirror') {
+        await this.queueInstall(config);
+      }
     } finally {
       if (this.worker === ImmichWorker.Microservices) {
         await this.jobRepository.resume(QueueName.MetadataExtraction);
@@ -185,8 +190,31 @@ export class GeocoderService extends BaseService {
       return;
     }
 
-    this.active?.abort();
+    // The saving process queues the install, so a run may already reconcile the saved selection when this arrives.
+    if (!isEqual(this.active?.config, config)) {
+      this.active?.cancel.abort();
+    }
     await this.configure(config);
+  }
+
+  /** Runs only in the saving process, so the install is queued before the save returns and the first status poll sees it. */
+  @OnEvent({ name: 'ConfigUpdate' })
+  async onSelectionSaved({ oldConfig, newConfig }: ArgOf<'ConfigUpdate'>) {
+    const config = asGeocoderConfig(newConfig.reverseGeocoding);
+    if (
+      config.enabled &&
+      config.updates === 'mirror' &&
+      !isEqual(config, asGeocoderConfig(oldConfig.reverseGeocoding))
+    ) {
+      await this.queueInstall(config);
+    }
+  }
+
+  private queueInstall(config: GeocoderConfig) {
+    return this.jobRepository.queue({
+      name: JobName.GeocoderInstall,
+      data: { selectionKey: geocoderInstallKey(config, this.cryptoRepository) },
+    });
   }
 
   private async configure(config: GeocoderConfig) {
@@ -243,10 +271,6 @@ export class GeocoderService extends BaseService {
     }
     if (this.worker === ImmichWorker.Microservices) {
       await this.jobRepository.queue({ name: JobName.GeocoderCleanup });
-      if (config.updates === 'mirror') {
-        const selectionKey = this.installKey(config);
-        await this.jobRepository.queue({ name: JobName.GeocoderInstall, data: { selectionKey } });
-      }
     }
     if (config.updates === 'off') {
       try {
@@ -264,7 +288,7 @@ export class GeocoderService extends BaseService {
   @OnEvent({ name: 'AppShutdown' })
   async onShutdown() {
     this.enabled = false;
-    this.active?.abort();
+    this.active?.cancel.abort();
     if (this.scheduled) {
       this.cronRepository.update({ name: 'geocoder-reconcile', start: false });
     }
@@ -428,10 +452,6 @@ export class GeocoderService extends BaseService {
     });
   }
 
-  private installKey(config: GeocoderConfig) {
-    return this.cryptoRepository.hashSha256(JSON.stringify(config)).toString('hex');
-  }
-
   private async datasetConfig(withCache: boolean) {
     const { reverseGeocoding } = await this.getConfig({ withCache });
     return asGeocoderConfig(reverseGeocoding);
@@ -448,7 +468,7 @@ export class GeocoderService extends BaseService {
 
   @OnEvent({ name: 'GeocoderDownloadCancel', server: true })
   onDownloadCancel(lastCheck: string) {
-    if (this.downloadingCheck === lastCheck) this.active?.abort();
+    if (this.downloadingCheck === lastCheck) this.active?.cancel.abort();
   }
 
   async getStatus(): Promise<GeocoderStatusResponseDto> {
@@ -469,14 +489,10 @@ export class GeocoderService extends BaseService {
         }
         const manifest = await this.cachedManifest(config);
         desiredSelection = await this.knownSelection(config, manifest);
-        if (
-          config.updates === 'mirror' &&
-          (!serving ||
-            !desiredSelection ||
-            serving.stamp.preset !== config.preset ||
-            !isEqual(serving.stamp.selection, desiredSelection))
-        ) {
-          installQueued = await this.jobRepository.isGeocoderInstallPending(this.installKey(config));
+        if (config.updates === 'mirror') {
+          installQueued = await this.jobRepository.isGeocoderInstallPending(
+            geocoderInstallKey(config, this.cryptoRepository),
+          );
         }
         if (serving?.source === 'bundled') {
           const seed = await this.geocoderRepository.seedInfo(this.paths.seed, this.paths.root, manifest);
@@ -1004,7 +1020,7 @@ export class GeocoderService extends BaseService {
           download: undefined,
         };
         const cancel = new AbortController();
-        this.active = cancel;
+        this.active = { config, cancel };
         const save = (changes: State) =>
           this.systemMetadataRepository.set(stateKey, { ...Object.assign(state, changes) });
         try {

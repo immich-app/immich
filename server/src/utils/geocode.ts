@@ -7,6 +7,7 @@ import type { SystemConfig } from 'src/dtos/config.dto.js';
 import type { AssetLocationDto, GeocodeAnswerDto } from 'src/dtos/location.dto.js';
 import { GeocodeLandmarkSourceSchema, GeocoderPresetSchema } from 'src/enum.js';
 import type { ConfigRepository } from 'src/repositories/config.repository.js';
+import type { CryptoRepository } from 'src/repositories/crypto.repository.js';
 import type { GeocoderConfig } from 'src/repositories/geocoder-mirror.repository.js';
 import type { GeocoderRepository } from 'src/repositories/geocoder.repository.js';
 import type { GeocodingTarget } from 'src/types.js';
@@ -49,6 +50,9 @@ export const selectionFingerprint = (selection: geocoder.Selection) =>
   createHash('sha256')
     .update(JSON.stringify(selection, Object.keys(selection).sort()))
     .digest('hex');
+
+export const geocoderInstallKey = (config: GeocoderConfig, crypto: CryptoRepository) =>
+  crypto.hashSha256(JSON.stringify(config)).toString('hex');
 
 export const asGeocoderConfig = ({ enabled, geocoder }: SystemConfig['reverseGeocoding']): GeocoderConfig => ({
   ...geocoder,
