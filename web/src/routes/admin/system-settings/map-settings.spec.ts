@@ -470,6 +470,24 @@ describe('reverse geocoding settings', () => {
     }
   });
 
+  test('uses the same native dropdown indicator on every dark Custom field', async ({ data, render, app }) => {
+    enableGeocoder(data);
+    document.documentElement.classList.add('dark');
+    try {
+      await render(Page, load);
+      await open(app);
+      await preset('admin.geocoder_custom').click();
+      const controls = [...document.querySelectorAll<HTMLSelectElement>('.settings-fields select')];
+      expect(controls.length).toBeGreaterThan(1);
+      for (const control of controls) {
+        expect(getComputedStyle(control).opacity).toBe('1');
+        expect(getComputedStyle(control).appearance).toBe(getComputedStyle(controls[0]).appearance);
+      }
+    } finally {
+      document.documentElement.classList.remove('dark');
+    }
+  });
+
   test('withholds Ready when the saved selection cannot be resolved', async ({ data, render, app }) => {
     enableGeocoder(data);
     data.geocoderStatus.desiredSelection = null;

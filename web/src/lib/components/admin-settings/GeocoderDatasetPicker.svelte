@@ -525,21 +525,14 @@
     @apply flex flex-wrap items-center gap-x-1.5;
   }
   .option-label {
-    @apply relative grid rounded-lg border border-primary/10 bg-light-200 dark:bg-immich-dark-gray;
+    @apply relative grid;
   }
   .option-label > span {
-    @apply min-w-0 py-2.5 ps-3 pe-8 text-base font-normal text-black dark:text-immich-dark-fg;
+    @apply pointer-events-none z-1 m-px me-7 min-w-0 rounded-s-lg bg-light-200 py-2.5 ps-3 text-base font-normal text-black dark:bg-immich-dark-gray dark:text-immich-dark-fg;
     overflow-wrap: anywhere;
   }
-  .option-label::after {
-    content: '';
-    @apply pointer-events-none absolute end-3 top-1/2 size-2 -translate-y-2/3 rotate-45 border-e border-b;
-  }
-  .option-label:focus-within {
-    @apply outline-2 outline-primary;
-  }
   .option-label select {
-    @apply absolute inset-0 h-full opacity-0;
+    @apply absolute inset-0 h-full;
   }
   .recovered {
     visibility: hidden;
