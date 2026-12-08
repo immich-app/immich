@@ -7,16 +7,15 @@ from
   "asset_exif"
   inner join "asset" on "asset"."id" = "asset_exif"."assetId"
 where
-  "asset"."type" = $1
-  and "asset"."deletedAt" is null
+  "asset"."deletedAt" is null
   and "asset_exif"."latitude" is not null
   and "asset_exif"."longitude" is not null
   and "asset_exif"."geocodeDatasetBuild" is null
-  and (
-    "asset_exif"."country" is not null
-    or "asset_exif"."state" is not null
-    or "asset_exif"."city" is not null
-  )
+  and coalesce(
+    "asset_exif"."city",
+    "asset_exif"."state",
+    "asset_exif"."country"
+  ) is not null
 
 -- AssetJobRepository.streamForGeocoding
 select
@@ -33,6 +32,25 @@ where
     or "asset_exif"."geocodePreset" is distinct from $1
     or "asset_exif"."geocodeSelection" is distinct from $2
   )
+order by
+  "asset"."id"
+
+-- AssetJobRepository.streamForGeocoding (legacy)
+select
+  "asset"."id"
+from
+  "asset_exif"
+  inner join "asset" on "asset"."id" = "asset_exif"."assetId"
+where
+  "asset"."deletedAt" is null
+  and "asset_exif"."latitude" is not null
+  and "asset_exif"."longitude" is not null
+  and "asset_exif"."geocodeDatasetBuild" is null
+  and coalesce(
+    "asset_exif"."city",
+    "asset_exif"."state",
+    "asset_exif"."country"
+  ) is not null
 order by
   "asset"."id"
 

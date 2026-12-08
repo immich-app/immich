@@ -87,8 +87,52 @@ describe(GeocoderRepository.name, () => {
     const files = { 'admin_cells.bin': { size: 200 }, 'search/core.ent': { size: 1 } };
     await writeFile(join(seed(), '.generation.json'), JSON.stringify({ ...stamp, files }));
 
-    await expect(datasets.seedInfo(seed())).resolves.toEqual({ stamp: { ...stamp, files }, bytes: 201 });
-    await expect(datasets.seedInfo(join(root, 'missing'))).resolves.toBeNull();
+    await expect(datasets.seedInfo(seed(), root)).resolves.toEqual({ stamp: { ...stamp, files }, bytes: 201 });
+    await expect(datasets.seedInfo(join(root, 'missing'), root)).resolves.toBeNull();
+  });
+
+  it.each([true, false])(
+    'reports the same full footprint for the seed and its serving reader (shipped index %s)',
+    async (shipped) => {
+      await writeSeed();
+      const stampPath = join(seed(), '.generation.json');
+      const stamp = JSON.parse(await readFile(stampPath, 'utf8'));
+      stamp.files = { 'admin.bin': { size: 125 }, ...(shipped && { 'search/places.fst': { size: 56 } }) };
+      await writeFile(stampPath, JSON.stringify(stamp));
+      const dir = shipped ? join(seed(), 'search') : seedSearch();
+      await mkdir(dir);
+      await writeFile(join(dir, 'places.fst'), Buffer.alloc(56));
+      placeReader('v3');
+      await datasets.openSeed(paths());
+      expect(datasets.serving()?.bytes).toBe(181);
+      const info = await datasets.seedInfo(seed(), root);
+      expect(info?.bytes).toBe(181);
+    },
+  );
+
+  it('uses the writable index if the shipped index cannot open', async () => {
+    await writeSeed();
+    await mkdir(join(seed(), 'search'));
+    await mkdir(seedSearch());
+    await writeFile(join(seedSearch(), 'places.fst'), Buffer.alloc(56));
+    const handle = placeReader('v3');
+    handle.openPlaceSearch.mockRejectedValueOnce(new Error('incomplete index'));
+    vi.spyOn(logger, 'warn').mockImplementation(() => {});
+    await datasets.openSeed(paths());
+    expect(handle.openPlaceSearch).toHaveBeenLastCalledWith({ build: 'never', indexDir: seedSearch() });
+    const info = await datasets.seedInfo(seed(), root);
+    expect(info?.bytes).toBe(56);
+  });
+
+  it('uses published search file sizes before the seed index is built', async () => {
+    await writeSeed();
+    const manifest = { search_index: { dir: 'search', files: ['places.fst'] } } as DatasetManifest;
+    vi.spyOn(datasets, 'resolve').mockReturnValue({
+      files: { 'search/places.fst': { source: 'test/search/places.fst', size: 56, sha256: 'hash' } },
+      objects: [],
+    });
+    const info = await datasets.seedInfo(seed(), root, manifest);
+    expect(info?.bytes).toBe(56);
   });
 
   it('lists the credits of the serving dataset', async () => {

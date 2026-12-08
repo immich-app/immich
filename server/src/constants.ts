@@ -24,6 +24,7 @@ export const GeocoderHostOnlyPoiTier = 'everything';
 export const GeocoderReconcileCron = '*/5 * * * *';
 export const GeocoderProgressInterval = 3000;
 export const GeocoderProgressExpiry = 3 * GeocoderProgressInterval;
+export const GeocoderNightlyRetryInterval = 5000;
 export const GeocoderNightlyMetadataTimeout = 1500;
 export const GeocoderValidationTimeout = 30_000;
 export const GeocodingRequestHistorySize = 1000;

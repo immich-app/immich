@@ -553,6 +553,10 @@ export type GeocodeRequestResponseDto = {
     /** Request ID */
     requestId: string;
 };
+export type GeocoderLegacyCountResponseDto = {
+    /** Assets with GPS and place names from GeoNames */
+    count: number;
+};
 export type GeocoderAxisValueDto = {
     /** Number of features published for this axis value */
     count?: number;
@@ -626,8 +630,6 @@ export type GeocoderPresetsResponseDto = {
     catalogDate: string | null;
     /** Estimated free space on the dataset volume */
     freeBytes: number | null;
-    /** Photos with GPS and legacy place names, when requested */
-    legacyPhotoCount?: number;
     presets: GeocoderPresetDto[];
     /** Build date of the bundled dataset */
     seedDate: string | null;
@@ -4707,7 +4709,7 @@ export function cancelGeocoderDownload({ geocoderDownloadCancelDto }: {
     })));
 }
 /**
- * Request re-geocoding of all photos
+ * Request re-geocoding of assets with legacy place names
  */
 export function createGeocodeRequest({ geocodeRequestCreateDto }: {
     geocodeRequestCreateDto: GeocodeRequestCreateDto;
@@ -4722,10 +4724,21 @@ export function createGeocodeRequest({ geocodeRequestCreateDto }: {
     })));
 }
 /**
+ * Count assets with GPS and place names from GeoNames
+ */
+export function getGeocoderLegacyCount(opts?: Oazapfts.RequestOpts) {
+    return oazapfts.ok(oazapfts.fetchJson<{
+        status: 200;
+        data: GeocoderLegacyCountResponseDto;
+    }>("/admin/geocoder/legacy-count", {
+        ...opts
+    }));
+}
+/**
  * Get geocoder presets
  */
-export function getGeocoderPresets({ includeLegacyPhotoCount, mode, names, poiTier, quality, region, updates, water }: {
-    includeLegacyPhotoCount?: boolean;
+export function getGeocoderPresets({ includeNightly, mode, names, poiTier, quality, region, updates, water }: {
+    includeNightly?: boolean;
     mode?: string;
     names?: string;
     poiTier?: string;
@@ -4738,7 +4751,7 @@ export function getGeocoderPresets({ includeLegacyPhotoCount, mode, names, poiTi
         status: 200;
         data: GeocoderPresetsResponseDto;
     }>(`/admin/geocoder/presets${QS.query(QS.explode({
-        includeLegacyPhotoCount,
+        includeNightly,
         mode,
         names,
         poiTier,

@@ -9,6 +9,7 @@ import { DB } from 'src/schema/index.js';
 import type { GeocodingTarget } from 'src/types.js';
 import {
   asUuid,
+  hasLegacyPlaceNames,
   withAudioStream,
   withDefaultVisibility,
   withEdits,
@@ -26,36 +27,30 @@ import { mimeTypes } from 'src/utils/mime-types.js';
 export class AssetJobRepository {
   constructor(@InjectKysely() private db: Kysely<DB>) {}
 
-  @GenerateSql()
-  countLegacyGeocodedPhotos() {
+  private geocodableAssets(legacyOnly: boolean) {
     return this.db
       .selectFrom('asset_exif')
       .innerJoin('asset', 'asset.id', 'asset_exif.assetId')
-      .select((eb) => eb.fn.countAll<number>().as('count'))
-      .where('asset.type', '=', AssetType.Image)
       .where('asset.deletedAt', 'is', null)
       .where('asset_exif.latitude', 'is not', null)
       .where('asset_exif.longitude', 'is not', null)
-      .where('asset_exif.geocodeDatasetBuild', 'is', null)
-      .where((eb) =>
-        eb.or([
-          eb('asset_exif.country', 'is not', null),
-          eb('asset_exif.state', 'is not', null),
-          eb('asset_exif.city', 'is not', null),
-        ]),
-      )
+      .$if(legacyOnly, (qb) => qb.where(hasLegacyPlaceNames('asset_exif')));
+  }
+
+  @GenerateSql()
+  countLegacyGeocodedPhotos() {
+    return this.geocodableAssets(true)
+      .select((eb) => eb.fn.countAll<number>().as('count'))
       .executeTakeFirstOrThrow();
   }
 
-  @GenerateSql({ params: [{ preset: DummyValue.STRING, selection: DummyValue.STRING }, false], stream: true })
-  streamForGeocoding(target: GeocodingTarget, force?: boolean) {
-    return this.db
-      .selectFrom('asset_exif')
-      .innerJoin('asset', 'asset.id', 'asset_exif.assetId')
+  @GenerateSql(
+    { params: [{ preset: DummyValue.STRING, selection: DummyValue.STRING }, false], stream: true },
+    { name: 'legacy', params: [{ preset: DummyValue.STRING, selection: DummyValue.STRING }, true, true], stream: true },
+  )
+  streamForGeocoding(target: GeocodingTarget, force?: boolean, legacyOnly = false) {
+    return this.geocodableAssets(legacyOnly)
       .select('asset.id')
-      .where('asset.deletedAt', 'is', null)
-      .where('asset_exif.latitude', 'is not', null)
-      .where('asset_exif.longitude', 'is not', null)
       .$if(!force, (qb) =>
         qb.where((eb) =>
           eb.or([

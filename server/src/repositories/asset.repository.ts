@@ -39,6 +39,7 @@ import { AssetTable } from 'src/schema/tables/asset.table.js';
 import {
   anyUuid,
   asUuid,
+  hasLegacyPlaceNames,
   hasPeople,
   inSharedAlbum,
   removeUndefinedKeys,
@@ -225,8 +226,11 @@ export class AssetRepository {
       .execute();
   }
 
-  @GenerateSql({ params: [[{ assetId: DummyValue.UUID }]] })
-  async updateGeocodeLocations(locations: AssetGeocodeUpdate[]) {
+  @GenerateSql(
+    { params: [[{ assetId: DummyValue.UUID }]] },
+    { name: 'legacy', params: [[{ assetId: DummyValue.UUID }], true] },
+  )
+  async updateGeocodeLocations(locations: AssetGeocodeUpdate[], legacyOnly = false) {
     const keys = ['city', 'state', 'country', ...geocodeKeys];
     const compared = keys.filter((key) => key !== 'geocodeDatasetBuild' && key !== 'geocodeDatasetVersion');
     const refs = (alias: string) => sql.join(compared.map((key) => sql.ref(`${alias}.${key}`)));
@@ -235,6 +239,7 @@ export class AssetRepository {
       from jsonb_populate_recordset(null::asset_exif, ${JSON.stringify(locations)}::text::jsonb) as answer
       where stored."assetId" = answer."assetId"
       and stored.latitude = answer.latitude and stored.longitude = answer.longitude
+      ${legacyOnly ? sql`and ${hasLegacyPlaceNames('stored')} and exists (select 1 from asset where id = stored."assetId" and "deletedAt" is null)` : sql``}
       and (stored."geocodeDatasetBuild" is null or stored."geocodeDatasetBuild" <= answer."geocodeDatasetBuild"
            or (stored."geocodePreset", stored."geocodeSelection") is distinct from (answer."geocodePreset", answer."geocodeSelection"))
       and (stored."geocodeDatasetBuild" is null or row(${refs('stored')}) is distinct from row(${refs('answer')}))

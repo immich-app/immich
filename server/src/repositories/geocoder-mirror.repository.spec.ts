@@ -229,6 +229,17 @@ describe(GeocoderMirrorRepository.name, () => {
     await expect(mirror.target(config.mirrorUrl, signal)).rejects.toThrow('object path');
   });
 
+  it.each([{ build_version: 9 }, { patch_version: 9 }, { patch_version: undefined }])(
+    'rejects a build pointer inconsistent with its catalog: %j',
+    async (change) => {
+      await put(
+        'builds/latest.json',
+        JSON.stringify({ latest, oldest_patches: first, build_version: 2, patch_version: 3, ...change }),
+      );
+      await expect(mirror.target(base, signal)).rejects.toThrow();
+    },
+  );
+
   it('rejects an HTTP 200 catalog with a missing or malformed structure', async () => {
     for (const body of [{}, { ...manifest(latest, second), axes: { region: { values: { europe: null } } } }]) {
       vi.stubGlobal(
@@ -248,7 +259,7 @@ describe(GeocoderMirrorRepository.name, () => {
       mockEnvData({ storage: { geocoderLocation: root, ignoreMountCheckErrors: false } }),
     );
     const stamp = { preset: 'cities', selection: wanted, buildDate: first, buildVersion: 2, patchVersion: 3 };
-    const seed = vi.spyOn(datasets, 'seedInfo').mockResolvedValue({ stamp, bytes: 150 });
+    const seed = vi.spyOn(datasets, 'seedInfo').mockResolvedValue({ stamp, bytes: 170 });
     const index = vi.spyOn(datasets, 'indexBytes').mockResolvedValue(20);
     vi.stubGlobal(
       'fetch',

@@ -201,16 +201,17 @@ describe(GeocoderService.name, () => {
     ]);
     mocks.geocoder.reverse.mockResolvedValue({ answer: {}, stamp });
     expect(await sut.geocodeAssets({ ...geocoding, force: false, ids: ['asset'] })).toBe(JobStatus.Success);
-    expect(mocks.asset.updateGeocodeLocations).toHaveBeenCalledWith([
-      expect.objectContaining({ assetId: 'asset', ...answeredBy(geocoding.target) }),
-    ]);
+    expect(mocks.asset.updateGeocodeLocations).toHaveBeenCalledWith(
+      [expect.objectContaining({ assetId: 'asset', ...answeredBy(geocoding.target) })],
+      undefined,
+    );
   });
 
   it('passes the request target to the Missing scan', async () => {
     const { sut, mocks } = setup();
     mocks.assetJob.streamForGeocoding.mockReturnValue(makeStream([]));
     await sut.queueGeocoding({ ...geocoding, force: false });
-    expect(mocks.assetJob.streamForGeocoding).toHaveBeenCalledWith(geocoding.target, false);
+    expect(mocks.assetJob.streamForGeocoding).toHaveBeenCalledWith(geocoding.target, false, undefined);
   });
 
   it('retries a batch whose lookup raced a dataset swap', async () => {
@@ -1123,8 +1124,7 @@ describe('geocoder presets', () => {
     const context = setup();
     context.config.reverseGeocoding.geocoder.updates = GeocoderUpdates.Off;
     context.mocks.geocoderMirror.patchHop.mockResolvedValue(null);
-    context.mocks.geocoder.seedInfo.mockResolvedValue({ stamp: seedStamp, bytes: 201 });
-    context.mocks.geocoder.indexBytes.mockResolvedValue(60);
+    context.mocks.geocoder.seedInfo.mockResolvedValue({ stamp: seedStamp, bytes: 261 });
     context.mocks.geocoder.cachedManifest.mockResolvedValue(null);
     return context;
   };
@@ -1160,19 +1160,8 @@ describe('geocoder presets', () => {
       null,
     );
     expect(mocks.geocoder.planUpdate).not.toHaveBeenCalled();
-    expect(mocks.geocoder.seedInfo).toHaveBeenCalledExactlyOnceWith('/build/geocoder/cities');
+    expect(mocks.geocoder.seedInfo).toHaveBeenCalledExactlyOnceWith('/build/geocoder/cities', '/datasets', null);
     expect(mocks.geocoder.seedStamp).not.toHaveBeenCalled();
-    expect(mocks.geocoder.indexBytes).toHaveBeenCalledExactlyOnceWith('/datasets/seed-search');
-  });
-
-  it('counts the seed index the device builds on first start in the bundled disk cost', async () => {
-    const { sut, mocks } = presetSetup();
-    mocks.geocoder.indexBytes.mockResolvedValue(null);
-    const result = await sut.getPresets({});
-    expect(result.presets[0]).toMatchObject({
-      bundled: true,
-      diskBytes: 201 + GeocoderSearchBudget.cities.searchBytes,
-    });
   });
 
   it('uses the seed when the mirror omits Cities and respects local overrides', async () => {
@@ -1217,6 +1206,53 @@ describe('geocoder presets', () => {
     expect(mocks.geocoderMirror.patchHop).toHaveBeenCalledTimes(3);
   });
 
+  it('skips nightly metadata for selection-only reads without overrides', async () => {
+    const { sut, mocks } = presetSetup();
+    await sut.getPresets({ updates: GeocoderUpdates.Mirror, includeNightly: false });
+    expect(mocks.geocoderMirror.patchHop).not.toHaveBeenCalled();
+  });
+
+  it('reads the legacy count independently of the mirror', async () => {
+    const { sut, mocks } = presetSetup();
+    mocks.assetJob.countLegacyGeocodedPhotos.mockResolvedValue({ count: 7 });
+    await expect(sut.getLegacyCount()).resolves.toEqual({ count: 7 });
+    expect(mocks.geocoderMirror.target).not.toHaveBeenCalled();
+  });
+
+  it.each(['missing', 'failed', 'stalled'])(
+    'retains completed figures and retries only a %s nightly size',
+    async (failure) => {
+      const { sut, mocks } = presetSetup();
+      mocks.geocoderMirror.target.mockResolvedValue({ latest, manifest: catalog });
+      mocks.geocoder.resolveSelection.mockImplementation((_, config) => ({ ...wanted, region: config.preset }));
+      mocks.geocoder.resolve.mockImplementation((_, selection) => ({
+        objects: [],
+        files: { data: { source: selection.region + '/data', sha256: 'hash', size: 1 } },
+      }));
+      let published = false;
+      const size = vi.fn(async (path: string) => {
+        if (!published && path.startsWith('max/')) {
+          if (failure === 'failed') throw new Error('503');
+          if (failure === 'stalled') return new Promise<number>(() => {});
+          return;
+        }
+        return 17;
+      });
+      mocks.geocoderMirror.patchHop.mockResolvedValue({ previousManifest: catalog, checksums: 'sum', size });
+      mocks.geocoder.planUpdate.mockImplementation(({ local }) => (local ? patch : fresh));
+      const options = { updates: GeocoderUpdates.Mirror };
+      const figures = async () => {
+        const { presets } = await sut.getPresets(options);
+        return presets.map((card) => card.nightlyBytes);
+      };
+      expect(await figures()).toEqual([patch.bytes, patch.bytes, patch.bytes, null]);
+      published = true;
+      vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 60_000);
+      expect(await figures()).toEqual([patch.bytes, patch.bytes, patch.bytes, patch.bytes]);
+      expect(size.mock.calls.map(([path]) => path).filter((path) => path.startsWith('cities/'))).toHaveLength(1);
+    },
+  );
+
   it('returns sizes when checksums stall beyond the optional nightly deadline', async () => {
     const { sut, mocks } = presetSetup();
     mocks.geocoderMirror.target.mockResolvedValue({ latest, manifest: catalog });
@@ -1253,10 +1289,9 @@ describe('geocoder presets', () => {
     };
     mocks.geocoderMirror.target.mockResolvedValue({ latest, manifest: enriched });
     mocks.assetJob.countLegacyGeocodedPhotos.mockResolvedValue({ count: 7 });
-    const result = await sut.getPresets({ updates: GeocoderUpdates.Mirror, includeLegacyPhotoCount: true });
+    const result = await sut.getPresets({ updates: GeocoderUpdates.Mirror });
     expect(result).toMatchObject({
       freeBytes: 1000,
-      legacyPhotoCount: 7,
       axes: { water: [{ value: 'major', count: 713 }] },
     });
     expect(result.presets[0].recommendedMemoryBytes).toBe(2048);
@@ -1354,12 +1389,10 @@ describe('geocoder presets', () => {
       manifest: catalog,
     });
     mocks.geocoder.planUpdate.mockReturnValue({ kind: 'current', disk });
-    const { presets } = await sut.getPresets({});
-    expect(presets[0]).toMatchObject({
-      available: true,
-      downloadBytes: null,
-      error: expect.stringContaining('current'),
-    });
+    const result = await sut.getPresets({});
+    expect(result.catalogDate).toBeNull();
+    expect(result.presets[0]).toMatchObject({ available: true, diskBytes: 261, selection: expect.any(Object) });
+    expect(result.presets.slice(1).every((card) => !card.available)).toBe(true);
   });
 
   it('applies the Customise overrides and reports a builder constraint', async () => {
@@ -1447,7 +1480,7 @@ describe('re-geocode requests', () => {
     });
     expect(mocks.job.queue).toHaveBeenCalledExactlyOnceWith({
       name: JobName.AssetGeocodeQueueAll,
-      data: { requestId, target, force: true },
+      data: { requestId, target, force: true, legacyOnly: true },
     });
     expect(mocks.systemMetadata.deleteMatching).toHaveBeenCalledWith(requestKey, { requestId });
     expect(mocks.resource.send).toHaveBeenCalledWith({
@@ -1475,7 +1508,7 @@ describe('re-geocode requests', () => {
     await sut.onBootstrap({ newConfig: config });
     expect(mocks.job.queue).toHaveBeenCalledWith({
       name: JobName.AssetGeocodeQueueAll,
-      data: { requestId, target, force: true },
+      data: { requestId, target, force: true, legacyOnly: true },
     });
     expect(mocks.systemMetadata.deleteMatching).toHaveBeenCalledWith(requestKey, { requestId });
   });

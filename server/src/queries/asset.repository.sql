@@ -187,6 +187,193 @@ where
 returning
   stored."assetId"
 
+-- AssetRepository.updateGeocodeLocations (legacy)
+update asset_exif as stored
+set
+  "city" = "answer"."city",
+  "state" = "answer"."state",
+  "country" = "answer"."country",
+  "geocodeLicence" = "answer"."geocodeLicence",
+  "geocodeDisplayName" = "answer"."geocodeDisplayName",
+  "geocodeAddressLandmark" = "answer"."geocodeAddressLandmark",
+  "geocodeAddressHouseNumber" = "answer"."geocodeAddressHouseNumber",
+  "geocodeAddressRoad" = "answer"."geocodeAddressRoad",
+  "geocodeAddressCity" = "answer"."geocodeAddressCity",
+  "geocodeAddressTown" = "answer"."geocodeAddressTown",
+  "geocodeAddressVillage" = "answer"."geocodeAddressVillage",
+  "geocodeAddressHamlet" = "answer"."geocodeAddressHamlet",
+  "geocodeAddressMunicipality" = "answer"."geocodeAddressMunicipality",
+  "geocodeAddressState" = "answer"."geocodeAddressState",
+  "geocodeAddressProvince" = "answer"."geocodeAddressProvince",
+  "geocodeAddressRegion" = "answer"."geocodeAddressRegion",
+  "geocodeAddressStateDistrict" = "answer"."geocodeAddressStateDistrict",
+  "geocodeAddressCounty" = "answer"."geocodeAddressCounty",
+  "geocodeAddressDistrict" = "answer"."geocodeAddressDistrict",
+  "geocodeAddressBorough" = "answer"."geocodeAddressBorough",
+  "geocodeAddressSuburb" = "answer"."geocodeAddressSuburb",
+  "geocodeAddressQuarter" = "answer"."geocodeAddressQuarter",
+  "geocodeAddressCityDistrict" = "answer"."geocodeAddressCityDistrict",
+  "geocodeAddressNeighbourhood" = "answer"."geocodeAddressNeighbourhood",
+  "geocodeAddressCityBlock" = "answer"."geocodeAddressCityBlock",
+  "geocodeAddressLocality" = "answer"."geocodeAddressLocality",
+  "geocodeAddressIsolatedDwelling" = "answer"."geocodeAddressIsolatedDwelling",
+  "geocodeAddressFarm" = "answer"."geocodeAddressFarm",
+  "geocodeAddressSquare" = "answer"."geocodeAddressSquare",
+  "geocodeAddressPostcode" = "answer"."geocodeAddressPostcode",
+  "geocodeAddressPostalCity" = "answer"."geocodeAddressPostalCity",
+  "geocodeAddressCountry" = "answer"."geocodeAddressCountry",
+  "geocodeAddressCountryCode" = "answer"."geocodeAddressCountryCode",
+  "geocodePlaceNames" = "answer"."geocodePlaceNames",
+  "geocodePlaceCategories" = "answer"."geocodePlaceCategories",
+  "geocodePlaceDistancesM" = "answer"."geocodePlaceDistancesM",
+  "geocodeWaterName" = "answer"."geocodeWaterName",
+  "geocodeWaterClass" = "answer"."geocodeWaterClass",
+  "geocodeWaterType" = "answer"."geocodeWaterType",
+  "geocodeWaterLandmark" = "answer"."geocodeWaterLandmark",
+  "geocodeIslandName" = "answer"."geocodeIslandName",
+  "geocodeIslandClass" = "answer"."geocodeIslandClass",
+  "geocodeIslandType" = "answer"."geocodeIslandType",
+  "geocodeIslandLandmark" = "answer"."geocodeIslandLandmark",
+  "geocodeCountryCode" = "answer"."geocodeCountryCode",
+  "geocodeLandmark" = "answer"."geocodeLandmark",
+  "geocodeLandmarkSource" = "answer"."geocodeLandmarkSource",
+  "geocodePreset" = "answer"."geocodePreset",
+  "geocodeSelection" = "answer"."geocodeSelection",
+  "geocodeDatasetBuild" = "answer"."geocodeDatasetBuild",
+  "geocodeDatasetVersion" = "answer"."geocodeDatasetVersion"
+from
+  jsonb_populate_recordset(null::asset_exif, $1::text::jsonb) as answer
+where
+  stored."assetId" = answer."assetId"
+  and stored.latitude = answer.latitude
+  and stored.longitude = answer.longitude
+  and "stored"."geocodeDatasetBuild" is null
+  and coalesce(
+    "stored"."city",
+    "stored"."state",
+    "stored"."country"
+  ) is not null
+  and exists (
+    select
+      1
+    from
+      asset
+    where
+      id = stored."assetId"
+      and "deletedAt" is null
+  )
+  and (
+    stored."geocodeDatasetBuild" is null
+    or stored."geocodeDatasetBuild" <= answer."geocodeDatasetBuild"
+    or (stored."geocodePreset", stored."geocodeSelection") is distinct from (answer."geocodePreset", answer."geocodeSelection")
+  )
+  and (
+    stored."geocodeDatasetBuild" is null
+    or row (
+      "stored"."city",
+      "stored"."state",
+      "stored"."country",
+      "stored"."geocodeLicence",
+      "stored"."geocodeDisplayName",
+      "stored"."geocodeAddressLandmark",
+      "stored"."geocodeAddressHouseNumber",
+      "stored"."geocodeAddressRoad",
+      "stored"."geocodeAddressCity",
+      "stored"."geocodeAddressTown",
+      "stored"."geocodeAddressVillage",
+      "stored"."geocodeAddressHamlet",
+      "stored"."geocodeAddressMunicipality",
+      "stored"."geocodeAddressState",
+      "stored"."geocodeAddressProvince",
+      "stored"."geocodeAddressRegion",
+      "stored"."geocodeAddressStateDistrict",
+      "stored"."geocodeAddressCounty",
+      "stored"."geocodeAddressDistrict",
+      "stored"."geocodeAddressBorough",
+      "stored"."geocodeAddressSuburb",
+      "stored"."geocodeAddressQuarter",
+      "stored"."geocodeAddressCityDistrict",
+      "stored"."geocodeAddressNeighbourhood",
+      "stored"."geocodeAddressCityBlock",
+      "stored"."geocodeAddressLocality",
+      "stored"."geocodeAddressIsolatedDwelling",
+      "stored"."geocodeAddressFarm",
+      "stored"."geocodeAddressSquare",
+      "stored"."geocodeAddressPostcode",
+      "stored"."geocodeAddressPostalCity",
+      "stored"."geocodeAddressCountry",
+      "stored"."geocodeAddressCountryCode",
+      "stored"."geocodePlaceNames",
+      "stored"."geocodePlaceCategories",
+      "stored"."geocodePlaceDistancesM",
+      "stored"."geocodeWaterName",
+      "stored"."geocodeWaterClass",
+      "stored"."geocodeWaterType",
+      "stored"."geocodeWaterLandmark",
+      "stored"."geocodeIslandName",
+      "stored"."geocodeIslandClass",
+      "stored"."geocodeIslandType",
+      "stored"."geocodeIslandLandmark",
+      "stored"."geocodeCountryCode",
+      "stored"."geocodeLandmark",
+      "stored"."geocodeLandmarkSource",
+      "stored"."geocodePreset",
+      "stored"."geocodeSelection"
+    ) is distinct from row (
+      "answer"."city",
+      "answer"."state",
+      "answer"."country",
+      "answer"."geocodeLicence",
+      "answer"."geocodeDisplayName",
+      "answer"."geocodeAddressLandmark",
+      "answer"."geocodeAddressHouseNumber",
+      "answer"."geocodeAddressRoad",
+      "answer"."geocodeAddressCity",
+      "answer"."geocodeAddressTown",
+      "answer"."geocodeAddressVillage",
+      "answer"."geocodeAddressHamlet",
+      "answer"."geocodeAddressMunicipality",
+      "answer"."geocodeAddressState",
+      "answer"."geocodeAddressProvince",
+      "answer"."geocodeAddressRegion",
+      "answer"."geocodeAddressStateDistrict",
+      "answer"."geocodeAddressCounty",
+      "answer"."geocodeAddressDistrict",
+      "answer"."geocodeAddressBorough",
+      "answer"."geocodeAddressSuburb",
+      "answer"."geocodeAddressQuarter",
+      "answer"."geocodeAddressCityDistrict",
+      "answer"."geocodeAddressNeighbourhood",
+      "answer"."geocodeAddressCityBlock",
+      "answer"."geocodeAddressLocality",
+      "answer"."geocodeAddressIsolatedDwelling",
+      "answer"."geocodeAddressFarm",
+      "answer"."geocodeAddressSquare",
+      "answer"."geocodeAddressPostcode",
+      "answer"."geocodeAddressPostalCity",
+      "answer"."geocodeAddressCountry",
+      "answer"."geocodeAddressCountryCode",
+      "answer"."geocodePlaceNames",
+      "answer"."geocodePlaceCategories",
+      "answer"."geocodePlaceDistancesM",
+      "answer"."geocodeWaterName",
+      "answer"."geocodeWaterClass",
+      "answer"."geocodeWaterType",
+      "answer"."geocodeWaterLandmark",
+      "answer"."geocodeIslandName",
+      "answer"."geocodeIslandClass",
+      "answer"."geocodeIslandType",
+      "answer"."geocodeIslandLandmark",
+      "answer"."geocodeCountryCode",
+      "answer"."geocodeLandmark",
+      "answer"."geocodeLandmarkSource",
+      "answer"."geocodePreset",
+      "answer"."geocodeSelection"
+    )
+  )
+returning
+  stored."assetId"
+
 -- AssetRepository.upsertExif
 begin
 select

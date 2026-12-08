@@ -115,7 +115,16 @@ export class GeocoderMirrorRepository {
       await text((await this.object(base, `builds/${latest.latest}/configurations.json`, signal))!),
     );
     catalog.parse(manifest);
-    if (manifest.build.date !== latest.latest) throw new Error('Geocoder catalog date differs from the latest build');
+    z.object({
+      latest: z.iso.date(),
+      oldest_patches: z.iso.date(),
+      build_version: z.int(),
+      patch_version: z.int(),
+    }).parse(latest);
+    const { date, version, patch_version } = manifest.build;
+    if (date !== latest.latest || version !== latest.build_version || patch_version !== latest.patch_version) {
+      throw new Error('Geocoder catalog differs from the latest build pointer');
+    }
     return { latest, manifest };
   }
 

@@ -1,5 +1,5 @@
 import { Kysely } from 'kysely';
-import { AssetFileType } from 'src/enum.js';
+import { AssetFileType, AssetType } from 'src/enum.js';
 import { AssetJobRepository } from 'src/repositories/asset-job.repository.js';
 import { LoggingRepository } from 'src/repositories/logging.repository.js';
 import { DB } from 'src/schema/index.js';
@@ -128,7 +128,12 @@ describe(AssetJobRepository.name, () => {
       const { asset } = await ctx.newAsset({ ownerId: user.id });
       await ctx.newExif({ assetId: asset.id, ...fields });
     }
-    expect(await sut.countLegacyGeocodedPhotos()).toEqual({ count: before.count + 1 });
+    const { asset: video } = await ctx.newAsset({ ownerId: user.id, type: AssetType.Video });
+    await ctx.newExif({ assetId: video.id, latitude: 0, longitude: 0, state: 'Ontario' });
+    const legacy = await consume(sut.streamForGeocoding({ preset: 'cities', selection: 'test' }, true, true));
+    expect(legacy).toHaveLength(before.count + 2);
+    expect(legacy).toContainEqual({ id: video.id });
+    expect(await sut.countLegacyGeocodedPhotos()).toEqual({ count: legacy.length });
   });
 
   describe('streamForGeocoding', () => {

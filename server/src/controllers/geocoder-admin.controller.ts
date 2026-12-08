@@ -5,6 +5,7 @@ import {
   GeocodeRequestCreateDto,
   GeocodeRequestResponseDto,
   GeocoderDownloadCancelDto,
+  GeocoderLegacyCountResponseDto,
   GeocoderPresetsQueryDto,
   GeocoderPresetsResponseDto,
   GeocoderStatusResponseDto,
@@ -27,6 +28,16 @@ export class GeocoderAdminController {
   })
   getGeocoderStatus(): Promise<GeocoderStatusResponseDto> {
     return this.service.getStatus();
+  }
+
+  @Get('legacy-count')
+  @Authenticated({ permission: Permission.SystemMetadataRead, admin: true })
+  @Endpoint({
+    summary: 'Count assets with GPS and place names from GeoNames',
+    history: new HistoryBuilder().added('v3.5.0').alpha('v3.5.0'),
+  })
+  getGeocoderLegacyCount(): Promise<GeocoderLegacyCountResponseDto> {
+    return this.service.getLegacyCount();
   }
 
   @Get('presets')
@@ -55,9 +66,9 @@ export class GeocoderAdminController {
   @Post('geocode-requests')
   @Authenticated({ permission: Permission.JobCreate, admin: true })
   @Endpoint({
-    summary: 'Request re-geocoding of all photos',
+    summary: 'Request re-geocoding of assets with legacy place names',
     description:
-      'Re-geocode every photo with GPS against the saved dataset selection, now or once that selection is installed.',
+      'Re-geocode GPS assets that still have GeoNames place names against the saved dataset selection, now or once that selection is installed.',
     history: new HistoryBuilder().added('v3.5.0').alpha('v3.5.0'),
   })
   createGeocodeRequest(@Body() dto: GeocodeRequestCreateDto): Promise<GeocodeRequestResponseDto> {

@@ -87,6 +87,7 @@ it('retains quarantine across a failed repair and clears it after a worker publi
   disk.disk.mockResolvedValue({ availableBytes: 0, network: false });
   disk.cachedManifest.mockResolvedValue(null);
   disk.seedStamp.mockResolvedValue(null);
+  disk.seedInfo.mockResolvedValue(null);
   disk.credits.mockReturnValue([]);
   disk.hasPlaceSearch.mockReturnValue(true);
   expect(await reader.getStatus()).toMatchObject({
@@ -152,6 +153,30 @@ const newGeocodingService = () => {
 
 const readExif = (id: string) =>
   database.selectFrom('asset_exif').selectAll().where('assetId', '=', id).executeTakeFirstOrThrow();
+
+it('keeps a newly stamped answer if a legacy re-geocode is already running', async () => {
+  const { ctx, sut, reader } = newGeocodingService();
+  const { user } = await ctx.newUser();
+  const { asset } = await ctx.newAsset({ ownerId: user.id });
+  await ctx.newExif({ assetId: asset.id, latitude: 39, longitude: -108, city: 'Legacy' });
+  reader.reverse.mockImplementation(async () => {
+    await database
+      .updateTable('asset_exif')
+      .set({ city: 'Already updated', geocodeDatasetBuild: geocoderStamp.buildDate })
+      .where('assetId', '=', asset.id)
+      .execute();
+    return { stamp: geocoderStamp, answer: { licence: 'ODbL', address: { city: 'Second answer' } } };
+  });
+  await sut.geocodeAssets({
+    ids: [asset.id],
+    requestId: 'legacy',
+    force: true,
+    legacyOnly: true,
+    target: { preset: 'cities', selection: selectionFingerprint(geocoderStamp.selection) },
+  });
+  const exif = await readExif(asset.id);
+  expect(exif.city).toBe('Already updated');
+});
 
 it('runs Missing and All using only stored coordinates and changes only distinct answers', async () => {
   const { sut, ctx, reader } = newGeocodingService();

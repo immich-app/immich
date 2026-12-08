@@ -129,10 +129,14 @@ export class GeocodeRequestResponseDto extends createZodDto(
 
 const override = (description: string) => z.string().min(1).optional().describe(description);
 
+export class GeocoderLegacyCountResponseDto extends createZodDto({
+  count: z.int().nonnegative().describe('Assets with GPS and place names from GeoNames'),
+}) {}
+
 export class GeocoderPresetsQueryDto extends createZodDto(
   z.object({
     updates: GeocoderUpdatesSchema.optional().describe('Preview the dataset catalog with this update setting'),
-    includeLegacyPhotoCount: stringToBool.optional().describe('Count photos with GPS and legacy place names'),
+    includeNightly: stringToBool.optional().describe('Include recent nightly download sizes (default true)'),
     region: override('Region override'),
     mode: override('Coverage override'),
     quality: override('Precision override'),
@@ -172,7 +176,6 @@ export class GeocoderPresetsResponseDto extends createZodDto(
         .optional()
         .describe('Disk space occupied by bundled Cities and its search index'),
       freeBytes: z.int().nullable().describe('Estimated free space on the dataset volume'),
-      legacyPhotoCount: z.int().optional().describe('Photos with GPS and legacy place names, when requested'),
       catalogDate: z.iso.date().nullable().describe('Build date of the dataset catalog'),
       seedDate: z.iso.date().nullable().describe('Build date of the bundled dataset'),
       presets: z.array(

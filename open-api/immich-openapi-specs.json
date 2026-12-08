@@ -918,7 +918,7 @@
     },
     "/admin/geocoder/geocode-requests": {
       "post": {
-        "description": "Re-geocode every photo with GPS against the saved dataset selection, now or once that selection is installed.",
+        "description": "Re-geocode GPS assets that still have GeoNames place names against the saved dataset selection, now or once that selection is installed.",
         "operationId": "createGeocodeRequest",
         "parameters": [],
         "requestBody": {
@@ -954,7 +954,7 @@
             "api_key": []
           }
         ],
-        "summary": "Request re-geocoding of all photos",
+        "summary": "Request re-geocoding of assets with legacy place names",
         "tags": [
           "System metadata"
         ],
@@ -973,15 +973,61 @@
         "x-immich-state": "Alpha"
       }
     },
+    "/admin/geocoder/legacy-count": {
+      "get": {
+        "operationId": "getGeocoderLegacyCount",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GeocoderLegacyCountResponseDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          },
+          {
+            "api_key": []
+          }
+        ],
+        "summary": "Count assets with GPS and place names from GeoNames",
+        "tags": [
+          "System metadata"
+        ],
+        "x-immich-admin-only": true,
+        "x-immich-history": [
+          {
+            "state": "Added",
+            "version": "v3.5.0"
+          },
+          {
+            "state": "Alpha",
+            "version": "v3.5.0"
+          }
+        ],
+        "x-immich-permission": "systemMetadata.read",
+        "x-immich-state": "Alpha"
+      }
+    },
     "/admin/geocoder/presets": {
       "get": {
         "description": "List the dataset presets with their sizes for the given Customise overrides, from the mirror or the bundled dataset.",
         "operationId": "getGeocoderPresets",
         "parameters": [
           {
-            "description": "Count photos with GPS and legacy place names",
+            "description": "Include recent nightly download sizes (default true)",
             "in": "query",
-            "name": "includeLegacyPhotoCount",
+            "name": "includeNightly",
             "required": false,
             "schema": {
               "type": "boolean"
@@ -24938,6 +24984,20 @@
         ],
         "type": "object"
       },
+      "GeocoderLegacyCountResponseDto": {
+        "properties": {
+          "count": {
+            "description": "Assets with GPS and place names from GeoNames",
+            "maximum": 9007199254740991,
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "count"
+        ],
+        "type": "object"
+      },
       "GeocoderPhase": {
         "description": "Dataset job phase",
         "enum": [
@@ -25087,12 +25147,6 @@
               "integer",
               "null"
             ]
-          },
-          "legacyPhotoCount": {
-            "description": "Photos with GPS and legacy place names, when requested",
-            "maximum": 9007199254740991,
-            "minimum": -9007199254740991,
-            "type": "integer"
           },
           "presets": {
             "items": {
