@@ -480,6 +480,11 @@ describe('reverse geocoding settings', () => {
       const controls = [...document.querySelectorAll<HTMLSelectElement>('.settings-fields select')];
       expect(controls.length).toBeGreaterThan(1);
       for (const control of controls) {
+        const visibleLabel = control.previousElementSibling;
+        expect(visibleLabel?.getAttribute('aria-hidden')).toBe('true');
+        expect(getComputedStyle(visibleLabel!).paddingInlineStart).toBe(
+          getComputedStyle(controls.at(-1)!.previousElementSibling!).paddingInlineStart,
+        );
         expect(getComputedStyle(control).opacity).toBe('1');
         expect(getComputedStyle(control).appearance).toBe(getComputedStyle(controls[0]).appearance);
       }

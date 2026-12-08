@@ -333,16 +333,19 @@
                   {$t('admin.geocoder_start_from')}
                   {#if settings && base !== savedBase}{@render changed()}{/if}
                 </span>
-                <select
-                  aria-label={$t('admin.geocoder_start_from')}
-                  value={base}
-                  disabled={disabled || locked || baseLocked || !updates}
-                  onchange={(event) => onBase(event.currentTarget.value as GeocoderPreset)}
-                >
-                  {#each Object.values(GeocoderPreset) as preset (preset)}
-                    <option value={preset} disabled={!cardFor(preset)?.available}>{$t(datasetNames[preset])}</option>
-                  {/each}
-                </select>
+                <span class={settings ? 'option-label' : 'contents'}>
+                  {#if settings}<span aria-hidden="true">{$t(datasetNames[base])}</span>{/if}
+                  <select
+                    aria-label={$t('admin.geocoder_start_from')}
+                    value={base}
+                    disabled={disabled || locked || baseLocked || !updates}
+                    onchange={(event) => onBase(event.currentTarget.value as GeocoderPreset)}
+                  >
+                    {#each Object.values(GeocoderPreset) as preset (preset)}
+                      <option value={preset} disabled={!cardFor(preset)?.available}>{$t(datasetNames[preset])}</option>
+                    {/each}
+                  </select>
+                </span>
                 {#if settings}<span class="helper">{$t('admin.geocoder_start_help')}</span>{/if}
               </label>
               {#each settings ? settingsFields : fields as [axis, label] (axis)}
