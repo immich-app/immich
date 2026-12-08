@@ -104,6 +104,7 @@ it('retains quarantine across a failed repair and clears it after a worker publi
   ctx.getMock(GeocoderMirrorRepository).target.mockResolvedValue({ latest, manifest });
   geocoder.disk.mockResolvedValue({ availableBytes: 1000, network: false });
   geocoder.resolveSelection.mockReturnValue(selection);
+  geocoder.searchBudget.mockReturnValue({ searchBytes: 0, searchScratch: 0 });
   geocoder.cacheManifest.mockResolvedValue();
   geocoder.resetStaging.mockResolvedValue();
   geocoder.assemble.mockResolvedValue();

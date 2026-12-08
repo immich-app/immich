@@ -1,12 +1,7 @@
 import type { geocoder } from '@immich/native-core';
 import { BadRequestException } from '@nestjs/common';
 import assert from 'node:assert/strict';
-import {
-  GeocoderCleanupDelay,
-  GeocoderPlaceSearchBuildingWarning,
-  GeocoderPlaceSearchWarning,
-  GeocoderSearchBudget,
-} from 'src/constants.js';
+import { GeocoderCleanupDelay, GeocoderPlaceSearchBuildingWarning, GeocoderPlaceSearchWarning } from 'src/constants.js';
 import { defaults } from 'src/dtos/config.dto.js';
 import {
   DatabaseLock,
@@ -91,6 +86,7 @@ const setup = () => {
   mocks.geocoderMirror.target.mockResolvedValue({ latest, manifest });
   mocks.geocoder.resolveSelection.mockReturnValue(wanted);
   mocks.geocoder.matchesStamp.mockImplementation((config, stamp) => config.preset === stamp.preset);
+  mocks.geocoder.searchBudget.mockReturnValue({ searchBytes: 32, searchScratch: 78 });
   mocks.geocoder.planUpdate.mockReturnValue(fresh);
   mocks.cron.create.mockReturnValue(undefined);
   mocks.cron.update.mockReturnValue(undefined);
@@ -470,6 +466,13 @@ describe(GeocoderService.name, () => {
       expect.objectContaining({ baseCopyBytes: serving.dataBytes }),
       undefined,
     );
+  });
+
+  it('ends an install before staging if the mirror lacks search sizes', async () => {
+    const { sut, mocks } = setup();
+    mocks.geocoder.searchBudget.mockReturnValue(null);
+    await expect(sut.update({})).rejects.toThrow(/search index sizes/i);
+    expect(mocks.geocoderMirror.download).not.toHaveBeenCalled();
   });
 
   it('reports the queued selection even before its manifest has been cached', async () => {
@@ -1018,7 +1021,12 @@ describe('seed place search', () => {
   it('records the shortfall instead of building without the free space', async () => {
     const { sut, config, mocks } = seedSetup();
     await sut.onBootstrap({ newConfig: config });
-    const { searchBytes, searchScratch } = GeocoderSearchBudget.cities;
+    const { searchBytes, searchScratch } = { searchBytes: 391, searchScratch: 610 };
+    mocks.geocoder.searchBudget.mockReturnValue({ searchBytes, searchScratch });
+    mocks.geocoder.cachedManifest.mockResolvedValue({
+      mirror: config.reverseGeocoding.geocoder.mirrorUrl,
+      manifest: { ...manifest, build: { ...manifest.build, date: stamp.buildDate } },
+    });
     mocks.geocoder.disk.mockResolvedValue({ availableBytes: searchBytes, network: false });
     expect(await sut.buildSeedSearch()).toBe(JobStatus.Failed);
     expect(mocks.geocoder.buildSeedSearch).not.toHaveBeenCalled();
@@ -1031,6 +1039,16 @@ describe('seed place search', () => {
       },
     ]);
     expect(mocks.event.emit).not.toHaveBeenCalled();
+  });
+
+  it('builds without a free space check when no catalog of the seed build is cached', async () => {
+    const { sut, config, mocks } = seedSetup();
+    await sut.onBootstrap({ newConfig: config });
+    mocks.geocoder.cachedManifest.mockResolvedValue({ mirror: config.reverseGeocoding.geocoder.mirrorUrl, manifest });
+    mocks.geocoder.disk.mockResolvedValue({ availableBytes: 0, network: false });
+    expect(await sut.buildSeedSearch()).toBe(JobStatus.Success);
+    expect(mocks.geocoder.searchBudget).not.toHaveBeenCalled();
+    expect(mocks.geocoder.buildSeedSearch).toHaveBeenCalledOnce();
   });
 
   it('records a failed seed index build', async () => {
@@ -1281,6 +1299,30 @@ describe('geocoder presets', () => {
     },
   );
 
+  it('leaves a nightly size missing when the mirror has no search sizes for that dataset', async () => {
+    const { sut, mocks } = presetSetup();
+    mocks.geocoderMirror.target.mockResolvedValue({ latest, manifest: catalog });
+    mocks.geocoder.resolveSelection.mockImplementation((_, config) => ({ ...wanted, region: config.preset }));
+    mocks.geocoder.searchBudget.mockImplementation((_, selection) =>
+      selection.region === GeocoderPreset.Max ? null : { searchBytes: 32, searchScratch: 78 },
+    );
+    mocks.geocoder.resolve.mockImplementation((_, selection) => ({
+      objects: [],
+      files: { data: { source: selection.region + '/data', sha256: 'hash', size: 1 } },
+    }));
+    mocks.geocoderMirror.patchHop.mockResolvedValue({
+      previousManifest: catalog,
+      checksums: 'sum',
+      size: vi.fn().mockResolvedValue(17),
+    });
+    mocks.geocoder.planUpdate.mockImplementation(({ local }) => (local ? patch : fresh));
+    const { presets } = await sut.getPresets({ updates: GeocoderUpdates.Mirror });
+    expect(presets.map((card) => card.nightlyBytes)).toEqual([patch.bytes, patch.bytes, patch.bytes, null]);
+    expect(mocks.geocoder.planUpdate).not.toHaveBeenCalledWith(
+      expect.objectContaining({ wanted: expect.objectContaining({ region: GeocoderPreset.Max }) }),
+    );
+  });
+
   it('returns sizes when checksums stall beyond the optional nightly deadline', async () => {
     const { sut, mocks } = presetSetup();
     mocks.geocoderMirror.target.mockResolvedValue({ latest, manifest: catalog });
@@ -1290,6 +1332,31 @@ describe('geocoder presets', () => {
     expect(result.presets[1]).toMatchObject({ available: true, downloadBytes: fresh.bytes, nightlyBytes: null });
     expect(result.freeBytes).toBe(1000);
   }, 3000);
+
+  it('plans with the search sizes for the resolved Custom selection', async () => {
+    const { sut, mocks } = presetSetup();
+    const selection = { ...wanted, region: 'europe', names: 'all' };
+    mocks.geocoder.resolveSelection.mockReturnValue(selection);
+    mocks.geocoder.searchBudget.mockReturnValue({ searchBytes: 801, searchScratch: 1923 });
+    await sut.getPresets({ updates: GeocoderUpdates.Mirror, region: 'europe', names: 'all' });
+    expect(mocks.geocoder.searchBudget).toHaveBeenCalledWith(catalog, selection);
+    expect(mocks.geocoder.planUpdate).toHaveBeenCalledWith(
+      expect.objectContaining({ wanted: selection, searchBytes: 801, searchScratch: 1923 }),
+    );
+  });
+
+  it('retains transport figures and the measured seed when search sizes are missing', async () => {
+    const { sut, mocks } = presetSetup();
+    mocks.geocoder.searchBudget.mockReturnValue(null);
+    mocks.geocoder.resolve.mockReturnValue({
+      files: {},
+      objects: [{ path: 'packed', bytes: 456, files: [], unit: true }],
+    });
+    const { presets } = await sut.getPresets({ updates: GeocoderUpdates.Mirror });
+    expect(presets[0]).toMatchObject({ available: true, downloadBytes: 456, diskBytes: 261, updateBytes: null });
+    expect(presets[1]).toMatchObject({ available: true, downloadBytes: 456, diskBytes: null, updateBytes: null });
+    expect(mocks.geocoder.planUpdate).not.toHaveBeenCalled();
+  });
 
   it('includes assembly copies in previewed free space requirements', async () => {
     const { sut, mocks } = presetSetup();
@@ -1303,7 +1370,7 @@ describe('geocoder presets', () => {
 
   it('reads the mirror for an online choice and maps its estimates and counts', async () => {
     const { sut, mocks } = presetSetup();
-    const enriched = {
+    const enriched: DatasetManifest = {
       ...catalog,
       presets: [
         {

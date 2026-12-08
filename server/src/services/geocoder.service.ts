@@ -56,7 +56,6 @@ import {
   asGeocodingTarget,
   cachedGeocoderManifest,
   geocoderPaths,
-  geocoderSearchBudget,
   geocodingTarget,
   isSameGeocodingTarget,
   resolveLocation,
@@ -310,8 +309,8 @@ export class GeocoderService extends BaseService {
 
   @OnJob({ name: JobName.GeocoderSeedSearch, queue: QueueName.GeocoderDataset })
   async buildSeedSearch() {
-    const { enabled } = await this.datasetConfig(true);
-    if (!enabled) {
+    const config = await this.datasetConfig(true);
+    if (!config.enabled) {
       return JobStatus.Skipped;
     }
     return this.databaseRepository.withLock(DatabaseLock.GeocoderDataset, async () => {
@@ -325,14 +324,21 @@ export class GeocoderService extends BaseService {
         await this.systemMetadataRepository.set(stateKey, { ...state, seedSearch });
       };
       const { name } = serving;
-      const { searchBytes, searchScratch } = geocoderSearchBudget(serving.stamp.selection);
-      const { availableBytes } = await datasets.disk(this.paths.root);
-      const shortfall = Math.max(0, searchBytes + searchScratch - availableBytes);
-      if (shortfall) {
-        const error = `Building the place search index needs ${shortfall} more bytes`;
-        this.logger.warn(error);
-        await save({ name, state: GeocoderPlaceSearch.Error, error, shortfall });
-        return JobStatus.Failed;
+      const catalog = await this.cachedManifest(config);
+      // A published search size describes one build's index, so only the catalog of the seed's own build sizes it.
+      const budget =
+        catalog?.build.date === serving.stamp.buildDate
+          ? datasets.searchBudget(catalog, serving.stamp.selection)
+          : null;
+      if (budget) {
+        const { availableBytes } = await datasets.disk(this.paths.root);
+        const shortfall = Math.max(0, budget.searchBytes + budget.searchScratch - availableBytes);
+        if (shortfall) {
+          const error = `Building the place search index needs ${shortfall} more bytes`;
+          this.logger.warn(error);
+          await save({ name, state: GeocoderPlaceSearch.Error, error, shortfall });
+          return JobStatus.Failed;
+        }
       }
       await save({ name, state: GeocoderPlaceSearch.Building });
       const started = Date.now();
@@ -605,11 +611,13 @@ export class GeocoderService extends BaseService {
         missing.map(async (preset) => {
           const choice = { ...config, preset, customize: defaults.reverseGeocoding.geocoder.customize };
           const wanted = this.geocoderRepository.resolveSelection(target.manifest, choice);
+          const budget = this.geocoderRepository.searchBudget(target.manifest, wanted);
+          if (!budget) return;
           const request = {
             latest: target.latest,
             builds: { [date]: { manifest: target.manifest } },
             wanted,
-            ...geocoderSearchBudget(wanted),
+            ...budget,
             local: null,
           };
           const bytes = await this.nightlyBytes(choice, request, hop);
@@ -689,16 +697,25 @@ export class GeocoderService extends BaseService {
     try {
       const wanted = datasets.resolveSelection(manifest, config);
       const { date, version, patch_version } = manifest.build;
-      const request: geocoder.PlanRequest = {
-        latest: latest ?? { latest: date, oldest_patches: date, build_version: version, patch_version },
-        builds: { [date]: { manifest } },
-        local: null,
-        wanted,
-        ...geocoderSearchBudget(wanted),
-      };
-      const plan = datasets.planUpdate(request);
-      if (plan.kind !== 'fresh') {
-        throw new Error(`Unexpected ${plan.kind} plan for a fresh install`);
+      const budget = datasets.searchBudget(manifest, wanted);
+      let downloadBytes: number;
+      let diskBytes = bundled ? seedBytes : null;
+      let updateBytes = null;
+      if (budget) {
+        const request: geocoder.PlanRequest = {
+          latest: latest ?? { latest: date, oldest_patches: date, build_version: version, patch_version },
+          builds: { [date]: { manifest } },
+          local: null,
+          wanted,
+          ...budget,
+        };
+        const plan = datasets.planUpdate(request);
+        if (plan.kind !== 'fresh') throw new Error(`Unexpected ${plan.kind} plan for a fresh install`);
+        downloadBytes = plan.bytes;
+        diskBytes ??= plan.disk.staging;
+        updateBytes = plan.disk.total + (await this.assemblyCopyBytes(this.paths.root, request, plan));
+      } else {
+        downloadBytes = datasets.resolve(manifest, wanted, true).objects.reduce((sum, object) => sum + object.bytes, 0);
       }
       const preset = isEqual(wanted, offered.selections) ? offered : undefined;
       const estimates =
@@ -717,9 +734,9 @@ export class GeocoderService extends BaseService {
         updateSeconds: estimates ? { ssd: estimates.ssd_seconds, hdd: estimates.hdd_seconds } : null,
         available: true,
         selection: mapSelection(wanted),
-        downloadBytes: plan.bytes,
-        diskBytes: plan.disk.staging,
-        updateBytes: plan.disk.total + (await this.assemblyCopyBytes(this.paths.root, request, plan)),
+        downloadBytes,
+        diskBytes,
+        updateBytes,
       };
     } catch (error) {
       return { ...card, available: true, error: errorMessage(error) };
@@ -1032,6 +1049,8 @@ export class GeocoderService extends BaseService {
     }
     const { manifest, latest, wanted } = await this.target(config, signal);
     await this.geocoderRepository.cacheManifest(root, config.mirrorUrl, manifest);
+    const budget = this.geocoderRepository.searchBudget(manifest, wanted);
+    if (!budget) throw new Error('The mirror has no search index sizes for this selection');
     await this.geocoderRepository.resetStaging(root);
     const { availableBytes, unsafeLocks } = await this.geocoderRepository.disk(root);
     const request: geocoder.PlanRequest = {
@@ -1039,7 +1058,7 @@ export class GeocoderService extends BaseService {
       wanted,
       builds: { [latest.latest]: { manifest } },
       local: bad || this.openError ? null : (serving?.stamp ?? null),
-      ...geocoderSearchBudget(wanted),
+      ...budget,
       baseCopyBytes:
         serving && !(await this.geocoderRepository.canLink(root, join(serving.path, '.generation.json')))
           ? serving.dataBytes

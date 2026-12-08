@@ -51,6 +51,7 @@ describe(GeocoderMirrorRepository.name, () => {
     files: { [source]: { sha256: hash, size_raw: 5 * GiB, size_zst: 100 } },
     patch_raw_sizes: { [delta]: 500 },
     patch_scratch_sizes: { [delta]: 1000 },
+    search_budgets: { 'test/admin/exact/none/en': { search_bytes: 0, search_scratch: 0 } },
   });
   const request = async (): Promise<geocoder.PlanRequest> => {
     const config = structuredClone(defaults.reverseGeocoding.geocoder);

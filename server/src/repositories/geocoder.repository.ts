@@ -210,6 +210,10 @@ export class GeocoderRepository {
     return wanted;
   }
 
+  searchBudget(manifest: DatasetManifest, wanted: geocoder.Selection) {
+    return geocoder.searchBudget(manifest, wanted);
+  }
+
   planUpdate(request: geocoder.PlanRequest) {
     return geocoder.planUpdate(request);
   }

@@ -2,7 +2,6 @@ import { geocoder } from '@immich/native-core';
 import { camelCase } from 'lodash-es';
 import { createHash } from 'node:crypto';
 import { join } from 'node:path';
-import { GeocoderSearchBudget } from 'src/constants.js';
 import { StorageCore } from 'src/cores/storage.core.js';
 import type { SystemConfig } from 'src/dtos/config.dto.js';
 import type { AssetLocationDto, GeocodeAnswerDto } from 'src/dtos/location.dto.js';
@@ -50,13 +49,6 @@ export const selectionFingerprint = (selection: geocoder.Selection) =>
   createHash('sha256')
     .update(JSON.stringify(selection, Object.keys(selection).sort()))
     .digest('hex');
-
-export const geocoderSearchBudget = ({ mode, poi_tier }: geocoder.Selection) => {
-  if (mode === 'full' || poi_tier === 'all') {
-    return GeocoderSearchBudget.full;
-  }
-  return mode === 'admin-minimal' ? GeocoderSearchBudget.cities : GeocoderSearchBudget.streets;
-};
 
 export const asGeocoderConfig = ({ enabled, geocoder }: SystemConfig['reverseGeocoding']): GeocoderConfig => ({
   ...geocoder,
