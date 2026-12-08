@@ -162,7 +162,7 @@ Immich supports [Reverse Geocoding](/features/reverse-geocoding) and place searc
 - **Dataset** shows Cities as included, and the larger datasets with their download, their size on disk and the free space an install needs. The selected dataset shows a preview of its place names.
 - **Custom** starts from a preset and lets you choose the region and level of detail. Photos outside a regional selection get no location.
 - **Download nightly updates** keeps the dataset current. Turning it off selects Cities. The mirror URL is under **Advanced**.
-- **Dataset status** shows the dataset in use, the latest check and any error. **Update now** checks the mirror at once.
+- **Dataset status** shows the dataset in use, the latest check and any error. **Check for updates** checks the mirror at once.
 - **Place data** lists the sources of the dataset in use with their licenses.
 
 See [reverse geocoding](/features/reverse-geocoding) for the sizes of each dataset, updates, offline servers and disk space.

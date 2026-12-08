@@ -4,6 +4,7 @@ import { QueryKeys } from '#lib/queries/query-keys.ts';
 import { isGeocoderInstalling, isGeocoderUpdating } from '#lib/utils/geocoder.ts';
 import {
   ManualJobName,
+  cancelGeocoderDownload,
   createGeocodeRequest,
   createJob,
   getGeocoderPresets,
@@ -40,6 +41,12 @@ export const createGeocodeRequestMutation = () =>
       success: { toast: 'admin.geocoder_regeocode_requested' },
       error: { toast: 'errors.unable_to_request_regeocode' },
     },
+  });
+
+export const cancelGeocoderDownloadMutation = () =>
+  mutationOptions({
+    mutationFn: (lastCheck: string) => cancelGeocoderDownload({ geocoderDownloadCancelDto: { lastCheck } }),
+    onSuccess: invalidateGeocoder,
   });
 
 export const updateGeocoderDatasetMutation = () =>

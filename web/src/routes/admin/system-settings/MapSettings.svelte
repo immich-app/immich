@@ -16,6 +16,7 @@
   const query = createPreloadedQuery(getAdminConfigQuery);
   const config = $derived(query.data);
 
+  let saving = $state(false);
   let configToEdit = $state(cloneDeep(config));
 </script>
 
@@ -75,6 +76,7 @@
             <hr />
 
             <GeocoderSettings
+              disabled={saving}
               bind:geocoder={configToEdit.reverseGeocoding.geocoder}
               saved={config.reverseGeocoding.geocoder}
               enabled={configToEdit.reverseGeocoding.enabled}
@@ -83,7 +85,7 @@
           </div>
         </SettingAccordion>
 
-        <SystemConfigButtonRow bind:configToEdit keys={['map', 'reverseGeocoding']} />
+        <SystemConfigButtonRow bind:saving bind:configToEdit keys={['map', 'reverseGeocoding']} />
       </div>
     </form>
   </div>

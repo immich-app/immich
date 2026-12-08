@@ -179,7 +179,9 @@
       >
         {#if StepComponent}
           {#key stepId}
-            <StepComponent bind:this={stepActions} />
+            {#if placeNames}<OnboardingGeocoder bind:this={stepActions} disabled={saving} />{:else}<StepComponent
+                bind:this={stepActions}
+              />{/if}
           {/key}
         {/if}
       </OnboardingCard>

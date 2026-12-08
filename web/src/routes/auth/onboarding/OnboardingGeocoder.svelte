@@ -24,6 +24,7 @@
   import { isEqual } from 'lodash-es';
   import { t } from 'svelte-i18n';
 
+  let { disabled = false }: { disabled?: boolean } = $props();
   const server = createPreloadedQuery(getServerConfigQuery);
   const upgrade = $derived(server.data.isOnboarded);
   const requestRegeocode = createMutation(createGeocodeRequestMutation);
@@ -101,22 +102,32 @@
     ) {
       return;
     }
-    const preset = choice === 'custom' ? base : choice;
+    const isCustom = choice === 'custom';
+    const preset = isCustom ? base : choice;
+    const mode = updateMode;
+    const params = isCustom ? { ...custom } : {};
+    const previous = { ...saved };
+    const reverseGeocoding = { ...config.data.reverseGeocoding };
     let customize = emptyCustomize;
-    if (choice === 'custom' || preset !== GeocoderPreset.Cities) {
-      const params = choice === 'custom' ? custom : {};
-      const result = await queryClient.query(getGeocoderPresetsQuery({ ...params, updates: updateMode }));
+    if (isCustom || preset !== GeocoderPreset.Cities) {
+      const query = getGeocoderPresetsQuery({ ...params, updates: mode });
+      const cached = queryClient.getQueryData(query.queryKey);
+      const cachedCard = cached?.presets.find((card) => card.preset === preset);
+      const result =
+        cached && (!cached.catalogDate || !cachedCard?.available || !cachedCard.selection || cachedCard.error)
+          ? await queryClient.fetchQuery({ ...query, staleTime: 0 })
+          : await queryClient.query(query);
       const card = result.presets.find((card) => card.preset === preset);
-      if (!card?.available || !card.selection || card.error) {
+      if ((!result.catalogDate && isCustom) || !card?.available || !card.selection || card.error) {
         throw new Error(card?.error ?? $t('admin.geocoder_preset_unavailable'));
       }
-      if (choice === 'custom') {
+      if (isCustom) {
         customize = card.selection;
       }
     }
-    const geocoder = { ...saved, updates: updateMode, preset, customize };
-    if (!isEqual(geocoder, saved)) {
-      await updateConfig.mutateAsync({ reverseGeocoding: { ...config.data.reverseGeocoding, geocoder } });
+    const geocoder = { ...previous, updates: mode, preset, customize };
+    if (!isEqual(geocoder, previous)) {
+      await updateConfig.mutateAsync({ reverseGeocoding: { ...reverseGeocoding, geocoder } });
     }
   };
   export const submit = async () => {
@@ -134,10 +145,16 @@
   {choice}
   {catalog}
   {locked}
+  {disabled}
+  customUnavailable={hasOverrides &&
+    !checkingCustom &&
+    (preview.isError || !preview.data?.catalogDate || !customCard?.available || !!customCard.error)}
+  onRetryCustom={() => void preview.refetch()}
   {updates}
   {base}
   {selection}
   {customCard}
+  customFreeBytes={hasOverrides ? preview.data?.freeBytes : undefined}
   {checkingCustom}
   checking={catalogQuery.isLoading}
   onPick={(value) => (picked = value)}
@@ -151,7 +168,7 @@
   {#snippet belowList()}
     {#if upgrade && catalog?.legacyPhotoCount}
       <label class="flex items-start gap-2 rounded-xl bg-primary/5 px-3 py-2 text-[13px]/[18px]">
-        <Checkbox size="tiny" bind:checked={regeocode} aria-label={$t('admin.geocoder_lookup_existing')} />
+        <Checkbox {disabled} size="tiny" bind:checked={regeocode} aria-label={$t('admin.geocoder_lookup_existing')} />
         <span>
           <strong class="block font-medium">{$t('admin.geocoder_lookup_existing')}</strong>
           {$t('admin.geocoder_lookup_legacy', { values: { n: catalog.legacyPhotoCount } })}
@@ -165,7 +182,7 @@
   <SettingSwitch
     title={$t('admin.geocoder_nightly')}
     checked={updates}
-    disabled={locked}
+    disabled={locked || disabled}
     subtitle={typeof cities === 'number' && typeof largest === 'number'
       ? $t('admin.geocoder_nightly_sizes', {
           values: { cities: getByteUnitString(cities, $locale), largest: nightlyUpperBound(largest, $locale) },

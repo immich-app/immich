@@ -79,7 +79,7 @@ On a filesystem without hard links, an update copies the files it would link, wh
 
 ## Updates
 
-With **Download nightly updates** enabled, the default, the nightly task **Update the place dataset** (`nightlyTasks.geocoderUpdate`) checks the mirror once a day. The server also checks when it starts and when you change the dataset settings, and **Update now** in the dataset status checks at once.
+With **Download nightly updates** enabled, the default, the nightly task **Update the place dataset** (`nightlyTasks.geocoderUpdate`) checks the mirror once a day. The server also checks when it starts and when you change the dataset settings, and **Check for updates** in the dataset status checks at once.
 
 - The mirror publishes a new build every day and keeps the daily patches for up to 14 days. A dataset within that window usually downloads only the patches, about 100 KB a day for Cities. An older dataset downloads in full.
 - The Cities dataset in the image is usually two to four weeks old by the time you install a release. The first check therefore usually downloads Cities in full, about 94 MiB, once.

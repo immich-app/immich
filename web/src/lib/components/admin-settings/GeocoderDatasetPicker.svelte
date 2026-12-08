@@ -19,13 +19,20 @@
     type GeocoderPresetsResponseDto,
     type GeocoderSelectionDto,
   } from '@immich/sdk';
-  import { Badge, Icon } from '@immich/ui';
+  import { Alert, Badge, Icon } from '@immich/ui';
   import { mdiAlertOutline, mdiMapMarkerOutline } from '@mdi/js';
   import type { Snippet } from 'svelte';
   import { t, type Translations } from 'svelte-i18n';
 
   interface Props {
     belowList?: Snippet;
+    disabled?: boolean;
+    edited?: boolean;
+    savedBase?: GeocoderPreset;
+    savedSelection?: Partial<GeocoderSelectionDto>;
+    servingName?: GeocoderPreset;
+    customUnavailable?: boolean;
+    onRetryCustom?: () => void;
     settings?: boolean;
     choice: DatasetChoice;
     catalog?: GeocoderPresetsResponseDto;
@@ -36,6 +43,7 @@
     selection: Partial<GeocoderSelectionDto>;
     customCard?: GeocoderPresetDto;
     checkingCustom: boolean;
+    customFreeBytes?: number | null;
     onPick: (choice: DatasetChoice) => void;
     onBase: (preset: GeocoderPreset) => void;
     onAxis: (axis: keyof GeocoderSelectionDto, value: string) => void;
@@ -44,6 +52,13 @@
 
   let {
     belowList,
+    disabled = false,
+    edited = false,
+    savedBase,
+    savedSelection = {},
+    servingName = GeocoderPreset.Cities,
+    customUnavailable = false,
+    onRetryCustom,
     settings = false,
     choice,
     catalog,
@@ -54,6 +69,7 @@
     selection,
     customCard,
     checkingCustom,
+    customFreeBytes,
     onPick,
     onBase,
     onAxis,
@@ -78,6 +94,15 @@
     streets: 'admin.geocoder_detail_streets',
     max: 'admin.geocoder_settings_max',
   };
+  const [region, detail, pointsOfInterest, water, precision, names] = fields;
+  const settingsFields = [region, detail, precision, pointsOfInterest, water, names] as const;
+  const hints: Partial<Record<keyof GeocoderSelectionDto, Translations>> = {
+    region: 'admin.geocoder_region_help',
+    quality: 'admin.geocoder_precision_help',
+    water: 'admin.geocoder_water_help',
+  };
+  const firstRegion = $derived(catalog?.axes.region.find((option) => option.value !== 'planet')?.value);
+
   const description = (row: GeocoderPreset) =>
     row === GeocoderPreset.Max && typeof allPlaces === 'number'
       ? $t(settings ? 'admin.geocoder_settings_max_count' : 'admin.geocoder_detail_max_count', {
@@ -104,6 +129,10 @@
   const sizeText = (value: number | null | undefined, loading: boolean) =>
     loading ? $t('admin.geocoder_checking_sizes') : typeof value === 'number' ? bytes(value) : '—';
 </script>
+
+{#snippet changed()}
+  <Badge size="tiny" color="warning" shape="round">{$t('unsaved_change')}</Badge>
+{/snippet}
 
 {#snippet example(preset: GeocoderPreset)}
   <span class="flex items-center gap-1">
@@ -134,7 +163,10 @@
       aria-label={$t('admin.geocoder_preset_setting')}
     >
       <div class="flex flex-wrap items-center justify-between gap-x-2">
-        <span class="text-sm font-medium text-primary">{$t('admin.geocoder_preset_setting')}</span>
+        <span class="text-sm font-medium text-primary">
+          {$t('admin.geocoder_preset_setting')}
+          {#if settings && edited}{@render changed()}{/if}
+        </span>
         {#if typeof catalog?.freeBytes === 'number'}
           <span class="text-xs text-neutral-600 dark:text-neutral-400">
             {$t('admin.geocoder_free_on_server', { values: { size: bytes(catalog.freeBytes) } })}
@@ -144,21 +176,23 @@
       {#each datasetChoices as row (row)}
         {const card = $derived(row === 'custom' ? undefined : cardFor(row))}
         {const rowReason = $derived(reason(row))}
-        {const disabled = $derived(locked || !!rowReason || (row !== GeocoderPreset.Cities && !!card?.error))}
+        {const rowDisabled = $derived(
+          disabled || locked || !!rowReason || (row !== GeocoderPreset.Cities && !!card?.error),
+        )}
         <label
           class="flex items-center border-2 {settings
             ? 'gap-3 rounded-2xl p-3.5'
             : 'gap-2.5 rounded-xl px-3 py-1.5'} has-focus-visible:outline-2 has-focus-visible:outline-primary {row ===
           choice
             ? 'border-primary bg-primary/5'
-            : 'border-primary/10'} {disabled ? 'cursor-not-allowed opacity-55' : 'cursor-pointer'}"
+            : 'border-primary/10'} {rowDisabled ? 'cursor-not-allowed opacity-55' : 'cursor-pointer'}"
         >
           <input
             type="radio"
             name={id}
             value={row}
             checked={row === choice}
-            {disabled}
+            disabled={rowDisabled}
             onchange={() => onPick(row)}
             class="size-4 shrink-0 accent-primary"
           />
@@ -181,30 +215,30 @@
               <span class="block text-sm text-neutral-600 dark:text-neutral-400">
                 {row === 'custom' ? $t('admin.geocoder_settings_custom') : description(row)}
               </span>
-              {const stats = $derived(row === 'custom' ? customCard : card)}
-              <span class="block text-sm text-neutral-600 dark:text-neutral-400">
-                {$t('admin.geocoder_settings_sizes', {
-                  values: {
-                    download: sizeText(
-                      stats?.downloadBytes,
-                      checking || (row === 'custom' && choice === 'custom' && checkingCustom),
-                    ),
-                    disk: sizeText(
-                      stats?.diskBytes,
-                      checking || (row === 'custom' && choice === 'custom' && checkingCustom),
-                    ),
-                    update: sizeText(
-                      stats?.updateBytes,
-                      checking || (row === 'custom' && choice === 'custom' && checkingCustom),
-                    ),
-                  },
-                })}
-              </span>
+              {#if row !== 'custom'}
+                <span class="block text-sm text-neutral-600 dark:text-neutral-400">
+                  {$t(
+                    row === GeocoderPreset.Cities
+                      ? 'admin.geocoder_settings_cities_sizes'
+                      : 'admin.geocoder_settings_sizes',
+                    {
+                      values: {
+                        download: sizeText(card?.downloadBytes, checking),
+                        disk: sizeText(
+                          row === GeocoderPreset.Cities ? catalog?.seedDiskBytes : card?.diskBytes,
+                          checking,
+                        ),
+                        update: sizeText(card?.updateBytes, checking),
+                      },
+                    },
+                  )}
+                </span>
+              {/if}
               {#if rowReason || card?.error}<span class="block text-xs">{rowReason ?? card?.error}</span>{/if}
-              {#if row === choice && (row !== 'custom' || customExample)}
+              {#if row === choice && row !== 'custom'}
                 <span class="mt-2 flex flex-wrap items-center gap-1 text-sm">
                   {$t('admin.geocoder_preview')}
-                  {@render example(row === 'custom' ? customExample! : row)}
+                  {@render example(row)}
                 </span>
               {/if}
               {#if card?.updateBytes && typeof catalog?.freeBytes === 'number' && card.updateBytes > catalog.freeBytes}
@@ -249,69 +283,102 @@
         {const custom = $derived(row === 'custom')}
         {const card = $derived(row === 'custom' ? customCard : cardFor(row))}
         {const loading = $derived(checking || (custom && checkingCustom))}
-        {const shortfall = $derived((card?.updateBytes ?? 0) - (catalog?.freeBytes ?? Infinity))}
+        {const free = $derived(custom && customFreeBytes !== undefined ? customFreeBytes : catalog?.freeBytes)}
+        {const shortfall = $derived((card?.updateBytes ?? 0) - (free ?? Infinity))}
         <div
           data-pane={row}
-          class="col-start-1 row-start-1 flex min-w-0 flex-col gap-2.5 text-[13px]/[18px]"
+          class="col-start-1 row-start-1 flex min-w-0 flex-col text-[13px]/[18px]"
+          class:gap-1.5={custom && !settings}
+          class:gap-2.5={!custom || settings}
           class:invisible={row !== choice}
         >
-          <div>
-            <h2 class="text-base font-medium">{$t(datasetNames[row])}</h2>
-            {#if row !== 'custom'}
-              <p class="mt-1 text-neutral-600 dark:text-neutral-400">
-                {description(row)}
-              </p>
-            {/if}
-          </div>
+          {#if !settings}<div>
+              <h2 class="text-base font-medium">{$t(datasetNames[row])}</h2>
+              {#if row !== 'custom'}
+                <p class="mt-1 text-neutral-600 dark:text-neutral-400">
+                  {description(row)}
+                </p>
+              {/if}
+            </div>{/if}
           {#if custom}
-            <div class="grid grid-cols-[auto_minmax(0,1fr)] gap-x-2 gap-y-1">
+            <div class={settings ? 'settings-fields' : 'grid grid-cols-[auto_minmax(0,1fr)] gap-x-2 gap-y-0.5'}>
               <label class="field">
-                {$t('admin.geocoder_start_from')}
+                <span>
+                  {$t('admin.geocoder_start_from')}
+                  {#if settings && base !== savedBase}{@render changed()}{/if}
+                </span>
                 <select
+                  aria-label={$t('admin.geocoder_start_from')}
                   value={base}
-                  disabled={locked || !updates}
+                  disabled={disabled || locked || !updates}
                   onchange={(event) => onBase(event.currentTarget.value as GeocoderPreset)}
                 >
                   {#each Object.values(GeocoderPreset) as preset (preset)}
                     <option value={preset} disabled={!cardFor(preset)?.available}>{$t(datasetNames[preset])}</option>
                   {/each}
                 </select>
+                {#if settings}<span class="helper">{$t('admin.geocoder_start_help')}</span>{/if}
               </label>
-              {#each fields as [axis, label] (axis)}
+              {#each settings ? settingsFields : fields as [axis, label] (axis)}
                 {const selected = $derived(selection[axis])}
-                <label class="field">
-                  {$t(label)}
-                  <select
-                    value={selected}
-                    disabled={locked || !updates}
-                    onchange={(event) => onAxis(axis, event.currentTarget.value)}
-                  >
-                    {#if settings && selected && !catalog?.axes[axis].some((option) => option.value === selected)}<option
-                        value={selected}
-                      >
-                        {selected}
-                      </option>{/if}
-                    {#each catalog?.axes[axis] ?? [] as option (option.value)}
-                      <option value={option.value}>{formatAxisValue(axis, option, $t, $locale)}</option>
-                    {/each}
-                  </select>
-                </label>
+                {const hint = hints[axis]}
+                <div class="field">
+                  <label for={`${id}-${axis}`}>
+                    {$t(label)}
+                    {#if settings && selected !== savedSelection[axis]}{@render changed()}{/if}
+                  </label>
+                  {#if settings && axis === 'region'}
+                    <label class="flex items-center gap-2 text-base font-normal text-black dark:text-immich-dark-fg">
+                      <input
+                        type="checkbox"
+                        id={selected === 'planet' ? `${id}-region` : undefined}
+                        aria-label={$t('admin.geocoder_world')}
+                        checked={selected === 'planet'}
+                        disabled={disabled || locked || !updates || !firstRegion}
+                        onchange={(event) => onAxis('region', event.currentTarget.checked ? 'planet' : firstRegion!)}
+                      />
+                      {$t('admin.geocoder_world')}
+                    </label>
+                  {/if}
+                  {#if !settings || axis !== 'region' || selected !== 'planet'}<select
+                      id={`${id}-${axis}`}
+                      aria-label={$t(label)}
+                      value={selected}
+                      disabled={disabled || locked || !updates}
+                      onchange={(event) => onAxis(axis, event.currentTarget.value)}
+                    >
+                      {#if settings && selected && !catalog?.axes[axis].some((option) => option.value === selected)}<option
+                          value={selected}
+                        >
+                          {selected}
+                        </option>{/if}
+                      {#each (catalog?.axes[axis] ?? []).filter((option) => !settings || axis !== 'region' || option.value !== 'planet') as option (option.value)}
+                        <option value={option.value}>{formatAxisValue(axis, option, $t, $locale)}</option>
+                      {/each}
+                    </select>{/if}
+                  {#if settings && hint}<span class="helper">{$t(hint)}</span>{/if}
+                </div>
               {/each}
             </div>
             {#if customExample}{@render example(customExample)}{/if}
           {/if}
-          {#if updates && (reason(row) || card?.error)}
+          {#if updates && !custom && (reason(row) || card?.error)}
             <p class="text-neutral-600 dark:text-neutral-400">{reason(row) ?? card?.error}</p>
           {/if}
           <dl
-            class={custom
-              ? 'flex flex-wrap gap-x-3 gap-y-0.5 text-xs'
-              : 'grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1'}
+            class={settings
+              ? 'grid grid-cols-[repeat(auto-fit,minmax(min(160px,100%),1fr))] gap-2 rounded-xl bg-primary/5 px-4 py-3'
+              : custom
+                ? 'flex flex-wrap gap-x-3 gap-y-0.5 text-xs'
+                : 'grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1'}
           >
             {#each [['downloadBytes', 'download'], ['diskBytes', 'admin.geocoder_on_disk'], ['updateBytes', 'admin.geocoder_free_for_updates']] as const as [key, label] (key)}
-              <div class={custom ? 'flex gap-1' : 'contents'}>
+              <div class={settings ? 'flex flex-col gap-0.5' : custom ? 'flex gap-1' : 'contents'}>
                 <dt class="text-neutral-600 dark:text-neutral-400">{$t(label)}</dt>
-                <dd class="text-end font-medium">
+                <dd
+                  class={settings ? 'text-base font-medium' : 'text-end font-medium'}
+                  class:text-danger={settings && key === 'updateBytes' && shortfall > 0}
+                >
                   {#if row === GeocoderPreset.Cities && key === 'downloadBytes' && !loading}
                     {typeof card?.downloadBytes === 'number'
                       ? $t('admin.geocoder_none_redownload', { values: { size: bytes(card.downloadBytes) } })
@@ -336,7 +403,48 @@
               </dd>
             {/if}
           </dl>
-          {#if row === GeocoderPreset.Max || shortfall > 0}
+          {#if custom}
+            <div class={settings ? 'grid' : 'grid text-xs/[18px]'}>
+              {#if !settings || shortfall > 0}
+                <div
+                  role={settings ? 'alert' : undefined}
+                  class="col-start-1 row-start-1"
+                  class:invisible={shortfall <= 0 || customUnavailable}
+                  aria-hidden={shortfall <= 0 || customUnavailable}
+                >
+                  {#if settings}
+                    <Alert color="warning" title={$t('admin.geocoder_wont_fit')}>
+                      {$t('admin.geocoder_wont_fit_detail', {
+                        values: { need: sizeText(card?.updateBytes, false), free: sizeText(free, false) },
+                      })}
+                    </Alert>
+                  {:else}<span class="text-warning-900">
+                      {$t('admin.geocoder_shortfall', { values: { bytes: bytes(Math.max(0, shortfall)) } })}
+                    </span>{/if}
+                </div>
+              {/if}
+              {#if !settings || customUnavailable}
+                <div
+                  class="col-start-1 row-start-1"
+                  class:invisible={!customUnavailable}
+                  aria-hidden={!customUnavailable}
+                >
+                  {card?.error ?? $t('admin.geocoder_preset_sizes_unknown')}
+                  <button
+                    type="button"
+                    disabled={disabled || locked}
+                    class="text-primary underline"
+                    onclick={onRetryCustom}
+                  >
+                    {$t('retry')}
+                  </button>
+                </div>
+              {/if}
+            </div>
+            {#if settings}<p class="text-sm text-neutral-600 dark:text-neutral-400">
+                {$t('admin.geocoder_after_save', { values: { dataset: $t(datasetNames[servingName]) } })}
+              </p>{/if}
+          {:else if row === GeocoderPreset.Max || shortfall > 0}
             <div
               class="flex items-start gap-2 rounded-[10px] bg-warning-50 px-2.5 py-2 text-xs/[17px] text-warning-900"
             >
@@ -369,6 +477,20 @@
   .field {
     @apply col-span-2 grid grid-cols-subgrid items-center text-xs font-medium text-primary;
   }
+  .settings-fields {
+    @apply grid gap-4;
+    grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr));
+  }
+  .settings-fields .field {
+    @apply col-span-1 flex min-w-0 flex-col items-stretch gap-1.5 text-sm;
+  }
+  .settings-fields .field select {
+    @apply w-full px-3 py-2.5 text-base;
+  }
+  .helper {
+    @apply text-[13px]/[18px] font-normal text-neutral-600 dark:text-neutral-400;
+  }
+
   .field select {
     @apply min-w-0 rounded-lg border border-primary/10 bg-light-200 px-2 py-1 text-[13px]/[18px] font-normal text-black dark:bg-immich-dark-gray dark:text-immich-dark-fg;
   }

@@ -24,8 +24,9 @@
     saved: AdminConfigGeocoderDto;
     enabled: boolean;
     savedEnabled: boolean;
+    disabled: boolean;
   };
-  let { geocoder = $bindable(), saved, enabled, savedEnabled }: Props = $props();
+  let { geocoder = $bindable(), saved, enabled, savedEnabled, disabled }: Props = $props();
   const statusQuery = createQuery(() => ({ ...getGeocoderStatusQuery(), enabled: savedEnabled && enabled }));
   const credits = $derived(statusQuery.data?.credits ?? []);
   const fields = createQuery(getAdminConfigFieldsQuery);
@@ -48,6 +49,13 @@
     ...catalog?.presets.find((card) => card.preset === geocoder.preset)?.selection,
     ...custom,
   });
+  const savedOverrides = $derived(getGeocoderOverrides(saved));
+  const savedSelection = $derived({
+    ...catalog?.presets.find((card) => card.preset === saved.preset)?.selection,
+    ...savedOverrides,
+  });
+  const savedChoice = $derived(Object.keys(savedOverrides).length > 0 ? 'custom' : saved.preset);
+
   let pendingCustom = $state.raw<AdminConfigGeocoderDto>();
   const choice = $derived(
     updates
@@ -70,7 +78,7 @@
   }));
   const checkingCustom = $derived(!isEqual(custom, planned) || preview.isLoading);
   const customCard = $derived.by(() => {
-    if (choice !== 'custom') return customStart;
+    if (choice !== 'custom') return;
     if (checkingCustom) return;
     const estimates = Object.keys(custom).length > 0 ? preview.data : catalog;
     return estimates?.presets.find((card) => card.preset === geocoder.preset);
@@ -109,6 +117,16 @@
     {#if savedEnabled}<GeocoderStatus updatesEnabled={saved.updates === GeocoderUpdates.Mirror} />{/if}
     <GeocoderDatasetPicker
       settings
+      {disabled}
+      edited={choice !== savedChoice ||
+        (choice === 'custom' && (geocoder.preset !== saved.preset || !isEqual(selection, savedSelection)))}
+      savedBase={saved.preset}
+      {savedSelection}
+      servingName={statusQuery.data?.serving?.preset ?? GeocoderPreset.Cities}
+      customUnavailable={choice === 'custom' &&
+        !checkingCustom &&
+        (preview.isError || !customCard?.available || !!customCard.error)}
+      onRetryCustom={() => void preview.refetch()}
       {choice}
       {catalog}
       checking={catalogQuery.isLoading}
@@ -117,6 +135,7 @@
       base={geocoder.preset}
       {selection}
       {customCard}
+      customFreeBytes={Object.keys(custom).length > 0 ? preview.data?.freeBytes : undefined}
       {checkingCustom}
       onPick={pick}
       onBase={startFrom}
@@ -127,13 +146,10 @@
       onRetry={() => void catalogQuery.refetch()}
     />
     <SettingSourceHint field={lockedField} />
-    {#if choice === 'custom' && selection.region && selection.region !== 'planet'}<p class="text-sm text-warning-800">
-        {$t('admin.geocoder_region_warning')}
-      </p>{/if}
     <SettingSwitch
       title={$t('admin.geocoder_nightly')}
       checked={updates}
-      disabled={!!lockedField}
+      disabled={!!lockedField || disabled}
       subtitle={typeof largest === 'number'
         ? $t('admin.geocoder_settings_nightly_sizes', { values: { largest: nightlyUpperBound(largest, $locale) } })
         : $t('admin.geocoder_settings_nightly')}

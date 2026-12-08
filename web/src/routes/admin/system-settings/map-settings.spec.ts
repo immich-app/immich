@@ -56,6 +56,7 @@ const enableGeocoder = (data: MockData, updates = GeocoderUpdates.Mirror) => {
   };
   data.geocoderPresets = {
     ...data.geocoderPresets,
+    seedDiskBytes: 143 * 1024 ** 2,
     catalogDate: '2026-12-03',
     presets: data.geocoderPresets.presets.map((card) => ({
       ...card,
@@ -109,7 +110,7 @@ describe('reverse geocoding settings', () => {
 
     await expect.element(preset('admin.geocoder_preset_cities')).toBeChecked();
     await expect.element(page.getByText('admin.geocoder_included', { exact: true })).toBeVisible();
-    await expect.element(page.getByText('admin.geocoder_serving', { exact: true })).toBeVisible();
+    await expect.element(page.getByText('admin.geocoder_serving_date', { exact: true })).toBeVisible();
     await expect.element(page.getByText('admin.geocoder_network_filesystem', { exact: true })).toBeVisible();
     await expect.element(page.getByRole('link', { name: credit.text })).toHaveAttribute('href', credit.url);
     await expect.element(page.getByText(credit.notices[0])).toBeVisible();
@@ -131,11 +132,14 @@ describe('reverse geocoding settings', () => {
     try {
       await expect.element(preset('Cities')).toHaveAccessibleName(/Checking sizes/);
       pending.resolve();
-      for (const name of ['Cities', 'Places and landmarks', 'Streets', 'Maximum quality', 'Custom']) {
+      for (const name of ['Places and landmarks', 'Streets', 'Maximum quality']) {
         await expect
           .element(page.getByRole('radio', { name: new RegExp('^' + name + ' ') }))
           .toHaveAccessibleName(/94 MiB download · 143 MiB on disk · 400 MiB free for updates/);
       }
+      await expect.element(preset('Cities')).toHaveAccessibleName(/143 MiB on disk · 94 MiB if downloaded again/);
+      await expect.element(preset('Custom')).not.toHaveAccessibleName(/download|Preview:/);
+
       await expect.element(preset('Maximum quality')).toHaveAccessibleName(/about 19 named places and exact borders/);
       await expect.element(page.getByText(/your system may report them as cached memory/)).toBeVisible();
     } finally {
@@ -168,7 +172,7 @@ describe('reverse geocoding settings', () => {
     await preset('admin.geocoder_custom').click();
 
     await expect.element(page.getByRole('combobox', { name: 'admin.geocoder_region' })).toHaveValue('test');
-    await expect.element(page.getByText('admin.geocoder_region_warning', { exact: true })).toBeVisible();
+    await expect.element(page.getByText('admin.geocoder_region_help', { exact: true })).toBeVisible();
   });
 
   test('disables a preset the dataset mirror does not offer', async ({ data, render, app }) => {
@@ -197,6 +201,68 @@ describe('reverse geocoding settings', () => {
       }),
     });
     expect(api.createGeocodeRequest).not.toHaveBeenCalled();
+  });
+
+  test('marks changes, reveals regions and keeps Custom estimates in the pane', async ({ data, render, app, api }) => {
+    enableGeocoder(data);
+    data.geocoderPresets.freeBytes = 123 * 1024 ** 2;
+    api.on({
+      getGeocoderPresets: ({ params }) => ({
+        json: { ...data.geocoderPresets, freeBytes: params?.region === 'europe' ? 1 : data.geocoderPresets.freeBytes },
+      }),
+    });
+    await render(Page, load);
+    await open(app);
+    await preset('admin.geocoder_custom').click();
+    await expect
+      .element(preset('admin.geocoder_custom'))
+      .not.toHaveAccessibleName(/geocoder_preview|geocoder_settings_sizes/);
+    await expect.element(page.getByText('unsaved_change').first()).toBeVisible();
+    const world = page.getByRole('checkbox', { name: 'admin.geocoder_world' });
+    await expect.element(world).toBeChecked();
+    await world.click();
+    await expect.element(page.getByRole('combobox', { name: 'admin.geocoder_region' })).toHaveValue('europe');
+    await expect.element(page.getByText('admin.geocoder_wont_fit')).toBeVisible();
+    await expect.element(page.getByText('admin.geocoder_after_save')).toBeVisible();
+    addMessages('en', en);
+    await locale.set('en');
+    try {
+      const warning = document.querySelector<HTMLElement>('[data-pane=custom] [role=alert]')!;
+      await expect
+        .poll(() => warning.innerText)
+        .toContain('Updates need about 400 MiB free, and your server has 1 B free.');
+    } finally {
+      await locale.set('dev');
+    }
+  });
+
+  test('locks both dataset controls for the full Settings save', async ({ data, render, app, api, settle }) => {
+    enableGeocoder(data);
+    const pending = Promise.withResolvers<void>();
+    api.on({
+      updateAdminConfig: async () => {
+        await pending.promise;
+        return { json: data.adminConfig };
+      },
+    });
+    await render(Page, load);
+    await open(app);
+    await preset('admin.geocoder_preset_standard').click();
+    await app.admin.settings.saveButton.click();
+    try {
+      await expect.element(preset('admin.geocoder_preset_cities')).toBeDisabled();
+      await expect.element(page.getByRole('switch', { name: 'admin.geocoder_nightly' })).toBeDisabled();
+    } finally {
+      pending.resolve();
+    }
+    await settle();
+    expect(api.updateAdminConfig).toHaveBeenCalledWith({
+      body: expect.objectContaining({
+        reverseGeocoding: expect.objectContaining({
+          geocoder: expect.objectContaining({ preset: GeocoderPreset.Standard, updates: GeocoderUpdates.Mirror }),
+        }),
+      }),
+    });
   });
 
   test('turns off nightly updates and saves the bundled Cities selection', async ({
@@ -230,11 +296,11 @@ describe('reverse geocoding settings', () => {
     await open(app);
     await preset('admin.geocoder_custom').click();
 
-    await page.getByRole('combobox', { name: 'admin.geocoder_region' }).selectOptions('europe');
+    await page.getByRole('checkbox', { name: 'admin.geocoder_world' }).click();
     await settle();
 
     await expect.poll(() => api.getGeocoderPresets.calls.some((call) => call.params?.region === 'europe')).toBe(true);
-    await expect.element(page.getByText('admin.geocoder_region_warning', { exact: true })).toBeVisible();
+    await expect.element(page.getByText('admin.geocoder_region_help', { exact: true })).toBeVisible();
   });
 
   test('locks the preset cards set by an environment variable', async ({ data, render, app }) => {
@@ -254,6 +320,33 @@ describe('reverse geocoding settings', () => {
 
     await expect.element(preset('admin.geocoder_preset_standard')).toBeDisabled();
     await expect.element(page.getByText(envName, { exact: true })).toBeVisible();
+  });
+
+  test('displays measured download progress and cancels the observed transfer', async ({
+    data,
+    render,
+    api,
+    app,
+    settle,
+  }) => {
+    enableGeocoder(data);
+    const lastCheck = '2026-12-03T00:00:00.000Z';
+    data.geocoderStatus.lastCheck = lastCheck;
+    data.geocoderStatus.phase = GeocoderPhase.Downloading;
+    data.geocoderStatus.download = {
+      preset: GeocoderPreset.Standard,
+      percent: 64,
+      downloadedBytes: 201,
+      totalBytes: 314,
+      remainingSeconds: 60,
+    };
+    await render(Page, load);
+    await open(app);
+    await expect.element(page.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '64');
+    await expect.element(page.getByText('admin.geocoder_transfer_remaining')).toBeVisible();
+    await page.getByRole('button', { name: 'admin.geocoder_cancel_download' }).click();
+    await settle();
+    expect(api.cancelGeocoderDownload).toHaveBeenCalledWith({ body: { lastCheck } });
   });
 
   test('checks for a dataset update from the status line', async ({ data, render, settle, api, app }) => {

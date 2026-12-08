@@ -31,6 +31,7 @@ export const createHandlers = (data: MockData): Handlers => {
     getAdminConfigFields: () => ({ json: data.adminConfigFields }),
     updateAdminConfig: ({ body }) => ({ json: data.updateAdminConfig(body) }),
     getAdminStorageTemplateOptions: () => ({ json: data.storageTemplateOptions }),
+    cancelGeocoderDownload: () => ({ status: 204 }),
     getGeocoderStatus: () => ({ json: data.geocoderStatus }),
     getGeocoderPresets: () => ({ json: data.geocoderPresets }),
     createGeocodeRequest: ({ body }) => ({ status: 201, json: { requestId: body.requestId, queued: false } }),

@@ -228,6 +228,89 @@ test('resets the axes from a preset and saves the planner selection for Europe',
   expect(api.updateMyAdminOnboarding).toHaveBeenCalledWith({ body: { stepId: 'geocoder' } });
 });
 
+test('recovers a failed custom estimate with the same options and keeps its height across a shortfall', async ({
+  data,
+  api,
+  render,
+}) => {
+  let online = false;
+  api.on({
+    getGeocoderPresets: ({ params }) => ({
+      json: params?.region
+        ? {
+            ...data.geocoderPresets,
+            catalogDate: online ? data.geocoderPresets.catalogDate : null,
+            freeBytes: 1,
+            presets: data.geocoderPresets.presets.map((card) => ({ ...card, available: online, updateBytes: 12_345 })),
+          }
+        : data.geocoderPresets,
+    }),
+  });
+  await render(Page, load);
+  await radio('geocoder_custom').click();
+  const pane = page.elementLocator(document.querySelector('[data-pane=custom]')!);
+  const height = document.querySelector('#onboarding-card')!.clientHeight;
+  await page.getByRole('combobox', { name: 'admin.geocoder_region' }).selectOptions('europe');
+  await expect.element(pane.getByRole('button', { name: 'retry' })).toBeVisible();
+  online = true;
+  await pane.getByRole('button', { name: 'retry' }).click();
+  await expect.element(pane.getByText('admin.geocoder_shortfall')).toBeVisible();
+  expect(document.querySelector('#onboarding-card')!.clientHeight).toBe(height);
+});
+
+test('locks the selection while navigation waits for the custom planner', async ({ data, api, render, settle }) => {
+  const pending = Promise.withResolvers<void>();
+  api.on({
+    getGeocoderPresets: async ({ params }) => {
+      if (params?.region) await pending.promise;
+      return { json: data.geocoderPresets };
+    },
+  });
+  await render(Page, load);
+  await radio('geocoder_custom').click();
+  await page.getByRole('combobox', { name: 'admin.geocoder_region' }).selectOptions('europe');
+  await next().click();
+  try {
+    await expect.element(page.getByRole('switch')).toBeDisabled();
+    await expect.element(radio('preset_cities')).toBeDisabled();
+    await expect.element(page.getByRole('combobox', { name: 'admin.geocoder_region' })).toBeDisabled();
+  } finally {
+    pending.resolve();
+  }
+  await settle();
+  expect(api.updateAdminConfig).toHaveBeenCalledWith({
+    body: expect.objectContaining({
+      reverseGeocoding: expect.objectContaining({
+        geocoder: expect.objectContaining({ updates: GeocoderUpdates.Mirror }),
+      }),
+    }),
+  });
+  expect(api.updateMyAdminOnboarding).toHaveBeenCalledWith({ body: { stepId: 'geocoder' } });
+});
+
+test('retries a cached unavailable custom plan when saving again', async ({ data, api, render, settle }) => {
+  let online = false;
+  api.on({
+    getGeocoderPresets: ({ params }) => ({
+      json:
+        params?.region && !online ? { ...data.geocoderPresets, catalogDate: null, presets: [] } : data.geocoderPresets,
+    }),
+  });
+  await render(Page, load);
+  await radio('geocoder_custom').click();
+  await page.getByRole('combobox', { name: 'admin.geocoder_region' }).selectOptions('europe');
+  await expect
+    .element(page.elementLocator(document.querySelector('[data-pane=custom]')!).getByRole('button', { name: 'retry' }))
+    .toBeVisible();
+  await next().click();
+  await expect.element(page.getByText('admin.geocoder_save_failed')).toBeVisible();
+  online = true;
+  await next().click();
+  await settle();
+  expect(api.updateAdminConfig).toHaveBeenCalled();
+  expect(api.updateMyAdminOnboarding).toHaveBeenCalledWith({ body: { stepId: 'geocoder' } });
+});
+
 test('shows a pending save and a failed save in the footer', async ({ data, api, render, logger, settle }) => {
   const pending = Promise.withResolvers<void>();
   api.on({

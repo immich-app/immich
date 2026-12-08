@@ -1,15 +1,17 @@
 <script lang="ts">
-  import FormatMessage from '#lib/elements/FormatMessage.svelte';
   import { createMutation, createQuery } from '#lib/queries/client.ts';
-  import { getGeocoderStatusQuery, updateGeocoderDatasetMutation } from '#lib/queries/geocoder.query.ts';
-  import { Route } from '#lib/route.ts';
+  import {
+    cancelGeocoderDownloadMutation,
+    getGeocoderStatusQuery,
+    updateGeocoderDatasetMutation,
+  } from '#lib/queries/geocoder.query.ts';
   import { locale } from '#lib/stores/preferences.store.ts';
   import { getByteUnitString } from '#lib/utils/byte-units.ts';
-  import { datasetNames } from '#lib/utils/geocoder-display.ts';
-  import { geocoderPhaseText, isGeocoderInstalling, isGeocoderUpdating } from '#lib/utils/geocoder.ts';
-  import { GeocoderSource, QueueName, type GeocoderPreset } from '@immich/sdk';
-  import { Alert, Button, Text } from '@immich/ui';
-  import { mdiRefresh } from '@mdi/js';
+  import { datasetNames, formatAxisValue } from '#lib/utils/geocoder-display.ts';
+  import { geocoderPhaseText, isGeocoderUpdating } from '#lib/utils/geocoder.ts';
+  import { GeocoderPhase, type GeocoderPreset } from '@immich/sdk';
+  import { Alert, Badge, Button, Icon, Text } from '@immich/ui';
+  import { mdiCheckCircleOutline, mdiRefresh, mdiTrayArrowDown } from '@mdi/js';
   import { DateTime } from 'luxon';
   import { t } from 'svelte-i18n';
 
@@ -25,57 +27,124 @@
 
   const presetTitle = (preset?: GeocoderPreset | null) => (preset ? $t(datasetNames[preset]) : '');
   const formatDate = (date: string) => DateTime.fromISO(date).toLocaleString(DateTime.DATE_MED, { locale: $locale });
-  const formatDateTime = (date: string) =>
-    DateTime.fromISO(date).toLocaleString(DateTime.DATETIME_MED, { locale: $locale });
+  const cancel = createMutation(cancelGeocoderDownloadMutation);
+  const download = $derived(status?.download);
+  const serving = $derived(status?.serving);
+  const ready = $derived(serving && (status?.phase === GeocoderPhase.Ready || !status?.phase) && !status?.error);
+  const servingName = $derived(presetTitle(serving?.preset) || serving?.name);
+  const bytes = (value: number) => getByteUnitString(value, $locale);
+  const timeLeft = (seconds: number) => {
+    const unit = seconds >= 3600 ? 'hour' : seconds >= 60 ? 'minute' : 'second';
+    const divisor = unit === 'hour' ? 3600 : unit === 'minute' ? 60 : 1;
+    return new Intl.NumberFormat($locale, { style: 'unit', unit, unitDisplay: 'long' }).format(
+      Math.ceil(seconds / divisor),
+    );
+  };
 </script>
 
 {#if status?.enabled}
-  <section class="flex flex-col gap-2 rounded-2xl bg-primary/5 p-4" aria-label={$t('admin.geocoder_status')}>
-    <div class="flex flex-wrap items-start justify-between gap-2">
-      <div class="flex flex-col gap-1">
-        {#if status.serving}
-          <Text size="small">
-            {$t('admin.geocoder_serving', {
-              values: {
-                preset: presetTitle(status.serving.preset) || status.serving.name,
-                source:
-                  status.serving.source === GeocoderSource.Bundled
-                    ? $t('admin.geocoder_source_bundled')
-                    : $t('admin.geocoder_source_live'),
-                date: formatDate(status.serving.buildDate),
-                size: getByteUnitString(status.serving.bytes, $locale),
-              },
+  <section
+    class="flex flex-col gap-3 rounded-2xl p-4 text-sm {ready ? 'bg-success-50' : 'bg-primary/5'}"
+    aria-label={$t('admin.geocoder_status')}
+    aria-live="polite"
+  >
+    {#if status.phase === GeocoderPhase.Downloading && download}
+      <div class="flex items-start gap-3">
+        <Icon icon={mdiTrayArrowDown} size="24" class="shrink-0 text-primary" />
+        <div>
+          <p class="text-base font-medium">
+            {$t('admin.geocoder_downloading_dataset', {
+              values: { dataset: $t(datasetNames[download.custom ? 'custom' : download.preset]) },
             })}
-          </Text>
-        {:else}
-          <Text size="small">{$t('admin.geocoder_not_serving')}</Text>
-        {/if}
-        {#if isGeocoderInstalling(status)}
-          <Text size="small" color="muted">
-            {$t('admin.geocoder_selected', { values: { preset: presetTitle(status.desiredPreset) } })}
-          </Text>
-        {/if}
-        {#if status.phase}
-          <Text size="small" color="muted">{$t(geocoderPhaseText[status.phase])}</Text>
-        {/if}
-        {#if status.lastCheck}
-          <Text size="small" color="muted">
-            {$t('admin.geocoder_last_check', { values: { date: formatDateTime(status.lastCheck) } })}
-          </Text>
-        {/if}
+          </p>
+          {#if typeof download.downloadedBytes === 'number' && typeof download.totalBytes === 'number'}
+            <p>
+              {$t(
+                typeof download.remainingSeconds === 'number'
+                  ? 'admin.geocoder_transfer_remaining'
+                  : 'admin.geocoder_transfer',
+                {
+                  values: {
+                    done: bytes(download.downloadedBytes),
+                    total: bytes(download.totalBytes),
+                    time: typeof download.remainingSeconds === 'number' ? timeLeft(download.remainingSeconds) : '',
+                  },
+                },
+              )}
+            </p>
+          {/if}
+        </div>
       </div>
-      <Button
-        size="small"
-        shape="round"
-        color="secondary"
-        leadingIcon={mdiRefresh}
-        disabled={!updatesEnabled || isGeocoderUpdating(status) || update.isPending}
-        onclick={() => update.mutate()}
+      <div
+        class="h-3 overflow-hidden rounded-full bg-primary/15"
+        role="progressbar"
+        aria-label={$t('admin.geocoder_download_progress')}
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-valuenow={download.percent}
       >
-        {$t('admin.geocoder_update_now')}
-      </Button>
-    </div>
-
+        <div class="h-full rounded-full bg-primary" style:width={download.percent + '%'}></div>
+      </div>
+      {#if servingName}<p>{$t('admin.geocoder_photos_use', { values: { dataset: servingName } })}</p>{/if}
+      {#if status.lastCheck}<div>
+          <Button
+            size="small"
+            variant="ghost"
+            disabled={cancel.isPending}
+            onclick={() => cancel.mutate(status!.lastCheck!)}
+          >
+            {$t('admin.geocoder_cancel_download')}
+          </Button>
+        </div>{/if}
+    {:else}
+      <div class="flex flex-wrap items-start justify-between gap-3">
+        <div class="grid gap-1">
+          {#if ready}
+            <div>
+              <Badge size="small" color="success" shape="round">
+                <Icon icon={mdiCheckCircleOutline} size="14" />
+                {$t('admin.geocoder_ready')}
+              </Badge>
+            </div>
+          {:else if status.phase}<p class="font-medium">{$t(geocoderPhaseText[status.phase])}</p>{/if}
+          {#if serving}
+            <p class="text-base font-medium">
+              {$t('admin.geocoder_serving_date', {
+                values: { dataset: servingName, date: formatDate(serving.buildDate) },
+              })}
+            </p>
+            <p>
+              {$t('admin.geocoder_serving_size', {
+                values: {
+                  region: formatAxisValue(
+                    'region',
+                    { value: serving.selection.region, label: serving.selection.region },
+                    $t,
+                    $locale,
+                  ),
+                  disk: bytes(serving.bytes),
+                },
+              })}
+            </p>
+          {:else}<p>{$t('admin.geocoder_not_serving')}</p>{/if}
+          {#if status.lastCheck}<p class="text-neutral-600 dark:text-neutral-400">
+              {$t('admin.geocoder_checked_relative', {
+                values: { time: DateTime.fromISO(status.lastCheck).setLocale($locale).toRelative() },
+              })}
+            </p>{/if}
+        </div>
+        <Button
+          size="small"
+          shape="round"
+          variant="outline"
+          leadingIcon={mdiRefresh}
+          disabled={!updatesEnabled || isGeocoderUpdating(status) || update.isPending}
+          onclick={() => update.mutate()}
+        >
+          {$t('admin.geocoder_update_now')}
+        </Button>
+      </div>
+    {/if}
     {#if status.geocodeRequest}
       <Alert size="small" color="info">
         {$t('admin.geocoder_regeocode_pending', { values: { preset: presetTitle(status.geocodeRequest.preset) } })}
@@ -94,13 +163,5 @@
     {#if status.networkFilesystem}
       <Alert size="small" color="warning">{$t('admin.geocoder_network_filesystem')}</Alert>
     {/if}
-
-    <Text size="small" color="muted">
-      <FormatMessage key="admin.geocoder_jobs_link">
-        {#snippet children({ message })}
-          <a href={Route.viewQueue({ name: QueueName.Geocoding })} class="text-primary">{message}</a>
-        {/snippet}
-      </FormatMessage>
-    </Text>
   </section>
 {/if}

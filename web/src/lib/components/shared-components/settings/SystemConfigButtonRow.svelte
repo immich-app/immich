@@ -14,11 +14,12 @@
   type Props = {
     keys: Array<keyof AdminConfigDto>;
     configToEdit: AdminConfigDto;
+    saving?: boolean;
     onBeforeSave?: () => Promise<boolean>;
     onSave?: (config: AdminConfigDto) => Promise<void> | void;
   };
 
-  let { keys, configToEdit = $bindable(), onBeforeSave, onSave }: Props = $props();
+  let { keys, configToEdit = $bindable(), onBeforeSave, onSave, saving = $bindable(false) }: Props = $props();
 
   const queries = {
     config: createPreloadedQuery(getAdminConfigQuery),
@@ -59,10 +60,15 @@
   };
 
   const handleSave = async () => {
-    const shouldSave = await onBeforeSave?.();
-
-    if (shouldSave ?? true) {
-      save.mutate(pick(configToEdit, keys), { onSuccess: handleSaved });
+    if (saving) return;
+    const snapshot = cloneDeep(pick(configToEdit, keys));
+    saving = true;
+    try {
+      if ((await onBeforeSave?.()) ?? true) {
+        await save.mutateAsync(snapshot, { onSuccess: handleSaved }).catch(() => undefined);
+      }
+    } finally {
+      saving = false;
     }
   };
 </script>
@@ -70,15 +76,15 @@
 <div class="mt-8 flex justify-between gap-2">
   <div class="left">
     {#if showResetToDefault}
-      <Button variant="ghost" shape="round" size="small" onclick={handleResetToDefault}>
+      <Button variant="ghost" shape="round" size="small" disabled={saving} onclick={handleResetToDefault}>
         {$t('reset_to_default')}
       </Button>
     {/if}
   </div>
 
   <div class="flex gap-1">
-    <Button shape="round" size="small" color="secondary" onclick={handleReset}>{$t('reset')}</Button>
-    <Button shape="round" type="submit" disabled={save.isPending} size="small" onclick={handleSave}>
+    <Button shape="round" size="small" color="secondary" disabled={saving} onclick={handleReset}>{$t('reset')}</Button>
+    <Button shape="round" type="submit" disabled={saving} size="small" onclick={handleSave}>
       {$t('save')}
     </Button>
   </div>
