@@ -66,6 +66,7 @@ it('retains quarantine across a failed repair and clears it after a worker publi
     name: 'bundled-2026-12-02',
     path: '/seed',
     bytes: 40,
+    dataBytes: 40,
     stamp: { buildDate: '2026-12-02', buildVersion: 2, patchVersion: 1, preset: 'cities', selection },
   };
   geocoder.serving.mockReturnValue(seed);
@@ -146,7 +147,14 @@ const newGeocodingService = () => {
     .getEnv.mockReturnValue(mockEnvData({ storage: { geocoderLocation: '/datasets', ignoreMountCheckErrors: false } }));
   const reader = ctx.getMock(GeocoderRepository);
   reader.cachedManifest.mockResolvedValue(null);
-  reader.serving.mockReturnValue({ name: 'fixture', source: 'bundled', path: 'seed', bytes: 1, stamp: geocoderStamp });
+  reader.serving.mockReturnValue({
+    name: 'fixture',
+    source: 'bundled',
+    path: 'seed',
+    bytes: 1,
+    dataBytes: 1,
+    stamp: geocoderStamp,
+  });
   reader.matchesStamp.mockReturnValue(true);
   return { sut, ctx, reader };
 };
@@ -306,6 +314,7 @@ describe('the seed place search index', () => {
     source: 'bundled',
     path: '/build/geocoder/cities',
     bytes: 40,
+    dataBytes: 40,
     stamp: { ...geocoderStamp, buildDate },
   });
   const live: ServingGeneration = {
@@ -313,6 +322,7 @@ describe('the seed place search index', () => {
     source: 'live',
     path: `${root}/generations/latest`,
     bytes: 50,
+    dataBytes: 50,
     stamp: { ...geocoderStamp, buildDate: '2026-12-03' },
   };
 

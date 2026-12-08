@@ -46,6 +46,7 @@ export type ServingGeneration = {
   source: 'bundled' | 'live';
   stamp: geocoder.Stamp;
   bytes: number;
+  dataBytes: number;
 };
 type Reader = ServingGeneration & {
   handle: geocoder.Geocoder;
@@ -88,8 +89,8 @@ export class GeocoderRepository {
     if (!this.reader) {
       return null;
     }
-    const { name, path, source, stamp, bytes } = this.reader;
-    return { name, path, source, stamp, bytes };
+    const { name, path, source, stamp, bytes, dataBytes } = this.reader;
+    return { name, path, source, stamp, bytes, dataBytes };
   }
 
   credits(): geocoder.DataCredit[] {
@@ -155,8 +156,8 @@ export class GeocoderRepository {
     const { files } = stamp as geocoder.Stamp & { files: Record<string, { size: number }> };
     const external = join(root, GeocoderSeedSearchDir);
     const usingExternal = this.reader?.path === seed && this.reader.indexDir === external;
-    const shipped = usingExternal ? null : await this.indexBytes(join(seed, 'search'));
-    const measured = shipped ?? (await this.indexBytes(external));
+    const shipped = usingExternal ? null : await this.measureIndex(join(seed, 'search'));
+    const measured = shipped === null ? await this.measureIndex(external) : shipped;
     const stamped = stampedSearchBytes(files);
     let searchBytes = measured ?? stamped;
     if (!searchBytes && measured === null && manifest?.search_index) {
@@ -276,13 +277,7 @@ export class GeocoderRepository {
     }
   }
 
-  private async openReader(
-    path: string,
-    name: string,
-    source: Reader['source'],
-    lease?: FileHandle,
-    externalSearch?: string,
-  ): Promise<Reader> {
+  private async openReader(path: string, name: string, source: Reader['source'], lease?: FileHandle): Promise<Reader> {
     let handle: geocoder.Geocoder | undefined;
     try {
       const { buildDate, buildVersion, patchVersion, preset, selection, files } = JSON.parse(
@@ -297,19 +292,17 @@ export class GeocoderRepository {
       ) {
         throw new Error('Incomplete geocoder generation stamp');
       }
-      const shipped = await this.indexBytes(join(path, 'search'));
-      const indexDir = shipped === null ? externalSearch : undefined;
-      const measured = indexDir ? await this.indexBytes(indexDir) : shipped;
-      const bytes = generationBytes(files) + (measured === null ? 0 : measured - stampedSearchBytes(files));
+      const bytes = generationBytes(files);
+      const dataBytes = bytes - stampedSearchBytes(files);
       handle = await geocoder.open(path);
       return {
         name: source === 'bundled' ? `bundled-${buildDate}` : name,
         source,
         path,
+        dataBytes,
         bytes,
         stamp: { buildDate, buildVersion, patchVersion, preset, selection },
         handle,
-        indexDir,
         lease,
       };
     } catch (error) {
@@ -340,18 +333,21 @@ export class GeocoderRepository {
     const reader = await this.openReader(join(root, 'generations', name), name, 'live', lease);
     await this.openSearch(reader);
     await this.replaceReader(reader);
+    void this.measureReader(reader);
   }
 
   async openSeed({ root, seed }: DatasetPaths) {
     const external = join(root, GeocoderSeedSearchDir);
-    const reader = await this.openReader(seed, 'bundled', 'bundled', undefined, external);
+    const reader = await this.openReader(seed, 'bundled', 'bundled');
     await this.replaceReader(reader);
+    const missingShippedIndex = await stat(join(seed, 'search')).then(() => false, isMissing);
+    if (missingShippedIndex) reader.indexDir = external;
     await this.openSearch(reader);
-    if (reader.indexDir || reader.searchEngine) return;
-    reader.indexDir = external;
-    await this.openSearch(reader);
-    const info = await this.seedInfo(seed, root);
-    if (info) reader.bytes = info.bytes;
+    if (!reader.indexDir && !reader.searchEngine) {
+      reader.indexDir = external;
+      await this.openSearch(reader);
+    }
+    void this.measureReader(reader);
   }
 
   /**
@@ -377,6 +373,19 @@ export class GeocoderRepository {
     const reader = this.reader;
     if (reader?.source === 'bundled' && reader.indexDir && !reader.searchEngine) {
       await this.openSearch(reader);
+    }
+  }
+
+  private async measureReader(reader: Reader) {
+    const measured = await this.measureIndex(reader.indexDir ?? join(reader.path, 'search'));
+    if (typeof measured === 'number') reader.bytes = reader.dataBytes + measured;
+  }
+
+  private async measureIndex(dir: string) {
+    try {
+      return await this.indexBytes(dir);
+    } catch (error) {
+      this.logger.warn(`Measuring geocoder search index at ${dir}: ${error}`);
     }
   }
 

@@ -225,6 +225,7 @@ describe(QueueService.name, () => {
         source: 'bundled',
         path: 'seed',
         bytes: 1,
+        dataBytes: 1,
       });
       mocks.geocoder.matchesStamp.mockReturnValue(true);
       mocks.crypto.randomUUID.mockReturnValue('request');
@@ -250,7 +251,7 @@ describe(QueueService.name, () => {
         mocks.geocoder.serving.mockReturnValue(
           state === 'opening'
             ? null
-            : { stamp: geocoderStamp, name: 'seed', source: 'bundled', path: 'seed', bytes: 1 },
+            : { stamp: geocoderStamp, name: 'seed', source: 'bundled', path: 'seed', bytes: 1, dataBytes: 1 },
         );
         mocks.geocoder.matchesStamp.mockReturnValue(false);
         mocks.job.isActive.mockResolvedValue(false);

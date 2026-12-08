@@ -62,6 +62,7 @@ describe(SystemMetadataService.name, () => {
         source: 'bundled',
         stamp: geocoderStamp,
         bytes: 42,
+        dataBytes: 42,
       });
 
       expect(sut.getReverseGeocodingState()).toEqual({ lastUpdate: '2026-12-02', lastImportFileName: 'bundled' });

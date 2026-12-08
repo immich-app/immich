@@ -45,7 +45,14 @@ const stamp = {
   selection: wanted,
   preset: GeocoderPreset.Cities,
 };
-const serving = { stamp, path: '/seed', name: 'bundled-2026-12-02', bytes: 42, source: 'bundled' as const };
+const serving = {
+  stamp,
+  path: '/seed',
+  name: 'bundled-2026-12-02',
+  bytes: 42,
+  dataBytes: 19,
+  source: 'bundled' as const,
+};
 const disk = { staging: 10, intermediate: 0, transport: 2, searchScratch: 4, total: 16, shortfall: 0 };
 const patch: geocoder.UpdatePlan = {
   kind: 'patch',
@@ -452,6 +459,17 @@ describe(GeocoderService.name, () => {
     await expect(sut.update({})).rejects.toThrow('7 more bytes');
     expect(mocks.geocoderMirror.download).not.toHaveBeenCalled();
     expect(await sut.getStatus()).toMatchObject({ networkFilesystem: true });
+  });
+
+  it('budgets only the copied dataset files when staging a patch without hard links', async () => {
+    const { sut, mocks } = setup();
+    mocks.geocoder.canLink.mockResolvedValue(false);
+    mocks.geocoder.plan.mockReturnValue(patch);
+    await sut.update({});
+    expect(mocks.geocoder.plan).toHaveBeenCalledWith(
+      expect.objectContaining({ baseCopyBytes: serving.dataBytes }),
+      undefined,
+    );
   });
 
   it('reconciles bootstrap and config changes with a stable install id', async () => {

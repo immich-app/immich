@@ -18,6 +18,7 @@ vi.mock(import('@immich/native-core'), async (importOriginal) => {
 
 const placeReader = (searchEngine: geocoder.DatasetInfo['searchEngine']) => {
   const handle = {
+    reverse: vi.fn().mockResolvedValue({ city: 'Paris' }),
     info: vi.fn().mockReturnValue({ searchEngine }),
     openPlaceSearch: vi.fn().mockResolvedValue('current'),
     searchPlaces: vi.fn().mockResolvedValue('[]'),
@@ -91,6 +92,53 @@ describe(GeocoderRepository.name, () => {
     await expect(datasets.seedInfo(join(root, 'missing'), root)).resolves.toBeNull();
   });
 
+  it.each(['bundled', 'live'])(
+    'answers reverse lookups while the %s search footprint is being measured',
+    async (source) => {
+      await writeSeed();
+      await datasets.init(root);
+      const live = join(root, 'generations', 'latest');
+      await mkdir(live);
+      await writeFile(join(live, '.generation.json'), await readFile(join(seed(), '.generation.json')));
+      placeReader('v3');
+      const measurement = Promise.withResolvers<number | null>();
+      const measure = vi.spyOn(datasets, 'indexBytes').mockReturnValue(measurement.promise);
+      const opening = source === 'bundled' ? datasets.openSeed(paths()) : datasets.openLive(root, 'latest');
+      let opened = false;
+      void opening.then(() => {
+        opened = true;
+      });
+      try {
+        await vi.waitFor(() => expect(measure).toHaveBeenCalled());
+        await vi.waitFor(() => expect(opened).toBe(true));
+        await expect(datasets.reverse(48, 2)).resolves.toMatchObject({ answer: { city: 'Paris' } });
+      } finally {
+        measurement.resolve(null);
+        await opening;
+      }
+    },
+  );
+
+  it('serves reverse lookups and stamped seed figures when the external index cannot be measured', async () => {
+    await writeSeed();
+    const file = join(seed(), '.generation.json');
+    const stamp = JSON.parse(await readFile(file, 'utf8'));
+    stamp.files = { 'admin.bin': { size: 125 }, 'search/places.fst': { size: 56 } };
+    await writeFile(file, JSON.stringify(stamp));
+    const denied = Object.assign(new Error('Permission denied'), { code: 'EACCES' });
+    vi.spyOn(datasets, 'indexBytes').mockImplementation((dir) =>
+      dir === seedSearch() ? Promise.reject(denied) : Promise.resolve(null),
+    );
+    const warn = vi.spyOn(logger, 'warn').mockImplementation(() => {});
+    const handle = placeReader('v3');
+    handle.openPlaceSearch.mockRejectedValue(denied);
+    await datasets.openSeed(paths());
+    await expect(datasets.reverse(48, 2)).resolves.toMatchObject({ answer: { city: 'Paris' } });
+    expect(datasets.serving()?.bytes).toBe(181);
+    await expect(datasets.seedInfo(seed(), root)).resolves.toMatchObject({ bytes: 181 });
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining(seedSearch()));
+  });
+
   it.each([true, false])(
     'reports the same full footprint for the seed and its serving reader (shipped index %s)',
     async (shipped) => {
@@ -104,7 +152,7 @@ describe(GeocoderRepository.name, () => {
       await writeFile(join(dir, 'places.fst'), Buffer.alloc(56));
       placeReader('v3');
       await datasets.openSeed(paths());
-      expect(datasets.serving()?.bytes).toBe(181);
+      await vi.waitFor(() => expect(datasets.serving()).toMatchObject({ bytes: 181, dataBytes: 125 }));
       const info = await datasets.seedInfo(seed(), root);
       expect(info?.bytes).toBe(181);
     },
@@ -334,6 +382,7 @@ describe(GeocoderRepository.name, () => {
     const close = vi.fn().mockResolvedValue(undefined);
     vi.mocked(geocoder.open).mockResolvedValue({
       close,
+      reverse: vi.fn().mockResolvedValue({ city: 'Paris' }),
       info: vi.fn().mockReturnValue({ searchEngine: 'v2' }),
       openPlaceSearch: vi.fn().mockResolvedValue('current'),
     } as unknown as geocoder.Geocoder);

@@ -59,6 +59,7 @@ it('reports a serving generation with a retired publisher preset', () => {
       name: 'old',
       path: '/old',
       source: 'live',
+      dataBytes: 4,
       bytes: 4,
       stamp: { preset: 'smallest', buildDate: '2026-12-02', buildVersion: 26, patchVersion: 1, selection },
     },

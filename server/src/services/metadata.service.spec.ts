@@ -483,7 +483,14 @@ describe(MetadataService.name, () => {
         const stamp = { ...geocoderStamp, preset: 'standard', buildDate: '2026-12-01' };
         mocks.asset.getExifLocations.mockResolvedValue([stored]);
         mocks.geocoder.reverse.mockResolvedValue({ answer: {}, stamp });
-        mocks.geocoder.serving.mockReturnValue({ stamp, name: 'standard', source: 'live', path: 'live', bytes: 42 });
+        mocks.geocoder.serving.mockReturnValue({
+          stamp,
+          name: 'standard',
+          source: 'live',
+          path: 'live',
+          bytes: 42,
+          dataBytes: 42,
+        });
         mocks.geocoder.matchesStamp.mockReturnValue(selected);
         await sut.handleMetadataExtraction({ id: asset.id });
         const { exif } = mocks.asset.upsertExif.mock.calls[0][0] as UpsertExifOptions;

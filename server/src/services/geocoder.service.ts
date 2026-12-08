@@ -1027,7 +1027,7 @@ export class GeocoderService extends BaseService {
       ...geocoderSearchBudget(wanted),
       baseCopyBytes:
         serving && !(await this.geocoderRepository.canLink(root, join(serving.path, '.generation.json')))
-          ? serving.bytes
+          ? serving.dataBytes
           : 0,
       availableBytes,
     };
