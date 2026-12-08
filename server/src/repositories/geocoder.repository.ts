@@ -340,7 +340,9 @@ export class GeocoderRepository {
     const external = join(root, GeocoderSeedSearchDir);
     const reader = await this.openReader(seed, 'bundled', 'bundled');
     await this.replaceReader(reader);
-    const missingShippedIndex = await stat(join(seed, 'search')).then(() => false, isMissing);
+    const missingShippedIndex = await stat(join(seed, 'search'))
+      .then(() => false)
+      .catch(isMissing);
     if (missingShippedIndex) reader.indexDir = external;
     await this.openSearch(reader);
     if (!reader.indexDir && !reader.searchEngine) {
