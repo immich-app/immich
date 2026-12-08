@@ -47,7 +47,11 @@ import {
 } from 'src/enum.js';
 import type { AssetGeocodeUpdate } from 'src/repositories/asset.repository.js';
 import type { ArgOf } from 'src/repositories/event.repository.js';
-import type { GeocoderConfig, GeocoderMirrorRepository } from 'src/repositories/geocoder-mirror.repository.js';
+import type {
+  DatasetManifest,
+  GeocoderConfig,
+  GeocoderMirrorRepository,
+} from 'src/repositories/geocoder-mirror.repository.js';
 import type { DatasetPaths, ServingGeneration } from 'src/repositories/geocoder.repository.js';
 import { Resource } from 'src/resource-paths.js';
 import { BaseService } from 'src/services/base.service.js';
@@ -357,12 +361,7 @@ export class GeocoderService extends BaseService {
         await this.systemMetadataRepository.set(stateKey, { ...state, seedSearch });
       };
       const { name } = serving;
-      const catalog = await this.cachedManifest(config);
-      // A published search size describes one build's index, so only the catalog of the seed's own build sizes it.
-      const budget =
-        catalog?.build.date === serving.stamp.buildDate
-          ? datasets.searchBudget(catalog, serving.stamp.selection)
-          : null;
+      const budget = await this.seedSearchBudget(config, serving.stamp);
       if (budget) {
         const { availableBytes } = await datasets.disk(this.paths.root);
         const shortfall = Math.max(0, budget.searchBytes + budget.searchScratch - availableBytes);
@@ -389,6 +388,31 @@ export class GeocoderService extends BaseService {
       await this.eventRepository.emit('GeocoderSearchReady');
       return JobStatus.Success;
     });
+  }
+
+  /** A published search size describes one build's index, so only the catalog of the seed's own build sizes it. */
+  private async seedSearchBudget(config: GeocoderConfig, stamp: geocoder.Stamp) {
+    const cached = await this.cachedManifest(config);
+    if (cached?.build.date === stamp.buildDate) {
+      return this.geocoderRepository.searchBudget(cached, stamp.selection);
+    }
+    if (config.updates !== 'mirror') {
+      return null;
+    }
+    try {
+      const source = await this.geocoderMirrorRepository.readText(
+        config.mirrorUrl,
+        `builds/${stamp.buildDate}/configurations.json`,
+        AbortSignal.timeout(GeocoderValidationTimeout),
+      );
+      const catalog: DatasetManifest | null = source ? JSON.parse(source) : null;
+      return catalog?.build.date === stamp.buildDate
+        ? this.geocoderRepository.searchBudget(catalog, stamp.selection)
+        : null;
+    } catch (error) {
+      this.logger.debug(`Reading the search sizes of the bundled dataset: ${error}`);
+      return null;
+    }
   }
 
   @OnEvent({ name: 'GeocoderSearchReady', server: true })

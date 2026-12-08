@@ -1176,13 +1176,47 @@ describe('seed place search', () => {
     expect(mocks.event.emit).not.toHaveBeenCalled();
   });
 
-  it('builds without a free space check when no catalog of the seed build is cached', async () => {
+  it('sizes an older seed from its own build catalog on the mirror', async () => {
     const { sut, config, mocks } = seedSetup();
+    await sut.onBootstrap({ newConfig: config });
+    const { searchBytes, searchScratch } = { searchBytes: 391, searchScratch: 610 };
+    const seedCatalog = { ...manifest, build: { ...manifest.build, date: stamp.buildDate } };
+    mocks.geocoder.cachedManifest.mockResolvedValue({ mirror: config.reverseGeocoding.geocoder.mirrorUrl, manifest });
+    mocks.geocoderMirror.readText.mockResolvedValue(JSON.stringify(seedCatalog));
+    mocks.geocoder.searchBudget.mockReturnValue({ searchBytes, searchScratch });
+    mocks.geocoder.disk.mockResolvedValue({ availableBytes: searchBytes, network: false });
+    expect(await sut.buildSeedSearch()).toBe(JobStatus.Failed);
+    expect(mocks.geocoderMirror.readText).toHaveBeenCalledWith(
+      config.reverseGeocoding.geocoder.mirrorUrl,
+      `builds/${stamp.buildDate}/configurations.json`,
+      expect.any(AbortSignal),
+    );
+    expect(mocks.geocoder.searchBudget).toHaveBeenCalledExactlyOnceWith(seedCatalog, stamp.selection);
+    expect(savedSeedSearch(mocks)).toEqual([
+      expect.objectContaining({ state: GeocoderPlaceSearch.Error, shortfall: searchScratch }),
+    ]);
+    expect(mocks.geocoder.buildSeedSearch).not.toHaveBeenCalled();
+  });
+
+  it('builds without a free space check when the mirror cannot be reached', async () => {
+    const { sut, config, mocks } = seedSetup();
+    await sut.onBootstrap({ newConfig: config });
+    mocks.geocoder.cachedManifest.mockResolvedValue({ mirror: config.reverseGeocoding.geocoder.mirrorUrl, manifest });
+    mocks.geocoderMirror.readText.mockRejectedValue(new Error('fetch failed'));
+    mocks.geocoder.disk.mockResolvedValue({ availableBytes: 0, network: false });
+    expect(await sut.buildSeedSearch()).toBe(JobStatus.Success);
+    expect(mocks.geocoder.searchBudget).not.toHaveBeenCalled();
+    expect(mocks.geocoder.buildSeedSearch).toHaveBeenCalledOnce();
+  });
+
+  it('asks no mirror for the seed sizes while updates are off', async () => {
+    const { sut, config, mocks } = seedSetup();
+    config.reverseGeocoding.geocoder.updates = GeocoderUpdates.Off;
     await sut.onBootstrap({ newConfig: config });
     mocks.geocoder.cachedManifest.mockResolvedValue({ mirror: config.reverseGeocoding.geocoder.mirrorUrl, manifest });
     mocks.geocoder.disk.mockResolvedValue({ availableBytes: 0, network: false });
     expect(await sut.buildSeedSearch()).toBe(JobStatus.Success);
-    expect(mocks.geocoder.searchBudget).not.toHaveBeenCalled();
+    expect(mocks.geocoderMirror.readText).not.toHaveBeenCalled();
     expect(mocks.geocoder.buildSeedSearch).toHaveBeenCalledOnce();
   });
 
