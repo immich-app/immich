@@ -516,6 +516,20 @@ describe('reverse geocoding settings', () => {
     await expect.element(page.getByText('admin.geocoder_unreachable', { exact: true })).not.toBeInTheDocument();
   });
 
+  test('describes a check within the last minute as just now', async ({ data, render, app }) => {
+    enableGeocoder(data);
+    data.geocoderStatus.lastCheck = new Date(Date.now() - 30_000).toISOString();
+    await render(Page, load);
+    await open(app);
+    addMessages('en', en);
+    await locale.set('en');
+    try {
+      await expect.element(page.getByText('Last checked for updates just now')).toBeVisible();
+    } finally {
+      await locale.set('dev');
+    }
+  });
+
   test('waits for the catalog before starting a new Custom draft', async ({ data, render, app, api }) => {
     enableGeocoder(data);
     data.adminConfig.reverseGeocoding.geocoder.customize.region = 'europe';

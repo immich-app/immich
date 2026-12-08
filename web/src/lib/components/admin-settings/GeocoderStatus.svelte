@@ -47,6 +47,10 @@
     pendingInstall && !queued && !unresolved && (!status?.phase || status.phase === GeocoderPhase.Ready),
   );
   const bytes = (value: number) => getByteUnitString(value, $locale);
+  const checkedAgo = (lastCheck: string) => {
+    const checked = DateTime.fromISO(lastCheck);
+    return checked.diffNow().as('minutes') > -1 ? $t('just_now') : checked.setLocale($locale).toRelative();
+  };
   const timeLeft = (seconds: number) => {
     const unit = seconds >= 3600 ? 'hour' : seconds >= 60 ? 'minute' : 'second';
     const divisor = unit === 'hour' ? 3600 : unit === 'minute' ? 60 : 1;
@@ -156,9 +160,7 @@
             </p>
           {:else}<p>{$t('admin.geocoder_not_serving')}</p>{/if}
           {#if status.lastCheck}<p class="text-neutral-600 dark:text-neutral-400">
-              {$t('admin.geocoder_checked_relative', {
-                values: { time: DateTime.fromISO(status.lastCheck).setLocale($locale).toRelative() },
-              })}
+              {$t('admin.geocoder_checked_relative', { values: { time: checkedAgo(status.lastCheck) } })}
             </p>{/if}
         </div>
         <Button

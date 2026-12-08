@@ -1484,6 +1484,7 @@
   "iso": "ISO",
   "items_count": "{count, plural, one {# item} other {# items}}",
   "jobs": "Jobs",
+  "just_now": "just now",
   "keep": "Keep",
   "keep_albums": "Keep albums",
   "keep_albums_count": "Keeping {count} {count, plural, one {album} other {albums}}",
