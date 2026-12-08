@@ -8,7 +8,7 @@
   import { locale } from '#lib/stores/preferences.store.ts';
   import { getByteUnitString } from '#lib/utils/byte-units.ts';
   import { datasetNames, formatAxisValue } from '#lib/utils/geocoder-display.ts';
-  import { geocoderPhaseText, isGeocoderUpdating } from '#lib/utils/geocoder.ts';
+  import { geocoderPhaseText, isGeocoderInstalling, isGeocoderUpdating } from '#lib/utils/geocoder.ts';
   import { GeocoderPhase, type GeocoderPreset } from '@immich/sdk';
   import { Alert, Badge, Button, Icon, Text } from '@immich/ui';
   import { mdiCheckCircleOutline, mdiRefresh, mdiTrayArrowDown } from '@mdi/js';
@@ -30,7 +30,10 @@
   const cancel = createMutation(cancelGeocoderDownloadMutation);
   const download = $derived(status?.download);
   const serving = $derived(status?.serving);
-  const ready = $derived(serving && (status?.phase === GeocoderPhase.Ready || !status?.phase) && !status?.error);
+  const pendingInstall = $derived(status && (!serving || !status.desiredSelection || isGeocoderInstalling(status)));
+  const ready = $derived(
+    serving && !pendingInstall && (status?.phase === GeocoderPhase.Ready || !status?.phase) && !status?.error,
+  );
   const servingName = $derived(presetTitle(serving?.preset) || serving?.name);
   const bytes = (value: number) => getByteUnitString(value, $locale);
   const timeLeft = (seconds: number) => {
@@ -106,6 +109,12 @@
                 {$t('admin.geocoder_ready')}
               </Badge>
             </div>
+          {:else if status.phase === GeocoderPhase.Verifying}<p class="font-medium">
+              {$t('admin.geocoder_installing', { values: { dataset: presetTitle(status.desiredPreset) } })}
+            </p>
+          {:else if pendingInstall && (!status.phase || status.phase === GeocoderPhase.Ready)}<p class="font-medium">
+              {$t('admin.geocoder_not_installed')}
+            </p>
           {:else if status.phase}<p class="font-medium">{$t(geocoderPhaseText[status.phase])}</p>{/if}
           {#if serving}
             <p class="text-base font-medium">

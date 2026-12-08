@@ -104,33 +104,43 @@ test('explains an unreachable mirror and leaves Cities available', async ({ data
   await expect.element(page.getByRole('button', { name: 'retry' })).toBeVisible();
 });
 
-test('keeps the desktop card size when retry restores the catalog', async ({ data, render, api }) => {
-  const original = [window.innerWidth, window.innerHeight] as const;
-  await page.viewport(1280, 760);
-  addMessages('en', en);
-  await locale.set('en');
-  try {
-    let online = false;
-    api.on({
-      getGeocoderPresets: () => ({
-        json: { ...data.geocoderPresets, catalogDate: online ? data.geocoderPresets.catalogDate : null },
-      }),
-    });
-    await render(Page, load);
-    const retry = page.getByRole('button', { name: 'Retry' });
-    await expect.element(retry).toBeVisible();
-    const card = document.querySelector<HTMLElement>('#onboarding-card')!;
-    const height = card.clientHeight;
-    expect(card.scrollHeight).toBe(height);
-    online = true;
-    await retry.click();
-    await expect.element(retry).not.toBeInTheDocument();
-    expect(Math.abs(card.clientHeight - height)).toBeLessThanOrEqual(1);
-  } finally {
-    await locale.set('dev');
-    await page.viewport(...original);
-  }
-});
+test.for([
+  [1280, 760],
+  [390, 2000],
+] as const)(
+  'keeps the card size when retry restores the catalog at %j',
+  async ([width, height], { data, render, api }) => {
+    const original = [window.innerWidth, window.innerHeight] as const;
+    await page.viewport(width, height);
+    addMessages('en', en);
+    await locale.set('en');
+    try {
+      let online = false;
+      api.on({
+        getGeocoderPresets: () => ({
+          json: {
+            ...data.geocoderPresets,
+            catalogDate: online ? data.geocoderPresets.catalogDate : null,
+            presets: data.geocoderPresets.presets.map((card) => ({ ...card, nightlyBytes: online ? 106_400 : null })),
+          },
+        }),
+      });
+      await render(Page, load);
+      const retry = page.getByRole('button', { name: 'Retry' });
+      await expect.element(retry).toBeVisible();
+      const card = document.querySelector<HTMLElement>('#onboarding-card')!;
+      const height = card.clientHeight;
+      expect(card.scrollHeight).toBe(height);
+      online = true;
+      await retry.click();
+      await expect.element(retry).not.toBeInTheDocument();
+      expect(Math.abs(card.clientHeight - height)).toBeLessThanOrEqual(1);
+    } finally {
+      await locale.set('dev');
+      await page.viewport(...original);
+    }
+  },
+);
 
 test('keeps bundled Cities selectable when the planner returns a dataset error', async ({ data, render }) => {
   data.geocoderPresets.presets[0].error = 'Missing update files';

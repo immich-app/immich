@@ -25,25 +25,36 @@
     enabled: boolean;
     savedEnabled: boolean;
     disabled: boolean;
+    saveDisabled?: boolean;
   };
-  let { geocoder = $bindable(), saved, enabled, savedEnabled, disabled }: Props = $props();
+  let {
+    geocoder = $bindable(),
+    saved,
+    enabled,
+    savedEnabled,
+    disabled,
+    saveDisabled = $bindable(false),
+  }: Props = $props();
   const statusQuery = createQuery(() => ({ ...getGeocoderStatusQuery(), enabled: savedEnabled && enabled }));
   const credits = $derived(statusQuery.data?.credits ?? []);
   const fields = createQuery(getAdminConfigFieldsQuery);
-  const lockedField = $derived(
-    fields.data?.find(
+  const lockedFields = $derived(
+    fields.data?.filter(
       ({ key, isEditable }) =>
-        !isEditable &&
-        (key === 'reverseGeocoding.geocoder.preset' ||
-          key === 'reverseGeocoding.geocoder.updates' ||
-          key.startsWith('reverseGeocoding.geocoder.customize.')),
-    ),
+        !isEditable && key.startsWith('reverseGeocoding.geocoder.') && !key.endsWith('.mirrorUrl'),
+    ) ?? [],
   );
+  const locked = (key: string) => lockedFields.some((field) => field.key === 'reverseGeocoding.geocoder.' + key);
+  const axisLocked = (axis: keyof AdminConfigGeocoderDto['customize']) => locked('customize.' + axis);
   const updates = $derived(geocoder.updates === GeocoderUpdates.Mirror);
   const catalogQuery = createQuery(() => ({ ...getGeocoderPresetsQuery({ updates: geocoder.updates }), enabled }));
   const catalog = $derived(catalogQuery.data);
   const offered = $derived(catalog?.presets.filter((card) => card.available && card.selection));
-  const customStart = $derived(offered?.find((card) => card.preset === GeocoderPreset.Standard) ?? offered?.[0]);
+  const customStart = $derived(
+    locked('preset')
+      ? offered?.find((card) => card.preset === geocoder.preset)
+      : (offered?.find((card) => card.preset === GeocoderPreset.Standard) ?? offered?.[0]),
+  );
   const custom = $derived(getGeocoderOverrides(geocoder));
   const selection = $derived({
     ...catalog?.presets.find((card) => card.preset === geocoder.preset)?.selection,
@@ -54,16 +65,24 @@
     ...catalog?.presets.find((card) => card.preset === saved.preset)?.selection,
     ...savedOverrides,
   });
-  const savedChoice = $derived(Object.keys(savedOverrides).length > 0 ? 'custom' : saved.preset);
-
-  let pendingCustom = $state.raw<AdminConfigGeocoderDto>();
-  const choice = $derived(
-    updates
-      ? Object.keys(custom).length > 0 || pendingCustom === geocoder
-        ? 'custom'
-        : geocoder.preset
-      : GeocoderPreset.Cities,
-  );
+  const emptyCustomize = { region: null, mode: null, quality: null, poiTier: null, water: null, names: null };
+  const axes = Object.keys(emptyCustomize) as (keyof typeof emptyCustomize)[];
+  const cardFor = (preset: GeocoderPreset) => catalog?.presets.find((card) => card.preset === preset);
+  const datasetChoice = (dataset: AdminConfigGeocoderDto) => {
+    if (dataset.updates === GeocoderUpdates.Off) return GeocoderPreset.Cities;
+    const base = cardFor(dataset.preset)?.selection;
+    return axes.some(
+      (axis) => dataset.customize[axis] !== null && (!axisLocked(axis) || dataset.customize[axis] !== base?.[axis]),
+    )
+      ? 'custom'
+      : dataset.preset;
+  };
+  const savedChoice = $derived(datasetChoice(saved));
+  const choice = $derived(datasetChoice(geocoder));
+  const customReady = $derived(!!catalog?.catalogDate && !!offered?.some((card) => card.preset === geocoder.preset));
+  $effect(() => {
+    saveDisabled = enabled && choice === 'custom' && !customReady;
+  });
   let planned = $state<typeof custom>({});
   const debounceMs = 250;
   $effect(() => {
@@ -72,7 +91,7 @@
     return () => clearTimeout(timer);
   });
   const preview = createQuery(() => ({
-    ...getGeocoderPresetsQuery({ ...planned, updates: geocoder.updates }),
+    ...getGeocoderPresetsQuery({ ...planned, updates: geocoder.updates, includeNightly: false }),
     enabled: enabled && updates && choice === 'custom' && Object.keys(planned).length > 0,
     placeholderData: undefined,
   }));
@@ -84,26 +103,30 @@
     return estimates?.presets.find((card) => card.preset === geocoder.preset);
   });
   const largest = $derived(catalog?.presets.find((card) => card.preset === GeocoderPreset.Max)?.nightlyBytes);
-  const emptyCustomize = { region: null, mode: null, quality: null, poiTier: null, water: null, names: null };
-  function startFrom(preset: GeocoderPreset) {
-    const base = catalog?.presets.find((card) => card.preset === preset)?.selection;
-    geocoder = { ...geocoder, preset, customize: { ...emptyCustomize, ...base } };
-    pendingCustom = base ? undefined : geocoder;
-  }
-  $effect(() => {
-    if (
-      pendingCustom === geocoder &&
-      catalog?.presets.some((card) => card.preset === geocoder.preset && card.selection)
-    ) {
-      startFrom(geocoder.preset);
+  const keepLocked = (values: AdminConfigGeocoderDto['customize']) => {
+    const customize = { ...values };
+    for (const axis of axes) {
+      if (axisLocked(axis)) customize[axis] = saved.customize[axis];
     }
-  });
+    return customize;
+  };
+  const canPick = (row: DatasetChoice) => {
+    if (row === 'custom') return !!catalog?.catalogDate && !!customStart && axes.some((axis) => !axisLocked(axis));
+    if (locked('preset') && saved.preset !== row) return false;
+    const base = cardFor(row)?.selection;
+    return axes.every(
+      (axis) => !axisLocked(axis) || saved.customize[axis] === null || saved.customize[axis] === base?.[axis],
+    );
+  };
+  function startFrom(preset: GeocoderPreset) {
+    const base = offered?.find((card) => card.preset === preset)?.selection;
+    if (base) geocoder = { ...geocoder, preset, customize: keepLocked(base) };
+  }
   function pick(row: DatasetChoice) {
     if (row === 'custom') {
-      startFrom(customStart?.preset ?? GeocoderPreset.Standard);
+      if (customStart) startFrom(customStart.preset);
     } else {
-      pendingCustom = undefined;
-      geocoder = { ...geocoder, preset: row, customize: { ...emptyCustomize } };
+      geocoder = { ...geocoder, preset: row, customize: keepLocked(emptyCustomize) };
     }
   }
 </script>
@@ -130,7 +153,18 @@
       {choice}
       {catalog}
       checking={catalogQuery.isLoading}
-      locked={!!lockedField}
+      locked={false}
+      {canPick}
+      {axisLocked}
+      baseLocked={locked('preset')}
+      citiesBytes={statusQuery.data?.serving?.preset === GeocoderPreset.Cities &&
+      (statusQuery.data.serving.source === 'bundled' ||
+        isEqual(
+          statusQuery.data.serving.selection,
+          catalog?.presets.find((card) => card.preset === GeocoderPreset.Cities)?.selection,
+        ))
+        ? statusQuery.data.serving.bytes
+        : undefined}
       {updates}
       base={geocoder.preset}
       {selection}
@@ -140,16 +174,15 @@
       onPick={pick}
       onBase={startFrom}
       onAxis={(axis, value) => {
-        pendingCustom = undefined;
         geocoder.customize[axis] = value;
       }}
       onRetry={() => void catalogQuery.refetch()}
     />
-    <SettingSourceHint field={lockedField} />
+    {#each lockedFields as field (field.key)}<SettingSourceHint {field} />{/each}
     <SettingSwitch
       title={$t('admin.geocoder_nightly')}
       checked={updates}
-      disabled={!!lockedField || disabled}
+      disabled={disabled || locked('updates') || (updates && !canPick(GeocoderPreset.Cities))}
       subtitle={typeof largest === 'number'
         ? $t('admin.geocoder_settings_nightly_sizes', { values: { largest: nightlyUpperBound(largest, $locale) } })
         : $t('admin.geocoder_settings_nightly')}

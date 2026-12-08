@@ -15,6 +15,7 @@ import {
 import { addMessages, locale } from 'svelte-i18n';
 import { describe, expect } from 'vitest';
 import { page } from 'vitest/browser';
+import '../../../app.css';
 import Page from './+page.svelte';
 import { load } from './+page.ts';
 
@@ -137,13 +138,27 @@ describe('reverse geocoding settings', () => {
           .element(page.getByRole('radio', { name: new RegExp('^' + name + ' ') }))
           .toHaveAccessibleName(/94 MiB download · 143 MiB on disk · 400 MiB free for updates/);
       }
-      await expect.element(preset('Cities')).toHaveAccessibleName(/143 MiB on disk · 94 MiB if downloaded again/);
+      await expect.element(preset('Cities')).toHaveAccessibleName(/201 MiB on disk · 94 MiB if downloaded again/);
       await expect.element(preset('Custom')).not.toHaveAccessibleName(/download|Preview:/);
 
       await expect.element(preset('Maximum quality')).toHaveAccessibleName(/about 19 named places and exact borders/);
       await expect.element(page.getByText(/your system may report them as cached memory/)).toBeVisible();
     } finally {
       pending.resolve();
+      await locale.set('dev');
+    }
+  });
+
+  test('uses the footprint of a serving live Cities generation in the dataset row', async ({ data, render, app }) => {
+    enableGeocoder(data);
+    data.geocoderStatus.serving!.source = GeocoderSource.Live;
+    await render(Page, load);
+    await open(app);
+    addMessages('en', en);
+    await locale.set('en');
+    try {
+      await expect.element(preset('Cities')).toHaveAccessibleName(/201 MiB on disk/);
+    } finally {
       await locale.set('dev');
     }
   });
@@ -227,6 +242,7 @@ describe('reverse geocoding settings', () => {
     addMessages('en', en);
     await locale.set('en');
     try {
+      await expect.element(page.getByText('1 B free on this server')).toBeVisible();
       const warning = document.querySelector<HTMLElement>('[data-pane=custom] [role=alert]')!;
       await expect
         .poll(() => warning.textContent?.replaceAll(/\s+/g, ' '))
@@ -319,7 +335,142 @@ describe('reverse geocoding settings', () => {
     await open(app);
 
     await expect.element(preset('admin.geocoder_preset_standard')).toBeDisabled();
+    await expect.element(page.getByRole('switch', { name: 'admin.geocoder_nightly' })).toBeEnabled();
     await expect.element(page.getByText(envName, { exact: true })).toBeVisible();
+  });
+
+  test('keeps dataset options editable with locked nightly updates and preserves a locked Custom axis', async ({
+    data,
+    render,
+    app,
+    api,
+    settle,
+  }) => {
+    enableGeocoder(data);
+    data.adminConfig.reverseGeocoding.geocoder.customize.region = 'europe';
+    data.adminConfigFields = ['updates', 'customize.region'].map((field) => ({
+      key: 'reverseGeocoding.geocoder.' + field,
+      envName: 'IMMICH_' + field,
+      value: field === 'updates' ? 'mirror' : 'europe',
+      sources: [{ source: ConfigSource.Env, value: field === 'updates' ? 'mirror' : 'europe' }],
+      isEditable: false,
+    }));
+    await render(Page, load);
+    await open(app);
+    await expect.element(page.getByRole('switch', { name: 'admin.geocoder_nightly' })).toBeDisabled();
+    const base = page.getByRole('combobox', { name: 'admin.geocoder_start_from' });
+    await expect.element(base).toBeEnabled();
+    await base.selectOptions('standard');
+    await expect.element(page.getByRole('combobox', { name: 'admin.geocoder_region' })).toBeDisabled();
+    await app.admin.settings.saveButton.click();
+    await settle();
+    expect(api.updateAdminConfig).toHaveBeenCalled();
+    expect(api.updateAdminConfig.calls.at(-1)?.body.reverseGeocoding?.geocoder).toMatchObject({
+      preset: 'standard',
+      customize: { region: 'europe' },
+    });
+  });
+
+  test('can select a preset that already has the locked region', async ({ data, render, app, api, settle }) => {
+    enableGeocoder(data);
+    data.adminConfig.reverseGeocoding.geocoder.customize.region = 'planet';
+    data.adminConfigFields = [
+      {
+        key: 'reverseGeocoding.geocoder.customize.region',
+        envName: 'REGION',
+        value: 'planet',
+        sources: [{ source: ConfigSource.Env, value: 'planet' }],
+        isEditable: false,
+      },
+    ];
+    await render(Page, load);
+    await open(app);
+    await preset('admin.geocoder_preset_standard').click();
+    await expect.element(preset('admin.geocoder_preset_standard')).toBeChecked();
+    await app.admin.settings.saveButton.click();
+    await settle();
+    expect(api.updateAdminConfig).toHaveBeenCalledWith({
+      body: expect.objectContaining({
+        reverseGeocoding: expect.objectContaining({
+          geocoder: expect.objectContaining({
+            preset: 'standard',
+            customize: expect.objectContaining({ region: 'planet' }),
+          }),
+        }),
+      }),
+    });
+  });
+
+  test('withholds Ready when the saved selection cannot be resolved', async ({ data, render, app }) => {
+    enableGeocoder(data);
+    data.geocoderStatus.desiredSelection = null;
+    await render(Page, load);
+    await open(app);
+    await expect.element(page.getByText('admin.geocoder_ready', { exact: true })).not.toBeInTheDocument();
+    await expect.element(updateNowButton()).toBeEnabled();
+  });
+
+  test('waits for the catalog before starting or saving Custom', async ({ data, render, app, api }) => {
+    enableGeocoder(data);
+    data.adminConfig.reverseGeocoding.geocoder.customize.region = 'europe';
+    const pending = Promise.withResolvers<void>();
+    api.on({
+      getGeocoderPresets: async () => {
+        await pending.promise;
+        return { json: data.geocoderPresets };
+      },
+    });
+    try {
+      await render(Page, load);
+      await open(app);
+      await expect.element(preset('admin.geocoder_custom')).toBeDisabled();
+      await expect.element(app.admin.settings.saveButton).toBeDisabled();
+      pending.resolve();
+      await expect.element(preset('admin.geocoder_custom')).toBeEnabled();
+    } finally {
+      pending.resolve();
+    }
+  });
+
+  test.for([GeocoderPhase.Ready, GeocoderPhase.Verifying])(
+    'describes the actual installation state during %s',
+    async (phase, { data, render, app }) => {
+      enableGeocoder(data);
+      data.geocoderStatus.desiredPreset = GeocoderPreset.Standard;
+      data.geocoderStatus.phase = phase;
+      await render(Page, load);
+      await open(app);
+      await expect
+        .element(
+          page.getByText(phase === GeocoderPhase.Ready ? 'admin.geocoder_not_installed' : 'admin.geocoder_installing', {
+            exact: true,
+          }),
+        )
+        .toBeVisible();
+      await expect.element(page.getByText('admin.geocoder_ready', { exact: true })).not.toBeInTheDocument();
+      if (phase === GeocoderPhase.Ready) await expect.element(updateNowButton()).toBeEnabled();
+    },
+  );
+
+  test.for([1280, 390])('shows the full selected Custom option at %i pixels', async (width, { data, render, app }) => {
+    const original = [window.innerWidth, window.innerHeight] as const;
+    const label = 'Seas, oceans and large lakes (about 98,000)';
+    enableGeocoder(data);
+    data.geocoderPresets.axes.water = [{ value: 'regional-lakes', label }];
+    data.adminConfig.reverseGeocoding.geocoder.customize.water = 'regional-lakes';
+    try {
+      await page.viewport(width, 900);
+      await render(Page, load);
+      await open(app);
+      const field = page.getByRole('combobox', { name: 'admin.geocoder_water' });
+      await expect.element(field).toHaveValue('regional-lakes');
+      const text = field.element().parentElement!.querySelector<HTMLElement>('[aria-hidden="true"]');
+      expect(text?.textContent?.trim()).toBe(label);
+      expect(text!.scrollWidth).toBeLessThanOrEqual(text!.clientWidth + 1);
+      expect(text!.getBoundingClientRect().width).toBeLessThanOrEqual(width);
+    } finally {
+      await page.viewport(...original);
+    }
   });
 
   test('displays measured download progress and cancels the observed transfer', async ({

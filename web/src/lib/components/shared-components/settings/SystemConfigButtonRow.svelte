@@ -15,11 +15,19 @@
     keys: Array<keyof AdminConfigDto>;
     configToEdit: AdminConfigDto;
     saving?: boolean;
+    saveDisabled?: boolean;
     onBeforeSave?: () => Promise<boolean>;
     onSave?: (config: AdminConfigDto) => Promise<void> | void;
   };
 
-  let { keys, configToEdit = $bindable(), onBeforeSave, onSave, saving = $bindable(false) }: Props = $props();
+  let {
+    keys,
+    configToEdit = $bindable(),
+    onBeforeSave,
+    onSave,
+    saveDisabled = false,
+    saving = $bindable(false),
+  }: Props = $props();
 
   const queries = {
     config: createPreloadedQuery(getAdminConfigQuery),
@@ -84,7 +92,7 @@
 
   <div class="flex gap-1">
     <Button shape="round" size="small" color="secondary" disabled={saving} onclick={handleReset}>{$t('reset')}</Button>
-    <Button shape="round" type="submit" disabled={saving} size="small" onclick={handleSave}>
+    <Button shape="round" type="submit" disabled={saving || saveDisabled} size="small" onclick={handleSave}>
       {$t('save')}
     </Button>
   </div>
