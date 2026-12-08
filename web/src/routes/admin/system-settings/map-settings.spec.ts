@@ -401,13 +401,55 @@ describe('reverse geocoding settings', () => {
     });
   });
 
+  test('follows a queued same-preset Custom install until the new selection serves', async ({ data, render, app }) => {
+    enableGeocoder(data);
+    data.adminConfig.reverseGeocoding.geocoder.customize.region = 'europe';
+    data.geocoderStatus.desiredSelection = null;
+    data.geocoderStatus.installQueued = true;
+    await render(Page, load);
+    await open(app);
+    await expect.element(page.getByText('admin.geocoder_install_queued')).toBeVisible();
+    await expect.element(updateNowButton()).toBeDisabled();
+    const installed = { ...selection, region: 'europe' };
+    data.geocoderStatus.desiredSelection = installed;
+    data.geocoderStatus.serving!.selection = installed;
+    data.geocoderStatus.installQueued = false;
+    await expect.element(page.getByText('admin.geocoder_ready', { exact: true }), { timeout: 8000 }).toBeVisible();
+  }, 12_000);
+
+  test('names the selected and serving datasets after cancellation and can restart the install', async ({
+    data,
+    render,
+    app,
+    api,
+    settle,
+  }) => {
+    enableGeocoder(data);
+    data.adminConfig.reverseGeocoding.geocoder.preset = GeocoderPreset.Standard;
+    data.geocoderStatus.desiredPreset = GeocoderPreset.Standard;
+    await render(Page, load);
+    await open(app);
+    addMessages('en', en);
+    await locale.set('en');
+    try {
+      await expect
+        .element(page.getByText("Places and landmarks isn't installed yet. Photos use Cities until it is."))
+        .toBeVisible();
+      await page.getByRole('button', { name: 'Install Places and landmarks' }).click();
+      await settle();
+      expect(api.createJob).toHaveBeenCalledWith({ body: { name: ManualJobName.GeocoderUpdate } });
+    } finally {
+      await locale.set('dev');
+    }
+  });
+
   test('withholds Ready when the saved selection cannot be resolved', async ({ data, render, app }) => {
     enableGeocoder(data);
     data.geocoderStatus.desiredSelection = null;
     await render(Page, load);
     await open(app);
     await expect.element(page.getByText('admin.geocoder_ready', { exact: true })).not.toBeInTheDocument();
-    await expect.element(updateNowButton()).toBeEnabled();
+    await expect.element(page.getByRole('button', { name: 'admin.geocoder_install_dataset' })).toBeEnabled();
   });
 
   test('waits for the catalog before starting or saving Custom', async ({ data, render, app, api }) => {
@@ -448,7 +490,8 @@ describe('reverse geocoding settings', () => {
         )
         .toBeVisible();
       await expect.element(page.getByText('admin.geocoder_ready', { exact: true })).not.toBeInTheDocument();
-      if (phase === GeocoderPhase.Ready) await expect.element(updateNowButton()).toBeEnabled();
+      if (phase === GeocoderPhase.Ready)
+        await expect.element(page.getByRole('button', { name: 'admin.geocoder_install_dataset' })).toBeEnabled();
     },
   );
 

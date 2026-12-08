@@ -472,6 +472,16 @@ describe(GeocoderService.name, () => {
     );
   });
 
+  it('reports the queued selection even before its manifest has been cached', async () => {
+    const { sut, config, mocks } = setup();
+    config.reverseGeocoding.geocoder.customize.region = 'europe';
+    mocks.geocoder.matchesStamp.mockReturnValue(false);
+    mocks.job.isGeocoderInstallPending.mockResolvedValueOnce(true).mockResolvedValueOnce(false);
+    await expect(sut.getStatus()).resolves.toMatchObject({ desiredSelection: null, installQueued: true });
+    expect(mocks.job.isGeocoderInstallPending).toHaveBeenCalledWith(Buffer.from('key').toString('hex'));
+    await expect(sut.getStatus()).resolves.toMatchObject({ installQueued: false });
+  });
+
   it('reconciles bootstrap and config changes with a stable install id', async () => {
     const { sut, config, mocks } = setup();
     const disabled = structuredClone(config);

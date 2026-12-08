@@ -25,6 +25,8 @@ type JobMapItem = {
   label: string;
 };
 
+const geocoderInstallId = (key: string) => 'geocoder-install-' + key;
+
 const WORKER_WATCH_INTERVAL_MS = 30_000;
 
 @Injectable()
@@ -194,6 +196,11 @@ export class JobRepository {
     return total;
   }
 
+  async isGeocoderInstallPending(selectionKey: string) {
+    const state = await this.getQueue(QueueName.GeocoderDataset).getJobState(geocoderInstallId(selectionKey));
+    return state === 'waiting' || state === 'active';
+  }
+
   getJobCounts(name: QueueName): Promise<JobCounts> {
     return this.getQueue(name).getJobCounts(
       'active',
@@ -285,7 +292,7 @@ export class JobRepository {
       }
       case JobName.GeocoderInstall: {
         return {
-          jobId: `geocoder-install-${item.data?.repair ?? item.data?.selectionKey ?? 'configured'}`,
+          jobId: geocoderInstallId(item.data?.repair ?? item.data?.selectionKey ?? 'configured'),
           removeOnComplete: true,
           removeOnFail: true,
         };

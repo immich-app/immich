@@ -245,7 +245,7 @@ export class GeocoderService extends BaseService {
     if (this.worker === ImmichWorker.Microservices) {
       await this.jobRepository.queue({ name: JobName.GeocoderCleanup });
       if (config.updates === 'mirror') {
-        const selectionKey = this.cryptoRepository.hashSha256(JSON.stringify(config)).toString('hex');
+        const selectionKey = this.installKey(config);
         await this.jobRepository.queue({ name: JobName.GeocoderInstall, data: { selectionKey } });
       }
     }
@@ -422,6 +422,10 @@ export class GeocoderService extends BaseService {
     });
   }
 
+  private installKey(config: GeocoderConfig) {
+    return this.cryptoRepository.hashSha256(JSON.stringify(config)).toString('hex');
+  }
+
   private async datasetConfig(withCache: boolean) {
     const { reverseGeocoding } = await this.getConfig({ withCache });
     return asGeocoderConfig(reverseGeocoding);
@@ -446,6 +450,7 @@ export class GeocoderService extends BaseService {
     let serving = this.geocoderRepository.serving();
     const state = await this.systemMetadataRepository.get(stateKey);
     let desiredSelection = null;
+    let installQueued = false;
     let networkFilesystem = false;
     let mountWarning: string | undefined;
     let error = this.openError ?? this.selectionError ?? state?.error;
@@ -458,6 +463,15 @@ export class GeocoderService extends BaseService {
         }
         const manifest = await this.cachedManifest(config);
         desiredSelection = await this.knownSelection(config, manifest);
+        if (
+          config.updates === 'mirror' &&
+          (!serving ||
+            !desiredSelection ||
+            serving.stamp.preset !== config.preset ||
+            !isEqual(serving.stamp.selection, desiredSelection))
+        ) {
+          installQueued = await this.jobRepository.isGeocoderInstallPending(this.installKey(config));
+        }
         if (serving?.source === 'bundled') {
           const seed = await this.geocoderRepository.seedInfo(this.paths.seed, this.paths.root, manifest);
           if (seed) serving = { ...serving, bytes: seed.bytes };
@@ -472,6 +486,7 @@ export class GeocoderService extends BaseService {
       {
         enabled: config.enabled,
         desiredPreset: config.preset,
+        installQueued,
         credits: this.geocoderRepository.credits().map((credit) => mapGeocoderCredit(credit)),
         geocodeRequest: request
           ? { requestId: request.requestId, preset: request.preset, requestedAt: request.requestedAt }

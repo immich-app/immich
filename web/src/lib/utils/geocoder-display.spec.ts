@@ -1,6 +1,7 @@
 import en from '#i18n/en.json';
 import {
   formatAxisValue,
+  formatDatasetDate,
   formatFeatureCount,
   formatUpdateSeconds,
   nightlyUpperBound,
@@ -46,4 +47,11 @@ it('labels known axes with optional numeric metadata and preserves new publisher
     'Simplified (about 37 m)',
   );
   expect(formatAxisValue('region', { value: 'fixture', label: 'Local region' }, t, 'en')).toBe('Local region');
+});
+
+it.each([
+  ['en-GB', '20 Oct 2026'],
+  ['en-US', 'Oct 20, 2026'],
+])('formats a publication date in the user locale %s', (locale, expected) => {
+  expect(formatDatasetDate('2026-10-20', locale)).toBe(expected);
 });

@@ -66,6 +66,7 @@ export class GeocoderDownloadCancelDto extends createZodDto(
 
 export class GeocoderStatusResponseDto extends createZodDto({
   enabled: z.boolean().describe('Whether this worker serves geocoder data'),
+  installQueued: z.boolean().optional().describe('Whether the configured dataset has an outstanding install job'),
   desiredSelection: selection.nullable().describe('Requested selection, when it can be resolved'),
   desiredPreset: GeocoderPresetSchema,
   serving: z
@@ -223,7 +224,7 @@ export function mapSelection({ poi_tier: poiTier, region, mode, quality, names, 
 }
 
 export function mapGeocoderStatus(
-  config: Pick<GeocoderStatusResponseDto, 'enabled' | 'desiredPreset' | 'credits' | 'geocodeRequest'>,
+  config: Pick<GeocoderStatusResponseDto, 'enabled' | 'desiredPreset' | 'credits' | 'geocodeRequest' | 'installQueued'>,
   desired: geocoder.Selection | null,
   serving: ServingGeneration | null,
   state: SystemMetadata[SystemMetadataKey.GeocoderState] | null,

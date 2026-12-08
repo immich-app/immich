@@ -25308,6 +25308,10 @@
             "$ref": "#/components/schemas/GeocodeRequestDto",
             "description": "Re-geocode request waiting for the selected dataset"
           },
+          "installQueued": {
+            "description": "Whether the configured dataset has an outstanding install job",
+            "type": "boolean"
+          },
           "lastAudit": {
             "description": "Start of the latest completed integrity audit",
             "format": "date-time",

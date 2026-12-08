@@ -7,7 +7,7 @@
   } from '#lib/queries/geocoder.query.ts';
   import { locale } from '#lib/stores/preferences.store.ts';
   import { getByteUnitString } from '#lib/utils/byte-units.ts';
-  import { datasetNames, formatAxisValue } from '#lib/utils/geocoder-display.ts';
+  import { datasetNames, formatAxisValue, formatDatasetDate, type DatasetChoice } from '#lib/utils/geocoder-display.ts';
   import { geocoderPhaseText, isGeocoderInstalling, isGeocoderUpdating } from '#lib/utils/geocoder.ts';
   import { GeocoderPhase, type GeocoderPreset } from '@immich/sdk';
   import { Alert, Badge, Button, Icon, Text } from '@immich/ui';
@@ -17,16 +17,16 @@
 
   type Props = {
     updatesEnabled: boolean;
+    desiredChoice: DatasetChoice;
   };
 
-  const { updatesEnabled }: Props = $props();
+  const { updatesEnabled, desiredChoice }: Props = $props();
 
   const query = createQuery(getGeocoderStatusQuery);
   const status = $derived(query.data);
   const update = createMutation(updateGeocoderDatasetMutation);
 
   const presetTitle = (preset?: GeocoderPreset | null) => (preset ? $t(datasetNames[preset]) : '');
-  const formatDate = (date: string) => DateTime.fromISO(date).toLocaleString(DateTime.DATE_MED, { locale: $locale });
   const cancel = createMutation(cancelGeocoderDownloadMutation);
   const download = $derived(status?.download);
   const serving = $derived(status?.serving);
@@ -35,6 +35,11 @@
     serving && !pendingInstall && (status?.phase === GeocoderPhase.Ready || !status?.phase) && !status?.error,
   );
   const servingName = $derived(presetTitle(serving?.preset) || serving?.name);
+  const desiredName = $derived(
+    desiredChoice === 'custom' ? $t(datasetNames.custom) : presetTitle(status?.desiredPreset),
+  );
+  const queued = $derived(pendingInstall && status?.installQueued);
+  const installAction = $derived(pendingInstall && !queued && (!status?.phase || status.phase === GeocoderPhase.Ready));
   const bytes = (value: number) => getByteUnitString(value, $locale);
   const timeLeft = (seconds: number) => {
     const unit = seconds >= 3600 ? 'hour' : seconds >= 60 ? 'minute' : 'second';
@@ -110,16 +115,22 @@
               </Badge>
             </div>
           {:else if status.phase === GeocoderPhase.Verifying}<p class="font-medium">
-              {$t('admin.geocoder_installing', { values: { dataset: presetTitle(status.desiredPreset) } })}
+              {$t('admin.geocoder_installing', { values: { dataset: desiredName } })}
             </p>
           {:else if pendingInstall && (!status.phase || status.phase === GeocoderPhase.Ready)}<p class="font-medium">
-              {$t('admin.geocoder_not_installed')}
+              {#if queued}
+                {$t('admin.geocoder_install_queued', { values: { dataset: desiredName } })}
+              {:else if servingName}
+                {$t('admin.geocoder_not_installed', { values: { dataset: desiredName, serving: servingName } })}
+              {:else}
+                {$t('admin.geocoder_waiting_for_install', { values: { dataset: desiredName } })}
+              {/if}
             </p>
           {:else if status.phase}<p class="font-medium">{$t(geocoderPhaseText[status.phase])}</p>{/if}
           {#if serving}
             <p class="text-base font-medium">
               {$t('admin.geocoder_serving_date', {
-                values: { dataset: servingName, date: formatDate(serving.buildDate) },
+                values: { dataset: servingName, date: formatDatasetDate(serving.buildDate, $locale) },
               })}
             </p>
             <p>
@@ -146,11 +157,13 @@
           size="small"
           shape="round"
           variant="outline"
-          leadingIcon={mdiRefresh}
-          disabled={!updatesEnabled || isGeocoderUpdating(status) || update.isPending}
+          leadingIcon={installAction ? mdiTrayArrowDown : mdiRefresh}
+          disabled={!updatesEnabled || queued || isGeocoderUpdating(status) || update.isPending}
           onclick={() => update.mutate()}
         >
-          {$t('admin.geocoder_update_now')}
+          {installAction
+            ? $t('admin.geocoder_install_dataset', { values: { dataset: desiredName } })
+            : $t('admin.geocoder_update_now')}
         </Button>
       </div>
     {/if}

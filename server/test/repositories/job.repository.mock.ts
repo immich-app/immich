@@ -18,6 +18,7 @@ export const newJobRepositoryMock = (): Mocked<RepositoryInterface<JobRepository
     queueAll: vitest.fn().mockImplementation(() => Promise.resolve()),
     isActive: vitest.fn(),
     isPaused: vitest.fn(),
+    isGeocoderInstallPending: vitest.fn().mockResolvedValue(false),
     getJobCounts: vitest.fn(),
     clear: vitest.fn(),
     waitForQueueCompletion: vitest.fn(),

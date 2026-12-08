@@ -1,9 +1,13 @@
+import { dateFormats } from '#lib/constants.ts';
 import { convertToBytes, getByteUnitString, getBytesWithUnit } from '#lib/utils/byte-units.ts';
 import type { getFormatter } from '#lib/utils/i18n.ts';
 import { GeocoderPreset, type GeocoderAxesDto, type GeocoderAxisValueDto } from '@immich/sdk';
 import type { Translations } from 'svelte-i18n';
 
 type Translate = Awaited<ReturnType<typeof getFormatter>>;
+export const formatDatasetDate = (date: string, locale: string) =>
+  new Intl.DateTimeFormat(locale, { ...dateFormats.settings, timeZone: 'UTC' }).format(new Date(date));
+
 export type DatasetChoice = GeocoderPreset | 'custom';
 export const datasetChoices = [...Object.values(GeocoderPreset), 'custom'] as const;
 export const datasetNames: Record<DatasetChoice, Translations> = {

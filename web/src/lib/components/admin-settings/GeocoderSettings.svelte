@@ -137,7 +137,10 @@
       <Heading size="small" color="primary">{$t('admin.geocoder_upgrade_title')}</Heading>
       <p class="text-sm text-neutral-600 dark:text-neutral-400">{$t('admin.geocoder_settings_intro')}</p>
     </div>
-    {#if savedEnabled}<GeocoderStatus updatesEnabled={saved.updates === GeocoderUpdates.Mirror} />{/if}
+    {#if savedEnabled}<GeocoderStatus
+        desiredChoice={savedChoice}
+        updatesEnabled={saved.updates === GeocoderUpdates.Mirror}
+      />{/if}
     <GeocoderDatasetPicker
       settings
       {disabled}

@@ -697,6 +697,8 @@ export type GeocoderStatusResponseDto = {
     error?: string;
     /** Re-geocode request waiting for the selected dataset */
     geocodeRequest?: GeocodeRequestDto;
+    /** Whether the configured dataset has an outstanding install job */
+    installQueued?: boolean;
     /** Start of the latest completed integrity audit */
     lastAudit?: string;
     /** Start of the latest update check */

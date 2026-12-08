@@ -352,6 +352,7 @@ describe('the seed place search index', () => {
       ctx.getMock(CryptoRepository).hashSha256.mockReturnValue(Buffer.from('key'));
       const jobs = ctx.getMock(JobRepository);
       jobs.queue.mockResolvedValue();
+      jobs.isGeocoderInstallPending.mockResolvedValue(false);
       jobs.pause.mockResolvedValue();
       jobs.resume.mockResolvedValue();
       const cron = ctx.getMock(CronRepository);

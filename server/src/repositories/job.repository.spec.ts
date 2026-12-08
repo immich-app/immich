@@ -18,7 +18,7 @@ const newFailedQueue = (count: number) => {
   return { failed, clean };
 };
 
-const newJobRepository = (queue: Pick<Queue, 'clean'>) => {
+const newJobRepository = (queue: Pick<Queue, 'clean'> | Pick<Queue, 'getJobState'>) => {
   const moduleRef = { get: () => queue } as unknown as ModuleRef;
   const { config, event, logger } = getMocks();
   return new JobRepository(
@@ -57,6 +57,18 @@ describe(JobRepository.name, () => {
       removeOnComplete: true,
       removeOnFail: true,
     });
+  });
+
+  it.each([
+    ['waiting', true],
+    ['active', true],
+    ['unknown', false],
+    ['failed', false],
+  ] as const)('reports a configured dataset install in state %s', async (state, pending) => {
+    const getJobState = vi.fn().mockResolvedValue(state);
+    const sut = newJobRepository({ getJobState });
+    expect(await sut.isGeocoderInstallPending('desired')).toBe(pending);
+    expect(getJobState).toHaveBeenCalledExactlyOnceWith('geocoder-install-desired');
   });
 
   it.each([true, false])('shares the same update slot for nightly=%s', (nightly) => {

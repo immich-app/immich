@@ -17,7 +17,12 @@ import { keepPreviousData, mutationOptions, queryOptions } from '@tanstack/svelt
 type PresetParams = Parameters<typeof getGeocoderPresets>[0];
 
 const shouldPoll = (status?: GeocoderStatusResponseDto) =>
-  !!status?.enabled && (!!status.geocodeRequest || isGeocoderUpdating(status) || isGeocoderInstalling(status));
+  !!status?.enabled &&
+  (!!status.installQueued ||
+    !status.desiredSelection ||
+    !!status.geocodeRequest ||
+    isGeocoderUpdating(status) ||
+    isGeocoderInstalling(status));
 
 export const getGeocoderStatusQuery = () =>
   queryOptions({
