@@ -1,5 +1,6 @@
 import request from 'supertest';
 import { ActivityController } from 'src/controllers/activity.controller.js';
+import { ActivityResponseDto } from 'src/dtos/activity.dto.js';
 import { ActivityService } from 'src/services/activity.service.js';
 import { factory } from 'test/small.factory.js';
 import { ControllerContext, controllerSetup, mockBaseService } from 'test/utils.js';
@@ -61,6 +62,38 @@ describe(ActivityController.name, () => {
       expect(body).toEqual(
         factory.responses.validationError([
           { path: ['comment'], message: 'Invalid input: expected string, received null' },
+        ]),
+      );
+    });
+
+    it('should trim a comment', async () => {
+      const albumId = factory.uuid();
+      service.create.mockResolvedValue({ duplicate: false, value: {} as ActivityResponseDto });
+      const { status } = await request(ctx.getHttpServer())
+        .post('/activities')
+        .send({ albumId, type: 'comment', comment: '  nice  ' });
+      expect(status).toEqual(201);
+      expect(service.create).toHaveBeenCalledWith(undefined, { albumId, type: 'comment', comment: 'nice' });
+    });
+
+    it('should reject a whitespace-only comment', async () => {
+      const { status, body } = await request(ctx.getHttpServer())
+        .post('/activities')
+        .send({ albumId: factory.uuid(), type: 'comment', comment: ' '.repeat(3) });
+      expect(status).toEqual(400);
+      expect(body).toEqual(
+        factory.responses.validationError([{ path: ['comment'], message: 'Comment is required when type is COMMENT' }]),
+      );
+    });
+
+    it('should reject a comment on a like', async () => {
+      const { status, body } = await request(ctx.getHttpServer())
+        .post('/activities')
+        .send({ albumId: factory.uuid(), type: 'like', comment: '' });
+      expect(status).toEqual(400);
+      expect(body).toEqual(
+        factory.responses.validationError([
+          { path: ['comment'], message: 'Comment must not be provided when type is not COMMENT' },
         ]),
       );
     });

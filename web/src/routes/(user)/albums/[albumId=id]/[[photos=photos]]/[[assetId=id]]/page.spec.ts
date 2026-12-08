@@ -157,6 +157,22 @@ test('posting a comment shows it and updates the comment count', async ({ data, 
   });
 });
 
+test('a whitespace-only comment cannot be sent', async ({ data, router, render, settle, api, app }) => {
+  const album = factory.album({ albumUsers: factory.albumUsers({ owner: data.user, editors: [factory.user()] }) });
+  data.addAlbums(album);
+  await router.goto(Route.viewAlbum(album), { albumId: album.id });
+  await render(Page, load);
+  await settle();
+  await app.album.commentsButton.click();
+
+  await app.album.activity.commentInput.fill(' '.repeat(3));
+  await expect.element(app.album.activity.sendButton).not.toBeInTheDocument();
+  await userEvent.keyboard('{Enter}');
+  await settle();
+
+  expect(api.createActivity).not.toHaveBeenCalled();
+});
+
 test('liking an album and liking it again removes the like', async ({ data, router, render, settle, api, app }) => {
   const album = factory.album({ albumUsers: factory.albumUsers({ owner: data.user, editors: [factory.user()] }) });
   data.addAlbums(album);
