@@ -366,7 +366,9 @@ export class BaseService {
     }
 
     const payload: Omit<Insertable<UserTable>, 'clusterGroupId'> = { ...dto };
-    payload.password = payload.password ? await this.cryptoRepository.hashBcrypt(payload.password, SALT_ROUNDS) : null;
+    if (payload.password) {
+      payload.password = await this.cryptoRepository.hashBcrypt(payload.password, SALT_ROUNDS);
+    }
     if (payload.storageLabel) {
       payload.storageLabel = sanitize(payload.storageLabel);
     }
