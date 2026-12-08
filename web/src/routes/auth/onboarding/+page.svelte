@@ -24,10 +24,10 @@
   import { goto } from '$app/navigation';
   import { page } from '$app/state';
   import type { PageData } from './$types';
+  import GeocoderDownloadChip from './GeocoderDownloadChip.svelte';
   import OnboardingBackup from './OnboardingBackup.svelte';
   import OnboardingCard from './OnboardingCard.svelte';
   import OnboardingGeocoder from './OnboardingGeocoder.svelte';
-  import OnboardingGeocoderUpgrade from './OnboardingGeocoderUpgrade.svelte';
   import OnboardingHello from './OnboardingHello.svelte';
   import OnboardingLanguage from './OnboardingLanguage.svelte';
   import OnboardingMobileApp from './OnboardingMobileApp.svelte';
@@ -87,10 +87,9 @@
   );
   const stepId = $derived(steps[index]);
   const step = $derived(stepId ? stepDetails[stepId] : undefined);
-  const placeNames = $derived(stepId === geocoderAdminOnboardingStepId && !server.data.isOnboarded);
-  const StepComponent = $derived(
-    stepId === geocoderAdminOnboardingStepId && !placeNames ? OnboardingGeocoderUpgrade : step?.component,
-  );
+  const placeNames = $derived(stepId === geocoderAdminOnboardingStepId);
+  const upgrade = $derived(placeNames && server.data.isOnboarded);
+  const StepComponent = $derived(step?.component);
   const previousStep = $derived(steps[index - 1]);
   const nextStep = $derived(steps[index + 1] ?? pendingAdminSteps.find((id) => id !== stepId));
   const needsServerSetup = $derived(data.isAdmin && !server.data.isOnboarded);
@@ -144,7 +143,7 @@
 
 <section id="onboarding-page" class="flex min-w-0 p-4 {placeNames ? 'h-dvh' : 'min-h-dvh'}">
   <div class="flex w-full flex-col">
-    {#if steps.length > 1}
+    {#if steps.length > 1 && !upgrade}
       <div
         class="h-2 shrink-0 rounded-md bg-gray-300 dark:bg-gray-600"
         role="progressbar"
@@ -159,13 +158,15 @@
         ></div>
       </div>
     {/if}
+    {#if stepId === 'mobile_app' && data.isAdmin}<GeocoderDownloadChip />{/if}
     <div
       class="m-auto flex place-content-center place-items-center {placeNames
         ? 'min-h-0 w-full max-w-[1100px] grow py-2'
         : 'w-[min(100%,800px)] py-8'}"
     >
       <OnboardingCard
-        title={stepTitle(stepId)}
+        title={upgrade ? $t('admin.geocoder_upgrade_title') : stepTitle(stepId)}
+        {upgrade}
         icon={step?.icon}
         {placeNames}
         saveFailed={placeNames && saveFailed}
@@ -173,8 +174,8 @@
         onNext={() => navigate('next')}
         onSkip={!placeNames && isAdminStep && stepActions?.save ? () => navigate('skip') : undefined}
         onPrevious={() => navigate('previous')}
-        previousTitle={stepTitle(previousStep)}
-        nextTitle={stepTitle(nextStep)}
+        previousTitle={upgrade ? undefined : stepTitle(previousStep)}
+        nextTitle={upgrade ? undefined : stepTitle(nextStep)}
       >
         {#if StepComponent}
           {#key stepId}

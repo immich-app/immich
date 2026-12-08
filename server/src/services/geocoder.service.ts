@@ -613,13 +613,19 @@ export class GeocoderService extends BaseService {
       if (plan.kind !== 'fresh') {
         throw new Error(`Unexpected ${plan.kind} plan for a fresh install`);
       }
-      const preset = manifest.presets.find(({ id }) => id === config.preset);
+      const preset = manifest.presets.find(({ id, selections }) => id === config.preset && isEqual(wanted, selections));
       const estimates =
-        preset && isEqual(wanted, preset.selections) && 'update_estimates' in preset
-          ? updateEstimatesSchema.safeParse(preset.update_estimates).data
-          : null;
+        preset && 'update_estimates' in preset ? updateEstimatesSchema.safeParse(preset.update_estimates).data : null;
       return {
         ...card,
+        recommendedMemoryBytes:
+          preset &&
+          'recommended_memory_bytes' in preset &&
+          typeof preset.recommended_memory_bytes === 'number' &&
+          Number.isSafeInteger(preset.recommended_memory_bytes) &&
+          preset.recommended_memory_bytes >= 0
+            ? preset.recommended_memory_bytes
+            : undefined,
         nightlyBytes: hop && (await this.nightlyBytes(config, request, hop).catch(() => null)),
         updateSeconds: estimates ? { ssd: estimates.ssd_seconds, hdd: estimates.hdd_seconds } : null,
         available: true,
@@ -884,6 +890,7 @@ export class GeocoderService extends BaseService {
           error: undefined,
           shortfall: undefined,
           requiredBytes: undefined,
+          download: undefined,
         };
         const cancel = new AbortController();
         this.active = cancel;
@@ -992,10 +999,21 @@ export class GeocoderService extends BaseService {
         await save({ phase: GeocoderPhase.Patching });
         await this.patch(config.mirrorUrl, serving!.path, stage, request, plan, signal);
       } else {
-        await save({ phase: GeocoderPhase.Downloading });
+        const preset = config.preset;
+        let lastPercent = 0;
+        let progressWrite = Promise.resolve();
+        await save({ phase: GeocoderPhase.Downloading, download: { preset, percent: lastPercent } });
+        const reportProgress = (bytes: number) => {
+          const percent = Math.min(100, Math.floor((bytes / plan.bytes) * 100));
+          if (percent > lastPercent) {
+            lastPercent = percent;
+            progressWrite = progressWrite.then(() => save({ download: { preset, percent } }));
+          }
+          return progressWrite;
+        };
         const files = this.geocoderRepository.resolve(manifest, wanted, true);
         const parts = join(root, 'staging', 'download');
-        await this.geocoderMirrorRepository.download(config.mirrorUrl, manifest, files, parts, signal);
+        await this.geocoderMirrorRepository.download(config.mirrorUrl, manifest, files, parts, signal, reportProgress);
         await this.geocoderRepository.assemble(parts, stage, files);
         await this.geocoderRepository.remove(parts);
         await this.geocoderRepository.verify(stage, files);

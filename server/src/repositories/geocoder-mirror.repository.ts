@@ -139,10 +139,19 @@ export class GeocoderMirrorRepository {
     files: geocoder.SelectionFiles,
     destination: string,
     signal: AbortSignal,
+    reportProgress: (bytes: number) => Promise<void>,
   ) {
     const cancel = new AbortController();
     const transferSignal = AbortSignal.any([signal, cancel.signal]);
     const objects = files.objects.values();
+    let downloadedBytes = 0;
+    async function* measure(stream: Readable) {
+      for await (const chunk of stream as AsyncIterable<Buffer>) {
+        downloadedBytes += chunk.length;
+        await reportProgress(downloadedBytes);
+        yield chunk;
+      }
+    }
     const transfer = async () => {
       for (const object of objects) {
         transferSignal.throwIfAborted();
@@ -151,7 +160,7 @@ export class GeocoderMirrorRepository {
         const stream = (await this.object(base, `builds/${manifest.build.date}/${object.path}`, transferSignal))!;
         if (!object.unit) {
           await pipeline(
-            stream,
+            measure(stream),
             createZstdDecompress(),
             createWriteStream(join(destination, object.files[0]), { flags: 'wx' }),
             { signal: transferSignal },
@@ -163,7 +172,7 @@ export class GeocoderMirrorRepository {
           object.files.map((path) => ({ name: basename(path), sha256: manifest.files[path].sha256 })),
         );
         try {
-          for await (const chunk of stream) {
+          for await (const chunk of measure(stream)) {
             await decoder.write(chunk);
           }
           await decoder.finish();

@@ -654,6 +654,24 @@ describe(GeocoderService.name, () => {
     );
   });
 
+  it('reports compressed download progress for the dataset being installed', async () => {
+    const { sut, mocks } = setup();
+    mocks.geocoderMirror.download.mockImplementation(async (_base, _manifest, _files, _dir, _signal, progress) => {
+      await progress(21);
+      const download = { preset: GeocoderPreset.Cities, percent: 50 };
+      expect(mocks.systemMetadata.set).toHaveBeenCalledWith(
+        SystemMetadataKey.GeocoderState,
+        expect.objectContaining({ download }),
+      );
+      mocks.systemMetadata.get.mockResolvedValueOnce({ phase: GeocoderPhase.Downloading, download });
+      const status = await sut.getStatus();
+      expect(status.download).toEqual(download);
+    });
+    await sut.update({});
+    const finished = await sut.getStatus();
+    expect(finished.download).toBeUndefined();
+  });
+
   it('applies each hop in date order and verifies it before discarding its base', async () => {
     const { sut, mocks } = setup();
     const first = '2026-12-02';
@@ -1084,7 +1102,12 @@ describe('geocoder presets', () => {
     const enriched = {
       ...catalog,
       presets: [
-        { id: 'cities', selections: wanted, update_estimates: { ssd_seconds: [13, 13], hdd_seconds: [22, 34] } },
+        {
+          id: 'cities',
+          selections: wanted,
+          recommended_memory_bytes: 2048,
+          update_estimates: { ssd_seconds: [13, 13], hdd_seconds: [22, 34] },
+        },
       ],
       axes: { ...catalog.axes, water: { values: { major: { label: 'Lakes', count: 713 } } } },
     };
@@ -1096,6 +1119,8 @@ describe('geocoder presets', () => {
       legacyPhotoCount: 7,
       axes: { water: [{ value: 'major', count: 713 }] },
     });
+    expect(result.presets[0].recommendedMemoryBytes).toBe(2048);
+    expect(result.presets[1].recommendedMemoryBytes).toBeUndefined();
     expect(result.presets[0].updateSeconds).toEqual({ ssd: [13, 13], hdd: [22, 34] });
     expect(result.presets[1].updateSeconds).toBeNull();
   });

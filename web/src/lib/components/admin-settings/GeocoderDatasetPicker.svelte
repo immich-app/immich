@@ -21,9 +21,11 @@
   } from '@immich/sdk';
   import { Badge, Icon } from '@immich/ui';
   import { mdiAlertOutline, mdiMapMarkerOutline } from '@mdi/js';
+  import type { Snippet } from 'svelte';
   import { t, type Translations } from 'svelte-i18n';
 
   interface Props {
+    belowList?: Snippet;
     choice: DatasetChoice;
     catalog?: GeocoderPresetsResponseDto;
     checking: boolean;
@@ -40,6 +42,7 @@
   }
 
   let {
+    belowList,
     choice,
     catalog,
     checking,
@@ -110,66 +113,73 @@
   <p class="rounded-xl bg-primary/5 px-3 py-2 text-sm">{$t('admin.geocoder_choice_locked')}</p>
 {/if}
 <div class="grid items-start gap-4 min-[760px]:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
-  <div class="grid min-w-0 gap-1" role="radiogroup" aria-label={$t('admin.geocoder_preset_setting')}>
-    <div class="flex flex-wrap items-center justify-between gap-x-2">
-      <span class="text-sm font-medium text-primary">{$t('admin.geocoder_preset_setting')}</span>
-      {#if typeof catalog?.freeBytes === 'number'}
-        <span class="text-xs text-neutral-600 dark:text-neutral-400">
-          {$t('admin.geocoder_free_on_server', { values: { size: bytes(catalog.freeBytes) } })}
-        </span>
-      {/if}
+  <div class="grid min-w-0 gap-2">
+    <div class="grid min-w-0 gap-1" role="radiogroup" aria-label={$t('admin.geocoder_preset_setting')}>
+      <div class="flex flex-wrap items-center justify-between gap-x-2">
+        <span class="text-sm font-medium text-primary">{$t('admin.geocoder_preset_setting')}</span>
+        {#if typeof catalog?.freeBytes === 'number'}
+          <span class="text-xs text-neutral-600 dark:text-neutral-400">
+            {$t('admin.geocoder_free_on_server', { values: { size: bytes(catalog.freeBytes) } })}
+          </span>
+        {/if}
+      </div>
+      {#each datasetChoices as row (row)}
+        {const card = $derived(row === 'custom' ? undefined : cardFor(row))}
+        {const rowReason = $derived(reason(row))}
+        {const disabled = $derived(locked || !!rowReason || (row !== GeocoderPreset.Cities && !!card?.error))}
+        <label
+          class="flex items-center gap-2.5 rounded-xl border-2 px-3 py-1.5 has-focus-visible:outline-2 has-focus-visible:outline-primary {row ===
+          choice
+            ? 'border-primary bg-primary/5'
+            : 'border-primary/10'} {disabled ? 'cursor-not-allowed opacity-55' : 'cursor-pointer'}"
+        >
+          <input
+            type="radio"
+            name={id}
+            value={row}
+            checked={row === choice}
+            {disabled}
+            onchange={() => onPick(row)}
+            class="size-4 shrink-0 accent-primary"
+          />
+          <span class="min-w-0 grow">
+            <span class="flex flex-wrap items-center gap-x-2 text-[15px]/[22px] font-medium">
+              {$t(datasetNames[row])}
+              {#if row === GeocoderPreset.Cities}
+                <Badge size="tiny" class="px-1.5 py-0 text-[11px]/[15px]" color="success" shape="round">
+                  {$t('admin.geocoder_included')}
+                </Badge>
+              {:else if row === GeocoderPreset.Max}
+                <Badge size="tiny" class="px-1.5 py-0 text-[11px]/[15px]" color="warning" shape="round">
+                  {$t('admin.geocoder_ssd_recommended')}
+                </Badge>
+              {/if}
+            </span>
+            <span class="grid text-[13px]/[18px]">
+              <span class="col-start-1 row-start-1" class:invisible={!!rowReason || !!card?.error}>
+                {#if row === 'custom'}<span class="text-neutral-600 dark:text-neutral-400">
+                    {$t('admin.geocoder_custom_hint')}
+                  </span>{:else}{@render example(row)}{/if}
+              </span>
+              <span
+                class="col-start-1 row-start-1 text-neutral-600 dark:text-neutral-400"
+                class:invisible={!rowReason && !card?.error}
+              >
+                {rowReason ?? card?.error}
+              </span>
+            </span>
+          </span>
+          <span class="shrink-0 text-end text-[13px] text-neutral-600 dark:text-neutral-400">
+            {row === 'custom'
+              ? $t('admin.geocoder_choose_size')
+              : row === GeocoderPreset.Cities
+                ? $t('admin.geocoder_no_download')
+                : sizeText(card?.downloadBytes, checking)}
+          </span>
+        </label>
+      {/each}
     </div>
-    {#each datasetChoices as row (row)}
-      {const card = $derived(row === 'custom' ? undefined : cardFor(row))}
-      {const rowReason = $derived(reason(row))}
-      {const disabled = $derived(locked || !!rowReason || (row !== GeocoderPreset.Cities && !!card?.error))}
-      <label
-        class="flex items-center gap-2.5 rounded-xl border-2 px-3 py-1.5 has-focus-visible:outline-2 has-focus-visible:outline-primary {row ===
-        choice
-          ? 'border-primary bg-primary/5'
-          : 'border-primary/10'} {disabled ? 'cursor-not-allowed opacity-55' : 'cursor-pointer'}"
-      >
-        <input
-          type="radio"
-          name={id}
-          value={row}
-          checked={row === choice}
-          {disabled}
-          onchange={() => onPick(row)}
-          class="size-4 shrink-0 accent-primary"
-        />
-        <span class="min-w-0 grow">
-          <span class="flex flex-wrap items-center gap-x-2 text-[15px]/[22px] font-medium">
-            {$t(datasetNames[row])}
-            {#if row === GeocoderPreset.Cities}
-              <Badge size="tiny" color="success" shape="round">{$t('admin.geocoder_included')}</Badge>
-            {:else if row === GeocoderPreset.Max}
-              <Badge size="tiny" color="warning" shape="round">{$t('admin.geocoder_ssd_recommended')}</Badge>
-            {/if}
-          </span>
-          <span class="grid text-[13px]/[18px]">
-            <span class="col-start-1 row-start-1" class:invisible={!!rowReason || !!card?.error}>
-              {#if row === 'custom'}<span class="text-neutral-600 dark:text-neutral-400">
-                  {$t('admin.geocoder_custom_hint')}
-                </span>{:else}{@render example(row)}{/if}
-            </span>
-            <span
-              class="col-start-1 row-start-1 text-neutral-600 dark:text-neutral-400"
-              class:invisible={!rowReason && !card?.error}
-            >
-              {rowReason ?? card?.error}
-            </span>
-          </span>
-        </span>
-        <span class="shrink-0 text-end text-[13px] text-neutral-600 dark:text-neutral-400">
-          {row === 'custom'
-            ? $t('admin.geocoder_choose_size')
-            : row === GeocoderPreset.Cities
-              ? $t('admin.geocoder_no_download')
-              : sizeText(card?.downloadBytes, checking)}
-        </span>
-      </label>
-    {/each}
+    {@render belowList?.()}
   </div>
   <div
     class="grid min-w-0 rounded-2xl border border-primary/10 bg-white px-4 py-3.5 dark:bg-immich-dark-bg"
@@ -266,13 +276,18 @@
           <div class="flex items-start gap-2 rounded-[10px] bg-warning-50 px-2.5 py-2 text-xs/[17px] text-warning-900">
             <Icon icon={mdiAlertOutline} size="16" class="shrink-0" />
             <div>
-              {#if row === GeocoderPreset.Max}<p>
+              {#if row === GeocoderPreset.Max}
+                <p>
+                  {typeof card?.recommendedMemoryBytes === 'number'
+                    ? $t('admin.geocoder_ssd_memory', { values: { memory: bytes(card.recommendedMemoryBytes) } })
+                    : $t('admin.geocoder_ssd_intro')}
                   {$t(
                     (card?.updateSeconds?.hdd[1] ?? 0) > secondsPerHour
                       ? 'admin.geocoder_ssd_warning_hour'
                       : 'admin.geocoder_ssd_warning',
                   )}
-                </p>{/if}
+                </p>
+              {/if}
               {#if shortfall > 0}<p>{$t('admin.geocoder_shortfall', { values: { bytes: bytes(shortfall) } })}</p>{/if}
             </div>
           </div>

@@ -5,24 +5,33 @@
   import FormatMessage from '#lib/elements/FormatMessage.svelte';
   import { createMutation, createPreloadedQuery, createQuery, queryClient } from '#lib/queries/client.ts';
   import {
+    getAdminConfigDefaultsQuery,
     getAdminConfigFieldsQuery,
     getAdminConfigQuery,
     updateAdminConfigMutation,
   } from '#lib/queries/config-admin.query.ts';
-  import { getGeocoderPresetsQuery } from '#lib/queries/geocoder.query.ts';
+  import { createGeocodeRequestMutation, getGeocoderPresetsQuery } from '#lib/queries/geocoder.query.ts';
+  import { getServerConfigQuery } from '#lib/queries/server-info.query.ts';
   import { locale } from '#lib/stores/preferences.store.ts';
   import { getByteUnitString } from '#lib/utils/byte-units.ts';
   import { nightlyUpperBound, type DatasetChoice } from '#lib/utils/geocoder-display.ts';
-  import { getGeocoderMirror, getGeocoderOverrides } from '#lib/utils/geocoder.ts';
+  import { getGeocoderMirror, getGeocoderOverrides, newRequestId } from '#lib/utils/geocoder.ts';
   import {
     GeocoderPreset,
     GeocoderUpdates,
     type AdminConfigGeocoderCustomizeDto,
     type GeocoderSelectionDto,
   } from '@immich/sdk';
+  import { Checkbox } from '@immich/ui';
   import { isEqual } from 'lodash-es';
   import { t } from 'svelte-i18n';
 
+  const server = createPreloadedQuery(getServerConfigQuery);
+  const upgrade = $derived(server.data.isOnboarded);
+  const defaults = createQuery(getAdminConfigDefaultsQuery);
+  const requestRegeocode = createMutation(createGeocodeRequestMutation);
+  let regeocode = $state(false);
+  let requestId: string | undefined;
   const config = createPreloadedQuery(getAdminConfigQuery);
   const configFields = createPreloadedQuery(getAdminConfigFieldsQuery);
   const locked = $derived(
@@ -45,7 +54,9 @@
   const updates = $derived(editedUpdates ?? saved.updates === GeocoderUpdates.Mirror);
   const updateMode = $derived(updates ? GeocoderUpdates.Mirror : GeocoderUpdates.Off);
   const choice = $derived(updates ? (picked ?? (wasCustom ? 'custom' : saved.preset)) : GeocoderPreset.Cities);
-  const catalogQuery = createQuery(() => getGeocoderPresetsQuery({ updates: updateMode }));
+  const catalogQuery = createQuery(() =>
+    getGeocoderPresetsQuery({ updates: updateMode, includeLegacyPhotoCount: upgrade || undefined }),
+  );
   const catalog = $derived(catalogQuery.data);
   const offered = $derived(catalog?.presets.filter((card) => card.available && card.selection));
   const defaultBase = $derived(
@@ -90,7 +101,7 @@
   const privacyKey = $derived(
     mirror.isLocal
       ? 'admin.geocoder_privacy_local'
-      : mirror.address === 'geoshenanigans-reverse-geocoding.t3.tigrisfiles.io'
+      : saved.mirrorUrl === defaults.data?.reverseGeocoding.geocoder.mirrorUrl
         ? 'admin.geocoder_privacy_futo'
         : 'admin.geocoder_privacy',
   );
@@ -128,9 +139,17 @@
       await updateConfig.mutateAsync({ reverseGeocoding: { ...config.data.reverseGeocoding, geocoder } });
     }
   };
+  export const submit = async () => {
+    if (!upgrade || !regeocode || !catalog?.legacyPhotoCount) return;
+    const { preset, customize } = config.data.reverseGeocoding.geocoder;
+    requestId ??= newRequestId();
+    await requestRegeocode.mutateAsync([{ geocodeRequestCreateDto: { requestId, preset, customize } }]);
+    regeocode = false;
+    requestId = undefined;
+  };
 </script>
 
-<p class="text-sm/5">{$t('admin.geocoder_new_intro')}</p>
+<p class="text-sm/5">{$t(upgrade ? 'admin.geocoder_upgrade_intro' : 'admin.geocoder_new_intro')}</p>
 <GeocoderDatasetPicker
   {choice}
   {catalog}
@@ -148,7 +167,20 @@
   }}
   onAxis={(axis, value) => (edits = { ...custom, [axis]: value })}
   onRetry={() => void catalogQuery.refetch()}
-/>
+>
+  {#snippet belowList()}
+    {#if upgrade && catalog?.legacyPhotoCount}
+      <label class="flex items-start gap-2 rounded-xl bg-primary/5 px-3 py-2 text-[13px]/[18px]">
+        <Checkbox size="tiny" bind:checked={regeocode} aria-label={$t('admin.geocoder_lookup_existing')} />
+        <span>
+          <strong class="block font-medium">{$t('admin.geocoder_lookup_existing')}</strong>
+          {$t('admin.geocoder_lookup_legacy', { values: { n: catalog.legacyPhotoCount } })}
+          <span class="block text-xs text-neutral-600 dark:text-neutral-400">{$t('admin.geocoder_lookup_later')}</span>
+        </span>
+      </label>
+    {/if}
+  {/snippet}
+</GeocoderDatasetPicker>
 <div class="grid gap-2 border-t border-primary/10 pt-2.5">
   <SettingSwitch
     title={$t('admin.geocoder_nightly')}

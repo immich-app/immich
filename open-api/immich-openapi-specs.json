@@ -24951,6 +24951,12 @@
           "preset": {
             "$ref": "#/components/schemas/GeocoderPreset"
           },
+          "recommendedMemoryBytes": {
+            "description": "Free memory recommended by the publisher for this selection",
+            "maximum": 9007199254740991,
+            "minimum": 0,
+            "type": "integer"
+          },
           "selection": {
             "anyOf": [
               {
@@ -25122,6 +25128,25 @@
               }
             ],
             "description": "Requested selection, when it can be resolved"
+          },
+          "download": {
+            "description": "Current dataset download",
+            "properties": {
+              "percent": {
+                "description": "Percentage of compressed dataset bytes received",
+                "maximum": 100,
+                "minimum": 0,
+                "type": "integer"
+              },
+              "preset": {
+                "$ref": "#/components/schemas/GeocoderPreset"
+              }
+            },
+            "required": [
+              "percent",
+              "preset"
+            ],
+            "type": "object"
           },
           "enabled": {
             "description": "Whether this worker serves geocoder data",

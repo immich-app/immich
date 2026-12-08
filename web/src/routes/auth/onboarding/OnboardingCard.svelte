@@ -1,6 +1,6 @@
 <script lang="ts">
   import { languageManager } from '#lib/managers/language-manager.svelte.ts';
-  import { Button, Icon } from '@immich/ui';
+  import { Badge, Button, Icon } from '@immich/ui';
   import { mdiArrowLeft, mdiArrowRight, mdiCheck } from '@mdi/js';
   import type { Snippet } from 'svelte';
   import { t } from 'svelte-i18n';
@@ -17,6 +17,7 @@
     onSkip?: () => void;
     disabled: boolean;
     placeNames?: boolean;
+    upgrade?: boolean;
     saveFailed?: boolean;
   }
 
@@ -29,6 +30,7 @@
     onSkip,
     disabled,
     placeNames = false,
+    upgrade = false,
     saveFailed = false,
     onNext,
     onPrevious,
@@ -38,8 +40,10 @@
 <div
   id="onboarding-card"
   class="flex w-full flex-col rounded-3xl border-2 border-gray-500 bg-gray-50 text-black dark:border-gray-700 dark:bg-immich-dark-gray dark:text-immich-dark-fg {placeNames
-    ? 'max-h-full gap-3.5 overflow-auto px-6 py-5 max-[759px]:px-4'
+    ? 'max-h-full gap-3.5 overflow-auto px-6 max-[759px]:px-4'
     : 'max-w-4xl gap-4 p-8'}"
+  class:py-5={placeNames && !upgrade}
+  class:py-4={upgrade}
   in:fade={{ duration: 250 }}
 >
   {#if title || icon}
@@ -51,6 +55,9 @@
         <h1 class="text-xl font-medium text-primary">
           {title}
         </h1>
+        {#if upgrade}<Badge size="tiny" class="px-1.5 py-0 text-[11px]/[15px]" shape="round">
+            {$t('admin.geocoder_new_badge')}
+          </Badge>{/if}
       {/if}
     </div>
   {/if}

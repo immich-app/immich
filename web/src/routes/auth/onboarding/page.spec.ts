@@ -21,6 +21,7 @@ test('finishes onboarding as a user', async ({ data, router, render, settle, api
   await app.onboarding.doneButton.click();
   await settle();
 
+  expect(api.getGeocoderStatus).not.toHaveBeenCalled();
   expect(api.setUserOnboarding).toHaveBeenCalledWith({ body: { isOnboarded: true } });
   expect(api.updateAdminOnboarding).not.toHaveBeenCalled();
   await expect.poll(() => router.url.pathname).toBe('/photos');
@@ -211,12 +212,30 @@ test('saves settings when going back and keeps the admin step pending', async ({
   expect(router.url.searchParams.get('step')).toBe('language');
 });
 
+test('shows the active download on Mobile App until it finishes', async ({ data, router, render }) => {
+  data.isOnboarded = false;
+  data.geocoderStatus.enabled = true;
+  data.geocoderStatus.download = { preset: GeocoderPreset.Standard, percent: 63 };
+  await router.goto(Route.onboarding({ step: 'mobile_app' }));
+  await render(Page, load);
+  await expect.element(page.getByRole('status').getByText('63%')).toBeVisible();
+  delete data.geocoderStatus.download;
+  await queryClient.invalidateQueries({ queryKey: QueryKeys.geocoderStatus() });
+  await expect.element(page.getByText('63%')).not.toBeInTheDocument();
+});
+
 describe('geocoder step', () => {
   const preset = (name: string) => page.getByRole('radio', { name, exact: false });
-  const regeocodeCheckbox = () => page.getByRole('checkbox', { name: 'admin.geocoder_regeocode', exact: true });
+  const regeocodeCheckbox = () => page.getByRole('checkbox', { name: 'admin.geocoder_lookup_existing', exact: true });
 
   const showGeocoderStep = (data: MockData) => {
     data.adminOnboardingSteps = ['geocoder'];
+    data.geocoderPresets.catalogDate = '2026-12-03';
+    data.geocoderPresets.legacyPhotoCount = 7;
+    for (const card of data.geocoderPresets.presets) {
+      card.available = true;
+      card.selection = data.geocoderPresets.presets[0].selection;
+    }
   };
 
   const recordSaveOrder = (data: MockData, api: MockApi) => {
@@ -247,10 +266,10 @@ describe('geocoder step', () => {
   test('shows the included Cities dataset selected and re-geocoding unchecked', async ({ render }) => {
     await render(Page, load);
 
-    await expect.element(page.getByText('admin.geocoder_onboarding_title', { exact: true })).toBeVisible();
+    await expect.element(page.getByText('admin.geocoder_upgrade_title', { exact: true })).toBeVisible();
     await expect.element(preset('admin.geocoder_preset_cities')).toBeChecked();
     await expect.element(page.getByText('admin.geocoder_included', { exact: true })).toBeVisible();
-    await expect.element(page.getByText('admin.geocoder_onboarding_mirror', { exact: true })).toBeVisible();
+    await expect.element(page.getByText('admin.geocoder_privacy_futo', { exact: false })).toBeVisible();
     await expect.element(regeocodeCheckbox()).not.toBeChecked();
   });
 
@@ -260,15 +279,15 @@ describe('geocoder step', () => {
     await render(Page, load);
 
     await expect.element(preset('admin.geocoder_preset_streets')).toBeChecked();
-    await expect.element(page.getByText('admin.geocoder_onboarding_mirror', { exact: true })).toBeVisible();
+    await expect.element(page.getByText('admin.geocoder_privacy_futo', { exact: false })).toBeVisible();
     await expect
       .element(page.getByText('admin.geocoder_preset_needs_updates', { exact: true }))
       .not.toBeInTheDocument();
   });
 
   test.for([
-    [GeocoderUpdates.Mirror, 'admin.geocoder_onboarding_mirror_local', 'admin.geocoder_onboarding_mirror'],
-    [GeocoderUpdates.Off, 'admin.geocoder_onboarding_updates_off_local', 'admin.geocoder_onboarding_updates_off'],
+    [GeocoderUpdates.Mirror, 'admin.geocoder_privacy_local', 'admin.geocoder_privacy'],
+    [GeocoderUpdates.Off, 'admin.geocoder_nightly_off', 'admin.geocoder_privacy'],
   ] as const)(
     'describes a mounted dataset mirror as read on this server while updates are %s',
     async ([updates, localNotice, remoteNotice], { data, render }) => {
@@ -276,8 +295,8 @@ describe('geocoder step', () => {
       data.adminConfig.reverseGeocoding.geocoder.mirrorUrl = 'file:///mnt/geocoder';
       await render(Page, load);
 
-      await expect.element(page.getByText(localNotice, { exact: true })).toBeVisible();
-      await expect.element(page.getByText(remoteNotice, { exact: true })).not.toBeInTheDocument();
+      await expect.element(page.getByText(localNotice, { exact: false })).toBeVisible();
+      await expect.element(page.getByText(new RegExp(remoteNotice + '\\b'))).not.toBeInTheDocument();
     },
   );
 
@@ -440,34 +459,16 @@ describe('geocoder step', () => {
     await render(Page, load);
 
     await expect.element(preset('admin.geocoder_preset_standard')).toBeDisabled();
-    await expect.element(page.getByText(envName, { exact: true })).toBeVisible();
+    await expect.element(page.getByText('admin.geocoder_choice_locked')).toBeVisible();
     await expect.element(regeocodeCheckbox()).toBeEnabled();
   });
 
-  test('skips the step without saving or re-geocoding', async ({ render, settle, api, router }) => {
+  test('hides the checkbox for an empty legacy photo library and shows only Done', async ({ data, render }) => {
+    data.geocoderPresets.legacyPhotoCount = 0;
     await render(Page, load);
-
-    await preset('admin.geocoder_preset_standard').click();
-    await regeocodeCheckbox().click();
-    await page.getByRole('button', { name: 'skip', exact: true }).click();
-    await settle();
-
-    expect(api.updateMyAdminOnboarding).toHaveBeenCalledWith({ body: { stepId: 'geocoder' } });
-    expect(api.updateAdminConfig).not.toHaveBeenCalled();
-    expect(api.createGeocodeRequest).not.toHaveBeenCalled();
-    expect(router.url.pathname).toBe('/albums');
-  });
-
-  test('requests no re-geocode when going back', async ({ data, render, settle, api, router }) => {
-    data.isOnboarded = false;
-    await render(Page, load);
-
-    await regeocodeCheckbox().click();
-    await page.getByRole('button', { name: 'user_privacy', exact: true }).click();
-    await settle();
-
-    expect(api.createGeocodeRequest).not.toHaveBeenCalled();
-    expect(api.updateMyAdminOnboarding).not.toHaveBeenCalled();
-    expect(router.url.searchParams.get('step')).toBe('user_privacy');
+    await expect.element(regeocodeCheckbox()).not.toBeInTheDocument();
+    await expect.element(page.getByRole('progressbar')).not.toBeInTheDocument();
+    await expect.element(page.getByRole('button', { name: 'skip' })).not.toBeInTheDocument();
+    await expect.element(page.getByRole('button', { name: 'done' })).toBeVisible();
   });
 });

@@ -607,6 +607,8 @@ export type GeocoderPresetDto = {
     /** Download for the most recent single patch update */
     nightlyBytes: number | null;
     preset: GeocoderPreset;
+    /** Free memory recommended by the publisher for this selection */
+    recommendedMemoryBytes?: number;
     /** Selection with the overrides applied */
     selection: GeocoderSelectionDto | null;
     /** Free bytes a full install needs while the current data serves */
@@ -667,6 +669,12 @@ export type GeocoderStatusResponseDto = {
     desiredPreset: GeocoderPreset;
     /** Requested selection, when it can be resolved */
     desiredSelection: GeocoderSelectionDto | null;
+    /** Current dataset download */
+    download?: {
+        /** Percentage of compressed dataset bytes received */
+        percent: number;
+        preset: GeocoderPreset;
+    };
     /** Whether this worker serves geocoder data */
     enabled: boolean;
     /** Dataset error or filesystem warning */

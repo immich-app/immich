@@ -71,17 +71,24 @@ test.describe('Registration', () => {
     const headers = asBearerAuth(admin.accessToken);
     await setUserOnboarding({ onboardingDto: { isOnboarded: true } }, { headers });
     await updateMyAdminOnboarding({ adminOnboardingProgressUpdateDto: { stepId: 'backup' } }, { headers });
+    const asset = await utils.createAsset(admin.accessToken);
+    await utils.waitForQueueFinish(admin.accessToken, 'metadataExtraction');
+    const db = await utils.connectDatabase();
+    await db.query(
+      'insert into asset_exif ("assetId", latitude, longitude, city) values ($1, 43.67, -79.41, $2) on conflict ("assetId") do update set latitude = excluded.latitude, longitude = excluded.longitude, city = excluded.city, "geocodeDatasetBuild" = null',
+      [asset.id, 'Toronto'],
+    );
     try {
       await expect(getMyAdminOnboarding({ headers })).resolves.toEqual({ pendingSteps: ['geocoder'] });
       await utils.setAuthCookies(context, admin.accessToken);
 
       await page.goto('/albums');
       await expect(page).toHaveURL('/auth/onboarding?step=geocoder&continue=%2Falbums');
-      await expect(page.getByText('Place names', { exact: true })).toBeVisible();
+      await expect(page.getByRole('heading', { name: 'Enhanced place names' })).toBeVisible();
       await expect(page.getByRole('radio', { name: /^Cities/ })).toBeChecked();
       await expect(page.getByText('Included', { exact: true })).toBeVisible();
 
-      await page.getByRole('checkbox', { name: 'Re-geocode all photos' }).click();
+      await page.getByRole('checkbox', { name: 'Look up existing photos again' }).click();
       const request = page.waitForResponse(
         (response) =>
           response.request().method() === 'POST' && response.url().endsWith('/api/admin/geocoder/geocode-requests'),
@@ -131,8 +138,8 @@ test.describe('Registration', () => {
     await page.getByRole('button', { name: 'User Privacy' }).click();
     await page.getByRole('button', { name: 'Storage Template' }).click();
     await page.getByRole('button', { name: 'Backups' }).click();
-    await page.getByRole('button', { name: 'Mobile App' }).click();
     await page.getByRole('button', { name: 'Place names' }).click();
+    await page.getByRole('button', { name: 'Mobile App' }).click();
     await page.getByRole('button', { name: 'Done' }).click();
 
     // success

@@ -3,6 +3,7 @@ import { createZodDto } from '@immich/nestjs-standard-schema/zod';
 import z from 'zod';
 import { GeocoderCustomizeSchema } from 'src/dtos/config.dto.js';
 import {
+  GeocoderPhase,
   GeocoderPhaseSchema,
   GeocoderPlaceSearchSchema,
   GeocoderPresetSchema,
@@ -74,6 +75,13 @@ export class GeocoderStatusResponseDto extends createZodDto({
     .describe('Generation currently open on this worker'),
   networkFilesystem: z.boolean().describe('Whether the dataset is on a network filesystem'),
   placeSearch: GeocoderPlaceSearchSchema.describe('Whether place search answers on this worker'),
+  download: z
+    .object({
+      preset: GeocoderPresetSchema,
+      percent: z.int().min(0).max(100).describe('Percentage of compressed dataset bytes received'),
+    })
+    .optional()
+    .describe('Current dataset download'),
   phase: GeocoderPhaseSchema.optional().describe('Latest dataset job phase'),
   lastCheck: z.iso.datetime().optional().describe('Start of the latest update check'),
   lastAudit: z.iso.datetime().optional().describe('Start of the latest completed integrity audit'),
@@ -157,6 +165,11 @@ export class GeocoderPresetsResponseDto extends createZodDto(
             downloadBytes: z.int().nullable().describe('Bytes a full install downloads'),
             diskBytes: z.int().nullable().describe('Bytes the installed dataset uses, including search'),
             updateBytes: z.int().nullable().describe('Free bytes a full install needs while the current data serves'),
+            recommendedMemoryBytes: z
+              .int()
+              .nonnegative()
+              .optional()
+              .describe('Free memory recommended by the publisher for this selection'),
             nightlyBytes: z.int().nullable().describe('Download for the most recent single patch update'),
             updateSeconds: z
               .object({ ssd: updateRange, hdd: updateRange })
@@ -210,6 +223,7 @@ export function mapGeocoderStatus(
     placeSearch,
     error,
     phase: state?.phase,
+    download: state?.phase === GeocoderPhase.Downloading ? state.download : undefined,
     lastAudit: state?.lastAudit,
     lastCheck: state?.lastCheck,
     requiredBytes: state?.requiredBytes,

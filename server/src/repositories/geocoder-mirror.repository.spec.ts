@@ -1,9 +1,10 @@
 import type { geocoder } from '@immich/native-core';
 import assert from 'node:assert/strict';
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { zstdCompressSync } from 'node:zlib';
 import { defaults } from 'src/dtos/config.dto.js';
 import { GeocoderPreset } from 'src/enum.js';
 import { GeocoderMirrorRepository, type DatasetManifest } from 'src/repositories/geocoder-mirror.repository.js';
@@ -30,7 +31,7 @@ describe(GeocoderMirrorRepository.name, () => {
   const datasets = new GeocoderRepository(new ProcessRepository(), LoggingRepository.create());
   const service = newTestService(GeocoderService, { geocoder: datasets, geocoderMirror: mirror }).sut;
   const signal = new AbortController().signal;
-  const put = async (path: string, content: string) => {
+  const put = async (path: string, content: string | Buffer) => {
     await mkdir(dirname(join(root, path)), { recursive: true });
     await writeFile(join(root, path), content);
   };
@@ -85,6 +86,23 @@ describe(GeocoderMirrorRepository.name, () => {
   afterEach(async () => {
     vi.unstubAllGlobals();
     await rm(root, { recursive: true, force: true });
+  });
+
+  it('reports compressed bytes while installing a transport object', async () => {
+    const catalog = manifest(latest, second);
+    const files = datasets.resolve(catalog, wanted, true);
+    const content = Buffer.from('fixture data');
+    const compressed = zstdCompressSync(content);
+    const [object] = files.objects;
+    await put(`builds/${latest}/${object.path}`, compressed);
+    const received: number[] = [];
+    const destination = join(root, 'install');
+    await mirror.download(base, catalog, files, destination, signal, (bytes) => {
+      received.push(bytes);
+      return Promise.resolve();
+    });
+    expect(received.at(-1)).toBe(compressed.length);
+    expect(await readFile(join(destination, object.files[0]))).toEqual(content);
   });
 
   it.each([true, false])('sizes a single update from the previous build when its patch exists: %s', async (present) => {

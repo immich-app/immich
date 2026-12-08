@@ -112,10 +112,31 @@ test('keeps bundled Cities selectable when the planner returns a dataset error',
 });
 
 test('uses the measured hard-drive range in the maximum quality warning', async ({ data, render }) => {
+  data.geocoderPresets.presets[3].recommendedMemoryBytes = 1234;
   data.geocoderPresets.presets[3].updateSeconds = { ssd: [657, 657], hdd: [1953, 8425] };
   await render(Page, load);
   await radio('preset_max').click();
-  await expect.element(page.getByText('admin.geocoder_ssd_warning_hour')).toBeVisible();
+  const warning = document.querySelector('[data-pane="max"] .text-warning-900')!;
+  expect(warning.textContent).toContain('admin.geocoder_ssd_memory');
+  expect(warning.textContent).toContain('admin.geocoder_ssd_warning_hour');
+});
+
+test('uses the server default URL to identify its mirror', async ({ data, api, render }) => {
+  const mirrorUrl = 'https://example.test/datasets';
+  data.adminConfig.reverseGeocoding.geocoder.mirrorUrl = mirrorUrl + '/other';
+  api.on({
+    getAdminConfigDefaults: () => ({
+      json: {
+        ...data.adminConfig,
+        reverseGeocoding: {
+          ...data.adminConfig.reverseGeocoding,
+          geocoder: { ...data.adminConfig.reverseGeocoding.geocoder, mirrorUrl },
+        },
+      },
+    }),
+  });
+  await render(Page, load);
+  await expect.element(page.getByText(/admin\.geocoder_privacy\s/)).toBeVisible();
 });
 
 test('names the local mirror folder and links the data attribution', async ({ data, render }) => {
