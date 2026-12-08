@@ -229,7 +229,7 @@ describe('reverse geocoding settings', () => {
     try {
       const warning = document.querySelector<HTMLElement>('[data-pane=custom] [role=alert]')!;
       await expect
-        .poll(() => warning.innerText)
+        .poll(() => warning.textContent?.replaceAll(/\s+/g, ' '))
         .toContain('Updates need about 400 MiB free, and your server has 1 B free.');
     } finally {
       await locale.set('dev');

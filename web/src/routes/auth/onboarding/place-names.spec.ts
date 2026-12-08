@@ -104,6 +104,23 @@ test('explains an unreachable mirror and leaves Cities available', async ({ data
   await expect.element(page.getByRole('button', { name: 'retry' })).toBeVisible();
 });
 
+test('fits the bundled fallback and its navigation on a desktop screen', async ({ data, render }) => {
+  const original = [window.innerWidth, window.innerHeight] as const;
+  await page.viewport(1280, 760);
+  addMessages('en', en);
+  await locale.set('en');
+  try {
+    data.geocoderPresets.catalogDate = null;
+    await render(Page, load);
+    await expect.element(page.getByRole('button', { name: 'Retry' })).toBeVisible();
+    const card = document.querySelector<HTMLElement>('#onboarding-card')!;
+    expect(card.scrollHeight).toBe(card.clientHeight);
+  } finally {
+    await locale.set('dev');
+    await page.viewport(...original);
+  }
+});
+
 test('keeps bundled Cities selectable when the planner returns a dataset error', async ({ data, render }) => {
   data.geocoderPresets.presets[0].error = 'Missing update files';
   await render(Page, load);
