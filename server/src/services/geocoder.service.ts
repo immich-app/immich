@@ -11,6 +11,7 @@ import {
   GeocoderNightlyMetadataTimeout,
   GeocoderPlaceSearchBuildingWarning,
   GeocoderPlaceSearchWarning,
+  GeocoderProgressInterval,
   GeocoderReconcileCron,
   GeocoderSeedSearchDir,
   GeocoderValidationTimeout,
@@ -1068,30 +1069,47 @@ export class GeocoderService extends BaseService {
         this.downloadingCheck = state.lastCheck;
         const startedAt = Date.now();
         const totalBytes = plan.bytes;
-        let lastPercent = 0;
-        let progressWrite = Promise.resolve();
-        await save({
-          phase: GeocoderPhase.Downloading,
-          download: { ...selection, percent: lastPercent, downloadedBytes: 0, totalBytes },
-        });
-        const reportProgress = (bytes: number) => {
-          const percent = Math.min(100, Math.floor((bytes / plan.bytes) * 100));
-          if (percent > lastPercent) {
-            lastPercent = percent;
-            const elapsedSeconds = (Date.now() - startedAt) / 1000;
-            const remainingSeconds =
-              elapsedSeconds > 0 ? Math.max(0, Math.ceil((elapsedSeconds * (totalBytes - bytes)) / bytes)) : undefined;
-            progressWrite = progressWrite.then(() =>
-              save({ download: { ...selection, percent, downloadedBytes: bytes, totalBytes, remainingSeconds } }),
-            );
-          }
-          return progressWrite;
+        let downloadedBytes = 0;
+        const sample = () => {
+          const heartbeatAt = Date.now();
+          const percent = totalBytes > 0 ? Math.min(100, Math.floor((downloadedBytes * 100) / totalBytes)) : 0;
+          const remainingSeconds =
+            downloadedBytes > 0
+              ? Math.max(
+                  0,
+                  Math.ceil((((heartbeatAt - startedAt) / 1000) * (totalBytes - downloadedBytes)) / downloadedBytes),
+                )
+              : undefined;
+          return save({
+            phase: GeocoderPhase.Downloading,
+            heartbeatAt,
+            download: { ...selection, percent, downloadedBytes, totalBytes, remainingSeconds },
+          });
         };
         const files = this.geocoderRepository.resolve(manifest, wanted, true);
         const parts = join(root, 'staging', 'download');
-        await this.geocoderMirrorRepository.download(config.mirrorUrl, manifest, files, parts, signal, reportProgress);
-        this.downloadingCheck = undefined;
-        await save({ phase: GeocoderPhase.Verifying });
+        await sample();
+        const heartbeat = new AbortController();
+        const transfer = AbortSignal.any([signal, heartbeat.signal]);
+        let writing: Promise<void> | undefined;
+        const timer = setInterval(() => {
+          writing ??= sample()
+            .catch((error: unknown) => heartbeat.abort(error))
+            .finally(() => {
+              writing = undefined;
+            });
+        }, GeocoderProgressInterval);
+        try {
+          await this.geocoderMirrorRepository.download(config.mirrorUrl, manifest, files, parts, transfer, (bytes) => {
+            downloadedBytes = bytes;
+          });
+        } finally {
+          clearInterval(timer);
+          await writing;
+          this.downloadingCheck = undefined;
+        }
+        transfer.throwIfAborted();
+        await save({ phase: GeocoderPhase.Verifying, heartbeatAt: undefined, download: undefined });
         signal.throwIfAborted();
         await this.geocoderRepository.assemble(parts, stage, files);
         await this.geocoderRepository.remove(parts);

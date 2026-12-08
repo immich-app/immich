@@ -68,6 +68,7 @@ const setup = () => {
   services.push(sut);
   const config = structuredClone(defaults);
   config.reverseGeocoding.geocoder.updates = GeocoderUpdates.Mirror;
+  mocks.systemMetadata.set.mockResolvedValue(undefined);
   mocks.database.isBusy.mockReturnValue(false);
   vi.spyOn(sut, 'getConfig').mockResolvedValue(config);
   mocks.config.getEnv.mockReturnValue(
@@ -660,31 +661,75 @@ describe(GeocoderService.name, () => {
     if (custom) {
       config.reverseGeocoding.geocoder.customize.region = 'europe';
     }
-    const startedAt = Date.now();
-    const now = vi.spyOn(Date, 'now').mockReturnValue(startedAt);
+    vi.useFakeTimers();
     mocks.geocoderMirror.download.mockImplementation(async (_base, _manifest, _files, _dir, _signal, progress) => {
-      now.mockReturnValue(startedAt + 2000);
-      await progress(21);
+      progress(21);
+      await vi.advanceTimersByTimeAsync(3000);
       const download = {
         preset: GeocoderPreset.Cities,
         custom,
         percent: 50,
         downloadedBytes: 21,
         totalBytes: 42,
-        remainingSeconds: 2,
+        remainingSeconds: 3,
       };
       expect(mocks.systemMetadata.set).toHaveBeenCalledWith(
         SystemMetadataKey.GeocoderState,
         expect.objectContaining({ download }),
       );
-      mocks.systemMetadata.get.mockResolvedValueOnce({ phase: GeocoderPhase.Downloading, download });
+      mocks.systemMetadata.get.mockResolvedValueOnce({
+        phase: GeocoderPhase.Downloading,
+        heartbeatAt: Date.now(),
+        download,
+      });
       const status = await sut.getStatus();
       expect(status.download).toEqual(download);
     });
     await sut.update({});
-    now.mockRestore();
+    vi.useRealTimers();
     const finished = await sut.getStatus();
     expect(finished.download).toBeUndefined();
+  });
+
+  it('publishes sub-percent bytes while transferring and retires progress before assembly', async () => {
+    const { sut, mocks } = setup();
+    mocks.geocoder.plan.mockReturnValue({ ...fresh, bytes: 10_000 });
+    vi.useFakeTimers();
+    const samples = () =>
+      mocks.systemMetadata.set.mock.calls.map(([, state]) => state).filter((state) => 'phase' in state);
+    try {
+      mocks.geocoderMirror.download.mockImplementation(async (_base, _manifest, _files, _dir, _signal, report) => {
+        report(13);
+        await vi.advanceTimersByTimeAsync(5000);
+        expect(samples().at(-1)).toMatchObject({
+          phase: GeocoderPhase.Downloading,
+          heartbeatAt: expect.any(Number),
+          download: { downloadedBytes: 13, percent: 0, remainingSeconds: expect.any(Number) },
+        });
+        const first = samples().at(-1);
+        await vi.advanceTimersByTimeAsync(5000);
+        expect(samples().at(-1)).not.toEqual(first);
+      });
+      mocks.geocoder.assemble.mockImplementation(() => {
+        expect(samples().at(-1)).toMatchObject({ phase: GeocoderPhase.Verifying, download: undefined });
+        return Promise.resolve();
+      });
+      await sut.update({});
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('expires a transfer after the worker stops writing heartbeats', async () => {
+    const { sut, mocks } = setup();
+    mocks.systemMetadata.get.mockResolvedValueOnce({
+      phase: GeocoderPhase.Downloading,
+      heartbeatAt: Date.now() - 60_000,
+      download: { preset: GeocoderPreset.Cities, custom: false, percent: 17 },
+    });
+    const status = await sut.getStatus();
+    expect(status.download).toBeUndefined();
+    expect(status.phase).not.toBe(GeocoderPhase.Downloading);
   });
 
   it('cancels only the active transfer for the requested check', async () => {

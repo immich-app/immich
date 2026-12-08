@@ -1,6 +1,7 @@
 import type { geocoder } from '@immich/native-core';
 import { createZodDto } from '@immich/nestjs-standard-schema/zod';
 import z from 'zod';
+import { GeocoderProgressExpiry } from 'src/constants.js';
 import { GeocoderCustomizeSchema } from 'src/dtos/config.dto.js';
 import {
   GeocoderPhase,
@@ -227,6 +228,10 @@ export function mapGeocoderStatus(
   placeSearch: GeocoderPlaceSearch,
   error?: string,
 ): GeocoderStatusResponseDto {
+  const stale =
+    state?.phase === GeocoderPhase.Downloading &&
+    (!state.heartbeatAt || Date.now() - state.heartbeatAt > GeocoderProgressExpiry);
+  const phase = stale ? undefined : state?.phase;
   return {
     ...config,
     desiredSelection: desired && mapSelection(desired),
@@ -241,8 +246,8 @@ export function mapGeocoderStatus(
     networkFilesystem,
     placeSearch,
     error,
-    phase: state?.phase,
-    download: state?.phase === GeocoderPhase.Downloading ? state.download : undefined,
+    phase,
+    download: phase === GeocoderPhase.Downloading ? state?.download : undefined,
     lastAudit: state?.lastAudit,
     lastCheck: state?.lastCheck,
     requiredBytes: state?.requiredBytes,

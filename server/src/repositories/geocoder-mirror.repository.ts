@@ -171,7 +171,7 @@ export class GeocoderMirrorRepository {
     files: geocoder.SelectionFiles,
     destination: string,
     signal: AbortSignal,
-    reportProgress: (bytes: number) => Promise<void>,
+    reportProgress: (bytes: number) => void,
   ) {
     const cancel = new AbortController();
     const transferSignal = AbortSignal.any([signal, cancel.signal]);
@@ -180,7 +180,7 @@ export class GeocoderMirrorRepository {
     async function* measure(stream: Readable) {
       for await (const chunk of stream as AsyncIterable<Buffer>) {
         downloadedBytes += chunk.length;
-        await reportProgress(downloadedBytes);
+        reportProgress(downloadedBytes);
         yield chunk;
       }
     }

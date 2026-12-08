@@ -99,7 +99,6 @@ describe(GeocoderMirrorRepository.name, () => {
     const destination = join(root, 'install');
     await mirror.download(base, catalog, files, destination, signal, (bytes) => {
       received.push(bytes);
-      return Promise.resolve();
     });
     expect(received.at(-1)).toBe(compressed.length);
     expect(await readFile(join(destination, object.files[0]))).toEqual(content);

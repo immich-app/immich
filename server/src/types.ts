@@ -529,6 +529,7 @@ export type MediaLocation = { location: string };
 export interface SystemMetadata extends Record<SystemMetadataKey, Record<string, any>> {
   [SystemMetadataKey.GeocoderState]: {
     phase?: GeocoderPhase;
+    heartbeatAt?: number;
     lastCheck?: string;
     lastAudit?: string;
     badGeneration?: string;
