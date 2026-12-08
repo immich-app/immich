@@ -6,15 +6,21 @@ import { AlbumResponseSchema, mapAlbum } from 'src/dtos/album.dto.js';
 import { AssetResponseSchema, mapAsset } from 'src/dtos/asset-response.dto.js';
 import { AuthDto } from 'src/dtos/auth.dto.js';
 import { SharedLinkType, SharedLinkTypeSchema } from 'src/enum.js';
-import { isoDatetimeToDate } from 'src/validation.js';
+import { emptyStringToNull, isoDatetimeToDate } from 'src/validation.js';
 
 const SharedLinkCreateSchema = z
   .object({
     type: SharedLinkTypeSchema,
     assetIds: z.array(z.uuidv4()).optional().describe('Asset IDs (for individual assets)'),
     albumId: z.uuidv4().optional().describe('Album ID (for album sharing)'),
-    description: z.string().nullable().optional().describe('Link description'),
-    password: z.string().nullable().optional().describe('Link password'),
+    description: emptyStringToNull
+      .optional()
+      .describe('Link description')
+      .meta(new HistoryBuilder().noMoreMrEmptyString().getExtensions()),
+    password: emptyStringToNull
+      .optional()
+      .describe('Link password')
+      .meta(new HistoryBuilder().noMoreMrEmptyString().getExtensions()),
     slug: z.string().nullable().optional().describe('Custom URL slug'),
     expiresAt: isoDatetimeToDate.nullable().describe('Expiration date').default(null).optional(),
     allowUpload: z.boolean().default(false).optional().describe('Allow uploads'),
@@ -78,8 +84,14 @@ export class SharedLinkSearchDto extends createZodDto({
 export class SharedLinkCreateDto extends createZodDto(SharedLinkCreateSchema) {}
 
 export class SharedLinkEditDto extends createZodDto({
-  description: z.string().nullable().optional().describe('Link description'),
-  password: z.string().nullable().optional().describe('Link password'),
+  description: emptyStringToNull
+    .optional()
+    .describe('Link description')
+    .meta(new HistoryBuilder().noMoreMrEmptyString().getExtensions()),
+  password: emptyStringToNull
+    .optional()
+    .describe('Link password')
+    .meta(new HistoryBuilder().noMoreMrEmptyString().getExtensions()),
   slug: z.string().nullable().optional().describe('Custom URL slug'),
   expiresAt: isoDatetimeToDate.nullish().describe('Expiration date'),
   allowUpload: z.boolean().optional().describe('Allow uploads'),
