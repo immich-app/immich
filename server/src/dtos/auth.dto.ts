@@ -163,7 +163,7 @@ export class ChangePasswordDto extends createZodDto({
 }) {}
 
 export class PinCodeSetupDto extends createZodDto({
-  pinCode: z.string().regex(pinCodeRegex).describe('PIN code (4-6 digits)').meta({ example: '123456' }),
+  pinCode: z.string().regex(pinCodeRegex).describe('PIN code (6 digits)').meta({ example: '123456' }),
 }) {}
 
 export class PinCodeResetDto extends createZodDto(PinCodeResetSchema) {}
