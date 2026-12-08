@@ -11,15 +11,7 @@
     class?: string;
   }
 
-  let {
-    onClick = undefined,
-    href = undefined,
-    text,
-    fullWidth = false,
-    src = empty1Url,
-    title,
-    class: className,
-  }: Props = $props();
+  let { onClick, href, text, fullWidth = false, src = empty1Url, title, class: className }: Props = $props();
 
   let width = $derived(fullWidth ? 'w-full' : 'w-1/2');
 
@@ -30,10 +22,7 @@
   );
 
   const element = $derived(href ? 'a' : onClick ? 'button' : 'div');
-  const elementProps = $derived({
-    ...(href && { href }),
-    ...(onClick && { onclick: onClick }),
-  });
+  const elementProps = $derived(href ? { href } : onClick ? { onclick: onClick, type: 'button' } : {});
 </script>
 
 <svelte:element

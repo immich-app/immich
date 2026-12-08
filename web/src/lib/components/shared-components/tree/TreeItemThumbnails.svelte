@@ -21,7 +21,6 @@
         class="flex flex-col place-items-center gap-2 rounded-xl px-4 py-2 text-center hover:bg-immich-primary/10 dark:hover:bg-immich-primary/40"
         href={href(item.value)}
         title={item.value}
-        type="button"
       >
         <Icon {icon} class="text-primary" size="64" />
         <p class="w-full overflow-clip text-sm text-nowrap text-ellipsis whitespace-pre-wrap dark:text-gray-200">

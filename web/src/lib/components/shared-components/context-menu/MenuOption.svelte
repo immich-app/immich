@@ -9,13 +9,17 @@
     type Shortcut,
   } from '@immich/ui';
 
-  interface ButtonProps {
-    onClick: (event: KeyboardEvent | MouseEvent) => void;
-  }
-  interface LinkProps {
-    onClick?: (event: KeyboardEvent | MouseEvent) => void;
+  type OnClick = (event: KeyboardEvent | MouseEvent) => void;
+
+  type ButtonProps = {
+    onClick: OnClick;
+    href?: never;
+  };
+
+  type LinkProps = {
+    onClick?: OnClick;
     href: string;
-  }
+  };
 
   type Props = (ButtonProps | LinkProps) & {
     text: string;
@@ -34,14 +38,16 @@
     icon,
     activeColor = 'bg-slate-300',
     textColor = 'text-immich-fg dark:text-immich-dark-bg',
+    onClick,
+    href,
     disabled = false,
     shortcut = null,
     shortcutLabel = '',
-    ...rest
   }: Props = $props();
 
   const id = $props.id();
   const isActive = $derived($selectedIdStore === id);
+  const label = $derived(shortcutLabel || (shortcut ? computeShortcutLabel(shortcut) : ''));
 
   const handleClick = (event: MouseEvent) => {
     if (disabled) {
@@ -50,88 +56,51 @@
 
     // eslint-disable-next-line unicorn/no-optional-chaining-on-undeclared-variable
     $optionClickCallbackStore?.();
-    rest.onClick?.(event);
+    onClick?.(event);
   };
 
-  const computedShortcutLabel = $derived(shortcutLabel || (shortcut ? computeShortcutLabel(shortcut) : ''));
-
-  const handleShortcut = (event: KeyboardEvent & { currentTarget: Window | HTMLElement }) => {
-    if (disabled) {
-      return;
-    }
-
-    if ('href' in rest) {
-      rest.onClick?.(event);
-      void navigateTo(rest.href);
-    } else {
-      rest.onClick(event);
+  const handleShortcut = (event: KeyboardEvent) => {
+    onClick?.(event);
+    if (href) {
+      void navigateTo(href);
     }
   };
 </script>
 
 <svelte:window {@attach shortcuts(shortcut && !disabled ? [{ shortcut, onShortcut: handleShortcut }] : [])} />
 
-{#snippet content()}
-  {#if icon}
-    <Icon {icon} aria-hidden size="18" />
-  {/if}
-  <div class="w-full">
-    <div class="flex justify-between">
-      {text}
-      {#if computedShortcutLabel}
-        <span class="ps-4 text-gray-500">
-          {computedShortcutLabel}
-        </span>
-      {/if}
-    </div>
-    {#if subtitle}
-      <p class="text-xs text-gray-500">
-        {subtitle}
-      </p>
-    {/if}
-  </div>
-{/snippet}
-
-<!-- svelte-ignore a11y_click_events_have_key_events -->
-<!-- svelte-ignore a11y_mouse_events_have_key_events -->
-{#if 'href' in rest}
-  <li
+<li role="none">
+  <svelte:element
+    this={href ? 'a' : 'button'}
     {id}
-    onmouseover={() => ($selectedIdStore = id)}
-    onmouseleave={() => ($selectedIdStore = undefined)}
-    class={isActive && !disabled ? activeColor : 'bg-slate-100'}
-  >
-    <a
-      href={disabled ? undefined : rest.href}
-      onclick={handleClick}
-      class={[
-        'w-full p-4 text-start text-sm font-medium',
-        textColor,
-        'flex items-center gap-2 border-gray-200 focus:ring-2 focus:outline-none focus:ring-inset',
-        disabled ? 'cursor-not-allowed opacity-50' : 'cursor-pointer',
-      ]}
-      aria-disabled={disabled ? 'true' : undefined}
-      role="menuitem"
-    >
-      {@render content()}
-    </a>
-  </li>
-{:else}
-  <li
-    {id}
+    href={disabled ? undefined : href}
+    type={href ? undefined : 'button'}
+    role="menuitem"
+    tabindex="-1"
+    aria-disabled={disabled}
     onclick={handleClick}
-    onmouseover={() => ($selectedIdStore = id)}
+    onmouseenter={() => ($selectedIdStore = id)}
     onmouseleave={() => ($selectedIdStore = undefined)}
     class={[
-      'w-full p-4 text-start text-sm font-medium',
+      'flex w-full items-center gap-2 p-4 text-start text-sm font-medium focus:ring-2 focus:outline-none focus:ring-inset',
       textColor,
-      'flex items-center gap-2 border-gray-200 focus:ring-2 focus:outline-none focus:ring-inset',
       disabled ? 'cursor-not-allowed opacity-50' : 'cursor-pointer',
       isActive && !disabled ? activeColor : 'bg-slate-100',
     ]}
-    aria-disabled={disabled ? 'true' : undefined}
-    role="menuitem"
   >
-    {@render content()}
-  </li>
-{/if}
+    {#if icon}
+      <Icon {icon} aria-hidden size="18" />
+    {/if}
+    <span class="w-full">
+      <span class="flex justify-between">
+        {text}
+        {#if label}
+          <span class="ps-4 text-gray-500">{label}</span>
+        {/if}
+      </span>
+      {#if subtitle}
+        <span class="block text-xs text-gray-500">{subtitle}</span>
+      {/if}
+    </span>
+  </svelte:element>
+</li>

@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { HeaderButtonActionItem } from '#lib/types.ts';
+  import { getLinkProps } from '#lib/utils.ts';
   import { Button, type Variants } from '@immich/ui';
 
   type Props = {
@@ -17,7 +18,7 @@
     size="small"
     {color}
     leadingIcon={icon}
-    {...'href' in action ? { href: action.href } : {}}
+    {...getLinkProps(action)}
     onclick={(event: MouseEvent) => action.onAction?.({ event, action })}
     title={action.data?.title}
   >

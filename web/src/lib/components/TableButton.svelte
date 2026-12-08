@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { getLinkProps } from '#lib/utils.ts';
   import { IconButton, type ActionItem, type Size } from '@immich/ui';
 
   type Props = {
@@ -17,7 +18,7 @@
     color="primary"
     {icon}
     aria-label={title}
-    {...'href' in action ? { href: action.href } : {}}
+    {...getLinkProps(action)}
     onclick={(event: MouseEvent) => action.onAction?.({ event, action })}
   />
 {/if}

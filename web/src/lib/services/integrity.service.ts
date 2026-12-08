@@ -16,7 +16,7 @@ export const getIntegrityReportActions = ($t: MessageFormatter, reportType: Inte
   const Download: ActionItem = {
     title: $t('admin.download_csv'),
     icon: mdiDownload,
-    href: ApiRoute.integrityReportCsv(reportType),
+    onAction: () => location.assign(ApiRoute.integrityReportCsv(reportType)),
   };
 
   const Delete: ActionItem = {
@@ -33,7 +33,7 @@ export const getIntegrityReportItemActions = ($t: MessageFormatter, reportId: st
   const Download: ActionItem = {
     title: $t('download'),
     icon: mdiDownload,
-    href: ApiRoute.integrityReportFile(reportId),
+    onAction: () => location.assign(ApiRoute.integrityReportFile(reportId)),
     $if: () => reportType === IntegrityReport.UntrackedFile || reportType === IntegrityReport.ChecksumMismatch,
   };
 

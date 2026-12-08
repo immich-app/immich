@@ -44,7 +44,7 @@
 
   const getLinkForPath = (path: string) => Route.folders({ path });
 
-  const navigateToFolderHref = (folderName: string) => getLinkForPath(joinPaths(data.tree.path, folderName));
+  const getChildLink = (folderName: string) => getLinkForPath(joinPaths(data.tree.path, folderName));
 
   beforeNavigate(({ to, shallow, type }) => {
     if (shallow && type === 'goto') return;
@@ -113,7 +113,7 @@
   <TreeBreadcrumbs node={data.tree} icon={mdiFolderHome} title={$t('folders')} getLink={getLinkForPath} />
 
   <section class="mt-2 h-[calc(100%-(--spacing(25)))] immich-scrollbar overflow-auto" bind:this={folderScrollContainer}>
-    <TreeItemThumbnails items={data.tree.children} icon={mdiFolder} href={navigateToFolderHref} />
+    <TreeItemThumbnails items={data.tree.children} icon={mdiFolder} href={getChildLink} />
 
     <!-- Assets -->
     {#if data.pathAssets && data.pathAssets.length > 0}

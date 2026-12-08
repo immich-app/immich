@@ -82,7 +82,7 @@
     })(),
   );
 
-  const navigateToDuplicatesIndex = async () => goto(indexHref(duplicatesIndex));
+  const navigateToDuplicatesIndex = async () => goto(getIndexLink(duplicatesIndex));
 
   let hasDuplicates = $derived(duplicates.length > 0);
   const withConfirmation = async (callback: () => Promise<void>, prompt?: string, confirmText?: string) => {
@@ -211,12 +211,12 @@
     );
   };
 
-  const indexHref = (index: number) => Route.duplicatesUtility({ index: correctDuplicatesIndex(index) });
+  const getIndexLink = (index: number) => Route.duplicatesUtility({ index: correctDuplicatesIndex(index) });
 
-  let firstHref = $derived(indexHref(0));
-  let previousHref = $derived(indexHref(Math.max(duplicatesIndex - 1, 0)));
-  let nextHref = $derived(indexHref(Math.min(duplicatesIndex + 1, duplicates.length - 1)));
-  let lastHref = $derived(indexHref(duplicates.length - 1));
+  let firstHref = $derived(getIndexLink(0));
+  let previousHref = $derived(getIndexLink(Math.max(duplicatesIndex - 1, 0)));
+  let nextHref = $derived(getIndexLink(Math.min(duplicatesIndex + 1, duplicates.length - 1)));
+  let lastHref = $derived(getIndexLink(duplicates.length - 1));
 </script>
 
 <svelte:window

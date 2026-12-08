@@ -41,7 +41,7 @@
 
   const getLink = (path: string) => Route.tags({ path });
 
-  const navigationHref = (child: string) => getLink(joinPaths(tag.path, child));
+  const getChildLink = (child: string) => getLink(joinPaths(tag.path, child));
 
   const handleSetVisibility = (assetIds: string[]) => {
     timelineManager.removeAssets(assetIds);
@@ -70,11 +70,11 @@
     {#if tag.hasAssets}
       <Timeline enableRouting={true} bind:timelineManager {options} assetInteraction={assetMultiSelectManager}>
         {#snippet empty()}
-          <TreeItemThumbnails items={tag.children} icon={mdiTag} href={navigationHref} />
+          <TreeItemThumbnails items={tag.children} icon={mdiTag} href={getChildLink} />
         {/snippet}
       </Timeline>
     {:else}
-      <TreeItemThumbnails items={tag.children} icon={mdiTag} href={navigationHref} />
+      <TreeItemThumbnails items={tag.children} icon={mdiTag} href={getChildLink} />
     {/if}
   </section>
 </UserPageLayout>

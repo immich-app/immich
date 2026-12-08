@@ -4,6 +4,7 @@
   import { ToggleVisibility } from '#lib/constants.ts';
   import { createInfiniteQuery, executeMutation } from '#lib/queries/client.ts';
   import { getAllPeoplePagesQuery, updatePeopleMutation } from '#lib/queries/person.query.ts';
+  import { Route } from '#lib/route.ts';
   import { locale } from '#lib/stores/preferences.store.ts';
   import { getPeopleThumbnailUrl } from '#lib/utils.ts';
   import { handleError } from '#lib/utils/handle-error.ts';
@@ -50,7 +51,7 @@
   const handleSaveVisibility = async () => {
     const changes = Array.from(overrides, ([id, isHidden]) => ({ id, isHidden }));
     if (changes.length === 0) {
-      await goto('/people');
+      await goto(Route.people());
       return;
     }
 
@@ -62,7 +63,7 @@
         onSuccess: (results) => {
           showVisibilityToasts(results);
           overrides.clear();
-          void goto('/people');
+          void goto(Route.people());
         },
         onError: (error) =>
           handleError(error, $t('errors.unable_to_change_visibility', { values: { count: changes.length } })),
@@ -106,7 +107,7 @@
           variant="ghost"
           aria-label={$t('close')}
           icon={mdiClose}
-          href="/people"
+          href={Route.people()}
         />
         <IconButton
           shape="round"
