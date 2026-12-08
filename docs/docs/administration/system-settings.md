@@ -159,9 +159,9 @@ The map can be adjusted via [OpenMapTiles](https://openmaptiles.org/styles/) for
 Immich supports [Reverse Geocoding](/features/reverse-geocoding) and place search using a place dataset built from [OpenStreetMap](https://www.openstreetmap.org/copyright) data. The Cities dataset is included, and larger datasets download from the dataset mirror.
 
 - **Reverse Geocoding** turns lookups, place search, re-geocode requests and dataset updates on or off.
-- **Dataset** shows Cities as included, and the larger datasets with their download, their size on disk and the free space an install needs. When you change the dataset, you can tick **Re-geocode all photos** to look up every photo again once the new dataset is ready.
-- **Customize** overrides single parts of the dataset, such as the region. Photos outside a regional selection get no location.
-- **Dataset updates** downloads daily updates and the larger datasets from the dataset mirror, or turns downloads off. The mirror URL is under **Advanced**.
+- **Dataset** shows Cities as included, and the larger datasets with their download, their size on disk and the free space an install needs. The selected dataset shows a preview of its place names.
+- **Custom** starts from a preset and lets you choose the region and level of detail. Photos outside a regional selection get no location.
+- **Download nightly updates** keeps the dataset current. Turning it off selects Cities. The mirror URL is under **Advanced**.
 - **Dataset status** shows the dataset in use, the latest check and any error. **Update now** checks the mirror at once.
 - **Place data** lists the sources of the dataset in use with their licenses.
 

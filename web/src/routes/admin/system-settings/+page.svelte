@@ -221,7 +221,7 @@
       <SearchBar placeholder={$t('search_settings')} bind:name={searchQuery} showLoadingSpinner={false} />
     </div>
     {#each filteredSettings as { component: Component, title, subtitle, key, icon } (key)}
-      <SettingAccordion {title} {subtitle} {key} {icon}>
+      <SettingAccordion {title} {subtitle} {key} {icon} compactOnMobile={key === 'location'}>
         <Component />
       </SettingAccordion>
     {/each}

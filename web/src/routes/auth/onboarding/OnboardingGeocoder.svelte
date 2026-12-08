@@ -1,11 +1,9 @@
 <script lang="ts">
   import GeocoderDatasetPicker from '#lib/components/admin-settings/GeocoderDatasetPicker.svelte';
+  import GeocoderPrivacy from '#lib/components/admin-settings/GeocoderPrivacy.svelte';
   import SettingSwitch from '#lib/components/shared-components/settings/SettingSwitch.svelte';
-  import { openStreetMapCopyrightUrl } from '#lib/constants.ts';
-  import FormatMessage from '#lib/elements/FormatMessage.svelte';
   import { createMutation, createPreloadedQuery, createQuery, queryClient } from '#lib/queries/client.ts';
   import {
-    getAdminConfigDefaultsQuery,
     getAdminConfigFieldsQuery,
     getAdminConfigQuery,
     updateAdminConfigMutation,
@@ -15,7 +13,7 @@
   import { locale } from '#lib/stores/preferences.store.ts';
   import { getByteUnitString } from '#lib/utils/byte-units.ts';
   import { nightlyUpperBound, type DatasetChoice } from '#lib/utils/geocoder-display.ts';
-  import { getGeocoderMirror, getGeocoderOverrides, newRequestId } from '#lib/utils/geocoder.ts';
+  import { getGeocoderOverrides, newRequestId } from '#lib/utils/geocoder.ts';
   import {
     GeocoderPreset,
     GeocoderUpdates,
@@ -28,7 +26,6 @@
 
   const server = createPreloadedQuery(getServerConfigQuery);
   const upgrade = $derived(server.data.isOnboarded);
-  const defaults = createQuery(getAdminConfigDefaultsQuery);
   const requestRegeocode = createMutation(createGeocodeRequestMutation);
   let regeocode = $state(false);
   let requestId: string | undefined;
@@ -88,23 +85,6 @@
   const nightly = (preset: GeocoderPreset) => catalog?.presets.find((card) => card.preset === preset)?.nightlyBytes;
   const cities = $derived(nightly(GeocoderPreset.Cities));
   const largest = $derived(nightly(GeocoderPreset.Max));
-  const mirror = $derived(getGeocoderMirror(saved.mirrorUrl));
-  const mirrorAddress = $derived.by(() => {
-    if (!mirror.isLocal) return mirror.address;
-    const path = new URL(saved.mirrorUrl).pathname;
-    try {
-      return decodeURIComponent(path);
-    } catch {
-      return path;
-    }
-  });
-  const privacyKey = $derived(
-    mirror.isLocal
-      ? 'admin.geocoder_privacy_local'
-      : saved.mirrorUrl === defaults.data?.reverseGeocoding.geocoder.mirrorUrl
-        ? 'admin.geocoder_privacy_futo'
-        : 'admin.geocoder_privacy',
-  );
   const emptyCustomize: AdminConfigGeocoderCustomizeDto = {
     region: null,
     mode: null,
@@ -196,23 +176,5 @@
       if (!value) picked = GeocoderPreset.Cities;
     }}
   />
-  <p class="text-xs/[17px] text-neutral-600 dark:text-neutral-400">
-    {#if updates}
-      <FormatMessage key={privacyKey} values={{ host: mirrorAddress }}>
-        {#snippet children({ message })}<bdi class="wrap-anywhere">{message}</bdi>{/snippet}
-      </FormatMessage>
-    {:else}
-      {$t('admin.geocoder_nightly_off')}
-    {/if}
-    <FormatMessage key="admin.geocoder_attribution">
-      {#snippet children({ message })}<a
-          class="text-primary underline"
-          href={openStreetMapCopyrightUrl}
-          target="_blank"
-          rel="noreferrer"
-        >
-          {message}
-        </a>{/snippet}
-    </FormatMessage>
-  </p>
+  <GeocoderPrivacy mirrorUrl={saved.mirrorUrl} {updates} />
 </div>

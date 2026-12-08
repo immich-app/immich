@@ -6,11 +6,8 @@
   import SystemConfigButtonRow from '#lib/components/shared-components/settings/SystemConfigButtonRow.svelte';
   import { SettingInputFieldType } from '#lib/constants.ts';
   import FormatMessage from '#lib/elements/FormatMessage.svelte';
-  import { createPreloadedQuery, executeMutation } from '#lib/queries/client.ts';
+  import { createPreloadedQuery } from '#lib/queries/client.ts';
   import { getAdminConfigQuery } from '#lib/queries/config-admin.query.ts';
-  import { createGeocodeRequestMutation } from '#lib/queries/geocoder.query.ts';
-  import { isGeocoderSelectionChanged, newRequestId } from '#lib/utils/geocoder.ts';
-  import type { AdminConfigDto } from '@immich/sdk';
   import { Link } from '@immich/ui';
   import { cloneDeep } from 'lodash-es';
   import { t } from 'svelte-i18n';
@@ -20,27 +17,6 @@
   const config = $derived(query.data);
 
   let configToEdit = $state(cloneDeep(config));
-  let regeocode = $state(false);
-  let regeocodeOnSave = false;
-
-  const handleBeforeSave = () => {
-    const { enabled, geocoder } = configToEdit.reverseGeocoding;
-    regeocodeOnSave = regeocode && enabled && isGeocoderSelectionChanged(geocoder, config.reverseGeocoding.geocoder);
-    return Promise.resolve(true);
-  };
-
-  const handleSave = async ({ reverseGeocoding }: AdminConfigDto) => {
-    regeocode = false;
-    if (!regeocodeOnSave) {
-      return;
-    }
-
-    regeocodeOnSave = false;
-    const { preset, customize } = reverseGeocoding.geocoder;
-    await executeMutation(createGeocodeRequestMutation, [
-      { geocodeRequestCreateDto: { requestId: newRequestId(), preset, customize } },
-    ]);
-  };
 </script>
 
 <div class="mt-2">
@@ -79,7 +55,7 @@
           </div>
         </SettingAccordion>
 
-        <SettingAccordion key="reverse-geocoding" title={$t('admin.map_reverse_geocoding_settings')}>
+        <SettingAccordion compactOnMobile key="reverse-geocoding" title={$t('admin.map_reverse_geocoding_settings')}>
           {#snippet subtitleSnippet()}
             <p class="text-sm dark:text-immich-dark-fg">
               <FormatMessage key="admin.map_manage_reverse_geocoding_settings">
@@ -89,7 +65,7 @@
               </FormatMessage>
             </p>
           {/snippet}
-          <div class="ms-4 mt-4 flex flex-col gap-4">
+          <div class="mt-4 flex flex-col gap-4 sm:ms-4">
             <SettingSwitch
               title={$t('admin.map_reverse_geocoding_enable_description')}
               key="reverseGeocoding.enabled"
@@ -103,17 +79,11 @@
               saved={config.reverseGeocoding.geocoder}
               enabled={configToEdit.reverseGeocoding.enabled}
               savedEnabled={config.reverseGeocoding.enabled}
-              bind:regeocode
             />
           </div>
         </SettingAccordion>
 
-        <SystemConfigButtonRow
-          bind:configToEdit
-          keys={['map', 'reverseGeocoding']}
-          onBeforeSave={handleBeforeSave}
-          onSave={handleSave}
-        />
+        <SystemConfigButtonRow bind:configToEdit keys={['map', 'reverseGeocoding']} />
       </div>
     </form>
   </div>

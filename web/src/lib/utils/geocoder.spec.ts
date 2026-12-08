@@ -1,25 +1,7 @@
 import { UUID_REGEX } from '#lib/constants.ts';
-import {
-  getGeocoderMirror,
-  getGeocoderOverrides,
-  isGeocoderSelectionChanged,
-  newRequestId,
-} from '#lib/utils/geocoder.ts';
-import { GeocoderPreset } from '@immich/sdk';
+import { getGeocoderMirror, getGeocoderOverrides, newRequestId } from '#lib/utils/geocoder.ts';
 
 const customize = { region: null, mode: null, quality: null, poiTier: null, water: null, names: null };
-
-describe('isGeocoderSelectionChanged', () => {
-  it.each([
-    ['the same preset and overrides', GeocoderPreset.Cities, customize, false],
-    ['another preset', GeocoderPreset.Standard, customize, true],
-    ['another override', GeocoderPreset.Cities, { ...customize, region: 'europe' }, true],
-  ])('reports %s', (_, preset, overrides, changed) => {
-    expect(
-      isGeocoderSelectionChanged({ preset, customize: overrides }, { preset: GeocoderPreset.Cities, customize }),
-    ).toBe(changed);
-  });
-});
 
 describe('getGeocoderOverrides', () => {
   it('keeps only the axes that override the preset', () => {

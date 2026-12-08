@@ -1,123 +1,151 @@
 <script lang="ts">
   import GeocoderCredits from '#lib/components/GeocoderCredits.svelte';
-  import GeocoderPresetCards from '#lib/components/admin-settings/GeocoderPresetCards.svelte';
+  import GeocoderDatasetPicker from '#lib/components/admin-settings/GeocoderDatasetPicker.svelte';
+  import GeocoderPrivacy from '#lib/components/admin-settings/GeocoderPrivacy.svelte';
   import GeocoderStatus from '#lib/components/admin-settings/GeocoderStatus.svelte';
   import SettingAccordion from '#lib/components/shared-components/settings/SettingAccordion.svelte';
   import SettingInputField from '#lib/components/shared-components/settings/SettingInputField.svelte';
-  import SettingSelect from '#lib/components/shared-components/settings/SettingSelect.svelte';
+  import SettingSourceHint from '#lib/components/shared-components/settings/SettingSourceHint.svelte';
+  import SettingSwitch from '#lib/components/shared-components/settings/SettingSwitch.svelte';
   import { SettingInputFieldType } from '#lib/constants.ts';
   import { createQuery } from '#lib/queries/client.ts';
-  import type { AdminConfigKey } from '#lib/queries/config-admin.query.ts';
+  import { getAdminConfigFieldsQuery } from '#lib/queries/config-admin.query.ts';
   import { getGeocoderPresetsQuery, getGeocoderStatusQuery } from '#lib/queries/geocoder.query.ts';
-  import { getGeocoderOverrides, isGeocoderSelectionChanged } from '#lib/utils/geocoder.ts';
-  import { GeocoderUpdates, type AdminConfigGeocoderDto, type GeocoderAxesDto } from '@immich/sdk';
-  import { Alert, Checkbox, Heading, Label, Text } from '@immich/ui';
-  import { t, type Translations } from 'svelte-i18n';
+  import { locale } from '#lib/stores/preferences.store.ts';
+  import { nightlyUpperBound, type DatasetChoice } from '#lib/utils/geocoder-display.ts';
+  import { getGeocoderOverrides } from '#lib/utils/geocoder.ts';
+  import { GeocoderPreset, GeocoderUpdates, type AdminConfigGeocoderDto } from '@immich/sdk';
+  import { Heading } from '@immich/ui';
+  import { isEqual } from 'lodash-es';
+  import { t } from 'svelte-i18n';
 
   type Props = {
     geocoder: AdminConfigGeocoderDto;
     saved: AdminConfigGeocoderDto;
     enabled: boolean;
     savedEnabled: boolean;
-    regeocode?: boolean;
   };
-
-  let { geocoder = $bindable(), saved, enabled, savedEnabled, regeocode = $bindable(false) }: Props = $props();
-
-  type Axis = keyof AdminConfigGeocoderDto['customize'] & keyof GeocoderAxesDto;
-
-  const axes: { axis: Axis; key: AdminConfigKey; title: Translations }[] = [
-    { axis: 'region', key: 'reverseGeocoding.geocoder.customize.region', title: 'admin.geocoder_region' },
-    { axis: 'mode', key: 'reverseGeocoding.geocoder.customize.mode', title: 'admin.geocoder_coverage' },
-    { axis: 'quality', key: 'reverseGeocoding.geocoder.customize.quality', title: 'admin.geocoder_precision' },
-    { axis: 'poiTier', key: 'reverseGeocoding.geocoder.customize.poiTier', title: 'admin.geocoder_points_of_interest' },
-    { axis: 'water', key: 'reverseGeocoding.geocoder.customize.water', title: 'admin.geocoder_water' },
-    { axis: 'names', key: 'reverseGeocoding.geocoder.customize.names', title: 'admin.geocoder_search_names' },
-  ];
-
-  const statusQuery = createQuery(() => ({ ...getGeocoderStatusQuery(), enabled: savedEnabled }));
-  const presetsQuery = createQuery(() => ({ ...getGeocoderPresetsQuery(getGeocoderOverrides(geocoder)), enabled }));
-  const catalog = $derived(presetsQuery.data);
-  const selectionChanged = $derived(isGeocoderSelectionChanged(geocoder, saved));
+  let { geocoder = $bindable(), saved, enabled, savedEnabled }: Props = $props();
+  const statusQuery = createQuery(() => ({ ...getGeocoderStatusQuery(), enabled: savedEnabled && enabled }));
   const credits = $derived(statusQuery.data?.credits ?? []);
-
-  const axisOptions = (axis: Axis) => {
-    const current = geocoder.customize[axis];
-    const values = catalog?.axes[axis] ?? [];
-    const known = current === null || values.some(({ value }) => value === current);
-    return [
-      { value: '', text: $t('admin.geocoder_preset_default') },
-      ...values.map(({ value, label }) => ({ value, text: label })),
-      ...(known ? [] : [{ value: current, text: current }]),
-    ];
-  };
-
-  const setAxis = (axis: Axis, value: string | number) => {
-    geocoder.customize[axis] = value === '' ? null : String(value);
-  };
+  const fields = createQuery(getAdminConfigFieldsQuery);
+  const lockedField = $derived(
+    fields.data?.find(
+      ({ key, isEditable }) =>
+        !isEditable &&
+        (key === 'reverseGeocoding.geocoder.preset' ||
+          key === 'reverseGeocoding.geocoder.updates' ||
+          key.startsWith('reverseGeocoding.geocoder.customize.')),
+    ),
+  );
+  const updates = $derived(geocoder.updates === GeocoderUpdates.Mirror);
+  const catalogQuery = createQuery(() => ({ ...getGeocoderPresetsQuery({ updates: geocoder.updates }), enabled }));
+  const catalog = $derived(catalogQuery.data);
+  const offered = $derived(catalog?.presets.filter((card) => card.available && card.selection));
+  const customStart = $derived(offered?.find((card) => card.preset === GeocoderPreset.Standard) ?? offered?.[0]);
+  const custom = $derived(getGeocoderOverrides(geocoder));
+  const selection = $derived({
+    ...catalog?.presets.find((card) => card.preset === geocoder.preset)?.selection,
+    ...custom,
+  });
+  let pendingCustom = $state.raw<AdminConfigGeocoderDto>();
+  const choice = $derived(
+    updates
+      ? Object.keys(custom).length > 0 || pendingCustom === geocoder
+        ? 'custom'
+        : geocoder.preset
+      : GeocoderPreset.Cities,
+  );
+  let planned = $state<typeof custom>({});
+  const debounceMs = 250;
+  $effect(() => {
+    const overrides = custom;
+    const timer = setTimeout(() => (planned = overrides), debounceMs);
+    return () => clearTimeout(timer);
+  });
+  const preview = createQuery(() => ({
+    ...getGeocoderPresetsQuery({ ...planned, updates: geocoder.updates }),
+    enabled: enabled && updates && choice === 'custom' && Object.keys(planned).length > 0,
+    placeholderData: undefined,
+  }));
+  const checkingCustom = $derived(!isEqual(custom, planned) || preview.isLoading);
+  const customCard = $derived(
+    choice !== 'custom'
+      ? customStart
+      : checkingCustom
+        ? undefined
+        : (Object.keys(custom).length > 0 ? preview.data : catalog)?.presets.find(
+            (card) => card.preset === geocoder.preset,
+          ),
+  );
+  const largest = $derived(catalog?.presets.find((card) => card.preset === GeocoderPreset.Max)?.nightlyBytes);
+  const emptyCustomize = { region: null, mode: null, quality: null, poiTier: null, water: null, names: null };
+  function startFrom(preset: GeocoderPreset) {
+    const base = catalog?.presets.find((card) => card.preset === preset)?.selection;
+    geocoder = { ...geocoder, preset, customize: { ...emptyCustomize, ...base } };
+    pendingCustom = base ? undefined : geocoder;
+  }
+  $effect(() => {
+    if (
+      pendingCustom === geocoder &&
+      catalog?.presets.some((card) => card.preset === geocoder.preset && card.selection)
+    ) {
+      startFrom(geocoder.preset);
+    }
+  });
+  function pick(row: DatasetChoice) {
+    if (row === 'custom') {
+      startFrom(customStart?.preset ?? GeocoderPreset.Standard);
+    } else {
+      pendingCustom = undefined;
+      geocoder = { ...geocoder, preset: row, customize: { ...emptyCustomize } };
+    }
+  }
 </script>
 
 <div class="flex flex-col gap-4">
   {#if enabled}
-    {#if savedEnabled}
-      <GeocoderStatus updatesEnabled={saved.updates === GeocoderUpdates.Mirror} />
-    {/if}
-
-    <GeocoderPresetCards
-      bind:preset={geocoder.preset}
+    <div>
+      <Heading size="small" color="primary">{$t('admin.geocoder_upgrade_title')}</Heading>
+      <p class="text-sm text-neutral-600 dark:text-neutral-400">{$t('admin.geocoder_settings_intro')}</p>
+    </div>
+    {#if savedEnabled}<GeocoderStatus updatesEnabled={saved.updates === GeocoderUpdates.Mirror} />{/if}
+    <GeocoderDatasetPicker
+      settings
+      {choice}
       {catalog}
-      isError={presetsQuery.isError}
-      updates={geocoder.updates}
-      serving={statusQuery.data?.serving ?? null}
+      checking={catalogQuery.isLoading}
+      locked={!!lockedField}
+      {updates}
+      base={geocoder.preset}
+      {selection}
+      {customCard}
+      {checkingCustom}
+      onPick={pick}
+      onBase={startFrom}
+      onAxis={(axis, value) => {
+        pendingCustom = undefined;
+        geocoder.customize[axis] = value;
+      }}
+      onRetry={() => void catalogQuery.refetch()}
     />
-
-    {#if selectionChanged}
-      <div class="flex items-start gap-2">
-        <Checkbox id="geocoder-regeocode" size="tiny" bind:checked={regeocode} />
-        <div class="flex flex-col">
-          <Label label={$t('admin.geocoder_regeocode')} for="geocoder-regeocode" size="small" />
-          <Text size="tiny" color="muted">{$t('admin.geocoder_regeocode_description')}</Text>
-        </div>
-      </div>
-    {/if}
-
-    <SettingAccordion
-      key="geocoder-customize"
-      title={$t('admin.geocoder_customize')}
-      subtitle={$t('admin.geocoder_customize_description')}
-    >
-      <div class="mt-4 flex flex-col">
-        {#if geocoder.customize.region !== null}
-          <Alert size="small" color="warning" class="mb-4">{$t('admin.geocoder_region_warning')}</Alert>
-        {/if}
-        {#each axes as { axis, key, title } (axis)}
-          <SettingSelect
-            label={$t(title)}
-            name="geocoder-{axis}"
-            {key}
-            value={geocoder.customize[axis] ?? ''}
-            options={axisOptions(axis)}
-            isEdited={geocoder.customize[axis] !== saved.customize[axis]}
-            onSelect={(value) => setAxis(axis, value)}
-          />
-        {/each}
-      </div>
-    </SettingAccordion>
-
-    <SettingSelect
-      label={$t('admin.geocoder_updates_setting')}
-      desc={$t('admin.geocoder_updates_setting_description')}
-      name="geocoder-updates"
-      key="reverseGeocoding.geocoder.updates"
-      value={geocoder.updates}
-      options={[
-        { value: GeocoderUpdates.Off, text: $t('admin.geocoder_updates_off') },
-        { value: GeocoderUpdates.Mirror, text: $t('admin.geocoder_updates_mirror') },
-      ]}
-      isEdited={geocoder.updates !== saved.updates}
-      onSelect={(value) => (geocoder.updates = value as GeocoderUpdates)}
+    <SettingSourceHint field={lockedField} />
+    {#if choice === 'custom' && selection.region && selection.region !== 'planet'}<p class="text-sm text-warning-800">
+        {$t('admin.geocoder_region_warning')}
+      </p>{/if}
+    <SettingSwitch
+      title={$t('admin.geocoder_nightly')}
+      checked={updates}
+      disabled={!!lockedField}
+      subtitle={typeof largest === 'number'
+        ? $t('admin.geocoder_settings_nightly_sizes', { values: { largest: nightlyUpperBound(largest, $locale) } })
+        : $t('admin.geocoder_settings_nightly')}
+      onToggle={(value) => {
+        geocoder.updates = value ? GeocoderUpdates.Mirror : GeocoderUpdates.Off;
+        if (!value) pick(GeocoderPreset.Cities);
+      }}
     />
-
+    <GeocoderPrivacy settings mirrorUrl={geocoder.mirrorUrl} {updates} />
     <SettingAccordion key="geocoder-advanced" title={$t('advanced')}>
       <div class="mt-4">
         <SettingInputField

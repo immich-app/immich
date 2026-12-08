@@ -1,4 +1,4 @@
-import { UUID_REGEX } from '#lib/constants.ts';
+import en from '#i18n/en.json';
 import { Route } from '#lib/route.ts';
 import type { MockData } from '#test/common/data.ts';
 import type { App } from '#test/unit/app.ts';
@@ -12,6 +12,7 @@ import {
   GeocoderUpdates,
   ManualJobName,
 } from '@immich/sdk';
+import { addMessages, locale } from 'svelte-i18n';
 import { describe, expect } from 'vitest';
 import { page } from 'vitest/browser';
 import Page from './+page.svelte';
@@ -66,6 +67,7 @@ const enableGeocoder = (data: MockData, updates = GeocoderUpdates.Mirror) => {
     })),
     axes: {
       ...data.geocoderPresets.axes,
+      poiTier: [{ value: 'all', label: 'All', count: 19 }],
       region: [
         { value: 'planet', label: 'Planet (entire world)' },
         { value: 'europe', label: 'Europe' },
@@ -75,7 +77,6 @@ const enableGeocoder = (data: MockData, updates = GeocoderUpdates.Mirror) => {
 };
 
 const preset = (name: string) => page.getByRole('radio', { name, exact: false });
-const regeocodeCheckbox = () => page.getByRole('checkbox', { name: 'admin.geocoder_regeocode', exact: true });
 const updateNowButton = () => page.getByRole('button', { name: 'admin.geocoder_update_now', exact: true });
 
 describe('reverse geocoding settings', () => {
@@ -114,13 +115,40 @@ describe('reverse geocoding settings', () => {
     await expect.element(page.getByText(credit.notices[0])).toBeVisible();
   });
 
-  test('offers every preset with the bundled size before the first dataset check', async ({ render, app }) => {
+  test('shows the planner sizes on every preset once the catalog arrives', async ({ data, render, app, api }) => {
+    enableGeocoder(data);
+    const pending = Promise.withResolvers<void>();
+    api.on({
+      getGeocoderPresets: async () => {
+        await pending.promise;
+        return { json: data.geocoderPresets };
+      },
+    });
     await render(Page, load);
     await open(app);
+    addMessages('en', en);
+    await locale.set('en');
+    try {
+      await expect.element(preset('Cities')).toHaveAccessibleName(/Checking sizes/);
+      pending.resolve();
+      for (const name of ['Cities', 'Places and landmarks', 'Streets', 'Maximum quality', 'Custom']) {
+        await expect
+          .element(page.getByRole('radio', { name: new RegExp('^' + name + ' ') }))
+          .toHaveAccessibleName(/94 MiB download · 143 MiB on disk · 400 MiB free for updates/);
+      }
+      await expect.element(preset('Maximum quality')).toHaveAccessibleName(/about 19 named places and exact borders/);
+      await expect.element(page.getByText(/your system may report them as cached memory/)).toBeVisible();
+    } finally {
+      pending.resolve();
+      await locale.set('dev');
+    }
+  });
 
-    await expect.element(page.getByText('admin.geocoder_preset_disk', { exact: true })).toBeVisible();
-    await expect.element(page.getByText('admin.geocoder_preset_sizes_unknown', { exact: true }).first()).toBeVisible();
-    await expect.element(preset('admin.geocoder_preset_max')).toBeEnabled();
+  test('shows Cities when the mirror is unavailable', async ({ render, app }) => {
+    await render(Page, load);
+    await open(app);
+    await expect.element(preset('admin.geocoder_preset_cities')).toBeEnabled();
+    await expect.element(preset('admin.geocoder_preset_max')).toBeDisabled();
   });
 
   test('reports presets that fail to load', async ({ data, render, api, app }) => {
@@ -129,7 +157,7 @@ describe('reverse geocoding settings', () => {
     await render(Page, load);
     await open(app);
 
-    await expect.element(page.getByText('errors.failed_to_load_geocoder_presets', { exact: true })).toBeVisible();
+    await expect.element(page.getByText('admin.geocoder_unreachable', { exact: true })).toBeVisible();
   });
 
   test('keeps a saved override the catalog does not list', async ({ data, render, app }) => {
@@ -137,7 +165,7 @@ describe('reverse geocoding settings', () => {
     data.adminConfig.reverseGeocoding.geocoder.customize.region = 'test';
     await render(Page, load);
     await open(app);
-    await app.admin.settings.open('admin.geocoder_customize');
+    await preset('admin.geocoder_custom').click();
 
     await expect.element(page.getByRole('combobox', { name: 'admin.geocoder_region' })).toHaveValue('test');
     await expect.element(page.getByText('admin.geocoder_region_warning', { exact: true })).toBeVisible();
@@ -153,23 +181,14 @@ describe('reverse geocoding settings', () => {
     await expect.element(preset('admin.geocoder_preset_standard')).toBeEnabled();
   });
 
-  test('requests a re-geocode of the saved selection after saving a new preset', async ({
-    data,
-    render,
-    settle,
-    api,
-    app,
-  }) => {
+  test('saves the selected dataset and shows its preview', async ({ data, render, settle, api, app }) => {
     enableGeocoder(data);
     await render(Page, load);
     await open(app);
-    await expect.element(regeocodeCheckbox()).not.toBeInTheDocument();
-
     await preset('admin.geocoder_preset_standard').click();
-    await regeocodeCheckbox().click();
+    await expect.element(preset('admin.geocoder_preset_standard')).toHaveAccessibleName(/admin.geocoder_preview/);
     await app.admin.settings.saveButton.click();
     await settle();
-
     expect(api.updateAdminConfig).toHaveBeenCalledWith({
       body: expect.objectContaining({
         reverseGeocoding: expect.objectContaining({
@@ -177,101 +196,45 @@ describe('reverse geocoding settings', () => {
         }),
       }),
     });
-    expect(api.createGeocodeRequest).toHaveBeenCalledWith({
-      body: {
-        requestId: expect.stringMatching(UUID_REGEX),
-        preset: GeocoderPreset.Standard,
-        customize: data.adminConfig.reverseGeocoding.geocoder.customize,
-      },
+    expect(api.createGeocodeRequest).not.toHaveBeenCalled();
+  });
+
+  test('turns off nightly updates and saves the bundled Cities selection', async ({
+    data,
+    render,
+    settle,
+    api,
+    app,
+  }) => {
+    enableGeocoder(data);
+    await render(Page, load);
+    await open(app);
+    await preset('admin.geocoder_preset_standard').click();
+    await page.getByRole('switch', { name: 'admin.geocoder_nightly' }).click();
+    await expect.element(preset('admin.geocoder_preset_cities')).toBeChecked();
+    await expect.element(preset('admin.geocoder_preset_standard')).toBeDisabled();
+    await app.admin.settings.saveButton.click();
+    await settle();
+    expect(api.updateAdminConfig).toHaveBeenCalledWith({
+      body: expect.objectContaining({
+        reverseGeocoding: expect.objectContaining({
+          geocoder: expect.objectContaining({ updates: GeocoderUpdates.Off, preset: GeocoderPreset.Cities }),
+        }),
+      }),
     });
-    await expect.element(regeocodeCheckbox()).not.toBeInTheDocument();
-  });
-
-  test('saves a new preset without a re-geocode unless one is requested', async ({
-    data,
-    render,
-    settle,
-    api,
-    app,
-  }) => {
-    enableGeocoder(data);
-    await render(Page, load);
-    await open(app);
-
-    await preset('admin.geocoder_preset_streets').click();
-    await app.admin.settings.saveButton.click();
-    await settle();
-
-    expect(api.updateAdminConfig).toHaveBeenCalled();
-    expect(api.createGeocodeRequest).not.toHaveBeenCalled();
-  });
-
-  test('does not request a re-geocode when the preset is changed back before saving', async ({
-    data,
-    render,
-    settle,
-    api,
-    app,
-  }) => {
-    enableGeocoder(data);
-    await render(Page, load);
-    await open(app);
-
-    await preset('admin.geocoder_preset_standard').click();
-    await regeocodeCheckbox().click();
-    await preset('admin.geocoder_preset_cities').click();
-    await app.admin.settings.saveButton.click();
-    await settle();
-
-    expect(api.createGeocodeRequest).not.toHaveBeenCalled();
-  });
-
-  test('warns that a downloaded preset needs dataset updates', async ({ data, render, app }) => {
-    enableGeocoder(data, GeocoderUpdates.Off);
-    await render(Page, load);
-    await open(app);
-
-    await expect
-      .element(page.getByText('admin.geocoder_preset_needs_updates', { exact: true }))
-      .not.toBeInTheDocument();
-    await preset('admin.geocoder_preset_standard').click();
-    await expect.element(page.getByText('admin.geocoder_preset_needs_updates', { exact: true })).toBeVisible();
-  });
-
-  test('does not warn about a downloaded preset that is already serving', async ({ data, render, app }) => {
-    enableGeocoder(data, GeocoderUpdates.Off);
-    data.adminConfig.reverseGeocoding.geocoder.preset = GeocoderPreset.Streets;
-    data.geocoderStatus.desiredPreset = GeocoderPreset.Streets;
-    data.geocoderStatus.serving = {
-      name: 'live-2026-12-03',
-      source: GeocoderSource.Live,
-      buildDate: '2026-12-03',
-      preset: GeocoderPreset.Streets,
-      selection,
-      bytes: 400 * 1024 ** 2,
-    };
-    await render(Page, load);
-    await open(app);
-
-    await expect.element(preset('admin.geocoder_preset_streets')).toBeChecked();
-    await expect.element(page.getByText('admin.geocoder_serving', { exact: true })).toBeVisible();
-    await expect
-      .element(page.getByText('admin.geocoder_preset_needs_updates', { exact: true }))
-      .not.toBeInTheDocument();
   });
 
   test('sizes the presets with the Customise overrides', async ({ data, render, settle, api, app }) => {
     enableGeocoder(data);
     await render(Page, load);
     await open(app);
-    await app.admin.settings.open('admin.geocoder_customize');
+    await preset('admin.geocoder_custom').click();
 
-    await page.getByRole('combobox', { name: 'admin.geocoder_region' }).selectOptions('Europe');
+    await page.getByRole('combobox', { name: 'admin.geocoder_region' }).selectOptions('europe');
     await settle();
 
-    expect(api.getGeocoderPresets).toHaveBeenCalledWith({ params: { region: 'europe' } });
+    await expect.poll(() => api.getGeocoderPresets.calls.some((call) => call.params?.region === 'europe')).toBe(true);
     await expect.element(page.getByText('admin.geocoder_region_warning', { exact: true })).toBeVisible();
-    await expect.element(regeocodeCheckbox()).toBeVisible();
   });
 
   test('locks the preset cards set by an environment variable', async ({ data, render, app }) => {

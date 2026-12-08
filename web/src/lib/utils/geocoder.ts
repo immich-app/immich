@@ -1,33 +1,6 @@
-import {
-  GeocoderPhase,
-  GeocoderPreset,
-  type AdminConfigGeocoderDto,
-  type GeocoderPresetDto,
-  type GeocoderStatusResponseDto,
-} from '@immich/sdk';
+import { GeocoderPhase, type AdminConfigGeocoderDto, type GeocoderStatusResponseDto } from '@immich/sdk';
 import { isEqual } from 'lodash-es';
 import type { Translations } from 'svelte-i18n';
-
-type Selection = Pick<AdminConfigGeocoderDto, 'preset' | 'customize'>;
-
-export const geocoderPresetText: Record<GeocoderPreset, { title: Translations; description: Translations }> = {
-  [GeocoderPreset.Cities]: {
-    title: 'admin.geocoder_preset_cities',
-    description: 'admin.geocoder_preset_cities_description',
-  },
-  [GeocoderPreset.Standard]: {
-    title: 'admin.geocoder_preset_standard',
-    description: 'admin.geocoder_preset_standard_description',
-  },
-  [GeocoderPreset.Streets]: {
-    title: 'admin.geocoder_preset_streets',
-    description: 'admin.geocoder_preset_streets_description',
-  },
-  [GeocoderPreset.Max]: {
-    title: 'admin.geocoder_preset_max',
-    description: 'admin.geocoder_preset_max_description',
-  },
-};
 
 export const geocoderPhaseText: Record<GeocoderPhase, Translations> = {
   [GeocoderPhase.Checking]: 'admin.geocoder_phase_checking',
@@ -55,14 +28,6 @@ export const isGeocoderInstalling = ({
 }: Pick<GeocoderStatusResponseDto, 'serving' | 'desiredPreset' | 'desiredSelection'>) =>
   !!serving &&
   (serving.preset !== desiredPreset || (!!desiredSelection && !isEqual(desiredSelection, serving.selection)));
-
-export const isGeocoderServingPreset = (
-  serving: GeocoderStatusResponseDto['serving'],
-  { preset, selection }: Pick<GeocoderPresetDto, 'preset' | 'selection'>,
-) => !!serving && !!selection && serving.preset === preset && isEqual(serving.selection, selection);
-
-export const isGeocoderSelectionChanged = (edited: Selection, saved: Selection) =>
-  edited.preset !== saved.preset || !isEqual(edited.customize, saved.customize);
 
 export const getGeocoderOverrides = ({ customize }: Pick<AdminConfigGeocoderDto, 'customize'>) =>
   Object.fromEntries(Object.entries(customize).filter(([, value]) => value !== null)) as Partial<

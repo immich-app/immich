@@ -5,12 +5,8 @@
   import { Route } from '#lib/route.ts';
   import { locale } from '#lib/stores/preferences.store.ts';
   import { getByteUnitString } from '#lib/utils/byte-units.ts';
-  import {
-    geocoderPhaseText,
-    geocoderPresetText,
-    isGeocoderInstalling,
-    isGeocoderUpdating,
-  } from '#lib/utils/geocoder.ts';
+  import { datasetNames } from '#lib/utils/geocoder-display.ts';
+  import { geocoderPhaseText, isGeocoderInstalling, isGeocoderUpdating } from '#lib/utils/geocoder.ts';
   import { GeocoderSource, QueueName, type GeocoderPreset } from '@immich/sdk';
   import { Alert, Button, Text } from '@immich/ui';
   import { mdiRefresh } from '@mdi/js';
@@ -27,14 +23,14 @@
   const status = $derived(query.data);
   const update = createMutation(updateGeocoderDatasetMutation);
 
-  const presetTitle = (preset?: GeocoderPreset | null) => (preset ? $t(geocoderPresetText[preset].title) : '');
+  const presetTitle = (preset?: GeocoderPreset | null) => (preset ? $t(datasetNames[preset]) : '');
   const formatDate = (date: string) => DateTime.fromISO(date).toLocaleString(DateTime.DATE_MED, { locale: $locale });
   const formatDateTime = (date: string) =>
     DateTime.fromISO(date).toLocaleString(DateTime.DATETIME_MED, { locale: $locale });
 </script>
 
 {#if status?.enabled}
-  <section class="flex flex-col gap-2" aria-label={$t('admin.geocoder_status')}>
+  <section class="flex flex-col gap-2 rounded-2xl bg-primary/5 p-4" aria-label={$t('admin.geocoder_status')}>
     <div class="flex flex-wrap items-start justify-between gap-2">
       <div class="flex flex-col gap-1">
         {#if status.serving}
