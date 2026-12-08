@@ -25132,6 +25132,10 @@
           "download": {
             "description": "Current dataset download",
             "properties": {
+              "custom": {
+                "description": "Whether this download uses customized dataset options",
+                "type": "boolean"
+              },
               "percent": {
                 "description": "Percentage of compressed dataset bytes received",
                 "maximum": 100,

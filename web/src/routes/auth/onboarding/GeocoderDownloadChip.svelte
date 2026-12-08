@@ -18,7 +18,9 @@
       class="flex items-center gap-2.5 rounded-full border border-primary/20 bg-primary/5 px-3 py-1.5 text-sm"
     >
       <Icon icon={mdiTrayArrowDown} size="18" class="text-primary" />
-      {$t('admin.geocoder_downloading_dataset', { values: { dataset: $t(datasetNames[download.preset]) } })}
+      {$t('admin.geocoder_downloading_dataset', {
+        values: { dataset: $t(datasetNames[download.custom ? 'custom' : download.preset]) },
+      })}
       <span aria-hidden="true" class="h-1.5 w-[72px] overflow-hidden rounded-sm bg-primary/15">
         <span class="block h-full rounded-sm bg-primary" style:width={download.percent + '%'}></span>
       </span>

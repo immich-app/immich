@@ -1,3 +1,4 @@
+import en from '#i18n/en.json';
 import { UUID_REGEX } from '#lib/constants.ts';
 import { queryClient } from '#lib/queries/client.ts';
 import { QueryKeys } from '#lib/queries/query-keys.ts';
@@ -7,6 +8,7 @@ import type { MockData } from '#test/common/data.ts';
 import type { MockApi } from '#test/common/dispatcher.ts';
 import { test } from '#test/unit/fixtures.ts';
 import { ConfigSource, GeocoderPreset, GeocoderUpdates } from '@immich/sdk';
+import { addMessages, locale } from 'svelte-i18n';
 import { describe, expect } from 'vitest';
 import { page } from 'vitest/browser';
 import Page from './+page.svelte';
@@ -218,10 +220,19 @@ test('shows the active download on Mobile App until it finishes', async ({ data,
   data.geocoderStatus.download = { preset: GeocoderPreset.Standard, percent: 63 };
   await router.goto(Route.onboarding({ step: 'mobile_app' }));
   await render(Page, load);
-  await expect.element(page.getByRole('status').getByText('63%')).toBeVisible();
-  delete data.geocoderStatus.download;
-  await queryClient.invalidateQueries({ queryKey: QueryKeys.geocoderStatus() });
-  await expect.element(page.getByText('63%')).not.toBeInTheDocument();
+  addMessages('en', en);
+  await locale.set('en');
+  try {
+    await expect.element(page.getByRole('status')).toHaveTextContent('Downloading Places and landmarks 63%');
+    data.geocoderStatus.download.custom = true;
+    await queryClient.invalidateQueries({ queryKey: QueryKeys.geocoderStatus() });
+    await expect.element(page.getByRole('status')).toHaveTextContent('Downloading Custom 63%');
+    delete data.geocoderStatus.download;
+    await queryClient.invalidateQueries({ queryKey: QueryKeys.geocoderStatus() });
+    await expect.element(page.getByRole('status')).not.toBeInTheDocument();
+  } finally {
+    await locale.set('dev');
+  }
 });
 
 describe('geocoder step', () => {

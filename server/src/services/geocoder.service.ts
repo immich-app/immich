@@ -999,15 +999,18 @@ export class GeocoderService extends BaseService {
         await save({ phase: GeocoderPhase.Patching });
         await this.patch(config.mirrorUrl, serving!.path, stage, request, plan, signal);
       } else {
-        const preset = config.preset;
+        const selection = {
+          preset: config.preset,
+          custom: Object.values(config.customize).some((value) => typeof value === 'string'),
+        };
         let lastPercent = 0;
         let progressWrite = Promise.resolve();
-        await save({ phase: GeocoderPhase.Downloading, download: { preset, percent: lastPercent } });
+        await save({ phase: GeocoderPhase.Downloading, download: { ...selection, percent: lastPercent } });
         const reportProgress = (bytes: number) => {
           const percent = Math.min(100, Math.floor((bytes / plan.bytes) * 100));
           if (percent > lastPercent) {
             lastPercent = percent;
-            progressWrite = progressWrite.then(() => save({ download: { preset, percent } }));
+            progressWrite = progressWrite.then(() => save({ download: { ...selection, percent } }));
           }
           return progressWrite;
         };

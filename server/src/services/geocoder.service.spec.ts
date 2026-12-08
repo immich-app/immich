@@ -654,11 +654,14 @@ describe(GeocoderService.name, () => {
     );
   });
 
-  it('reports compressed download progress for the dataset being installed', async () => {
-    const { sut, mocks } = setup();
+  it.each([false, true])('reports compressed download progress with customization %s', async (custom) => {
+    const { sut, mocks, config } = setup();
+    if (custom) {
+      config.reverseGeocoding.geocoder.customize.region = 'europe';
+    }
     mocks.geocoderMirror.download.mockImplementation(async (_base, _manifest, _files, _dir, _signal, progress) => {
       await progress(21);
-      const download = { preset: GeocoderPreset.Cities, percent: 50 };
+      const download = { preset: GeocoderPreset.Cities, custom, percent: 50 };
       expect(mocks.systemMetadata.set).toHaveBeenCalledWith(
         SystemMetadataKey.GeocoderState,
         expect.objectContaining({ download }),

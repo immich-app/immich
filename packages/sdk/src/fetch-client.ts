@@ -671,6 +671,8 @@ export type GeocoderStatusResponseDto = {
     desiredSelection: GeocoderSelectionDto | null;
     /** Current dataset download */
     download?: {
+        /** Whether this download uses customized dataset options */
+        custom?: boolean;
         /** Percentage of compressed dataset bytes received */
         percent: number;
         preset: GeocoderPreset;

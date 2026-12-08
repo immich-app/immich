@@ -78,6 +78,7 @@ export class GeocoderStatusResponseDto extends createZodDto({
   download: z
     .object({
       preset: GeocoderPresetSchema,
+      custom: z.boolean().optional().describe('Whether this download uses customized dataset options'),
       percent: z.int().min(0).max(100).describe('Percentage of compressed dataset bytes received'),
     })
     .optional()
