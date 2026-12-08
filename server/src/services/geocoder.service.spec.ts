@@ -214,7 +214,7 @@ describe(GeocoderService.name, () => {
   it('retries a batch whose lookup raced a dataset swap', async () => {
     const { sut, mocks } = setup();
     mocks.asset.getExifLocations.mockResolvedValue([pending]);
-    mocks.geocoder.reverse.mockResolvedValue({ answer: {}, stamp: { ...stamp, preset: 'addresses' } });
+    mocks.geocoder.reverse.mockResolvedValue({ answer: {}, stamp: { ...stamp, preset: 'streets' } });
     await expect(sut.geocodeAssets({ ...geocoding, ids: ['asset'] })).rejects.toThrow('swapped during the batch');
     expect(mocks.asset.updateGeocodeLocations).not.toHaveBeenCalled();
   });
@@ -231,7 +231,7 @@ describe(GeocoderService.name, () => {
     const { sut, mocks } = setup();
     mocks.asset.getExifLocations.mockResolvedValue([pending]);
     mocks.geocoder.matchesStamp.mockReturnValueOnce(true).mockReturnValueOnce(false);
-    mocks.geocoder.reverse.mockResolvedValue({ answer: {}, stamp: { ...stamp, preset: 'addresses' } });
+    mocks.geocoder.reverse.mockResolvedValue({ answer: {}, stamp: { ...stamp, preset: 'streets' } });
     expect(await sut.geocodeAssets({ ...geocoding, ids: ['asset'] })).toBe(JobStatus.Skipped);
     expect(mocks.asset.updateGeocodeLocations).not.toHaveBeenCalled();
   });
@@ -313,7 +313,7 @@ describe(GeocoderService.name, () => {
 
   it('validates a new online selection with the mirror when it is absent locally', async () => {
     const { sut, config, mocks } = setup();
-    config.reverseGeocoding.geocoder.preset = GeocoderPreset.Addresses;
+    config.reverseGeocoding.geocoder.preset = GeocoderPreset.Streets;
     await sut.validate({ newConfig: config, oldConfig: structuredClone(defaults) });
     expect(mocks.geocoderMirror.target).toHaveBeenCalledOnce();
     const oldConfig = structuredClone(defaults);
@@ -382,10 +382,10 @@ describe(GeocoderService.name, () => {
 
   it('keeps serving when the desired offline preset is unavailable', async () => {
     const { sut, config } = setup();
-    Object.assign(config.reverseGeocoding.geocoder, { preset: GeocoderPreset.Addresses, updates: GeocoderUpdates.Off });
+    Object.assign(config.reverseGeocoding.geocoder, { preset: GeocoderPreset.Streets, updates: GeocoderUpdates.Off });
     await sut.onBootstrap({ newConfig: config });
     expect(await sut.getStatus()).toMatchObject({
-      desiredPreset: GeocoderPreset.Addresses,
+      desiredPreset: GeocoderPreset.Streets,
       serving: { preset: GeocoderPreset.Cities },
       error: expect.stringContaining('mirror'),
     });
@@ -1010,10 +1010,11 @@ describe('geocoder presets', () => {
   const seedStamp = { ...stamp, buildDate: '2026-11-30' };
   const catalog = {
     build: { date: latest.latest, version: 32, patch_version: 32 },
+    presets: [],
     axes: {
       region: { values: { europe: { label: 'Europe', order: 2 }, planet: { label: 'Planet', order: 1 } } },
       mode: { values: { admin: { label: 'Admin only', order: 1 } } },
-      quality: { values: { simplified: { order: 1 } } },
+      quality: { values: { simplified: { order: 1, precision_m: 37.5 } } },
       poi_tier: { values: { none: { label: 'None', order: 1 }, everything: { label: 'Everything', order: 2 } } },
       water: { values: { none: { label: 'None' } } },
       names: { values: { en: { label: 'English' } } },
@@ -1024,6 +1025,8 @@ describe('geocoder presets', () => {
 
   const presetSetup = () => {
     const context = setup();
+    context.config.reverseGeocoding.geocoder.updates = GeocoderUpdates.Off;
+    context.mocks.geocoderMirror.patchHop.mockResolvedValue(null);
     context.mocks.geocoder.seedInfo.mockResolvedValue({ stamp: seedStamp, bytes: 201 });
     context.mocks.geocoder.indexBytes.mockResolvedValue(60);
     context.mocks.geocoder.cachedManifest.mockResolvedValue(null);
@@ -1049,6 +1052,8 @@ describe('geocoder presets', () => {
         names: 'en',
       },
       downloadBytes: null,
+      nightlyBytes: null,
+      updateSeconds: null,
       diskBytes: 261,
       updateBytes: null,
     });
@@ -1072,6 +1077,37 @@ describe('geocoder presets', () => {
       bundled: true,
       diskBytes: 201 + GeocoderSearchBudget.cities.searchBytes,
     });
+  });
+
+  it('reads the mirror for an online choice and maps its estimates and counts', async () => {
+    const { sut, mocks } = presetSetup();
+    const enriched = {
+      ...catalog,
+      presets: [
+        { id: 'cities', selections: wanted, update_estimates: { ssd_seconds: [13, 13], hdd_seconds: [22, 34] } },
+      ],
+      axes: { ...catalog.axes, water: { values: { major: { label: 'Lakes', count: 713 } } } },
+    };
+    mocks.geocoderMirror.target.mockResolvedValue({ latest, manifest: enriched });
+    mocks.assetJob.countLegacyGeocodedPhotos.mockResolvedValue({ count: 7 });
+    const result = await sut.getPresets({ updates: GeocoderUpdates.Mirror, includeLegacyPhotoCount: true });
+    expect(result).toMatchObject({
+      freeBytes: 1000,
+      legacyPhotoCount: 7,
+      axes: { water: [{ value: 'major', count: 713 }] },
+    });
+    expect(result.presets[0].updateSeconds).toEqual({ ssd: [13, 13], hdd: [22, 34] });
+    expect(result.presets[1].updateSeconds).toBeNull();
+  });
+
+  it('keeps the seed figures when the remote mirror and volume measurement fail', async () => {
+    const { sut, mocks } = presetSetup();
+    mocks.geocoderMirror.target.mockRejectedValue(new Error('offline'));
+    mocks.geocoder.disk.mockRejectedValue(new Error('unmounted'));
+    const result = await sut.getPresets({ updates: GeocoderUpdates.Mirror });
+    expect(result).toMatchObject({ freeBytes: null, catalogDate: null });
+    expect(result.presets[0]).toMatchObject({ available: true, diskBytes: 261 });
+    expect(mocks.assetJob.countLegacyGeocodedPhotos).not.toHaveBeenCalled();
   });
 
   it('sizes each preset as a fresh install of the cached catalog', async () => {
@@ -1113,7 +1149,7 @@ describe('geocoder presets', () => {
       { value: 'europe', label: 'Europe' },
     ]);
     expect(axes.poiTier).toEqual([{ value: 'none', label: 'None' }]);
-    expect(axes.quality).toEqual([{ value: 'simplified', label: 'simplified' }]);
+    expect(axes.quality).toEqual([{ value: 'simplified', label: 'simplified', precisionMeters: 37.5 }]);
   });
 
   it('lists no values for an axis the catalog does not publish', async () => {

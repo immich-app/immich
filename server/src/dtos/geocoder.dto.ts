@@ -6,11 +6,13 @@ import {
   GeocoderPhaseSchema,
   GeocoderPlaceSearchSchema,
   GeocoderPresetSchema,
+  GeocoderUpdatesSchema,
   SystemMetadataKey,
   type GeocoderPlaceSearch,
 } from 'src/enum.js';
 import type { ServingGeneration } from 'src/repositories/geocoder.repository.js';
 import type { SystemMetadata } from 'src/types.js';
+import { stringToBool } from 'src/validation.js';
 
 export const GeocoderCreditSchema = z
   .object({
@@ -106,6 +108,8 @@ const override = (description: string) => z.string().min(1).optional().describe(
 
 export class GeocoderPresetsQueryDto extends createZodDto(
   z.object({
+    updates: GeocoderUpdatesSchema.optional().describe('Preview the dataset catalog with this update setting'),
+    includeLegacyPhotoCount: stringToBool.optional().describe('Count photos with GPS and legacy place names'),
     region: override('Region override'),
     mode: override('Coverage override'),
     quality: override('Precision override'),
@@ -120,16 +124,28 @@ const axisValues = z
     z
       .object({
         value: z.string().describe('Axis value'),
+        precisionMeters: z
+          .number()
+          .meta({ format: 'double' })
+          .nonnegative()
+          .optional()
+          .describe('Boundary precision in meters'),
+        count: z.int().nonnegative().optional().describe('Number of features published for this axis value'),
         label: z.string().describe('Label from the dataset catalog'),
       })
       .meta({ id: 'GeocoderAxisValueDto' }),
   )
   .describe('Values offered for this axis');
 
+const updateRange = z.array(z.int().nonnegative()).length(2).describe('Low and high update times in seconds');
+export const updateEstimatesSchema = z.object({ ssd_seconds: updateRange, hdd_seconds: updateRange });
+
 export class GeocoderPresetsResponseDto extends createZodDto(
   z
     .object({
-      catalogDate: z.iso.date().nullable().describe('Build date of the cached dataset catalog'),
+      freeBytes: z.int().nullable().describe('Estimated free space on the dataset volume'),
+      legacyPhotoCount: z.int().optional().describe('Photos with GPS and legacy place names, when requested'),
+      catalogDate: z.iso.date().nullable().describe('Build date of the dataset catalog'),
       seedDate: z.iso.date().nullable().describe('Build date of the bundled dataset'),
       presets: z.array(
         z
@@ -141,6 +157,12 @@ export class GeocoderPresetsResponseDto extends createZodDto(
             downloadBytes: z.int().nullable().describe('Bytes a full install downloads'),
             diskBytes: z.int().nullable().describe('Bytes the installed dataset uses, including search'),
             updateBytes: z.int().nullable().describe('Free bytes a full install needs while the current data serves'),
+            nightlyBytes: z.int().nullable().describe('Download for the most recent single patch update'),
+            updateSeconds: z
+              .object({ ssd: updateRange, hdd: updateRange })
+              .meta({ id: 'GeocoderUpdateSecondsDto' })
+              .nullable()
+              .describe('Measured update times for this preset'),
             error: z.string().optional().describe('Why this selection cannot be installed'),
           })
           .meta({ id: 'GeocoderPresetDto' }),

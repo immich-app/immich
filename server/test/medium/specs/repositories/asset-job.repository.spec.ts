@@ -115,6 +115,22 @@ describe(AssetJobRepository.name, () => {
     });
   });
 
+  it('counts photos with coordinates and legacy place names', async () => {
+    const { sut, ctx } = setup();
+    const { user } = await ctx.newUser();
+    const before = await sut.countLegacyGeocodedPhotos();
+    for (const fields of [
+      { latitude: 0, longitude: 0, city: 'Toronto' },
+      { latitude: 0, longitude: 0, city: null },
+      { latitude: null, longitude: 0, city: 'Toronto' },
+      { latitude: 0, longitude: 0, city: 'Toronto', geocodeDatasetBuild: geocoderStamp.buildDate },
+    ]) {
+      const { asset } = await ctx.newAsset({ ownerId: user.id });
+      await ctx.newExif({ assetId: asset.id, ...fields });
+    }
+    expect(await sut.countLegacyGeocodedPhotos()).toEqual({ count: before.count + 1 });
+  });
+
   describe('streamForGeocoding', () => {
     it('should treat answers from another selection as missing', async () => {
       const { ctx, sut } = setup();

@@ -140,6 +140,7 @@ const geocoderStatus = (): ResponseOf<'getGeocoderStatus'> => ({
 const geocoderPresets = (): ResponseOf<'getGeocoderPresets'> => ({
   catalogDate: null,
   seedDate: '2026-12-02',
+  freeBytes: null,
   presets: Object.values(GeocoderPreset).map((preset) =>
     preset === GeocoderPreset.Cities
       ? {
@@ -150,6 +151,8 @@ const geocoderPresets = (): ResponseOf<'getGeocoderPresets'> => ({
           downloadBytes: null,
           diskBytes: 201 * 1024 ** 2,
           updateBytes: null,
+          updateSeconds: null,
+          nightlyBytes: null,
         }
       : {
           preset,
@@ -159,6 +162,8 @@ const geocoderPresets = (): ResponseOf<'getGeocoderPresets'> => ({
           downloadBytes: null,
           diskBytes: null,
           updateBytes: null,
+          updateSeconds: null,
+          nightlyBytes: null,
         },
   ),
   axes: { region: [], mode: [], quality: [], poiTier: [], water: [], names: [] },

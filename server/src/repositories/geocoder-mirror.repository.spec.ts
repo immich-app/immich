@@ -11,6 +11,7 @@ import { GeocoderRepository } from 'src/repositories/geocoder.repository.js';
 import { LoggingRepository } from 'src/repositories/logging.repository.js';
 import { ProcessRepository } from 'src/repositories/process.repository.js';
 import { GeocoderService } from 'src/services/geocoder.service.js';
+import { mockEnvData } from 'test/repositories/config.repository.mock.js';
 import { newTestService } from 'test/utils.js';
 
 const wanted = { region: 'test', mode: 'admin', quality: 'exact', poi_tier: 'none', water: 'none', names: 'en' };
@@ -85,6 +86,51 @@ describe(GeocoderMirrorRepository.name, () => {
     vi.unstubAllGlobals();
     await rm(root, { recursive: true, force: true });
   });
+
+  it.each([true, false])('sizes a single update from the previous build when its patch exists: %s', async (present) => {
+    const { sut, mocks } = newTestService(GeocoderService, { geocoderMirror: mirror, geocoder: datasets });
+    const config = structuredClone(defaults);
+    config.reverseGeocoding.geocoder.mirrorUrl = base;
+    vi.spyOn(sut, 'getConfig').mockResolvedValue(config);
+    mocks.config.getEnv.mockReturnValue(
+      mockEnvData({ storage: { geocoderLocation: root, ignoreMountCheckErrors: false } }),
+    );
+    if (!present) {
+      await rm(join(root, 'builds', latest, delta));
+    }
+    const result = await sut.getPresets({ region: 'test' });
+    expect(result.presets[0]).toMatchObject({ nightlyBytes: present ? latest.length : null, downloadBytes: 100 });
+  });
+
+  it.each(['expired', 'out-of-order', 'missing catalog', 'wrong date', 'missing checksums'])(
+    'omits an unusable nightly hop: %s',
+    async (reason) => {
+      const target = await mirror.target(base, signal);
+      switch (reason) {
+        case 'expired': {
+          target.latest.oldest_patches = latest;
+          break;
+        }
+        case 'out-of-order': {
+          target.manifest.build.previous = latest;
+          break;
+        }
+        case 'missing catalog': {
+          await rm(join(root, 'builds', second, 'configurations.json'));
+          break;
+        }
+        case 'wrong date': {
+          await put(`builds/${second}/configurations.json`, JSON.stringify(manifest(first, first)));
+          break;
+        }
+        case 'missing checksums': {
+          await rm(join(root, 'builds', latest, 'checksums.sha256'));
+          break;
+        }
+      }
+      expect(await mirror.patchHop(base, target, signal)).toBeNull();
+    },
+  );
 
   it('resolves multi-gigabyte manifest sizes and walks retained patches without fetching the local manifest', async () => {
     const input = await request();

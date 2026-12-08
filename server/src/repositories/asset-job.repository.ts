@@ -26,6 +26,27 @@ import { mimeTypes } from 'src/utils/mime-types.js';
 export class AssetJobRepository {
   constructor(@InjectKysely() private db: Kysely<DB>) {}
 
+  @GenerateSql()
+  countLegacyGeocodedPhotos() {
+    return this.db
+      .selectFrom('asset_exif')
+      .innerJoin('asset', 'asset.id', 'asset_exif.assetId')
+      .select((eb) => eb.fn.countAll<number>().as('count'))
+      .where('asset.type', '=', AssetType.Image)
+      .where('asset.deletedAt', 'is', null)
+      .where('asset_exif.latitude', 'is not', null)
+      .where('asset_exif.longitude', 'is not', null)
+      .where('asset_exif.geocodeDatasetBuild', 'is', null)
+      .where((eb) =>
+        eb.or([
+          eb('asset_exif.country', 'is not', null),
+          eb('asset_exif.state', 'is not', null),
+          eb('asset_exif.city', 'is not', null),
+        ]),
+      )
+      .executeTakeFirstOrThrow();
+  }
+
   @GenerateSql({ params: [{ preset: DummyValue.STRING, selection: DummyValue.STRING }, false], stream: true })
   streamForGeocoding(target: GeocodingTarget, force?: boolean) {
     return this.db

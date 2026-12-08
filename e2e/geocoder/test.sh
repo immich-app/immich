@@ -33,4 +33,4 @@ if grep -E 'GET /builds/.+\.zst' <<< "$requests"; then
   echo 'Unexpected full download during the patch update' >&2
   exit 1
 fi
-"${compose[@]}" exec -T server node /test/geocoder/lookup.mjs addresses
+"${compose[@]}" exec -T server node /test/geocoder/lookup.mjs streets

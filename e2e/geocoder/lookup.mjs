@@ -20,12 +20,12 @@ async function request(path, method = 'GET', data) {
 }
 const auth = { email: 'fixture@example.com', password: 'fixture-test-password' };
 const seed = mode === 'seed';
-const preset = mode === 'addresses' ? 'addresses' : 'cities';
+const preset = mode === 'streets' ? 'streets' : 'cities';
 if (seed) await request('/auth/admin-sign-up', 'POST', { ...auth, name: 'Fixture admin' });
 token = (await request('/auth/login', 'POST', auth)).accessToken;
 if (mode === 'update') await request('/jobs', 'POST', { name: 'geocoder-update' });
 let geocodeRequestId;
-if (preset === 'addresses') {
+if (preset === 'streets') {
   const config = await request('/admin/config');
   const { customize } = config.reverseGeocoding.geocoder;
   const catalog = await request('/admin/geocoder/presets?region=' + customize.region);
@@ -33,10 +33,10 @@ if (preset === 'addresses') {
   const card = (name) => catalog.presets.find((item) => item.preset === name);
   assert.equal(card('cities').bundled, true);
   assert.equal(card('max').available, false);
-  assert.equal(card('addresses').available, true);
-  assert.ok(card('addresses').downloadBytes > 0);
-  assert.ok(card('addresses').diskBytes > card('cities').diskBytes);
-  assert.ok(card('addresses').updateBytes >= card('addresses').diskBytes);
+  assert.equal(card('streets').available, true);
+  assert.ok(card('streets').downloadBytes > 0);
+  assert.ok(card('streets').diskBytes > card('cities').diskBytes);
+  assert.ok(card('streets').updateBytes >= card('streets').diskBytes);
   config.reverseGeocoding.geocoder.preset = preset;
   await request('/admin/config', 'PUT', config);
   geocodeRequestId = randomUUID();
@@ -69,7 +69,7 @@ assert.equal(status.serving?.preset, preset);
 assert.equal(status.placeSearch, 'ready');
 if (!seed) assert.equal(status.phase, 'ready');
 
-if (preset === 'addresses') {
+if (preset === 'streets') {
   assert.ok(status.credits.some(({ id }) => id === 'osm'));
   const tokyo = '/search/places?name=Tokyo&lat=35.67&lon=139.76&zoom=10';
   const rome = '/search/places?name=Rome&lang=en&lat=43.21&lon=-75.46';

@@ -43,7 +43,13 @@ describe(GeocoderAdminController.name, () => {
 
   describe('GET /admin/geocoder/presets', () => {
     it('passes the Customise overrides to the service', async () => {
-      service.getPresets.mockResolvedValue({ catalogDate: null, seedDate: null, presets: [], axes: {} as never });
+      service.getPresets.mockResolvedValue({
+        freeBytes: null,
+        catalogDate: null,
+        seedDate: null,
+        presets: [],
+        axes: {} as never,
+      });
       await request(ctx.getHttpServer())
         .get('/admin/geocoder/presets')
         .query({ region: 'europe', poiTier: 'major' })
@@ -74,6 +80,7 @@ describe(GeocoderAdminController.name, () => {
 
     it.each([
       ['a request ID that is not a UUID', { ...body, requestId: 'abc' }],
+      ['a retired preset', { ...body, preset: 'addresses' }],
       ['an unknown preset', { ...body, preset: 'everything' }],
       ['a missing Customise axis', { ...body, customize: { region: null } }],
       ['the hosted search POI tier', { ...body, customize: { ...body.customize, poiTier: 'everything' } }],

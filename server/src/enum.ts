@@ -1409,7 +1409,6 @@ export enum GeocoderPreset {
   Cities = 'cities',
   Standard = 'standard',
   Streets = 'streets',
-  Addresses = 'addresses',
   Max = 'max',
 }
 

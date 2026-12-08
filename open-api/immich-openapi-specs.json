@@ -926,9 +926,18 @@
     },
     "/admin/geocoder/presets": {
       "get": {
-        "description": "List the dataset presets with their sizes for the given Customise overrides, from the cached dataset catalog or the bundled dataset.",
+        "description": "List the dataset presets with their sizes for the given Customise overrides, from the mirror or the bundled dataset.",
         "operationId": "getGeocoderPresets",
         "parameters": [
+          {
+            "description": "Count photos with GPS and legacy place names",
+            "in": "query",
+            "name": "includeLegacyPhotoCount",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          },
           {
             "description": "Coverage override",
             "in": "query",
@@ -977,6 +986,15 @@
             "schema": {
               "minLength": 1,
               "type": "string"
+            }
+          },
+          {
+            "description": "Preview the dataset catalog with this update setting",
+            "in": "query",
+            "name": "updates",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/GeocoderUpdates"
             }
           },
           {
@@ -24744,9 +24762,21 @@
       },
       "GeocoderAxisValueDto": {
         "properties": {
+          "count": {
+            "description": "Number of features published for this axis value",
+            "maximum": 9007199254740991,
+            "minimum": 0,
+            "type": "integer"
+          },
           "label": {
             "description": "Label from the dataset catalog",
             "type": "string"
+          },
+          "precisionMeters": {
+            "description": "Boundary precision in meters",
+            "format": "double",
+            "minimum": 0,
+            "type": "number"
           },
           "value": {
             "description": "Axis value",
@@ -24873,7 +24903,6 @@
           "cities",
           "standard",
           "streets",
-          "addresses",
           "max"
         ],
         "type": "string"
@@ -24910,6 +24939,15 @@
             "description": "Why this selection cannot be installed",
             "type": "string"
           },
+          "nightlyBytes": {
+            "description": "Download for the most recent single patch update",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
           "preset": {
             "$ref": "#/components/schemas/GeocoderPreset"
           },
@@ -24932,6 +24970,17 @@
               "integer",
               "null"
             ]
+          },
+          "updateSeconds": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/GeocoderUpdateSecondsDto"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Measured update times for this preset"
           }
         },
         "required": [
@@ -24939,9 +24988,11 @@
           "bundled",
           "diskBytes",
           "downloadBytes",
+          "nightlyBytes",
           "preset",
           "selection",
-          "updateBytes"
+          "updateBytes",
+          "updateSeconds"
         ],
         "type": "object"
       },
@@ -24951,13 +25002,28 @@
             "$ref": "#/components/schemas/GeocoderAxesDto"
           },
           "catalogDate": {
-            "description": "Build date of the cached dataset catalog",
+            "description": "Build date of the dataset catalog",
             "format": "date",
             "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
             "type": [
               "string",
               "null"
             ]
+          },
+          "freeBytes": {
+            "description": "Estimated free space on the dataset volume",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "legacyPhotoCount": {
+            "description": "Photos with GPS and legacy place names, when requested",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
           },
           "presets": {
             "items": {
@@ -24978,6 +25044,7 @@
         "required": [
           "axes",
           "catalogDate",
+          "freeBytes",
           "presets",
           "seedDate"
         ],
@@ -25124,6 +25191,37 @@
           "networkFilesystem",
           "placeSearch",
           "serving"
+        ],
+        "type": "object"
+      },
+      "GeocoderUpdateSecondsDto": {
+        "properties": {
+          "hdd": {
+            "description": "Low and high update times in seconds",
+            "items": {
+              "maximum": 9007199254740991,
+              "minimum": 0,
+              "type": "integer"
+            },
+            "maxItems": 2,
+            "minItems": 2,
+            "type": "array"
+          },
+          "ssd": {
+            "description": "Low and high update times in seconds",
+            "items": {
+              "maximum": 9007199254740991,
+              "minimum": 0,
+              "type": "integer"
+            },
+            "maxItems": 2,
+            "minItems": 2,
+            "type": "array"
+          }
+        },
+        "required": [
+          "hdd",
+          "ssd"
         ],
         "type": "object"
       },

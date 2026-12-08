@@ -1,5 +1,6 @@
 import { geocoder } from '@immich/native-core';
 import { Injectable } from '@nestjs/common';
+import { memoize } from 'lodash-es';
 import { createHash } from 'node:crypto';
 import { createReadStream, createWriteStream } from 'node:fs';
 import { mkdir, stat } from 'node:fs/promises';
@@ -84,6 +85,32 @@ export class GeocoderMirrorRepository {
       await text((await this.object(base, `builds/${latest.latest}/configurations.json`, signal))!),
     );
     return { latest, manifest };
+  }
+
+  async patchHop(
+    base: string,
+    { latest, manifest }: Awaited<ReturnType<GeocoderMirrorRepository['target']>>,
+    signal: AbortSignal,
+  ) {
+    const { previous, date } = manifest.build;
+    if (!previous || previous >= date || previous < latest.oldest_patches) {
+      return null;
+    }
+    const [source, checksums] = await Promise.all([
+      this.readText(base, `builds/${previous}/configurations.json`, signal),
+      this.readText(base, `builds/${date}/checksums.sha256`, signal),
+    ]);
+    if (!source || !checksums) {
+      return null;
+    }
+    const previousManifest: DatasetManifest = JSON.parse(source);
+    if (previousManifest.build.date !== previous) {
+      return null;
+    }
+    const size: (path: string) => Promise<number | undefined> = memoize((path: string) =>
+      this.size(base, `builds/${date}/${path}`, signal),
+    );
+    return { previousManifest, checksums, size };
   }
 
   async readText(base: string, path: string, signal: AbortSignal) {

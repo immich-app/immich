@@ -15,8 +15,8 @@ describe(geocoderSearchBudget.name, () => {
     ['admin-minimal', 'none', GeocoderSearchBudget.cities],
     ['admin', 'major', GeocoderSearchBudget.streets],
     ['no-addresses', 'major', GeocoderSearchBudget.streets],
-    ['admin', 'all', GeocoderSearchBudget.addresses],
-    ['full', 'major', GeocoderSearchBudget.addresses],
+    ['admin', 'all', GeocoderSearchBudget.full],
+    ['full', 'major', GeocoderSearchBudget.full],
   ])('budgets search for %s with %s POIs', (mode, poiTier, budget) => {
     expect(geocoderSearchBudget({ ...stamp.selection, mode, poi_tier: poiTier })).toBe(budget);
   });
@@ -26,7 +26,7 @@ describe(geocoderSearchBudget.name, () => {
     { preset: 'cities', mode: 'admin-minimal', quality: 'simplified', poiTier: 'none', index: 58, peak: 162 },
     { preset: 'standard', mode: 'admin', quality: 'simplified', poiTier: 'major', index: 169, peak: 490 },
     { preset: 'streets', mode: 'no-addresses', quality: 'simplified', poiTier: 'major', index: 169, peak: 490 },
-    { preset: 'addresses', mode: 'full', quality: 'simplified', poiTier: 'all', index: 1472, peak: 4149 },
+    { preset: 'custom', mode: 'full', quality: 'simplified', poiTier: 'all', index: 1472, peak: 4149 },
     { preset: 'max', mode: 'full', quality: 'exact', poiTier: 'all', index: 1472, peak: 4143 },
   ])('covers the measured index build of the $preset preset', ({ mode, quality, poiTier, index, peak }) => {
     const mebibyte = 1024 ** 2;

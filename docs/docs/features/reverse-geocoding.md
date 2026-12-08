@@ -23,8 +23,7 @@ Choose the dataset under **Administration → Settings → Map & GPS Settings �
 | Cities               | Countries, states and cities                                               | Included, 94 MiB when it refreshes | 201 MiB   |
 | Places and landmarks | Suburbs, postcodes and major landmarks such as airports, parks and palaces | 314 MiB                            | 771 MiB   |
 | Streets              | Street names and postcodes, without house numbers                          | 2.26 GiB                           | 3.66 GiB  |
-| Street addresses     | House numbers and every named point of interest                            | 6.89 GiB                           | 11.21 GiB |
-| Maximum quality      | Street addresses with exact boundaries                                     | 7.47 GiB                           | 11.80 GiB |
+| Maximum quality      | House numbers, all named points of interest and exact boundaries                                     | 7.47 GiB                           | 11.80 GiB |
 
 These sizes were measured on a planet build from October 2026. They grow as OpenStreetMap grows.
 
@@ -47,14 +46,13 @@ These measurements come from three emulated servers: a Raspberry Pi 4 class boar
 
 - **Cities** runs well on any server.
 - **Places and landmarks** and **Streets** need memory for the page cache to keep place search fast. With 256 MiB free, a typical place search took 0.1 to 0.7 seconds on the board and the NAS. With 1 GiB free, it took a few milliseconds.
-- **Street addresses** and **Maximum quality** need an SSD and at least 2 GiB of free memory. Each daily update rebuilds a large search index, and **Street addresses** writes about 25 GB each day. On an SD card or a hard disk, choose **Streets** or a smaller dataset.
+- **Maximum quality** needs an SSD and at least 2 GiB of free memory. Each daily update rebuilds a large search index. On an SD card or a hard disk, choose **Streets** or a smaller dataset.
 
 | Dataset              | Daily download | Daily update, SSD server | NAS with a hard disk | Board with an SD card | Written per update |
 | :------------------- | :------------- | :----------------------- | :------------------- | :-------------------- | :----------------- |
 | Cities               | 100 KB         | 15 s                     | 29 s                 | 63 s                  | 0.3 GB             |
 | Places and landmarks | 490 KB         | 47 s                     | 1.7 min              | 3.6 min               | 1.3 GB             |
 | Streets              | 1.7 MB         | 1.9 min                  | 4 to 15 min          | 12 min                | 4.5 GB             |
-| Street addresses     | 3.9 MB         | 10 min                   | 33 min to 2.3 h      | 71 min                | 25 GB              |
 | Maximum quality      | 4.3 MB         | 11 min                   | Not measured         | About 77 min          | Not measured       |
 
 The NAS range covers a slow and a fast hard disk.
@@ -73,7 +71,6 @@ Space in the dataset folder. The peaks were measured. The last column is the fol
 | Cities               | 201 MiB      | 302 MiB             | 508 MiB            | 514 MiB                  |
 | Places and landmarks | 771 MiB      | 1.07 GiB            | 1.82 GiB           | 1.91 GiB                 |
 | Streets              | 3.66 GiB     | 3.98 GiB            | 7.64 GiB           | 7.73 GiB                 |
-| Street addresses     | 11.21 GiB    | 11.21 GiB           | 25.04 GiB          | 25.57 GiB                |
 | Maximum quality      | 11.80 GiB    | 11.80 GiB           | 26.21 GiB          | 26.74 GiB                |
 
 Each install and update checks the free space before it writes anything and reports the shortfall in the status. The check asks for a little more than an update uses, so plan the dataset folder for the **Needed for daily updates** column. The settings card shows only the free space the first install needs. When you switch away from a downloaded dataset, the old one keeps answering until the new one is ready, so the first install needs that free space beside the old serving copy. The Cities dataset in the image is on container storage. Its place search index, about 56 MB, goes in the dataset folder. The server builds it there when it first starts and deletes it an hour after a downloaded dataset takes over. Old copies are deleted an hour after the switch, once no worker uses them.
@@ -171,7 +168,7 @@ docker run --rm --user "$(id -u):$(id -g)" \
   /usr/src/app/server/geocoder-mirror.mjs /mirror streets
 ```
 
-- The datasets are `cities`, `standard` (Places and landmarks), `streets`, `addresses` (Street addresses) and `max` (Maximum quality).
+- The datasets are `cities`, `standard` (Places and landmarks), `streets` and `max` (Maximum quality).
 - If you changed options under **Customize**, add them as JSON after the dataset, with the option names `region`, `mode`, `quality`, `poi_tier`, `water` and `names`, for example `'{"region":"europe"}'`.
 - To copy from another mirror, pass its URL as `UPSTREAM_URL` with `-e`. To copy through a proxy, pass the [proxy variables](#proxies-and-private-certificate-authorities) the same way.
 
@@ -200,7 +197,6 @@ On the planet build from October 2026, a run copied:
 | Cities               | 95 MiB          | 0.26 MB                |
 | Places and landmarks | 315 MiB         | 0.64 MB                |
 | Streets              | 2.26 GiB        | 1.9 MB                 |
-| Street addresses     | 6.90 GiB        | 4.0 MB                 |
 | Maximum quality      | 7.48 GiB        | 4.5 MB                 |
 
 Mount the folder read-only into every server container and use a `file://` URL.
@@ -242,7 +238,7 @@ New and edited photos get their places during metadata extraction. Photos you al
 - When you change the dataset in the settings, you can tick **Re-geocode all photos**. Immich remembers the request while the new dataset installs and starts **All** once it is ready. Choosing another dataset or turning reverse geocoding off drops the request.
 - After an upgrade, each admin sees a **Place names** step the next time they sign in. It shows the dataset in use, lets you choose another one and offers the same **Re-geocode all photos** option. It saves only what you change.
 
-On a 36-core test server with SSD storage, **Missing** looked up 100,000 photos with the Cities dataset in 44 seconds. Expect several times longer on a small server or on hard disks, and longer for the larger datasets. With **Street addresses** on the Raspberry Pi 4 class board, a lookup took about 90 ms, or about 2.5 hours per 100,000 photos.
+On a 36-core test server with SSD storage, **Missing** looked up 100,000 photos with the Cities dataset in 44 seconds. Expect several times longer on a small server or on hard disks, and longer for the larger datasets.
 
 ## Network filesystems
 

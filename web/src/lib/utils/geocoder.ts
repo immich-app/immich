@@ -23,10 +23,6 @@ export const geocoderPresetText: Record<GeocoderPreset, { title: Translations; d
     title: 'admin.geocoder_preset_streets',
     description: 'admin.geocoder_preset_streets_description',
   },
-  [GeocoderPreset.Addresses]: {
-    title: 'admin.geocoder_preset_addresses',
-    description: 'admin.geocoder_preset_addresses_description',
-  },
   [GeocoderPreset.Max]: {
     title: 'admin.geocoder_preset_max',
     description: 'admin.geocoder_preset_max_description',

@@ -33,7 +33,7 @@ export class GeocoderAdminController {
   @Endpoint({
     summary: 'Get geocoder presets',
     description:
-      'List the dataset presets with their sizes for the given Customise overrides, from the cached dataset catalog or the bundled dataset.',
+      'List the dataset presets with their sizes for the given Customise overrides, from the mirror or the bundled dataset.',
     history: new HistoryBuilder().added('v3.5.0').alpha('v3.5.0'),
   })
   getGeocoderPresets(@Query() dto: GeocoderPresetsQueryDto): Promise<GeocoderPresetsResponseDto> {

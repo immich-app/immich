@@ -550,8 +550,12 @@ export type GeocodeRequestResponseDto = {
     requestId: string;
 };
 export type GeocoderAxisValueDto = {
+    /** Number of features published for this axis value */
+    count?: number;
     /** Label from the dataset catalog */
     label: string;
+    /** Boundary precision in meters */
+    precisionMeters?: number;
     /** Axis value */
     value: string;
 };
@@ -583,6 +587,12 @@ export type GeocoderSelectionDto = {
     /** Water coverage */
     water: string;
 };
+export type GeocoderUpdateSecondsDto = {
+    /** Low and high update times in seconds */
+    hdd: number[];
+    /** Low and high update times in seconds */
+    ssd: number[];
+};
 export type GeocoderPresetDto = {
     /** Whether the dataset catalog offers this preset */
     available: boolean;
@@ -594,16 +604,24 @@ export type GeocoderPresetDto = {
     downloadBytes: number | null;
     /** Why this selection cannot be installed */
     error?: string;
+    /** Download for the most recent single patch update */
+    nightlyBytes: number | null;
     preset: GeocoderPreset;
     /** Selection with the overrides applied */
     selection: GeocoderSelectionDto | null;
     /** Free bytes a full install needs while the current data serves */
     updateBytes: number | null;
+    /** Measured update times for this preset */
+    updateSeconds: GeocoderUpdateSecondsDto | null;
 };
 export type GeocoderPresetsResponseDto = {
     axes: GeocoderAxesDto;
-    /** Build date of the cached dataset catalog */
+    /** Build date of the dataset catalog */
     catalogDate: string | null;
+    /** Estimated free space on the dataset volume */
+    freeBytes: number | null;
+    /** Photos with GPS and legacy place names, when requested */
+    legacyPhotoCount?: number;
     presets: GeocoderPresetDto[];
     /** Build date of the bundled dataset */
     seedDate: string | null;
@@ -4672,23 +4690,27 @@ export function createGeocodeRequest({ geocodeRequestCreateDto }: {
 /**
  * Get geocoder presets
  */
-export function getGeocoderPresets({ mode, names, poiTier, quality, region, water }: {
+export function getGeocoderPresets({ includeLegacyPhotoCount, mode, names, poiTier, quality, region, updates, water }: {
+    includeLegacyPhotoCount?: boolean;
     mode?: string;
     names?: string;
     poiTier?: string;
     quality?: string;
     region?: string;
+    updates?: GeocoderUpdates;
     water?: string;
 }, opts?: Oazapfts.RequestOpts) {
     return oazapfts.ok(oazapfts.fetchJson<{
         status: 200;
         data: GeocoderPresetsResponseDto;
     }>(`/admin/geocoder/presets${QS.query(QS.explode({
+        includeLegacyPhotoCount,
         mode,
         names,
         poiTier,
         quality,
         region,
+        updates,
         water
     }))}`, {
         ...opts
@@ -8941,7 +8963,6 @@ export enum GeocoderPreset {
     Cities = "cities",
     Standard = "standard",
     Streets = "streets",
-    Addresses = "addresses",
     Max = "max"
 }
 export enum GeocoderUpdates {

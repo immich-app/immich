@@ -146,7 +146,7 @@ These [config properties](#system-config) control reverse geocoding:
 | `nightlyTasks.geocoderUpdate`                 | `IMMICH_CONFIG_NIGHTLY_TASKS_GEOCODER_UPDATE`                 |                                `true`                                 |
 | `job.geocoding.concurrency`                   | `IMMICH_CONFIG_JOB_GEOCODING_CONCURRENCY`                     |                                  `1`                                  |
 
-The presets are `cities`, `standard` (Places and landmarks), `streets`, `addresses` (Street addresses) and `max` (Maximum quality). Set `updates` to `off` to stop dataset downloads. A `customize` property left at `null` follows the preset. The [reverse geocoding](/features/reverse-geocoding.md#datasets) page lists their values.
+The presets are `cities`, `standard` (Places and landmarks), `streets` and `max` (Maximum quality). Set `updates` to `off` to stop dataset downloads. A `customize` property left at `null` follows the preset. The [reverse geocoding](/features/reverse-geocoding.md#datasets) page lists their values.
 
 ## Database
 

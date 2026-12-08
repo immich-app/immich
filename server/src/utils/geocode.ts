@@ -53,7 +53,7 @@ export const selectionFingerprint = (selection: geocoder.Selection) =>
 
 export const geocoderSearchBudget = ({ mode, poi_tier }: geocoder.Selection) => {
   if (mode === 'full' || poi_tier === 'all') {
-    return GeocoderSearchBudget.addresses;
+    return GeocoderSearchBudget.full;
   }
   return mode === 'admin-minimal' ? GeocoderSearchBudget.cities : GeocoderSearchBudget.streets;
 };
