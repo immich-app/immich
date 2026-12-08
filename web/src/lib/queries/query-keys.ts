@@ -100,7 +100,11 @@ export const QueryKeys = {
   geocoder: () => ['admin', 'geocoder'],
   geocoderLegacyCount: () => [...QueryKeys.geocoder(), 'legacy-count'],
   geocoderStatus: () => [...QueryKeys.geocoder(), 'status'],
-  geocoderPresets: (params: Parameters<typeof getGeocoderPresets>[0]) => [...QueryKeys.geocoder(), 'presets', params],
+  geocoderPresets: (...params: [Parameters<typeof getGeocoderPresets>[0]?]) => [
+    ...QueryKeys.geocoder(),
+    'presets',
+    ...params,
+  ],
 
   // jobs
   jobs: () => ['jobs'],

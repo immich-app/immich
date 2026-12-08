@@ -570,6 +570,24 @@ describe('reverse geocoding settings', () => {
     expect(api.cancelGeocoderDownload).toHaveBeenCalledWith({ body: { lastCheck } });
   });
 
+  test('recovers a missing nightly figure on a manual check of the same build', async ({
+    data,
+    render,
+    app,
+    api,
+    settle,
+  }) => {
+    enableGeocoder(data);
+    await render(Page, load);
+    await open(app);
+    await expect.element(page.getByText('admin.geocoder_settings_nightly', { exact: true })).toBeVisible();
+    data.geocoderPresets.presets.at(-1)!.nightlyBytes = 4000;
+    await updateNowButton().click();
+    await settle();
+    expect(api.createJob).toHaveBeenCalled();
+    await expect.element(page.getByText('admin.geocoder_settings_nightly_sizes', { exact: true })).toBeVisible();
+  });
+
   test('checks for a dataset update from the status line', async ({ data, render, settle, api, app }) => {
     enableGeocoder(data);
     await render(Page, load);

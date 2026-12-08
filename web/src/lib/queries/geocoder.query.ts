@@ -65,7 +65,10 @@ export const cancelGeocoderDownloadMutation = () =>
 export const updateGeocoderDatasetMutation = () =>
   mutationOptions({
     mutationFn: () => createJob({ jobCreateDto: { name: ManualJobName.GeocoderUpdate } }),
-    onSuccess: invalidateGeocoder,
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: QueryKeys.geocoderPresets() });
+      return invalidateGeocoder();
+    },
     meta: {
       success: { toast: 'admin.geocoder_update_started' },
       error: { toast: 'errors.unable_to_submit_job' },
