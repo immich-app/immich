@@ -38,7 +38,7 @@
 
   let { data }: { data: PageData } = $props();
 
-  type StepActions = { save?: () => Promise<unknown>; submit?: () => Promise<unknown> };
+  type StepActions = { canSubmit?: () => boolean; save?: () => Promise<unknown>; submit?: () => Promise<unknown> };
   type Step = {
     component: Component<Record<string, never>, StepActions>;
     title?: Translations;
@@ -171,6 +171,7 @@
         {placeNames}
         saveFailed={placeNames && saveFailed}
         disabled={saving}
+        nextDisabled={upgrade && !stepActions?.canSubmit?.()}
         onNext={() => navigate('next')}
         onSkip={!placeNames && isAdminStep && stepActions?.save ? () => navigate('skip') : undefined}
         onPrevious={() => navigate('previous')}

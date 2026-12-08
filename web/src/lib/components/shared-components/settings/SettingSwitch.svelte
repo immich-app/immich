@@ -10,6 +10,7 @@
   type Props = {
     title: string;
     subtitle?: string;
+    subtitlePlaceholder?: string;
     checked?: boolean;
     disabled?: boolean;
     isEdited?: boolean;
@@ -21,6 +22,7 @@
   let {
     title,
     subtitle = '',
+    subtitlePlaceholder,
     checked = $bindable(false),
     disabled = false,
     isEdited = false,
@@ -54,7 +56,15 @@
     </div>
 
     {#if subtitle}
-      <p id={subtitleId} class="text-sm dark:text-immich-dark-fg">{subtitle}</p>
+      <p id={subtitleId} class="text-sm dark:text-immich-dark-fg" class:grid={!!subtitlePlaceholder}>
+        {#if subtitlePlaceholder}<span
+            class="invisible col-start-1 row-start-1 hidden max-[759px]:block"
+            aria-hidden="true"
+          >
+            {subtitlePlaceholder}
+          </span>{/if}
+        <span class="col-start-1 row-start-1">{subtitle}</span>
+      </p>
     {/if}
     {@render children?.()}
   </div>

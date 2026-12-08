@@ -8,7 +8,11 @@
     getAdminConfigQuery,
     updateAdminConfigMutation,
   } from '#lib/queries/config-admin.query.ts';
-  import { createGeocodeRequestMutation, getGeocoderPresetsQuery } from '#lib/queries/geocoder.query.ts';
+  import {
+    createGeocodeRequestMutation,
+    getGeocoderLegacyCountQuery,
+    getGeocoderPresetsQuery,
+  } from '#lib/queries/geocoder.query.ts';
   import { getServerConfigQuery } from '#lib/queries/server-info.query.ts';
   import { locale } from '#lib/stores/preferences.store.ts';
   import { getByteUnitString } from '#lib/utils/byte-units.ts';
@@ -18,6 +22,7 @@
     GeocoderPreset,
     GeocoderUpdates,
     type AdminConfigGeocoderCustomizeDto,
+    type GeocodeRequestCreateDto,
     type GeocoderSelectionDto,
   } from '@immich/sdk';
   import { Checkbox } from '@immich/ui';
@@ -29,7 +34,9 @@
   const upgrade = $derived(server.data.isOnboarded);
   const requestRegeocode = createMutation(createGeocodeRequestMutation);
   let regeocode = $state(false);
-  let requestId: string | undefined;
+  let pendingRequest: GeocodeRequestCreateDto | undefined;
+  const count = createQuery(() => ({ ...getGeocoderLegacyCountQuery(), enabled: upgrade }));
+  export const canSubmit = () => !upgrade || count.isSuccess;
   const config = createPreloadedQuery(getAdminConfigQuery);
   const configFields = createPreloadedQuery(getAdminConfigFieldsQuery);
   const locked = $derived(
@@ -52,9 +59,7 @@
   const updates = $derived(editedUpdates ?? saved.updates === GeocoderUpdates.Mirror);
   const updateMode = $derived(updates ? GeocoderUpdates.Mirror : GeocoderUpdates.Off);
   const choice = $derived(updates ? (picked ?? (wasCustom ? 'custom' : saved.preset)) : GeocoderPreset.Cities);
-  const catalogQuery = createQuery(() =>
-    getGeocoderPresetsQuery({ updates: updateMode, includeLegacyPhotoCount: upgrade || undefined }),
-  );
+  const catalogQuery = createQuery(() => getGeocoderPresetsQuery({ updates: updateMode }));
   const catalog = $derived(catalogQuery.data);
   const offered = $derived(catalog?.presets.filter((card) => card.available && card.selection));
   const defaultBase = $derived(
@@ -75,7 +80,7 @@
   });
   const hasOverrides = $derived(Object.keys(custom).length > 0);
   const preview = createQuery(() => ({
-    ...getGeocoderPresetsQuery({ ...planned, updates: updateMode }),
+    ...getGeocoderPresetsQuery({ ...planned, updates: updateMode, includeNightly: false }),
     enabled: updates && choice === 'custom' && Object.keys(planned).length > 0,
     placeholderData: undefined,
   }));
@@ -110,7 +115,7 @@
     const reverseGeocoding = { ...config.data.reverseGeocoding };
     let customize = emptyCustomize;
     if (isCustom || preset !== GeocoderPreset.Cities) {
-      const query = getGeocoderPresetsQuery({ ...params, updates: mode });
+      const query = getGeocoderPresetsQuery({ ...params, updates: mode, includeNightly: false });
       const cached = queryClient.getQueryData(query.queryKey);
       const cachedCard = cached?.presets.find((card) => card.preset === preset);
       const result =
@@ -131,12 +136,14 @@
     }
   };
   export const submit = async () => {
-    if (!upgrade || !regeocode || !catalog?.legacyPhotoCount) return;
+    if (!upgrade || !regeocode || !count.data?.count) return;
     const { preset, customize } = config.data.reverseGeocoding.geocoder;
-    requestId ??= newRequestId();
-    await requestRegeocode.mutateAsync([{ geocodeRequestCreateDto: { requestId, preset, customize } }]);
+    if (pendingRequest?.preset !== preset || !isEqual(pendingRequest.customize, customize)) {
+      pendingRequest = { requestId: newRequestId(), preset, customize: { ...customize } };
+    }
+    await requestRegeocode.mutateAsync([{ geocodeRequestCreateDto: pendingRequest }]);
     regeocode = false;
-    requestId = undefined;
+    pendingRequest = undefined;
   };
 </script>
 
@@ -166,15 +173,36 @@
   onRetry={() => void catalogQuery.refetch()}
 >
   {#snippet belowList()}
-    {#if upgrade && catalog?.legacyPhotoCount}
-      <label class="flex items-start gap-2 rounded-xl bg-primary/5 px-3 py-2 text-[13px]/[18px]">
-        <Checkbox {disabled} size="tiny" bind:checked={regeocode} aria-label={$t('admin.geocoder_lookup_existing')} />
-        <span>
-          <strong class="block font-medium">{$t('admin.geocoder_lookup_existing')}</strong>
-          {$t('admin.geocoder_lookup_legacy', { values: { n: catalog.legacyPhotoCount } })}
-          <span class="block text-xs text-neutral-600 dark:text-neutral-400">{$t('admin.geocoder_lookup_later')}</span>
-        </span>
-      </label>
+    {#if upgrade}
+      <div class="grid" aria-live="polite">
+        <label
+          aria-hidden={!count.data?.count}
+          inert={!count.data?.count}
+          class:invisible={!count.data?.count}
+          class="col-start-1 row-start-1 flex items-start gap-2 rounded-xl bg-primary/5 px-3 py-2 text-[13px]/[18px]"
+        >
+          <Checkbox {disabled} size="tiny" bind:checked={regeocode} aria-label={$t('admin.geocoder_lookup_existing')} />
+          <span>
+            <strong class="block font-medium">{$t('admin.geocoder_lookup_existing')}</strong>
+            {$t('admin.geocoder_lookup_legacy', { values: { n: count.data?.count ?? 0 } })}
+            <span class="block text-xs text-neutral-600 dark:text-neutral-400">
+              {$t('admin.geocoder_lookup_later')}
+            </span>
+          </span>
+        </label>
+        {#if !count.isSuccess}
+          <div class="col-start-1 row-start-1 self-center text-sm">
+            {count.isError ? $t('admin.geocoder_legacy_count_failed') : $t('admin.geocoder_legacy_count_loading')}
+            {#if count.isError}<button
+                type="button"
+                class="text-primary underline"
+                onclick={() => void count.refetch()}
+              >
+                {$t('retry')}
+              </button>{/if}
+          </div>
+        {/if}
+      </div>
     {/if}
   {/snippet}
 </GeocoderDatasetPicker>
@@ -183,6 +211,7 @@
     title={$t('admin.geocoder_nightly')}
     checked={updates}
     disabled={locked || disabled}
+    subtitlePlaceholder={$t('admin.geocoder_nightly_sizes', { values: { cities: '————', largest: '————' } })}
     subtitle={typeof cities === 'number' && typeof largest === 'number'
       ? $t('admin.geocoder_nightly_sizes', {
           values: { cities: getByteUnitString(cities, $locale), largest: nightlyUpperBound(largest, $locale) },

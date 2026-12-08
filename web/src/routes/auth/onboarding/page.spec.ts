@@ -11,6 +11,7 @@ import { ConfigSource, GeocoderPreset, GeocoderUpdates } from '@immich/sdk';
 import { addMessages, locale } from 'svelte-i18n';
 import { describe, expect } from 'vitest';
 import { page } from 'vitest/browser';
+import '../../../app.css';
 import Page from './+page.svelte';
 import { load } from './+page.ts';
 
@@ -242,7 +243,7 @@ describe('geocoder step', () => {
   const showGeocoderStep = (data: MockData) => {
     data.adminOnboardingSteps = ['geocoder'];
     data.geocoderPresets.catalogDate = '2026-12-03';
-    data.geocoderPresets.legacyPhotoCount = 7;
+    data.legacyPhotoCount = 7;
     for (const card of data.geocoderPresets.presets) {
       card.available = true;
       card.selection = data.geocoderPresets.presets[0].selection;
@@ -433,6 +434,84 @@ describe('geocoder step', () => {
     expect(logger.error).toHaveBeenCalledWith(/handleError/);
   });
 
+  test('reuses the request ID only for retries of the same saved selection', async ({
+    render,
+    app,
+    api,
+    settle,
+    logger,
+  }) => {
+    api.on({ createGeocodeRequest: () => ({ status: 503, json: { message: 'Unavailable', statusCode: 503 } }) });
+    await render(Page, load);
+    await regeocodeCheckbox().click();
+    await app.onboarding.doneButton.click();
+    await settle();
+    await app.onboarding.doneButton.click();
+    await settle();
+    await preset('admin.geocoder_preset_standard').click();
+    await app.onboarding.doneButton.click();
+    await settle();
+    const ids = api.createGeocodeRequest.calls.map(({ body }) => body.requestId);
+    expect(api.createGeocodeRequest).toHaveBeenCalled();
+    expect(api.updateAdminConfig).toHaveBeenCalled();
+    expect(logger.error).toHaveBeenCalledWith(/handleError/);
+    expect(ids).toHaveLength(3);
+    expect(ids[0]).toBe(ids[1]);
+    expect(ids[2]).not.toBe(ids[0]);
+  });
+
+  test('holds Done and reserves the checkbox space until the count succeeds after retry', async ({
+    render,
+    app,
+    api,
+    data,
+  }) => {
+    data.geocoderPresets.freeBytes = 1024;
+    const count = Promise.withResolvers<void>();
+    let retry = false;
+    api.on({
+      getGeocoderLegacyCount: async () => {
+        await count.promise;
+        return retry ? { json: { count: 7 } } : { status: 503, json: { message: 'Unavailable', statusCode: 503 } };
+      },
+    });
+    await render(Page, load);
+    const card = document.querySelector<HTMLElement>('#onboarding-card')!;
+    await expect.element(app.onboarding.doneButton).toBeDisabled();
+    await expect.element(preset('admin.geocoder_preset_standard')).toBeEnabled();
+    await expect.element(page.getByText('admin.geocoder_free_on_server')).toBeVisible();
+    const height = card.clientHeight;
+    count.resolve();
+    const again = page.getByRole('button', { name: 'retry' });
+    await expect.element(again).toBeVisible();
+    expect(card.clientHeight).toBe(height);
+    retry = true;
+    await again.click();
+    await expect.element(regeocodeCheckbox()).toBeVisible();
+    await expect.element(app.onboarding.doneButton).toBeEnabled();
+    expect(card.clientHeight).toBe(height);
+  });
+
+  test('saves an unmodified Custom base without waiting for nightly figures', async ({ data, render, app, api }) => {
+    const stalled = Promise.withResolvers<void>();
+    api.on({
+      getGeocoderPresets: async ({ params }) => {
+        if (params?.includeNightly !== false) await stalled.promise;
+        return { json: data.geocoderPresets };
+      },
+    });
+    try {
+      await render(Page, load);
+      await preset('admin.geocoder_custom').click();
+      await app.onboarding.doneButton.click();
+      await expect.poll(() => api.updateMyAdminOnboarding.calls.length).toBe(1);
+      expect(api.updateAdminConfig).toHaveBeenCalled();
+      expect(api.updateMyAdminOnboarding).toHaveBeenCalled();
+    } finally {
+      stalled.resolve();
+    }
+  });
+
   test('requests no re-geocode when the new preset fails to save', async ({
     render,
     settle,
@@ -475,7 +554,7 @@ describe('geocoder step', () => {
   });
 
   test('hides the checkbox for an empty legacy photo library and shows only Done', async ({ data, render }) => {
-    data.geocoderPresets.legacyPhotoCount = 0;
+    data.legacyPhotoCount = 0;
     await render(Page, load);
     await expect.element(regeocodeCheckbox()).not.toBeInTheDocument();
     await expect.element(page.getByRole('progressbar')).not.toBeInTheDocument();

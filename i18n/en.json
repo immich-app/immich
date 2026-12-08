@@ -136,6 +136,8 @@
     "geocoder_included": "Included",
     "geocoder_landmarks": "Landmarks",
     "geocoder_large_lakes": "Seas, oceans and large lakes",
+    "geocoder_legacy_count_failed": "Couldn’t count photos with GeoNames place names.",
+    "geocoder_legacy_count_loading": "Checking for photos with GeoNames place names…",
     "geocoder_level": "Level of detail",
     "geocoder_local_names": "English and local names",
     "geocoder_lookup_existing": "Look up existing photos again",

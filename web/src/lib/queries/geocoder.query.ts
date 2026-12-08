@@ -7,6 +7,7 @@ import {
   cancelGeocoderDownload,
   createGeocodeRequest,
   createJob,
+  getGeocoderLegacyCount,
   getGeocoderPresets,
   getGeocoderStatus,
   type GeocoderStatusResponseDto,
@@ -25,6 +26,13 @@ export const getGeocoderStatusQuery = () =>
     refetchInterval: ({ state }) => (shouldPoll(state.data) ? geocoderStatusPollInterval : false),
   });
 
+export const getGeocoderLegacyCountQuery = () =>
+  queryOptions({
+    queryKey: QueryKeys.geocoderLegacyCount(),
+    queryFn: ({ signal }) => getGeocoderLegacyCount({ signal }),
+    retry: false,
+  });
+
 export const getGeocoderPresetsQuery = (params: PresetParams = {}) =>
   queryOptions({
     queryKey: QueryKeys.geocoderPresets(params),
@@ -32,7 +40,7 @@ export const getGeocoderPresetsQuery = (params: PresetParams = {}) =>
     placeholderData: keepPreviousData,
   });
 
-const invalidateGeocoder = () => queryClient.invalidateQueries({ queryKey: QueryKeys.geocoder() });
+const invalidateGeocoder = () => queryClient.invalidateQueries({ queryKey: QueryKeys.geocoderStatus() });
 
 export const createGeocodeRequestMutation = () =>
   asMutation(createGeocodeRequest, {

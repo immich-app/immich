@@ -16,6 +16,7 @@
     onPrevious?: () => void;
     onSkip?: () => void;
     disabled: boolean;
+    nextDisabled?: boolean;
     placeNames?: boolean;
     upgrade?: boolean;
     saveFailed?: boolean;
@@ -29,6 +30,7 @@
     nextTitle,
     onSkip,
     disabled,
+    nextDisabled = false,
     placeNames = false,
     upgrade = false,
     saveFailed = false,
@@ -92,7 +94,7 @@
       <Button
         shape="round"
         trailingIcon={nextTitle ? (languageManager.rtl ? mdiArrowLeft : mdiArrowRight) : mdiCheck}
-        {disabled}
+        disabled={disabled || nextDisabled}
         onclick={onNext}
       >
         <span class="flex place-content-center place-items-center gap-2">

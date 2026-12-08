@@ -186,6 +186,7 @@ export class MockData {
   readonly backups = payload.backups();
   readonly storageTemplateOptions = payload.storageTemplateOptions();
   geocoderStatus = payload.geocoderStatus();
+  legacyPhotoCount = 0;
   geocoderPresets = payload.geocoderPresets();
   isOnboarded = true;
   adminOnboardingSteps: string[] = [];

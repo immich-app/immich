@@ -33,6 +33,7 @@ export const createHandlers = (data: MockData): Handlers => {
     getAdminStorageTemplateOptions: () => ({ json: data.storageTemplateOptions }),
     cancelGeocoderDownload: () => ({ status: 204 }),
     getGeocoderStatus: () => ({ json: data.geocoderStatus }),
+    getGeocoderLegacyCount: () => ({ json: { count: data.legacyPhotoCount } }),
     getGeocoderPresets: () => ({ json: data.geocoderPresets }),
     createGeocodeRequest: ({ body }) => ({ status: 201, json: { requestId: body.requestId, queued: false } }),
     previewStorageTemplate: ({ body }) => ({ json: { preview: data.previewStorageTemplate(body.template) } }),

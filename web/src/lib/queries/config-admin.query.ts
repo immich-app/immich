@@ -90,9 +90,9 @@ export const updateAdminConfigMutation = () =>
       }
 
       queryClient.setQueryData(getAdminConfigQuery().queryKey, config);
+      void queryClient.invalidateQueries({ queryKey: QueryKeys.geocoder() });
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: QueryKeys.adminConfigFields() }),
-        queryClient.invalidateQueries({ queryKey: QueryKeys.geocoder() }),
         queryClient.invalidateQueries({ queryKey: QueryKeys.userConfig() }),
         queryClient.invalidateQueries({ queryKey: QueryKeys.publicConfig() }),
         queryClient.invalidateQueries({ queryKey: QueryKeys.myAdminOnboarding() }),
