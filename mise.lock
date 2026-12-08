@@ -723,10 +723,10 @@ url = "https://github.com/astral-sh/uv/releases/download/0.8.15/uv-x86_64-pc-win
 url_api = "https://api.github.com/repos/astral-sh/uv/releases/assets/289235467"
 
 [[tools.wrangler]]
-version = "4.168.0"
-aube = { path = ".mise/locks/wrangler/4.168.0~d1f80b8e", digest = "sha256:2f30829b64e91193688605958c3332247e406492322aeed5ac5e9c95a2fd391c" }
+version = "4.170.0"
+aube = { path = ".mise/locks/wrangler/4.170.0~d1f80b8e", digest = "sha256:9746e062ee1a18e850f3d3f99e23c913fe1ec41502efb4bf4792e1fb48129458" }
 backend = "npm:wrangler"
-specifiers = ["4.168.0"]
+specifiers = ["4.170.0"]
 
 [tools.wrangler.options]
 allow_builds = '["esbuild", "sharp", "workerd"]'
