@@ -29676,10 +29676,6 @@
       },
       "ServerFeaturesDto": {
         "properties": {
-          "backups": {
-            "description": "Whether the backups feature is enabled",
-            "type": "boolean"
-          },
           "configFile": {
             "description": "Whether config file is available",
             "type": "boolean"
@@ -29746,7 +29742,6 @@
           }
         },
         "required": [
-          "backups",
           "configFile",
           "duplicateDetection",
           "email",
