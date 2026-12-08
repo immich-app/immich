@@ -80,7 +80,7 @@ export class SharedLinkCreateDto extends createZodDto(SharedLinkCreateSchema) {}
 export class SharedLinkEditDto extends createZodDto({
   description: z.string().nullable().optional().describe('Link description'),
   password: z.string().nullable().optional().describe('Link password'),
-  slug: z.string().nullable().optional().describe('Custom URL slug'),
+  slug: z.string().trim().nullable().optional().describe('Custom URL slug'),
   expiresAt: isoDatetimeToDate.nullish().describe('Expiration date'),
   allowUpload: z.boolean().optional().describe('Allow uploads'),
   allowDownload: z.boolean().optional().describe('Allow downloads'),
