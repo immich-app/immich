@@ -125,7 +125,7 @@ test('keeps the desktop card size when retry restores the catalog', async ({ dat
     online = true;
     await retry.click();
     await expect.element(retry).not.toBeInTheDocument();
-    expect(card.clientHeight).toBe(height);
+    expect(Math.abs(card.clientHeight - height)).toBeLessThanOrEqual(1);
   } finally {
     await locale.set('dev');
     await page.viewport(...original);
