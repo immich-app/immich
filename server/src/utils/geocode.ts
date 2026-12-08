@@ -5,12 +5,12 @@ import { join } from 'node:path';
 import { StorageCore } from 'src/cores/storage.core.js';
 import type { SystemConfig } from 'src/dtos/config.dto.js';
 import type { AssetLocationDto, GeocodeAnswerDto } from 'src/dtos/location.dto.js';
-import { GeocodeLandmarkSourceSchema, GeocoderPresetSchema } from 'src/enum.js';
+import { GeocodeLandmarkSourceSchema, GeocoderPresetSchema, JobName } from 'src/enum.js';
 import type { ConfigRepository } from 'src/repositories/config.repository.js';
 import type { CryptoRepository } from 'src/repositories/crypto.repository.js';
 import type { GeocoderConfig } from 'src/repositories/geocoder-mirror.repository.js';
 import type { GeocoderRepository } from 'src/repositories/geocoder.repository.js';
-import type { GeocodingTarget } from 'src/types.js';
+import type { GeocodingTarget, JobItem } from 'src/types.js';
 import { asDateString } from 'src/utils/date.js';
 
 const addressColumns = {
@@ -101,6 +101,18 @@ export async function geocodingTarget(
   return reader.matchesStamp(config.geocoder, serving.stamp, manifest)
     ? { target: asGeocodingTarget(serving.stamp) }
     : { reason: 'not-ready' };
+}
+
+export async function geocoderCheckJob(
+  reader: GeocoderRepository,
+  env: ConfigRepository,
+  crypto: CryptoRepository,
+  config: SystemConfig['reverseGeocoding'],
+): Promise<JobItem> {
+  const { target } = await geocodingTarget(reader, env, config);
+  return target
+    ? { name: JobName.GeocoderUpdate }
+    : { name: JobName.GeocoderInstall, data: { selectionKey: geocoderInstallKey(asGeocoderConfig(config), crypto) } };
 }
 
 export function mapGeocode(answer: geocoder.ReverseAnswer, stamp: geocoder.Stamp | null) {

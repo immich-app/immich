@@ -562,6 +562,22 @@ describe(GeocoderService.name, () => {
       await expect(sut.getStatus()).resolves.toMatchObject({ installQueued: true });
     });
 
+    it('keeps a ready dataset ready when a check is queued', async () => {
+      const { sut, mocks, jobs, installs } = withInstallQueue();
+      await jobs.create({ name: ManualJobName.GeocoderUpdate });
+      expect(mocks.job.queue).toHaveBeenCalledExactlyOnceWith({ name: JobName.GeocoderUpdate });
+      expect(installs).toEqual([]);
+      await expect(sut.getStatus()).resolves.toMatchObject({ installQueued: false });
+    });
+
+    it('keeps a ready dataset ready after a restart', async () => {
+      const { sut, mocks, config, installs } = withInstallQueue();
+      await sut.onBootstrap({ newConfig: config });
+      expect(mocks.job.queue).toHaveBeenCalledWith({ name: JobName.GeocoderUpdate });
+      expect(installs).toEqual([]);
+      await expect(sut.getStatus()).resolves.toMatchObject({ installQueued: false });
+    });
+
     it('reconciles bootstrap and a saved change with a stable install id', async () => {
       const { sut, mocks, installs, standard } = withInstallQueue();
       const disabled = structuredClone(standard);
@@ -1063,13 +1079,13 @@ const sweepSetup = (servedFor: number, network = false) => {
 };
 
 describe('seed place search', () => {
-  it('queues the seed index build before the install on first start', async () => {
+  it('queues the seed index build before the dataset check on first start', async () => {
     const { sut, config, mocks } = seedSetup();
     await sut.onBootstrap({ newConfig: config });
     expect(mocks.job.queue.mock.calls.map(([{ name }]) => name)).toEqual([
       JobName.GeocoderSeedSearch,
       JobName.GeocoderCleanup,
-      JobName.GeocoderInstall,
+      JobName.GeocoderUpdate,
     ]);
   });
 

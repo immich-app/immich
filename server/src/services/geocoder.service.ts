@@ -56,6 +56,7 @@ import {
   asGeocoderConfig,
   asGeocodingTarget,
   cachedGeocoderManifest,
+  geocoderCheckJob,
   geocoderInstallKey,
   geocoderPaths,
   geocodingTarget,
@@ -122,7 +123,14 @@ export class GeocoderService extends BaseService {
       const config = asGeocoderConfig(newConfig.reverseGeocoding);
       await this.configure(config);
       if (this.worker === ImmichWorker.Microservices && config.enabled && config.updates === 'mirror') {
-        await this.queueInstall(config);
+        await this.jobRepository.queue(
+          await geocoderCheckJob(
+            this.geocoderRepository,
+            this.configRepository,
+            this.cryptoRepository,
+            newConfig.reverseGeocoding,
+          ),
+        );
       }
     } finally {
       if (this.worker === ImmichWorker.Microservices) {
