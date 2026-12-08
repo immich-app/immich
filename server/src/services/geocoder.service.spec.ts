@@ -17,15 +17,18 @@ import {
   ImmichWorker,
   JobName,
   JobStatus,
+  ManualJobName,
   QueueName,
   SystemMetadataKey,
 } from 'src/enum.js';
+import { CryptoRepository } from 'src/repositories/crypto.repository.js';
 import type { DatasetManifest } from 'src/repositories/geocoder-mirror.repository.js';
 import { GeocoderService } from 'src/services/geocoder.service.js';
+import { JobService } from 'src/services/job.service.js';
 import { selectionFingerprint } from 'src/utils/geocode.js';
 import { mockEnvData } from 'test/repositories/config.repository.mock.js';
 import { mockAdmins } from 'test/repositories/user.repository.mock.js';
-import { makeStream, newTestService } from 'test/utils.js';
+import { makeStream, newTestService, type ServiceOverrides } from 'test/utils.js';
 
 const key = SystemMetadataKey.GeocoderState;
 const wanted = {
@@ -70,8 +73,8 @@ afterEach(async () => {
   }
 });
 
-const setup = () => {
-  const { sut, mocks } = newTestService(GeocoderService);
+const setup = (overrides: Partial<ServiceOverrides> = {}) => {
+  const { sut, mocks } = newTestService(GeocoderService, overrides);
   services.push(sut);
   const config = structuredClone(defaults);
   config.reverseGeocoding.geocoder.updates = GeocoderUpdates.Mirror;
@@ -517,18 +520,58 @@ describe(GeocoderService.name, () => {
     await expect(sut.getStatus()).resolves.toMatchObject({ installQueued: false });
   });
 
-  it('reconciles bootstrap and a saved change with a stable install id', async () => {
-    const { sut, config, mocks } = setup();
-    const disabled = structuredClone(config);
-    disabled.reverseGeocoding.enabled = false;
-    await sut.onBootstrap({ newConfig: config });
-    await sut.onSelectionSaved({ oldConfig: disabled, newConfig: config });
-    const installs = mocks.job.queue.mock.calls.filter(([item]) => item.name === JobName.GeocoderInstall);
-    expect(installs).toEqual([
-      [{ name: JobName.GeocoderInstall, data: { selectionKey: Buffer.from('key').toString('hex') } }],
-      [{ name: JobName.GeocoderInstall, data: { selectionKey: Buffer.from('key').toString('hex') } }],
-    ]);
-    expect(mocks.geocoderMirror.target).not.toHaveBeenCalled();
+  describe('install marker', () => {
+    const withInstallQueue = () => {
+      const crypto = new CryptoRepository();
+      const { sut, mocks, config } = setup({ crypto });
+      const installs: string[] = [];
+      mocks.job.queue.mockImplementation((item) => {
+        if (item.name === JobName.GeocoderInstall && item.data?.selectionKey) {
+          installs.push(item.data.selectionKey);
+        }
+        return Promise.resolve();
+      });
+      mocks.job.isGeocoderInstallPending.mockImplementation((selectionKey) =>
+        Promise.resolve(installs.includes(selectionKey)),
+      );
+      const jobs = newTestService(JobService, {
+        crypto,
+        job: mocks.job as never,
+        geocoder: mocks.geocoder as never,
+        config: mocks.config as never,
+      }).sut;
+      vi.spyOn(jobs, 'getConfig').mockResolvedValue(config);
+      const standard = structuredClone(config);
+      standard.reverseGeocoding.geocoder.preset = GeocoderPreset.Standard;
+      return { sut, mocks, config, jobs, installs, standard };
+    };
+
+    it('shows a saved change as queued', async () => {
+      const { sut, config, installs, standard } = withInstallQueue();
+      await sut.onSelectionSaved({ oldConfig: config, newConfig: standard });
+      vi.mocked(sut.getConfig).mockResolvedValue(standard);
+      expect(installs).toHaveLength(1);
+      await expect(sut.getStatus()).resolves.toMatchObject({ installQueued: true });
+    });
+
+    it('shows a manual install of a selection the server does not serve as queued', async () => {
+      const { sut, jobs, standard } = withInstallQueue();
+      vi.mocked(sut.getConfig).mockResolvedValue(standard);
+      vi.mocked(jobs.getConfig).mockResolvedValue(standard);
+      await jobs.create({ name: ManualJobName.GeocoderUpdate });
+      await expect(sut.getStatus()).resolves.toMatchObject({ installQueued: true });
+    });
+
+    it('reconciles bootstrap and a saved change with a stable install id', async () => {
+      const { sut, mocks, installs, standard } = withInstallQueue();
+      const disabled = structuredClone(standard);
+      disabled.reverseGeocoding.enabled = false;
+      await sut.onBootstrap({ newConfig: standard });
+      await sut.onSelectionSaved({ oldConfig: disabled, newConfig: standard });
+      expect(installs).toHaveLength(2);
+      expect(new Set(installs).size).toBe(1);
+      expect(mocks.geocoderMirror.target).not.toHaveBeenCalled();
+    });
   });
 
   it('leaves queueing a saved change to the process that saved it', async () => {
