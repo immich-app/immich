@@ -29011,41 +29011,6 @@
         ],
         "type": "object"
       },
-      "SearchAlbumResponseDto": {
-        "properties": {
-          "count": {
-            "description": "Number of albums in this page",
-            "maximum": 9007199254740991,
-            "minimum": 0,
-            "type": "integer"
-          },
-          "facets": {
-            "items": {
-              "$ref": "#/components/schemas/SearchFacetResponseDto"
-            },
-            "type": "array"
-          },
-          "items": {
-            "items": {
-              "$ref": "#/components/schemas/AlbumResponseDto"
-            },
-            "type": "array"
-          },
-          "total": {
-            "description": "Total number of matching albums",
-            "maximum": 9007199254740991,
-            "minimum": 0,
-            "type": "integer"
-          }
-        },
-        "required": [
-          "count",
-          "facets",
-          "items",
-          "total"
-        ],
-        "type": "object"
-      },
       "SearchAssetResponseDto": {
         "properties": {
           "count": {
@@ -29053,12 +29018,6 @@
             "maximum": 9007199254740991,
             "minimum": 0,
             "type": "integer"
-          },
-          "facets": {
-            "items": {
-              "$ref": "#/components/schemas/SearchFacetResponseDto"
-            },
-            "type": "array"
           },
           "items": {
             "items": {
@@ -29105,7 +29064,6 @@
         },
         "required": [
           "count",
-          "facets",
           "items",
           "nextCursor",
           "nextPage"
@@ -29144,44 +29102,6 @@
         "required": [
           "fieldName",
           "items"
-        ],
-        "type": "object"
-      },
-      "SearchFacetCountResponseDto": {
-        "properties": {
-          "count": {
-            "description": "Number of assets with this facet value",
-            "maximum": 9007199254740991,
-            "minimum": 0,
-            "type": "integer"
-          },
-          "value": {
-            "description": "Facet value",
-            "type": "string"
-          }
-        },
-        "required": [
-          "count",
-          "value"
-        ],
-        "type": "object"
-      },
-      "SearchFacetResponseDto": {
-        "properties": {
-          "counts": {
-            "items": {
-              "$ref": "#/components/schemas/SearchFacetCountResponseDto"
-            },
-            "type": "array"
-          },
-          "fieldName": {
-            "description": "Facet field name",
-            "type": "string"
-          }
-        },
-        "required": [
-          "counts",
-          "fieldName"
         ],
         "type": "object"
       },
@@ -29420,15 +29340,11 @@
       },
       "SearchResponseDto": {
         "properties": {
-          "albums": {
-            "$ref": "#/components/schemas/SearchAlbumResponseDto"
-          },
           "assets": {
             "$ref": "#/components/schemas/SearchAssetResponseDto"
           }
         },
         "required": [
-          "albums",
           "assets"
         ],
         "type": "object"
