@@ -41,7 +41,7 @@ class ExifMap extends StatelessWidget {
       if (Platform.isAndroid) {
         final Uri uri = Uri(
           scheme: 'geo',
-          host: '$latitude,$longitude',
+          path: '$latitude,$longitude',
           queryParameters: {'z': '$zoomLevel', 'q': '$latitude,$longitude'},
         );
         if (await canLaunchUrl(uri)) {
