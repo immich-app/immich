@@ -151,7 +151,7 @@
 <div class="grid items-start gap-4 {settings ? '' : 'min-[760px]:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]'}">
   <div class="grid min-w-0 gap-2">
     {#if unavailable}
-      <div class="rounded-xl bg-warning-50 px-3 py-2 text-sm" role="status">
+      <div class="rounded-xl bg-warning-50 px-3 text-sm {settings ? 'py-2' : 'py-1'}" role="status">
         <strong>{$t('admin.geocoder_unreachable')}</strong>
         {$t('admin.geocoder_unreachable_hint')}
         <button type="button" class="text-primary underline" onclick={onRetry}>{$t('retry')}</button>

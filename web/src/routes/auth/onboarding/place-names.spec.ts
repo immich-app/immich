@@ -104,17 +104,28 @@ test('explains an unreachable mirror and leaves Cities available', async ({ data
   await expect.element(page.getByRole('button', { name: 'retry' })).toBeVisible();
 });
 
-test('fits the bundled fallback and its navigation on a desktop screen', async ({ data, render }) => {
+test('keeps the desktop card size when retry restores the catalog', async ({ data, render, api }) => {
   const original = [window.innerWidth, window.innerHeight] as const;
   await page.viewport(1280, 760);
   addMessages('en', en);
   await locale.set('en');
   try {
-    data.geocoderPresets.catalogDate = null;
+    let online = false;
+    api.on({
+      getGeocoderPresets: () => ({
+        json: { ...data.geocoderPresets, catalogDate: online ? data.geocoderPresets.catalogDate : null },
+      }),
+    });
     await render(Page, load);
-    await expect.element(page.getByRole('button', { name: 'Retry' })).toBeVisible();
+    const retry = page.getByRole('button', { name: 'Retry' });
+    await expect.element(retry).toBeVisible();
     const card = document.querySelector<HTMLElement>('#onboarding-card')!;
-    expect(card.scrollHeight).toBe(card.clientHeight);
+    const height = card.clientHeight;
+    expect(card.scrollHeight).toBe(height);
+    online = true;
+    await retry.click();
+    await expect.element(retry).not.toBeInTheDocument();
+    expect(card.clientHeight).toBe(height);
   } finally {
     await locale.set('dev');
     await page.viewport(...original);
