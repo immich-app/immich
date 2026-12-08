@@ -69,15 +69,12 @@
     placeholderData: undefined,
   }));
   const checkingCustom = $derived(!isEqual(custom, planned) || preview.isLoading);
-  const customCard = $derived(
-    choice !== 'custom'
-      ? customStart
-      : checkingCustom
-        ? undefined
-        : (Object.keys(custom).length > 0 ? preview.data : catalog)?.presets.find(
-            (card) => card.preset === geocoder.preset,
-          ),
-  );
+  const customCard = $derived.by(() => {
+    if (choice !== 'custom') return customStart;
+    if (checkingCustom) return;
+    const estimates = Object.keys(custom).length > 0 ? preview.data : catalog;
+    return estimates?.presets.find((card) => card.preset === geocoder.preset);
+  });
   const largest = $derived(catalog?.presets.find((card) => card.preset === GeocoderPreset.Max)?.nightlyBytes);
   const emptyCustomize = { region: null, mode: null, quality: null, poiTier: null, water: null, names: null };
   function startFrom(preset: GeocoderPreset) {
