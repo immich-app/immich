@@ -2689,29 +2689,9 @@ export type MetadataSearchDto = {
     /** Include stacked assets */
     withStacked?: boolean;
 };
-export type SearchFacetCountResponseDto = {
-    /** Number of assets with this facet value */
-    count: number;
-    /** Facet value */
-    value: string;
-};
-export type SearchFacetResponseDto = {
-    counts: SearchFacetCountResponseDto[];
-    /** Facet field name */
-    fieldName: string;
-};
-export type SearchAlbumResponseDto = {
-    /** Number of albums in this page */
-    count: number;
-    facets: SearchFacetResponseDto[];
-    items: AlbumResponseDto[];
-    /** Total number of matching albums */
-    total: number;
-};
 export type SearchAssetResponseDto = {
     /** Number of assets in this page */
     count: number;
-    facets: SearchFacetResponseDto[];
     items: AssetResponseDto[];
     /** Cursor for the next page of results */
     nextCursor: string | null;
@@ -2719,7 +2699,6 @@ export type SearchAssetResponseDto = {
     nextPage: string | null;
 };
 export type SearchResponseDto = {
-    albums: SearchAlbumResponseDto;
     assets: SearchAssetResponseDto;
 };
 export type PlacesResponseDto = {
