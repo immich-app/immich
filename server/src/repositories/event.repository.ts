@@ -114,6 +114,7 @@ type EventMap = {
 
   MaintenanceStatus: [MaintenanceStatusResponseDto];
   MaintenanceWebsocketConnect: [{ clientId: string; isAuthenticated: boolean }];
+  GeocoderDownloadCancel: [lastCheck: string];
   GeocoderDatasetSwapped: [];
   GeocoderSearchReady: [];
 };

@@ -116,7 +116,7 @@ describe(GeocoderMirrorRepository.name, () => {
     if (!present) {
       await rm(join(root, 'builds', latest, delta));
     }
-    const result = await sut.getPresets({ region: 'test' });
+    const result = await sut.getPresets({});
     expect(result.presets[0]).toMatchObject({ nightlyBytes: present ? latest.length : null, downloadBytes: 100 });
   });
 
@@ -228,6 +228,49 @@ describe(GeocoderMirrorRepository.name, () => {
     await expect(mirror.target(config.mirrorUrl, AbortSignal.abort())).rejects.toThrow();
     await put('builds/latest.json', JSON.stringify({ latest: '../outside' }));
     await expect(mirror.target(config.mirrorUrl, signal)).rejects.toThrow('object path');
+  });
+
+  it('rejects an HTTP 200 catalog with a missing or malformed structure', async () => {
+    for (const body of [{}, { ...manifest(latest, second), axes: { region: { values: { europe: null } } } }]) {
+      vi.stubGlobal(
+        'fetch',
+        vi.fn().mockResolvedValueOnce(Response.json({ latest })).mockResolvedValueOnce(Response.json(body)),
+      );
+      await expect(mirror.target('https://example.test', signal)).rejects.toThrow();
+    }
+  });
+
+  it('keeps local seed figures after a mirror serves an invalid catalog', async () => {
+    const { sut, mocks } = newTestService(GeocoderService, { geocoderMirror: mirror, geocoder: datasets });
+    const config = structuredClone(defaults);
+    config.reverseGeocoding.geocoder.mirrorUrl = 'https://example.test';
+    vi.spyOn(sut, 'getConfig').mockResolvedValue(config);
+    mocks.config.getEnv.mockReturnValue(
+      mockEnvData({ storage: { geocoderLocation: root, ignoreMountCheckErrors: false } }),
+    );
+    const stamp = { preset: 'cities', selection: wanted, buildDate: first, buildVersion: 2, patchVersion: 3 };
+    const seed = vi.spyOn(datasets, 'seedInfo').mockResolvedValue({ stamp, bytes: 150 });
+    const index = vi.spyOn(datasets, 'indexBytes').mockResolvedValue(20);
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValueOnce(Response.json({ latest })).mockResolvedValueOnce(Response.json({})),
+    );
+    try {
+      const result = await sut.getPresets({});
+      expect(result).toMatchObject({ catalogDate: null, seedDate: first, seedDiskBytes: 170 });
+      expect(result.presets[0]).toMatchObject({ available: true, bundled: true, diskBytes: 170 });
+      expect(result.presets.slice(1).every((card) => !card.available)).toBe(true);
+    } finally {
+      seed.mockRestore();
+      index.mockRestore();
+    }
+  });
+
+  it('can probe assembly links concurrently', async () => {
+    await datasets.withWriter(root, async () => {
+      const probes = await Promise.all(Array.from({ length: 8 }, () => datasets.canLink(root, join(root, '.lock'))));
+      expect(probes.every(Boolean)).toBe(true);
+    });
   });
 
   it('keeps transient HTTP failures retryable and rejects mirror redirects', async () => {

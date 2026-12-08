@@ -1,9 +1,10 @@
-import { Body, Controller, Get, Post, Query } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, HttpStatus, Post, Query } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import { Endpoint, HistoryBuilder } from 'src/decorators.js';
 import {
   GeocodeRequestCreateDto,
   GeocodeRequestResponseDto,
+  GeocoderDownloadCancelDto,
   GeocoderPresetsQueryDto,
   GeocoderPresetsResponseDto,
   GeocoderStatusResponseDto,
@@ -38,6 +39,17 @@ export class GeocoderAdminController {
   })
   getGeocoderPresets(@Query() dto: GeocoderPresetsQueryDto): Promise<GeocoderPresetsResponseDto> {
     return this.service.getPresets(dto);
+  }
+
+  @Post('download/cancel')
+  @Authenticated({ permission: Permission.JobCreate, admin: true })
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @Endpoint({
+    summary: 'Cancel the active geocoder download',
+    history: new HistoryBuilder().added('v3.5.0').alpha('v3.5.0'),
+  })
+  cancelGeocoderDownload(@Body() dto: GeocoderDownloadCancelDto): Promise<void> {
+    return this.service.cancelDownload(dto);
   }
 
   @Post('geocode-requests')

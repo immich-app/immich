@@ -22,6 +22,7 @@ export const GeocoderSearchBudget = {
 export const GeocoderConcurrentDownloads = 4;
 export const GeocoderHostOnlyPoiTier = 'everything';
 export const GeocoderReconcileCron = '*/5 * * * *';
+export const GeocoderNightlyMetadataTimeout = 1500;
 export const GeocoderValidationTimeout = 30_000;
 export const GeocodingRequestHistorySize = 1000;
 export const GeocodingRetry = {

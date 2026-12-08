@@ -8,6 +8,7 @@ import {
   GeocoderCleanupDelay,
   GeocoderHostOnlyPoiTier,
   GeocoderLockWarning,
+  GeocoderNightlyMetadataTimeout,
   GeocoderPlaceSearchBuildingWarning,
   GeocoderPlaceSearchWarning,
   GeocoderReconcileCron,
@@ -26,6 +27,7 @@ import {
   mapGeocoderStatus,
   mapSelection,
   updateEstimatesSchema,
+  type GeocoderDownloadCancelDto,
   type GeocoderStatusResponseDto,
 } from 'src/dtos/geocoder.dto.js';
 import {
@@ -64,6 +66,7 @@ type State = SystemMetadata[SystemMetadataKey.GeocoderState];
 type Patch = Extract<geocoder.UpdatePlan, { kind: 'patch' }>;
 type SelectionChoice = Pick<GeocoderConfig, 'preset' | 'customize'>;
 type PatchHop = Awaited<ReturnType<GeocoderMirrorRepository['patchHop']>>;
+type NightlyFigures = Partial<Record<GeocoderPreset, number | null>>;
 type PresetCard = GeocoderPresetsResponseDto['presets'][number];
 const stateKey = SystemMetadataKey.GeocoderState;
 const requestKey = SystemMetadataKey.GeocodeRequest;
@@ -81,8 +84,14 @@ const errorMessage = (error: unknown) => (error instanceof Error ? error.message
 
 @Injectable()
 export class GeocoderService extends BaseService {
+  private nightlyCache?: {
+    mirror: string;
+    date: string;
+    figures: Promise<NightlyFigures>;
+  };
   private readerLock = new AsyncLock();
   private quarantined = new Set<string>();
+  private downloadingCheck?: string;
   private active?: AbortController;
   private scheduled = false;
   private openError?: string;
@@ -414,6 +423,20 @@ export class GeocoderService extends BaseService {
     return asGeocoderConfig(reverseGeocoding);
   }
 
+  async cancelDownload({ lastCheck }: GeocoderDownloadCancelDto) {
+    this.onDownloadCancel(lastCheck);
+    this.websocketRepository.serverSend('GeocoderDownloadCancel', lastCheck);
+    this.resourceRepository.send({
+      userIds: await this.userRepository.getAdminIds(),
+      changed: [Resource.geocoderStatus()],
+    });
+  }
+
+  @OnEvent({ name: 'GeocoderDownloadCancel', server: true })
+  onDownloadCancel(lastCheck: string) {
+    if (this.downloadingCheck === lastCheck) this.active?.abort();
+  }
+
   async getStatus(): Promise<GeocoderStatusResponseDto> {
     const config = await this.datasetConfig(true);
     const serving = this.geocoderRepository.serving();
@@ -491,22 +514,20 @@ export class GeocoderService extends BaseService {
     ]);
     const manifest = online ? (target?.manifest ?? null) : await this.cachedManifest(config);
     const seedBytes = seed && seed.bytes + (await this.seedSearchBytes(seed.stamp));
-    const hop =
-      target && (await this.geocoderMirrorRepository.patchHop(config.mirrorUrl, target, signal).catch(() => null));
+    const nightly =
+      target && Object.values(customize).every((value) => value === null)
+        ? this.nightlyFigures(config, target)
+        : undefined;
     const presets = await Promise.all(
       Object.values(GeocoderPreset).map((preset) =>
-        this.presetCard(
-          { ...config, preset, customize },
-          manifest,
-          seed?.stamp ?? null,
-          seedBytes,
-          hop,
-          target?.latest,
-        ),
+        this.presetCard({ ...config, preset, customize }, manifest, seed?.stamp ?? null, seedBytes, target?.latest),
       ),
     );
+    const figures: NightlyFigures | undefined = await nightly;
+    for (const card of presets) card.nightlyBytes = figures?.[card.preset] ?? null;
     return {
       freeBytes: volume?.availableBytes ?? null,
+      seedDiskBytes: seedBytes,
       legacyPhotoCount: legacy?.count,
       catalogDate: manifest?.build.date ?? null,
       seedDate: seed?.stamp.buildDate ?? null,
@@ -537,6 +558,47 @@ export class GeocoderService extends BaseService {
         count,
         precisionMeters,
       }));
+  }
+
+  private nightlyFigures(config: GeocoderConfig, target: Awaited<ReturnType<GeocoderMirrorRepository['target']>>) {
+    const { mirrorUrl: mirror } = config;
+    const date = target.latest.latest;
+    if (this.nightlyCache?.mirror === mirror && this.nightlyCache.date === date) return this.nightlyCache.figures;
+    const signal = AbortSignal.timeout(GeocoderNightlyMetadataTimeout);
+    const deadline = new Promise<never>((_, reject) =>
+      signal.addEventListener('abort', () => reject(signal.reason), { once: true }),
+    );
+    const read = async (): Promise<NightlyFigures> => {
+      const hop = await this.geocoderMirrorRepository.patchHop(mirror, target, signal);
+      if (!hop) return {};
+      const result: NightlyFigures = {};
+      await Promise.all(
+        Object.values(GeocoderPreset).map(async (preset) => {
+          const choice = { ...config, preset, customize: defaults.reverseGeocoding.geocoder.customize };
+          let wanted: geocoder.Selection;
+          try {
+            wanted = this.geocoderRepository.resolveSelection(target.manifest, choice);
+          } catch {
+            return;
+          }
+          const request = {
+            latest: target.latest,
+            builds: { [date]: { manifest: target.manifest } },
+            wanted,
+            ...geocoderSearchBudget(wanted),
+            local: null,
+          };
+          result[preset] = await this.nightlyBytes(choice, request, hop);
+        }),
+      );
+      return result;
+    };
+    const figures = Promise.race([read(), deadline]).catch(() => {
+      if (this.nightlyCache?.figures === figures) this.nightlyCache = undefined;
+      return {};
+    });
+    this.nightlyCache = { mirror, date, figures };
+    return figures;
   }
 
   private async nightlyBytes(config: GeocoderConfig, request: geocoder.PlanRequest, hop: NonNullable<PatchHop>) {
@@ -572,11 +634,10 @@ export class GeocoderService extends BaseService {
     manifest: geocoder.Manifest | null,
     seed: geocoder.Stamp | null,
     seedBytes: number | null,
-    hop: PatchHop,
     latest?: geocoder.PlanRequest['latest'],
   ): Promise<PresetCard> {
     const datasets = this.geocoderRepository;
-    const bundled = !!seed && datasets.matchesStamp(config, seed, manifest);
+    const bundled = !!seed && datasets.matchesStamp(config, seed, null);
     const card: PresetCard = {
       preset: config.preset,
       available: false,
@@ -626,13 +687,13 @@ export class GeocoderService extends BaseService {
           preset.recommended_memory_bytes >= 0
             ? preset.recommended_memory_bytes
             : undefined,
-        nightlyBytes: hop && (await this.nightlyBytes(config, request, hop).catch(() => null)),
+
         updateSeconds: estimates ? { ssd: estimates.ssd_seconds, hdd: estimates.hdd_seconds } : null,
         available: true,
         selection: mapSelection(wanted),
         downloadBytes: plan.bytes,
         diskBytes: plan.disk.staging,
-        updateBytes: plan.disk.total,
+        updateBytes: plan.disk.total + (await this.assemblyCopyBytes(this.paths.root, request, plan)),
       };
     } catch (error) {
       return { ...card, available: true, error: errorMessage(error) };
@@ -911,6 +972,7 @@ export class GeocoderService extends BaseService {
           await save({ phase: GeocoderPhase.Error, error: String(error) });
           throw error;
         } finally {
+          this.downloadingCheck = undefined;
           this.active = undefined;
         }
       }),
@@ -1003,20 +1065,34 @@ export class GeocoderService extends BaseService {
           preset: config.preset,
           custom: Object.values(config.customize).some((value) => typeof value === 'string'),
         };
+        this.downloadingCheck = state.lastCheck;
+        const startedAt = Date.now();
+        const totalBytes = plan.bytes;
         let lastPercent = 0;
         let progressWrite = Promise.resolve();
-        await save({ phase: GeocoderPhase.Downloading, download: { ...selection, percent: lastPercent } });
+        await save({
+          phase: GeocoderPhase.Downloading,
+          download: { ...selection, percent: lastPercent, downloadedBytes: 0, totalBytes },
+        });
         const reportProgress = (bytes: number) => {
           const percent = Math.min(100, Math.floor((bytes / plan.bytes) * 100));
           if (percent > lastPercent) {
             lastPercent = percent;
-            progressWrite = progressWrite.then(() => save({ download: { ...selection, percent } }));
+            const elapsedSeconds = (Date.now() - startedAt) / 1000;
+            const remainingSeconds =
+              elapsedSeconds > 0 ? Math.max(0, Math.ceil((elapsedSeconds * (totalBytes - bytes)) / bytes)) : undefined;
+            progressWrite = progressWrite.then(() =>
+              save({ download: { ...selection, percent, downloadedBytes: bytes, totalBytes, remainingSeconds } }),
+            );
           }
           return progressWrite;
         };
         const files = this.geocoderRepository.resolve(manifest, wanted, true);
         const parts = join(root, 'staging', 'download');
         await this.geocoderMirrorRepository.download(config.mirrorUrl, manifest, files, parts, signal, reportProgress);
+        this.downloadingCheck = undefined;
+        await save({ phase: GeocoderPhase.Verifying });
+        signal.throwIfAborted();
         await this.geocoderRepository.assemble(parts, stage, files);
         await this.geocoderRepository.remove(parts);
         await this.geocoderRepository.verify(stage, files);

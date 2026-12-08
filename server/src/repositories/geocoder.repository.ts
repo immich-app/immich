@@ -400,7 +400,7 @@ export class GeocoderRepository {
   }
 
   async canLink(root: string, source: string) {
-    const probe = join(root, 'scratch', '.link-probe');
+    const probe = join(root, 'scratch', `.link-probe-${randomUUID()}`);
     try {
       await link(source, probe);
     } catch {

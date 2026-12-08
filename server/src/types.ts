@@ -533,7 +533,14 @@ export interface SystemMetadata extends Record<SystemMetadataKey, Record<string,
     lastAudit?: string;
     badGeneration?: string;
     error?: string;
-    download?: { preset: GeocoderPreset; custom?: boolean; percent: number };
+    download?: {
+      preset: GeocoderPreset;
+      custom?: boolean;
+      downloadedBytes?: number;
+      totalBytes?: number;
+      remainingSeconds?: number;
+      percent: number;
+    };
     requiredBytes?: number;
     shortfall?: number;
     /** The bundled generation whose place search index the last seed search job built, or failed to build. */

@@ -57,6 +57,12 @@ const geocodeRequest = z
   .describe('Re-geocode request that waits for its dataset')
   .meta({ id: 'GeocodeRequestDto' });
 
+export class GeocoderDownloadCancelDto extends createZodDto(
+  z
+    .object({ lastCheck: z.iso.datetime().describe('Start of the check whose download should stop') })
+    .meta({ id: 'GeocoderDownloadCancelDto' }),
+) {}
+
 export class GeocoderStatusResponseDto extends createZodDto({
   enabled: z.boolean().describe('Whether this worker serves geocoder data'),
   desiredSelection: selection.nullable().describe('Requested selection, when it can be resolved'),
@@ -79,6 +85,13 @@ export class GeocoderStatusResponseDto extends createZodDto({
     .object({
       preset: GeocoderPresetSchema,
       custom: z.boolean().optional().describe('Whether this download uses customized dataset options'),
+      downloadedBytes: z.int().nonnegative().optional().describe('Compressed bytes received'),
+      totalBytes: z.int().nonnegative().optional().describe('Compressed bytes in the download'),
+      remainingSeconds: z
+        .int()
+        .nonnegative()
+        .optional()
+        .describe('Estimated seconds remaining at the observed transfer rate'),
       percent: z.int().min(0).max(100).describe('Percentage of compressed dataset bytes received'),
     })
     .optional()
@@ -152,6 +165,11 @@ export const updateEstimatesSchema = z.object({ ssd_seconds: updateRange, hdd_se
 export class GeocoderPresetsResponseDto extends createZodDto(
   z
     .object({
+      seedDiskBytes: z
+        .int()
+        .nullable()
+        .optional()
+        .describe('Disk space occupied by bundled Cities and its search index'),
       freeBytes: z.int().nullable().describe('Estimated free space on the dataset volume'),
       legacyPhotoCount: z.int().optional().describe('Photos with GPS and legacy place names, when requested'),
       catalogDate: z.iso.date().nullable().describe('Build date of the dataset catalog'),

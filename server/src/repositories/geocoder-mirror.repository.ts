@@ -11,6 +11,7 @@ import { pipeline } from 'node:stream/promises';
 import type { ReadableStream } from 'node:stream/web';
 import { fileURLToPath } from 'node:url';
 import { createZstdDecompress } from 'node:zlib';
+import { z } from 'zod';
 import { GeocoderConcurrentDownloads } from 'src/constants.js';
 import type { SystemConfig } from 'src/dtos/config.dto.js';
 
@@ -23,6 +24,35 @@ const mirrorUrl = (base: string, path: string) => {
   }
   return new URL(path, base.replace(/\/?$/, '/'));
 };
+
+const selection = z.object({
+  region: z.string(),
+  mode: z.string(),
+  quality: z.string(),
+  poi_tier: z.string(),
+  water: z.string(),
+  names: z.string(),
+});
+const catalog = z.object({
+  build: z.object({ date: z.iso.date(), version: z.int(), patch_version: z.int() }),
+  presets: z.array(z.object({ id: z.string(), selections: selection })),
+  axes: z.record(
+    z.string(),
+    z.object({
+      values: z.record(
+        z.string(),
+        z.object({
+          label: z.string().optional(),
+          order: z.number().optional(),
+          count: z.int().nonnegative().optional(),
+          precision_m: z.number().optional(),
+        }),
+      ),
+    }),
+  ),
+  components: z.record(z.string(), z.object({})),
+  files: z.record(z.string(), z.object({ size_raw: z.int().nonnegative(), sha256: z.string() })),
+});
 
 const missing = (error: unknown) => (error as NodeJS.ErrnoException).code === 'ENOENT';
 
@@ -84,6 +114,8 @@ export class GeocoderMirrorRepository {
     const manifest: DatasetManifest = JSON.parse(
       await text((await this.object(base, `builds/${latest.latest}/configurations.json`, signal))!),
     );
+    catalog.parse(manifest);
+    if (manifest.build.date !== latest.latest) throw new Error('Geocoder catalog date differs from the latest build');
     return { latest, manifest };
   }
 

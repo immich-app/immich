@@ -64,6 +64,13 @@ describe(GeocoderAdminController.name, () => {
     });
   });
 
+  it('cancels the specified download with admin job access', async () => {
+    const lastCheck = '2026-10-20T00:00:00.000Z';
+    await request(ctx.getHttpServer()).post('/admin/geocoder/download/cancel').send({ lastCheck }).expect(204);
+    expectPermission(Permission.JobCreate);
+    expect(service.cancelDownload).toHaveBeenCalledWith({ lastCheck });
+  });
+
   describe('POST /admin/geocoder/geocode-requests', () => {
     const body = {
       requestId: '5f6c1b7e-3b0a-4c39-9a3e-0f7d6b8a1c2d',

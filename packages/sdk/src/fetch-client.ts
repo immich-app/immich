@@ -537,6 +537,10 @@ export type DatabaseBackupUploadDto = {
     /** Database backup file */
     file?: Blob;
 };
+export type GeocoderDownloadCancelDto = {
+    /** Start of the check whose download should stop */
+    lastCheck: string;
+};
 export type GeocodeRequestCreateDto = {
     customize: AdminConfigGeocoderCustomizeDto;
     preset: GeocoderPreset;
@@ -627,6 +631,8 @@ export type GeocoderPresetsResponseDto = {
     presets: GeocoderPresetDto[];
     /** Build date of the bundled dataset */
     seedDate: string | null;
+    /** Disk space occupied by bundled Cities and its search index */
+    seedDiskBytes?: number | null;
 };
 export type GeocoderCreditDto = {
     /** Source identifier */
@@ -673,9 +679,15 @@ export type GeocoderStatusResponseDto = {
     download?: {
         /** Whether this download uses customized dataset options */
         custom?: boolean;
+        /** Compressed bytes received */
+        downloadedBytes?: number;
         /** Percentage of compressed dataset bytes received */
         percent: number;
         preset: GeocoderPreset;
+        /** Estimated seconds remaining at the observed transfer rate */
+        remainingSeconds?: number;
+        /** Compressed bytes in the download */
+        totalBytes?: number;
     };
     /** Whether this worker serves geocoder data */
     enabled: boolean;
@@ -4681,6 +4693,18 @@ export function downloadDatabaseBackup({ filename }: {
     }>(`/admin/database-backups/${encodeURIComponent(filename)}`, {
         ...opts
     }));
+}
+/**
+ * Cancel the active geocoder download
+ */
+export function cancelGeocoderDownload({ geocoderDownloadCancelDto }: {
+    geocoderDownloadCancelDto: GeocoderDownloadCancelDto;
+}, opts?: Oazapfts.RequestOpts) {
+    return oazapfts.ok(oazapfts.fetchText("/admin/geocoder/download/cancel", oazapfts.json({
+        ...opts,
+        method: "POST",
+        body: geocoderDownloadCancelDto
+    })));
 }
 /**
  * Request re-geocoding of all photos

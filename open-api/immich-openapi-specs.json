@@ -867,6 +867,55 @@
         "x-immich-state": "Alpha"
       }
     },
+    "/admin/geocoder/download/cancel": {
+      "post": {
+        "operationId": "cancelGeocoderDownload",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GeocoderDownloadCancelDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          },
+          {
+            "api_key": []
+          }
+        ],
+        "summary": "Cancel the active geocoder download",
+        "tags": [
+          "System metadata"
+        ],
+        "x-immich-admin-only": true,
+        "x-immich-history": [
+          {
+            "state": "Added",
+            "version": "v3.5.0"
+          },
+          {
+            "state": "Alpha",
+            "version": "v3.5.0"
+          }
+        ],
+        "x-immich-permission": "job.create",
+        "x-immich-state": "Alpha"
+      }
+    },
     "/admin/geocoder/geocode-requests": {
       "post": {
         "description": "Re-geocode every photo with GPS against the saved dataset selection, now or once that selection is installed.",
@@ -24829,6 +24878,20 @@
         ],
         "type": "object"
       },
+      "GeocoderDownloadCancelDto": {
+        "properties": {
+          "lastCheck": {
+            "description": "Start of the check whose download should stop",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "lastCheck"
+        ],
+        "type": "object"
+      },
       "GeocoderGenerationDto": {
         "properties": {
           "buildDate": {
@@ -25045,6 +25108,15 @@
               "string",
               "null"
             ]
+          },
+          "seedDiskBytes": {
+            "description": "Disk space occupied by bundled Cities and its search index",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": [
+              "integer",
+              "null"
+            ]
           }
         },
         "required": [
@@ -25136,6 +25208,12 @@
                 "description": "Whether this download uses customized dataset options",
                 "type": "boolean"
               },
+              "downloadedBytes": {
+                "description": "Compressed bytes received",
+                "maximum": 9007199254740991,
+                "minimum": 0,
+                "type": "integer"
+              },
               "percent": {
                 "description": "Percentage of compressed dataset bytes received",
                 "maximum": 100,
@@ -25144,6 +25222,18 @@
               },
               "preset": {
                 "$ref": "#/components/schemas/GeocoderPreset"
+              },
+              "remainingSeconds": {
+                "description": "Estimated seconds remaining at the observed transfer rate",
+                "maximum": 9007199254740991,
+                "minimum": 0,
+                "type": "integer"
+              },
+              "totalBytes": {
+                "description": "Compressed bytes in the download",
+                "maximum": 9007199254740991,
+                "minimum": 0,
+                "type": "integer"
               }
             },
             "required": [
