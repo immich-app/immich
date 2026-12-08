@@ -194,6 +194,7 @@ export const createApp = () => {
       descriptionInput: page.getByTestId('autogrow-textarea'),
     },
     sharedLinkForm: {
+      slugInput: dialog.getByLabelText('shared_link_custom_url_title', { exact: true }),
       descriptionInput: dialog.getByLabelText('description', { exact: true }),
       passwordInput: dialog.getByLabelText('password', { exact: true }),
     },
