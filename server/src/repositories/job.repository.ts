@@ -197,7 +197,13 @@ export class JobRepository {
   }
 
   async isGeocoderInstallPending(selectionKey: string) {
-    const state = await this.getQueue(QueueName.GeocoderDataset).getJobState(geocoderInstallId(selectionKey));
+    const queue = this.getQueue(QueueName.GeocoderDataset);
+    const jobId = await queue.getDeduplicationJobId(geocoderInstallId(selectionKey));
+    if (!jobId) {
+      return false;
+    }
+
+    const state = await queue.getJobState(jobId);
     return state === 'waiting' || state === 'active';
   }
 
@@ -291,8 +297,12 @@ export class JobRepository {
         return { deduplication: { id: `geocode-${item.data.requestId}-${item.data.ids[0]}` }, ...GeocodingRetry };
       }
       case JobName.GeocoderInstall: {
+        // Saving a selection again while its run is active (maybe already aborted) queues one more run.
         return {
-          jobId: geocoderInstallId(item.data?.repair ?? item.data?.selectionKey ?? 'configured'),
+          deduplication: {
+            id: geocoderInstallId(item.data?.repair ?? item.data?.selectionKey ?? 'configured'),
+            keepLastIfActive: true,
+          },
           removeOnComplete: true,
           removeOnFail: true,
         };

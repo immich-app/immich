@@ -18,7 +18,7 @@ const newFailedQueue = (count: number) => {
   return { failed, clean };
 };
 
-const newJobRepository = (queue: Pick<Queue, 'clean'> | Pick<Queue, 'getJobState'>) => {
+const newJobRepository = (queue: Pick<Queue, 'clean'> | Pick<Queue, 'getJobState' | 'getDeduplicationJobId'>) => {
   const moduleRef = { get: () => queue } as unknown as ModuleRef;
   const { config, event, logger } = getMocks();
   return new JobRepository(
@@ -50,10 +50,10 @@ describe(JobRepository.name, () => {
     [{ selectionKey: 'desired' }, 'geocoder-install-desired'],
     [{ repair: 'damaged' }, 'geocoder-install-damaged'],
     [undefined, 'geocoder-install-configured'],
-  ] as const)('deduplicates dataset installs and permits retry after completion', (data, jobId) => {
+  ] as const)('keeps one more dataset install queued while the same install is running', (data, id) => {
     const sut = newJobRepository(newFailedQueue(0));
     expect(sut['getJobOptions']({ name: JobName.GeocoderInstall, data })).toEqual({
-      jobId,
+      deduplication: { id, keepLastIfActive: true },
       removeOnComplete: true,
       removeOnFail: true,
     });
@@ -65,10 +65,20 @@ describe(JobRepository.name, () => {
     ['unknown', false],
     ['failed', false],
   ] as const)('reports a configured dataset install in state %s', async (state, pending) => {
+    const getDeduplicationJobId = vi.fn().mockResolvedValue('7');
     const getJobState = vi.fn().mockResolvedValue(state);
-    const sut = newJobRepository({ getJobState });
+    const sut = newJobRepository({ getDeduplicationJobId, getJobState });
     expect(await sut.isGeocoderInstallPending('desired')).toBe(pending);
-    expect(getJobState).toHaveBeenCalledExactlyOnceWith('geocoder-install-desired');
+    expect(getDeduplicationJobId).toHaveBeenCalledExactlyOnceWith('geocoder-install-desired');
+    expect(getJobState).toHaveBeenCalledExactlyOnceWith('7');
+  });
+
+  it('reports no dataset install when none is queued for the selection', async () => {
+    const getDeduplicationJobId = vi.fn().mockResolvedValue(null);
+    const getJobState = vi.fn();
+    const sut = newJobRepository({ getDeduplicationJobId, getJobState });
+    expect(await sut.isGeocoderInstallPending('desired')).toBe(false);
+    expect(getJobState).not.toHaveBeenCalled();
   });
 
   it.each([true, false])('shares the same update slot for nightly=%s', (nightly) => {
