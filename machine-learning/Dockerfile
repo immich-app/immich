@@ -4,16 +4,14 @@ FROM python:3.13-slim-trixie@sha256:e48f59cdba69a3cbd9ed2cf0f348d90d45a8d350d981
 
 FROM python:3.13-slim-trixie@sha256:e48f59cdba69a3cbd9ed2cf0f348d90d45a8d350d98134cf1070bc106ee9ed90 AS builder-openvino
 
-# v1.30.0
-ARG ONNXRUNTIME_COMMIT="f2c39fe2f838cf35ce7da92824f5a5e3ee6e88a7"
+# renovate: datasource=github-releases depName=microsoft/onnxruntime
+ARG ONNXRUNTIME_VERSION="v1.30.0"
 ENV VIRTUAL_ENV=/opt/venv \
     OpenVINO_DIR=/opt/venv/lib/python3.13/site-packages/openvino/cmake \
     CCACHE_DIR=/ccache
 
 RUN apt-get update && apt-get install -y --no-install-recommends g++ make patch git cmake ccache patchelf
-RUN git init /code/onnxruntime && \
-    git -C /code/onnxruntime fetch --depth 1 https://github.com/intel/onnxruntime "${ONNXRUNTIME_COMMIT}" && \
-    git -C /code/onnxruntime checkout FETCH_HEAD
+RUN git clone --depth 1 --branch "${ONNXRUNTIME_VERSION}" https://github.com/microsoft/onnxruntime /code/onnxruntime
 
 COPY --from=ghcr.io/astral-sh/uv:0.8.15@sha256:a5727064a0de127bdb7c9d3c1383f3a9ac307d9f2d8a391edc7896c54289ced0 /uv /uvx /bin/
 RUN --mount=type=cache,target=/root/.cache/uv \
