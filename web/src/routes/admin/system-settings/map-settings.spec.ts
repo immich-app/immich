@@ -603,6 +603,7 @@ describe('reverse geocoding settings', () => {
     await updateNowButton().click();
     await settle();
     expect(api.createJob).toHaveBeenCalled();
+    expect(api.getGeocoderPresets.calls.some(({ params }) => params?.refreshNightly === true)).toBe(true);
     await expect.element(page.getByText('admin.geocoder_settings_nightly_sizes', { exact: true })).toBeVisible();
   });
 

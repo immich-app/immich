@@ -4739,12 +4739,13 @@ export function getGeocoderLegacyCount(opts?: Oazapfts.RequestOpts) {
 /**
  * Get geocoder presets
  */
-export function getGeocoderPresets({ includeNightly, mode, names, poiTier, quality, region, updates, water }: {
+export function getGeocoderPresets({ includeNightly, mode, names, poiTier, quality, refreshNightly, region, updates, water }: {
     includeNightly?: boolean;
     mode?: string;
     names?: string;
     poiTier?: string;
     quality?: string;
+    refreshNightly?: boolean;
     region?: string;
     updates?: GeocoderUpdates;
     water?: string;
@@ -4758,6 +4759,7 @@ export function getGeocoderPresets({ includeNightly, mode, names, poiTier, quali
         names,
         poiTier,
         quality,
+        refreshNightly,
         region,
         updates,
         water

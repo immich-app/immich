@@ -1074,6 +1074,15 @@
             }
           },
           {
+            "description": "Retry missing nightly download sizes immediately",
+            "in": "query",
+            "name": "refreshNightly",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
             "description": "Region override",
             "in": "query",
             "name": "region",

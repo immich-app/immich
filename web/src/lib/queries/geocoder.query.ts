@@ -3,6 +3,7 @@ import { asMutation, queryClient } from '#lib/queries/client.ts';
 import { QueryKeys } from '#lib/queries/query-keys.ts';
 import { isGeocoderInstalling, isGeocoderUpdating } from '#lib/utils/geocoder.ts';
 import {
+  GeocoderUpdates,
   ManualJobName,
   cancelGeocoderDownload,
   createGeocodeRequest,
@@ -66,7 +67,16 @@ export const updateGeocoderDatasetMutation = () =>
   mutationOptions({
     mutationFn: () => createJob({ jobCreateDto: { name: ManualJobName.GeocoderUpdate } }),
     onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: QueryKeys.geocoderPresets() });
+      const params = { updates: GeocoderUpdates.Mirror };
+      void queryClient
+        .fetchQuery({
+          ...getGeocoderPresetsQuery(params),
+          staleTime: 0,
+          queryFn: ({ signal }) => getGeocoderPresets({ ...params, refreshNightly: true }, { signal }),
+        })
+        .catch(() => {});
+      // Refreshes the Custom estimates too, without restarting the catalog read that retries missing nightly sizes.
+      void queryClient.invalidateQueries({ queryKey: QueryKeys.geocoderPresets() }, { cancelRefetch: false });
       return invalidateGeocoder();
     },
     meta: {

@@ -577,7 +577,7 @@ export class GeocoderService extends BaseService {
     }
     const figures =
       manifest && target && !customized && dto.includeNightly !== false
-        ? await this.nightlyFigures(config, target)
+        ? await this.nightlyFigures(config, target, dto.refreshNightly)
         : undefined;
     for (const card of presets) card.nightlyBytes = figures?.[card.preset] ?? null;
     return {
@@ -608,7 +608,11 @@ export class GeocoderService extends BaseService {
       }));
   }
 
-  private nightlyFigures(config: GeocoderConfig, target: Awaited<ReturnType<GeocoderMirrorRepository['target']>>) {
+  private nightlyFigures(
+    config: GeocoderConfig,
+    target: Awaited<ReturnType<GeocoderMirrorRepository['target']>>,
+    refresh = false,
+  ) {
     const { mirrorUrl: mirror } = config;
     const date = target.latest.latest;
     if (this.nightlyCache?.mirror !== mirror || this.nightlyCache.date !== date) {
@@ -617,7 +621,7 @@ export class GeocoderService extends BaseService {
     const cache = this.nightlyCache;
     if (cache.pending) return cache.pending;
     const missing = Object.values(GeocoderPreset).filter((preset) => cache.figures[preset] === undefined);
-    if (missing.length === 0 || Date.now() < cache.retryAfter) return cache.figures;
+    if (missing.length === 0 || (!refresh && Date.now() < cache.retryAfter)) return cache.figures;
     const signal = AbortSignal.timeout(GeocoderNightlyMetadataTimeout);
     const deadline = new Promise<void>((resolve) => signal.addEventListener('abort', () => resolve(), { once: true }));
     const read = async () => {

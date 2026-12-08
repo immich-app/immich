@@ -1355,6 +1355,29 @@ describe('geocoder presets', () => {
     },
   );
 
+  it('retries a missing nightly size at once on an explicit check', async () => {
+    const { sut, mocks } = presetSetup();
+    mocks.geocoderMirror.target.mockResolvedValue({ latest, manifest: catalog });
+    mocks.geocoder.resolveSelection.mockImplementation((_, config) => ({ ...wanted, region: config.preset }));
+    mocks.geocoder.resolve.mockImplementation((_, selection) => ({
+      objects: [],
+      files: { data: { source: selection.region + '/data', sha256: 'hash', size: 1 } },
+    }));
+    let published = false;
+    const size = vi.fn((path: string) => Promise.resolve(published || !path.startsWith('max/') ? 17 : undefined));
+    mocks.geocoderMirror.patchHop.mockResolvedValue({ previousManifest: catalog, checksums: 'sum', size });
+    mocks.geocoder.planUpdate.mockImplementation(({ local }) => (local ? patch : fresh));
+    const figures = async (refreshNightly?: boolean) => {
+      const { presets } = await sut.getPresets({ updates: GeocoderUpdates.Mirror, refreshNightly });
+      return presets.map((card) => card.nightlyBytes);
+    };
+    expect(await figures()).toEqual([patch.bytes, patch.bytes, patch.bytes, null]);
+    published = true;
+    expect(await figures()).toEqual([patch.bytes, patch.bytes, patch.bytes, null]);
+    expect(await figures(true)).toEqual([patch.bytes, patch.bytes, patch.bytes, patch.bytes]);
+    expect(size.mock.calls.map(([path]) => path).filter((path) => path.startsWith('cities/'))).toHaveLength(1);
+  });
+
   it('leaves a nightly size missing when the mirror has no search sizes for that dataset', async () => {
     const { sut, mocks } = presetSetup();
     mocks.geocoderMirror.target.mockResolvedValue({ latest, manifest: catalog });

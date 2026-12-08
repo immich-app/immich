@@ -137,6 +137,7 @@ export class GeocoderLegacyCountResponseDto extends createZodDto({
 export class GeocoderPresetsQueryDto extends createZodDto(
   z.object({
     updates: GeocoderUpdatesSchema.optional().describe('Preview the dataset catalog with this update setting'),
+    refreshNightly: stringToBool.optional().describe('Retry missing nightly download sizes immediately'),
     includeNightly: stringToBool.optional().describe('Include recent nightly download sizes (default true)'),
     region: override('Region override'),
     mode: override('Coverage override'),
