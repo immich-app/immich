@@ -111,6 +111,50 @@ describe(AssetRepository.name, () => {
     });
   });
 
+  describe('getTimeBuckets', () => {
+    it('should group and order trashed assets by deletion date', async () => {
+      const { ctx, sut } = setup();
+      const { user } = await ctx.newUser();
+      const auth = factory.auth({ user: { id: user.id } });
+      const options = { isTrashed: true, orderBy: AssetOrderBy.DeletedAt, userIds: [user.id] };
+
+      const [{ asset: deletedFirst }, { asset: deletedLast }, { asset: deletedInFebruary }] = await Promise.all([
+        ctx.newAsset({
+          ownerId: user.id,
+          status: AssetStatus.Trashed,
+          deletedAt: new Date('2026-03-02T00:00:00.000Z'),
+          localDateTime: new Date('2020-01-03T00:00:00.000Z'),
+        }),
+        ctx.newAsset({
+          ownerId: user.id,
+          status: AssetStatus.Trashed,
+          deletedAt: new Date('2026-03-12T00:00:00.000Z'),
+          localDateTime: new Date('2020-01-01T00:00:00.000Z'),
+        }),
+        ctx.newAsset({
+          ownerId: user.id,
+          status: AssetStatus.Trashed,
+          deletedAt: new Date('2026-02-20T00:00:00.000Z'),
+          localDateTime: new Date('2020-01-02T00:00:00.000Z'),
+        }),
+      ]);
+
+      await Promise.all(
+        [deletedFirst, deletedLast, deletedInFebruary].map((asset) => ctx.newExif({ assetId: asset.id })),
+      );
+
+      await expect(sut.getTimeBuckets(options, auth)).resolves.toEqual([
+        { timeBucket: '2026-03-01', count: 2 },
+        { timeBucket: '2026-02-01', count: 1 },
+      ]);
+
+      const { assets } = await sut.getTimeBucket('2026-03-01', options, auth);
+      const response = JSON.parse(assets) as { id: string[]; deletedAt: string[] };
+      expect(response.id).toEqual([deletedLast.id, deletedFirst.id]);
+      expect(response.deletedAt).toEqual(['2026-03-12T00:00:00', '2026-03-02T00:00:00']);
+    });
+  });
+
   describe('getTimeBucket', () => {
     it('should order assets by local day first and fileCreatedAt within each day', async () => {
       const { ctx, sut } = setup();

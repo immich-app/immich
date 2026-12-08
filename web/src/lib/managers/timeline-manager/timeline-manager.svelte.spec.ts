@@ -972,6 +972,36 @@ describe('TimelineManager', () => {
   });
 
   describe('retrieveRange', () => {
+    test('uses deletedAt ordering in the Trash view', async ({ api }) => {
+      const timelineManager = new TimelineManager();
+      api.on({ getTimeBuckets: () => ({ json: [] }) });
+      await timelineManager.updateOptions({ isTrashed: true, orderBy: AssetOrderBy.DeletedAt });
+
+      const assetA = factory.timelineAsset({
+        localDateTime: fromISODateTimeUTCToObject('2024-06-01T00:00:00.000Z'),
+        deletedAt: fromISODateTimeUTCToObject('2026-02-10T00:00:00.000Z'),
+        isTrashed: true,
+      });
+      const assetB = factory.timelineAsset({
+        localDateTime: fromISODateTimeUTCToObject('2018-03-15T00:00:00.000Z'),
+        deletedAt: fromISODateTimeUTCToObject('2026-03-10T00:00:00.000Z'),
+        isTrashed: true,
+      });
+      const assetC = factory.timelineAsset({
+        localDateTime: fromISODateTimeUTCToObject('2022-01-01T00:00:00.000Z'),
+        deletedAt: fromISODateTimeUTCToObject('2026-01-20T00:00:00.000Z'),
+        isTrashed: true,
+      });
+
+      timelineManager.upsertAssets([assetA, assetB, assetC]);
+
+      const range = await timelineManager.retrieveRange({ id: assetB.id }, { id: assetA.id });
+      const ids = range.map((asset) => asset.id);
+      expect(ids).toContain(assetA.id);
+      expect(ids).toContain(assetB.id);
+      expect(ids).not.toContain(assetC.id);
+    });
+
     test('uses createdAt ordering in the Recently Added view (orderBy=CreatedAt)', async ({ api }) => {
       // Simulate the "Recently Added" bug: two assets whose localDateTime order is
       // the reverse of their createdAt (upload) order. Before the fix, retrieveRange
