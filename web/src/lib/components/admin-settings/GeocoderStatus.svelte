@@ -31,6 +31,8 @@
   const download = $derived(status?.download);
   const serving = $derived(status?.serving);
   const queued = $derived(status?.installQueued);
+  // With updates on, a saved selection the server can't resolve points at the mirror rather than a missing install.
+  const unresolved = $derived(updatesEnabled && !!status && !status.desiredSelection);
   const pendingInstall = $derived(
     status && (queued || !status.desiredSelection || !serving || isGeocoderInstalling(status)),
   );
@@ -41,7 +43,9 @@
   const desiredName = $derived(
     desiredChoice === 'custom' ? $t(datasetNames.custom) : presetTitle(status?.desiredPreset),
   );
-  const installAction = $derived(pendingInstall && !queued && (!status?.phase || status.phase === GeocoderPhase.Ready));
+  const installAction = $derived(
+    pendingInstall && !queued && !unresolved && (!status?.phase || status.phase === GeocoderPhase.Ready),
+  );
   const bytes = (value: number) => getByteUnitString(value, $locale);
   const timeLeft = (seconds: number) => {
     const unit = seconds >= 3600 ? 'hour' : seconds >= 60 ? 'minute' : 'second';
@@ -122,6 +126,8 @@
           {:else if pendingInstall && (!status.phase || status.phase === GeocoderPhase.Ready)}<p class="font-medium">
               {#if queued}
                 {$t('admin.geocoder_install_queued', { values: { dataset: desiredName } })}
+              {:else if unresolved}
+                {$t('admin.geocoder_unreachable')}
               {:else if servingName}
                 {$t('admin.geocoder_not_installed', { values: { dataset: desiredName, serving: servingName } })}
               {:else}
@@ -165,7 +171,9 @@
         >
           {installAction
             ? $t('admin.geocoder_install_dataset', { values: { dataset: desiredName } })
-            : $t('admin.geocoder_update_now')}
+            : unresolved && !queued
+              ? $t('retry')
+              : $t('admin.geocoder_update_now')}
         </Button>
       </div>
     {/if}

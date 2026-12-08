@@ -488,13 +488,32 @@ describe('reverse geocoding settings', () => {
     }
   });
 
-  test('withholds Ready when the saved selection cannot be resolved', async ({ data, render, app }) => {
+  test('offers a retry instead of an install for a saved selection the mirror cannot resolve', async ({
+    data,
+    render,
+    app,
+  }) => {
     enableGeocoder(data);
     data.geocoderStatus.desiredSelection = null;
     await render(Page, load);
     await open(app);
     await expect.element(page.getByText('admin.geocoder_ready', { exact: true })).not.toBeInTheDocument();
-    await expect.element(page.getByRole('button', { name: 'admin.geocoder_install_dataset' })).toBeEnabled();
+    await expect.element(page.getByRole('button', { name: 'retry', exact: true })).toBeEnabled();
+    await expect.element(page.getByText('admin.geocoder_unreachable', { exact: true })).toBeVisible();
+    await expect.element(page.getByRole('button', { name: 'admin.geocoder_install_dataset' })).not.toBeInTheDocument();
+  });
+
+  test('names the missing dataset when updates are off and the selection cannot be resolved', async ({
+    data,
+    render,
+    app,
+  }) => {
+    enableGeocoder(data, GeocoderUpdates.Off);
+    data.geocoderStatus.desiredSelection = null;
+    await render(Page, load);
+    await open(app);
+    await expect.element(page.getByText('admin.geocoder_not_installed', { exact: true })).toBeVisible();
+    await expect.element(page.getByText('admin.geocoder_unreachable', { exact: true })).not.toBeInTheDocument();
   });
 
   test('waits for the catalog before starting a new Custom draft', async ({ data, render, app, api }) => {
