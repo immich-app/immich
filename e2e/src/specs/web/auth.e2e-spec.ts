@@ -52,7 +52,7 @@ test.describe('Registration', () => {
     // create user
     await page.goto('/admin/user-management');
     await expect(page).toHaveTitle(/User Management/);
-    await page.getByRole('button', { name: 'Create user' }).click();
+    await page.getByRole('link', { name: 'Create user' }).click();
     await page.getByLabel('Email').fill('user@immich.cloud');
     await page.getByLabel('Password', { exact: true }).fill('password');
     await page.getByLabel('Confirm Password').fill('password');
