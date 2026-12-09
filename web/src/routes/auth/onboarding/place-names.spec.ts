@@ -82,6 +82,34 @@ test('pads the card by 24 pixels on a phone and keeps its height across datasets
   }
 });
 
+test('keeps each footer button on one line on a phone', async ({ render, settle }) => {
+  const original = [window.innerWidth, window.innerHeight] as const;
+  await page.viewport(390, 2000);
+  addMessages('en', en);
+  await locale.set('en');
+  try {
+    await render(Page, load);
+    await settle();
+    const buttons = [...document.querySelector('#onboarding-card')!.lastElementChild!.querySelectorAll('button')];
+    expect(buttons.map((button) => button.textContent?.trim())).toEqual(['Backups', 'Mobile App']);
+    for (const button of buttons) {
+      const label = document.createTreeWalker(button, NodeFilter.SHOW_TEXT);
+      const lines = new Set<number>();
+      for (let node = label.nextNode(); node; node = label.nextNode()) {
+        const range = document.createRange();
+        range.selectNodeContents(node);
+        for (const { top, width } of range.getClientRects()) {
+          if (width > 0) lines.add(Math.round(top));
+        }
+      }
+      expect(lines.size, button.textContent!).toBe(1);
+    }
+  } finally {
+    await locale.set('dev');
+    await page.viewport(...original);
+  }
+});
+
 // The option lists of the design, with the counts its region board shows.
 const designAxes = () => ({
   region: [

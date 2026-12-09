@@ -73,7 +73,7 @@
   >
     {#if placeNames && disabled}<span class="text-sm" role="status">{$t('admin.geocoder_saving')}</span>{/if}
     {#if previousTitle}
-      <div class="flex flex-1 place-content-start">
+      <div class="flex">
         <Button
           shape="round"
           leadingIcon={languageManager.rtl ? mdiArrowRight : mdiArrowLeft}
@@ -90,14 +90,15 @@
     {#if saveFailed}
       <p
         role="alert"
-        class="grow-4 basis-0 rounded-xl bg-danger-50 px-3 py-1 text-[13px]/4 max-[759px]:order-first max-[759px]:basis-full"
+        class="min-w-0 flex-1 rounded-xl bg-danger-50 px-3 py-1 text-[13px]/4 max-[759px]:order-first max-[759px]:basis-full"
       >
         <strong>{$t('admin.geocoder_save_failed')}</strong>
         {$t('admin.geocoder_save_retry')}
       </p>
     {/if}
 
-    <div class="flex flex-1 place-content-end gap-2">
+    <!-- The buttons keep their own width, so a narrow row breaks a line between them rather than in a label. -->
+    <div class="ms-auto flex gap-2">
       {#if onSkip}
         <Button shape="round" color="secondary" {disabled} onclick={onSkip}>{$t('skip')}</Button>
       {/if}
