@@ -25066,6 +25066,10 @@
             "description": "Whether the bundled dataset holds this selection",
             "type": "boolean"
           },
+          "custom": {
+            "description": "Whether picking this preset is a Custom selection, because the config file sets an option",
+            "type": "boolean"
+          },
           "diskBytes": {
             "description": "Bytes the installed dataset uses, including search",
             "maximum": 9007199254740991,
@@ -25141,6 +25145,7 @@
         "required": [
           "available",
           "bundled",
+          "custom",
           "diskBytes",
           "downloadBytes",
           "nightlyBytes",

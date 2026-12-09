@@ -437,6 +437,9 @@ describe('reverse geocoding settings', () => {
   }) => {
     enableGeocoder(data);
     data.adminConfig.reverseGeocoding.geocoder.customize.region = 'europe';
+    for (const card of data.geocoderPresets.presets) {
+      card.custom = true;
+    }
     data.adminConfigFields = ['updates', 'customize.region'].map((field) => ({
       key: 'reverseGeocoding.geocoder.' + field,
       envName: 'IMMICH_' + field,
@@ -465,6 +468,9 @@ describe('reverse geocoding settings', () => {
     async (region, { data, render, app, api, settle }) => {
       enableGeocoder(data);
       data.adminConfig.reverseGeocoding.geocoder.customize.region = region;
+      for (const card of data.geocoderPresets.presets) {
+        card.custom = region !== 'planet';
+      }
       data.adminConfigFields = [
         {
           key: 'reverseGeocoding.geocoder.customize.region',
@@ -586,6 +592,83 @@ describe('reverse geocoding settings', () => {
     } finally {
       await locale.set('dev');
     }
+  });
+
+  const fileSetsNames = (data: MockData) => {
+    data.adminConfig.reverseGeocoding.geocoder.preset = GeocoderPreset.Standard;
+    data.adminConfig.reverseGeocoding.geocoder.customize.names = selection.names;
+    data.adminConfigFields = [
+      {
+        key: 'reverseGeocoding.geocoder.customize.names',
+        envName: 'IMMICH_CONFIG_REVERSE_GEOCODING_GEOCODER_CUSTOMIZE_NAMES',
+        value: selection.names,
+        sources: [{ source: ConfigSource.File, value: selection.names }],
+        isEditable: false,
+      },
+    ];
+    data.geocoderStatus.desiredPreset = GeocoderPreset.Standard;
+    data.geocoderStatus.desiredSelection = selection;
+  };
+  test.for<[string, (data: MockData) => void, string]>([
+    [
+      'queued',
+      (data) => (data.geocoderStatus.installQueued = true),
+      'Places and landmarks is queued for installation.',
+    ],
+    [
+      'downloading',
+      (data) => {
+        data.geocoderStatus.lastCheck = '2026-12-03T00:00:00.000Z';
+        data.geocoderStatus.phase = GeocoderPhase.Downloading;
+        data.geocoderStatus.download = { preset: GeocoderPreset.Standard, custom: false, percent: 10 };
+      },
+      'Downloading Places and landmarks',
+    ],
+    [
+      'ready',
+      (data) => {
+        data.geocoderStatus.serving = {
+          ...data.geocoderStatus.serving!,
+          name: 'live-standard',
+          source: GeocoderSource.Live,
+          preset: GeocoderPreset.Standard,
+          custom: false,
+        };
+      },
+      'Places and landmarks · OpenStreetMap data from',
+    ],
+  ])(
+    'names a preset whose option the config file sets to the preset value after the preset while %s',
+    async ([, arrange, text], { data, render, app }) => {
+      enableGeocoder(data);
+      fileSetsNames(data);
+      arrange(data);
+      await render(Page, load);
+      await open(app);
+      addMessages('en', en);
+      await locale.set('en');
+      try {
+        await expect.element(preset('Places and landmarks')).toBeChecked();
+        const status = () => page.getByRole('region', { name: 'Dataset status' }).element().textContent;
+        await expect.poll(status).toContain(text);
+        expect(status()).not.toContain('Custom');
+      } finally {
+        await locale.set('dev');
+      }
+    },
+  );
+
+  test('names a preset Custom when the server finds an option the config file sets differs from it', async ({
+    data,
+    render,
+    app,
+  }) => {
+    enableGeocoder(data);
+    fileSetsNames(data);
+    data.geocoderPresets.presets.find((card) => card.preset === GeocoderPreset.Standard)!.custom = true;
+    await render(Page, load);
+    await open(app);
+    await expect.element(preset('admin.geocoder_custom')).toBeChecked();
   });
 
   test('lists the Custom options from the least detail and the regions by name', async ({ data, render, app }) => {

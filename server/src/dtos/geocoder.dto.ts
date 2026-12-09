@@ -207,6 +207,9 @@ export class GeocoderPresetsResponseDto extends createZodDto(
               .nullable()
               .describe('Measured update times for this preset'),
             error: z.string().optional().describe('Why this selection cannot be installed'),
+            custom: z
+              .boolean()
+              .describe('Whether picking this preset is a Custom selection, because the config file sets an option'),
           })
           .meta({ id: 'GeocoderPresetDto' }),
       ),

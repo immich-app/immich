@@ -13,7 +13,7 @@
   import { getGeocoderPresetsQuery, getGeocoderStatusQuery } from '#lib/queries/geocoder.query.ts';
   import { locale } from '#lib/stores/preferences.store.ts';
   import { nightlyUpperBound, type DatasetChoice } from '#lib/utils/geocoder-display.ts';
-  import { getGeocoderOverrides } from '#lib/utils/geocoder.ts';
+  import { getGeocoderOverrides, isCustomDataset } from '#lib/utils/geocoder.ts';
   import { GeocoderPreset, GeocoderUpdates, type AdminConfigGeocoderDto } from '@immich/sdk';
   import { Heading } from '@immich/ui';
   import { isEqual } from 'lodash-es';
@@ -70,12 +70,7 @@
   const cardFor = (preset: GeocoderPreset) => catalog?.presets.find((card) => card.preset === preset);
   const datasetChoice = (dataset: AdminConfigGeocoderDto) => {
     if (dataset.updates === GeocoderUpdates.Off) return GeocoderPreset.Cities;
-    const base = cardFor(dataset.preset)?.selection;
-    return axes.some(
-      (axis) => dataset.customize[axis] !== null && (!axisLocked(axis) || dataset.customize[axis] !== base?.[axis]),
-    )
-      ? 'custom'
-      : dataset.preset;
+    return isCustomDataset(dataset, catalog, axisLocked) ? 'custom' : dataset.preset;
   };
   const savedChoice = $derived(datasetChoice(saved));
   const choice = $derived(datasetChoice(geocoder));
@@ -123,12 +118,8 @@
   };
   const canUseSeed = $derived(
     canPick(GeocoderPreset.Cities) &&
-      axes.every(
-        (axis) =>
-          !axisLocked(axis) ||
-          saved.customize[axis] === null ||
-          saved.customize[axis] === cardFor(GeocoderPreset.Cities)?.selection?.[axis],
-      ),
+      (axes.every((axis) => !axisLocked(axis) || saved.customize[axis] === null) ||
+        cardFor(GeocoderPreset.Cities)?.custom === false),
   );
   function startFrom(preset: GeocoderPreset) {
     const base = offered?.find((card) => card.preset === preset)?.selection;

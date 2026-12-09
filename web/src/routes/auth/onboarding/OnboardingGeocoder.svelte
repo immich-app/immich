@@ -16,7 +16,7 @@
   import { getServerConfigQuery } from '#lib/queries/server-info.query.ts';
   import { locale } from '#lib/stores/preferences.store.ts';
   import { formatAbout, nightlyUpperBound, type DatasetChoice } from '#lib/utils/geocoder-display.ts';
-  import { getGeocoderOverrides, newRequestId } from '#lib/utils/geocoder.ts';
+  import { getGeocoderOverrides, isCustomDataset, newRequestId } from '#lib/utils/geocoder.ts';
   import {
     GeocoderPreset,
     GeocoderUpdates,
@@ -50,16 +50,20 @@
   const updateConfig = createMutation(updateAdminConfigMutation);
   const saved = $derived(config.data.reverseGeocoding.geocoder);
   const overrides = $derived(getGeocoderOverrides(saved));
-  const wasCustom = $derived(Object.keys(overrides).length > 0);
+  const axisLocked = (axis: string) =>
+    configFields.data.some(
+      ({ key, isEditable }) => !isEditable && key === 'reverseGeocoding.geocoder.customize.' + axis,
+    );
   let picked = $state<DatasetChoice>();
   let editedUpdates = $state<boolean>();
   let startFrom = $state<GeocoderPreset>();
   let edits = $state<Partial<GeocoderSelectionDto>>();
   const updates = $derived(editedUpdates ?? saved.updates === GeocoderUpdates.Mirror);
   const updateMode = $derived(updates ? GeocoderUpdates.Mirror : GeocoderUpdates.Off);
-  const choice = $derived(updates ? (picked ?? (wasCustom ? 'custom' : saved.preset)) : GeocoderPreset.Cities);
   const catalogQuery = createQuery(() => getGeocoderPresetsQuery({ updates: updateMode }));
   const catalog = $derived(catalogQuery.data);
+  const wasCustom = $derived(isCustomDataset(saved, catalog, axisLocked));
+  const choice = $derived(updates ? (picked ?? (wasCustom ? 'custom' : saved.preset)) : GeocoderPreset.Cities);
   const offered = $derived(catalog?.presets.filter((card) => card.available && card.selection));
   const defaultBase = $derived(
     offered?.find((card) => card.preset === GeocoderPreset.Standard)?.preset ??

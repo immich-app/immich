@@ -9,6 +9,7 @@ import {
 } from 'src/constants.js';
 import { defaults, type SystemConfig } from 'src/dtos/config.dto.js';
 import {
+  ConfigSource,
   DatabaseLock,
   GeocoderPhase,
   GeocoderPlaceSearch,
@@ -82,6 +83,7 @@ const setup = (overrides: Partial<ServiceOverrides> = {}) => {
   mocks.systemMetadata.set.mockResolvedValue(undefined);
   mocks.database.isBusy.mockReturnValue(false);
   vi.spyOn(sut, 'getConfig').mockResolvedValue(config);
+  vi.spyOn(sut, 'getResolvedConfig').mockResolvedValue({ config, fields: {} });
   mocks.config.getEnv.mockReturnValue(
     mockEnvData({ storage: { geocoderLocation: '/datasets', ignoreMountCheckErrors: false } }),
   );
@@ -581,6 +583,66 @@ describe(GeocoderService.name, () => {
     const { sut, config } = setup();
     config.reverseGeocoding.geocoder.customize.region = 'europe';
     expect(await sut.getStatus()).toMatchObject({ serving: { custom: true } });
+  });
+
+  describe('an option the config file sets', () => {
+    const fileSets = (value: string) => {
+      const context = setup();
+      const { sut, mocks, config } = context;
+      config.reverseGeocoding.geocoder.preset = GeocoderPreset.Standard;
+      config.reverseGeocoding.geocoder.customize.names = value;
+      vi.spyOn(sut, 'getResolvedConfig').mockResolvedValue({
+        config,
+        fields: {
+          'reverseGeocoding.geocoder.customize.names': {
+            sources: [
+              { source: ConfigSource.Default, value: null },
+              { source: ConfigSource.File, value },
+            ],
+          },
+        },
+      });
+      const catalog = {
+        ...manifest,
+        presets: Object.values(GeocoderPreset).map((id) => ({ id, audience: 'immich', selections: wanted })),
+        axes: {},
+      } as unknown as DatasetManifest;
+      mocks.geocoderMirror.target.mockResolvedValue({ latest, manifest: catalog });
+      mocks.geocoder.cachedManifest.mockResolvedValue({
+        mirror: config.reverseGeocoding.geocoder.mirrorUrl,
+        manifest: catalog,
+      });
+      mocks.geocoder.serving.mockReturnValue({
+        ...serving,
+        source: 'live',
+        name: 'live-standard',
+        path: '/datasets/generations/live-standard',
+        stamp: { ...stamp, preset: GeocoderPreset.Standard, selection: { ...wanted, names: value } },
+      });
+      return context;
+    };
+
+    it.each([
+      ['the preset value', wanted.names, false],
+      ['another value', 'all', true],
+    ])('names the selection Custom in every state only for %s', async (_, value, custom) => {
+      const { sut, mocks } = fileSets(value);
+
+      expect(await sut.getStatus()).toMatchObject({ serving: { custom } });
+      await sut.update({});
+      expect(mocks.systemMetadata.set).toHaveBeenCalledWith(
+        key,
+        expect.objectContaining({ download: expect.objectContaining({ preset: GeocoderPreset.Standard, custom }) }),
+      );
+      const { presets } = await sut.getPresets({});
+      expect(presets.find(({ preset }) => preset === GeocoderPreset.Standard)?.custom).toBe(custom);
+    });
+
+    it('names a selection Custom when an option the admin can edit is set to the preset value', async () => {
+      const { sut, config } = fileSets(wanted.names);
+      config.reverseGeocoding.geocoder.customize.region = wanted.region;
+      expect(await sut.getStatus()).toMatchObject({ serving: { custom: true } });
+    });
   });
 
   it('names a serving dataset of its preset defaults after the preset', async () => {
@@ -1545,6 +1607,7 @@ describe('geocoder presets', () => {
       updateSeconds: null,
       diskBytes: 261,
       updateBytes: null,
+      custom: false,
     });
     expect(result.presets[1]).toMatchObject({ preset: GeocoderPreset.Standard, available: false, bundled: false });
     expect(mocks.geocoder.matchesStamp).toHaveBeenCalledWith(

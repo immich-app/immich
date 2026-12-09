@@ -1,4 +1,9 @@
-import { GeocoderPhase, type AdminConfigGeocoderDto, type GeocoderStatusResponseDto } from '@immich/sdk';
+import {
+  GeocoderPhase,
+  type AdminConfigGeocoderDto,
+  type GeocoderPresetsResponseDto,
+  type GeocoderStatusResponseDto,
+} from '@immich/sdk';
 import { isEqual } from 'lodash-es';
 import type { Translations } from 'svelte-i18n';
 
@@ -33,6 +38,17 @@ export const getGeocoderOverrides = ({ customize }: Pick<AdminConfigGeocoderDto,
   Object.fromEntries(Object.entries(customize).filter(([, value]) => value !== null)) as Partial<
     Record<keyof AdminConfigGeocoderDto['customize'], string>
   >;
+
+type GeocoderAxis = keyof AdminConfigGeocoderDto['customize'];
+
+/** An option the admin set makes a dataset Custom; whether an option the config file sets does is the server's call. */
+export const isCustomDataset = (
+  { preset, customize }: Pick<AdminConfigGeocoderDto, 'preset' | 'customize'>,
+  catalog: Pick<GeocoderPresetsResponseDto, 'presets'> | undefined,
+  isLocked: (axis: GeocoderAxis) => boolean,
+) =>
+  (Object.keys(customize) as GeocoderAxis[]).some((axis) => customize[axis] !== null && !isLocked(axis)) ||
+  !!catalog?.presets.find((card) => card.preset === preset)?.custom;
 
 export const getGeocoderMirror = (mirrorUrl: string) => {
   let url: URL;

@@ -153,6 +153,7 @@ const geocoderPresets = (): ResponseOf<'getGeocoderPresets'> => ({
           updateBytes: null,
           updateSeconds: null,
           nightlyBytes: null,
+          custom: false,
         }
       : {
           preset,
@@ -164,6 +165,7 @@ const geocoderPresets = (): ResponseOf<'getGeocoderPresets'> => ({
           updateBytes: null,
           updateSeconds: null,
           nightlyBytes: null,
+          custom: false,
         },
   ),
   axes: { region: [], mode: [], quality: [], poiTier: [], water: [], names: [] },

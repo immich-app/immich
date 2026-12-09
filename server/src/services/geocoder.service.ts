@@ -57,6 +57,7 @@ import type { DatasetPaths, ServingGeneration } from 'src/repositories/geocoder.
 import { Resource } from 'src/resource-paths.js';
 import { BaseService } from 'src/services/base.service.js';
 import type { GeocodingRequest, JobOf, SystemMetadata } from 'src/types.js';
+import { isLocked } from 'src/utils/config.js';
 import {
   asGeocoderConfig,
   asGeocodingTarget,
@@ -91,6 +92,16 @@ const isSameChoice = (a: SelectionChoice, b: SelectionChoice) =>
   a.preset === b.preset && isEqual(a.customize, b.customize);
 const isCustomized = (customize: GeocoderConfig['customize']) =>
   Object.values(customize).some((value) => value !== null);
+type Axis = keyof typeof axes;
+/** Custom: an option the admin set, or an option the config file sets to a value other than the base preset's. */
+const isCustomChoice = (
+  customize: GeocoderConfig['customize'],
+  base: Partial<Record<Axis, string>> | null,
+  locked: ReadonlySet<string>,
+) =>
+  (Object.keys(axes) as Axis[]).some(
+    (axis) => customize[axis] !== null && (!locked.has(axis) || customize[axis] !== base?.[axis]),
+  );
 const errorMessage = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
 @Injectable()
@@ -193,6 +204,32 @@ export class GeocoderService extends BaseService {
     } catch (error) {
       this.logger.warn(`Comparing the bundled geocoder dataset with the saved selection: ${error}`);
     }
+  }
+
+  private async lockedAxes() {
+    const { fields } = await this.getResolvedConfig({ withCache: true });
+    return new Set(
+      Object.keys(axes).filter((axis) => {
+        const field = fields[`reverseGeocoding.geocoder.customize.${axis}`];
+        return !!field && isLocked(field);
+      }),
+    );
+  }
+
+  private presetDefaults(manifest: geocoder.Manifest | null, preset: GeocoderPreset) {
+    if (!manifest) {
+      return null;
+    }
+    try {
+      const choice = { preset, customize: defaults.reverseGeocoding.geocoder.customize };
+      return mapSelection(this.geocoderRepository.resolveSelection(manifest, choice));
+    } catch {
+      return null;
+    }
+  }
+
+  private async isCustom({ preset, customize }: SelectionChoice, manifest: geocoder.Manifest | null) {
+    return isCustomChoice(customize, this.presetDefaults(manifest, preset), await this.lockedAxes());
   }
 
   private servingSelection(config: GeocoderConfig, manifest: geocoder.Manifest | null) {
@@ -541,7 +578,7 @@ export class GeocoderService extends BaseService {
         if (serving) {
           const preset = GeocoderPresetSchema.safeParse(serving.stamp.preset).data;
           servingCustom = this.servingSelection(config, manifest)
-            ? isCustomized(config.customize)
+            ? await this.isCustom(config, manifest)
             : !!preset && !this.geocoderRepository.matchesStamp({ ...config, preset }, serving.stamp, manifest, {});
         }
         if (config.updates === 'mirror') {
@@ -635,7 +672,15 @@ export class GeocoderService extends BaseService {
       manifest && target && !customized && dto.includeNightly !== false
         ? await this.nightlyFigures(config, target, dto.refreshNightly)
         : undefined;
-    for (const card of presets) card.nightlyBytes = figures?.[card.preset] ?? null;
+    const locked = await this.lockedAxes();
+    const fileSet = Object.fromEntries(
+      Object.keys(axes).map((axis) => [axis, locked.has(axis) ? config.customize[axis as Axis] : null]),
+    ) as GeocoderConfig['customize'];
+    for (const card of presets) {
+      card.nightlyBytes = figures?.[card.preset] ?? null;
+      const base = manifest ? this.presetDefaults(manifest, card.preset) : card.selection;
+      card.custom = isCustomChoice(fileSet, base, locked);
+    }
     return {
       freeBytes: volume?.availableBytes ?? null,
       seedDiskBytes: seedBytes,
@@ -765,6 +810,7 @@ export class GeocoderService extends BaseService {
       updateBytes: null,
       nightlyBytes: null,
       updateSeconds: null,
+      custom: false,
     };
     const fallback = bundled
       ? { ...card, available: true, selection: mapSelection(seed.selection), diskBytes: seedBytes }
@@ -1210,7 +1256,7 @@ export class GeocoderService extends BaseService {
       } else {
         const selection = {
           preset: config.preset,
-          custom: isCustomized(config.customize),
+          custom: await this.isCustom(config, manifest),
         };
         this.downloadingCheck = state.lastCheck;
         const startedAt = Date.now();

@@ -610,6 +610,8 @@ export type GeocoderPresetDto = {
     available: boolean;
     /** Whether the bundled dataset holds this selection */
     bundled: boolean;
+    /** Whether picking this preset is a Custom selection, because the config file sets an option */
+    custom: boolean;
     /** Bytes the installed dataset uses, including search */
     diskBytes: number | null;
     /** Bytes a full install downloads */
