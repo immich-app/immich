@@ -85,6 +85,13 @@ const enableGeocoder = (data: MockData, updates = GeocoderUpdates.Mirror) => {
 const preset = (name: string) => page.getByRole('radio', { name, exact: false });
 const updateNowButton = () => page.getByRole('button', { name: 'admin.geocoder_update_now', exact: true });
 
+/** How many lines the text in an element takes. */
+const textLines = (element: Element) => {
+  const range = document.createRange();
+  range.selectNodeContents(element);
+  return new Set([...range.getClientRects()].filter(({ width }) => width > 0).map(({ top }) => Math.round(top))).size;
+};
+
 describe('reverse geocoding settings', () => {
   test.beforeEach(async ({ router }) => {
     await router.goto(Route.systemSettings());
@@ -1387,7 +1394,11 @@ describe('reverse geocoding settings', () => {
     }
   });
 
-  test('shows every counted Custom option whole when it is selected at 1280 × 760', async ({ data, render, app }) => {
+  test('shows every counted Custom option whole on one line when it is selected at 1280 × 760', async ({
+    data,
+    render,
+    app,
+  }) => {
     const original = [window.innerWidth, window.innerHeight] as const;
     enableGeocoder(data);
     data.geocoderPresets.axes.poiTier = [
@@ -1422,7 +1433,8 @@ describe('reverse geocoding settings', () => {
         for (const option of control.options) {
           await page.elementLocator(control).selectOptions(option.value);
           await expect.poll(() => text.textContent?.trim()).toBe(option.text);
-          expect(text.scrollWidth, option.text).toBeLessThanOrEqual(text.clientWidth);
+          // Settings wraps a long option rather than cutting it, so a second line is how one fails to fit.
+          expect(textLines(text), option.text).toBe(1);
         }
       }
     } finally {
