@@ -58,6 +58,7 @@ type Reader = ServingGeneration & {
 type CachedManifest = { mirror: string; manifest: DatasetManifest };
 type GeocoderSelectionConfig = Pick<GeocoderConfig, 'preset' | 'customize'>;
 const isMissing = (error: unknown) => (error as NodeJS.ErrnoException).code === 'ENOENT';
+const linkProbePrefix = '.link-probe-';
 const generationBytes = (files: Record<string, { size: number }>) =>
   Object.values(files).reduce((total, file) => total + file.size, 0);
 const stampedSearchBytes = (files: Record<string, { size: number }>) => {
@@ -221,6 +222,11 @@ export class GeocoderRepository {
   async init(root: string) {
     for (const dir of ['generations', 'staging', 'scratch', 'mirror-cache', 'readers', 'retired']) {
       await mkdir(join(root, dir), { recursive: true });
+    }
+    for (const entry of await readdir(root)) {
+      if (entry.startsWith(linkProbePrefix)) {
+        await rm(join(root, entry), { force: true });
+      }
     }
     try {
       await writeFile(join(root, 'CACHEDIR.TAG'), 'Signature: 8a477f597d28d172789f06886806bc55\n', { flag: 'wx' });
@@ -449,11 +455,22 @@ export class GeocoderRepository {
     }
   }
 
+  private async nearestDirectory(path: string): Promise<string> {
+    try {
+      await stat(path);
+      return path;
+    } catch (error) {
+      if (isMissing(error) && dirname(path) !== path) {
+        return this.nearestDirectory(dirname(path));
+      }
+      throw error;
+    }
+  }
+
   async canLink(root: string, source?: string) {
-    const probe = join(root, `.link-probe-${randomUUID()}`);
+    const probe = join(await this.nearestDirectory(root), linkProbePrefix + randomUUID());
     const local = probe + '.source';
     try {
-      await mkdir(root, { recursive: true });
       if (!source) await writeFile(local, '', { flag: 'wx' });
       await link(source ?? local, probe);
       return true;

@@ -1,6 +1,6 @@
 import type { geocoder } from '@immich/native-core';
 import assert from 'node:assert/strict';
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -307,6 +307,20 @@ describe(GeocoderMirrorRepository.name, () => {
       expect(await rows()).toEqual(idle);
     });
     expect(await rows()).toEqual(idle);
+  });
+
+  it('sizes the rows of a dataset folder that is not mounted yet without creating it', async () => {
+    const { sut, mocks } = newTestService(GeocoderService, { geocoderMirror: mirror, geocoder: datasets });
+    const config = structuredClone(defaults);
+    config.reverseGeocoding.geocoder.mirrorUrl = base;
+    vi.spyOn(sut, 'getConfig').mockResolvedValue(config);
+    const before = await readdir(root);
+    mocks.config.getEnv.mockReturnValue(
+      mockEnvData({ storage: { geocoderLocation: join(root, 'volume', 'datasets'), ignoreMountCheckErrors: false } }),
+    );
+    const { presets } = await sut.getPresets({ includeNightly: false });
+    expect(presets[0].updateBytes).toEqual(expect.any(Number));
+    expect(await readdir(root)).toEqual(before);
   });
 
   it('keeps transient HTTP failures retryable and rejects mirror redirects', async () => {

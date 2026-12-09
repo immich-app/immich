@@ -47,6 +47,13 @@ describe(GeocoderRepository.name, () => {
     await rm(root, { recursive: true, force: true });
   });
 
+  it('removes the link probes an interrupted process left in the dataset folder', async () => {
+    await writeFile(join(root, '.link-probe-stale'), '');
+    await writeFile(join(root, '.link-probe-stale.source'), '');
+    await datasets.init(root);
+    expect((await readdir(root)).filter((entry) => entry.startsWith('.link-probe'))).toEqual([]);
+  });
+
   const placeSearchOptions = { lang: 'en-GB', lat: 0, lon: -108, zoom: 0 };
   const seed = () => join(root, 'seed');
   const paths = () => ({ root, seed: seed() });
