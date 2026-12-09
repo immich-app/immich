@@ -9,8 +9,9 @@ import type { MockApi } from '#test/common/dispatcher.ts';
 import { test } from '#test/unit/fixtures.ts';
 import type { MockConsole } from '#test/unit/mocks/logger.ts';
 import { ConfigSource, GeocoderPreset, GeocoderUpdates } from '@immich/sdk';
+import { toastManager } from '@immich/ui';
 import { addMessages, locale } from 'svelte-i18n';
-import { expect } from 'vitest';
+import { expect, vi } from 'vitest';
 import { page } from 'vitest/browser';
 import '../../../app.css';
 import Page from './+page.svelte';
@@ -361,12 +362,11 @@ const fitStates: Record<
   'a failed save': {
     setup: (_, api) =>
       void api.on({ updateAdminConfig: () => ({ status: 500, json: { message: 'failed', statusCode: 500 } }) }),
-    act: async ({ api, logger }) => {
+    act: async ({ api }) => {
       await radio('Streets').click();
       await page.getByRole('button', { name: en.mobile_app }).click();
       await expect.element(page.getByText(en.admin.geocoder_save_failed)).toBeVisible();
       expect(api.updateAdminConfig).toHaveBeenCalled();
-      expect(logger.error).toHaveBeenCalledWith(/handleError/);
     },
   },
 };
@@ -1099,7 +1099,7 @@ test('retries a cached unavailable custom plan when saving again', async ({ data
   expect(api.updateMyAdminOnboarding).toHaveBeenCalledWith({ body: { stepId: 'geocoder' } });
 });
 
-test('shows a pending save and a failed save in the footer', async ({ data, api, render, logger, settle }) => {
+test('shows a pending save and a failed save in the footer', async ({ data, api, render, settle }) => {
   const pending = Promise.withResolvers<void>();
   api.on({
     updateAdminConfig: async () => {
@@ -1116,5 +1116,26 @@ test('shows a pending save and a failed save in the footer', async ({ data, api,
   await expect.element(page.getByText('admin.geocoder_save_failed')).toBeVisible();
   expect(data.seenAdminOnboardingSteps.has('geocoder')).toBe(false);
   expect(api.updateAdminConfig).toHaveBeenCalled();
-  expect(logger.error).toHaveBeenCalledWith(/handleError/);
 });
+
+test.for(['updateAdminConfig', 'updateMyAdminOnboarding'] as const)(
+  'reports a failed %s beside the buttons only, without a toast',
+  async (request, { api, render, settle }) => {
+    const danger = vi.spyOn(toastManager, 'danger');
+    try {
+      api.on({ [request]: () => ({ status: 500, json: { message: 'failed', statusCode: 500 } }) });
+      await render(Page, load);
+      await radio('preset_streets').click();
+      await next().click();
+      await settle();
+      await expect.element(page.getByText('admin.geocoder_save_failed')).toBeVisible();
+      expect(api.updateAdminConfig).toHaveBeenCalled();
+      if (request === 'updateMyAdminOnboarding') {
+        expect(api.updateMyAdminOnboarding).toHaveBeenCalled();
+      }
+      expect(danger).not.toHaveBeenCalled();
+    } finally {
+      danger.mockRestore();
+    }
+  },
+);

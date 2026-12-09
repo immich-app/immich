@@ -2,7 +2,13 @@
   import GeocoderDatasetPicker from '#lib/components/admin-settings/GeocoderDatasetPicker.svelte';
   import GeocoderPrivacy from '#lib/components/admin-settings/GeocoderPrivacy.svelte';
   import SettingSwitch from '#lib/components/shared-components/settings/SettingSwitch.svelte';
-  import { createMutation, createPreloadedQuery, createQuery, queryClient } from '#lib/queries/client.ts';
+  import {
+    createMutation,
+    createPreloadedQuery,
+    createQuery,
+    queryClient,
+    withoutErrorToast,
+  } from '#lib/queries/client.ts';
   import {
     getAdminConfigFieldsQuery,
     getAdminConfigQuery,
@@ -31,7 +37,8 @@
   let { disabled = false }: { disabled?: boolean } = $props();
   const server = createPreloadedQuery(getServerConfigQuery);
   const upgrade = $derived(server.data.isOnboarded);
-  const requestRegeocode = createMutation(createGeocodeRequestMutation);
+  // The step reports a failed save or request beside its buttons.
+  const requestRegeocode = createMutation(() => withoutErrorToast(createGeocodeRequestMutation()));
   let regeocode = $state(false);
   let pendingRequest: GeocodeRequestCreateDto | undefined;
   const count = createQuery(() => ({ ...getGeocoderLegacyCountQuery(), enabled: upgrade }));
@@ -47,7 +54,7 @@
           key.startsWith('reverseGeocoding.geocoder.customize.')),
     ),
   );
-  const updateConfig = createMutation(updateAdminConfigMutation);
+  const updateConfig = createMutation(() => withoutErrorToast(updateAdminConfigMutation()));
   const saved = $derived(config.data.reverseGeocoding.geocoder);
   const overrides = $derived(getGeocoderOverrides(saved));
   const axisLocked = (axis: string) =>

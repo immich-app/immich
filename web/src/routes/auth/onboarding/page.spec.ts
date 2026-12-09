@@ -413,14 +413,7 @@ describe('geocoder step', () => {
     expect(api.updateMyAdminOnboarding).toHaveBeenCalledWith({ body: { stepId: 'geocoder' } });
   });
 
-  test('keeps the step pending when the re-geocode request fails', async ({
-    render,
-    settle,
-    api,
-    app,
-    router,
-    logger,
-  }) => {
+  test('keeps the step pending when the re-geocode request fails', async ({ render, settle, api, app, router }) => {
     api.on({ createGeocodeRequest: () => ({ status: 400, json: { message: 'Bad request', statusCode: 400 } }) });
     await render(Page, load);
 
@@ -431,16 +424,10 @@ describe('geocoder step', () => {
     expect(api.createGeocodeRequest).toHaveBeenCalled();
     expect(api.updateMyAdminOnboarding).not.toHaveBeenCalled();
     expect(router.url.pathname).toBe(Route.onboarding());
-    expect(logger.error).toHaveBeenCalledWith(/handleError/);
+    await expect.element(page.getByText('admin.geocoder_save_failed')).toBeVisible();
   });
 
-  test('reuses the request ID only for retries of the same saved selection', async ({
-    render,
-    app,
-    api,
-    settle,
-    logger,
-  }) => {
+  test('reuses the request ID only for retries of the same saved selection', async ({ render, app, api, settle }) => {
     api.on({ createGeocodeRequest: () => ({ status: 503, json: { message: 'Unavailable', statusCode: 503 } }) });
     await render(Page, load);
     await regeocodeCheckbox().click();
@@ -454,7 +441,7 @@ describe('geocoder step', () => {
     const ids = api.createGeocodeRequest.calls.map(({ body }) => body.requestId);
     expect(api.createGeocodeRequest).toHaveBeenCalled();
     expect(api.updateAdminConfig).toHaveBeenCalled();
-    expect(logger.error).toHaveBeenCalledWith(/handleError/);
+    await expect.element(page.getByText('admin.geocoder_save_failed')).toBeVisible();
     expect(ids).toHaveLength(3);
     expect(ids[0]).toBe(ids[1]);
     expect(ids[2]).not.toBe(ids[0]);
@@ -512,14 +499,7 @@ describe('geocoder step', () => {
     }
   });
 
-  test('requests no re-geocode when the new preset fails to save', async ({
-    render,
-    settle,
-    api,
-    app,
-    router,
-    logger,
-  }) => {
+  test('requests no re-geocode when the new preset fails to save', async ({ render, settle, api, app, router }) => {
     api.on({ updateAdminConfig: () => ({ status: 400, json: { message: 'Bad request', statusCode: 400 } }) });
     await render(Page, load);
 
@@ -532,7 +512,7 @@ describe('geocoder step', () => {
     expect(api.createGeocodeRequest).not.toHaveBeenCalled();
     expect(api.updateMyAdminOnboarding).not.toHaveBeenCalled();
     expect(router.url.pathname).toBe(Route.onboarding());
-    expect(logger.error).toHaveBeenCalledWith(/handleError/);
+    await expect.element(page.getByText('admin.geocoder_save_failed')).toBeVisible();
   });
 
   test('locks the preset set by an environment variable', async ({ data, render }) => {

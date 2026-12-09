@@ -1,6 +1,6 @@
 <script lang="ts">
   import { geocoderAdminOnboardingStepId } from '#lib/constants.ts';
-  import { createMutation, createPreloadedQuery, createQuery } from '#lib/queries/client.ts';
+  import { createMutation, createPreloadedQuery, createQuery, withoutErrorToast } from '#lib/queries/client.ts';
   import { getServerConfigQuery } from '#lib/queries/server-info.query.ts';
   import { updateAdminOnboardingMutation } from '#lib/queries/system-metadata.query.ts';
   import {
@@ -19,6 +19,7 @@
     mdiThemeLightDark,
     mdiTranslate,
   } from '@mdi/js';
+  import type { MutationMeta } from '@tanstack/svelte-query';
   import type { Component, Snippet } from 'svelte';
   import { t, type Translations } from 'svelte-i18n';
   import { goto } from '$app/navigation';
@@ -73,9 +74,6 @@
   const server = createPreloadedQuery(getServerConfigQuery);
   const user = createPreloadedQuery(getUserOnboardingQuery);
   const progress = createQuery(() => ({ ...getMyAdminOnboardingQuery(), enabled: data.isAdmin }));
-  const updateProgress = createMutation(updateMyAdminOnboardingMutation);
-  const finishServer = createMutation(updateAdminOnboardingMutation);
-  const finishUser = createMutation(setUserOnboardingMutation);
 
   let saving = $state(false);
   let saveFailed = $state(false);
@@ -93,6 +91,11 @@
   const stepId = $derived(steps[index]);
   const step = $derived(stepId ? stepDetails[stepId] : undefined);
   const placeNames = $derived(stepId === geocoderAdminOnboardingStepId);
+  // The place names step reports a failure beside its buttons, so a toast would say it twice.
+  const reported = <T extends { meta?: MutationMeta }>(options: T) => (placeNames ? withoutErrorToast(options) : options);
+  const updateProgress = createMutation(() => reported(updateMyAdminOnboardingMutation()));
+  const finishServer = createMutation(() => reported(updateAdminOnboardingMutation()));
+  const finishUser = createMutation(() => reported(setUserOnboardingMutation()));
   const upgrade = $derived(placeNames && server.data.isOnboarded);
   const StepComponent = $derived(step?.component);
   const previousStep = $derived(steps[index - 1]);
