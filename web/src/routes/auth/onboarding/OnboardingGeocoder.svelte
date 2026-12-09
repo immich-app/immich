@@ -36,8 +36,6 @@
   let pendingRequest: GeocodeRequestCreateDto | undefined;
   const count = createQuery(() => ({ ...getGeocoderLegacyCountQuery(), enabled: upgrade }));
   export const canSubmit = () => !upgrade || count.isSuccess;
-  /** What the step tells the admin beside its buttons, where it leaves the card its height. */
-  export const notice = () => (locked ? lockedNotice : undefined);
   const config = createPreloadedQuery(getAdminConfigQuery);
   const configFields = createPreloadedQuery(getAdminConfigFieldsQuery);
   const locked = $derived(
@@ -64,6 +62,14 @@
   const updateMode = $derived(updates ? GeocoderUpdates.Mirror : GeocoderUpdates.Off);
   const catalogQuery = createQuery(() => getGeocoderPresetsQuery({ updates: updateMode }));
   const catalog = $derived(catalogQuery.data);
+  const unreachable = $derived(updates && !catalogQuery.isLoading && !catalog?.catalogDate);
+  // Once shown, the notice keeps its room after the mirror answers, so the card keeps its height.
+  let reserveNotice = $state(false);
+  $effect(() => {
+    if (unreachable) reserveNotice = true;
+  });
+  /** What the step tells the admin beside its buttons, where it leaves the card its height. */
+  export const notice = () => (locked ? lockedNotice : reserveNotice ? unreachableNotice : undefined);
   const wasCustom = $derived(isCustomDataset(saved, catalog, axisLocked));
   const choice = $derived(updates ? (picked ?? (wasCustom ? 'custom' : saved.preset)) : GeocoderPreset.Cities);
   const offered = $derived(catalog?.presets.filter((card) => card.available && card.selection));
@@ -154,6 +160,21 @@
 
 {#snippet lockedNotice()}
   <p class="rounded-xl bg-primary/5 px-3 py-1 text-[13px]/4">{$t('admin.geocoder_choice_locked')}</p>
+{/snippet}
+
+{#snippet unreachableNotice()}
+  <div
+    class="rounded-xl bg-warning-50 px-3 py-1 text-[13px]/4"
+    class:invisible={!unreachable}
+    aria-hidden={!unreachable}
+    role="status"
+  >
+    <strong>{$t('admin.geocoder_unreachable')}</strong>
+    {$t('admin.geocoder_unreachable_hint')}
+    <button type="button" class="text-primary underline" onclick={() => void catalogQuery.refetch()}>
+      {$t('retry')}
+    </button>
+  </div>
 {/snippet}
 
 <p class="text-sm/5">{$t(upgrade ? 'admin.geocoder_upgrade_intro' : 'admin.geocoder_new_intro')}</p>

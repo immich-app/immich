@@ -281,6 +281,25 @@ const fitStates: Record<
     },
   },
   'an unreachable mirror': { setup: (data) => void (data.geocoderPresets.catalogDate = null) },
+  'an upgrade with an unreachable mirror': {
+    setup: async (data) => {
+      await upgrade(data);
+      data.geocoderPresets.catalogDate = null;
+    },
+  },
+  'an upgrade with an unreachable mirror, after Retry': {
+    setup: async (data) => {
+      await upgrade(data);
+      data.geocoderPresets.catalogDate = null;
+    },
+    act: async ({ data }) => {
+      data.geocoderPresets.catalogDate = '2026-12-02';
+      const retry = page.getByRole('button', { name: en.retry });
+      await retry.click();
+      await expect.element(retry).not.toBeInTheDocument();
+      await expect.element(radio('Streets')).toBeEnabled();
+    },
+  },
   'a dataset the mirror refuses': {
     setup: (data) =>
       void Object.assign(data.geocoderPresets.presets[1], {
