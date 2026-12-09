@@ -83,7 +83,7 @@ export class UserAdminSearchDto extends createZodDto({
 export const UserAdminCreateSchema = z
   .object({
     email: toEmail.describe('User email'),
-    password: z.string().describe('User password'),
+    password: z.string().min(1).optional().describe('User password (required unless OAuth is enabled)'),
     name: nullAsEmptyString.describe('User name').meta(new HistoryBuilder().noMoreMrEmptyString().getExtensions()),
     avatarColor: UserAvatarColorSchema.nullish(),
     pinCode: z.string().regex(pinCodeRegex).nullable().optional().describe('PIN code').meta({ example: '123456' }),
@@ -99,7 +99,7 @@ export class UserAdminCreateDto extends createZodDto(UserAdminCreateSchema) {}
 
 export class UserAdminUpdateDto extends createZodDto({
   email: toEmail.optional().describe('User email'),
-  password: z.string().optional().describe('User password'),
+  password: z.string().min(1).optional().describe('User password'),
   pinCode: z.string().regex(pinCodeRegex).nullable().optional().describe('PIN code').meta({ example: '123456' }),
   name: nullAsEmptyString
     .optional()

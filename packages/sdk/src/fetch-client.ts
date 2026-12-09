@@ -683,8 +683,8 @@ export type UserAdminCreateDto = {
     name: string | null;
     /** Send notification email */
     notify?: boolean;
-    /** User password */
-    password: string;
+    /** User password (required unless OAuth is enabled) */
+    password?: string;
     /** PIN code */
     pinCode?: string | null;
     /** Storage quota in bytes */
@@ -1153,6 +1153,29 @@ export type AssetBulkDeleteDto = {
     /** IDs to process */
     ids: string[];
 };
+export type AssetBulkUpdateDto = {
+    /** Original date and time */
+    dateTimeOriginal?: string;
+    /** Relative time offset in minutes */
+    dateTimeRelative?: number;
+    /** Asset description */
+    description?: string | null;
+    /** Duplicate ID */
+    duplicateId?: string | null;
+    /** Asset IDs to update */
+    ids: string[];
+    /** Mark as favorite */
+    isFavorite?: boolean;
+    /** Latitude coordinate */
+    latitude?: number;
+    /** Longitude coordinate */
+    longitude?: number;
+    /** Rating in range [1-5] (starred), -1 (rejected), or null (unrated) */
+    rating?: number | null;
+    /** Time zone (IANA timezone) */
+    timeZone?: string;
+    visibility?: AssetVisibility;
+};
 export type AssetMetadataUpsertItemDto = {
     /** Metadata key */
     key: string;
@@ -1186,29 +1209,6 @@ export type AssetMediaResponseDto = {
     /** Asset media ID */
     id: string;
     status: AssetMediaStatus;
-};
-export type AssetBulkUpdateDto = {
-    /** Original date and time */
-    dateTimeOriginal?: string;
-    /** Relative time offset in minutes */
-    dateTimeRelative?: number;
-    /** Asset description */
-    description?: string | null;
-    /** Duplicate ID */
-    duplicateId?: string | null;
-    /** Asset IDs to update */
-    ids: string[];
-    /** Mark as favorite */
-    isFavorite?: boolean;
-    /** Latitude coordinate */
-    latitude?: number;
-    /** Longitude coordinate */
-    longitude?: number;
-    /** Rating in range [1-5] (starred), -1 (rejected), or null (unrated) */
-    rating?: number | null;
-    /** Time zone (IANA timezone) */
-    timeZone?: string;
-    visibility?: AssetVisibility;
 };
 export type AssetBulkUploadCheckItem = {
     /** Base64 or hex encoded SHA1 hash */
@@ -1625,7 +1625,7 @@ export type PinCodeResetDto = {
     pinCode?: string;
 };
 export type PinCodeSetupDto = {
-    /** PIN code (4-6 digits) */
+    /** PIN code (6 digits) */
     pinCode: string;
 };
 export type PinCodeChangeDto = {
@@ -2693,29 +2693,9 @@ export type MetadataSearchDto = {
     /** Include stacked assets */
     withStacked?: boolean;
 };
-export type SearchFacetCountResponseDto = {
-    /** Number of assets with this facet value */
-    count: number;
-    /** Facet value */
-    value: string;
-};
-export type SearchFacetResponseDto = {
-    counts: SearchFacetCountResponseDto[];
-    /** Facet field name */
-    fieldName: string;
-};
-export type SearchAlbumResponseDto = {
-    /** Number of albums in this page */
-    count: number;
-    facets: SearchFacetResponseDto[];
-    items: AlbumResponseDto[];
-    /** Total number of matching albums */
-    total: number;
-};
 export type SearchAssetResponseDto = {
     /** Number of assets in this page */
     count: number;
-    facets: SearchFacetResponseDto[];
     items: AssetResponseDto[];
     /** Cursor for the next page of results */
     nextCursor: string | null;
@@ -2723,7 +2703,6 @@ export type SearchAssetResponseDto = {
     nextPage: string | null;
 };
 export type SearchResponseDto = {
-    albums: SearchAlbumResponseDto;
     assets: SearchAssetResponseDto;
 };
 export type PlacesResponseDto = {
@@ -3018,8 +2997,6 @@ export type ServerConfigDto = {
     userDeleteDelay: number;
 };
 export type ServerFeaturesDto = {
-    /** Whether the backups feature is enabled */
-    backups: boolean;
     /** Whether config file is available */
     configFile: boolean;
     /** Whether duplicate detection is enabled */
@@ -4574,7 +4551,7 @@ export function updateUserAdmin({ id, userAdminUpdateDto }: {
         data: UserAdminResponseDto;
     }>(`/admin/users/${encodeURIComponent(id)}`, oazapfts.json({
         ...opts,
-        method: "PUT",
+        method: "PATCH",
         body: userAdminUpdateDto
     })));
 }
@@ -4623,7 +4600,7 @@ export function updateUserPreferencesAdmin({ id, userPreferencesUpdateDto }: {
         data: UserPreferencesResponseDto;
     }>(`/admin/users/${encodeURIComponent(id)}/preferences`, oazapfts.json({
         ...opts,
-        method: "PUT",
+        method: "PATCH",
         body: userPreferencesUpdateDto
     })));
 }
@@ -4948,7 +4925,7 @@ export function updateApiKey({ id, apiKeyUpdateDto }: {
         data: ApiKeyResponseDto;
     }>(`/api-keys/${encodeURIComponent(id)}`, oazapfts.json({
         ...opts,
-        method: "PUT",
+        method: "PATCH",
         body: apiKeyUpdateDto
     })));
 }
@@ -5039,6 +5016,18 @@ export function deleteAssets({ assetBulkDeleteDto }: {
     })));
 }
 /**
+ * Update assets
+ */
+export function updateAssets({ assetBulkUpdateDto }: {
+    assetBulkUpdateDto: AssetBulkUpdateDto;
+}, opts?: Oazapfts.RequestOpts) {
+    return oazapfts.ok(oazapfts.fetchText("/assets", oazapfts.json({
+        ...opts,
+        method: "PATCH",
+        body: assetBulkUpdateDto
+    })));
+}
+/**
  * Upload asset
  */
 export function uploadAsset({ key, slug, xImmichChecksum, assetMediaCreateDto }: {
@@ -5063,18 +5052,6 @@ export function uploadAsset({ key, slug, xImmichChecksum, assetMediaCreateDto }:
         headers: oazapfts.mergeHeaders(opts?.headers, {
             "x-immich-checksum": xImmichChecksum
         })
-    })));
-}
-/**
- * Update assets
- */
-export function updateAssets({ assetBulkUpdateDto }: {
-    assetBulkUpdateDto: AssetBulkUpdateDto;
-}, opts?: Oazapfts.RequestOpts) {
-    return oazapfts.ok(oazapfts.fetchText("/assets", oazapfts.json({
-        ...opts,
-        method: "PUT",
-        body: assetBulkUpdateDto
     })));
 }
 /**
@@ -5192,7 +5169,7 @@ export function updateAsset({ id, updateAssetDto }: {
         data: AssetResponseDto;
     }>(`/assets/${encodeURIComponent(id)}`, oazapfts.json({
         ...opts,
-        method: "PUT",
+        method: "PATCH",
         body: updateAssetDto
     })));
 }
@@ -5980,7 +5957,7 @@ export function updateLibrary({ id, updateLibraryDto }: {
         data: LibraryResponseDto;
     }>(`/libraries/${encodeURIComponent(id)}`, oazapfts.json({
         ...opts,
-        method: "PUT",
+        method: "PATCH",
         body: updateLibraryDto
     })));
 }
@@ -6179,7 +6156,7 @@ export function updateMemory({ id, memoryUpdateDto }: {
         data: MemoryResponseDto;
     }>(`/memories/${encodeURIComponent(id)}`, oazapfts.json({
         ...opts,
-        method: "PUT",
+        method: "PATCH",
         body: memoryUpdateDto
     })));
 }
@@ -6729,7 +6706,7 @@ export function updatePerson({ id, personUpdateDto }: {
         data: PersonResponseDto;
     }>(`/people/${encodeURIComponent(id)}`, oazapfts.json({
         ...opts,
-        method: "PUT",
+        method: "PATCH",
         body: personUpdateDto
     })));
 }
@@ -7400,7 +7377,7 @@ export function updateSession({ id, sessionUpdateDto }: {
         data: SessionResponseDto;
     }>(`/sessions/${encodeURIComponent(id)}`, oazapfts.json({
         ...opts,
-        method: "PUT",
+        method: "PATCH",
         body: sessionUpdateDto
     })));
 }
@@ -7634,7 +7611,7 @@ export function updateStack({ id, stackUpdateDto }: {
         data: StackResponseDto;
     }>(`/stacks/${encodeURIComponent(id)}`, oazapfts.json({
         ...opts,
-        method: "PUT",
+        method: "PATCH",
         body: stackUpdateDto
     })));
 }
@@ -7912,7 +7889,7 @@ export function updateTag({ id, tagUpdateDto }: {
         data: TagResponseDto;
     }>(`/tags/${encodeURIComponent(id)}`, oazapfts.json({
         ...opts,
-        method: "PUT",
+        method: "PATCH",
         body: tagUpdateDto
     })));
 }
@@ -8112,7 +8089,7 @@ export function updateMyUser({ userUpdateMeDto }: {
         data: UserAdminResponseDto;
     }>("/users/me", oazapfts.json({
         ...opts,
-        method: "PUT",
+        method: "PATCH",
         body: userUpdateMeDto
     })));
 }
@@ -8227,7 +8204,7 @@ export function updateMyPreferences({ userPreferencesUpdateDto }: {
         data: UserPreferencesResponseDto;
     }>("/users/me/preferences", oazapfts.json({
         ...opts,
-        method: "PUT",
+        method: "PATCH",
         body: userPreferencesUpdateDto
     })));
 }
@@ -8394,7 +8371,7 @@ export function updateWorkflow({ id, workflowUpdateDto }: {
         data: WorkflowResponseDto;
     }>(`/workflows/${encodeURIComponent(id)}`, oazapfts.json({
         ...opts,
-        method: "PUT",
+        method: "PATCH",
         body: workflowUpdateDto
     })));
 }

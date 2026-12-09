@@ -18,10 +18,10 @@ lockfile = true
 
 [tools]
 node = "26.13.1"
-pnpm = "12.23.0"
+pnpm = "12.26.0"
 terragrunt = "1.2.3"
 opentofu = "1.13.10"
-"npm:@openapitools/openapi-generator-cli" = "2.43.0"
+"npm:@openapitools/openapi-generator-cli" = "2.44.0"
 "npm:oazapfts" = "7.5.0"
 "github:extism/cli" = "1.6.3"
 "github:webassembly/binaryen" = "version_124"

@@ -321,7 +321,7 @@ export const utils = {
     return response;
   },
 
-  userSetup: async (accessToken: string, dto: UserAdminCreateDto) => {
+  userSetup: async (accessToken: string, dto: UserAdminCreateDto & { password: string }) => {
     await createUserAdmin({ userAdminCreateDto: dto }, { headers: asBearerAuth(accessToken) });
     return login({
       loginCredentialDto: { email: dto.email, password: dto.password },

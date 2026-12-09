@@ -35,17 +35,17 @@ const ActivitySearchSchema = ActivitySchema.extend({
 const ActivityCreateSchema = ActivitySchema.extend({
   type: ReactionTypeSchema,
   assetId: z.uuidv4().optional().describe('Asset ID (if activity is for an asset)'),
-  comment: z.string().optional().describe('Comment text (required if type is comment)'),
+  comment: z.string().trim().optional().describe('Comment text (required if type is comment)'),
 })
   .refine((data) => data.type !== ReactionType.ASSET_ADDED, {
     error: 'Asset-added activities cannot be created directly',
     path: ['type'],
   })
-  .refine((data) => data.type !== ReactionType.COMMENT || (data.comment && data.comment.trim() !== ''), {
+  .refine((data) => data.type !== ReactionType.COMMENT || !!data.comment, {
     error: 'Comment is required when type is COMMENT',
     path: ['comment'],
   })
-  .refine((data) => data.type === ReactionType.COMMENT || !data.comment, {
+  .refine((data) => data.type === ReactionType.COMMENT || data.comment === undefined, {
     error: 'Comment must not be provided when type is not COMMENT',
     path: ['comment'],
   })
