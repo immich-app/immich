@@ -1,4 +1,4 @@
-import { schemaDiff, schemaFromCode, schemaFromDatabase } from '@immich/sql-tools';
+import { createPostgres, schemaDiff, schemaFromCode, schemaFromDatabase } from '@immich/sql-tools';
 import { Injectable } from '@nestjs/common';
 import AsyncLock from 'async-lock';
 import { IsolationLevel, Kysely, sql } from 'kysely';
@@ -6,6 +6,8 @@ import { FileMigrationProvider, Migrator } from 'kysely/migration';
 import { InjectKysely } from 'nestjs-kysely';
 import { readdir } from 'node:fs/promises';
 import { join } from 'node:path';
+import { setTimeout } from 'node:timers/promises';
+import type postgres from 'postgres';
 import { diff } from 'semver';
 import {
   EXTENSION_NAMES,
@@ -60,6 +62,8 @@ export const probes: Record<VectorIndex, number> = {
 @Injectable()
 export class DatabaseRepository {
   private readonly asyncLock = new AsyncLock();
+  private lockClient?: postgres.Sql;
+  private lockSession?: Promise<postgres.ReservedSql>;
 
   constructor(
     @InjectKysely() private db: Kysely<DB>,
@@ -70,7 +74,7 @@ export class DatabaseRepository {
   }
 
   async shutdown() {
-    await this.db.destroy();
+    await Promise.all([this.db.destroy(), this.lockClient?.end({ timeout: 0 })]);
   }
 
   getVectorExtension(): Promise<VectorExtension> {
@@ -461,8 +465,50 @@ export class DatabaseRepository {
     return res as R;
   }
 
-  acquireUuidLock(uuid: string, trx: TransactionHandle): Promise<unknown> {
-    return sql`SELECT pg_advisory_xact_lock(uuid_hash_extended(${uuid}, 0))`.execute(trx.unwrap());
+  async lockUuid(uuid: string): Promise<AsyncDisposable> {
+    // a session's advisory locks are re-entrant, so requests in this process queue here first
+    const release = await new Promise<() => void>((resolve, reject) => {
+      this.asyncLock.acquire(uuid, () => new Promise<void>(resolve)).catch(reject);
+    });
+    try {
+      if (!this.lockSession) {
+        this.lockClient = createPostgres({
+          connection: this.configRepository.getEnv().database.config,
+          maxConnections: 1,
+        });
+        // postgres.js never recycles a connection while it is reserved
+        this.lockSession = this.lockClient.reserve().then(async (session) => {
+          // a holder whose host vanishes without closing its socket keeps its locks until Postgres notices, 2+ hours by default
+          await session`
+            SELECT
+              set_config('tcp_keepalives_idle', '30', false),
+              set_config('tcp_keepalives_interval', '10', false),
+              set_config('tcp_keepalives_count', '3', false)`;
+          return session;
+        });
+      }
+      const lockSession = await this.lockSession;
+      while (true) {
+        const [{ locked }] = await lockSession`SELECT pg_try_advisory_lock(uuid_hash_extended(${uuid}, 0)) AS locked`;
+        if (locked) {
+          break;
+        }
+        // another process holds it until the request the UploadAbort event ended has stopped
+        await setTimeout(50);
+      }
+      return {
+        [Symbol.asyncDispose]: async () => {
+          try {
+            await lockSession`SELECT pg_advisory_unlock(uuid_hash_extended(${uuid}, 0))`;
+          } finally {
+            release();
+          }
+        },
+      };
+    } catch (error) {
+      release();
+      throw error;
+    }
   }
 
   tryLock(lock: DatabaseLock): Promise<boolean> {
