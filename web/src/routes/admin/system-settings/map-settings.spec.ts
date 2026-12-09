@@ -1234,12 +1234,12 @@ describe('reverse geocoding settings', () => {
       const sizes = ['293.3 MiB download', '12.3 GiB on disk', '17 GiB free for updates'];
       const items = sizes.map((text) => page.getByText(text, { exact: true }));
       await expect.element(items[0]).toBeVisible();
-      const row = items[0].element().parentElement!;
-      expect(items.map((item) => item.element().parentElement)).toEqual([row, row, row]);
+      const row = items[0].element().parentElement!.parentElement!;
+      expect(items.map((item) => item.element().parentElement!.parentElement)).toEqual([row, row, row]);
       expect(items.map((item) => item.element().textContent)).toEqual(sizes.map((text) => text.replace(' ', '\u{A0}')));
       const { display, flexWrap, columnGap } = getComputedStyle(row);
       expect({ display, flexWrap, columnGap }).toEqual({ display: 'flex', flexWrap: 'wrap', columnGap: '6px' });
-      const separators = [...row.children].filter((child) => items.every((item) => item.element() !== child));
+      const separators = [...row.querySelectorAll('[aria-hidden="true"]')];
       expect(separators.map((child) => [child.textContent, child.getAttribute('aria-hidden')])).toEqual([
         ['·', 'true'],
         ['·', 'true'],
@@ -1247,7 +1247,53 @@ describe('reverse geocoding settings', () => {
       const served = page.getByText('201 MiB on disk', { exact: true }).elements();
       expect(served.map((item) => item.textContent)).toEqual(['201\u{A0}MiB on disk', '201\u{A0}MiB on disk']);
       for (const item of served) {
-        expect(getComputedStyle(item.parentElement!).flexWrap).toBe('wrap');
+        expect(getComputedStyle(item.closest('.flex-wrap')!).flexWrap).toBe('wrap');
+      }
+    } finally {
+      await locale.set('dev');
+    }
+  });
+
+  test('keeps each separator at the end of the line before a size line breaks, at every width', async ({
+    data,
+    render,
+    app,
+  }) => {
+    enableGeocoder(data);
+    Object.assign(data.geocoderPresets.presets[2], {
+      downloadBytes: 2_397_661_665,
+      diskBytes: 3_863_993_264,
+      updateBytes: 5_461_207_117,
+    });
+    await render(Page, load);
+    await open(app);
+    addMessages('en', en);
+    await locale.set('en');
+    try {
+      await expect.element(page.getByText('2.2 GiB download', { exact: true })).toBeVisible();
+      const separators = [
+        ...document.querySelectorAll<HTMLElement>(
+          '[role="radiogroup"] [aria-hidden="true"], section [aria-hidden="true"]',
+        ),
+      ].filter((element) => element.textContent === '·');
+      const lines = [...new Set(separators.map((separator) => separator.closest<HTMLElement>('.flex-wrap')!))];
+      // The Cities, Places, Streets and Maximum quality rows, and the status line.
+      expect(lines).toHaveLength(5);
+      for (const line of lines) {
+        const marks = separators.filter((separator) => line.contains(separator));
+        let wrapped = false;
+        for (let width = 80; width <= 400; width++) {
+          line.style.width = `${width}px`;
+          for (const mark of marks) {
+            const before = mark.previousElementSibling!;
+            expect(Math.round(mark.getBoundingClientRect().top), `${line.textContent} at ${width}px`).toBe(
+              Math.round(before.getBoundingClientRect().top),
+            );
+          }
+          wrapped ||= new Set([...line.children].map((child) => child.getBoundingClientRect().top)).size > 1;
+        }
+        line.style.width = '';
+        expect(wrapped, line.textContent!).toBe(true);
       }
     } finally {
       await locale.set('dev');

@@ -156,15 +156,18 @@
               })}
             </p>
             <p class="flex flex-wrap gap-x-1.5">
-              <span>
-                {formatAxisValue(
-                  'region',
-                  { value: serving.selection.region, label: serving.selection.region },
-                  $t,
-                  $locale,
-                )}
+              <!-- The separator keeps to the region, so a wrapped line never starts with it. -->
+              <span class="flex gap-x-1.5">
+                <span>
+                  {formatAxisValue(
+                    'region',
+                    { value: serving.selection.region, label: serving.selection.region },
+                    $t,
+                    $locale,
+                  )}
+                </span>
+                <span aria-hidden="true">·</span>
               </span>
-              <span aria-hidden="true">·</span>
               <span>
                 {$t('admin.geocoder_preset_disk', {
                   values: { disk: unbroken(formatRequiredBytes(serving.bytes, $locale)) },

@@ -310,11 +310,13 @@
                 {row === 'custom' ? $t('admin.geocoder_settings_custom') : description(row)}
               </span>
               {#if row !== 'custom'}
+                {const sizes = $derived(rowSizes(row, card))}
                 <span class="flex flex-wrap gap-x-1.5 text-sm text-neutral-600 dark:text-neutral-400">
-                  {#each rowSizes(row, card) as size, index (index)}
-                    {#if index > 0}<span aria-hidden="true">·</span>{/if}
-                    <span>{size}</span>
-                  {/each}
+                  <!-- A separator keeps to the size before it, so a wrapped line never starts with one. -->
+                  {#each sizes as size, index (index)}<span class="flex gap-x-1.5">
+                      <span>{size}</span>
+                      {#if index < sizes.length - 1}<span aria-hidden="true">·</span>{/if}
+                    </span>{/each}
                 </span>
               {/if}
               {#if rowReason || card?.error}<span class="block text-xs">{rowReason ?? card?.error}</span>{/if}
