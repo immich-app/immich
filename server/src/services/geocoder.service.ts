@@ -15,8 +15,8 @@ import {
   GeocoderProgressInterval,
   GeocoderReconcileCron,
   GeocoderSearchSizesMissing,
-  GeocoderSelectionUnpublished,
   GeocoderSeedSearchDir,
+  GeocoderSelectionUnpublished,
   GeocoderValidationTimeout,
   GeocoderWeeklyAuditBytes,
 } from 'src/constants.js';
