@@ -350,6 +350,10 @@
               </label>
               {#each settings ? settingsFields : fields as [axis, label] (axis)}
                 {const selected = $derived(selection[axis])}
+                {const option = $derived(catalog?.axes[axis].find((option) => option.value === selected))}
+                {const optionLabel = $derived(
+                  option ? formatAxisValue(axis, option, $t, $locale, selection.region) : selected,
+                )}
                 {const hint = hints[axis]}
                 <div class="field">
                   <label for={`${id}-${axis}`}>
@@ -373,10 +377,7 @@
                       class={settings ? 'option-label' : 'contents'}
                     >
                       {#if settings}
-                        {const option = $derived(catalog?.axes[axis].find((option) => option.value === selected))}
-                        <span aria-hidden="true">
-                          {option ? formatAxisValue(axis, option, $t, $locale, selection.region) : selected}
-                        </span>
+                        <span aria-hidden="true">{optionLabel}</span>
                       {/if}
                       <select
                         id={`${id}-${axis}`}
@@ -397,7 +398,9 @@
                         {/each}
                       </select>
                     </div>{/if}
-                  {#if settings && hint}<span class="helper">{$t(hint)}</span>{/if}
+                  {#if settings && axis === 'region' && selected !== 'planet'}<span class="helper">
+                      {$t('admin.geocoder_region_picked_help', { values: { region: optionLabel } })}
+                    </span>{:else if settings && hint}<span class="helper">{$t(hint)}</span>{/if}
                 </div>
               {/each}
             </div>

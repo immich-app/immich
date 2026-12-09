@@ -582,6 +582,33 @@ describe('reverse geocoding settings', () => {
     }
   });
 
+  test('names the picked region in the region help', async ({ data, render, app }) => {
+    enableGeocoder(data);
+    data.geocoderPresets.axes.region.push({ value: 'asia', label: 'Asia' });
+    await render(Page, load);
+    await open(app);
+    await preset('admin.geocoder_custom').click();
+    addMessages('en', en);
+    await locale.set('en');
+    const help = (text: string) => page.getByText(text, { exact: true });
+    try {
+      await expect.element(help('Untick to pick one region. Photos taken outside it get no place name.')).toBeVisible();
+      await page.getByRole('checkbox', { name: 'Whole world' }).click();
+      await expect
+        .element(help('Photos taken outside Europe will get no place name, including photos from trips abroad.'))
+        .toBeVisible();
+      await expect
+        .element(help('Untick to pick one region. Photos taken outside it get no place name.'))
+        .not.toBeInTheDocument();
+      await page.getByRole('combobox', { name: 'Region' }).selectOptions('asia');
+      await expect
+        .element(help('Photos taken outside Asia will get no place name, including photos from trips abroad.'))
+        .toBeVisible();
+    } finally {
+      await locale.set('dev');
+    }
+  });
+
   test('names the selected and serving datasets after cancellation and can restart the install', async ({
     data,
     render,
