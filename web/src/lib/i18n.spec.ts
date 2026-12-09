@@ -91,6 +91,7 @@ describe('i18n', () => {
       { code: 'gsw', expected: 'gsw,als,de,en' },
       { code: 'swg', expected: 'swg,de,en' },
       { code: 'lmo', expected: 'lmo,it,en' },
+      { code: 'mfa', expected: 'mfa,ms,en' },
       { code: 'es-419', expected: 'es,en' },
       { code: 'dev', expected: undefined },
       { code: '419', expected: undefined },

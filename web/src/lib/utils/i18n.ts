@@ -38,6 +38,7 @@ const placeNameFallbacks: Record<string, string[]> = {
   gsw: ['als', 'de'],
   kmr: ['ku'],
   lmo: ['it'],
+  mfa: ['ms'],
   nb: ['no'],
   nn: ['no'],
   swg: ['de'],
