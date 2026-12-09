@@ -48,6 +48,7 @@ const enableGeocoder = (data: MockData, updates = GeocoderUpdates.Mirror) => {
       buildDate: '2026-12-02',
       preset: GeocoderPreset.Cities,
       selection,
+      custom: false,
       bytes: 201 * 1024 ** 2,
     },
     networkFilesystem: false,
@@ -499,6 +500,82 @@ describe('reverse geocoding settings', () => {
     data.geocoderStatus.installQueued = false;
     await expect.element(page.getByText('admin.geocoder_ready', { exact: true }), { timeout: 8000 }).toBeVisible();
   }, 12_000);
+
+  const customServing = {
+    name: 'live-custom',
+    source: GeocoderSource.Live,
+    buildDate: '2026-12-03',
+    preset: GeocoderPreset.Standard,
+    custom: true,
+    selection: { ...selection, mode: 'admin', region: 'europe' },
+    bytes: 300 * 1024 ** 2,
+  };
+  const saveCustom = (data: MockData) => {
+    data.adminConfig.reverseGeocoding.geocoder.preset = GeocoderPreset.Standard;
+    data.adminConfig.reverseGeocoding.geocoder.customize.region = 'europe';
+    data.geocoderStatus.desiredPreset = GeocoderPreset.Standard;
+    data.geocoderStatus.desiredSelection = customServing.selection;
+  };
+  test.for<[string, (data: MockData) => void, string]>([
+    [
+      'queued',
+      (data) => {
+        saveCustom(data);
+        data.geocoderStatus.installQueued = true;
+      },
+      'Custom is queued for installation.',
+    ],
+    [
+      'downloading',
+      (data) => {
+        saveCustom(data);
+        data.geocoderStatus.lastCheck = '2026-12-03T00:00:00.000Z';
+        data.geocoderStatus.phase = GeocoderPhase.Downloading;
+        data.geocoderStatus.download = { preset: GeocoderPreset.Standard, custom: true, percent: 10 };
+      },
+      'Downloading Custom',
+    ],
+    [
+      'installing',
+      (data) => {
+        saveCustom(data);
+        data.geocoderStatus.phase = GeocoderPhase.Verifying;
+      },
+      'Installing Custom…',
+    ],
+    [
+      'ready',
+      (data) => {
+        saveCustom(data);
+        data.geocoderStatus.serving = customServing;
+      },
+      'Custom · OpenStreetMap data from',
+    ],
+    [
+      'cancelled in favour of another dataset',
+      (data) => {
+        data.adminConfig.reverseGeocoding.geocoder.preset = GeocoderPreset.Standard;
+        data.geocoderStatus.desiredPreset = GeocoderPreset.Standard;
+        data.geocoderStatus.desiredSelection = { ...selection, mode: 'admin' };
+        data.geocoderStatus.serving = customServing;
+      },
+      "Places and landmarks isn't installed yet. Photos use Custom until it is.",
+    ],
+  ])('names a Custom selection Custom while %s', async ([, arrange, text], { data, render, app }) => {
+    enableGeocoder(data);
+    arrange(data);
+    await render(Page, load);
+    await open(app);
+    addMessages('en', en);
+    await locale.set('en');
+    try {
+      const status = () => page.getByRole('region', { name: 'Dataset status' }).element().textContent;
+      await expect.poll(status).toContain(text);
+      expect(status()).not.toContain('Places and landmarks ·');
+    } finally {
+      await locale.set('dev');
+    }
+  });
 
   test('names the selected and serving datasets after cancellation and can restart the install', async ({
     data,

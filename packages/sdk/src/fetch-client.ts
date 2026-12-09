@@ -666,6 +666,8 @@ export type GeocoderGenerationDto = {
     buildDate: string;
     /** Uncompressed dataset size in bytes */
     bytes: number;
+    /** Whether the serving selection differs from its preset defaults */
+    custom: boolean;
     /** Serving generation identifier */
     name: string;
     /** Serving preset, or null for an unrecognized publisher preset */

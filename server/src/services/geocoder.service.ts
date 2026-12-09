@@ -39,6 +39,7 @@ import {
   GeocoderPhase,
   GeocoderPlaceSearch,
   GeocoderPreset,
+  GeocoderPresetSchema,
   ImmichWorker,
   JobName,
   JobStatus,
@@ -511,6 +512,7 @@ export class GeocoderService extends BaseService {
     let serving = this.geocoderRepository.serving();
     const state = await this.systemMetadataRepository.get(stateKey);
     let desiredSelection = null;
+    let servingCustom = false;
     let installQueued = false;
     let networkFilesystem = false;
     let mountWarning: string | undefined;
@@ -524,6 +526,12 @@ export class GeocoderService extends BaseService {
         }
         const manifest = await this.cachedManifest(config);
         desiredSelection = await this.knownSelection(config, manifest);
+        if (serving) {
+          const preset = GeocoderPresetSchema.safeParse(serving.stamp.preset).data;
+          servingCustom = this.servingSelection(config, manifest)
+            ? isCustomized(config.customize)
+            : !!preset && !this.geocoderRepository.matchesStamp({ ...config, preset }, serving.stamp, manifest, {});
+        }
         if (config.updates === 'mirror') {
           installQueued = await this.jobRepository.isGeocoderInstallPending(
             geocoderInstallKey(config, this.cryptoRepository),
@@ -550,7 +558,7 @@ export class GeocoderService extends BaseService {
           : undefined,
       },
       desiredSelection,
-      serving,
+      serving && { ...serving, custom: servingCustom },
       state,
       networkFilesystem,
       placeSearch.state,

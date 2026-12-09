@@ -34,7 +34,7 @@
     edited?: boolean;
     savedBase?: GeocoderPreset;
     savedSelection?: Partial<GeocoderSelectionDto>;
-    servingName?: GeocoderPreset;
+    servingName?: DatasetChoice;
     customUnavailable?: boolean;
     onRetryCustom?: () => void;
     settings?: boolean;

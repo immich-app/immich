@@ -24973,6 +24973,10 @@
             "minimum": -9007199254740991,
             "type": "integer"
           },
+          "custom": {
+            "description": "Whether the serving selection differs from its preset defaults",
+            "type": "boolean"
+          },
           "name": {
             "description": "Serving generation identifier",
             "type": "string"
@@ -24998,6 +25002,7 @@
         "required": [
           "buildDate",
           "bytes",
+          "custom",
           "name",
           "preset",
           "selection",

@@ -510,6 +510,45 @@ describe(GeocoderService.name, () => {
     },
   );
 
+  it('names a serving dataset with the saved overrides Custom', async () => {
+    const { sut, config } = setup();
+    config.reverseGeocoding.geocoder.customize.region = 'europe';
+    expect(await sut.getStatus()).toMatchObject({ serving: { custom: true } });
+  });
+
+  it('names a serving dataset of its preset defaults after the preset', async () => {
+    const { sut } = setup();
+    expect(await sut.getStatus()).toMatchObject({ serving: { custom: false } });
+  });
+
+  it.each([
+    [true, false],
+    [false, true],
+  ])(
+    'checks a serving dataset another selection replaces against its preset defaults: %s',
+    async (defaults, custom) => {
+      const { sut, mocks, config } = setup();
+      config.reverseGeocoding.geocoder.preset = GeocoderPreset.Standard;
+      mocks.geocoder.matchesStamp.mockImplementation((_choice, _stamp, _manifest, overrides) =>
+        overrides === undefined ? false : defaults,
+      );
+      expect(await sut.getStatus()).toMatchObject({ serving: { custom } });
+      expect(mocks.geocoder.matchesStamp).toHaveBeenCalledWith(
+        expect.objectContaining({ preset: stamp.preset }),
+        stamp,
+        null,
+        {},
+      );
+    },
+  );
+
+  it('keeps the publisher name of a serving dataset with a retired preset', async () => {
+    const { sut, mocks } = setup();
+    mocks.geocoder.serving.mockReturnValue({ ...serving, stamp: { ...stamp, preset: 'smallest' } });
+    mocks.geocoder.matchesStamp.mockReturnValue(false);
+    expect(await sut.getStatus()).toMatchObject({ serving: { custom: false } });
+  });
+
   it('reports the queued selection even before its manifest has been cached', async () => {
     const { sut, config, mocks } = setup();
     config.reverseGeocoding.geocoder.customize.region = 'europe';

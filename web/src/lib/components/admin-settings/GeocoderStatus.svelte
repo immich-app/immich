@@ -39,7 +39,9 @@
   const ready = $derived(
     serving && !pendingInstall && (status?.phase === GeocoderPhase.Ready || !status?.phase) && !status?.error,
   );
-  const servingName = $derived(presetTitle(serving?.preset) || serving?.name);
+  const servingName = $derived(
+    serving?.custom ? $t(datasetNames.custom) : presetTitle(serving?.preset) || serving?.name,
+  );
   const desiredName = $derived(
     desiredChoice === 'custom' ? $t(datasetNames.custom) : presetTitle(status?.desiredPreset),
   );

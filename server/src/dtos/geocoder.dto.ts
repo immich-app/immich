@@ -76,6 +76,7 @@ export class GeocoderStatusResponseDto extends createZodDto({
       buildDate: z.iso.date().describe('Dataset publication date'),
       preset: GeocoderPresetSchema.nullable().describe('Serving preset, or null for an unrecognized publisher preset'),
       selection,
+      custom: z.boolean().describe('Whether the serving selection differs from its preset defaults'),
       bytes: z.int().describe('Uncompressed dataset size in bytes'),
     })
     .meta({ id: 'GeocoderGenerationDto' })
@@ -231,7 +232,7 @@ export function mapSelection({ poi_tier: poiTier, region, mode, quality, names, 
 export function mapGeocoderStatus(
   config: Pick<GeocoderStatusResponseDto, 'enabled' | 'desiredPreset' | 'credits' | 'geocodeRequest' | 'installQueued'>,
   desired: geocoder.Selection | null,
-  serving: ServingGeneration | null,
+  serving: (ServingGeneration & { custom: boolean }) | null,
   state: SystemMetadata[SystemMetadataKey.GeocoderState] | null,
   networkFilesystem: boolean,
   placeSearch: GeocoderPlaceSearch,
@@ -251,6 +252,7 @@ export function mapGeocoderStatus(
       buildDate: serving.stamp.buildDate,
       preset: GeocoderPresetSchema.safeParse(serving.stamp.preset).data ?? null,
       selection: mapSelection(serving.stamp.selection),
+      custom: serving.custom,
     },
     networkFilesystem,
     placeSearch,

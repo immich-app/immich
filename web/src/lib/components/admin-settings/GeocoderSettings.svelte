@@ -160,7 +160,9 @@
         (choice === 'custom' && (geocoder.preset !== saved.preset || !isEqual(selection, savedSelection)))}
       savedBase={saved.preset}
       {savedSelection}
-      servingName={statusQuery.data?.serving?.preset ?? GeocoderPreset.Cities}
+      servingName={statusQuery.data?.serving?.custom
+        ? 'custom'
+        : (statusQuery.data?.serving?.preset ?? GeocoderPreset.Cities)}
       {customUnavailable}
       onRetryCustom={() => void preview.refetch()}
       {choice}
