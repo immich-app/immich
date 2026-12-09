@@ -190,6 +190,69 @@ test.for([1280, 430, 412, 390])(
   },
 );
 
+/** Where the dropdown arrow the browser draws inside a select starts, in pixels from the select's left edge. */
+const arrowStart = async (control: HTMLSelectElement) => {
+  const base64 = await page.screenshot({ element: control, save: false });
+  const bitmap = await createImageBitmap(new Blob([Uint8Array.from(atob(base64), (char) => char.codePointAt(0)!)]));
+  const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
+  const context = canvas.getContext('2d')!;
+  context.drawImage(bitmap, 0, 0);
+  const { data } = context.getImageData(0, 0, bitmap.width, bitmap.height);
+  const darkLevel = 3 * 128;
+  const dark = (x: number) =>
+    Array.from({ length: bitmap.height }, (_, y) => (y * bitmap.width + x) * 4).some(
+      (index) => data[index] + data[index + 1] + data[index + 2] < darkLevel,
+    );
+  let x = bitmap.width - 1;
+  while (x > 0 && !dark(x)) {
+    x--;
+  }
+  while (x > 0 && (dark(x - 1) || dark(x - 2))) {
+    x--;
+  }
+  return (x * control.getBoundingClientRect().width) / bitmap.width;
+};
+
+test.for([1280, 390])(
+  'clips a selected value wider than its select with an ellipsis before the arrow at %i pixels',
+  async (width, { data, render }) => {
+    const original = [window.innerWidth, window.innerHeight] as const;
+    const label = 'Seas, oceans, large lakes, rivers, canals and every named pond in the whole wide world';
+    data.geocoderPresets.axes.water = [
+      { value: 'none', label: 'None' },
+      { value: 'everything', label },
+    ];
+    await page.viewport(width, width < 760 ? 2000 : 760);
+    addMessages('en', en);
+    await locale.set('en');
+    try {
+      await render(Page, load);
+      await radio('Custom').click();
+      const select = page.getByRole('combobox', { name: 'Bodies of water' });
+      await select.selectOptions('everything');
+      const control = select.element() as HTMLSelectElement;
+      const text = control.previousElementSibling as HTMLElement;
+      await expect.poll(() => text.textContent?.trim()).toBe(label);
+      const { textOverflow, whiteSpace, overflowX } = getComputedStyle(text);
+      expect({ textOverflow, whiteSpace, overflowX }).toEqual({
+        textOverflow: 'ellipsis',
+        whiteSpace: 'nowrap',
+        overflowX: 'hidden',
+      });
+      expect(text.scrollWidth).toBeGreaterThan(text.clientWidth);
+      expect(textWidth(text)).toBeGreaterThan(control.getBoundingClientRect().width);
+      text.style.visibility = 'hidden';
+      const arrow = await arrowStart(control);
+      text.style.visibility = '';
+      expect(arrow).toBeGreaterThan(control.getBoundingClientRect().width / 2);
+      expect(text.getBoundingClientRect().right - control.getBoundingClientRect().left).toBeLessThanOrEqual(arrow);
+    } finally {
+      await locale.set('dev');
+      await page.viewport(...original);
+    }
+  },
+);
+
 test('switching updates off selects Cities and saves it', async ({ render, api, settle }) => {
   await render(Page, load);
   await radio('preset_streets').click();
