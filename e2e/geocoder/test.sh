@@ -34,3 +34,4 @@ if grep -E 'GET /builds/.+\.zst' <<< "$requests"; then
   exit 1
 fi
 "${compose[@]}" exec -T server node /test/geocoder/lookup.mjs streets
+"${compose[@]}" exec -T server node /test/geocoder/lookup.mjs max

@@ -20,7 +20,7 @@ async function request(path, method = 'GET', data) {
 }
 const auth = { email: 'fixture@example.com', password: 'fixture-test-password' };
 const seed = mode === 'seed';
-const preset = mode === 'streets' ? 'streets' : 'cities';
+const preset = mode === 'streets' || mode === 'max' ? mode : 'cities';
 if (seed) await request('/auth/admin-sign-up', 'POST', { ...auth, name: 'Fixture admin' });
 token = (await request('/auth/login', 'POST', auth)).accessToken;
 if (mode === 'update') await request('/jobs', 'POST', { name: 'geocoder-update' });
@@ -32,7 +32,7 @@ if (preset === 'streets') {
   console.log('Presets', catalog);
   const card = (name) => catalog.presets.find((item) => item.preset === name);
   assert.equal(card('cities').bundled, true);
-  assert.equal(card('max').available, false);
+  assert.equal(card('max').available, true);
   assert.equal(card('streets').available, true);
   assert.ok(card('streets').downloadBytes > 0);
   assert.ok(card('streets').diskBytes > card('cities').diskBytes);
@@ -48,6 +48,10 @@ if (preset === 'streets') {
   assert.deepEqual(requested, { requestId: geocodeRequestId, queued: false });
   const waiting = await request('/admin/geocoder/status');
   assert.equal(waiting.geocodeRequest?.requestId, geocodeRequestId);
+} else if (preset === 'max') {
+  const config = await request('/admin/config');
+  config.reverseGeocoding.geocoder.preset = preset;
+  await request('/admin/config', 'PUT', config);
 }
 
 let status;
@@ -69,10 +73,17 @@ assert.equal(status.serving?.preset, preset);
 assert.equal(status.placeSearch, 'ready');
 if (!seed) assert.equal(status.phase, 'ready');
 
+const tokyo = '/search/places?name=Tokyo&lat=35.67&lon=139.76&zoom=10';
+const rome = '/search/places?name=Rome&lang=en&lat=43.21&lon=-75.46';
 if (preset === 'streets') {
   assert.ok(status.credits.some(({ id }) => id === 'osm'));
-  const tokyo = '/search/places?name=Tokyo&lat=35.67&lon=139.76&zoom=10';
-  const rome = '/search/places?name=Rome&lang=en&lat=43.21&lon=-75.46';
+  // Streets searches with the v2 engine, which ignores the language and the location bias by design.
+  const [tokyoMatch] = await request(tokyo + '&lang=en');
+  const [unbiasedRome] = await request(rome + '&zoom=0');
+  assert.equal(tokyoMatch?.countryCode, 'JP');
+  assert.equal(unbiasedRome?.countryCode, 'IT');
+  console.log('API v2 place search', { tokyoMatch, unbiasedRome });
+} else if (preset === 'max') {
   const [englishTokyo] = await request(tokyo + '&lang=en');
   const [japaneseTokyo] = await request(tokyo + '&lang=ja');
   const [unbiasedRome] = await request(rome + '&zoom=0');
