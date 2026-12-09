@@ -198,9 +198,9 @@ export class GeocoderService extends BaseService {
   }
 
   /** Chosen afresh for each reader reload, because a check can re-cache the catalog the choice depends on. */
-  private async preferredSeed(config: GeocoderConfig) {
+  private async preferredSeed(config: GeocoderConfig, manifest?: geocoder.Manifest) {
     try {
-      return await this.chooseSeed(config, await this.cachedManifest(config));
+      return await this.chooseSeed(config, manifest ?? (await this.cachedManifest(config)));
     } catch (error) {
       this.logger.warn(`Comparing the bundled geocoder dataset with the saved selection: ${error}`);
     }
@@ -1188,7 +1188,6 @@ export class GeocoderService extends BaseService {
   ) {
     const { root } = this.paths;
     await this.openServing(state.badGeneration, await this.preferredSeed(config));
-    const serving = this.geocoderRepository.serving();
     const pointer = state.badGeneration && (await this.geocoderRepository.current(root));
     const bad =
       !!state.badGeneration && (pointer ? pointer === state.badGeneration : state.badGeneration.startsWith('bundled-'));
@@ -1198,6 +1197,9 @@ export class GeocoderService extends BaseService {
     }
     const { manifest, latest, wanted } = await this.target(config, signal);
     await this.geocoderRepository.cacheManifest(root, config.mirrorUrl, manifest);
+    // The cached catalog may have been one the binding rejected, which hid the bundled seed's match.
+    await this.openServing(state.badGeneration, await this.preferredSeed(config, manifest));
+    const serving = this.geocoderRepository.serving();
     const budget = this.geocoderRepository.searchBudget(manifest, wanted);
     await this.geocoderRepository.resetStaging(root);
     const { availableBytes, unsafeLocks } = await this.geocoderRepository.disk(root);

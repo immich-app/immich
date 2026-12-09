@@ -911,6 +911,31 @@ describe(GeocoderService.name, () => {
       );
     });
 
+    it('serves the bundled seed after a check replaces a cached catalog the binding rejects', async () => {
+      const { sut, mocks, config, seed } = switchBack(latest.latest);
+      const rejected = { build: { date: '2026-11-01' } } as DatasetManifest;
+      let cached = { mirror: config.reverseGeocoding.geocoder.mirrorUrl, manifest: rejected };
+      mocks.geocoder.cachedManifest.mockImplementation(() => Promise.resolve(cached));
+      mocks.geocoder.cacheManifest.mockImplementation((_root, mirror, value) => {
+        cached = { mirror, manifest: value };
+        return Promise.resolve();
+      });
+      mocks.geocoder.matchesStamp.mockImplementation((choice, { preset }, catalog) => {
+        if (catalog === rejected) {
+          throw new Error('missing field `presets`');
+        }
+        return choice.preset === preset;
+      });
+      mocks.geocoder.plan.mockImplementation((request) =>
+        request.local === seed.stamp ? { kind: 'current', disk } : fresh,
+      );
+      expect(await sut.update({})).toBe(JobStatus.Success);
+      expect(mocks.geocoderMirror.target).toHaveBeenCalledOnce();
+      expect(mocks.geocoder.openSeed).toHaveBeenCalled();
+      expect(mocks.geocoderMirror.download).not.toHaveBeenCalled();
+      expect(mocks.geocoderMirror.downloadPatch).not.toHaveBeenCalled();
+    });
+
     it('patches an older bundled seed forward instead of downloading its selection again', async () => {
       const { sut, mocks, seed } = switchBack('2026-12-01');
       mocks.geocoder.plan.mockImplementation((request) => (request.local === seed.stamp ? patch : fresh));
