@@ -67,12 +67,7 @@
   {/if}
   {@render children?.()}
 
-  <div
-    class="flex items-center gap-x-3"
-    class:pt-4={!placeNames}
-    class:flex-wrap={saveFailed || !!notice}
-    class:gap-y-2={saveFailed || !!notice}
-  >
+  <div class="flex items-center gap-x-3" class:pt-4={!placeNames} class:flex-wrap={placeNames} class:gap-y-2={placeNames}>
     {#if placeNames && disabled}<span class="text-sm" role="status">{$t('admin.geocoder_saving')}</span>{/if}
     {#if previousTitle}
       <div class="flex">

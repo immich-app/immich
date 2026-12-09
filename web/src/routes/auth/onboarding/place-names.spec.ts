@@ -1,4 +1,6 @@
 import en from '#i18n/en.json';
+import es from '#i18n/es.json';
+import ru from '#i18n/ru.json';
 import { queryClient } from '#lib/queries/client.ts';
 import { getServerConfigQuery } from '#lib/queries/server-info.query.ts';
 import { Route } from '#lib/route.ts';
@@ -96,24 +98,32 @@ const textLines = (element: Element) => {
   return lines.size;
 };
 
-test('keeps each footer button on one line on a phone', async ({ render, settle }) => {
-  const original = [window.innerWidth, window.innerHeight] as const;
-  await page.viewport(390, 2000);
-  addMessages('en', en);
-  await locale.set('en');
-  try {
-    await render(Page, load);
-    await settle();
-    const buttons = [...document.querySelector('#onboarding-card')!.lastElementChild!.querySelectorAll('button')];
-    expect(buttons.map((button) => button.textContent?.trim())).toEqual(['Backups', 'Mobile App']);
-    for (const button of buttons) {
-      expect(textLines(button), button.textContent!).toBe(1);
+test.for([
+  { language: 'es', messages: es, width: 390, labels: ['Copias de seguridad', 'Aplicación móvil'] },
+  { language: 'ru', messages: ru, width: 390, labels: ['Резервное копирование', 'Мобильное приложение'] },
+  { language: 'en', messages: en, width: 390, labels: ['Backups', 'Mobile App'] },
+  { language: 'en', messages: en, width: 320, labels: ['Backups', 'Mobile App'] },
+])(
+  'keeps each footer button on one line in $language at $width pixels',
+  async ({ language, messages, width, labels }, { render, settle }) => {
+    const original = [window.innerWidth, window.innerHeight] as const;
+    await page.viewport(width, 2000);
+    addMessages(language, messages);
+    await locale.set(language);
+    try {
+      await render(Page, load);
+      await settle();
+      const buttons = [...document.querySelector('#onboarding-card')!.lastElementChild!.querySelectorAll('button')];
+      expect(buttons.map((button) => button.textContent?.trim())).toEqual(labels);
+      for (const button of buttons) {
+        expect(textLines(button), button.textContent!).toBe(1);
+      }
+    } finally {
+      await locale.set('dev');
+      await page.viewport(...original);
     }
-  } finally {
-    await locale.set('dev');
-    await page.viewport(...original);
-  }
-});
+  },
+);
 
 // The option lists of the design, with the counts its region board shows.
 const designAxes = () => ({
