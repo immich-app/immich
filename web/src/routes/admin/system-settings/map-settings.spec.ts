@@ -182,9 +182,7 @@ describe('reverse geocoding settings', () => {
     try {
       await expect.element(preset('Cities')).toHaveAccessibleName(/Checking sizes… free for updates/);
       sized = true;
-      await expect
-        .element(preset('Cities'), { timeout: 5000 })
-        .toHaveAccessibleName(/400\sMiB free for updates/);
+      await expect.element(preset('Cities'), { timeout: 5000 }).toHaveAccessibleName(/400\sMiB free for updates/);
       // Once the figure arrives, the page stops asking.
       const requests = api.getGeocoderPresets.calls.length;
       await new Promise((resolve) => setTimeout(resolve, 2500));

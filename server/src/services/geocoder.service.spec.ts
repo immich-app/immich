@@ -2254,7 +2254,11 @@ describe('geocoder presets', () => {
     expect(result.presets.map(({ available, error }) => [available, error])).toEqual(
       Object.values(GeocoderPreset).map(() => [true, undefined]),
     );
-    expect(result.presets[1]).toMatchObject({ updateBytes: null, updateBytesPending: false, selection: expect.any(Object) });
+    expect(result.presets[1]).toMatchObject({
+      updateBytes: null,
+      updateBytesPending: false,
+      selection: expect.any(Object),
+    });
     expect(mocks.logger.debug).toHaveBeenCalledWith(expect.stringContaining('EACCES'));
   });
 
@@ -2315,7 +2319,10 @@ describe('geocoder presets', () => {
     { check: 'installs the dataset', kind: 'fresh' as const },
   ])('reads the update figure of the serving dataset that an update check which $check keeps', async ({ kind }) => {
     const { sut, mocks, config } = presetSetup();
-    Object.assign(config.reverseGeocoding.geocoder, { preset: GeocoderPreset.Standard, updates: GeocoderUpdates.Mirror });
+    Object.assign(config.reverseGeocoding.geocoder, {
+      preset: GeocoderPreset.Standard,
+      updates: GeocoderUpdates.Mirror,
+    });
     const online = { ...catalog, build: { ...catalog.build, previous: '2026-12-02' } } as DatasetManifest;
     mocks.geocoderMirror.target.mockResolvedValue({ latest, manifest: online });
     mocks.geocoder.serving.mockReturnValue({

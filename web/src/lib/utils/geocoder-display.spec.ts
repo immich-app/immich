@@ -12,8 +12,8 @@ import {
   hasShortfall,
   isOptionOffered,
   nightlyUpperBound,
-  onboardingAxisValues,
   offeredSelection,
+  onboardingAxisValues,
   withOfferedOptions,
 } from '#lib/utils/geocoder-display.ts';
 import { getFormatter } from '#lib/utils/i18n.ts';

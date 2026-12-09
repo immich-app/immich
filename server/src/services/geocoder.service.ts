@@ -975,7 +975,10 @@ export class GeocoderService extends BaseService {
     let inputs;
     try {
       const state = await this.systemMetadataRepository.get(stateKey);
-      inputs = { state, ...(await this.servingUpdateRequest(mirror, serving, fresh, await this.isBadGeneration(state))) };
+      inputs = {
+        state,
+        ...(await this.servingUpdateRequest(mirror, serving, fresh, await this.isBadGeneration(state))),
+      };
     } catch (error) {
       this.logger.debug(`Sizing the next update of the serving dataset: ${errorMessage(error)}`);
       return { bytes: null, pending: false };
