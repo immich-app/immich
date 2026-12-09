@@ -18,14 +18,14 @@ During metadata extraction, Immich looks up the place of every photo with GPS co
 
 During setup, choose a dataset on the **Place names** step. You can change it later under **Administration → Settings → Map & GPS Settings → Reverse Geocoding**. Each card lists the download, the size on disk and the free space needed for updates, taken from the latest build on the dataset mirror.
 
-| Dataset              | Adds                                                                       | Download                           | On disk   |
-| :------------------- | :------------------------------------------------------------------------- | :--------------------------------- | :-------- |
-| Cities               | Countries, states and cities                                               | Included, 94 MiB when it refreshes | 201 MiB   |
-| Places and landmarks | Suburbs, postcodes and major landmarks such as airports, parks and palaces | 314 MiB                            | 771 MiB   |
-| Streets              | Street names and postcodes, without house numbers                          | 2.26 GiB                           | 3.66 GiB  |
-| Maximum quality      | House numbers, all named points of interest and exact boundaries           | 7.47 GiB                           | 11.80 GiB |
+| Dataset              | Adds                                                                       | Download                            | On disk   |
+| :------------------- | :------------------------------------------------------------------------- | :---------------------------------- | :-------- |
+| Cities               | Countries, states and cities                                               | None (78.4 MiB if downloaded again) | 172.5 MiB |
+| Places and landmarks | Suburbs, postcodes and major landmarks such as airports, parks and palaces | 293.3 MiB                           | 715.1 MiB |
+| Streets              | Street names and postcodes, without house numbers                          | 2.2 GiB                             | 3.6 GiB   |
+| Maximum quality      | House numbers, all named points of interest and exact boundaries           | 7.7 GiB                             | 12.2 GiB  |
 
-These sizes were measured on a planet build from October 2026. They grow as OpenStreetMap grows.
+These are the sizes the settings show for the planet build of 20 October 2026. They grow as OpenStreetMap grows.
 
 **Custom** starts from a preset. Choose one region or the whole world, then adjust the level of detail and search options.
 
@@ -61,19 +61,19 @@ The NAS range covers a slow and a fast hard disk.
 
 The place data uses two filesystems.
 
-- **Container storage**, usually Docker's data directory. The server image carries the Cities dataset at `/build/geocoder/cities`, about 120 MiB. It is read-only and always available, so the server falls back to it when the downloaded dataset is missing or damaged.
+- **Container storage**, usually Docker's data directory. The server image carries the Cities dataset at `/build/geocoder/cities`. With its place search index it takes about 172.5 MiB, the size on disk the Cities card shows. It is read-only and always available, so the server falls back to it when the downloaded dataset is missing or damaged.
 - **The dataset folder**, `UPLOAD_LOCATION/geocoder` by default (`/data/geocoder` in the container). It holds the downloaded dataset that answers lookups, the next version while an update builds it, and scratch files. Set [`IMMICH_GEOCODER_LOCATION`](/install/environment-variables.md#reverse-geocoding) to move it.
 
-Space in the dataset folder. The peaks were measured. The last column is the folder size the free space check of a daily update asks for, the serving copy included.
+Space in the dataset folder, as the settings show it for the planet build of 20 October 2026. **On disk** is the copy that answers lookups, with its place search index. **Free space for updates** is the free space an install or an update asks for beside that copy.
 
-| Dataset              | Serving copy | Peak, first install | Peak, daily update | Needed for daily updates |
-| :------------------- | :----------- | :------------------ | :----------------- | :----------------------- |
-| Cities               | 201 MiB      | 302 MiB             | 508 MiB            | 514 MiB                  |
-| Places and landmarks | 771 MiB      | 1.07 GiB            | 1.82 GiB           | 1.91 GiB                 |
-| Streets              | 3.66 GiB     | 3.98 GiB            | 7.64 GiB           | 7.73 GiB                 |
-| Maximum quality      | 11.80 GiB    | 11.80 GiB           | 26.21 GiB          | 26.74 GiB                |
+| Dataset              | On disk   | Free space for updates |
+| :------------------- | :-------- | :--------------------- |
+| Cities               | 172.5 MiB | 328.3 MiB              |
+| Places and landmarks | 715.1 MiB | 1 GiB                  |
+| Streets              | 3.6 GiB   | 5.1 GiB                |
+| Maximum quality      | 12.2 GiB  | 17 GiB                 |
 
-Each install and update checks the free space before it writes anything and reports the shortfall in the status. The check asks for a little more than an update uses, so plan the dataset folder for the **Needed for daily updates** column. The settings card shows the free space needed for updates for the current build. When you switch away from a downloaded dataset, the old one keeps answering until the new one is ready, so the first install needs that free space beside the old serving copy. The Cities dataset in the image is on container storage. Its place search index, about 56 MB, goes in the dataset folder. The server builds it there when it first starts and deletes it an hour after a downloaded dataset takes over. Old copies are deleted an hour after the switch, once no worker uses them.
+Each install and update checks the free space before it writes anything and reports the shortfall in the status. The check asks for a little more than an update uses, so plan the dataset folder for both columns together. The settings card shows both for the current build. When you switch away from a downloaded dataset, the old one keeps answering until the new one is ready, so the first install needs that free space beside the old serving copy. The Cities dataset in the image is on container storage. Its place search index, about 53.1 MiB of the 172.5 MiB, goes in the dataset folder. The server builds it there when it first starts and deletes it an hour after a downloaded dataset takes over. Old copies are deleted an hour after the switch, once no worker uses them.
 
 On a filesystem without hard links, an update copies the files it would link, which needs up to another serving copy of free space.
 
@@ -81,8 +81,8 @@ On a filesystem without hard links, an update copies the files it would link, wh
 
 With **Download nightly updates** enabled, the default, the nightly task **Update the place dataset** (`nightlyTasks.geocoderUpdate`) checks the mirror once a day. The server also checks when it starts and when you change the dataset settings, and **Check for updates** in the dataset status checks at once.
 
-- The mirror publishes a new build every day and keeps the daily patches for up to 14 days. A dataset within that window usually downloads only the patches, about 100 KB a day for Cities. An older dataset downloads in full.
-- The Cities dataset in the image is usually two to four weeks old by the time you install a release. The first check therefore usually downloads Cities in full, about 94 MiB, once.
+- The mirror publishes a new build every day and keeps the daily patches for up to 14 days. A dataset within that window usually downloads only the patches, about 100 KiB a night for Cities. An older dataset downloads in full.
+- The first check patches the Cities dataset in the image forward when the image is at most 14 days older than the newest build. A release is often older than that by the time you install it, and the first check then downloads Cities in full, about 78.4 MiB, once.
 - The Cities dataset in the image ships without its place search index. On first start, and with updates off too, the server builds it first, in the background (under a minute on most servers). Place search finds no places until then, and reverse geocoding answers throughout.
 - An update verifies every file against the published checksums, builds the place search index on your server, tests the new copy and then switches all workers to it. The dataset in use keeps answering until the switch.
 - When the mirror cannot be reached or an update fails, Immich keeps the dataset it has and tries again at the next check. The status shows the error.
@@ -263,7 +263,7 @@ Earlier versions imported the GeoNames and Natural Earth data into Postgres at s
 
 - Place names now come from OpenStreetMap. The city, state or country of a new photo can differ from what Immich assigned before, and so can the names of photos you re-geocode. Existing photos keep their names until you re-geocode them from **Job Queues → Geocoding**, where **Missing** covers every photo that still has names from GeoNames.
 - Explore shows the **Countries** row only once a photo has a place from the new dataset, and **Landmarks** only for photos geocoded by a dataset with landmarks, such as **Places and landmarks**. Photos named by GeoNames count for neither, so right after an upgrade both rows stay empty until new uploads arrive or a **Missing** run has covered your library.
-- The server now checks the [dataset mirror](#dataset-mirror) run by FUTO when it starts and once a day. The first check usually downloads the Cities dataset in full, about 94 MiB, and later checks about 100 KB a day. Turn off **Download nightly updates** to keep the server from contacting the mirror.
+- The server now checks the [dataset mirror](#dataset-mirror) run by FUTO when it starts and once a day. The first check patches the Cities dataset in the image forward, or downloads it in full, about 78.4 MiB, when the image is more than 14 days older than the newest build. Later checks download about 100 KiB a night. Turn off **Download nightly updates** to keep the server from contacting the mirror.
 - Workflow region filters match the saved names exactly and keep the values you set. Check the location of a photo and update the region values of a workflow if its names changed.
 - Place search with the bundled Cities dataset matches English and default place names only. GeoNames search also matched alternate names, so searches such as "München" or "Moskva" may no longer find the city. Try "Munich" or "Moscow".
 - `GET /system-metadata/reverse-geocoding-state` is deprecated. It returns the build date and name of the serving dataset. Use `GET /admin/geocoder/status` instead.
