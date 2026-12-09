@@ -70,6 +70,8 @@ it('retains quarantine across a failed repair and clears it after a worker publi
     stamp: { buildDate: '2026-12-02', buildVersion: 2, patchVersion: 1, preset: 'cities', selection },
   };
   geocoder.serving.mockReturnValue(seed);
+  geocoder.cachedManifest.mockResolvedValue(null);
+  geocoder.seedStamp.mockResolvedValue(null);
   ctx.getMock(GeocoderMirrorRepository).target.mockRejectedValue(new Error('mirror offline'));
   const badGeneration = 'damaged';
   await new SystemMetadataRepository(database).set(SystemMetadataKey.GeocoderState, {
