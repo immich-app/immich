@@ -36,6 +36,8 @@
   let pendingRequest: GeocodeRequestCreateDto | undefined;
   const count = createQuery(() => ({ ...getGeocoderLegacyCountQuery(), enabled: upgrade }));
   export const canSubmit = () => !upgrade || count.isSuccess;
+  /** What the step tells the admin beside its buttons, where it leaves the card its height. */
+  export const notice = () => (locked ? lockedNotice : undefined);
   const config = createPreloadedQuery(getAdminConfigQuery);
   const configFields = createPreloadedQuery(getAdminConfigFieldsQuery);
   const locked = $derived(
@@ -149,6 +151,10 @@
     pendingRequest = undefined;
   };
 </script>
+
+{#snippet lockedNotice()}
+  <p class="rounded-xl bg-primary/5 px-3 py-1 text-[13px]/4">{$t('admin.geocoder_choice_locked')}</p>
+{/snippet}
 
 <p class="text-sm/5">{$t(upgrade ? 'admin.geocoder_upgrade_intro' : 'admin.geocoder_new_intro')}</p>
 <GeocoderDatasetPicker

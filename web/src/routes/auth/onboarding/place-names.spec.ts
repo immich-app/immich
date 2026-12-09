@@ -6,7 +6,7 @@ import type { MockData } from '#test/common/data.ts';
 import type { MockApi } from '#test/common/dispatcher.ts';
 import { test } from '#test/unit/fixtures.ts';
 import type { MockConsole } from '#test/unit/mocks/logger.ts';
-import { GeocoderPreset, GeocoderUpdates } from '@immich/sdk';
+import { ConfigSource, GeocoderPreset, GeocoderUpdates } from '@immich/sdk';
 import { addMessages, locale } from 'svelte-i18n';
 import { expect } from 'vitest';
 import { page } from 'vitest/browser';
@@ -235,6 +235,23 @@ test.for([1280, 430, 412, 390])(
   },
 );
 
+const upgrade = async (data: MockData) => {
+  data.isOnboarded = true;
+  data.serverConfig.isOnboarded = true;
+  data.legacyPhotoCount = 7;
+  await queryClient.refetchQueries({ queryKey: getServerConfigQuery().queryKey, exact: true });
+};
+const lockedByConfigFile = (data: MockData) =>
+  void (data.adminConfigFields = [
+    {
+      key: 'reverseGeocoding.geocoder.preset',
+      envName: 'IMMICH_CONFIG_REVERSE_GEOCODING_GEOCODER_PRESET',
+      value: GeocoderPreset.Cities,
+      sources: [{ source: ConfigSource.File, value: GeocoderPreset.Cities }],
+      isEditable: false,
+    },
+  ]);
+
 /** The states the step must fit 1280 × 760 in: a setup before it renders, and an action once it has. */
 const fitStates: Record<
   string,
@@ -255,12 +272,12 @@ const fitStates: Record<
       });
     },
   },
-  'an upgrade': {
+  'an upgrade': { setup: upgrade },
+  'a config file': { setup: lockedByConfigFile },
+  'an upgrade with a config file': {
     setup: async (data) => {
-      data.isOnboarded = true;
-      data.serverConfig.isOnboarded = true;
-      data.legacyPhotoCount = 7;
-      await queryClient.refetchQueries({ queryKey: getServerConfigQuery().queryKey, exact: true });
+      await upgrade(data);
+      lockedByConfigFile(data);
     },
   },
   'an unreachable mirror': { setup: (data) => void (data.geocoderPresets.catalogDate = null) },

@@ -19,7 +19,7 @@
     mdiThemeLightDark,
     mdiTranslate,
   } from '@mdi/js';
-  import type { Component } from 'svelte';
+  import type { Component, Snippet } from 'svelte';
   import { t, type Translations } from 'svelte-i18n';
   import { goto } from '$app/navigation';
   import { page } from '$app/state';
@@ -38,7 +38,12 @@
 
   let { data }: { data: PageData } = $props();
 
-  type StepActions = { canSubmit?: () => boolean; save?: () => Promise<unknown>; submit?: () => Promise<unknown> };
+  type StepActions = {
+    canSubmit?: () => boolean;
+    notice?: () => Snippet | undefined;
+    save?: () => Promise<unknown>;
+    submit?: () => Promise<unknown>;
+  };
   type Step = {
     component: Component<Record<string, never>, StepActions>;
     title?: Translations;
@@ -170,6 +175,7 @@
         icon={step?.icon}
         {placeNames}
         saveFailed={placeNames && saveFailed}
+        notice={placeNames ? stepActions?.notice?.() : undefined}
         disabled={saving}
         nextDisabled={upgrade && !stepActions?.canSubmit?.()}
         onNext={() => navigate('next')}

@@ -230,7 +230,8 @@
   </span>
 {/snippet}
 
-{#if locked}
+<!-- Onboarding gives the notice beside its buttons. -->
+{#if locked && settings}
   <p class="rounded-xl bg-primary/5 px-3 py-2 text-sm">{$t('admin.geocoder_choice_locked')}</p>
 {/if}
 <div class="grid items-start gap-4 {settings ? '' : 'min-[760px]:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]'}">

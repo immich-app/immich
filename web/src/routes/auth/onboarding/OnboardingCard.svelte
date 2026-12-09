@@ -20,6 +20,7 @@
     placeNames?: boolean;
     upgrade?: boolean;
     saveFailed?: boolean;
+    notice?: Snippet;
   }
 
   let {
@@ -34,6 +35,7 @@
     placeNames = false,
     upgrade = false,
     saveFailed = false,
+    notice,
     onNext,
     onPrevious,
   }: Props = $props();
@@ -68,8 +70,8 @@
   <div
     class="flex items-center gap-x-3"
     class:pt-4={!placeNames}
-    class:flex-wrap={saveFailed}
-    class:gap-y-2={saveFailed}
+    class:flex-wrap={saveFailed || !!notice}
+    class:gap-y-2={saveFailed || !!notice}
   >
     {#if placeNames && disabled}<span class="text-sm" role="status">{$t('admin.geocoder_saving')}</span>{/if}
     {#if previousTitle}
@@ -85,16 +87,22 @@
         </Button>
       </div>
     {/if}
-    <!-- Between the buttons and no taller than them, so a failed save leaves the card its height; above them where they
-         leave it no room. -->
-    {#if saveFailed}
-      <p
-        role="alert"
-        class="min-w-0 flex-1 rounded-xl bg-danger-50 px-3 py-1 text-[13px]/4 max-[759px]:order-first max-[759px]:basis-full"
-      >
-        <strong>{$t('admin.geocoder_save_failed')}</strong>
-        {$t('admin.geocoder_save_retry')}
-      </p>
+    <!-- Between the buttons and no taller than them, so a failed save or the step's notice leaves the card its height;
+         above them where they leave it no room. A failed save covers the notice. -->
+    {#if saveFailed || notice}
+      <div class="grid min-w-0 flex-1 max-[759px]:order-first max-[759px]:basis-full">
+        {#if notice}
+          <div class="col-start-1 row-start-1 grid" class:invisible={saveFailed} aria-hidden={saveFailed}>
+            {@render notice()}
+          </div>
+        {/if}
+        {#if saveFailed}
+          <p role="alert" class="col-start-1 row-start-1 rounded-xl bg-danger-50 px-3 py-1 text-[13px]/4">
+            <strong>{$t('admin.geocoder_save_failed')}</strong>
+            {$t('admin.geocoder_save_retry')}
+          </p>
+        {/if}
+      </div>
     {/if}
 
     <!-- The buttons keep their own width, so a narrow row breaks a line between them rather than in a label. -->
