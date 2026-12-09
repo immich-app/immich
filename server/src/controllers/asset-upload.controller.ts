@@ -11,7 +11,7 @@ import { AssetUploadService } from 'src/services/asset-upload.service.js';
 import { UUIDParamDto } from 'src/validation.js';
 
 @ApiTags(ApiTag.Upload)
-@Controller('upload')
+@Controller('uploads')
 export class AssetUploadController {
   constructor(private service: AssetUploadService) {}
 
