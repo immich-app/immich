@@ -93,11 +93,14 @@ if (preset === 'streets') {
   const [japaneseTokyo] = await request(tokyo + '&lang=ja');
   const [unbiasedRome] = await request(rome + '&zoom=0');
   const [biasedRome] = await request(rome + '&zoom=10');
+  // The web place picker sends no bias and the interface language before English: ja,en in a Japanese interface.
+  const [pickerTokyo] = await request('/search/places?name=Tokyo&lang=ja,en');
   assert.equal(englishTokyo?.name, 'Tokyo');
   assert.equal(japaneseTokyo?.name, '東京都');
+  assert.equal(pickerTokyo?.name, '東京都');
   assert.equal(unbiasedRome?.countryCode, 'IT');
   assert.equal(biasedRome?.countryCode, 'US');
-  console.log('API v3 place search', { englishTokyo, japaneseTokyo, unbiasedRome, biasedRome });
+  console.log('API v3 place search', { englishTokyo, japaneseTokyo, pickerTokyo, unbiasedRome, biasedRome });
 } else {
   const [place] = await request('/map/reverse-geocode?lat=39&lon=-108');
   console.log('API reverse lookup', place);
