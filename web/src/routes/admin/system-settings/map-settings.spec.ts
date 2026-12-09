@@ -523,6 +523,10 @@ describe('reverse geocoding settings', () => {
     const field = precision.element().closest('.field')!;
     expect(field.textContent).toContain('IMMICH_CONFIG_REVERSE_GEOCODING_GEOCODER_CUSTOMIZE_QUALITY');
     expect(level.closest('.field')!.textContent).not.toContain('IMMICH_CONFIG_REVERSE_GEOCODING_GEOCODER');
+    // The variable's name wraps within the field rather than scrolling its note sideways.
+    for (const element of field.querySelectorAll('*')) {
+      expect(element.scrollWidth, element.className.toString()).toBeLessThanOrEqual(element.clientWidth || Infinity);
+    }
   });
 
   test('locks both dataset controls for the full Settings save', async ({ data, render, app, api, settle }) => {
