@@ -17,6 +17,7 @@
     formatUpdateSeconds,
     hasShortfall,
     onboardingAxisValues,
+    optionTextsInRegions,
     unbroken,
     type DatasetChoice,
   } from '#lib/utils/geocoder-display.ts';
@@ -118,6 +119,7 @@
     const options = catalog?.axes[axis] ?? [];
     return settings ? options : onboardingAxisValues(axis, options);
   };
+  const regions = $derived([selection.region, ...(catalog?.axes.region.map((option) => option.value) ?? [])]);
   const allPlaces = $derived(catalog?.axes.poiTier.find((option) => option.value === 'all')?.count);
   const customExample = $derived(selection.mode ? exampleModes[selection.mode] : undefined);
   const descriptions: Record<GeocoderPreset, Translations> = {
@@ -444,7 +446,9 @@
                     </label>
                   {/if}
                   {#if !settings || axis !== 'region' || selected !== 'planet'}<div class="option-label">
-                      {#if !settings}{@render widestOption(choices.map((choice) => choice.text))}{/if}
+                      {#if !settings}{@render widestOption(
+                          optionTextsInRegions(axis, axisValues(axis), regions, { t: $t, locale: $locale }),
+                        )}{/if}
                       <span aria-hidden="true">{optionLabel}</span>
                       <select
                         id={`${id}-${axis}`}

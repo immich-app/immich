@@ -238,6 +238,16 @@ export const onboardingAxisValues = (axis: keyof GeocoderAxesDto, options: Geoco
     ? options.map((option) => ({ ...option, count: undefined, countByRegion: undefined }))
     : options;
 
+/** Every option's text in each region, so a field as wide as its longest option keeps that width in any region. */
+export const optionTextsInRegions = (
+  axis: keyof GeocoderAxesDto,
+  options: GeocoderAxisValueDto[],
+  regions: Array<string | undefined>,
+  { t, locale }: Pick<AxisOptionsFormat, 't' | 'locale'>,
+) => [
+  ...new Set(regions.flatMap((region) => options.map((option) => formatAxisValue(axis, option, t, locale, region)))),
+];
+
 const secondsPerMinute = 60;
 const secondsPerHour = 3600;
 const secondsIncrement = 5;

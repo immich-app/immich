@@ -201,6 +201,50 @@ test.for([1280, 430, 412, 390])(
   },
 );
 
+test('keeps every Custom field in place and the card its height when a region changes the counts', async ({
+  data,
+  render,
+}) => {
+  const original = [window.innerWidth, window.innerHeight] as const;
+  // Antarctica's few points of interest make each of its options short enough to show beside the field's name.
+  data.geocoderPresets.axes = {
+    ...designAxes(),
+    poiTier: [
+      { value: 'none', label: 'None' },
+      { value: 'major', label: 'Major', count: 900_000, countByRegion: { antarctica: 0 } },
+      { value: 'notable', label: 'Notable', count: 3_800_000, countByRegion: { antarctica: 0 } },
+      { value: 'all', label: 'All', count: 24_500_000, countByRegion: { antarctica: 2300 } },
+    ],
+  };
+  await page.viewport(1280, 760);
+  addMessages('en', en);
+  await locale.set('en');
+  try {
+    await render(Page, load);
+    await radio('Custom').click();
+    const card = document.querySelector('#onboarding-card')!;
+    const points = page.getByRole('combobox', { name: 'Points of interest' }).element() as HTMLSelectElement;
+    const layout = () =>
+      [...document.querySelectorAll<HTMLSelectElement>('[data-pane="custom"] select')].map((control) =>
+        control.closest('.field')!.firstElementChild!.getBoundingClientRect().bottom <=
+        control.getBoundingClientRect().top
+          ? 'above'
+          : 'beside',
+      );
+    await expect.poll(() => [...points.options].map((option) => option.text)).toContain('All (about 24.5 million)');
+    const world = { layout: layout(), height: card.getBoundingClientRect().height };
+    expect(world.layout).toContain('above');
+
+    await page.getByRole('combobox', { name: 'Region' }).selectOptions('antarctica');
+
+    await expect.poll(() => [...points.options].map((option) => option.text)).toContain('All (about 2,300)');
+    expect({ layout: layout(), height: card.getBoundingClientRect().height }).toEqual(world);
+  } finally {
+    await locale.set('dev');
+    await page.viewport(...original);
+  }
+});
+
 /** Where the dropdown arrow the browser draws inside a select starts, in pixels from the select's left edge. */
 const arrowStart = async (control: HTMLSelectElement) => {
   const base64 = await page.screenshot({ element: control, save: false });
