@@ -805,6 +805,31 @@ describe('reverse geocoding settings', () => {
     },
   );
 
+  test('shows a dataset that will not fit in the warning colours in dark mode', async ({ data, render, app }) => {
+    enableGeocoder(data);
+    data.geocoderPresets.freeBytes = 100 * 1024 ** 2;
+    document.documentElement.classList.add('dark');
+    const reference = document.createElement('div');
+    reference.className = 'bg-warning-50 text-warning-900';
+    document.body.append(reference);
+    try {
+      await render(Page, load);
+      await open(app);
+      const message = page.getByText('admin.geocoder_shortfall').first();
+      await expect.element(message).toBeVisible();
+      let box: HTMLElement | null = message.element() as HTMLElement;
+      while (box && getComputedStyle(box).backgroundColor === 'rgba(0, 0, 0, 0)') {
+        box = box.parentElement;
+      }
+      const expected = getComputedStyle(reference);
+      expect(getComputedStyle(box!).backgroundColor).toBe(expected.backgroundColor);
+      expect(getComputedStyle(message.element()).color).toBe(expected.color);
+    } finally {
+      reference.remove();
+      document.documentElement.classList.remove('dark');
+    }
+  });
+
   test('keeps a Custom field with the unsaved change badge level with its neighbour', async ({ data, render, app }) => {
     const original = [window.innerWidth, window.innerHeight] as const;
     enableGeocoder(data);

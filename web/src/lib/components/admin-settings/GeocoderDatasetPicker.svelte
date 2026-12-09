@@ -158,6 +158,15 @@
   <Badge size="tiny" color="warning" shape="round" class="-my-px">{$t('unsaved_change')}</Badge>
 {/snippet}
 
+{#snippet warning(lines: (string | false)[])}
+  <span class="flex items-start gap-2 rounded-[10px] bg-warning-50 px-2.5 py-2 text-xs/[17px] text-warning-900">
+    <Icon icon={mdiAlertOutline} size="16" class="shrink-0" />
+    <span class="grid">
+      {#each lines.filter(Boolean) as line (line)}<span>{line}</span>{/each}
+    </span>
+  </span>
+{/snippet}
+
 {#snippet example(preset: GeocoderPreset)}
   <span class="flex items-center gap-1">
     <Icon icon={mdiMapMarkerOutline} size="14" class="shrink-0 text-neutral-600 dark:text-neutral-400" />
@@ -271,8 +280,10 @@
                 </span>
               {/if}
               {#if card?.updateBytes && typeof free === 'number' && card.updateBytes > free}
-                <span class="text-xs text-warning-800">
-                  {$t('admin.geocoder_shortfall', { values: { bytes: bytes(card.updateBytes - free) } })}
+                <span class="mt-2 block">
+                  {@render warning([
+                    $t('admin.geocoder_shortfall', { values: { bytes: bytes(card.updateBytes - free) } }),
+                  ])}
                 </span>
               {/if}
             {:else}
@@ -508,26 +519,19 @@
                 {$t('admin.geocoder_after_save', { values: { dataset: $t(datasetNames[servingName]) } })}
               </p>{/if}
           {:else if row === GeocoderPreset.Max || shortfall > 0}
-            <div
-              class="flex items-start gap-2 rounded-[10px] bg-warning-50 px-2.5 py-2 text-xs/[17px] text-warning-900"
-            >
-              <Icon icon={mdiAlertOutline} size="16" class="shrink-0" />
-              <div>
-                {#if row === GeocoderPreset.Max}
-                  <p>
-                    {typeof card?.recommendedMemoryBytes === 'number'
-                      ? $t('admin.geocoder_ssd_memory', { values: { memory: bytes(card.recommendedMemoryBytes) } })
-                      : $t('admin.geocoder_ssd_intro')}
-                    {$t(
-                      (card?.updateSeconds?.hdd[1] ?? 0) > secondsPerHour
-                        ? 'admin.geocoder_ssd_warning_hour'
-                        : 'admin.geocoder_ssd_warning',
-                    )}
-                  </p>
-                {/if}
-                {#if shortfall > 0}<p>{$t('admin.geocoder_shortfall', { values: { bytes: bytes(shortfall) } })}</p>{/if}
-              </div>
-            </div>
+            {@render warning([
+              row === GeocoderPreset.Max &&
+                `${
+                  typeof card?.recommendedMemoryBytes === 'number'
+                    ? $t('admin.geocoder_ssd_memory', { values: { memory: bytes(card.recommendedMemoryBytes) } })
+                    : $t('admin.geocoder_ssd_intro')
+                } ${$t(
+                  (card?.updateSeconds?.hdd[1] ?? 0) > secondsPerHour
+                    ? 'admin.geocoder_ssd_warning_hour'
+                    : 'admin.geocoder_ssd_warning',
+                )}`,
+              shortfall > 0 && $t('admin.geocoder_shortfall', { values: { bytes: bytes(shortfall) } }),
+            ])}
           {/if}
         </div>
       {/each}
