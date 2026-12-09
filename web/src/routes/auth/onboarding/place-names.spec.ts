@@ -300,6 +300,19 @@ const fitStates: Record<
     },
   },
   'an unreachable mirror': { setup: (data) => void (data.geocoderPresets.catalogDate = null) },
+  'a config file with an unreachable mirror': {
+    setup: (data) => {
+      lockedByConfigFile(data);
+      data.geocoderPresets.catalogDate = null;
+    },
+  },
+  'an upgrade with a config file and an unreachable mirror': {
+    setup: async (data) => {
+      await upgrade(data);
+      lockedByConfigFile(data);
+      data.geocoderPresets.catalogDate = null;
+    },
+  },
   'an upgrade with an unreachable mirror': {
     setup: async (data) => {
       await upgrade(data);
@@ -585,6 +598,21 @@ test('checks the free space for updates of the dataset in use until the server h
   await render(Page, load);
   const pane = page.elementLocator(document.querySelector('[data-pane="cities"]')!);
   await expect.element(pane.getByText('admin.geocoder_checking_sizes')).toBeVisible();
+});
+
+test('tells of an unreachable mirror in a step the config file locks and tries it again', async ({ data, render }) => {
+  lockedByConfigFile(data);
+  data.geocoderPresets.catalogDate = null;
+  await render(Page, load);
+  await expect.element(page.getByText('admin.geocoder_choice_locked')).toBeVisible();
+  const unreachable = page.getByText('admin.geocoder_unreachable', { exact: true });
+  await expect.element(unreachable).toBeVisible();
+  const card = document.querySelector<HTMLElement>('#onboarding-card')!;
+  const height = card.clientHeight;
+  data.geocoderPresets.catalogDate = '2026-12-02';
+  await page.getByRole('button', { name: 'try_again' }).click();
+  await expect.element(unreachable).not.toBeVisible();
+  expect(card.clientHeight).toBe(height);
 });
 
 test('explains an unreachable mirror and leaves Cities available', async ({ data, render }) => {

@@ -158,8 +158,21 @@
   };
 </script>
 
+{#snippet tryAgain()}
+  <button type="button" class="text-primary underline" onclick={() => void catalogQuery.refetch()}>
+    {$t('try_again')}
+  </button>
+{/snippet}
+
 {#snippet lockedNotice()}
-  <p class="rounded-xl bg-primary/5 px-3 py-1 text-[13px]/4">{$t('admin.geocoder_choice_locked')}</p>
+  <p class="rounded-xl bg-primary/5 px-3 py-1 text-[13px]/4">
+    {$t('admin.geocoder_choice_locked')}
+    <!-- Nothing in a locked step chooses another dataset, so the mirror's state and a retry are all that follow. -->
+    {#if reserveNotice}<span class:invisible={!unreachable} aria-hidden={!unreachable} role="status">
+        <strong>{$t('admin.geocoder_unreachable')}</strong>
+        {@render tryAgain()}
+      </span>{/if}
+  </p>
 {/snippet}
 
 {#snippet unreachableNotice()}
@@ -171,9 +184,7 @@
   >
     <strong>{$t('admin.geocoder_unreachable')}</strong>
     {$t('admin.geocoder_unreachable_hint')}
-    <button type="button" class="text-primary underline" onclick={() => void catalogQuery.refetch()}>
-      {$t('try_again')}
-    </button>
+    {@render tryAgain()}
   </div>
 {/snippet}
 
