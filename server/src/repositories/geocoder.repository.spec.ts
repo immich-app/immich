@@ -2,7 +2,7 @@ import { geocoder } from '@immich/native-core';
 import { fork, type ChildProcess } from 'node:child_process';
 import { link, mkdir, mkdtemp, readFile, readdir, rm, utimes, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 import { GeocoderLinkProbeStaleAge } from 'src/constants.js';
 import { defaults } from 'src/dtos/config.dto.js';
 import type { DatasetManifest } from 'src/repositories/geocoder-mirror.repository.js';
@@ -58,15 +58,31 @@ describe(GeocoderRepository.name, () => {
     await rm(root, { recursive: true, force: true });
   });
 
-  it('removes only the link probes too old to belong to a running probe', async () => {
-    const stale = new Date(Date.now() - GeocoderLinkProbeStaleAge - 1000);
-    for (const name of ['.link-probe-stale', '.link-probe-stale.source', '.link-probe-running.source']) {
+  it('judges a link probe by the local time in its name, not by a file server clock that runs behind', async () => {
+    const now = Date.now();
+    const old = now - GeocoderLinkProbeStaleAge - 1000;
+    const [stale, staleSource, running] = [
+      `.link-probe-${old}-a`,
+      `.link-probe-${old}-a.source`,
+      `.link-probe-${now}-b.source`,
+    ];
+    for (const name of [stale, staleSource, running]) {
       await writeFile(join(root, name), '');
     }
-    await utimes(join(root, '.link-probe-stale'), stale, stale);
-    await utimes(join(root, '.link-probe-stale.source'), stale, stale);
+    const skewed = new Date(old);
+    await utimes(join(root, running), skewed, skewed);
     await datasets.init(root);
-    expect(await probes(root)).toEqual(['.link-probe-running.source']);
+    expect(await probes(root)).toEqual([running]);
+  });
+
+  it('names each link probe after the local time it starts', async () => {
+    vi.mocked(writeFile).mockClear();
+    const before = Date.now();
+    await expect(datasets.canLink(root)).resolves.toBe(true);
+    const [written] = vi.mocked(writeFile).mock.calls.map(([path]) => basename(String(path)));
+    const started = Number(/^\.link-probe-(\d+)-/.exec(written)?.[1]);
+    expect(started).toBeGreaterThanOrEqual(before);
+    expect(started).toBeLessThanOrEqual(Date.now());
   });
 
   it('still links a probe when the dataset folder is swept between its two steps', async () => {

@@ -59,7 +59,9 @@ type Reader = ServingGeneration & {
 type CachedManifest = { mirror: string; manifest: DatasetManifest };
 type GeocoderSelectionConfig = Pick<GeocoderConfig, 'preset' | 'customize'>;
 const isMissing = (error: unknown) => (error as NodeJS.ErrnoException).code === 'ENOENT';
-const linkProbePrefix = '.link-probe-';
+// A probe carries its start in its name, from this server's clock: a file server's mtime can run behind.
+const linkProbeName = () => `.link-probe-${Date.now()}-${randomUUID()}`;
+const linkProbeStart = (name: string) => Number(/^\.link-probe-(\d+)-/.exec(name)?.[1] ?? Number.NaN);
 const generationBytes = (files: Record<string, { size: number }>) =>
   Object.values(files).reduce((total, file) => total + file.size, 0);
 const stampedSearchBytes = (files: Record<string, { size: number }>) => {
@@ -226,14 +228,8 @@ export class GeocoderRepository {
     }
     const staleBefore = Date.now() - GeocoderLinkProbeStaleAge;
     for (const entry of await readdir(root)) {
-      if (!entry.startsWith(linkProbePrefix)) {
-        continue;
-      }
-      const probe = join(root, entry);
-      // A probe that is gone by now has finished.
-      const { mtimeMs } = await stat(probe).catch(() => ({ mtimeMs: Infinity }));
-      if (mtimeMs < staleBefore) {
-        await rm(probe, { force: true });
+      if (linkProbeStart(entry) < staleBefore) {
+        await rm(join(root, entry), { force: true });
       }
     }
     try {
@@ -465,7 +461,7 @@ export class GeocoderRepository {
 
   /** Probes only inside the dataset folder, which init sweeps; a folder that doesn't exist yet can't confirm links. */
   async canLink(root: string, source?: string) {
-    const probe = join(root, linkProbePrefix + randomUUID());
+    const probe = join(root, linkProbeName());
     const local = probe + '.source';
     try {
       if (!source) await writeFile(local, '', { flag: 'wx' });
