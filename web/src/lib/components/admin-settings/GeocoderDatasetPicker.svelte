@@ -552,7 +552,7 @@
               row === GeocoderPreset.Max &&
                 `${
                   typeof card?.recommendedMemoryBytes === 'number'
-                    ? $t('admin.geocoder_ssd_memory', { values: { memory: bytes(card.recommendedMemoryBytes) } })
+                    ? $t('admin.geocoder_ssd_memory', { values: { memory: required(card.recommendedMemoryBytes) } })
                     : $t('admin.geocoder_ssd_intro')
                 } ${$t(
                   (card?.updateSeconds?.hdd[1] ?? 0) > secondsPerHour

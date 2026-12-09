@@ -429,6 +429,19 @@ test('uses the measured hard-drive range in the maximum quality warning', async 
   expect(warningText).toContain('admin.geocoder_ssd_warning_hour');
 });
 
+test('rounds the free memory the maximum quality warning asks for up', async ({ data, render }) => {
+  data.geocoderPresets.presets[3].recommendedMemoryBytes = 2_190_000_000;
+  addMessages('en', en);
+  await locale.set('en');
+  try {
+    await render(Page, load);
+    const pane = page.elementLocator(document.querySelector('[data-pane="max"]')!);
+    await expect.element(pane.getByText(/Best on an SSD with 2\.1 GiB of free memory\./)).toBeInTheDocument();
+  } finally {
+    await locale.set('dev');
+  }
+});
+
 test.for([760, 900, 1024, 1280])(
   'keeps each nightly update duration on one line at %i pixels',
   async (width, { data, render }) => {
