@@ -246,7 +246,7 @@ const fitStates: Record<
   },
   'a failed custom estimate': {
     setup: (data, api) =>
-      api.on({
+      void api.on({
         getGeocoderPresets: ({ params }) => ({
           json: params?.region ? { ...data.geocoderPresets, catalogDate: null } : data.geocoderPresets,
         }),
@@ -254,7 +254,7 @@ const fitStates: Record<
   },
   'a failed save': {
     setup: (_, api) =>
-      api.on({ updateAdminConfig: () => ({ status: 500, json: { message: 'failed', statusCode: 500 } }) }),
+      void api.on({ updateAdminConfig: () => ({ status: 500, json: { message: 'failed', statusCode: 500 } }) }),
     act: async ({ api, logger }) => {
       await radio('Streets').click();
       await page.getByRole('button', { name: en.mobile_app }).click();

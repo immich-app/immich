@@ -274,9 +274,9 @@ export function isOptionOffered(axis: Axis, value: string, selection: Selection,
 }
 
 /**
- * The selection with each option the catalog rules no longer offer moved to the nearest offered one, the one with more
- * detail on a tie. Options the caller keeps stay as they are.
- */
+The selection with each option the catalog rules no longer offer moved to the nearest offered one, the one with more
+detail on a tie. Options the caller keeps stay as they are.
+*/
 export function withOfferedOptions(
   selection: Selection,
   rules: GeocoderConstraintDto[],

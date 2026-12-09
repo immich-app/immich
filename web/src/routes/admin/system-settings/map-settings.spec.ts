@@ -347,7 +347,7 @@ describe('reverse geocoding settings', () => {
     await page.getByRole('combobox', { name: 'admin.geocoder_start_from' }).selectOptions(GeocoderPreset.Cities);
     await expect.element(points).toHaveValue('landmarks');
     expect(values()).toEqual(['landmarks']);
-    const pointsLabel = () => document.querySelector(`label[for="${points.element().id}"]`)?.textContent;
+    const pointsLabel = () => document.querySelector(`label[for="${CSS.escape(points.element().id)}"]`)?.textContent;
     expect(pointsLabel()).not.toContain('unsaved_change');
 
     await level.selectOptions('admin');
