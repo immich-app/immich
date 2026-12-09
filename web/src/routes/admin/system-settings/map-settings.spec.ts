@@ -957,6 +957,36 @@ describe('reverse geocoding settings', () => {
     }
   });
 
+  test.for(['light', 'dark'])(
+    "sets the won't fit alert in the type and text colour of the design in %s mode",
+    async (theme, { data, render, app }) => {
+      enableGeocoder(data);
+      data.geocoderPresets.freeBytes = 100 * 1024 ** 2;
+      document.documentElement.classList.toggle('dark', theme === 'dark');
+      try {
+        await render(Page, load);
+        await open(app);
+        await preset('admin.geocoder_custom').click();
+        const alert = page.elementLocator(document.querySelector('[data-pane=custom]')!).getByRole('alert');
+        const title = alert.getByText('admin.geocoder_wont_fit', { exact: true });
+        const body = alert.getByText('admin.geocoder_wont_fit_detail', { exact: true });
+        await expect.element(title).toBeVisible();
+        await expect.element(body).toBeVisible();
+        const type = (element: Element) => {
+          const { fontSize, lineHeight, fontWeight, color } = getComputedStyle(element);
+          return { fontSize, lineHeight, fontWeight, color };
+        };
+        const color = theme === 'dark' ? 'rgb(229, 231, 235)' : 'rgb(0, 0, 0)';
+        expect(type(title.element())).toEqual({ fontSize: '16px', lineHeight: '24px', fontWeight: '600', color });
+        expect(type(body.element())).toEqual({ fontSize: '14px', lineHeight: '20px', fontWeight: '400', color });
+        expect(body.element().getBoundingClientRect().top - title.element().getBoundingClientRect().bottom).toBe(4);
+        expect(alert.element().querySelector('svg')!.getBoundingClientRect().width).toBe(24);
+      } finally {
+        document.documentElement.classList.remove('dark');
+      }
+    },
+  );
+
   test('keeps a Custom field with the unsaved change badge level with its neighbour', async ({ data, render, app }) => {
     const original = [window.innerWidth, window.innerHeight] as const;
     enableGeocoder(data);

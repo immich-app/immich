@@ -24,7 +24,7 @@
     type GeocoderPresetsResponseDto,
     type GeocoderSelectionDto,
   } from '@immich/sdk';
-  import { Alert, Badge, Icon } from '@immich/ui';
+  import { Alert, Badge, Icon, Text } from '@immich/ui';
   import { mdiAlertOutline, mdiMapMarkerOutline } from '@mdi/js';
   import { tick, type Snippet } from 'svelte';
   import { locale as language, t, type Translations } from 'svelte-i18n';
@@ -514,13 +514,19 @@
                   aria-hidden={!shortfall || customUnavailable}
                 >
                   {#if settings}
-                    <Alert color="warning" title={$t('admin.geocoder_wont_fit')}>
-                      {$t('admin.geocoder_wont_fit_detail', {
-                        values: {
-                          need: typeof card?.updateBytes === 'number' ? required(card.updateBytes) : '—',
-                          free: typeof free === 'number' ? formatFreeBytes(free, $locale) : '—',
-                        },
-                      })}
+                    <!-- The design's title is semibold, not the Alert's bold, over text in the page colour; a 16 px base makes the icon 24 px. -->
+                    <Alert color="warning" size="medium" class="text-base text-black dark:text-immich-dark-fg">
+                      <div class="flex flex-col gap-1">
+                        <Text size="medium" fontWeight="semi-bold">{$t('admin.geocoder_wont_fit')}</Text>
+                        <Text size="small">
+                          {$t('admin.geocoder_wont_fit_detail', {
+                            values: {
+                              need: typeof card?.updateBytes === 'number' ? required(card.updateBytes) : '—',
+                              free: typeof free === 'number' ? formatFreeBytes(free, $locale) : '—',
+                            },
+                          })}
+                        </Text>
+                      </div>
                     </Alert>
                   {:else}<span class="text-warning-900">
                       {$t('admin.geocoder_shortfall', { values: { bytes: shortfall ?? required(0) } })}
