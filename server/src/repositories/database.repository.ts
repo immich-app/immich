@@ -1,11 +1,14 @@
 import { schemaDiff, schemaFromCode, schemaFromDatabase } from '@immich/sql-tools';
 import { Injectable } from '@nestjs/common';
 import AsyncLock from 'async-lock';
+import { Redis } from 'ioredis';
 import { IsolationLevel, Kysely, sql } from 'kysely';
 import { FileMigrationProvider, Migrator } from 'kysely/migration';
 import { InjectKysely } from 'nestjs-kysely';
+import { randomUUID } from 'node:crypto';
 import { readdir } from 'node:fs/promises';
 import { join } from 'node:path';
+import { setTimeout } from 'node:timers/promises';
 import { diff } from 'semver';
 import {
   EXTENSION_NAMES,
@@ -30,6 +33,11 @@ import 'src/schema/index.js'; // make sure all schema definitions are imported f
 import { DB } from 'src/schema/index.js';
 import type { ExtensionVersion, VectorExtension } from 'src/types.js';
 import { vectorIndexQuery } from 'src/utils/database.js';
+import { handlePromiseError } from 'src/utils/misc.js';
+
+const LOCK_LEASE_MS = 15_000;
+const RENEW_LOCK = `if redis.call('get', KEYS[1]) == ARGV[1] then return redis.call('pexpire', KEYS[1], ARGV[2]) end return 0`;
+const RELEASE_LOCK = `if redis.call('get', KEYS[1]) == ARGV[1] then return redis.call('del', KEYS[1]) end return 0`;
 
 export let cachedVectorExtension: VectorExtension | undefined;
 export async function getVectorExtension(runner: Kysely<DB>): Promise<VectorExtension> {
@@ -60,6 +68,7 @@ export const probes: Record<VectorIndex, number> = {
 @Injectable()
 export class DatabaseRepository {
   private readonly asyncLock = new AsyncLock();
+  private redis?: Redis;
 
   constructor(
     @InjectKysely() private db: Kysely<DB>,
@@ -70,7 +79,7 @@ export class DatabaseRepository {
   }
 
   async shutdown() {
-    await this.db.destroy();
+    await Promise.all([this.db.destroy(), this.redis?.quit()]);
   }
 
   getVectorExtension(): Promise<VectorExtension> {
@@ -461,8 +470,25 @@ export class DatabaseRepository {
     return res as R;
   }
 
-  acquireUuidLock(uuid: string, trx: TransactionHandle): Promise<unknown> {
-    return sql`SELECT pg_advisory_xact_lock(uuid_hash_extended(${uuid}, 0))`.execute(trx.unwrap());
+  async lockUuid(uuid: string): Promise<AsyncDisposable> {
+    this.redis ??= new Redis(this.configRepository.getEnv().redis);
+    const redis = this.redis;
+    const key = `immich:lock:${uuid}`;
+    const token = randomUUID();
+    while ((await redis.set(key, token, 'PX', LOCK_LEASE_MS, 'NX')) !== 'OK') {
+      await setTimeout(50);
+    }
+    // the lock is a lease, so one whose holder crashed expires once renewals stop
+    const renewal = setInterval(
+      () => handlePromiseError(redis.eval(RENEW_LOCK, 1, key, token, LOCK_LEASE_MS), this.logger),
+      LOCK_LEASE_MS / 3,
+    );
+    return {
+      [Symbol.asyncDispose]: async () => {
+        clearInterval(renewal);
+        await redis.eval(RELEASE_LOCK, 1, key, token);
+      },
+    };
   }
 
   tryLock(lock: DatabaseLock): Promise<boolean> {
