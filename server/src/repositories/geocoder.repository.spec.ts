@@ -34,6 +34,11 @@ const placeReader = (searchEngine: geocoder.DatasetInfo['searchEngine']) => {
   return handle;
 };
 
+const probes = async (folder: string) => {
+  const entries = await readdir(folder);
+  return entries.filter((entry) => entry.startsWith('.link-probe')).toSorted();
+};
+
 describe(GeocoderRepository.name, () => {
   let service: GeocoderService;
   let root: string;
@@ -52,9 +57,6 @@ describe(GeocoderRepository.name, () => {
     await datasets.close();
     await rm(root, { recursive: true, force: true });
   });
-
-  const probes = async (folder: string) =>
-    (await readdir(folder)).filter((entry) => entry.startsWith('.link-probe')).toSorted();
 
   it('removes only the link probes too old to belong to a running probe', async () => {
     const stale = new Date(Date.now() - GeocoderLinkProbeStaleAge - 1000);
