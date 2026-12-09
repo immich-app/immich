@@ -638,6 +638,39 @@ describe(GeocoderService.name, () => {
       expect(presets.find(({ preset }) => preset === GeocoderPreset.Standard)?.custom).toBe(custom);
     });
 
+    it.each([
+      ['the region of the bundled seed', 'test', false],
+      ['another region', 'europe', true],
+    ])('compares a file option with the bundled seed before a catalog is cached: %s', async (_, region, custom) => {
+      const { sut, mocks, config } = setup();
+      const seed = { ...stamp, selection: { ...wanted, region: 'test' } };
+      config.reverseGeocoding.geocoder.customize.region = region;
+      vi.spyOn(sut, 'getResolvedConfig').mockResolvedValue({
+        config,
+        fields: {
+          'reverseGeocoding.geocoder.customize.region': {
+            sources: [
+              { source: ConfigSource.Default, value: null },
+              { source: ConfigSource.Env, value: region },
+            ],
+          },
+        },
+      });
+      mocks.geocoder.cachedManifest.mockResolvedValue(null);
+      mocks.geocoderMirror.target.mockRejectedValue(new Error('fetch failed'));
+      mocks.geocoder.seedStamp.mockResolvedValue(seed);
+      mocks.geocoder.seedInfo.mockResolvedValue({ stamp: seed, bytes: 261 });
+      mocks.geocoder.serving.mockReturnValue({ ...serving, stamp: seed });
+      mocks.geocoder.matchesStamp.mockImplementation(
+        (choice, { preset, selection }) =>
+          choice.preset === preset && (choice.customize.region ?? selection.region) === selection.region,
+      );
+
+      expect(await sut.getStatus()).toMatchObject({ serving: { custom } });
+      const { presets } = await sut.getPresets({});
+      expect(presets[0]).toMatchObject({ preset: GeocoderPreset.Cities, custom });
+    });
+
     it('names a selection Custom when an option the admin can edit is set to the preset value', async () => {
       const { sut, config } = fileSets(wanted.names);
       config.reverseGeocoding.geocoder.customize.region = wanted.region;

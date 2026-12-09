@@ -216,9 +216,10 @@ export class GeocoderService extends BaseService {
     );
   }
 
-  private presetDefaults(manifest: geocoder.Manifest | null, preset: GeocoderPreset) {
+  private presetDefaults(manifest: geocoder.Manifest | null, preset: GeocoderPreset, seed: geocoder.Stamp | null) {
     if (!manifest) {
-      return null;
+      // Without a catalog, the bundled seed is the only record of a preset's own options.
+      return seed?.preset === preset ? mapSelection(seed.selection) : null;
     }
     try {
       const choice = { preset, customize: defaults.reverseGeocoding.geocoder.customize };
@@ -229,7 +230,8 @@ export class GeocoderService extends BaseService {
   }
 
   private async isCustom({ preset, customize }: SelectionChoice, manifest: geocoder.Manifest | null) {
-    return isCustomChoice(customize, this.presetDefaults(manifest, preset), await this.lockedAxes());
+    const seed = manifest ? null : await this.geocoderRepository.seedStamp(this.paths.seed);
+    return isCustomChoice(customize, this.presetDefaults(manifest, preset, seed), await this.lockedAxes());
   }
 
   private servingSelection(config: GeocoderConfig, manifest: geocoder.Manifest | null) {
@@ -678,8 +680,7 @@ export class GeocoderService extends BaseService {
     ) as GeocoderConfig['customize'];
     for (const card of presets) {
       card.nightlyBytes = figures?.[card.preset] ?? null;
-      const base = manifest ? this.presetDefaults(manifest, card.preset) : card.selection;
-      card.custom = isCustomChoice(fileSet, base, locked);
+      card.custom = isCustomChoice(fileSet, this.presetDefaults(manifest, card.preset, seed?.stamp ?? null), locked);
     }
     return {
       freeBytes: volume?.availableBytes ?? null,
