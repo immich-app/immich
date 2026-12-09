@@ -8123,31 +8123,26 @@ export function cancelUpload({ id, key, slug }: {
 /**
  * Get upload status
  */
-export function getUploadStatus({ id, key, slug, uploadDraftInteropVersion }: {
+export function getUploadStatus({ id, key, slug }: {
     id: string;
     key?: string;
     slug?: string;
-    uploadDraftInteropVersion: number;
 }, opts?: Oazapfts.RequestOpts) {
     return oazapfts.ok(oazapfts.fetchText(`/uploads/${encodeURIComponent(id)}${QS.query(QS.explode({
         key,
         slug
     }))}`, {
-        ...opts,
-        headers: oazapfts.mergeHeaders(opts?.headers, {
-            "upload-draft-interop-version": uploadDraftInteropVersion
-        })
+        ...opts
     }));
 }
 /**
  * Resume an upload
  */
-export function resumeUpload({ id, key, slug, uploadComplete, uploadDraftInteropVersion, uploadLength, uploadOffset }: {
+export function resumeUpload({ id, key, slug, uploadComplete, uploadLength, uploadOffset }: {
     id: string;
     key?: string;
     slug?: string;
     uploadComplete: "?0" | "?1";
-    uploadDraftInteropVersion: number;
     uploadLength?: number;
     uploadOffset: number;
 }, opts?: Oazapfts.RequestOpts) {
@@ -8162,7 +8157,6 @@ export function resumeUpload({ id, key, slug, uploadComplete, uploadDraftInterop
         method: "PATCH",
         headers: oazapfts.mergeHeaders(opts?.headers, {
             "upload-complete": uploadComplete,
-            "upload-draft-interop-version": uploadDraftInteropVersion,
             "upload-length": uploadLength,
             "upload-offset": uploadOffset
         })

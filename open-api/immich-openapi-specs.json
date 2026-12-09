@@ -17767,7 +17767,7 @@
             }
           },
           {
-            "description": "Indicates the version of the RUFH protocol supported by the client.",
+            "description": "Indicates the draft version of the RUFH protocol implemented by the client. Clients of the final RFC omit it.",
             "in": "header",
             "name": "upload-draft-interop-version",
             "required": false,
@@ -17932,17 +17932,6 @@
             "schema": {
               "type": "string"
             }
-          },
-          {
-            "description": "Indicates the version of the RUFH protocol supported by the client.",
-            "in": "header",
-            "name": "upload-draft-interop-version",
-            "required": true,
-            "schema": {
-              "maximum": 11,
-              "minimum": 6,
-              "type": "integer"
-            }
           }
         ],
         "responses": {
@@ -18019,17 +18008,6 @@
                 "?1"
               ],
               "type": "string"
-            }
-          },
-          {
-            "description": "Indicates the version of the RUFH protocol supported by the client.",
-            "in": "header",
-            "name": "upload-draft-interop-version",
-            "required": true,
-            "schema": {
-              "maximum": 11,
-              "minimum": 6,
-              "type": "integer"
             }
           },
           {

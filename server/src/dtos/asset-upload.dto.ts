@@ -69,10 +69,11 @@ const sfItem = <T>(pattern: RegExp, parse: (value: string) => T) =>
 const sfBoolean = sfItem(/^\?[01]$/, (value) => value === '?1').meta({ enum: ['?0', '?1'] });
 const sfInteger = sfItem(/^\d{1,15}$/, Number).meta({ type: 'integer', minimum: 0 });
 
-const interopVersion = sfInteger.pipe(z.number().min(MIN_RUFH_INTEROP_VERSION).max(MAX_RUFH_INTEROP_VERSION)).meta({
+const interopVersion = sfInteger.meta({
   minimum: MIN_RUFH_INTEROP_VERSION,
   maximum: MAX_RUFH_INTEROP_VERSION,
-  description: 'Indicates the version of the RUFH protocol supported by the client.',
+  description:
+    'Indicates the draft version of the RUFH protocol implemented by the client. Clients of the final RFC omit it.',
 });
 
 const uploadComplete = sfBoolean.describe('Structured boolean indicating whether this request completes the file.');
@@ -89,8 +90,7 @@ const getContentLength = (headers: Record<string, unknown>) => {
 
 const StartUploadSchema = z
   .looseObject({
-    // other versions get a conventional upload, since a 104 is only allowed for a matching version (draft Appendix B)
-    [Header.InteropVersion]: interopVersion.optional().catch(undefined),
+    [Header.InteropVersion]: interopVersion.optional(),
     [ImmichHeader.AssetData]: assetData.meta({
       description: `RFC 9651 structured dictionary containing asset metadata with the following keys:
 - file-created-at (string, required): ISO 8601 date string
@@ -110,11 +110,16 @@ const StartUploadSchema = z
   .transform((headers) => {
     const contentLength = getContentLength(headers);
     const complete = headers[Header.UploadComplete];
+    const version = headers[Header.InteropVersion];
+    // treat a missing version as the final RFC; unsupported versions get a conventional upload (draft Appendix B)
+    const isSupported =
+      version === undefined || (version >= MIN_RUFH_INTEROP_VERSION && version <= MAX_RUFH_INTEROP_VERSION);
     // only offer resumption if the request includes Upload-Complete
-    const version = complete === undefined ? undefined : headers[Header.InteropVersion];
-    const isComplete = version === undefined || complete !== false;
+    const isResumable = isSupported && complete !== undefined;
+    const isComplete = !isSupported || (complete ?? true);
     return {
       contentLength,
+      isResumable,
       version,
       assetData: headers[ImmichHeader.AssetData],
       checksum: headers[Header.ReprDigest],
@@ -128,7 +133,6 @@ export class StartUploadDto extends createZodDto(StartUploadSchema) {}
 
 const ResumeUploadSchema = z
   .looseObject({
-    [Header.InteropVersion]: interopVersion,
     [Header.UploadLength]: uploadLength,
     [Header.UploadOffset]: sfInteger
       .pipe(z.number())
@@ -145,7 +149,6 @@ const ResumeUploadSchema = z
 
     return {
       contentLength,
-      version: headers[Header.InteropVersion],
       uploadLength: headers[Header.UploadLength],
       uploadOffset: headers[Header.UploadOffset],
       uploadComplete: headers[Header.UploadComplete],
@@ -154,10 +157,3 @@ const ResumeUploadSchema = z
   .meta({ id: 'ResumeUploadDto' });
 
 export class ResumeUploadDto extends createZodDto(ResumeUploadSchema) {}
-
-const GetUploadStatusSchema = z
-  .object({ [Header.InteropVersion]: interopVersion })
-  .transform((headers) => ({ version: headers[Header.InteropVersion] }))
-  .meta({ id: 'GetUploadStatusDto' });
-
-export class GetUploadStatusDto extends createZodDto(GetUploadStatusSchema) {}

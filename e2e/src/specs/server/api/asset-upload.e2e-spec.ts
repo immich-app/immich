@@ -107,6 +107,34 @@ describe('/uploads', () => {
   });
 
   describe('startUpload', () => {
+    it('should accept the final RFC, which has no interop version', async () => {
+      const content = randomBytes(1024);
+      const headers = { Authorization: `Bearer ${user.accessToken}` };
+      const created = await post(Buffer.alloc(0), {
+        ...headers,
+        'Repr-Digest': digest(content),
+        'Upload-Complete': '?0',
+        'Upload-Length': '1024',
+      });
+      const resource = created.headers['location'];
+
+      const appended = await request(baseUrl)
+        .patch(resource)
+        .set({
+          ...headers,
+          'Upload-Offset': '0',
+          'Upload-Complete': '?1',
+          'Content-Type': 'application/partial-upload',
+        })
+        .send(content);
+      const offset = await request(baseUrl).head(resource).set(headers);
+
+      expect(created.status).toBe(201);
+      expect(created.headers['upload-complete']).toBe('?0');
+      expect(appended.body).toEqual({ id: resource.replace('/api/uploads/', ''), status: 'created' });
+      expect(offset.headers['upload-complete']).toBe('?1');
+    });
+
     it('should create a complete upload with Upload-Complete: ?1', async () => {
       const content = await readFile(join(testAssetDir, 'formats/jpg/el_torcal_rocks.jpg'));
 

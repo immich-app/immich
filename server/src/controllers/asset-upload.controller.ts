@@ -3,7 +3,7 @@ import { ApiOkResponse, ApiTags } from '@nestjs/swagger';
 import { type Request, type Response } from 'express';
 import { Endpoint, HistoryBuilder } from 'src/decorators.js';
 import { AssetMediaResponseDto } from 'src/dtos/asset-media-response.dto.js';
-import { GetUploadStatusDto, ResumeUploadDto, StartUploadDto } from 'src/dtos/asset-upload.dto.js';
+import { ResumeUploadDto, StartUploadDto } from 'src/dtos/asset-upload.dto.js';
 import { type AuthDto } from 'src/dtos/auth.dto.js';
 import { ApiTag, Permission } from 'src/enum.js';
 import { Auth, Authenticated } from 'src/middleware/auth.guard.js';
@@ -69,13 +69,8 @@ export class AssetUploadController {
     description: 'Returns the offset of a resumable upload in the Upload-Offset header.',
     history: new HistoryBuilder().added('v4').alpha('v4'),
   })
-  getUploadStatus(
-    @Auth() auth: AuthDto,
-    @Res() res: Response,
-    @Param() { id }: UUIDParamDto,
-    @Headers() dto: GetUploadStatusDto,
-  ) {
-    return this.service.getUploadStatus(auth, res, id, dto);
+  getUploadStatus(@Auth() auth: AuthDto, @Res() res: Response, @Param() { id }: UUIDParamDto) {
+    return this.service.getUploadStatus(auth, res, id);
   }
 
   @Options()

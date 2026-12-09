@@ -10,14 +10,12 @@ const assetData =
   'filename="test-image.jpg", file-created-at="2025-01-02T00:00:00.000Z", file-modified-at="2025-01-01T00:00:00.000Z"';
 
 const validPost: Record<string, string> = {
-  'upload-draft-interop-version': '11',
   'x-immich-asset-data': assetData,
   'repr-digest': 'sha=:qUqP5cyxm6YcTAhz05Hph5gvu9M=:',
   'upload-complete': '?1',
 };
 
 const validPatch: Record<string, string> = {
-  'upload-draft-interop-version': '11',
   'upload-offset': '0',
   'upload-complete': '?0',
 };
@@ -48,7 +46,7 @@ describe(AssetUploadController.name, () => {
     ['post', '/uploads'],
     ['patch', `/uploads/${uploadId}`],
     ['delete', '/uploads/invalid-uuid'],
-    ['get', `/uploads/${uploadId}`],
+    ['get', '/uploads/invalid-uuid'],
   ] as const)('should require upload permission and validate %s %s', async (method, path) => {
     const { status } = await request(ctx.getHttpServer())[method](path);
 
@@ -62,12 +60,15 @@ describe(AssetUploadController.name, () => {
 
   describe('POST /upload', () => {
     it.each([
-      [{ 'upload-complete': '?1;foo=bar' }, { version: 11, isComplete: true }],
-      [{ 'upload-complete': '?0' }, { version: 11, isComplete: false }],
-      [{ 'upload-complete': 'true' }, { version: undefined, isComplete: true }],
+      [{ 'upload-complete': '?1;foo=bar' }, { isResumable: true, version: undefined, isComplete: true }],
+      [
+        { 'upload-draft-interop-version': '11', 'upload-complete': '?0' },
+        { isResumable: true, version: 11, isComplete: false },
+      ],
+      [{ 'upload-complete': 'true' }, { isResumable: false, isComplete: true }],
       [
         { 'upload-draft-interop-version': '3', 'upload-complete': '?0' },
-        { version: undefined, isComplete: true },
+        { isResumable: false, isComplete: true },
       ],
       [
         {
@@ -106,8 +107,6 @@ describe(AssetUploadController.name, () => {
 
   describe('PATCH /upload/:id', () => {
     it.each([
-      ['a missing version', without(validPatch, 'upload-draft-interop-version'), 400],
-      ['an unsupported version', { ...validPatch, 'upload-draft-interop-version': '12' }, 400],
       ['a missing offset', without(validPatch, 'upload-offset'), 400],
       ['a negative offset', { ...validPatch, 'upload-offset': '-50' }, 400],
       ['a missing Upload-Complete', without(validPatch, 'upload-complete'), 400],
