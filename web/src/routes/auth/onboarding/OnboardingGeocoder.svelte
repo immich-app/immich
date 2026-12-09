@@ -172,7 +172,7 @@
     <strong>{$t('admin.geocoder_unreachable')}</strong>
     {$t('admin.geocoder_unreachable_hint')}
     <button type="button" class="text-primary underline" onclick={() => void catalogQuery.refetch()}>
-      {$t('retry')}
+      {$t('try_again')}
     </button>
   </div>
 {/snippet}

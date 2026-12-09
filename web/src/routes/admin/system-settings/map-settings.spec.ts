@@ -222,6 +222,7 @@ describe('reverse geocoding settings', () => {
     await open(app);
 
     await expect.element(page.getByText('admin.geocoder_unreachable', { exact: true })).toBeVisible();
+    await expect.element(page.getByRole('button', { name: 'try_again' })).toBeVisible();
   });
 
   test.for(['map', 'mirror'])(

@@ -306,14 +306,14 @@ const fitStates: Record<
       data.geocoderPresets.catalogDate = null;
     },
   },
-  'an upgrade with an unreachable mirror, after Retry': {
+  'an upgrade with an unreachable mirror, after trying again': {
     setup: async (data) => {
       await upgrade(data);
       data.geocoderPresets.catalogDate = null;
     },
     act: async ({ data }) => {
       data.geocoderPresets.catalogDate = '2026-12-02';
-      const retry = page.getByRole('button', { name: en.retry });
+      const retry = page.getByRole('button', { name: en.try_again });
       await retry.click();
       await expect.element(retry).not.toBeInTheDocument();
       await expect.element(radio('Streets')).toBeEnabled();
@@ -592,14 +592,14 @@ test('explains an unreachable mirror and leaves Cities available', async ({ data
   await render(Page, load);
   await expect.element(radio('preset_cities')).toBeEnabled();
   await expect.element(radio('preset_standard')).toBeDisabled();
-  await expect.element(page.getByRole('button', { name: 'retry' })).toBeVisible();
+  await expect.element(page.getByRole('button', { name: 'try_again' })).toBeVisible();
 });
 
 test.for([
   [1280, 760],
   [390, 2000],
 ] as const)(
-  'keeps the card size when retry restores the catalog at %j',
+  'keeps the card size when trying again restores the catalog at %j',
   async ([width, height], { data, render, api, settle }) => {
     const original = [window.innerWidth, window.innerHeight] as const;
     await page.viewport(width, height);
@@ -618,7 +618,7 @@ test.for([
       });
       await render(Page, load);
       await settle();
-      const retry = page.getByRole('button', { name: 'Retry' });
+      const retry = page.getByRole('button', { name: 'Try again' });
       await expect.element(retry).toBeVisible();
       const card = document.querySelector<HTMLElement>('#onboarding-card')!;
       const height = card.clientHeight;
