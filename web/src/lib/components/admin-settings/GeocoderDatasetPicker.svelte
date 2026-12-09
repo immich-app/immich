@@ -198,7 +198,9 @@
         disk: size(row === GeocoderPreset.Cities ? (citiesBytes ?? catalog?.seedDiskBytes) : card?.diskBytes, required),
       },
     });
-    const update = $t('admin.geocoder_preset_update', { values: { update: size(card?.updateBytes, required) } });
+    const update = $t('admin.geocoder_preset_update', {
+      values: { update: sizeText(card?.updateBytes, checking || !!card?.updateBytesPending, required) },
+    });
     return row === GeocoderPreset.Cities
       ? [disk, $t('admin.geocoder_preset_redownload', { values: { download } }), update]
       : [$t('admin.geocoder_preset_download', { values: { download } }), disk, update];
@@ -482,6 +484,7 @@
                 : 'grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1'}
           >
             {#each [['downloadBytes', 'download'], ['diskBytes', 'admin.geocoder_on_disk'], ['updateBytes', 'admin.geocoder_free_for_updates']] as const as [key, label] (key)}
+              {const sizing = $derived(loading || (key === 'updateBytes' && !!card?.updateBytesPending))}
               <div
                 class={settings ? 'flex flex-col gap-0.5' : custom ? 'flex gap-1' : 'contents'}
                 class:basis-full={custom && !settings && key === 'updateBytes'}
@@ -495,11 +498,11 @@
                     {typeof card?.downloadBytes === 'number'
                       ? $t('admin.geocoder_none_redownload', { values: { size: bytes(card.downloadBytes) } })
                       : $t('none')}
-                  {:else if custom && !settings && loading}
-                    <!-- The line below says the sizes are being checked; a short mark keeps this line its length. -->
+                  {:else if custom && !settings && sizing}
+                    <!-- A short mark keeps this line its length while the sizes are checked. -->
                     …
                   {:else}
-                    {sizeText(card?.[key], loading, figureFormats[key])}
+                    {sizeText(card?.[key], sizing, figureFormats[key])}
                   {/if}
                 </dd>
               </div>
@@ -551,8 +554,8 @@
               {#if !settings}
                 <div
                   class="col-start-1 row-start-1 text-neutral-600 dark:text-neutral-400"
-                  class:invisible={!loading}
-                  aria-hidden={!loading}
+                  class:invisible={!loading && !card?.updateBytesPending}
+                  aria-hidden={!loading && !card?.updateBytesPending}
                 >
                   {$t('admin.geocoder_checking_sizes')}
                 </div>

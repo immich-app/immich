@@ -25147,6 +25147,10 @@
               "null"
             ]
           },
+          "updateBytesPending": {
+            "description": "Whether the free bytes the next update of the serving dataset needs are still being sized",
+            "type": "boolean"
+          },
           "updateSeconds": {
             "anyOf": [
               {
@@ -25169,6 +25173,7 @@
           "preset",
           "selection",
           "updateBytes",
+          "updateBytesPending",
           "updateSeconds"
         ],
         "type": "object"

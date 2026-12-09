@@ -1840,6 +1840,7 @@ describe('geocoder presets', () => {
       updateSeconds: null,
       diskBytes: 261,
       updateBytes: null,
+      updateBytesPending: false,
       custom: false,
     });
     expect(result.presets[1]).toMatchObject({ preset: GeocoderPreset.Standard, available: false, bundled: false });
@@ -2243,20 +2244,29 @@ describe('geocoder presets', () => {
     );
   });
 
-  it('answers with the fresh install figure while the patch chain stalls beyond the deadline', async () => {
+  it('gives no figure for the serving dataset and asks again while its patch chain stalls beyond the deadline', async () => {
     const { sut, mocks } = presetSetup();
     chainBehind(mocks);
-    mocks.geocoderMirror.readText.mockReturnValue(new Promise(() => {}));
-    const { presets } = await sut.getPresets({ updates: GeocoderUpdates.Mirror });
-    expect(presets[1].updateBytes).toBe(300);
+    const chain = Promise.withResolvers<string>();
+    mocks.geocoderMirror.readText.mockReturnValue(chain.promise);
+    const stalled = await sut.getPresets({ updates: GeocoderUpdates.Mirror });
+    expect(stalled.presets.map(({ updateBytes, updateBytesPending }) => [updateBytes, updateBytesPending])).toEqual([
+      [300, false],
+      [null, true],
+      [300, false],
+      [300, false],
+    ]);
+    chain.resolve(JSON.stringify({ build: { date: '2026-12-02' } }));
+    const sized = await sut.getPresets({ updates: GeocoderUpdates.Mirror });
+    expect(sized.presets[1]).toMatchObject({ updateBytes: 500, updateBytesPending: false });
   }, 3000);
 
-  it('logs a patch chain the mirror fails to give and answers with the fresh install figure', async () => {
+  it('logs a patch chain the mirror fails to give and gives no figure for the serving dataset', async () => {
     const { sut, mocks } = presetSetup();
     chainBehind(mocks);
     mocks.geocoderMirror.readText.mockRejectedValue(new Error('mirror down'));
     const { presets } = await sut.getPresets({ updates: GeocoderUpdates.Mirror });
-    expect(presets[1].updateBytes).toBe(300);
+    expect(presets[1]).toMatchObject({ updateBytes: null, updateBytesPending: false });
     expect(mocks.logger.debug).toHaveBeenCalledWith(expect.stringContaining('mirror down'));
   });
 

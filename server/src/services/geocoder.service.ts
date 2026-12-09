@@ -833,6 +833,7 @@ export class GeocoderService extends BaseService {
       downloadBytes: null,
       diskBytes: null,
       updateBytes: null,
+      updateBytesPending: false,
       nightlyBytes: null,
       updateSeconds: null,
       custom: false,
@@ -862,6 +863,7 @@ export class GeocoderService extends BaseService {
             ? seedBytes
             : null;
       let updateBytes = null;
+      let updateBytesPending = false;
       if (budget) {
         const request: geocoder.PlanRequest = {
           latest: latest ?? { latest: date, oldest_patches: date, build_version: version, patch_version },
@@ -876,9 +878,11 @@ export class GeocoderService extends BaseService {
         diskBytes ??= plan.disk.staging;
         // The serving selection's updates are patches, which the update check sizes from what is serving.
         const updating = latest && serving && datasets.matchesStamp(config, serving.stamp, manifest);
-        updateBytes =
-          (updating ? await this.servingUpdateBytes(config.mirrorUrl, serving, request) : undefined) ??
-          plan.disk.total + (await this.assemblyCopyBytes(this.paths.root, request, plan));
+        const servingUpdate = updating ? await this.servingUpdateBytes(config.mirrorUrl, serving, request) : undefined;
+        updateBytes = servingUpdate
+          ? servingUpdate.bytes
+          : plan.disk.total + (await this.assemblyCopyBytes(this.paths.root, request, plan));
+        updateBytesPending = !!servingUpdate?.pending;
       } else {
         downloadBytes = datasets.resolve(manifest, wanted, true).objects.reduce((sum, object) => sum + object.bytes, 0);
       }
@@ -902,6 +906,7 @@ export class GeocoderService extends BaseService {
         downloadBytes,
         diskBytes,
         updateBytes,
+        updateBytesPending,
         ...(!budget && !bundled && { error: GeocoderSearchSizesMissing }),
       };
     } catch (error) {
@@ -916,10 +921,15 @@ export class GeocoderService extends BaseService {
   The free space the next update of the serving dataset needs, planned with the inputs the update check gives it: a
   patch from the serving stamp, after a copy of its files where they can't be hard-linked. A dataset at the latest
   build is planned one build behind it, as its next update patches the way the latest build did. The patch chain comes
-  from the mirror once for a serving stamp and latest build; a request waits for it as long as for the nightly figures
-  and otherwise reports the fresh install figure.
+  from the mirror once for a serving stamp and latest build, and a request waits for it as long as for the nightly
+  figures. Past that it gets no figure and a pending flag, to ask again; a chain the mirror fails to give leaves no
+  figure. Without an update plan (no build before the latest) the fresh install figure stands, so this gives none.
   */
-  private async servingUpdateBytes(mirror: string, serving: ServingGeneration, fresh: geocoder.PlanRequest) {
+  private async servingUpdateBytes(
+    mirror: string,
+    serving: ServingGeneration,
+    fresh: geocoder.PlanRequest,
+  ): Promise<{ bytes: number | null; pending: boolean } | undefined> {
     const date = fresh.latest.latest;
     const previous = fresh.builds[date].manifest.build.previous;
     const state = await this.systemMetadataRepository.get(stateKey);
@@ -965,7 +975,10 @@ export class GeocoderService extends BaseService {
       );
       await Promise.race([cache.pending, deadline]);
     }
-    return cache.bytes ?? undefined;
+    if (cache.bytes === null) {
+      return;
+    }
+    return { bytes: cache.bytes ?? null, pending: !!cache.pending };
   }
 
   private async planServingUpdate(mirror: string, request: geocoder.PlanRequest) {

@@ -1,4 +1,4 @@
-import { geocoderStatusPollInterval } from '#lib/constants.ts';
+import { geocoderSizesPollInterval, geocoderStatusPollInterval } from '#lib/constants.ts';
 import { asMutation, queryClient } from '#lib/queries/client.ts';
 import { QueryKeys } from '#lib/queries/query-keys.ts';
 import { isGeocoderInstalling, isGeocoderUpdating } from '#lib/utils/geocoder.ts';
@@ -56,6 +56,8 @@ export const getGeocoderPresetsQuery = (params: PresetParams = {}) =>
     queryKey: QueryKeys.geocoderPresets(params),
     queryFn: ({ signal }) => getGeocoderPresets(params, { signal }),
     placeholderData: keepPreviousData,
+    refetchInterval: ({ state }) =>
+      state.data?.presets.some((card) => card.updateBytesPending) ? geocoderSizesPollInterval : false,
   });
 
 const invalidateGeocoder = () => queryClient.invalidateQueries({ queryKey: QueryKeys.geocoderStatus() });

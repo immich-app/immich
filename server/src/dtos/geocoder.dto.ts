@@ -200,6 +200,9 @@ export class GeocoderPresetsResponseDto extends createZodDto(
             downloadBytes: z.int().nullable().describe('Bytes a full install downloads'),
             diskBytes: z.int().nullable().describe('Bytes the installed dataset uses, including search'),
             updateBytes: z.int().nullable().describe('Free bytes a full install needs while the current data serves'),
+            updateBytesPending: z
+              .boolean()
+              .describe('Whether the free bytes the next update of the serving dataset needs are still being sized'),
             recommendedMemoryBytes: z
               .int()
               .nonnegative()

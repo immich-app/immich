@@ -577,6 +577,16 @@ test('allows picking while checking sizes', async ({ render, data, api }) => {
   pending.resolve();
 });
 
+test('checks the free space for updates of the dataset in use until the server has sized it', async ({
+  data,
+  render,
+}) => {
+  Object.assign(data.geocoderPresets.presets[0], { updateBytes: null, updateBytesPending: true });
+  await render(Page, load);
+  const pane = page.elementLocator(document.querySelector('[data-pane="cities"]')!);
+  await expect.element(pane.getByText('admin.geocoder_checking_sizes')).toBeVisible();
+});
+
 test('explains an unreachable mirror and leaves Cities available', async ({ data, render }) => {
   data.geocoderPresets.catalogDate = null;
   await render(Page, load);

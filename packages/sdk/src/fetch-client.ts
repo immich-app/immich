@@ -647,6 +647,8 @@ export type GeocoderPresetDto = {
     selection: GeocoderSelectionDto | null;
     /** Free bytes a full install needs while the current data serves */
     updateBytes: number | null;
+    /** Whether the free bytes the next update of the serving dataset needs are still being sized */
+    updateBytesPending: boolean;
     /** Measured update times for this preset */
     updateSeconds: GeocoderUpdateSecondsDto | null;
 };

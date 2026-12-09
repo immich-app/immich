@@ -155,6 +155,45 @@ describe('reverse geocoding settings', () => {
     }
   });
 
+  test('checks the free space for updates of the dataset in use until the server has sized it', async ({
+    data,
+    render,
+    app,
+    api,
+  }) => {
+    enableGeocoder(data);
+    let sized = false;
+    api.on({
+      getGeocoderPresets: () => ({
+        json: {
+          ...data.geocoderPresets,
+          presets: data.geocoderPresets.presets.map((card) =>
+            card.preset === GeocoderPreset.Cities && !sized
+              ? { ...card, updateBytes: null, updateBytesPending: true }
+              : card,
+          ),
+        },
+      }),
+    });
+    await render(Page, load);
+    await open(app);
+    addMessages('en', en);
+    await locale.set('en');
+    try {
+      await expect.element(preset('Cities')).toHaveAccessibleName(/Checking sizes… free for updates/);
+      sized = true;
+      await expect
+        .element(preset('Cities'), { timeout: 5000 })
+        .toHaveAccessibleName(/400\sMiB free for updates/);
+      // Once the figure arrives, the page stops asking.
+      const requests = api.getGeocoderPresets.calls.length;
+      await new Promise((resolve) => setTimeout(resolve, 2500));
+      expect(api.getGeocoderPresets.calls).toHaveLength(requests);
+    } finally {
+      await locale.set('dev');
+    }
+  });
+
   test('uses the footprint of a serving live Cities generation in the dataset row', async ({ data, render, app }) => {
     enableGeocoder(data);
     data.geocoderStatus.serving!.source = GeocoderSource.Live;
