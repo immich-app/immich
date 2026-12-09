@@ -4,8 +4,8 @@ import { getServerConfigQuery } from '#lib/queries/server-info.query.ts';
 import { Route } from '#lib/route.ts';
 import type { MockData } from '#test/common/data.ts';
 import type { MockApi } from '#test/common/dispatcher.ts';
-import type { MockConsole } from '#test/unit/mocks/logger.ts';
 import { test } from '#test/unit/fixtures.ts';
+import type { MockConsole } from '#test/unit/mocks/logger.ts';
 import { GeocoderPreset, GeocoderUpdates } from '@immich/sdk';
 import { addMessages, locale } from 'svelte-i18n';
 import { expect } from 'vitest';
@@ -304,7 +304,10 @@ test.for(Object.keys(fitStates))(
         fits(choice.element().getAttribute('value')!);
       }
       const region = page.getByRole('combobox', { name: 'Region' });
-      if ((radio('Custom').element() as HTMLInputElement).disabled || (region.element() as HTMLSelectElement).disabled) {
+      if (
+        (radio('Custom').element() as HTMLInputElement).disabled ||
+        (region.element() as HTMLSelectElement).disabled
+      ) {
         return;
       }
       await radio('Custom').click();
