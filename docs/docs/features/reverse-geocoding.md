@@ -16,14 +16,14 @@ During metadata extraction, Immich looks up the place of every photo with GPS co
 
 ## Datasets
 
-During setup, choose a dataset on the **Place names** step. You can change it later under **Administration → Settings → Map & GPS Settings → Reverse Geocoding**. Each card lists the download, the size on disk and the free space needed for updates, taken from the latest build on the dataset mirror.
+During setup, choose a dataset on the **Place names** step. You can change it later under **Administration → Settings → Map & GPS Settings → Reverse Geocoding**. Each card lists the download, the size on disk and the free space needed for updates. The download and the free space come from the latest build on the dataset mirror. So does the size on disk, except for the dataset in use and the Cities dataset in the image, which the server measures.
 
 | Dataset              | Adds                                                                       | Download                            | On disk   |
 | :------------------- | :------------------------------------------------------------------------- | :---------------------------------- | :-------- |
-| Cities               | Countries, states and cities                                               | None (78.4 MiB if downloaded again) | 172.5 MiB |
+| Cities               | Countries, states and cities                                               | None (78.4 MiB if downloaded again) | 172.6 MiB |
 | Places and landmarks | Suburbs, postcodes and major landmarks such as airports, parks and palaces | 293.3 MiB                           | 715.1 MiB |
 | Streets              | Street names and postcodes, without house numbers                          | 2.2 GiB                             | 3.6 GiB   |
-| Maximum quality      | House numbers, all named points of interest and exact boundaries           | 7.7 GiB                             | 12.2 GiB  |
+| Maximum quality      | House numbers, all named points of interest and exact boundaries           | 7.7 GiB                             | 12.3 GiB  |
 
 These are the sizes the settings show for the planet build of 20 October 2026. They grow as OpenStreetMap grows.
 
@@ -48,32 +48,34 @@ These measurements come from three emulated servers: a Raspberry Pi 4 class boar
 - **Places and landmarks** and **Streets** need memory for the page cache to keep place search fast. With 256 MiB free, a typical place search took 0.1 to 0.7 seconds on the board and the NAS. With 1 GiB free, it took a few milliseconds.
 - **Maximum quality** needs an SSD and at least 2 GiB of free memory. Each daily update rebuilds a large search index. On an SD card or a hard disk, choose **Streets** or a smaller dataset.
 
-| Dataset              | Daily download | Daily update, SSD server | NAS with a hard disk | Board with an SD card | Written per update |
-| :------------------- | :------------- | :----------------------- | :------------------- | :-------------------- | :----------------- |
-| Cities               | 100 KB         | 15 s                     | 29 s                 | 63 s                  | 0.3 GB             |
-| Places and landmarks | 490 KB         | 47 s                     | 1.7 min              | 3.6 min               | 1.3 GB             |
-| Streets              | 1.7 MB         | 1.9 min                  | 4 to 15 min          | 12 min                | 4.5 GB             |
-| Maximum quality      | 4.3 MB         | 11 min                   | Not measured         | About 77 min          | Not measured       |
+The dataset mirror publishes the nightly figures with each build. The download is the size of the build's daily patches. The update times are the mirror's estimates, which the **Place names** step shows too. For the planet build of 20 October 2026:
 
-The NAS range covers a slow and a fast hard disk.
+| Dataset              | Nightly download | Nightly update, SSD | Nightly update, hard disk |
+| :------------------- | :--------------- | :------------------ | :------------------------ |
+| Cities               | About 100 KiB    | About 15 s          | About 30 s                |
+| Places and landmarks | About 940 KiB    | Under 1 min         | About 2 min               |
+| Streets              | About 2.2 MiB    | About 2 min         | 4 min to 15 min           |
+| Maximum quality      | Under 8 MiB      | About 11 min        | 33 min to over 2 h 20 min |
+
+A range covers a slow and a fast hard disk.
 
 ## Disk space
 
 The place data uses two filesystems.
 
-- **Container storage**, usually Docker's data directory. The server image carries the Cities dataset at `/build/geocoder/cities`. With its place search index it takes about 172.5 MiB, the size on disk the Cities card shows. It is read-only and always available, so the server falls back to it when the downloaded dataset is missing or damaged.
+- **Container storage**, usually Docker's data directory. The server image carries the Cities dataset at `/build/geocoder/cities`, about 119.5 MiB. It ships without its place search index, which the server builds in the dataset folder. It is read-only and always available, so the server falls back to it when the downloaded dataset is missing or damaged.
 - **The dataset folder**, `UPLOAD_LOCATION/geocoder` by default (`/data/geocoder` in the container). It holds the downloaded dataset that answers lookups, the next version while an update builds it, and scratch files. Set [`IMMICH_GEOCODER_LOCATION`](/install/environment-variables.md#reverse-geocoding) to move it.
 
 Space in the dataset folder, as the settings show it for the planet build of 20 October 2026. **On disk** is the copy that answers lookups, with its place search index. **Free space for updates** is the free space an install or an update asks for beside that copy.
 
 | Dataset              | On disk   | Free space for updates |
 | :------------------- | :-------- | :--------------------- |
-| Cities               | 172.5 MiB | 328.3 MiB              |
-| Places and landmarks | 715.1 MiB | 1 GiB                  |
+| Cities               | 172.6 MiB | 328.4 MiB              |
+| Places and landmarks | 715.1 MiB | 1.1 GiB                |
 | Streets              | 3.6 GiB   | 5.1 GiB                |
-| Maximum quality      | 12.2 GiB  | 17 GiB                 |
+| Maximum quality      | 12.3 GiB  | 17 GiB                 |
 
-Each install and update checks the free space before it writes anything and reports the shortfall in the status. The check asks for a little more than an update uses, so plan the dataset folder for both columns together. The settings card shows both for the current build. When you switch away from a downloaded dataset, the old one keeps answering until the new one is ready, so the first install needs that free space beside the old serving copy. The Cities dataset in the image is on container storage. Its place search index, about 53.1 MiB of the 172.5 MiB, goes in the dataset folder. The server builds it there when it first starts and deletes it an hour after a downloaded dataset takes over. Old copies are deleted an hour after the switch, once no worker uses them.
+Each install and update checks the free space before it writes anything and reports the shortfall in the status. The check asks for a little more than an update uses, so plan the dataset folder for both columns together. The settings card shows both for the current build. When you switch away from a downloaded dataset, the old one keeps answering until the new one is ready, so the first install needs that free space beside the old serving copy. The Cities dataset in the image is on container storage and ships without its place search index. The index, about 53.1 MiB of the 172.6 MiB the Cities card shows, goes in the dataset folder. The server builds it there when it first starts and deletes it an hour after a downloaded dataset takes over. Old copies are deleted an hour after the switch, once no worker uses them.
 
 On a filesystem without hard links, an update copies the files it would link, which needs up to another serving copy of free space.
 
@@ -190,14 +192,14 @@ if [ -n "$newest" ] && [ -n "$oldest" ]; then
 fi
 ```
 
-On the planet build from October 2026, a run copied:
+For the planet build of 20 October 2026, a run copies:
 
 | Dataset              | Each run copies | Each older build keeps |
 | :------------------- | :-------------- | :--------------------- |
-| Cities               | 95 MiB          | 0.26 MB                |
-| Places and landmarks | 315 MiB         | 0.64 MB                |
-| Streets              | 2.26 GiB        | 1.9 MB                 |
-| Maximum quality      | 7.48 GiB        | 4.5 MB                 |
+| Cities               | 79.7 MiB        | 1.3 MiB                |
+| Places and landmarks | 295.4 MiB       | 2.1 MiB                |
+| Streets              | 2.2 GiB         | 3.4 MiB                |
+| Maximum quality      | 7.7 GiB         | 8.9 MiB                |
 
 Mount the folder read-only into every server container and use a `file://` URL.
 
