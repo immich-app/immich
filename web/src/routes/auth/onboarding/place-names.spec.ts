@@ -216,7 +216,9 @@ test.for([1280, 430, 412, 390])(
         }
         const rowGaps = controls
           .slice(1)
-          .map((control, index) => control.getBoundingClientRect().top - controls[index].getBoundingClientRect().bottom);
+          .map(
+            (control, index) => control.getBoundingClientRect().top - controls[index].getBoundingClientRect().bottom,
+          );
         expect(new Set(rowGaps)).toEqual(new Set([6]));
       }
       if (layouts.has('beside')) {
