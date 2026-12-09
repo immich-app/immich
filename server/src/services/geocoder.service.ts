@@ -88,6 +88,8 @@ const axes = {
 } as const satisfies Record<keyof GeocoderConfig['customize'], keyof geocoder.Selection>;
 const isSameChoice = (a: SelectionChoice, b: SelectionChoice) =>
   a.preset === b.preset && isEqual(a.customize, b.customize);
+const isCustomized = (customize: GeocoderConfig['customize']) =>
+  Object.values(customize).some((value) => value !== null);
 const errorMessage = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
 @Injectable()
@@ -596,7 +598,7 @@ export class GeocoderService extends BaseService {
     let manifest = online ? (target?.manifest ?? null) : await this.cachedManifest(config);
     const seed = await this.geocoderRepository.seedInfo(this.paths.seed, this.paths.root, manifest);
     const seedBytes = seed?.bytes ?? null;
-    const customized = Object.values(customize).some((value) => value !== null);
+    const customized = isCustomized(customize);
     const cards = () =>
       Promise.all(
         Object.values(GeocoderPreset).map((preset) =>
@@ -1181,7 +1183,7 @@ export class GeocoderService extends BaseService {
       } else {
         const selection = {
           preset: config.preset,
-          custom: Object.values(config.customize).some((value) => typeof value === 'string'),
+          custom: isCustomized(config.customize),
         };
         this.downloadingCheck = state.lastCheck;
         const startedAt = Date.now();
