@@ -678,9 +678,11 @@ export class GeocoderService extends BaseService {
     const fileSet = Object.fromEntries(
       Object.keys(axes).map((axis) => [axis, locked.has(axis) ? config.customize[axis as Axis] : null]),
     ) as GeocoderConfig['customize'];
+    // Without a usable live catalog, judge against the cached one, as the status does, so both name a selection alike.
+    const base = manifest ?? (await this.cachedManifest(config));
     for (const card of presets) {
       card.nightlyBytes = figures?.[card.preset] ?? null;
-      card.custom = isCustomChoice(fileSet, this.presetDefaults(manifest, card.preset, seed?.stamp ?? null), locked);
+      card.custom = isCustomChoice(fileSet, this.presetDefaults(base, card.preset, seed?.stamp ?? null), locked);
     }
     return {
       freeBytes: volume?.availableBytes ?? null,

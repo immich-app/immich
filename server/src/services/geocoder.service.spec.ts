@@ -111,6 +111,17 @@ const setup = (overrides: Partial<ServiceOverrides> = {}) => {
   return { sut, mocks, config };
 };
 
+const unreachable = (mocks: ReturnType<typeof setup>['mocks']) =>
+  mocks.geocoderMirror.target.mockRejectedValue(new Error('fetch failed'));
+const unresolvable = (mocks: ReturnType<typeof setup>['mocks']) => {
+  const broken = { ...manifest, presets: [{ id: GeocoderPreset.Cities, audience: 'immich' }], axes: {} };
+  mocks.geocoderMirror.target.mockResolvedValue({ latest, manifest: broken as unknown as DatasetManifest });
+  mocks.geocoder.resolveSelection.mockImplementation((catalog) => {
+    if (catalog === broken) throw new Error('Unknown names');
+    return wanted;
+  });
+};
+
 const answeredBy = ({ preset, selection }: { preset: string; selection: string }) => ({
   geocodePreset: preset,
   geocodeSelection: selection,
@@ -637,6 +648,23 @@ describe(GeocoderService.name, () => {
       const { presets } = await sut.getPresets({});
       expect(presets.find(({ preset }) => preset === GeocoderPreset.Standard)?.custom).toBe(custom);
     });
+
+    it.each([
+      { state: 'cannot be reached', mirror: unreachable, value: wanted.names, custom: false },
+      { state: 'cannot be reached', mirror: unreachable, value: 'all', custom: true },
+      { state: 'lists a preset it cannot resolve', mirror: unresolvable, value: wanted.names, custom: false },
+      { state: 'lists a preset it cannot resolve', mirror: unresolvable, value: 'all', custom: true },
+    ])(
+      'names a card Custom by the cached catalog, as the status does, when the mirror $state (file sets $value)',
+      async ({ mirror, value, custom }) => {
+        const { sut, mocks } = fileSets(value);
+        mirror(mocks);
+
+        expect(await sut.getStatus()).toMatchObject({ serving: { custom } });
+        const { presets } = await sut.getPresets({});
+        expect(presets.find(({ preset }) => preset === GeocoderPreset.Standard)?.custom).toBe(custom);
+      },
+    );
 
     it.each([
       ['the region of the bundled seed', 'test', false],
