@@ -1,10 +1,15 @@
 use napi::bindgen_prelude::{
-    AsyncTask, Buffer, Either, Env, Error, Result, Task, ToNapiValue, TypeName,
+    AsyncTask, Buffer, Either, Env, Error, Object, Result, Task, ToNapiValue, TypeName,
 };
 use napi_derive::napi;
 use native_core::image::{self, Decode, Transform};
 use native_core::io::{Dimensions, Encode, Source};
 use native_core::vips;
+use std::fs::{self, File};
+use std::io;
+use std::os::unix::fs::MetadataExt;
+use std::path::Path;
+use std::thread;
 
 #[napi]
 pub fn version() -> &'static str {
@@ -126,4 +131,56 @@ pub fn decode_image(input: Either<String, Buffer>, options: Decode) -> AsyncTask
 #[napi(ts_return_type = "Promise<Dimensions>")]
 pub fn image_dimensions(input: Either<String, Buffer>) -> AsyncTask<Work<Dimensions>> {
     Work::new(move || source(&input).dimensions())
+}
+
+#[napi]
+pub struct FileLock(Option<(String, File)>);
+
+#[napi]
+impl FileLock {
+    #[napi(ts_return_type = "Promise<void>")]
+    pub fn release<'env>(&mut self, env: &'env Env) -> Result<Object<'env>> {
+        let held = self.0.take();
+        spawn(env, move || {
+            held.map_or(Ok(()), |(path, _file)| fs::remove_file(path))
+        })
+    }
+}
+
+/// Runs on its own thread, since a blocked lock would hold one of libuv's few workers.
+fn spawn<'env, T: ToNapiValue + Send + 'static>(
+    env: &'env Env,
+    work: impl FnOnce() -> io::Result<T> + Send + 'static,
+) -> Result<Object<'env>> {
+    let (deferred, promise) = env.create_deferred()?;
+    thread::spawn(move || match work() {
+        Ok(value) => deferred.resolve(move |_| Ok(value)),
+        Err(error) => deferred.reject(error.into()),
+    });
+    Ok(promise)
+}
+
+fn lock(path: &str) -> io::Result<File> {
+    if let Some(folder) = Path::new(path).parent() {
+        fs::create_dir_all(folder)?;
+    }
+    loop {
+        let file = File::create(path)?;
+        file.lock()?;
+        // a holder removes the file before unlocking it, so a lock on a file no longer at the path is stale
+        let locked = file.metadata()?.ino();
+        match fs::metadata(path) {
+            Ok(current) if current.ino() == locked => return Ok(file),
+            Err(error) if error.kind() != io::ErrorKind::NotFound => return Err(error),
+            _ => {}
+        }
+    }
+}
+
+#[napi(ts_return_type = "Promise<FileLock>")]
+pub fn lock_file<'env>(env: &'env Env, path: String) -> Result<Object<'env>> {
+    spawn(env, move || {
+        let file = lock(&path)?;
+        Ok(FileLock(Some((path, file))))
+    })
 }

@@ -1,3 +1,4 @@
+import { lockFile } from '@immich/native-core';
 import { schemaDiff, schemaFromCode, schemaFromDatabase } from '@immich/sql-tools';
 import { Injectable } from '@nestjs/common';
 import AsyncLock from 'async-lock';
@@ -17,9 +18,10 @@ import {
   VECTOR_VERSION_RANGE,
   serverVersion,
 } from 'src/constants.js';
+import { StorageCore } from 'src/cores/storage.core.js';
 import { TransactionHandle } from 'src/database.js';
 import { GenerateSql } from 'src/decorators.js';
-import { DatabaseExtension, DatabaseLock, VectorIndex } from 'src/enum.js';
+import { DatabaseExtension, DatabaseLock, StorageFolder, VectorIndex } from 'src/enum.js';
 import { ConfigRepository } from 'src/repositories/config.repository.js';
 import { LoggingRepository } from 'src/repositories/logging.repository.js';
 import { immich_uuid_v7 } from 'src/schema/functions.js';
@@ -461,8 +463,9 @@ export class DatabaseRepository {
     return res as R;
   }
 
-  acquireUuidLock(uuid: string, trx: TransactionHandle): Promise<unknown> {
-    return sql`SELECT pg_advisory_xact_lock(uuid_hash_extended(${uuid}, 0))`.execute(trx.unwrap());
+  async lockUuid(uuid: string): Promise<AsyncDisposable> {
+    const lock = await lockFile(join(StorageCore.getBaseFolder(StorageFolder.Upload), '.locks', uuid));
+    return { [Symbol.asyncDispose]: () => lock.release() };
   }
 
   tryLock(lock: DatabaseLock): Promise<boolean> {
