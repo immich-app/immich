@@ -2217,6 +2217,49 @@ describe('geocoder presets', () => {
     expect(mocks.geocoder.planUpdate).not.toHaveBeenCalledWith(expect.objectContaining({ local: generation.stamp }));
   });
 
+  const chainBehind = (mocks: ReturnType<typeof presetSetup>['mocks']) => {
+    servingStandard(mocks, '2026-12-01');
+    mocks.geocoder.planUpdate.mockImplementation(({ local, builds }) => {
+      if (!local) {
+        return { ...fresh, disk: { ...disk, total: 300 } };
+      }
+      return builds['2026-12-02']
+        ? { ...patch, disk: { ...disk, total: 500 } }
+        : { ...fresh, reason: 'chain', disk: { ...disk, total: 300 } };
+    });
+  };
+
+  it('walks the patch chain of the serving dataset once for repeated presets requests', async () => {
+    const { sut, mocks } = presetSetup();
+    chainBehind(mocks);
+    mocks.geocoderMirror.readText.mockResolvedValue(JSON.stringify({ build: { date: '2026-12-02' } }));
+    const first = await sut.getPresets({ updates: GeocoderUpdates.Mirror });
+    const second = await sut.getPresets({ updates: GeocoderUpdates.Mirror });
+    expect([first.presets[1].updateBytes, second.presets[1].updateBytes]).toEqual([500, 500]);
+    expect(mocks.geocoderMirror.readText).toHaveBeenCalledExactlyOnceWith(
+      expect.any(String),
+      'builds/2026-12-02/configurations.json',
+      expect.any(AbortSignal),
+    );
+  });
+
+  it('answers with the fresh install figure while the patch chain stalls beyond the deadline', async () => {
+    const { sut, mocks } = presetSetup();
+    chainBehind(mocks);
+    mocks.geocoderMirror.readText.mockReturnValue(new Promise(() => {}));
+    const { presets } = await sut.getPresets({ updates: GeocoderUpdates.Mirror });
+    expect(presets[1].updateBytes).toBe(300);
+  }, 3000);
+
+  it('logs a patch chain the mirror fails to give and answers with the fresh install figure', async () => {
+    const { sut, mocks } = presetSetup();
+    chainBehind(mocks);
+    mocks.geocoderMirror.readText.mockRejectedValue(new Error('mirror down'));
+    const { presets } = await sut.getPresets({ updates: GeocoderUpdates.Mirror });
+    expect(presets[1].updateBytes).toBe(300);
+    expect(mocks.logger.debug).toHaveBeenCalledWith(expect.stringContaining('mirror down'));
+  });
+
   it('keeps the fresh install figure for a serving dataset the mirror has no update plan for', async () => {
     const { sut, mocks } = presetSetup();
     mocks.geocoderMirror.target.mockResolvedValue({ latest, manifest: catalog });

@@ -21,6 +21,7 @@ export const GeocoderProgressExpiry = 3 * GeocoderProgressInterval;
 export const GeocoderNightlyRetryInterval = 5000;
 export const GeocoderNightlyMetadataTimeout = 1500;
 export const GeocoderValidationTimeout = 30_000;
+export const GeocoderUpdateChainTimeout = 30_000;
 export const GeocodingRequestHistorySize = 1000;
 export const GeocodingRetry = {
   attempts: 6,

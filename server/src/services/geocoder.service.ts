@@ -17,6 +17,7 @@ import {
   GeocoderSearchSizesMissing,
   GeocoderSeedSearchDir,
   GeocoderSelectionUnpublished,
+  GeocoderUpdateChainTimeout,
   GeocoderValidationTimeout,
   GeocoderWeeklyAuditBytes,
 } from 'src/constants.js';
@@ -114,6 +115,13 @@ export class GeocoderService extends BaseService {
     figures: NightlyFigures;
     retryAfter: number;
     pending?: Promise<NightlyFigures>;
+  };
+  /** The free space for updates of the serving dataset, for one serving stamp and latest build. */
+  private servingUpdate?: {
+    key: string;
+    bytes?: number | null;
+    retryAfter: number;
+    pending?: Promise<void>;
   };
   private readerLock = new AsyncLock();
   private quarantined = new Set<string>();
@@ -671,14 +679,7 @@ export class GeocoderService extends BaseService {
     const cards = () =>
       Promise.all(
         Object.values(GeocoderPreset).map((preset) =>
-          this.presetCard(
-            { ...config, preset, customize },
-            manifest,
-            seed?.stamp ?? null,
-            seedBytes,
-            target?.latest,
-            signal,
-          ),
+          this.presetCard({ ...config, preset, customize }, manifest, seed?.stamp ?? null, seedBytes, target?.latest),
         ),
       );
     let presets = await cards();
@@ -821,7 +822,6 @@ export class GeocoderService extends BaseService {
     seed: geocoder.Stamp | null,
     seedBytes: number | null,
     latest?: geocoder.PlanRequest['latest'],
-    signal?: AbortSignal,
   ): Promise<PresetCard> {
     const datasets = this.geocoderRepository;
     const bundled = !!seed && datasets.matchesStamp(config, seed, null);
@@ -875,9 +875,9 @@ export class GeocoderService extends BaseService {
         downloadBytes = plan.bytes;
         diskBytes ??= plan.disk.staging;
         // The serving selection's updates are patches, which the update check sizes from what is serving.
-        const updating = latest && signal && serving && datasets.matchesStamp(config, serving.stamp, manifest);
+        const updating = latest && serving && datasets.matchesStamp(config, serving.stamp, manifest);
         updateBytes =
-          (updating ? await this.servingUpdateBytes(config.mirrorUrl, serving, request, signal) : undefined) ??
+          (updating ? await this.servingUpdateBytes(config.mirrorUrl, serving, request) : undefined) ??
           plan.disk.total + (await this.assemblyCopyBytes(this.paths.root, request, plan));
       } else {
         downloadBytes = datasets.resolve(manifest, wanted, true).objects.reduce((sum, object) => sum + object.bytes, 0);
@@ -915,15 +915,11 @@ export class GeocoderService extends BaseService {
   /**
   The free space the next update of the serving dataset needs, planned with the inputs the update check gives it: a
   patch from the serving stamp, after a copy of its files where they can't be hard-linked. A dataset at the latest
-  build is planned one build behind it, as its next update patches the way the latest build did.
+  build is planned one build behind it, as its next update patches the way the latest build did. The patch chain comes
+  from the mirror once for a serving stamp and latest build; a request waits for it as long as for the nightly figures
+  and otherwise reports the fresh install figure.
   */
-  private async servingUpdateBytes(
-    mirror: string,
-    serving: ServingGeneration,
-    fresh: geocoder.PlanRequest,
-    signal: AbortSignal,
-  ) {
-    const { root } = this.paths;
+  private async servingUpdateBytes(mirror: string, serving: ServingGeneration, fresh: geocoder.PlanRequest) {
     const date = fresh.latest.latest;
     const previous = fresh.builds[date].manifest.build.previous;
     const state = await this.systemMetadataRepository.get(stateKey);
@@ -934,11 +930,50 @@ export class GeocoderService extends BaseService {
       local: local && local.buildDate >= date && previous ? { ...local, buildDate: previous } : local,
       baseCopyBytes,
     };
-    await this.loadGeocoderChain(mirror, request, signal).catch(() => {});
-    const plan = this.geocoderRepository.planUpdate(request);
-    if (plan.kind === 'patch' || plan.kind === 'fresh') {
-      return plan.disk.total + (await this.assemblyCopyBytes(root, request, plan));
+    const { wanted, searchBytes, searchScratch } = request;
+    const key = JSON.stringify([
+      mirror,
+      fresh.latest,
+      serving.name,
+      request.local,
+      baseCopyBytes,
+      wanted,
+      searchBytes,
+      searchScratch,
+    ]);
+    if (this.servingUpdate?.key !== key) {
+      this.servingUpdate = { key, retryAfter: 0 };
     }
+    const cache = this.servingUpdate;
+    if (cache.bytes === undefined && !cache.pending && Date.now() >= cache.retryAfter) {
+      cache.pending = this.planServingUpdate(mirror, request)
+        .then((bytes) => {
+          cache.bytes = bytes;
+        })
+        .catch((error: unknown) => {
+          this.logger.debug(`Sizing the next update of the serving dataset: ${errorMessage(error)}`);
+          cache.retryAfter = Date.now() + GeocoderNightlyRetryInterval;
+        })
+        .finally(() => {
+          cache.pending = undefined;
+        });
+    }
+    if (cache.pending) {
+      const signal = AbortSignal.timeout(GeocoderNightlyMetadataTimeout);
+      const deadline = new Promise<void>((resolve) =>
+        signal.addEventListener('abort', () => resolve(), { once: true }),
+      );
+      await Promise.race([cache.pending, deadline]);
+    }
+    return cache.bytes ?? undefined;
+  }
+
+  private async planServingUpdate(mirror: string, request: geocoder.PlanRequest) {
+    await this.loadGeocoderChain(mirror, request, AbortSignal.timeout(GeocoderUpdateChainTimeout));
+    const plan = this.geocoderRepository.planUpdate(request);
+    return plan.kind === 'patch' || plan.kind === 'fresh'
+      ? plan.disk.total + (await this.assemblyCopyBytes(this.paths.root, request, plan))
+      : null;
   }
 
   async createGeocodeRequest({
