@@ -662,7 +662,7 @@ describe('reverse geocoding settings', () => {
     }
   });
 
-  test('uses the same native dropdown indicator on every dark Custom field', async ({ data, render, app }) => {
+  test('lines up the text and dropdown indicator of every dark Custom field', async ({ data, render, app }) => {
     enableGeocoder(data);
     document.documentElement.classList.add('dark');
     try {
@@ -671,12 +671,17 @@ describe('reverse geocoding settings', () => {
       await preset('admin.geocoder_custom').click();
       const controls = [...document.querySelectorAll<HTMLSelectElement>('.settings-fields select')];
       expect(controls.length).toBeGreaterThan(1);
+      const textStart = (control: HTMLSelectElement) => {
+        const range = document.createRange();
+        range.selectNodeContents(control.previousElementSibling!);
+        const text = range.getBoundingClientRect();
+        expect(text.width).toBeGreaterThan(0);
+        return text.left - control.getBoundingClientRect().left;
+      };
+      const start = textStart(controls[0]);
       for (const control of controls) {
-        const visibleLabel = control.previousElementSibling;
-        expect(visibleLabel?.getAttribute('aria-hidden')).toBe('true');
-        expect(getComputedStyle(visibleLabel!).paddingInlineStart).toBe(
-          getComputedStyle(controls.at(-1)!.previousElementSibling!).paddingInlineStart,
-        );
+        expect(control.previousElementSibling?.getAttribute('aria-hidden')).toBe('true');
+        expect(textStart(control)).toBeCloseTo(start, 0);
         expect(getComputedStyle(control).opacity).toBe('1');
         expect(getComputedStyle(control).appearance).toBe(getComputedStyle(controls[0]).appearance);
       }
