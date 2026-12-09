@@ -69,7 +69,7 @@ import {
 } from 'src/utils/geocode.js';
 import { batched, handlePromiseError } from 'src/utils/misc.js';
 
-type OfflineSeed = { config: SelectionChoice; selection: geocoder.Selection };
+type SeedChoice = { config: SelectionChoice; selection: geocoder.Selection };
 type State = SystemMetadata[SystemMetadataKey.GeocoderState];
 type Patch = Extract<geocoder.UpdatePlan, { kind: 'patch' }>;
 type SelectionChoice = Pick<GeocoderConfig, 'preset' | 'customize'>;
@@ -106,7 +106,7 @@ export class GeocoderService extends BaseService {
   private scheduled = false;
   private openError?: string;
   private selectionError?: string;
-  private offlineSeed?: OfflineSeed;
+  private seedChoice?: SeedChoice;
   private enabled = false;
   private get paths() {
     return geocoderPaths(this.configRepository);
@@ -236,7 +236,7 @@ export class GeocoderService extends BaseService {
     }
     this.enabled = config.enabled;
     this.selectionError = undefined;
-    this.offlineSeed = undefined;
+    this.seedChoice = undefined;
     this.openError = undefined;
     if (!this.enabled) {
       await this.readerLock.acquire('reader', () => this.geocoderRepository.close());
@@ -257,7 +257,7 @@ export class GeocoderService extends BaseService {
         }
         const selection = await this.seedSelection(config, manifest);
         if (selection) {
-          this.offlineSeed = { config, selection };
+          this.seedChoice = { config, selection };
         }
       } catch (error) {
         this.selectionError = String(error);
@@ -316,7 +316,7 @@ export class GeocoderService extends BaseService {
     }
     const state = await this.systemMetadataRepository.get(stateKey);
     if (this.enabled) {
-      await this.openServing(state?.badGeneration, this.offlineSeed);
+      await this.openServing(state?.badGeneration, this.seedChoice);
     }
     if (!this.enabled || this.worker !== ImmichWorker.Microservices) {
       return;
@@ -423,16 +423,16 @@ export class GeocoderService extends BaseService {
     await this.readerLock.acquire('reader', () => this.geocoderRepository.reopenSeedSearch());
   }
 
-  private async openServing(badGeneration?: string, offlineSeed?: OfflineSeed) {
+  private async openServing(badGeneration?: string, seedChoice?: SeedChoice) {
     try {
-      this.openError = await this.reloadReader(this.paths, offlineSeed, badGeneration);
+      this.openError = await this.reloadReader(this.paths, seedChoice, badGeneration);
     } catch (error) {
       this.openError = String(error);
       this.logger.error(`Opening geocoder dataset: ${error}`);
     }
   }
 
-  private reloadReader({ root, seed }: DatasetPaths, offlineSeed?: OfflineSeed, badGeneration?: string) {
+  private reloadReader({ root, seed }: DatasetPaths, seedChoice?: SeedChoice, badGeneration?: string) {
     return this.readerLock.acquire('reader', async () => {
       const datasets = this.geocoderRepository;
       if (badGeneration) {
@@ -454,10 +454,10 @@ export class GeocoderService extends BaseService {
         }
         if (name && !this.quarantined.has(name)) {
           let useLive = true;
-          if (offlineSeed) {
+          if (seedChoice) {
             const stamp =
               serving?.name === name ? serving.stamp : await datasets.readStamp(join(root, 'generations', name));
-            useLive = datasets.matchesStamp(offlineSeed.config, stamp, null, offlineSeed.selection);
+            useLive = datasets.matchesStamp(seedChoice.config, stamp, null, seedChoice.selection);
           }
           if (useLive) {
             if (serving?.name !== name) {
