@@ -8069,7 +8069,7 @@ export function restoreAssets({ bulkIdsDto }: {
  * Get upload options
  */
 export function getUploadOptions(opts?: Oazapfts.RequestOpts) {
-    return oazapfts.ok(oazapfts.fetchText("/upload", {
+    return oazapfts.ok(oazapfts.fetchText("/uploads", {
         ...opts,
         method: "OPTIONS"
     }));
@@ -8089,7 +8089,7 @@ export function startUpload({ key, reprDigest, slug, uploadComplete, uploadDraft
     return oazapfts.ok(oazapfts.fetchJson<{
         status: 200;
         data: AssetMediaResponseDto;
-    }>(`/upload${QS.query(QS.explode({
+    }>(`/uploads${QS.query(QS.explode({
         key,
         slug
     }))}`, {
@@ -8112,7 +8112,7 @@ export function cancelUpload({ id, key, slug }: {
     key?: string;
     slug?: string;
 }, opts?: Oazapfts.RequestOpts) {
-    return oazapfts.ok(oazapfts.fetchText(`/upload/${encodeURIComponent(id)}${QS.query(QS.explode({
+    return oazapfts.ok(oazapfts.fetchText(`/uploads/${encodeURIComponent(id)}${QS.query(QS.explode({
         key,
         slug
     }))}`, {
@@ -8129,7 +8129,7 @@ export function getUploadStatus({ id, key, slug, uploadDraftInteropVersion }: {
     slug?: string;
     uploadDraftInteropVersion: number;
 }, opts?: Oazapfts.RequestOpts) {
-    return oazapfts.ok(oazapfts.fetchText(`/upload/${encodeURIComponent(id)}${QS.query(QS.explode({
+    return oazapfts.ok(oazapfts.fetchText(`/uploads/${encodeURIComponent(id)}${QS.query(QS.explode({
         key,
         slug
     }))}`, {
@@ -8154,7 +8154,7 @@ export function resumeUpload({ id, key, slug, uploadComplete, uploadDraftInterop
     return oazapfts.ok(oazapfts.fetchJson<{
         status: 200;
         data: AssetMediaResponseDto;
-    }>(`/upload/${encodeURIComponent(id)}${QS.query(QS.explode({
+    }>(`/uploads/${encodeURIComponent(id)}${QS.query(QS.explode({
         key,
         slug
     }))}`, {

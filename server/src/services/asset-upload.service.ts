@@ -142,7 +142,7 @@ export class AssetUploadService extends BaseService {
 
     const { id, path, createdAt } = await this.onStart(auth, assetData, checksum, uploadLength);
     const isDuplicate = !!createdAt;
-    const location = `/api/upload/${id}`;
+    const location = `/api/uploads/${id}`;
     if (version) {
       sendInterimResponse(res, location, version, getUploadLimits(backup, createdAt));
       if (isDuplicate) {

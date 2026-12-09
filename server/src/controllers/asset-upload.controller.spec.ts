@@ -45,10 +45,10 @@ describe(AssetUploadController.name, () => {
   });
 
   it.each([
-    ['post', '/upload'],
-    ['patch', `/upload/${uploadId}`],
-    ['delete', '/upload/invalid-uuid'],
-    ['get', `/upload/${uploadId}`],
+    ['post', '/uploads'],
+    ['patch', `/uploads/${uploadId}`],
+    ['delete', '/uploads/invalid-uuid'],
+    ['get', `/uploads/${uploadId}`],
   ] as const)('should require upload permission and validate %s %s', async (method, path) => {
     const { status } = await request(ctx.getHttpServer())[method](path);
 
@@ -78,7 +78,7 @@ describe(AssetUploadController.name, () => {
       ],
     ])('should parse %o as %o', async (headers, expected) => {
       await request(ctx.getHttpServer())
-        .post('/upload')
+        .post('/uploads')
         .set({ ...validPost, ...headers })
         .send(body);
 
@@ -98,7 +98,7 @@ describe(AssetUploadController.name, () => {
         },
       ],
     ])('should reject %s', async (_, headers) => {
-      const { status } = await request(ctx.getHttpServer()).post('/upload').set(headers).send(body);
+      const { status } = await request(ctx.getHttpServer()).post('/uploads').set(headers).send(body);
 
       expect(status).toBe(400);
     });
@@ -114,7 +114,7 @@ describe(AssetUploadController.name, () => {
       ['a content coding', { ...validPatch, 'content-encoding': 'gzip' }, 415],
     ])('should reject %s with Upload-Complete: ?0', async (_, headers, expected) => {
       const { status, headers: response } = await request(ctx.getHttpServer())
-        .patch(`/upload/${uploadId}`)
+        .patch(`/uploads/${uploadId}`)
         .set(headers)
         .send(body);
 
@@ -123,13 +123,13 @@ describe(AssetUploadController.name, () => {
     });
 
     it('should validate UUID parameter', async () => {
-      const { status } = await request(ctx.getHttpServer()).patch('/upload/invalid-uuid').set(validPatch).send(body);
+      const { status } = await request(ctx.getHttpServer()).patch('/uploads/invalid-uuid').set(validPatch).send(body);
 
       expect(status).toBe(400);
     });
 
     it('should require Content-Length', async () => {
-      const pending = request(ctx.getHttpServer()).patch(`/upload/${uploadId}`).set(validPatch);
+      const pending = request(ctx.getHttpServer()).patch(`/uploads/${uploadId}`).set(validPatch);
       pending.write(body);
       const { status } = await pending;
 

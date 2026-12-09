@@ -38,7 +38,7 @@ const digest = (content: Buffer) => `sha=:${utils.sha1(content)}:`;
 
 const post = (body: Buffer, headers: Record<string, string>) =>
   request(app)
-    .post('/upload')
+    .post('/uploads')
     .set({ 'X-Immich-Asset-Data': makeAssetData(), 'Repr-Digest': digest(body), ...headers })
     .send(body);
 
@@ -88,7 +88,7 @@ const inconsistentLength = {
   title: 'inconsistent length values for upload',
 };
 
-describe('/upload', () => {
+describe('/uploads', () => {
   let websocket: Socket;
   let admin: LoginResponseDto;
   let user: LoginResponseDto;
@@ -144,7 +144,7 @@ describe('/upload', () => {
 
       const interim: { statusCode?: number; location?: string }[] = [];
       const finalStatus = await new Promise<number | undefined>((resolve) => {
-        const req = rawRequest(user.accessToken, 'POST', '/api/upload', {
+        const req = rawRequest(user.accessToken, 'POST', '/api/uploads', {
           'Upload-Complete': '?1',
           'X-Immich-Asset-Data': makeAssetData(),
           'Repr-Digest': digest(content),
@@ -427,7 +427,7 @@ describe('/upload', () => {
 
       expect(status).toBe(200);
       expect(headers['upload-complete']).toBe('?1');
-      expect(body).toEqual({ id: uploadResource.replace('/api/upload/', ''), status: 'created' });
+      expect(body).toEqual({ id: uploadResource.replace('/api/uploads/', ''), status: 'created' });
       const offset = await getOffset(admin.accessToken, uploadResource);
       expect(offset.status).toBe(204);
       expect(offset.headers).toMatchObject({
@@ -442,7 +442,7 @@ describe('/upload', () => {
 
       expect(status).toBe(200);
       expect(headers['upload-complete']).toBe('?1');
-      expect(body).toEqual({ id: uploadResource.replace('/api/upload/', ''), status: 'duplicate' });
+      expect(body).toEqual({ id: uploadResource.replace('/api/uploads/', ''), status: 'duplicate' });
     });
 
     it('should abort previous request on new request for same asset', async () => {
@@ -483,7 +483,7 @@ describe('/upload', () => {
       const created = await start(user.accessToken, randomBytes(1000));
 
       const { status, body } = await request(app)
-        .delete(`/upload/${created.body.id}`)
+        .delete(`/uploads/${created.body.id}`)
         .set('Authorization', `Bearer ${user.accessToken}`);
 
       expect(status).toBe(400);
@@ -532,7 +532,7 @@ describe('/upload', () => {
     afterAll(() => utils.resetAdminConfig(admin.accessToken));
 
     it('should include upload limits in response', async () => {
-      const { status, headers } = await request(app).options('/upload');
+      const { status, headers } = await request(app).options('/uploads');
 
       expect(status).toBe(200);
       expect(headers['accept-patch']).toBe('application/partial-upload');
@@ -545,7 +545,7 @@ describe('/upload', () => {
       const upload = { ...config.backup.upload, maxSize: 1000, maxAppendSize: 500, maxAge: 3600 };
       await updateConfig({ adminConfigDto: { ...config, backup: { ...config.backup, upload } } }, { headers });
 
-      const options = await request(app).options('/upload');
+      const options = await request(app).options('/uploads');
       const { status } = await start(user.accessToken, Buffer.alloc(0), {
         'Upload-Complete': '?0',
         'Upload-Length': '1001',

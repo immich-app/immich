@@ -17698,7 +17698,7 @@
         "x-immich-state": "Stable"
       }
     },
-    "/upload": {
+    "/uploads": {
       "options": {
         "description": "Returns the limits for resumable uploads in the Upload-Limit header.",
         "operationId": "getUploadOptions",
@@ -17838,7 +17838,7 @@
         "x-immich-state": "Alpha"
       }
     },
-    "/upload/{id}": {
+    "/uploads/{id}": {
       "delete": {
         "description": "Cancels a resumable upload and removes the data received so far.",
         "operationId": "cancelUpload",
