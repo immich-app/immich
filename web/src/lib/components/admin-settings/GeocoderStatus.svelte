@@ -12,6 +12,7 @@
     formatAxisValue,
     formatDatasetDate,
     formatRequiredBytes,
+    formatShortfall,
     type DatasetChoice,
   } from '#lib/utils/geocoder-display.ts';
   import { geocoderPhaseText, isGeocoderInstalling, isGeocoderUpdating } from '#lib/utils/geocoder.ts';
@@ -192,9 +193,13 @@
         {$t('admin.geocoder_regeocode_pending', { values: { preset: presetTitle(status.geocodeRequest.preset) } })}
       </Alert>
     {/if}
-    {#if status.shortfall}
+    {#if status.shortfall && status.requiredBytes}
       <Alert size="small" color="danger">
-        {$t('admin.geocoder_shortfall', { values: { bytes: formatRequiredBytes(status.shortfall, $locale) } })}
+        {$t('admin.geocoder_shortfall', {
+          values: {
+            bytes: formatShortfall(status.requiredBytes, status.requiredBytes - status.shortfall, $locale),
+          },
+        })}
       </Alert>
     {/if}
     {#if status.error}

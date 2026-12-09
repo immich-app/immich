@@ -1074,6 +1074,29 @@ describe('reverse geocoding settings', () => {
     }
   });
 
+  test('states a failed update shortfall as the dataset rows round its requirement and free space', async ({
+    data,
+    render,
+    app,
+  }) => {
+    enableGeocoder(data);
+    const requiredBytes = Math.round(16.95 * 1024 ** 3);
+    Object.assign(data.geocoderStatus, {
+      phase: GeocoderPhase.Error,
+      requiredBytes,
+      shortfall: requiredBytes - Math.round(13.38 * 1024 ** 3),
+    });
+    await render(Page, load);
+    await open(app);
+    addMessages('en', en);
+    await locale.set('en');
+    try {
+      await expect.element(page.getByText('The update needs 3.7 GiB more free space.')).toBeVisible();
+    } finally {
+      await locale.set('dev');
+    }
+  });
+
   test('refreshes the free space once an install finishes', async ({ data, render, app }) => {
     enableGeocoder(data);
     data.geocoderStatus.phase = GeocoderPhase.Downloading;
