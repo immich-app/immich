@@ -1181,16 +1181,16 @@ describe('reverse geocoding settings', () => {
       await expect.element(items[0]).toBeVisible();
       const row = items[0].element().parentElement!;
       expect(items.map((item) => item.element().parentElement)).toEqual([row, row, row]);
-      expect(items.map((item) => item.element().textContent)).toEqual(sizes.map((text) => text.replace(' ', '\u00A0')));
+      expect(items.map((item) => item.element().textContent)).toEqual(sizes.map((text) => text.replace(' ', '\u{A0}')));
       const { display, flexWrap, columnGap } = getComputedStyle(row);
       expect({ display, flexWrap, columnGap }).toEqual({ display: 'flex', flexWrap: 'wrap', columnGap: '6px' });
-      const separators = [...row.children].filter((child) => !items.some((item) => item.element() === child));
+      const separators = [...row.children].filter((child) => items.every((item) => item.element() !== child));
       expect(separators.map((child) => [child.textContent, child.getAttribute('aria-hidden')])).toEqual([
         ['·', 'true'],
         ['·', 'true'],
       ]);
       const served = page.getByText('201 MiB on disk', { exact: true }).elements();
-      expect(served.map((item) => item.textContent)).toEqual(['201\u00A0MiB on disk', '201\u00A0MiB on disk']);
+      expect(served.map((item) => item.textContent)).toEqual(['201\u{A0}MiB on disk', '201\u{A0}MiB on disk']);
       for (const item of served) {
         expect(getComputedStyle(item.parentElement!).flexWrap).toBe('wrap');
       }

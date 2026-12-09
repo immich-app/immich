@@ -121,12 +121,18 @@ const textWidth = (element: Element) => {
   return range.getBoundingClientRect().width;
 };
 
-/** The width a field's visible value needs to show whole: its text plus the space it keeps from the select's edges. */
-const valueWidth = (text: HTMLElement) => {
-  const { paddingInlineStart, marginInlineStart, marginInlineEnd } = getComputedStyle(text);
-  const space = (value: string) => Number.parseFloat(value);
-  return textWidth(text) + space(paddingInlineStart) + space(marginInlineStart) + space(marginInlineEnd);
+/** A computed length in pixels, or 0 for a keyword such as a column gap of normal. */
+const pixels = (element: Element, property: string) => {
+  const value = element.computedStyleMap().get(property);
+  return value instanceof CSSUnitValue ? value.value : 0;
 };
+
+/** The width a field's visible value needs to show whole: its text plus the space it keeps from the select's edges. */
+const valueWidth = (text: HTMLElement) =>
+  textWidth(text) +
+  pixels(text, 'padding-inline-start') +
+  pixels(text, 'margin-inline-start') +
+  pixels(text, 'margin-inline-end');
 
 test.for([1280, 430, 412, 390])(
   'shows every Custom option whole, with its label beside the select only where the longest option fits, at %i pixels',
@@ -153,7 +159,7 @@ test.for([1280, 430, 412, 390])(
         const initial = control.value;
         const layouts = new Set<'beside' | 'above'>();
         let widest = 0;
-        for (const option of [...control.options]) {
+        for (const option of control.options) {
           await page.elementLocator(control).selectOptions(option.value);
           await expect.poll(() => text.textContent?.trim()).toBe(option.text);
           const box = control.getBoundingClientRect();
@@ -174,8 +180,9 @@ test.for([1280, 430, 412, 390])(
         }
         await page.elementLocator(control).selectOptions(initial);
         expect([...layouts], name).toHaveLength(1);
-        const gap = Number.parseFloat(getComputedStyle(field).columnGap) || 0;
-        const fits = label.getBoundingClientRect().width + gap + widest <= field.getBoundingClientRect().width;
+        const fits =
+          label.getBoundingClientRect().width + pixels(field, 'column-gap') + widest <=
+          field.getBoundingClientRect().width;
         expect(layouts.has('beside'), name).toBe(fits);
         if (fits) beside.add(name);
       }
@@ -453,7 +460,7 @@ test('puts the shortfall in its own paragraph of the maximum quality warning', a
   const box = advice.closest('.bg-warning-100')!;
   expect(advice.contains(shortfall.element())).toBe(false);
   const paragraphGap = shortfall.element().getBoundingClientRect().top - advice.getBoundingClientRect().bottom;
-  expect(paragraphGap).toBe(Number.parseFloat(getComputedStyle(box).paddingTop));
+  expect(paragraphGap).toBe(pixels(box, 'padding-top'));
 });
 
 test.for([760, 900, 1024, 1280])(
