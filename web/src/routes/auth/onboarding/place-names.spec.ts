@@ -79,33 +79,60 @@ test('pads the card by 24 pixels on a phone and keeps its height across datasets
   }
 });
 
-test.for([1280, 390])(
-  'shows each selected Custom value whole at %i pixels, with an ellipsis for a longer one',
+// The option lists of the design, with the counts its region board shows.
+const designAxes = () => ({
+  region: [
+    'planet',
+    'africa',
+    'antarctica',
+    'asia',
+    'central-america',
+    'europe',
+    'north-america',
+    'oceania',
+    'south-america',
+  ].map((value) => ({ value, label: value })),
+  mode: ['admin-minimal', 'admin', 'no-addresses', 'full'].map((value) => ({ value, label: value })),
+  poiTier: [
+    { value: 'none', label: 'None' },
+    { value: 'major', label: 'Major', count: 900_000 },
+    { value: 'notable', label: 'Notable', count: 3_800_000 },
+    { value: 'all', label: 'All', count: 24_500_000 },
+  ],
+  water: [
+    { value: 'none', label: 'None' },
+    { value: 'major', label: 'Major', count: 98_000 },
+    { value: 'all', label: 'All', count: 1_240_000 },
+    { value: 'all-exact', label: 'All, exact' },
+  ],
+  quality: [
+    { value: 'simplified', label: 'Simplified', precisionMeters: 37.5 },
+    { value: 'exact', label: 'Exact' },
+  ],
+  names: [
+    { value: 'en', label: 'en' },
+    { value: 'all', label: 'all' },
+  ],
+});
+
+const textWidth = (element: Element) => {
+  const range = document.createRange();
+  range.selectNodeContents(element);
+  return range.getBoundingClientRect().width;
+};
+
+/** The width a field's visible value needs to show whole: its text plus the space it keeps from the select's edges. */
+const valueWidth = (text: HTMLElement) => {
+  const { paddingInlineStart, marginInlineStart, marginInlineEnd } = getComputedStyle(text);
+  const space = (value: string) => Number.parseFloat(value);
+  return textWidth(text) + space(paddingInlineStart) + space(marginInlineStart) + space(marginInlineEnd);
+};
+
+test.for([1280, 430, 412, 390])(
+  'shows every Custom option whole, with its label beside the select only where the longest option fits, at %i pixels',
   async (width, { data, render }) => {
     const original = [window.innerWidth, window.innerHeight] as const;
-    data.geocoderPresets.axes = {
-      region: [
-        { value: 'planet', label: 'Planet' },
-        { value: 'europe', label: 'Europe' },
-      ],
-      mode: ['admin-minimal', 'admin', 'no-addresses', 'full'].map((value) => ({ value, label: value })),
-      poiTier: [
-        { value: 'none', label: 'None' },
-        { value: 'major', label: 'Major', count: 719_111 },
-      ],
-      water: [
-        { value: 'none', label: 'None' },
-        { value: 'major', label: 'Major', count: 98_123 },
-      ],
-      quality: [
-        { value: 'simplified', label: 'Simplified', precisionMeters: 37.5 },
-        { value: 'exact', label: 'Exact' },
-      ],
-      names: [
-        { value: 'en', label: 'en' },
-        { value: 'all', label: 'all' },
-      ],
-    };
+    data.geocoderPresets.axes = designAxes();
     await page.viewport(width, width < 760 ? 2000 : 760);
     addMessages('en', en);
     await locale.set('en');
@@ -115,19 +142,46 @@ test.for([1280, 390])(
       await expect.element(page.getByRole('combobox', { name: 'Level of detail' })).toHaveValue('admin');
       const controls = [...document.querySelectorAll<HTMLSelectElement>('[data-pane="custom"] select')];
       expect(controls).toHaveLength(7);
+      const beside = new Set<string>();
       for (const control of controls) {
+        const name = control.getAttribute('aria-label')!;
+        const field = control.closest('.field')!;
+        const label = field.firstElementChild!;
         const text = control.previousElementSibling as HTMLElement;
         expect(text.getAttribute('aria-hidden')).toBe('true');
-        expect(text.textContent?.trim()).toBe(control.selectedOptions[0].text);
-        expect(text.scrollWidth).toBeLessThanOrEqual(text.clientWidth);
         expect(getComputedStyle(text).textOverflow).toBe('ellipsis');
-        const label = control.closest('.field')!.firstElementChild!.getBoundingClientRect();
-        const box = control.getBoundingClientRect();
-        if (width < 760) {
-          expect(label.bottom).toBeLessThanOrEqual(box.top);
-        } else {
-          expect(label.right).toBeLessThanOrEqual(box.left);
+        const initial = control.value;
+        const layouts = new Set<'beside' | 'above'>();
+        let widest = 0;
+        for (const option of [...control.options]) {
+          await page.elementLocator(control).selectOptions(option.value);
+          await expect.poll(() => text.textContent?.trim()).toBe(option.text);
+          const box = control.getBoundingClientRect();
+          const labelBox = label.getBoundingClientRect();
+          if (labelBox.bottom <= box.top) {
+            layouts.add('above');
+            expect(box.width).toBeCloseTo(field.getBoundingClientRect().width, 0);
+          } else {
+            layouts.add('beside');
+            expect(labelBox.right).toBeLessThanOrEqual(box.left);
+          }
+          widest = Math.max(widest, valueWidth(text));
+          // Only the counted water option is longer than a full-width select can show on a phone.
+          const fullWidth = valueWidth(text) <= field.getBoundingClientRect().width;
+          if (fullWidth || !(name === 'Bodies of water' && option.value === 'major')) {
+            expect(text.scrollWidth, `${name}: ${option.text}`).toBeLessThanOrEqual(text.clientWidth);
+          }
         }
+        await page.elementLocator(control).selectOptions(initial);
+        expect([...layouts], name).toHaveLength(1);
+        const gap = Number.parseFloat(getComputedStyle(field).columnGap) || 0;
+        const fits = label.getBoundingClientRect().width + gap + widest <= field.getBoundingClientRect().width;
+        expect(layouts.has('beside'), name).toBe(fits);
+        if (fits) beside.add(name);
+      }
+      if (width === 1280) {
+        expect(beside).toContain('Region');
+        expect(document.querySelector('#onboarding-card')!.getBoundingClientRect().bottom).toBeLessThanOrEqual(760);
       }
     } finally {
       await locale.set('dev');

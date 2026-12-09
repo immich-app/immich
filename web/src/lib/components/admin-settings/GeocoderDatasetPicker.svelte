@@ -126,6 +126,7 @@
   };
   const [region, detail, pointsOfInterest, water, precision, names] = fields;
   const settingsFields = [region, detail, precision, pointsOfInterest, water, names] as const;
+  const fieldNames = $derived([$t('admin.geocoder_start_from'), ...fields.map(([, label]) => $t(label))]);
   const hints: Partial<Record<keyof GeocoderSelectionDto, Translations>> = {
     region: 'admin.geocoder_region_help',
     quality: 'admin.geocoder_precision_help',
@@ -175,6 +176,24 @@
       {#each lines.filter(Boolean) as line (line)}<span>{line}</span>{/each}
     </span>
   </span>
+{/snippet}
+
+{#snippet fieldName(name: string)}
+  <!-- Every name takes the width of the longest, so the selects beside their names line up. -->
+  <span class="grid">
+    {#each fieldNames as other, index (index)}<span
+        class="col-start-1 row-start-1"
+        class:invisible={other !== name}
+        aria-hidden={other === name ? undefined : 'true'}
+      >
+        {other}
+      </span>{/each}
+  </span>
+{/snippet}
+
+{#snippet widestOption(texts: string[])}
+  <!-- Every option, unseen, so the field is as wide as its longest option whichever one is selected. -->
+  {#each texts as text, index (index)}<span class="invisible" aria-hidden="true">{text}</span>{/each}
 {/snippet}
 
 {#snippet example(preset: GeocoderPreset)}
@@ -339,7 +358,7 @@
         {const shortfall = $derived((card?.updateBytes ?? 0) - (free ?? Infinity))}
         <div
           data-pane={row}
-          class="@container col-start-1 row-start-1 flex min-w-0 flex-col text-[13px]/[18px]"
+          class="col-start-1 row-start-1 flex min-w-0 flex-col text-[13px]/[18px]"
           class:gap-1.5={custom && !settings}
           class:gap-2.5={!custom || settings}
           class:invisible={row !== choice}
@@ -353,17 +372,18 @@
               {/if}
             </div>{/if}
           {#if custom}
-            <div
-              class={settings
-                ? 'settings-fields'
-                : 'fields grid grid-cols-[auto_minmax(0,1fr)] gap-x-2 gap-y-0.5 @max-2xs:grid-cols-1 @max-2xs:gap-y-1.5'}
-            >
+            <div class={settings ? 'settings-fields' : 'fields'}>
               <label class="field">
                 <span>
-                  {$t('admin.geocoder_start_from')}
-                  {#if settings && base !== savedBase}{@render changed()}{/if}
+                  {#if settings}
+                    {$t('admin.geocoder_start_from')}
+                    {#if base !== savedBase}{@render changed()}{/if}
+                  {:else}{@render fieldName($t('admin.geocoder_start_from'))}{/if}
                 </span>
                 <span class="option-label">
+                  {#if !settings}{@render widestOption(
+                      Object.values(GeocoderPreset).map((preset) => $t(datasetNames[preset])),
+                    )}{/if}
                   <span aria-hidden="true">{$t(datasetNames[base])}</span>
                   <select
                     aria-label={$t('admin.geocoder_start_from')}
@@ -396,8 +416,10 @@
                 )}
                 <div class="field">
                   <label for={`${id}-${axis}`}>
-                    {$t(label)}
-                    {#if settings && selected !== savedSelection[axis]}{@render changed()}{/if}
+                    {#if settings}
+                      {$t(label)}
+                      {#if selected !== savedSelection[axis]}{@render changed()}{/if}
+                    {:else}{@render fieldName($t(label))}{/if}
                   </label>
                   {#if settings && axis === 'region'}
                     <label class="flex items-center gap-2 text-base font-normal text-black dark:text-immich-dark-fg">
@@ -413,6 +435,7 @@
                     </label>
                   {/if}
                   {#if !settings || axis !== 'region' || selected !== 'planet'}<div class="option-label">
+                      {#if !settings}{@render widestOption(choices.map((choice) => choice.text))}{/if}
                       <span aria-hidden="true">{optionLabel}</span>
                       <select
                         id={`${id}-${axis}`}
@@ -548,14 +571,33 @@
 <style lang="postcss">
   @reference "../../../app.css";
   .field {
-    @apply col-span-full grid grid-cols-subgrid items-center gap-y-0.5 text-xs font-medium text-primary;
+    @apply text-xs font-medium text-primary;
+  }
+  .fields {
+    @apply grid gap-y-0.5;
+  }
+  /* A select wraps below its name when its longest option can't show whole beside it, and then takes the full width. */
+  .fields .field {
+    @apply flex flex-wrap items-baseline gap-x-2 gap-y-0.5;
+  }
+  /* The top padding keeps a wrapped name clear of the field above; beside its select only the baselines line up. */
+  .fields .field > :first-child {
+    @apply shrink-0 pt-1;
+  }
+  .fields .option-label {
+    @apply min-w-0 grow;
+  }
+  /* The select takes the line's width rather than sizing it, which the unseen widest option does. Its text gives the
+     field the baseline its name lines up with, as the clipped spans over it have none. */
+  .fields .option-label select {
+    @apply w-0 min-w-full self-baseline;
   }
   .settings-fields {
     @apply grid gap-4;
     grid-template-columns: repeat(auto-fit, minmax(min(310px, 100%), 1fr));
   }
   .settings-fields .field {
-    @apply col-span-1 flex min-w-0 flex-col items-stretch gap-1.5 text-sm;
+    @apply flex min-w-0 flex-col items-stretch gap-1.5 text-sm;
   }
   .settings-fields .field select {
     @apply w-full px-3 py-2.5 text-base;
