@@ -95,6 +95,7 @@
     "geocoder_about": "About {time}",
     "geocoder_africa": "Africa",
     "geocoder_after_save": "After you save, the new data downloads in the background. Until it's ready, new photos use {dataset}.",
+    "geocoder_after_save_in_use": "After you save, the new data downloads in the background. Until it's ready, new photos use the dataset in use now.",
     "geocoder_all_languages": "All languages",
     "geocoder_antarctica": "Antarctica",
     "geocoder_asia": "Asia",

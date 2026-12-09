@@ -749,6 +749,38 @@ describe('reverse geocoding settings', () => {
     await expect.element(page.getByText('admin.geocoder_after_save')).not.toBeInTheDocument();
   });
 
+  test.for<[string, boolean, string]>([
+    ['a Custom dataset', true, 'the dataset in use now'],
+    ['Cities', false, 'Cities'],
+  ])(
+    'says what new photos use until a new Custom choice is ready while %s serves them',
+    async ([, custom, dataset], { data, render, app }) => {
+      enableGeocoder(data);
+      if (custom) {
+        data.geocoderStatus.serving = customServing;
+        saveCustom(data);
+      }
+      await render(Page, load);
+      await open(app);
+      await (
+        custom ? page.getByRole('checkbox', { name: 'admin.geocoder_world' }) : preset('admin.geocoder_custom')
+      ).click();
+      addMessages('en', en);
+      await locale.set('en');
+      try {
+        await expect
+          .element(
+            page.getByText(
+              `After you save, the new data downloads in the background. Until it's ready, new photos use ${dataset}.`,
+            ),
+          )
+          .toBeVisible();
+      } finally {
+        await locale.set('dev');
+      }
+    },
+  );
+
   test('names the selected and serving datasets after cancellation and can restart the install', async ({
     data,
     render,
