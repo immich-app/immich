@@ -218,6 +218,7 @@
     "geocoder_saving": "Saving…",
     "geocoder_search_names": "Search names",
     "geocoder_seconds": "{n, number} s",
+    "geocoder_selection_unpublished": "The mirror doesn't publish this combination of options.",
     "geocoder_serving_date": "{dataset} · OpenStreetMap data from {date}",
     "geocoder_settings_attribution": "Map data © <link>OpenStreetMap contributors</link>.",
     "geocoder_settings_cities": "Countries, states, cities, towns and islands. Included with Immich and kept up to date.",

@@ -3,6 +3,7 @@
   import { locale } from '#lib/stores/preferences.store.ts';
   import {
     axisOptions,
+    breaksCatalogRule,
     datasetChoices,
     datasetNames,
     exampleKeys,
@@ -120,6 +121,8 @@
     return settings ? options : onboardingAxisValues(axis, options);
   };
   const rules = $derived(catalog?.constraints ?? []);
+  // The server's message for a combination the catalog rules out is for the API; the admin reads it translated.
+  const unpublished = $derived(breaksCatalogRule(selection, rules));
   // A change the catalog rules don't allow with the other options moves those to the nearest ones they allow.
   const pickOption = (axis: keyof GeocoderSelectionDto, value: string) => {
     const before = { ...selection };
@@ -560,7 +563,9 @@
                   class:invisible={!customUnavailable}
                   aria-hidden={!customUnavailable}
                 >
-                  {card?.error ?? $t('admin.geocoder_preset_sizes_unknown')}
+                  {unpublished
+                    ? $t('admin.geocoder_selection_unpublished')
+                    : (card?.error ?? $t('admin.geocoder_preset_sizes_unknown'))}
                   <button
                     type="button"
                     disabled={disabled || locked}

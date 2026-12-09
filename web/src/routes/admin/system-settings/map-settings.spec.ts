@@ -1002,6 +1002,40 @@ describe('reverse geocoding settings', () => {
     await expect.element(page.getByRole('button', { name: 'admin.geocoder_install_dataset' })).not.toBeInTheDocument();
   });
 
+  test('says in the interface language that the mirror does not publish a saved combination', async ({
+    data,
+    render,
+    app,
+    api,
+  }) => {
+    enableGeocoder(data);
+    Object.assign(data.adminConfig.reverseGeocoding.geocoder.customize, { mode: 'admin-minimal', quality: 'exact' });
+    data.geocoderPresets.constraints = [{ when: { mode: 'admin-minimal' }, requires: { quality: 'simplified' } }];
+    const unpublished = 'The mirror does not publish this combination of options';
+    api.on({
+      getGeocoderPresets: ({ params }) => ({
+        json: params?.mode
+          ? {
+              ...data.geocoderPresets,
+              presets: data.geocoderPresets.presets.map((card) => ({
+                ...card,
+                selection: null,
+                diskBytes: null,
+                updateBytes: null,
+                error: unpublished,
+              })),
+            }
+          : data.geocoderPresets,
+      }),
+    });
+    await render(Page, load);
+    await open(app);
+    await expect
+      .poll(() => document.querySelector('[data-pane=custom]')?.textContent)
+      .toContain('admin.geocoder_selection_unpublished');
+    expect(document.body.textContent).not.toContain(unpublished);
+  });
+
   test('names the missing dataset when updates are off and the selection cannot be resolved', async ({
     data,
     render,

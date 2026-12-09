@@ -262,6 +262,10 @@ const rulesOut = ({ when, requires }: GeocoderConstraintDto, selection: Selectio
   Object.entries(when).every(([axis, value]) => selection[axis as Axis] === value) &&
   Object.entries(requires).some(([axis, value]) => selection[axis as Axis] !== value);
 
+/** Whether a selection breaks a catalog rule, which the mirror publishes no dataset for. */
+export const breaksCatalogRule = (selection: Selection, rules: GeocoderConstraintDto[]) =>
+  rules.some((rule) => rulesOut(rule, selection));
+
 /**
 Whether an option goes with the options chosen on every axis a catalog rule ties it to, above its own or fixed where it
 is.
