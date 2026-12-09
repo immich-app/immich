@@ -229,7 +229,7 @@ const secondsPerHour = 3600;
 const secondsIncrement = 5;
 const nearMinute = 45;
 // Each duration stays on one line ("2 h 20 min"), so a range wraps only between its two durations.
-const unbroken = (text: string) => text.replaceAll(' ', '\u{A0}');
+export const unbroken = (text: string) => text.replaceAll(' ', '\u{A0}');
 
 export function formatUpdateSeconds([low, high]: number[], t: Translate) {
   const spelled = (seconds: number) => {

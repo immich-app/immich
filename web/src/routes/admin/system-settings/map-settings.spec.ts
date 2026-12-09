@@ -139,11 +139,11 @@ describe('reverse geocoding settings', () => {
       for (const name of ['Places and landmarks', 'Streets', 'Maximum quality']) {
         await expect
           .element(page.getByRole('radio', { name: new RegExp('^' + name + ' ') }))
-          .toHaveAccessibleName(/94 MiB download · 143 MiB on disk · 400 MiB free for updates/);
+          .toHaveAccessibleName(/94\sMiB download\s+143\sMiB on disk\s+400\sMiB free for updates/);
       }
       await expect
         .element(preset('Cities'))
-        .toHaveAccessibleName(/201 MiB on disk · 94 MiB if downloaded again · 400 MiB free for updates/);
+        .toHaveAccessibleName(/201\sMiB on disk\s+94\sMiB if downloaded again\s+400\sMiB free for updates/);
       await expect.element(preset('Custom')).not.toHaveAccessibleName(/download|Preview:/);
 
       await expect.element(preset('Maximum quality')).toHaveAccessibleName(/about 19 named places and exact borders/);
@@ -162,7 +162,7 @@ describe('reverse geocoding settings', () => {
     addMessages('en', en);
     await locale.set('en');
     try {
-      await expect.element(preset('Cities')).toHaveAccessibleName(/201 MiB on disk/);
+      await expect.element(preset('Cities')).toHaveAccessibleName(/201\sMiB on disk/);
     } finally {
       await locale.set('dev');
     }
@@ -264,7 +264,7 @@ describe('reverse geocoding settings', () => {
     await preset('admin.geocoder_custom').click();
     await expect
       .element(preset('admin.geocoder_custom'))
-      .not.toHaveAccessibleName(/geocoder_preview|geocoder_settings_sizes/);
+      .not.toHaveAccessibleName(/geocoder_preview|geocoder_preset_download/);
     await expect.element(page.getByText('unsaved_change').first()).toBeVisible();
     const world = page.getByRole('checkbox', { name: 'admin.geocoder_world' });
     await expect.element(world).toBeChecked();
@@ -1111,9 +1111,9 @@ describe('reverse geocoding settings', () => {
     addMessages('en', en);
     await locale.set('en');
     try {
-      await expect
-        .element(page.getByText('293.3 MiB download · 1 GiB on disk · 1.1 GiB free for updates'))
-        .toBeVisible();
+      for (const figure of ['293.3 MiB download', '1 GiB on disk', '1.1 GiB free for updates']) {
+        await expect.element(page.getByText(figure, { exact: true })).toBeVisible();
+      }
     } finally {
       await locale.set('dev');
     }
@@ -1129,7 +1129,7 @@ describe('reverse geocoding settings', () => {
     await locale.set('en');
     try {
       await expect.element(page.getByText('13.3 GiB free on this server')).toBeVisible();
-      await expect.element(page.getByText(/17 GiB free for updates/)).toBeVisible();
+      await expect.element(page.getByText('17 GiB free for updates', { exact: true }).first()).toBeVisible();
       await expect.element(page.getByText('The update needs 3.7 GiB more free space.')).toBeVisible();
     } finally {
       await locale.set('dev');
@@ -1155,6 +1155,45 @@ describe('reverse geocoding settings', () => {
         .element(page.elementLocator(pane).getByRole('alert'))
         .toMatchTextContent(/Updates need about 17 GiB free, and your server has 16\.9 GiB free\./);
       expect(pane.querySelectorAll('dd')[2].classList).toContain('text-danger');
+    } finally {
+      await locale.set('dev');
+    }
+  });
+
+  test('keeps each size with its unit and wraps a dataset row only between its sizes', async ({
+    data,
+    render,
+    app,
+  }) => {
+    enableGeocoder(data);
+    Object.assign(data.geocoderPresets.presets[1], {
+      downloadBytes: 307_518_143,
+      diskBytes: 13_134_718_943,
+      updateBytes: 18_253_500_619,
+    });
+    await render(Page, load);
+    await open(app);
+    addMessages('en', en);
+    await locale.set('en');
+    try {
+      const sizes = ['293.3 MiB download', '12.3 GiB on disk', '17 GiB free for updates'];
+      const items = sizes.map((text) => page.getByText(text, { exact: true }));
+      await expect.element(items[0]).toBeVisible();
+      const row = items[0].element().parentElement!;
+      expect(items.map((item) => item.element().parentElement)).toEqual([row, row, row]);
+      expect(items.map((item) => item.element().textContent)).toEqual(sizes.map((text) => text.replace(' ', '\u00A0')));
+      const { display, flexWrap, columnGap } = getComputedStyle(row);
+      expect({ display, flexWrap, columnGap }).toEqual({ display: 'flex', flexWrap: 'wrap', columnGap: '6px' });
+      const separators = [...row.children].filter((child) => !items.some((item) => item.element() === child));
+      expect(separators.map((child) => [child.textContent, child.getAttribute('aria-hidden')])).toEqual([
+        ['·', 'true'],
+        ['·', 'true'],
+      ]);
+      const served = page.getByText('201 MiB on disk', { exact: true }).elements();
+      expect(served.map((item) => item.textContent)).toEqual(['201\u00A0MiB on disk', '201\u00A0MiB on disk']);
+      for (const item of served) {
+        expect(getComputedStyle(item.parentElement!).flexWrap).toBe('wrap');
+      }
     } finally {
       await locale.set('dev');
     }

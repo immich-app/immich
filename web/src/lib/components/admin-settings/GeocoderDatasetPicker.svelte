@@ -16,6 +16,7 @@
     formatShortfall,
     formatUpdateSeconds,
     hasShortfall,
+    unbroken,
     type DatasetChoice,
   } from '#lib/utils/geocoder-display.ts';
   import {
@@ -161,6 +162,21 @@
   const pendingText = (loading: boolean) => (loading ? $t('admin.geocoder_checking_sizes') : '—');
   const sizeText = (value: number | null | undefined, loading: boolean, format: (n: number) => string) =>
     !loading && typeof value === 'number' ? format(value) : pendingText(loading);
+  // Each figure keeps its number with its unit, so a row wraps only between figures.
+  const rowSizes = (row: GeocoderPreset, card: GeocoderPresetDto | undefined) => {
+    const size = (value: number | null | undefined, format: (n: number) => string) =>
+      sizeText(value, checking, (n) => unbroken(format(n)));
+    const download = size(card?.downloadBytes, bytes);
+    const disk = $t('admin.geocoder_preset_disk', {
+      values: {
+        disk: size(row === GeocoderPreset.Cities ? (citiesBytes ?? catalog?.seedDiskBytes) : card?.diskBytes, required),
+      },
+    });
+    const update = $t('admin.geocoder_preset_update', { values: { update: size(card?.updateBytes, required) } });
+    return row === GeocoderPreset.Cities
+      ? [disk, $t('admin.geocoder_preset_redownload', { values: { download } }), update]
+      : [$t('admin.geocoder_preset_download', { values: { download } }), disk, update];
+  };
 </script>
 
 {#snippet changed()}
@@ -286,23 +302,11 @@
                 {row === 'custom' ? $t('admin.geocoder_settings_custom') : description(row)}
               </span>
               {#if row !== 'custom'}
-                <span class="block text-sm text-neutral-600 dark:text-neutral-400">
-                  {$t(
-                    row === GeocoderPreset.Cities
-                      ? 'admin.geocoder_settings_cities_sizes'
-                      : 'admin.geocoder_settings_sizes',
-                    {
-                      values: {
-                        download: sizeText(card?.downloadBytes, checking, bytes),
-                        disk: sizeText(
-                          row === GeocoderPreset.Cities ? (citiesBytes ?? catalog?.seedDiskBytes) : card?.diskBytes,
-                          checking,
-                          required,
-                        ),
-                        update: sizeText(card?.updateBytes, checking, required),
-                      },
-                    },
-                  )}
+                <span class="flex flex-wrap gap-x-1.5 text-sm text-neutral-600 dark:text-neutral-400">
+                  {#each rowSizes(row, card) as size, index (index)}
+                    {#if index > 0}<span aria-hidden="true">·</span>{/if}
+                    <span>{size}</span>
+                  {/each}
                 </span>
               {/if}
               {#if rowReason || card?.error}<span class="block text-xs">{rowReason ?? card?.error}</span>{/if}

@@ -13,6 +13,7 @@
     formatDatasetDate,
     formatRequiredBytes,
     formatShortfall,
+    unbroken,
     type DatasetChoice,
   } from '#lib/utils/geocoder-display.ts';
   import { geocoderPhaseText, isGeocoderInstalling, isGeocoderUpdating } from '#lib/utils/geocoder.ts';
@@ -154,18 +155,21 @@
                 values: { dataset: servingName, date: formatDatasetDate(serving.buildDate, $locale) },
               })}
             </p>
-            <p>
-              {$t('admin.geocoder_serving_size', {
-                values: {
-                  region: formatAxisValue(
-                    'region',
-                    { value: serving.selection.region, label: serving.selection.region },
-                    $t,
-                    $locale,
-                  ),
-                  disk: formatRequiredBytes(serving.bytes, $locale),
-                },
-              })}
+            <p class="flex flex-wrap gap-x-1.5">
+              <span>
+                {formatAxisValue(
+                  'region',
+                  { value: serving.selection.region, label: serving.selection.region },
+                  $t,
+                  $locale,
+                )}
+              </span>
+              <span aria-hidden="true">·</span>
+              <span>
+                {$t('admin.geocoder_preset_disk', {
+                  values: { disk: unbroken(formatRequiredBytes(serving.bytes, $locale)) },
+                })}
+              </span>
             </p>
           {:else}<p>{$t('admin.geocoder_not_serving')}</p>{/if}
           {#if status.lastCheck}<p class="text-neutral-600 dark:text-neutral-400">
