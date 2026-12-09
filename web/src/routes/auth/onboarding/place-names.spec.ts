@@ -925,7 +925,11 @@ test('disables the controls when an axis is locked', async ({ data, render }) =>
     },
   ];
   await render(Page, load);
-  await expect.element(page.getByRole('switch')).toBeDisabled();
+  const nightly = page.getByRole('switch');
+  await expect.element(nightly).toBeDisabled();
+  // As Immich's other disabled switches look.
+  const { cursor, opacity } = getComputedStyle(nightly.element());
+  expect({ cursor, opacity }).toEqual({ cursor: 'not-allowed', opacity: '0.38' });
   await expect.element(radio('preset_cities')).toBeDisabled();
   await expect.element(page.getByText('admin.geocoder_choice_locked')).toBeVisible();
 });

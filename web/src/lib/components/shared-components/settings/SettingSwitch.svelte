@@ -1,7 +1,7 @@
 <script lang="ts">
   import SettingSourceHint from '#lib/components/shared-components/settings/SettingSourceHint.svelte';
   import { createAdminConfigField, type AdminConfigKey } from '#lib/queries/config-admin.query.ts';
-  import { Switch } from '@immich/ui';
+  import { Field, Switch } from '@immich/ui';
   import type { Snippet } from 'svelte';
   import { t } from 'svelte-i18n';
   import { quintOut } from 'svelte/easing';
@@ -69,6 +69,9 @@
     {@render children?.()}
   </div>
 
-  <Switch {id} bind:checked disabled={isDisabled} onCheckedChange={onToggle} aria-describedby={subtitleId} />
+  <!-- The switch takes its disabled look from a field, as Immich's other disabled switches do. -->
+  <Field disabled={isDisabled} class="w-auto">
+    <Switch {id} bind:checked onCheckedChange={onToggle} aria-describedby={subtitleId} />
+  </Field>
 </div>
 <SettingSourceHint field={configField.field} />
