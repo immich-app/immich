@@ -1769,6 +1769,32 @@ describe('geocoder presets', () => {
     );
   });
 
+  it('reports the measured footprint of the serving selection and estimates every other one', async () => {
+    const { sut, mocks, config } = presetSetup();
+    mocks.geocoder.cachedManifest.mockResolvedValue({
+      mirror: config.reverseGeocoding.geocoder.mirrorUrl,
+      manifest: catalog,
+    });
+    mocks.geocoder.serving.mockReturnValue({
+      ...serving,
+      name: 'live-europe',
+      path: '/datasets/generations/live-europe',
+      source: 'live',
+      bytes: 288_188_111,
+      stamp: { ...stamp, preset: GeocoderPreset.Standard, selection: { ...wanted, region: 'europe' } },
+    });
+    mocks.geocoder.matchesStamp.mockImplementation(
+      (choice, { preset, selection }) =>
+        choice.preset === preset && (choice.customize.region ?? 'planet') === selection.region,
+    );
+    mocks.geocoder.planUpdate.mockReturnValue({ ...fresh, disk: { ...disk, staging: 143 } });
+
+    const europe = await sut.getPresets({ region: 'europe' });
+    expect(europe.presets.map(({ diskBytes }) => diskBytes)).toEqual([143, 288_188_111, 143, 143]);
+    const world = await sut.getPresets({});
+    expect(world.presets.map(({ diskBytes }) => diskBytes)).toEqual([261, 143, 143, 143]);
+  });
+
   it('lists the catalog values in order without the hosted search POI tier', async () => {
     const { sut, mocks, config } = presetSetup();
     mocks.geocoder.cachedManifest.mockResolvedValue({

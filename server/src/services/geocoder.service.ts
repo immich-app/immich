@@ -769,8 +769,15 @@ export class GeocoderService extends BaseService {
       const wanted = datasets.resolveSelection(manifest, config);
       const { date, version, patch_version } = manifest.build;
       const budget = datasets.searchBudget(manifest, wanted);
+      const serving = datasets.serving();
       let downloadBytes: number;
-      let diskBytes = bundled ? seedBytes : null;
+      // The serving generation and the seed report what they measure on disk; the mirror only estimates.
+      let diskBytes =
+        serving?.source === 'live' && datasets.matchesStamp(config, serving.stamp, manifest)
+          ? serving.bytes
+          : bundled
+            ? seedBytes
+            : null;
       let updateBytes = null;
       if (budget) {
         const request: geocoder.PlanRequest = {
