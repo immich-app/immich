@@ -211,7 +211,7 @@ describe('reverse geocoding settings', () => {
     await preset('admin.geocoder_custom').click();
 
     await expect.element(page.getByRole('combobox', { name: 'admin.geocoder_region' })).toHaveValue('test');
-    await expect.element(page.getByText('admin.geocoder_region_help', { exact: true })).toBeVisible();
+    await expect.element(page.getByText('admin.geocoder_region_picked_help', { exact: true })).toBeVisible();
   });
 
   test('disables a preset the dataset mirror does not offer', async ({ data, render, app }) => {
@@ -369,7 +369,7 @@ describe('reverse geocoding settings', () => {
     await settle();
 
     await expect.poll(() => api.getGeocoderPresets.calls.some((call) => call.params?.region === 'europe')).toBe(true);
-    await expect.element(page.getByText('admin.geocoder_region_help', { exact: true })).toBeVisible();
+    await expect.element(page.getByText('admin.geocoder_region_picked_help', { exact: true })).toBeVisible();
   });
 
   test('refuses to save a Custom selection the mirror cannot install', async ({ data, render, app, api }) => {
