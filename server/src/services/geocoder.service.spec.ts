@@ -1090,6 +1090,22 @@ describe(GeocoderService.name, () => {
     );
   });
 
+  it('reports a disk shortfall by its figures, leaving the status error to other failures', async () => {
+    const { sut, mocks } = setup();
+    let state: SystemMetadata[typeof key] | null = null;
+    mocks.systemMetadata.get.mockImplementation((name) => Promise.resolve(name === key ? state : null));
+    mocks.systemMetadata.set.mockImplementation((_key, value) => {
+      state = value as typeof state;
+      return Promise.resolve();
+    });
+    mocks.geocoder.disk.mockResolvedValue({ availableBytes: disk.total - 7, network: false });
+    mocks.geocoder.plan.mockReturnValue({ ...fresh, disk: { ...disk, shortfall: 7 } });
+    await expect(sut.update({})).rejects.toThrow('7 more bytes');
+    const status = await sut.getStatus();
+    expect(status).toMatchObject({ phase: GeocoderPhase.Error, requiredBytes: disk.total, shortfall: 7 });
+    expect(status.error).toBeUndefined();
+  });
+
   it.each([fresh, patch])('verifies and publishes a $kind generation, retaining worker references', async (plan) => {
     const { sut, mocks } = setup();
     mocks.geocoder.plan.mockReturnValue(plan);

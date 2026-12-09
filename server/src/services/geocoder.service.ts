@@ -1168,7 +1168,8 @@ export class GeocoderService extends BaseService {
             );
             return JobStatus.Skipped;
           }
-          await save({ phase: GeocoderPhase.Error, error: String(error) });
+          // A shortfall has its own alert, which the status builds from its figures in the admin's language.
+          await save({ phase: GeocoderPhase.Error, error: state.shortfall ? undefined : String(error) });
           throw error;
         } finally {
           this.downloadingCheck = undefined;
