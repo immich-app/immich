@@ -42,7 +42,7 @@
 <div
   id="onboarding-card"
   class="flex w-full flex-col rounded-3xl border-2 border-gray-500 bg-gray-50 text-black dark:border-gray-700 dark:bg-immich-dark-gray dark:text-immich-dark-fg {placeNames
-    ? 'max-h-full gap-3.5 overflow-auto px-6 max-[759px]:px-4'
+    ? 'max-h-full gap-3.5 overflow-auto px-6'
     : 'max-w-4xl gap-4 p-8'}"
   class:py-5={placeNames && !upgrade}
   class:py-4={upgrade}

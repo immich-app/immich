@@ -58,6 +58,27 @@ test('keeps all panes in the layout and exposes the selected one', async ({ rend
   expect(page.getByRole('combobox').all()).toHaveLength(7);
 });
 
+test('pads the card by 24 pixels on a phone and keeps its height across datasets', async ({ render, settle }) => {
+  const original = [window.innerWidth, window.innerHeight] as const;
+  await page.viewport(390, 2000);
+  try {
+    await render(Page, load);
+    await settle();
+    const group = page.getByRole('radiogroup', { name: 'admin.geocoder_preset_setting' });
+    await expect.element(group).toBeVisible();
+    const card = document.querySelector<HTMLElement>('#onboarding-card')!;
+    const { paddingInlineStart, paddingInlineEnd } = getComputedStyle(card);
+    expect([paddingInlineStart, paddingInlineEnd]).toEqual(['24px', '24px']);
+    const height = card.getBoundingClientRect().height;
+    for (const radio of group.getByRole('radio').all()) {
+      await radio.click();
+      expect(card.getBoundingClientRect().height).toBe(height);
+    }
+  } finally {
+    await page.viewport(...original);
+  }
+});
+
 test('switching updates off selects Cities and saves it', async ({ render, api, settle }) => {
   await render(Page, load);
   await radio('preset_streets').click();
