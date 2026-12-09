@@ -163,3 +163,17 @@ test('flags backups from a different server version', async ({ data, render, app
   await expect.element(app.admin.maintenance.differentVersionWarning).toBeVisible();
   expect(app.admin.maintenance.differentVersionWarning.elements()).toHaveLength(1);
 });
+
+test('flags backups from a different release candidate', async ({ data, render, app }) => {
+  data.serverVersion.prerelease = 1;
+  data.backups.backups.push(
+    { filename: 'immich-db-backup-20260324T110000-v2.2.3-rc.1-pg14.17.sql.gz', filesize: 1024, timezone: 'UTC' },
+    { filename: 'immich-db-backup-20260323T110000-v2.2.3-rc.2-pg14.17.sql.gz', filesize: 1024, timezone: 'UTC' },
+  );
+  await render(Page, load);
+
+  await app.admin.maintenance.restoreBackupButton.click();
+
+  await expect.element(app.admin.maintenance.differentVersionWarning).toBeVisible();
+  expect(app.admin.maintenance.differentVersionWarning.elements()).toHaveLength(1);
+});
