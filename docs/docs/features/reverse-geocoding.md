@@ -75,6 +75,8 @@ Space in the dataset folder, as the settings show it for the planet build of 20 
 | Streets              | 3.6 GiB   | 5.1 GiB                |
 | Maximum quality      | 12.3 GiB  | 17 GiB                 |
 
+For the dataset in use, the figure Immich shows under **Free space for updates** is worked out for that server's own next update, so it can differ from this table.
+
 Each install and update checks the free space before it writes anything and reports the shortfall in the status. The check asks for a little more than an update uses, so plan the dataset folder for both columns together. The settings card shows both for the current build. When you switch away from a downloaded dataset, the old one keeps answering until the new one is ready, so the first install needs that free space beside the old serving copy. The Cities dataset in the image is on container storage and ships without its place search index. The index, about 53.1 MiB of the 172.6 MiB the Cities card shows, goes in the dataset folder. The server builds it there when it first starts and deletes it an hour after a downloaded dataset takes over. Old copies are deleted an hour after the switch, once no worker uses them.
 
 On a filesystem without hard links, an update copies the files it would link, which needs up to another serving copy of free space.
