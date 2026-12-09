@@ -184,6 +184,7 @@ void main() {
 
   Future<void> releaseResume() async {
     serverVersion.complete();
+    await untilCalled(() => backgroundSync.cancelResumeSyncs());
     await Future<void>.delayed(Duration.zero);
   }
 
@@ -198,9 +199,9 @@ void main() {
     expect(websocket.connectCount, 0);
   });
 
-  test('local sync does not wait for a slow server and survives a pause', () async {
+  test('local sync does not wait for the server', () async {
     await startResume();
-    verify(() => backgroundSync.syncLocal(full: false)).called(1);
+    await untilCalled(() => backgroundSync.syncLocal(full: false));
 
     await lifeCycle.handleAppPause();
     await releaseResume();
@@ -296,11 +297,38 @@ void main() {
     when(() => fgService.wasLaunchedInBackground()).thenAnswer((_) async => true);
     websocket.throwOnConnect = false;
     unawaited(lifeCycle.handleAppResume());
-    await untilCalled(() => lockService.lock());
-    await lifeCycle.handleAppPause();
     await untilCalled(() => serverInfoService.getServerVersion());
+    await lifeCycle.handleAppPause();
     await releaseResume();
 
+    await lifeCycle.handleAppResume();
+
+    verify(() => backgroundSync.syncLocal(full: true)).called(1);
+  });
+
+  test('full sync runs again after a pause during resume', () async {
+    lifeCycle.requestFullResume();
+    await startResume();
+    await untilCalled(() => backgroundSync.syncLocal(full: true));
+    await lifeCycle.handleAppPause();
+    await releaseResume();
+
+    await lifeCycle.handleAppResume();
+
+    verify(() => backgroundSync.syncLocal(full: true)).called(2);
+  });
+
+  test('skipped local sync keeps the full sync pending', () async {
+    lifeCycle.requestFullResume();
+    websocket.throwOnConnect = false;
+    await startResume();
+    lifeCycle.handleAppInactivity();
+    await untilCalled(() => backgroundSync.cancelResumeSyncs());
+    final resume = lifeCycle.handleAppResume();
+    await releaseResume();
+    await resume;
+
+    await lifeCycle.handleAppPause();
     await lifeCycle.handleAppResume();
 
     verify(() => backgroundSync.syncLocal(full: true)).called(1);

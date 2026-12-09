@@ -82,20 +82,22 @@ class AppLifeCycleNotifier extends StateNotifier<AppLifeCycleEnum> {
     unawaited(_ref.read(backgroundWorkerLockServiceProvider).lock());
 
     // Give isolates time to complete any ongoing database transactions
-    await Future.delayed(const Duration(milliseconds: 500));
+    final delay = Future.delayed(const Duration(milliseconds: 500));
 
     final backgroundManager = _ref.read(backgroundSyncProvider);
+    bool full = false;
 
     // Drop any sync that froze mid-flight while the app was suspended so resume
     // starts fresh instead of awaiting the stale task (#28082). cancelResumeSyncs
     // clears the task refs synchronously, so the syncs below see a clean slate.
-    unawaited(backgroundManager.cancelResumeSyncs());
+    final localSync = delay.then((_) {
+      unawaited(backgroundManager.cancelResumeSyncs());
 
-    final localSync = _safeRun(() {
-      final full = CurrentPlatform.isAndroid || _fullSyncPending;
-      _fullSyncPending = false;
-      return backgroundManager.syncLocal(full: full);
-    }, "syncLocal");
+      return _safeRun(() {
+        full = CurrentPlatform.isAndroid || _fullSyncPending;
+        return backgroundManager.syncLocal(full: full);
+      }, "syncLocal");
+    });
 
     final isAuthenticated = _ref.read(authProvider).isAuthenticated;
 
@@ -107,9 +109,14 @@ class AppLifeCycleNotifier extends StateNotifier<AppLifeCycleEnum> {
       await _ref.read(serverInfoProvider.notifier).getServerVersion();
     }
 
+    await delay;
+
     if (!_shouldContinueOperation()) {
       _wasPaused = true;
       return;
+    }
+    if (full) {
+      _fullSyncPending = false;
     }
     _ref.read(websocketProvider.notifier).connect();
 
