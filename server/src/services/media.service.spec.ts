@@ -1241,6 +1241,8 @@ describe(MediaService.name, () => {
         fullsizeBuffer,
         {
           format: ImageFormat.Webp,
+          size: 16_383,
+          fit: 'inside',
           quality: 80,
           progressive: false,
           effort: ImageEffort.Medium,
@@ -1443,6 +1445,8 @@ describe(MediaService.name, () => {
         rawBuffer,
         {
           format: ImageFormat.Webp,
+          size: 16_383,
+          fit: 'inside',
           quality: 90,
           progressive: false,
           effort: ImageEffort.Medium,
