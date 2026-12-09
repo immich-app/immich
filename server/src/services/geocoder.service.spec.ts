@@ -888,6 +888,7 @@ describe(GeocoderService.name, () => {
       const seed = { ...serving, stamp: { ...stamp, buildDate: seedDate } };
       mocks.geocoder.current.mockResolvedValue(served.name);
       mocks.geocoder.generations.mockResolvedValue([served.name]);
+      mocks.geocoder.readStamp.mockResolvedValue(served.stamp);
       mocks.geocoder.serving.mockReturnValue(served);
       mocks.geocoder.seedStamp.mockResolvedValue(seed.stamp);
       mocks.geocoder.openSeed.mockImplementation(() => {
@@ -934,6 +935,18 @@ describe(GeocoderService.name, () => {
       expect(mocks.geocoder.openSeed).toHaveBeenCalled();
       expect(mocks.geocoderMirror.download).not.toHaveBeenCalled();
       expect(mocks.geocoderMirror.downloadPatch).not.toHaveBeenCalled();
+      expect(mocks.event.emit).toHaveBeenCalledExactlyOnceWith('GeocoderDatasetSwapped');
+    });
+
+    it('leaves the other workers alone when the fresh catalog keeps the dataset the check opened', async () => {
+      const { sut, mocks, seed } = switchBack(latest.latest);
+      mocks.geocoder.plan.mockImplementation((request) =>
+        request.local === seed.stamp ? { kind: 'current', disk } : fresh,
+      );
+      expect(await sut.update({})).toBe(JobStatus.Success);
+      expect(mocks.geocoder.openSeed).toHaveBeenCalledOnce();
+      expect(mocks.geocoder.openLive).not.toHaveBeenCalled();
+      expect(mocks.event.emit).not.toHaveBeenCalled();
     });
 
     it('patches an older bundled seed forward instead of downloading its selection again', async () => {

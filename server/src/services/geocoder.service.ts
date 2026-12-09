@@ -1198,9 +1198,14 @@ export class GeocoderService extends BaseService {
     }
     const { manifest, latest, wanted } = await this.target(config, signal);
     await this.geocoderRepository.cacheManifest(root, config.mirrorUrl, manifest);
+    const opened = this.geocoderRepository.serving()?.name;
     // The cached catalog may have been one the binding rejected, which hid the bundled seed's match.
     await this.openServing(state.badGeneration, await this.preferredSeed(config, manifest));
     const serving = this.geocoderRepository.serving();
+    if (serving?.name !== opened) {
+      // The other workers chose their dataset from the catalog this check replaced.
+      await this.eventRepository.emit('GeocoderDatasetSwapped');
+    }
     const budget = this.geocoderRepository.searchBudget(manifest, wanted);
     await this.geocoderRepository.resetStaging(root);
     const { availableBytes, unsafeLocks } = await this.geocoderRepository.disk(root);
