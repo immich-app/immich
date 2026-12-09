@@ -542,8 +542,8 @@ describe('/uploads', () => {
     it('should announce the configured limits and reject an upload over the maximum size', async () => {
       const headers = asBearerAuth(admin.accessToken);
       const config = await getConfig({ headers });
-      const upload = { ...config.backup.upload, maxSize: 1000, maxAppendSize: 500, maxAge: 3600 };
-      await updateConfig({ adminConfigDto: { ...config, backup: { ...config.backup, upload } } }, { headers });
+      const upload = { ...config.upload, maxSize: 1000, maxAppendSize: 500, maxAge: 3600 };
+      await updateConfig({ adminConfigDto: { ...config, upload } }, { headers });
 
       const options = await request(app).options('/uploads');
       const { status } = await start(user.accessToken, Buffer.alloc(0), {
