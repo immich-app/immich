@@ -25,7 +25,7 @@
   import { Alert, Badge, Icon } from '@immich/ui';
   import { mdiAlertOutline, mdiMapMarkerOutline } from '@mdi/js';
   import { tick, type Snippet } from 'svelte';
-  import { t, type Translations } from 'svelte-i18n';
+  import { locale as language, t, type Translations } from 'svelte-i18n';
 
   interface Props {
     belowList?: Snippet;
@@ -376,9 +376,7 @@
                     (catalog?.axes[axis] ?? []).filter(
                       (option) => !settings || axis !== 'region' || option.value !== 'planet',
                     ),
-                    $t,
-                    $locale,
-                    selection.region,
+                    { t: $t, locale: $locale, language: $language, region: selection.region },
                   ),
                 )}
                 <div class="field">

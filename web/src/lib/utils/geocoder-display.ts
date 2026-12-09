@@ -153,20 +153,20 @@ export function formatAxisValue(
     : t('admin.geocoder_tier_count', { values: { label, count: formatAbout({ count }, locale) } });
 }
 
-/** Options from the least to the most detail, or the whole world and then the regions by displayed name. */
+type AxisOptionsFormat = { t: Translate; locale: string; language?: string | null; region?: string };
+
+/** Options from the least to the most detail, or the whole world and then the regions by name in the UI language. */
 export function axisOptions(
   axis: keyof GeocoderAxesDto,
   options: GeocoderAxisValueDto[],
-  t: Translate,
-  locale: string,
-  region?: string,
+  { t, locale, language, region }: AxisOptionsFormat,
 ) {
   const listed = options.map((option) => ({
     value: option.value,
     text: formatAxisValue(axis, option, t, locale, region),
   }));
   if (axis === 'region') {
-    const collator = new Intl.Collator(locale);
+    const collator = new Intl.Collator(language ?? undefined);
     const rank = (value: string) => (value === 'planet' ? 0 : 1);
     return listed.sort((a, b) => rank(a.value) - rank(b.value) || collator.compare(a.text, b.text));
   }

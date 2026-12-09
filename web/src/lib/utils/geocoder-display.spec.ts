@@ -140,7 +140,7 @@ it.each([
 ] as const)('lists the %s options from the least to the most detail: %j', async (axis, values, expected) => {
   addMessages('en', en);
   await locale.set('en');
-  const options = axisOptions(axis, asOptions([...values]), await getFormatter(), 'en');
+  const options = axisOptions(axis, asOptions([...values]), { t: await getFormatter(), locale: 'en', language: 'en' });
   expect(options.map(({ value }) => value)).toEqual(expected);
 });
 
@@ -149,7 +149,11 @@ const regions = ['planet', 'europe', 'asia', 'north-america', 'south-america', '
 it('lists the whole world first and then the regions by their displayed names', async () => {
   addMessages('en', en);
   await locale.set('en');
-  const options = axisOptions('region', asOptions([...regions, 'antarctica']), await getFormatter(), 'en');
+  const options = axisOptions('region', asOptions([...regions, 'antarctica']), {
+    t: await getFormatter(),
+    locale: 'en',
+    language: 'en',
+  });
   expect(options.map(({ text }) => text)).toEqual([
     'Whole world',
     'Africa',
@@ -163,8 +167,11 @@ it('lists the whole world first and then the regions by their displayed names', 
   ]);
 });
 
-it('sorts the regions by their translated names in the user locale', () => {
-  const german: Record<string, string> = {
+const translator = (names: Record<string, string>) =>
+  ((key: string) => names[key] ?? key) as unknown as Parameters<typeof axisOptions>[2]['t'];
+
+it('sorts the regions by their translated names in the interface language', () => {
+  const t = translator({
     'admin.geocoder_world': 'Ganze Welt',
     'admin.geocoder_europe': 'Europa',
     'admin.geocoder_africa': 'Afrika',
@@ -173,19 +180,48 @@ it('sorts the regions by their translated names in the user locale', () => {
     'admin.geocoder_north_america': 'Nordamerika',
     'admin.geocoder_oceania': 'Ozeanien',
     'admin.geocoder_south_america': 'Südamerika',
-  };
-  const t = ((key: string) => german[key] ?? key) as unknown as Parameters<typeof axisOptions>[2];
-  expect(axisOptions('region', asOptions(regions), t, 'de').map(({ value }) => value)).toEqual([
-    'planet',
-    'africa',
-    'asia',
-    'europe',
-    'central-america',
-    'north-america',
-    'oceania',
-    'south-america',
-  ]);
+  });
+  expect(
+    axisOptions('region', asOptions(regions), { t, locale: 'en', language: 'de' }).map(({ value }) => value),
+  ).toEqual(['planet', 'africa', 'asia', 'europe', 'central-america', 'north-america', 'oceania', 'south-america']);
 });
+
+it.each([
+  {
+    language: 'es',
+    locale: 'en',
+    names: {
+      'admin.geocoder_world': 'Todo el mundo',
+      'admin.geocoder_africa': 'África',
+      'admin.geocoder_asia': 'Asia',
+      'admin.geocoder_europe': 'Europa',
+      'admin.geocoder_north_america': 'América del Norte',
+      'admin.geocoder_oceania': 'Oceanía',
+    },
+    expected: ['planet', 'africa', 'north-america', 'asia', 'europe', 'oceania'],
+  },
+  {
+    language: 'sv',
+    locale: 'de',
+    names: {
+      'admin.geocoder_world': 'Hela världen',
+      'admin.geocoder_europe': 'Europa',
+      'admin.geocoder_oceania': 'Oceanien',
+      'admin.geocoder_south_america': 'Sydamerika',
+    },
+    expected: ['planet', 'europe', 'oceania', 'south-america', 'east-asia'],
+  },
+])(
+  'collates the regions in the interface language $language rather than by code unit or the $locale number format',
+  ({ language, locale, names, expected }) => {
+    const options = [
+      ...asOptions(expected.filter((value) => value !== 'east-asia')),
+      ...(expected.includes('east-asia') ? [{ value: 'east-asia', label: 'Östasien' }] : []),
+    ].toReversed();
+    const listed = axisOptions('region', options, { t: translator(names), locale, language });
+    expect(listed.map(({ value }) => value)).toEqual(expected);
+  },
+);
 
 it('leaves the count off all waters with exact shores, which counts the same features as all', async () => {
   addMessages('en', en);
