@@ -1,6 +1,8 @@
 import { openStreetMapCopyrightUrl } from '#lib/constants.ts';
 import GeolocationPointPickerModal from '#lib/modals/GeolocationPointPickerModal.svelte';
+import { lang } from '#lib/stores/preferences.store.ts';
 import { test } from '#test/unit/fixtures.ts';
+import { get } from 'svelte/store';
 import { expect, vi } from 'vitest';
 import { render } from 'vitest-browser-svelte';
 import { page } from 'vitest/browser';
@@ -69,4 +71,22 @@ test('skips missing and repeated parts of a geocoder label', async ({ data }) =>
 
   await page.getByPlaceholder('search_places').fill('Paris');
   await expect.element(page.getByRole('button', { name: 'Paris, France' })).toBeVisible();
+});
+
+test('searches places in the interface language', async ({ data, api }) => {
+  const previous = get(lang);
+  lang.set('nb-NO');
+  data.addPlaces({ ...place, country: 'United States', countryCode: 'US', type: 'town' });
+
+  try {
+    await render(GeolocationPointPickerModal, { onClose: vi.fn() });
+
+    await page.getByPlaceholder('search_places').fill('Fixture');
+    await expect
+      .element(page.getByRole('button', { name: 'Fixture Crossing, Mesa County, Colorado, United States' }))
+      .toBeVisible();
+    expect(api.searchPlaces).toHaveBeenCalledWith({ params: { name: 'Fixture', lang: 'nb-NO,no,en' } });
+  } finally {
+    lang.set(previous);
+  }
 });

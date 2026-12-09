@@ -1,4 +1,4 @@
-import { getClosestAvailableLocale, langs } from '#lib/utils/i18n.ts';
+import { getClosestAvailableLocale, getPlaceSearchLanguage, langs } from '#lib/utils/i18n.ts';
 
 describe('i18n', () => {
   describe('loaders', () => {
@@ -64,6 +64,36 @@ describe('i18n', () => {
       expect(getClosestAvailableLocale(['zh-MO'], allLocales)).toBe('zh-Hant');
       expect(getClosestAvailableLocale(['zh-SG'], allLocales)).toBe('zh-Hans');
       expect(getClosestAvailableLocale(['zh-TW'], allLocales)).toBe('zh-Hant');
+    });
+  });
+
+  describe('getPlaceSearchLanguage', () => {
+    it.each([
+      { code: 'ja', expected: 'ja,en' },
+      { code: 'en', expected: 'en' },
+      { code: 'en-GB', expected: 'en-GB,en' },
+      { code: 'pt-BR', expected: 'pt-BR,en' },
+      { code: 'pt_BR', expected: 'pt-BR,en' },
+      { code: 'zh-Hans', expected: 'zh-Hans,en' },
+      { code: 'zh-Hant', expected: 'zh-Hant,en' },
+      { code: 'zh-CN', expected: 'zh-Hans,en' },
+      { code: 'zh-TW', expected: 'zh-Hant,en' },
+      { code: 'yue-Hant', expected: 'yue-Hant,zh-Hant,en' },
+      { code: 'sr-Latn', expected: 'sr-Latn,en' },
+      { code: 'sr-Cyrl', expected: 'sr-Cyrl,en' },
+      { code: 'nb-NO', expected: 'nb-NO,no,en' },
+      { code: 'nn', expected: 'nn,no,en' },
+      { code: 'fil', expected: 'fil,tl,en' },
+      { code: 'kmr', expected: 'kmr,ku,en' },
+      { code: 'gsw', expected: 'gsw,als,de,en' },
+      { code: 'swg', expected: 'swg,de,en' },
+      { code: 'lmo', expected: 'lmo,it,en' },
+      { code: 'es-419', expected: 'es,en' },
+      { code: 'dev', expected: undefined },
+      { code: '419', expected: undefined },
+      { code: '', expected: undefined },
+    ])('maps $code to $expected', ({ code, expected }) => {
+      expect(getPlaceSearchLanguage(code)).toBe(expected);
     });
   });
 });

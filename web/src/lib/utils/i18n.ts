@@ -1,4 +1,4 @@
-import type { Lang } from '#lib/constants.ts';
+import { defaultLang, type Lang } from '#lib/constants.ts';
 import { locale, t, waitLocale } from 'svelte-i18n';
 import { get, type Unsubscriber } from 'svelte/store';
 
@@ -30,6 +30,34 @@ const fileCodes = Object.keys(modules)
 export const convertBCP47 = (code: string) => code.replaceAll('_', '-');
 
 export const langCodes = fileCodes.map((code) => convertBCP47(code));
+
+// Place names are OSM name:<language> tags. These languages are mostly tagged under another key, or their readers
+// fall back to a written standard.
+const placeNameFallbacks: Record<string, string[]> = {
+  fil: ['tl'],
+  gsw: ['als', 'de'],
+  kmr: ['ku'],
+  lmo: ['it'],
+  nb: ['no'],
+  nn: ['no'],
+  swg: ['de'],
+  yue: ['zh-Hant'],
+};
+
+const placeSearchLanguagePattern = /^[a-z]+(?:-[a-z]+)*$/i;
+
+export const getPlaceSearchLanguage = (code: string) => {
+  const tag = convertBCP47(code);
+  const canonical = aliases[tag] ?? tag;
+  const [language] = canonical.split('-', 1);
+  const preferred = placeSearchLanguagePattern.test(canonical) ? canonical : language;
+  if (preferred === 'dev' || !placeSearchLanguagePattern.test(preferred)) {
+    return;
+  }
+
+  // Datasets store English names first, so a place without a name in the interface language keeps that name.
+  return [...new Set([preferred, ...(placeNameFallbacks[language] ?? []), defaultLang.code])].join(',');
+};
 
 // https://github.com/kaisermann/svelte-i18n/blob/780932a3e1270d521d348aac8ba03be9df309f04/src/runtime/stores/locale.ts#L11
 const getSubLocales = (locale: string) => {

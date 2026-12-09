@@ -10,9 +10,11 @@
   import { geolocationManager } from '#lib/managers/geolocation.manager.svelte.ts';
   import { queryClient } from '#lib/queries/client.ts';
   import { formatPlaceLabel, searchPlacesQuery } from '#lib/queries/search.query.ts';
+  import { lang } from '#lib/stores/preferences.store.ts';
   import type { LatLng } from '#lib/types.ts';
   import { delay } from '#lib/utils/asset-utils.ts';
   import { handleError } from '#lib/utils/handle-error.ts';
+  import { getPlaceSearchLanguage } from '#lib/utils/i18n.ts';
   import { type AssetResponseDto, type PlacesResponseDto } from '@immich/sdk';
   import { ConfirmModal, LoadingSpinner } from '@immich/ui';
   import { mdiMapMarkerMultipleOutline } from '@mdi/js';
@@ -103,7 +105,7 @@
       }
 
       queryClient
-        .query(searchPlacesQuery({ name: searchWord }))
+        .query(searchPlacesQuery({ name: searchWord, lang: getPlaceSearchLanguage($lang) }))
         .then((searchResult) => {
           // skip result when a newer search is happening
           if (latestSearchTimeout !== searchTimeout) {
