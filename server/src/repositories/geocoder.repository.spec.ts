@@ -95,20 +95,32 @@ describe(GeocoderRepository.name, () => {
     expect(await probes(root)).toEqual([]);
   });
 
-  it('never writes a link probe outside the dataset folder', async () => {
-    const volume = join(root, 'volume', 'datasets');
+  it('answers for a dataset folder that does not exist yet as for an empty one, without creating it', async () => {
+    const empty = join(root, 'empty');
+    await mkdir(empty);
+    const missing = join(root, 'volume', 'datasets');
     vi.mocked(writeFile).mockClear();
     vi.mocked(link).mockClear();
-    await expect(datasets.canLink(volume)).resolves.toBe(false);
-    await mkdir(volume, { recursive: true });
-    await expect(datasets.canLink(volume)).resolves.toBe(true);
+    await expect(datasets.canLink(missing)).resolves.toBe(await datasets.canLink(empty));
+    await expect(datasets.canLink(missing)).resolves.toBe(true);
+    await expect(readdir(join(root, 'volume'))).rejects.toThrow('ENOENT');
     const written = [
       ...vi.mocked(writeFile).mock.calls.map(([path]) => String(path)),
       ...vi.mocked(link).mock.calls.map(([, path]) => String(path)),
     ];
-    expect(written.length).toBeGreaterThan(0);
-    expect(written.every((path) => dirname(path) === volume)).toBe(true);
+    expect(written.every((path) => [root, empty].includes(dirname(path)))).toBe(true);
     expect(await probes(root)).toEqual([]);
+  });
+
+  it('sweeps stale link probes from the parent folders once the dataset folder exists', async () => {
+    const volume = join(root, 'volume', 'datasets');
+    const stale = `.link-probe-${Date.now() - GeocoderLinkProbeStaleAge - 1000}-a.source`;
+    const running = `.link-probe-${Date.now()}-b.source`;
+    for (const name of [stale, running]) {
+      await writeFile(join(root, name), '');
+    }
+    await datasets.init(volume);
+    expect(await probes(root)).toEqual([running]);
   });
 
   const placeSearchOptions = { lang: 'en-GB', lat: 0, lon: -108, zoom: 0 };

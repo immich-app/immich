@@ -62,6 +62,25 @@ const isMissing = (error: unknown) => (error as NodeJS.ErrnoException).code === 
 // A probe carries its start in its name, from this server's clock: a file server's mtime can run behind.
 const linkProbeName = () => `.link-probe-${Date.now()}-${randomUUID()}`;
 const linkProbeStart = (name: string) => Number(/^\.link-probe-(\d+)-/.exec(name)?.[1] ?? Number.NaN);
+const sweepLinkProbes = async (dir: string) => {
+  const staleBefore = Date.now() - GeocoderLinkProbeStaleAge;
+  for (const entry of await readdir(dir)) {
+    if (linkProbeStart(entry) < staleBefore) {
+      await rm(join(dir, entry), { force: true });
+    }
+  }
+};
+const nearestFolder = async (path: string): Promise<string> => {
+  try {
+    await stat(path);
+    return path;
+  } catch (error) {
+    if (isMissing(error) && dirname(path) !== path) {
+      return nearestFolder(dirname(path));
+    }
+    throw error;
+  }
+};
 const generationBytes = (files: Record<string, { size: number }>) =>
   Object.values(files).reduce((total, file) => total + file.size, 0);
 const stampedSearchBytes = (files: Record<string, { size: number }>) => {
@@ -226,10 +245,12 @@ export class GeocoderRepository {
     for (const dir of ['generations', 'staging', 'scratch', 'mirror-cache', 'readers', 'retired']) {
       await mkdir(join(root, dir), { recursive: true });
     }
-    const staleBefore = Date.now() - GeocoderLinkProbeStaleAge;
-    for (const entry of await readdir(root)) {
-      if (linkProbeStart(entry) < staleBefore) {
-        await rm(join(root, entry), { force: true });
+    await sweepLinkProbes(root);
+    // A probe for a dataset folder that didn't exist yet went into the nearest folder that did.
+    for (let dir = dirname(root); ; dir = dirname(dir)) {
+      await sweepLinkProbes(dir).catch(() => {});
+      if (dirname(dir) === dir) {
+        break;
       }
     }
     try {
@@ -459,9 +480,9 @@ export class GeocoderRepository {
     }
   }
 
-  /** Probes only inside the dataset folder, which init sweeps; a folder that doesn't exist yet can't confirm links. */
+  /** A dataset folder that doesn't exist yet links as its nearest existing parent does; init sweeps both. */
   async canLink(root: string, source?: string) {
-    const probe = join(root, linkProbeName());
+    const probe = join(source ? root : await nearestFolder(root).catch(() => root), linkProbeName());
     const local = probe + '.source';
     try {
       if (!source) await writeFile(local, '', { flag: 'wx' });
