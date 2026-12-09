@@ -926,13 +926,13 @@ export class GeocoderService extends BaseService {
     const { root } = this.paths;
     const date = fresh.latest.latest;
     const previous = fresh.builds[date].manifest.build.previous;
+    const state = await this.systemMetadataRepository.get(stateKey);
+    const { local, baseCopyBytes } = await this.servingPlanInputs(serving, await this.isBadGeneration(state));
     const request: geocoder.PlanRequest = {
       ...fresh,
       builds: { [date]: { ...fresh.builds[date] } },
-      local: serving.stamp.buildDate >= date && previous ? { ...serving.stamp, buildDate: previous } : serving.stamp,
-      baseCopyBytes: (await this.geocoderRepository.canLink(root, join(serving.path, '.generation.json')))
-        ? 0
-        : serving.dataBytes,
+      local: local && local.buildDate >= date && previous ? { ...local, buildDate: previous } : local,
+      baseCopyBytes,
     };
     await this.loadGeocoderChain(mirror, request, signal).catch(() => {});
     const plan = this.geocoderRepository.planUpdate(request);
@@ -1261,9 +1261,7 @@ export class GeocoderService extends BaseService {
   ) {
     const { root } = this.paths;
     await this.openServing(state.badGeneration, await this.preferredSeed(config));
-    const pointer = state.badGeneration && (await this.geocoderRepository.current(root));
-    const bad =
-      !!state.badGeneration && (pointer ? pointer === state.badGeneration : state.badGeneration.startsWith('bundled-'));
+    const bad = await this.isBadGeneration(state);
     if (repair && !(bad && repair === state.badGeneration)) {
       await save({ phase: GeocoderPhase.Ready });
       return JobStatus.Skipped;
@@ -1285,13 +1283,9 @@ export class GeocoderService extends BaseService {
       latest,
       wanted,
       builds: { [latest.latest]: { manifest } },
-      local: bad || this.openError ? null : (serving?.stamp ?? null),
+      ...(await this.servingPlanInputs(serving, bad)),
       // The plan kind doesn't depend on the search figures, which only size the staging.
       ...(budget ?? { searchBytes: 0, searchScratch: 0 }),
-      baseCopyBytes:
-        serving && !(await this.geocoderRepository.canLink(root, join(serving.path, '.generation.json')))
-          ? serving.dataBytes
-          : 0,
       availableBytes,
     };
     await this.loadGeocoderChain(config.mirrorUrl, request, signal);
@@ -1425,6 +1419,31 @@ export class GeocoderService extends BaseService {
     } finally {
       await this.geocoderRepository.resetStaging(root);
     }
+  }
+
+  /** Whether the dataset an integrity audit marked bad is still the one the pointer, or the bundled seed, serves. */
+  private async isBadGeneration(state: State | null) {
+    if (!state?.badGeneration) {
+      return false;
+    }
+
+    const pointer = await this.geocoderRepository.current(this.paths.root);
+    return pointer ? pointer === state.badGeneration : state.badGeneration.startsWith('bundled-');
+  }
+
+  /**
+  What an update plans from: the serving stamp, unless the serving dataset is bad or failed to open, and the copy of its
+  files a filesystem without hard links needs.
+  */
+  private async servingPlanInputs(serving: ServingGeneration | null, bad: boolean) {
+    const { root } = this.paths;
+    return {
+      local: bad || this.openError ? null : (serving?.stamp ?? null),
+      baseCopyBytes:
+        serving && !(await this.geocoderRepository.canLink(root, join(serving.path, '.generation.json')))
+          ? serving.dataBytes
+          : 0,
+    };
   }
 
   private async loadGeocoderChain(base: string, request: geocoder.PlanRequest, signal: AbortSignal) {

@@ -2180,6 +2180,43 @@ describe('geocoder presets', () => {
     },
   );
 
+  const servingStandard = (mocks: ReturnType<typeof presetSetup>['mocks'], buildDate = '2026-12-02') => {
+    const online = { ...catalog, build: { ...catalog.build, previous: '2026-12-02' } } as DatasetManifest;
+    mocks.geocoderMirror.target.mockResolvedValue({ latest, manifest: online });
+    const generation = {
+      ...serving,
+      name: 'live-standard',
+      path: '/datasets/generations/live-standard',
+      source: 'live' as const,
+      stamp: { ...stamp, buildDate, preset: GeocoderPreset.Standard },
+    };
+    mocks.geocoder.serving.mockReturnValue(generation);
+    mocks.geocoder.planUpdate.mockImplementation(({ local }) =>
+      local ? { ...patch, disk: { ...disk, total: 500 } } : { ...fresh, disk: { ...disk, total: 300 } },
+    );
+    return generation;
+  };
+
+  it('sizes the updates of a serving dataset marked bad as the fresh install the update check plans', async () => {
+    const { sut, mocks } = presetSetup();
+    const generation = servingStandard(mocks);
+    mocks.systemMetadata.get.mockResolvedValue({ badGeneration: generation.name });
+    mocks.geocoder.current.mockResolvedValue(generation.name);
+    const { presets } = await sut.getPresets({ updates: GeocoderUpdates.Mirror });
+    expect(presets[1].updateBytes).toBe(300);
+    expect(mocks.geocoder.planUpdate).not.toHaveBeenCalledWith(expect.objectContaining({ local: generation.stamp }));
+  });
+
+  it('sizes the updates of a serving dataset that failed to open as the fresh install the update check plans', async () => {
+    const { sut, mocks, config } = presetSetup();
+    const generation = servingStandard(mocks);
+    mocks.geocoder.current.mockRejectedValue(new Error('pointer unreadable'));
+    await sut.onBootstrap({ newConfig: config });
+    const { presets } = await sut.getPresets({ updates: GeocoderUpdates.Mirror });
+    expect(presets[1].updateBytes).toBe(300);
+    expect(mocks.geocoder.planUpdate).not.toHaveBeenCalledWith(expect.objectContaining({ local: generation.stamp }));
+  });
+
   it('keeps the fresh install figure for a serving dataset the mirror has no update plan for', async () => {
     const { sut, mocks } = presetSetup();
     mocks.geocoderMirror.target.mockResolvedValue({ latest, manifest: catalog });
