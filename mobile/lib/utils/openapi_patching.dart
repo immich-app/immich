@@ -67,14 +67,12 @@ final Map<String, Map<String, Object?>> openApiPatches = {
   'WorkflowResponseDto': {'logging': false},
   'AdminConfigDto': {
     'passkey': {'enabled': false, 'domain': null, 'additionalDomains': const []},
+    'upload': {'maxSize': null, 'minSize': 1, 'maxAppendSize': null, 'minAppendSize': null, 'maxAge': 259200},
   },
   'AdminConfigGeneratedImageDto': {'effort': 'medium'},
   'AdminConfigGeneratedFullsizeImageDto': {'effort': 'medium'},
   'AdminConfigNotificationsDto': {
     'apprise': {'enabled': false, 'url': '', 'configId': '', 'username': '', 'password': '', 'timeout': 20},
-  },
-  'AdminConfigBackupsDto': {
-    'upload': {'maxSize': null, 'minSize': 1, 'maxAppendSize': null, 'minAppendSize': null, 'maxAge': 259200},
   },
   'AdminConfigNightlyTasksDto': {'removeStaleUploads': true},
   'UserConfigDto': {

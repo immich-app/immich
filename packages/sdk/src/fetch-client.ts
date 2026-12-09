@@ -62,21 +62,8 @@ export type AdminConfigDatabaseBackupDto = {
     /** Keep last amount */
     keepLastAmount: number;
 };
-export type AdminConfigUploadBackupDto = {
-    /** Lifetime of an incomplete upload in seconds */
-    maxAge: number;
-    /** Maximum content size of a single upload request in bytes */
-    maxAppendSize: number | null;
-    /** Maximum upload size in bytes */
-    maxSize: number | null;
-    /** Minimum content size of a single upload request in bytes */
-    minAppendSize: number | null;
-    /** Minimum size in bytes of an upload that is not sent in one request */
-    minSize: number;
-};
 export type AdminConfigBackupsDto = {
     database: AdminConfigDatabaseBackupDto;
-    upload: AdminConfigUploadBackupDto;
 };
 export type AdminConfigFFmpegRealtimeDto = {
     /** Enable real-time HLS transcoding (alpha) */
@@ -442,6 +429,18 @@ export type AdminConfigTrashDto = {
     /** Enabled */
     enabled: boolean;
 };
+export type AdminConfigUploadDto = {
+    /** Lifetime of an incomplete upload in seconds */
+    maxAge: number;
+    /** Maximum content size of a single upload request in bytes */
+    maxAppendSize: number | null;
+    /** Maximum upload size in bytes */
+    maxSize: number | null;
+    /** Minimum content size of a single upload request in bytes */
+    minAppendSize: number | null;
+    /** Minimum size in bytes of an upload that is not sent in one request */
+    minSize: number;
+};
 export type AdminConfigUserDto = {
     /** Delete delay */
     deleteDelay: number;
@@ -469,6 +468,7 @@ export type AdminConfigDto = {
     templates: AdminConfigTemplatesDto;
     theme: AdminConfigThemeDto;
     trash: AdminConfigTrashDto;
+    upload: AdminConfigUploadDto;
     user: AdminConfigUserDto;
 };
 export type AdminConfigFieldSourceDto = {

@@ -87,7 +87,7 @@ const setCompleteHeader = (res: Response, interopVersion: number | undefined, is
 
 const requestKey = (auth: AuthDto, assetId: string) => `${auth.user.id}/${assetId}`;
 
-const getUploadLimits = ({ upload }: SystemConfig['backup'], createdAt?: Date) => {
+const getUploadLimits = (upload: SystemConfig['upload'], createdAt?: Date) => {
   const age = createdAt ? Math.floor((Date.now() - createdAt.getTime()) / 1000) : 0;
   const limits = {
     'max-size': upload.maxSize,
@@ -118,11 +118,11 @@ export class AssetUploadService extends BaseService {
   async startUpload(auth: AuthDto, req: IncomingMessage, res: Response, dto: StartUploadDto): Promise<void> {
     requireUploadAccess(auth);
     const { isComplete, checksum, assetData, uploadLength, contentLength, version } = dto;
-    const { backup } = await this.getConfig({ withCache: true });
+    const { upload: limits } = await this.getConfig({ withCache: true });
 
-    res.setHeader('Upload-Limit', getUploadLimits(backup));
+    res.setHeader('Upload-Limit', getUploadLimits(limits));
     setCompleteHeader(res, version, false);
-    const { minSize, maxSize } = backup.upload;
+    const { minSize, maxSize } = limits;
     if (!uploadLength || (!isComplete && uploadLength < minSize) || (maxSize !== null && uploadLength > maxSize)) {
       throw new BadRequestException('Upload length must be known and within the upload limits');
     }
@@ -144,7 +144,7 @@ export class AssetUploadService extends BaseService {
     const isDuplicate = !!createdAt;
     const location = `/api/uploads/${id}`;
     if (version) {
-      sendInterimResponse(res, location, version, getUploadLimits(backup, createdAt));
+      sendInterimResponse(res, location, version, getUploadLimits(limits, createdAt));
       if (isDuplicate) {
         // closing without a final response makes the client do offset retrieval and resume
         return closeConnection(res);
@@ -251,7 +251,7 @@ export class AssetUploadService extends BaseService {
 
   async getUploadStatus(auth: AuthDto, res: Response, id: string, { version }: GetUploadStatusDto): Promise<void> {
     requireUploadAccess(auth);
-    const { backup } = await this.getConfig({ withCache: true });
+    const { upload: limits } = await this.getConfig({ withCache: true });
     this.abortExistingRequest(auth, id);
     await using trx = await this.databaseRepository.transaction('read committed');
     await this.databaseRepository.acquireUuidLock(id, trx);
@@ -264,21 +264,21 @@ export class AssetUploadService extends BaseService {
     setCompleteHeader(res, version, upload.size === null);
     res.status(204).setHeader('Upload-Offset', offset.toString()).setHeader('Cache-Control', 'no-store');
     res.setHeader('Upload-Length', (upload.size ?? offset).toString());
-    res.setHeader('Upload-Limit', getUploadLimits(backup, upload.createdAt)).send();
+    res.setHeader('Upload-Limit', getUploadLimits(limits, upload.createdAt)).send();
   }
 
   async getUploadOptions(res: Response): Promise<void> {
-    const { backup } = await this.getConfig({ withCache: true });
+    const { upload: limits } = await this.getConfig({ withCache: true });
     res
       .setHeader('Accept-Patch', 'application/partial-upload')
-      .setHeader('Upload-Limit', getUploadLimits(backup))
+      .setHeader('Upload-Limit', getUploadLimits(limits))
       .send();
   }
 
   @OnJob({ name: JobName.AssetUploadCleanupQueueAll, queue: QueueName.BackgroundTask })
   async removeStaleUploads(): Promise<void> {
     const config = await this.getConfig({ withCache: false });
-    const createdBefore = DateTime.now().minus({ seconds: config.backup.upload.maxAge }).toJSDate();
+    const createdBefore = DateTime.now().minus({ seconds: config.upload.maxAge }).toJSDate();
     const uploads = this.assetJobRepository.streamForAssetUploadCleanupJob(createdBefore);
     for await (const batch of batched(uploads)) {
       await this.jobRepository.queueAll(batch.map((data) => ({ name: JobName.AssetUploadCleanup, data })));

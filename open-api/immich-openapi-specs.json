@@ -19950,14 +19950,10 @@
         "properties": {
           "database": {
             "$ref": "#/components/schemas/AdminConfigDatabaseBackupDto"
-          },
-          "upload": {
-            "$ref": "#/components/schemas/AdminConfigUploadBackupDto"
           }
         },
         "required": [
-          "database",
-          "upload"
+          "database"
         ],
         "type": "object"
       },
@@ -20071,6 +20067,9 @@
           "trash": {
             "$ref": "#/components/schemas/AdminConfigTrashDto"
           },
+          "upload": {
+            "$ref": "#/components/schemas/AdminConfigUploadDto"
+          },
           "user": {
             "$ref": "#/components/schemas/AdminConfigUserDto"
           }
@@ -20098,6 +20097,7 @@
           "templates",
           "theme",
           "trash",
+          "upload",
           "user"
         ],
         "type": "object"
@@ -21250,7 +21250,7 @@
         ],
         "type": "object"
       },
-      "AdminConfigUploadBackupDto": {
+      "AdminConfigUploadDto": {
         "properties": {
           "maxAge": {
             "description": "Lifetime of an incomplete upload in seconds",
