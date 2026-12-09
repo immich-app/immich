@@ -1469,6 +1469,15 @@ const sweepSetup = (servedFor: number, network = false) => {
   mocks.geocoder.currentSince.mockResolvedValue(Date.now() - servedFor);
   return context;
 };
+const removesRetired = () => {
+  const context = setup();
+  context.mocks.geocoder.current.mockResolvedValue('current');
+  context.mocks.geocoder.generations.mockResolvedValue(['current', 'previous']);
+  context.mocks.geocoder.retiredAt.mockResolvedValue(Date.now() - GeocoderCleanupDelay - 1000);
+  context.mocks.geocoder.removeGeneration.mockResolvedValue(true);
+  return context;
+};
+const failedForSpace = { phase: GeocoderPhase.Error, requiredBytes: 20, shortfall: 4 };
 
 describe('seed place search', () => {
   it('queues the seed index build before the dataset check on first start', async () => {
@@ -1710,16 +1719,6 @@ describe('seed place search', () => {
         changed: ['/admin/geocoder/presets'],
       });
     });
-
-    const removesRetired = () => {
-      const context = setup();
-      context.mocks.geocoder.current.mockResolvedValue('current');
-      context.mocks.geocoder.generations.mockResolvedValue(['current', 'previous']);
-      context.mocks.geocoder.retiredAt.mockResolvedValue(Date.now() - GeocoderCleanupDelay - 1000);
-      context.mocks.geocoder.removeGeneration.mockResolvedValue(true);
-      return context;
-    };
-    const failedForSpace = { phase: GeocoderPhase.Error, requiredBytes: 20, shortfall: 4 };
 
     it('tells admins to refresh the space figures once it removes a retired generation', async () => {
       const { sut, mocks } = removesRetired();

@@ -1048,10 +1048,16 @@ export class GeocoderService extends BaseService {
     );
     if (freed) {
       // An update that failed for space may fit now; its run replaces the shortfall the status shows.
-      const retry = updates === 'mirror' && !!(await this.systemMetadataRepository.get(stateKey))?.shortfall;
+      const state = await this.systemMetadataRepository.get(stateKey);
+      const retry = updates === 'mirror' && !!state?.shortfall;
       if (retry) {
         await this.jobRepository.queue(
-          await geocoderCheckJob(this.geocoderRepository, this.configRepository, this.cryptoRepository, reverseGeocoding),
+          await geocoderCheckJob(
+            this.geocoderRepository,
+            this.configRepository,
+            this.cryptoRepository,
+            reverseGeocoding,
+          ),
         );
       }
       // The preset figures quote the free space a removed copy gave back.
