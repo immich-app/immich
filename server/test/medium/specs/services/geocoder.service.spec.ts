@@ -478,7 +478,7 @@ describe('the seed place search index', () => {
     expect(microservices.queued()).toEqual([
       JobName.GeocoderSeedSearch,
       JobName.GeocoderCleanup,
-      JobName.GeocoderInstall,
+      JobName.GeocoderUpdate,
     ]);
 
     await microservices.sut.buildSeedSearch();
