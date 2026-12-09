@@ -366,5 +366,6 @@ export const GeocoderPlaceSearchWarning =
 export const GeocoderPlaceSearchBuildingWarning =
   'The place search index of the bundled dataset is being built. Place search finds no places until it is ready.';
 export const GeocoderSearchSizesMissing = 'The mirror has no search index sizes for this selection';
+export const GeocoderSelectionUnpublished = 'The mirror does not publish this combination of options';
 export const GeocoderLockWarning =
   'Multi-host geocoder volumes need server-side file locks. This mount keeps only the current and previous generations.';

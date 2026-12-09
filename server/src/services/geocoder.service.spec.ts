@@ -6,6 +6,7 @@ import {
   GeocoderPlaceSearchBuildingWarning,
   GeocoderPlaceSearchWarning,
   GeocoderSearchSizesMissing,
+  GeocoderSelectionUnpublished,
 } from 'src/constants.js';
 import { defaults, type SystemConfig } from 'src/dtos/config.dto.js';
 import {
@@ -2232,31 +2233,43 @@ describe('geocoder presets', () => {
     expect(result.presets.slice(1).every((card) => !card.available)).toBe(true);
   });
 
-  it('applies the Customise overrides and reports a builder constraint', async () => {
+  it.each([
+    {
+      reason: 'landmarks-needs-admin-minimal: The landmarks tier is the smallest mode its own',
+      error: GeocoderSelectionUnpublished,
+    },
+    { reason: 'unknown region: mars', error: 'unknown region: mars' },
+  ])('applies the Customise overrides and reports $reason as $error', async ({ reason, error }) => {
     const { sut, mocks, config } = presetSetup();
+    const constraint = {
+      id: 'landmarks-needs-admin-minimal',
+      message: 'The landmarks tier is the smallest mode its own',
+      when: { poi_tier: 'landmarks' },
+      requires: { mode: 'admin-minimal' },
+    };
     mocks.geocoder.cachedManifest.mockResolvedValue({
       mirror: config.reverseGeocoding.geocoder.mirrorUrl,
-      manifest: catalog,
+      manifest: { ...catalog, constraints: [constraint] },
     });
     mocks.geocoder.resolveSelection.mockImplementation((_manifest, { customize }) => {
-      if (customize.poiTier === 'major') {
-        throw new Error('admin-minimal-needs-no-poi: Admin minimal is the smallest set');
+      if (customize.poiTier === 'landmarks') {
+        throw new Error(reason);
       }
       return wanted;
     });
-    const { presets } = await sut.getPresets({ poiTier: 'major' });
+    const { presets } = await sut.getPresets({ poiTier: 'landmarks' });
     expect(presets[0]).toMatchObject({
       preset: GeocoderPreset.Cities,
       available: true,
       selection: null,
       downloadBytes: null,
-      error: 'admin-minimal-needs-no-poi: Admin minimal is the smallest set',
+      error,
     });
     expect(mocks.geocoder.resolveSelection).toHaveBeenCalledWith(
-      catalog,
+      expect.objectContaining({ constraints: [constraint] }),
       expect.objectContaining({
         preset: GeocoderPreset.Cities,
-        customize: { region: null, mode: null, quality: null, poiTier: 'major', water: null, names: null },
+        customize: { region: null, mode: null, quality: null, poiTier: 'landmarks', water: null, names: null },
       }),
     );
   });

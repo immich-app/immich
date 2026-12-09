@@ -15,6 +15,7 @@ import {
   GeocoderProgressInterval,
   GeocoderReconcileCron,
   GeocoderSearchSizesMissing,
+  GeocoderSelectionUnpublished,
   GeocoderSeedSearchDir,
   GeocoderValidationTimeout,
   GeocoderWeeklyAuditBytes,
@@ -892,7 +893,10 @@ export class GeocoderService extends BaseService {
         ...(!budget && !bundled && { error: GeocoderSearchSizesMissing }),
       };
     } catch (error) {
-      return { ...card, available: true, error: errorMessage(error) };
+      const message = errorMessage(error);
+      // The catalog names the rule a selection breaks by its id, for the catalog's authors rather than the admin.
+      const unpublished = manifest.constraints?.some(({ id }) => message.startsWith(`${id}: `));
+      return { ...card, available: true, error: unpublished ? GeocoderSelectionUnpublished : message };
     }
   }
 
