@@ -4,6 +4,7 @@ import {
   formatAbout,
   formatAxisValue,
   formatDatasetDate,
+  formatDownloadBytes,
   formatFreeBytes,
   formatRequiredBytes,
   formatShortfall,
@@ -162,6 +163,27 @@ it.each([
 it('rounds the nightly bound strictly above the measured download', () => {
   expect(nightlyUpperBound(4 * 1024 ** 2, 'en')).toBe('5 MiB');
   expect(nightlyUpperBound(4200, 'en')).toBe('5 KiB');
+});
+
+const mebibyte = 1024 ** 2;
+
+it.each([
+  [82_173_073, '78.4 MiB'],
+  [999.94 * mebibyte, '999.9 MiB'],
+  [999.96 * mebibyte, '1 GiB'],
+  [1000 * mebibyte, '1 GiB'],
+  [1023 * mebibyte, '1 GiB'],
+  [1.26 * 1024 * mebibyte, '1.3 GiB'],
+])('reads a download of %d bytes in the unit a requirement takes: %s', (bytes, expected) => {
+  expect(formatDownloadBytes(bytes, 'en').replaceAll('\u{A0}', ' ')).toBe(expected);
+});
+
+it.each([
+  [999.5 * mebibyte, '1 GiB'],
+  [1000.5 * mebibyte, '1 GiB'],
+  [998.5 * mebibyte, '999 MiB'],
+])('reads the nightly bound above %d bytes in the unit a requirement takes: %s', (bytes, expected) => {
+  expect(nightlyUpperBound(bytes, 'en').replaceAll('\u{A0}', ' ')).toBe(expected);
 });
 
 it('labels known axes with optional numeric metadata and preserves new publisher values', async () => {

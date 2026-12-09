@@ -1,7 +1,6 @@
 <script lang="ts">
   import FormatMessage from '#lib/elements/FormatMessage.svelte';
   import { locale } from '#lib/stores/preferences.store.ts';
-  import { getByteUnitString } from '#lib/utils/byte-units.ts';
   import {
     axisOptions,
     datasetChoices,
@@ -11,6 +10,7 @@
     fields,
     formatAbout,
     formatAxisValue,
+    formatDownloadBytes,
     formatFreeBytes,
     formatRequiredBytes,
     formatShortfall,
@@ -109,7 +109,7 @@
   $effect(() => {
     if (unavailable) reserveNotice = true;
   });
-  const bytes = (n: number) => getByteUnitString(n, $locale);
+  const bytes = (n: number) => formatDownloadBytes(n, $locale);
   const required = (n: number) => formatRequiredBytes(n, $locale);
   const figureFormats = { downloadBytes: bytes, diskBytes: required, updateBytes: required };
   const shortfallText = (need: number | null | undefined) =>

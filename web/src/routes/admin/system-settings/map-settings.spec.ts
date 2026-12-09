@@ -1254,6 +1254,21 @@ describe('reverse geocoding settings', () => {
     }
   });
 
+  test('reads a download in the unit its disk use takes', async ({ data, render, app }) => {
+    enableGeocoder(data);
+    Object.assign(data.geocoderPresets.presets[1], { downloadBytes: 1000 * 1024 ** 2, diskBytes: 1000 * 1024 ** 2 });
+    await render(Page, load);
+    await open(app);
+    addMessages('en', en);
+    await locale.set('en');
+    try {
+      await expect.element(page.getByText('1 GiB on disk', { exact: true })).toBeVisible();
+      await expect.element(page.getByText('1 GiB download', { exact: true })).toBeVisible();
+    } finally {
+      await locale.set('dev');
+    }
+  });
+
   test('keeps each separator at the end of the line before a size line breaks, at every width', async ({
     data,
     render,

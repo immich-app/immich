@@ -6,11 +6,11 @@
     updateGeocoderDatasetMutation,
   } from '#lib/queries/geocoder.query.ts';
   import { locale } from '#lib/stores/preferences.store.ts';
-  import { getByteUnitString } from '#lib/utils/byte-units.ts';
   import {
     datasetNames,
     formatAxisValue,
     formatDatasetDate,
+    formatDownloadBytes,
     formatRequiredBytes,
     formatShortfall,
     unbroken,
@@ -56,7 +56,7 @@
   const installAction = $derived(
     pendingInstall && !queued && !unresolved && (!status?.phase || status.phase === GeocoderPhase.Ready),
   );
-  const bytes = (value: number) => getByteUnitString(value, $locale);
+  const bytes = (value: number) => formatDownloadBytes(value, $locale);
   const checkedAgo = (lastCheck: string) => {
     const checked = DateTime.fromISO(lastCheck);
     return checked.diffNow().as('minutes') > -1 ? $t('just_now') : checked.setLocale($locale).toRelative();

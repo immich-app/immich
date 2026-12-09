@@ -1,11 +1,5 @@
 import { dateFormats } from '#lib/constants.ts';
-import {
-  convertFromBytes,
-  convertToBytes,
-  getByteUnitString,
-  getBytesWithUnit,
-  type ByteUnit,
-} from '#lib/utils/byte-units.ts';
+import { convertFromBytes, convertToBytes, getBytesWithUnit, type ByteUnit } from '#lib/utils/byte-units.ts';
 import type { getFormatter } from '#lib/utils/i18n.ts';
 import {
   GeocoderPreset,
@@ -150,6 +144,15 @@ const requirement: UnitRule = { round: Math.ceil, moveAt: nextUnitAt };
 /** Rounds down, so free space never reads as more room than the server has, nor as less than a smaller free space. */
 const freeSpace: UnitRule = { round: Math.floor, moveAt: freeNextUnitAt };
 
+/** Rounds to the nearest tenth, with the unit step of a requirement, so a download reads in the unit of its disk use. */
+const download: UnitRule = { round: Math.round, moveAt: nextUnitAt };
+
+/** The next whole unit above, so a size reads as under it. */
+const upperBound: UnitRule = {
+  round: (tenths) => (Math.floor(tenths / tenthsPerUnit) + 1) * tenthsPerUnit,
+  moveAt: nextUnitAt,
+};
+
 const inReadableUnit = ({ tenths, unit }: ShownSize, rule: UnitRule): ShownSize =>
   tenths >= rule.moveAt * tenthsPerUnit
     ? inReadableUnit(
@@ -173,6 +176,8 @@ const formatSize = ({ tenths, unit }: ShownSize, locale: string) =>
 export const formatRequiredBytes = (bytes: number, locale: string) => formatSize(requiredSize(bytes), locale);
 
 export const formatFreeBytes = (bytes: number, locale: string) => formatSize(freeSize(bytes), locale);
+
+export const formatDownloadBytes = (bytes: number, locale: string) => formatSize(shownSize(bytes, download), locale);
 
 /** The shown requirement less the shown free space, in tenths of the smaller of their two units. */
 const shownGap = (requiredBytes: number, freeBytes: number): ShownSize => {
@@ -341,8 +346,4 @@ export function formatUpdateSeconds([low, high]: number[], t: Translate) {
   return t(key, { values: { low: duration(low), high: duration(high) } });
 }
 
-export function nightlyUpperBound(bytes: number, locale: string) {
-  const [, unit] = getBytesWithUnit(bytes);
-  const unitBytes = convertToBytes(1, unit);
-  return getByteUnitString((Math.floor(bytes / unitBytes) + 1) * unitBytes, locale);
-}
+export const nightlyUpperBound = (bytes: number, locale: string) => formatSize(shownSize(bytes, upperBound), locale);
