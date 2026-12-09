@@ -30041,14 +30041,16 @@
           1,
           2,
           3,
-          4
+          4,
+          5
         ],
         "type": "integer",
         "x-enum-varnames": [
           "FeatureLevel",
           "Passkeys",
           "SyncPendingReset",
-          "AlbumPinning"
+          "AlbumPinning",
+          "ResumableUploads"
         ]
       },
       "ServerFeaturesDto": {
