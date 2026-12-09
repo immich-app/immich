@@ -481,7 +481,7 @@ describe(GeocoderRepository.name, () => {
     expect(datasets.serving()?.path).toBe(live);
     await rm(join(root, 'current'));
     expect(await service['reloadReader']({ root, seed })).toContain('missing');
-    expect(await service['sweepRetired'](root)).toBe(true);
+    expect(await service['sweepRetired'](root)).toEqual({ pending: true, freed: false });
     await expect(readFile(join(live, '.generation.json'))).resolves.toBeDefined();
     await writeFile(join(root, 'current'), 'latest');
     await service['reloadReader']({ root, seed });
@@ -510,7 +510,7 @@ describe(GeocoderRepository.name, () => {
     const marker = join(root, 'retired', 'restored');
     await writeFile(marker, 'recoverable');
     await utimes(marker, new Date(0), new Date(0));
-    expect(await service['sweepRetired'](root)).toBe(true);
+    expect(await service['sweepRetired'](root)).toEqual({ pending: true, freed: false });
     await expect(readFile(marker, 'utf8')).resolves.toBe('recoverable');
   });
 
@@ -616,11 +616,11 @@ describe(GeocoderRepository.name, () => {
       const disk = vi
         .spyOn(datasets, 'disk')
         .mockResolvedValue({ availableBytes: 0, network: true, unsafeLocks: true });
-      expect(await service['sweepRetired'](root)).toBe(false);
+      expect(await service['sweepRetired'](root)).toEqual({ pending: false, freed: true });
       const remaining = await datasets.generations(root);
       expect(remaining.sort()).toEqual(['current', 'recent']);
       disk.mockRestore();
-      expect(await service['sweepRetired'](root)).toBe(true);
+      expect(await service['sweepRetired'](root)).toEqual({ pending: true, freed: false });
       expect(await datasets.leasedGenerations(root)).toEqual([]);
       await expect(readFile(join(root, 'retired', 'recent'))).resolves.toHaveLength(0);
       await expect(readFile(join(root, 'retired', 'old'))).rejects.toThrow('ENOENT');
