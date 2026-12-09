@@ -3,6 +3,7 @@ import { queryClient } from '#lib/queries/client.ts';
 import { QueryKeys } from '#lib/queries/query-keys.ts';
 import { Route } from '#lib/route.ts';
 import type { MockData } from '#test/common/data.ts';
+import type { MockApi } from '#test/common/dispatcher.ts';
 import type { App } from '#test/unit/app.ts';
 import { test } from '#test/unit/fixtures.ts';
 import {
@@ -833,6 +834,26 @@ describe('reverse geocoding settings', () => {
       } finally {
         await locale.set('dev');
       }
+    },
+  );
+
+  test.for<[string, (data: MockData, api: MockApi) => void]>([
+    ['is loading', (_, api) => api.on({ getGeocoderStatus: () => new Promise(() => {}) })],
+    [
+      'has failed',
+      (_, api) => api.on({ getGeocoderStatus: () => ({ status: 500, json: { message: 'failed', statusCode: 500 } }) }),
+    ],
+    ['says nothing serves photos', (data) => void (data.geocoderStatus.serving = null)],
+  ])(
+    'says new photos keep the dataset in use now rather than naming Cities while the status %s',
+    async ([, arrange], { data, api, render, app }) => {
+      enableGeocoder(data);
+      arrange(data, api);
+      await render(Page, load);
+      await open(app);
+      await preset('admin.geocoder_custom').click();
+      await expect.element(page.getByText('admin.geocoder_after_save_in_use', { exact: true })).toBeVisible();
+      await expect.element(page.getByText('admin.geocoder_after_save', { exact: true })).not.toBeInTheDocument();
     },
   );
 

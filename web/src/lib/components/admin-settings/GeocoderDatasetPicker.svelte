@@ -74,7 +74,7 @@
     edited = false,
     savedBase,
     savedSelection = {},
-    servingName = GeocoderPreset.Cities,
+    servingName,
     customUnavailable = false,
     onRetryCustom,
     settings = false,
@@ -579,9 +579,9 @@
               {/if}
             </div>
             {#if settings && edited}<p class="text-sm text-neutral-600 dark:text-neutral-400">
-                {servingName === 'custom'
-                  ? $t('admin.geocoder_after_save_in_use')
-                  : $t('admin.geocoder_after_save', { values: { dataset: $t(datasetNames[servingName]) } })}
+                {servingName && servingName !== 'custom'
+                  ? $t('admin.geocoder_after_save', { values: { dataset: $t(datasetNames[servingName]) } })
+                  : $t('admin.geocoder_after_save_in_use')}
               </p>{/if}
           {:else if row === GeocoderPreset.Max || shortfall}
             {@render warning([
