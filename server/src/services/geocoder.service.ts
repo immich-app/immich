@@ -190,7 +190,19 @@ export class GeocoderService extends BaseService {
 
   private async target(config: GeocoderConfig, signal: AbortSignal) {
     const { latest, manifest } = await this.geocoderMirrorRepository.target(config.mirrorUrl, signal);
-    return { latest, manifest, wanted: this.geocoderRepository.resolveSelection(manifest, config) };
+    return { latest, manifest, wanted: this.resolveSelection(manifest, config) };
+  }
+
+  /** The catalog names the rule a selection breaks by its id, which is for the catalog's authors rather than the admin. */
+  private resolveSelection(manifest: geocoder.Manifest, config: SelectionChoice) {
+    try {
+      return this.geocoderRepository.resolveSelection(manifest, config);
+    } catch (error) {
+      const message = errorMessage(error);
+      throw manifest.constraints?.some(({ id }) => message.startsWith(`${id}: `))
+        ? new Error(GeocoderSelectionUnpublished)
+        : error;
+    }
   }
 
   private cachedManifest(config: GeocoderConfig) {
@@ -233,7 +245,7 @@ export class GeocoderService extends BaseService {
     }
     try {
       const choice = { preset, customize: defaults.reverseGeocoding.geocoder.customize };
-      return mapSelection(this.geocoderRepository.resolveSelection(manifest, choice));
+      return mapSelection(this.resolveSelection(manifest, choice));
     } catch {
       return null;
     }
@@ -254,7 +266,7 @@ export class GeocoderService extends BaseService {
   private async knownSelection(config: GeocoderConfig, manifest: geocoder.Manifest | null) {
     if (manifest) {
       try {
-        return this.geocoderRepository.resolveSelection(manifest, config);
+        return this.resolveSelection(manifest, config);
       } catch {
         return null;
       }
@@ -320,7 +332,7 @@ export class GeocoderService extends BaseService {
       try {
         const manifest = await this.cachedManifest(config);
         if (manifest) {
-          this.geocoderRepository.resolveSelection(manifest, config);
+          this.resolveSelection(manifest, config);
         }
         await this.chooseSeed(config, manifest);
       } catch (error) {
@@ -763,7 +775,7 @@ export class GeocoderService extends BaseService {
       await Promise.allSettled(
         missing.map(async (preset) => {
           const choice = { ...config, preset, customize: defaults.reverseGeocoding.geocoder.customize };
-          const wanted = this.geocoderRepository.resolveSelection(target.manifest, choice);
+          const wanted = this.resolveSelection(target.manifest, choice);
           const budget = this.geocoderRepository.searchBudget(target.manifest, wanted);
           if (!budget) return;
           const request = {
@@ -810,7 +822,7 @@ export class GeocoderService extends BaseService {
         buildVersion: previousManifest.build.version,
         patchVersion: previousManifest.build.patch_version,
         preset: config.preset,
-        selection: this.geocoderRepository.resolveSelection(previousManifest, config),
+        selection: this.resolveSelection(previousManifest, config),
       },
     });
     return plan.kind === 'patch' ? plan.bytes : null;
@@ -850,7 +862,7 @@ export class GeocoderService extends BaseService {
     );
     if (!offered) return fallback;
     try {
-      const wanted = datasets.resolveSelection(manifest, config);
+      const wanted = this.resolveSelection(manifest, config);
       const { date, version, patch_version } = manifest.build;
       const budget = datasets.searchBudget(manifest, wanted);
       const serving = datasets.serving();
@@ -910,10 +922,7 @@ export class GeocoderService extends BaseService {
         ...(!budget && !bundled && { error: GeocoderSearchSizesMissing }),
       };
     } catch (error) {
-      const message = errorMessage(error);
-      // The catalog names the rule a selection breaks by its id, for the catalog's authors rather than the admin.
-      const unpublished = manifest.constraints?.some(({ id }) => message.startsWith(`${id}: `));
-      return { ...card, available: true, error: unpublished ? GeocoderSelectionUnpublished : message };
+      return { ...card, available: true, error: errorMessage(error) };
     }
   }
 
@@ -1297,6 +1306,7 @@ export class GeocoderService extends BaseService {
           shortfall: undefined,
           requiredBytes: undefined,
           download: undefined,
+          selectionUnpublished: undefined,
         };
         const cancel = new AbortController();
         this.active = { config, cancel };
@@ -1314,8 +1324,13 @@ export class GeocoderService extends BaseService {
             );
             return JobStatus.Skipped;
           }
-          // A shortfall has its own alert, which the status builds from its figures in the admin's language.
-          await save({ phase: GeocoderPhase.Error, error: state.shortfall ? undefined : String(error) });
+          // A shortfall and an unpublished selection have their own alerts, which the status gives in the admin's language.
+          const selectionUnpublished = errorMessage(error) === GeocoderSelectionUnpublished || undefined;
+          await save({
+            phase: GeocoderPhase.Error,
+            error: state.shortfall || selectionUnpublished ? undefined : String(error),
+            selectionUnpublished,
+          });
           throw error;
         } finally {
           this.downloadingCheck = undefined;

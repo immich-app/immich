@@ -110,6 +110,10 @@ export class GeocoderStatusResponseDto extends createZodDto({
   badGeneration: z.string().optional().describe('Generation quarantined after an integrity failure'),
   requiredBytes: z.int().optional().describe('Bytes required to stage the update'),
   shortfall: z.int().optional().describe('Additional free bytes required to stage the update'),
+  selectionUnpublished: z
+    .boolean()
+    .optional()
+    .describe('Whether the latest check failed because the mirror publishes no dataset for the configured options'),
   error: z.string().optional().describe('Dataset error or filesystem warning'),
   credits: z.array(GeocoderCreditSchema).describe('Credits for the serving dataset'),
   geocodeRequest: geocodeRequest.optional().describe('Re-geocode request waiting for the selected dataset'),
@@ -290,6 +294,7 @@ export function mapGeocoderStatus(
     lastCheck: state?.lastCheck,
     requiredBytes: state?.requiredBytes,
     shortfall: state?.shortfall,
+    selectionUnpublished: state?.selectionUnpublished,
     badGeneration: state?.badGeneration,
   };
 }

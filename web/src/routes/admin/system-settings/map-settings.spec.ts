@@ -1075,6 +1075,20 @@ describe('reverse geocoding settings', () => {
     expect(document.body.textContent).not.toContain(unpublished);
   });
 
+  test('says in the interface language in the status that the mirror does not publish the saved combination', async ({
+    data,
+    render,
+    app,
+  }) => {
+    enableGeocoder(data);
+    Object.assign(data.geocoderStatus, { phase: GeocoderPhase.Error, selectionUnpublished: true });
+    await render(Page, load);
+    await open(app);
+    const status = page.getByRole('region', { name: 'admin.geocoder_status' });
+    await expect.element(status.getByText('admin.geocoder_selection_unpublished')).toBeVisible();
+    await expect.element(status.getByText('admin.geocoder_ready')).not.toBeInTheDocument();
+  });
+
   test('names the missing dataset when updates are off and the selection cannot be resolved', async ({
     data,
     render,

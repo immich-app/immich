@@ -487,6 +487,32 @@ describe(GeocoderService.name, () => {
     expect(status.error).toBeUndefined();
   });
 
+  it('records a check of a combination the mirror does not publish without the rule id the catalog gives it', async () => {
+    const { sut, mocks } = setup();
+    const rule = 'admin-minimal-needs-simplified';
+    const catalog = {
+      ...manifest,
+      constraints: [{ id: rule, when: { mode: 'admin-minimal' }, requires: { quality: 'simplified' } }],
+    } as DatasetManifest;
+    mocks.geocoderMirror.target.mockResolvedValue({ latest, manifest: catalog });
+    mocks.geocoder.resolveSelection.mockImplementation(() => {
+      throw new Error(`${rule}: Cities and towns need simplified boundaries`);
+    });
+    let state: SystemMetadata[typeof key] | null = null;
+    mocks.systemMetadata.get.mockImplementation(() => Promise.resolve(state));
+    mocks.systemMetadata.set.mockImplementation((_key, value) => {
+      state = value as typeof state;
+      return Promise.resolve();
+    });
+
+    await expect(sut.update({})).rejects.toThrow(GeocoderSelectionUnpublished);
+
+    const status = await sut.getStatus();
+    expect(status).toMatchObject({ phase: GeocoderPhase.Error, selectionUnpublished: true });
+    expect(status.error).toBeUndefined();
+    expect(JSON.stringify(status)).not.toContain(rule);
+  });
+
   it('rejects a cached host-only preset offline even if its old stamp still matches', async () => {
     const { sut, mocks, config } = setup();
     config.reverseGeocoding.geocoder.updates = GeocoderUpdates.Off;

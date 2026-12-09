@@ -25433,6 +25433,10 @@
             "minimum": -9007199254740991,
             "type": "integer"
           },
+          "selectionUnpublished": {
+            "description": "Whether the latest check failed because the mirror publishes no dataset for the configured options",
+            "type": "boolean"
+          },
           "serving": {
             "anyOf": [
               {

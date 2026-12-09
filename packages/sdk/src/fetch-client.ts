@@ -743,6 +743,8 @@ export type GeocoderStatusResponseDto = {
     placeSearch: GeocoderPlaceSearch;
     /** Bytes required to stage the update */
     requiredBytes?: number;
+    /** Whether the latest check failed because the mirror publishes no dataset for the configured options */
+    selectionUnpublished?: boolean;
     /** Generation currently open on this worker */
     serving: GeocoderGenerationDto | null;
     /** Additional free bytes required to stage the update */

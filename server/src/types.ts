@@ -544,6 +544,8 @@ export interface SystemMetadata extends Record<SystemMetadataKey, Record<string,
     };
     requiredBytes?: number;
     shortfall?: number;
+    /** Whether the last check failed because the mirror publishes no dataset for the saved combination of options. */
+    selectionUnpublished?: boolean;
     /** The bundled generation whose place search index the last seed search job built, or failed to build. */
     seedSearch?: { name: string; state: GeocoderPlaceSearch; error?: string; shortfall?: number };
     /** The free space the next update of the serving dataset needs, null where the fresh install figure stands. */

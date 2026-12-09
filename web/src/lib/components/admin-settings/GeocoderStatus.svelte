@@ -44,7 +44,11 @@
     status && (queued || !status.desiredSelection || !serving || isGeocoderInstalling(status)),
   );
   const ready = $derived(
-    serving && !pendingInstall && (status?.phase === GeocoderPhase.Ready || !status?.phase) && !status?.error,
+    serving &&
+      !pendingInstall &&
+      (status?.phase === GeocoderPhase.Ready || !status?.phase) &&
+      !status?.error &&
+      !status?.selectionUnpublished,
   );
   const servingName = $derived(
     serving?.custom ? $t(datasetNames.custom) : presetTitle(serving?.preset) || serving?.name,
@@ -208,9 +212,10 @@
         })}
       </Alert>
     {/if}
-    {#if status.error}
+    {#if status.selectionUnpublished || status.error}
       <Alert size="small" color="danger" title={$t('admin.geocoder_error')}>
-        <Text size="small">{status.error}</Text>
+        {#if status.selectionUnpublished}<Text size="small">{$t('admin.geocoder_selection_unpublished')}</Text>{/if}
+        {#if status.error}<Text size="small">{status.error}</Text>{/if}
       </Alert>
     {/if}
     {#if status.networkFilesystem}
