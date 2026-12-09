@@ -137,6 +137,33 @@ it.each([
 });
 
 it.each([
+  [19, '19'],
+  [1234, '1.2K'],
+  [93_485, '93K'],
+  [185_066, '190K'],
+  [719_111, '720K'],
+  [999_999, '1M'],
+  [3_559_796, '3.6M'],
+  [24_512_345, '24.5M'],
+  [245_123_456, '245M'],
+])(
+  'shortens an about count of %d to two significant digits below a million and one decimal above',
+  (count, expected) => {
+    expect(formatAbout({ count }, 'en', { countDisplay: 'short' })).toBe(expected);
+  },
+);
+
+it.each([
+  ['de', ['720.000', '3,6\u{A0}Mio.', '24,5\u{A0}Mio.']],
+  ['ja', ['72万', '361万', '2450万']],
+  ['ru', ['720\u{A0}тыс.', '3,6\u{A0}млн', '24,5\u{A0}млн']],
+  ['he', ['720K\u{200F}', '3.6M\u{200F}', '24.5M\u{200F}']],
+])('shortens an about count in the user locale %s', (locale, expected) => {
+  const counts = [719_111, 3_612_345, 24_512_345];
+  expect(counts.map((count) => formatAbout({ count }, locale, { countDisplay: 'short' }))).toEqual(expected);
+});
+
+it.each([
   [404 * mib, 401 * mib, '404 MiB', '401 MiB'],
   [Math.round(7.74 * gib), Math.round(7.7 * gib), '7.8 GiB', '7.7 GiB'],
   [Math.round(7.78 * gib), Math.round(7.76 * gib), '7.8 GiB', '7.7 GiB'],
@@ -195,7 +222,7 @@ it('labels known axes with optional numeric metadata and preserves new publisher
   await locale.set('en');
   const t = await getFormatter();
   expect(formatAxisValue('poiTier', { value: 'major', label: 'Major (~900K POIs)', count: 719_111 }, t, 'en')).toBe(
-    'Major (about 720,000)',
+    'Major (about 720K)',
   );
   expect(formatAxisValue('poiTier', { value: 'major', label: 'Major (~900K POIs)' }, t, 'en')).toBe('Major');
   expect(formatAxisValue('water', { value: 'none', label: 'None', count: 0 }, t, 'en')).toBe('None');
@@ -323,7 +350,26 @@ it('lists bodies of water without counts in onboarding and keeps the counts of p
     axisOptions(axis, onboardingAxisValues(axis, options), { t, locale: 'en', region }).map(({ text }) => text);
   expect(texts('water', water)).toEqual(['Seas, oceans and large lakes']);
   expect(texts('water', water, 'europe')).toEqual(['Seas, oceans and large lakes']);
-  expect(texts('poiTier', points)).toEqual(['Major (about 900,000)']);
+  expect(texts('poiTier', points)).toEqual(['Major (about 900K)']);
+});
+
+it('words the count of an option short and leaves the count of a sentence in full', async () => {
+  addMessages('en', en);
+  await locale.set('en');
+  const t = await getFormatter();
+  const options = [
+    { value: 'notable', label: 'Notable', count: 3_559_796 },
+    { value: 'all', label: 'All', count: 24_512_345 },
+  ];
+  expect(axisOptions('poiTier', options, { t, locale: 'en' }).map(({ text }) => text)).toEqual([
+    'Notable (about 3.6M)',
+    'All (about 24.5M)',
+  ]);
+  expect(formatAxisValue('water', { value: 'major', label: 'Major', count: 93_485 }, t, 'en')).toBe(
+    'Seas, oceans and large lakes (about 93K)',
+  );
+  expect(formatAbout({ count: 24_512_345 }, 'en')).toBe('24.5 million');
+  expect(formatAbout({ count: 719_111 }, 'en')).toBe('720,000');
 });
 
 it('leaves the count off all waters with exact shores, which counts the same features as all', async () => {

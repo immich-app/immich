@@ -1387,6 +1387,48 @@ describe('reverse geocoding settings', () => {
     }
   });
 
+  test('shows every counted Custom option whole when it is selected at 1280 × 760', async ({ data, render, app }) => {
+    const original = [window.innerWidth, window.innerHeight] as const;
+    enableGeocoder(data);
+    data.geocoderPresets.axes.poiTier = [
+      { value: 'none', label: 'None' },
+      { value: 'landmarks', label: 'Landmarks', count: 185_066 },
+      { value: 'major', label: 'Major', count: 719_111 },
+      { value: 'notable', label: 'Notable', count: 3_559_796 },
+      { value: 'all', label: 'All', count: 24_235_024 },
+    ];
+    data.geocoderPresets.axes.water = [
+      { value: 'none', label: 'None' },
+      { value: 'major', label: 'Major', count: 93_485 },
+      { value: 'all', label: 'All', count: 1_245_008 },
+      { value: 'all-exact', label: 'All, exact shores', count: 1_245_008 },
+    ];
+    await page.viewport(1280, 760);
+    try {
+      await render(Page, load);
+      await open(app);
+      await preset('admin.geocoder_custom').click();
+      addMessages('en', en);
+      await locale.set('en');
+      for (const [axis, count] of [
+        ['poiTier', 5],
+        ['water', 4],
+      ] as const) {
+        const control = document.querySelector<HTMLSelectElement>(`[data-pane=custom] select[id$="-${axis}"]`)!;
+        const text = control.previousElementSibling as HTMLElement;
+        await expect.poll(() => control.options.length).toBe(count);
+        for (const option of control.options) {
+          await page.elementLocator(control).selectOptions(option.value);
+          await expect.poll(() => text.textContent?.trim()).toBe(option.text);
+          expect(text.scrollWidth, option.text).toBeLessThanOrEqual(text.clientWidth);
+        }
+      }
+    } finally {
+      await locale.set('dev');
+      await page.viewport(...original);
+    }
+  });
+
   test('rounds the space each dataset needs up to the figure its row shows', async ({ data, render, app }) => {
     enableGeocoder(data);
     Object.assign(data.geocoderPresets.presets[1], {

@@ -116,18 +116,26 @@ const formatAboutBytes = (bytes: number, locale: string) => {
   );
 };
 
-export function formatAbout(value: { count: number } | { bytes: number }, locale: string) {
+// A sentence spells a count out ("720,000", "24.5 million"); an option label keeps it short ("720K", "24.5M") so the
+// select it fills shows it whole.
+type AboutFormat = { countDisplay?: 'long' | 'short' };
+
+export function formatAbout(
+  value: { count: number } | { bytes: number },
+  locale: string,
+  { countDisplay = 'long' }: AboutFormat = {},
+) {
   if ('bytes' in value) {
     return formatAboutBytes(value.bytes, locale);
   }
   const rounded = Number(value.count.toPrecision(aboutDigits));
-  if (rounded < million) {
+  if (countDisplay === 'long' && rounded < million) {
     return new Intl.NumberFormat(locale).format(rounded);
   }
   // One decimal keeps "about 24.5 million"; the digit cap stops locales that group by 10,000 showing the thousands.
   return new Intl.NumberFormat(locale, {
     notation: 'compact',
-    compactDisplay: 'long',
+    compactDisplay: countDisplay,
     maximumFractionDigits: 1,
     maximumSignificantDigits: compactAboutDigits,
     roundingPriority: 'lessPrecision',
@@ -222,7 +230,9 @@ export function formatAxisValue(
   }
   return count === 0
     ? t('admin.geocoder_tier_none', { values: { label, none: t('none') } })
-    : t('admin.geocoder_tier_count', { values: { label, count: formatAbout({ count }, locale) } });
+    : t('admin.geocoder_tier_count', {
+        values: { label, count: formatAbout({ count }, locale, { countDisplay: 'short' }) },
+      });
 }
 
 /** An option's place from the least to the most detail, with values the UI doesn't know last. */

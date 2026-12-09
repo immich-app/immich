@@ -241,9 +241,9 @@ test.for([1280, 430, 412, 390])(
           expect(name.getBoundingClientRect().right).toBeLessThanOrEqual(controls[index].getBoundingClientRect().left);
         }
       }
-      // Beside the names the selects give up the width the names need, so the three longest options end in an ellipsis.
+      // Beside the names the selects give up the width the names need, so the two longest options end in an ellipsis.
       const clipped = layouts.has('beside')
-        ? new Set(['Streets and house numbers', 'Notable (about 3.8 million)', 'Seas, oceans and large lakes'])
+        ? new Set(['Streets and house numbers', 'Seas, oceans and large lakes'])
         : new Set();
       for (const control of controls) {
         const text = control.previousElementSibling as HTMLElement;
@@ -257,6 +257,71 @@ test.for([1280, 430, 412, 390])(
           expect(fieldLayout(control), option.text).toBe([...layouts][0]);
         }
         await page.elementLocator(control).selectOptions(initial);
+      }
+    } finally {
+      await locale.set('dev');
+      await page.viewport(...original);
+    }
+  },
+);
+
+// The points of interest the mirror counts, in the whole world and in each region.
+const mirrorPoints = () => [
+  { value: 'none', label: 'None' },
+  {
+    value: 'landmarks',
+    label: 'Landmarks',
+    count: 185_066,
+    countByRegion: { europe: 102_115, asia: 41_027, 'central-america': 1571, antarctica: 154 },
+  },
+  {
+    value: 'major',
+    label: 'Major',
+    count: 719_111,
+    countByRegion: { europe: 338_170, asia: 131_704, 'central-america': 8589, antarctica: 1586 },
+  },
+  {
+    value: 'notable',
+    label: 'Notable',
+    count: 3_559_796,
+    countByRegion: { europe: 1_524_723, asia: 840_338, 'central-america': 47_425, antarctica: 5309 },
+  },
+  {
+    value: 'all',
+    label: 'All',
+    count: 24_235_024,
+    countByRegion: { europe: 10_822_987, asia: 6_077_419, 'central-america': 368_456, antarctica: 5967 },
+  },
+];
+
+// Short counts fit every option of the whole world; Europe's landmarks label is still a pixel wider than a select's text.
+test.for<[string, string[]]>([
+  ['planet', []],
+  ['europe', ['Landmarks (about 100K)']],
+  ['asia', []],
+  ['central-america', []],
+  ['antarctica', []],
+])(
+  'shows the points of interest options of %s whole when selected at 1280 × 760, clipping only %j',
+  async ([region, clipped], { data, render }) => {
+    const original = [window.innerWidth, window.innerHeight] as const;
+    data.geocoderPresets.axes = { ...designAxes(), poiTier: mirrorPoints() };
+    await page.viewport(1280, 760);
+    addMessages('en', en);
+    await locale.set('en');
+    try {
+      await render(Page, load);
+      await radio('Custom').click();
+      const regions = page.getByRole('combobox', { name: 'Region' });
+      await regions.selectOptions(region);
+      await expect.element(regions).toHaveValue(region);
+      const control = page.getByRole('combobox', { name: 'Points of interest' }).element() as HTMLSelectElement;
+      const text = control.previousElementSibling as HTMLElement;
+      expect(control.options).toHaveLength(5);
+      for (const option of control.options) {
+        await page.elementLocator(control).selectOptions(option.value);
+        await expect.poll(() => text.textContent?.trim()).toBe(option.text);
+        expect(text.scrollWidth > text.clientWidth, option.text).toBe(clipped.includes(option.text));
       }
     } finally {
       await locale.set('dev');
@@ -474,12 +539,12 @@ test('keeps every Custom field in place and the card its height while a region c
       }),
       height: card.getBoundingClientRect().height,
     });
-    await expect.poll(() => [...points.options].map((option) => option.text)).toContain('All (about 24.5 million)');
+    await expect.poll(() => [...points.options].map((option) => option.text)).toContain('All (about 24.5M)');
     const world = layout();
 
     await page.getByRole('combobox', { name: 'Region' }).selectOptions('antarctica');
 
-    await expect.poll(() => [...points.options].map((option) => option.text)).toContain('All (about 2,300)');
+    await expect.poll(() => [...points.options].map((option) => option.text)).toContain('All (about 2.3K)');
     await expect.element(pane.getByText('Checking sizes…')).toBeVisible();
     expect(layout()).toEqual(world);
     estimate.resolve();
