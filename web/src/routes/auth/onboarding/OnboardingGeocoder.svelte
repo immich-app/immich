@@ -15,8 +15,7 @@
   } from '#lib/queries/geocoder.query.ts';
   import { getServerConfigQuery } from '#lib/queries/server-info.query.ts';
   import { locale } from '#lib/stores/preferences.store.ts';
-  import { getByteUnitString } from '#lib/utils/byte-units.ts';
-  import { nightlyUpperBound, type DatasetChoice } from '#lib/utils/geocoder-display.ts';
+  import { formatAbout, nightlyUpperBound, type DatasetChoice } from '#lib/utils/geocoder-display.ts';
   import { getGeocoderOverrides, newRequestId } from '#lib/utils/geocoder.ts';
   import {
     GeocoderPreset,
@@ -214,7 +213,7 @@
     subtitlePlaceholder={$t('admin.geocoder_nightly_sizes', { values: { cities: '————', largest: '————' } })}
     subtitle={typeof cities === 'number' && typeof largest === 'number'
       ? $t('admin.geocoder_nightly_sizes', {
-          values: { cities: getByteUnitString(cities, $locale), largest: nightlyUpperBound(largest, $locale) },
+          values: { cities: formatAbout({ bytes: cities }, $locale), largest: nightlyUpperBound(largest, $locale) },
         })
       : $t('admin.geocoder_nightly_hint')}
     onToggle={(value) => {

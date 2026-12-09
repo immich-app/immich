@@ -243,6 +243,9 @@ describe('reverse geocoding settings', () => {
   test('marks changes, reveals regions and keeps Custom estimates in the pane', async ({ data, render, app, api }) => {
     enableGeocoder(data);
     data.geocoderPresets.freeBytes = 123 * 1024 ** 2;
+    for (const card of data.geocoderPresets.presets) {
+      card.updateBytes = 403.9 * 1024 ** 2;
+    }
     api.on({
       getGeocoderPresets: ({ params }) => ({
         json: { ...data.geocoderPresets, freeBytes: params?.region === 'europe' ? 1 : data.geocoderPresets.freeBytes },

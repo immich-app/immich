@@ -142,6 +142,18 @@ test.for([
   },
 );
 
+test('rounds the nightly download of Cities', async ({ data, render }) => {
+  data.geocoderPresets.presets = data.geocoderPresets.presets.map((card) => ({ ...card, nightlyBytes: 106_394 }));
+  addMessages('en', en);
+  await locale.set('en');
+  try {
+    await render(Page, load);
+    await expect.element(page.getByText(/About 100 KiB a night for Cities/)).toBeVisible();
+  } finally {
+    await locale.set('dev');
+  }
+});
+
 test('keeps bundled Cities selectable when the planner returns a dataset error', async ({ data, render }) => {
   data.geocoderPresets.presets[0].error = 'Missing update files';
   await render(Page, load);

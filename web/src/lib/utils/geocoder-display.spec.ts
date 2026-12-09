@@ -1,8 +1,8 @@
 import en from '#i18n/en.json';
 import {
+  formatAbout,
   formatAxisValue,
   formatDatasetDate,
-  formatFeatureCount,
   formatUpdateSeconds,
   nightlyUpperBound,
 } from '#lib/utils/geocoder-display.ts';
@@ -24,9 +24,25 @@ it.each([
   expect(formatUpdateSeconds(seconds as number[], await getFormatter())).toBe(expected);
 });
 
-it('localizes small counts and uses one decimal for millions of features', () => {
-  expect(formatFeatureCount(900_000, 'en')).toBe('900,000');
-  expect(formatFeatureCount(24_512_345, 'en')).toBe('24.5 million');
+it.each([
+  [{ count: 19 }, '19'],
+  [{ count: 93_485 }, '93,000'],
+  [{ count: 185_066 }, '190,000'],
+  [{ count: 719_111 }, '720,000'],
+  [{ count: 999_999 }, '1 million'],
+  [{ count: 3_612_345 }, '3.6 million'],
+  [{ count: 24_512_345 }, '24.5 million'],
+  [{ bytes: 106_394 }, '100 KiB'],
+  [{ bytes: 344_247_910 }, '330 MiB'],
+  [{ bytes: 2_040_109_466 }, '1.9 GiB'],
+])('rounds the about figure %j to two significant digits below a million', (value, expected) => {
+  expect(formatAbout(value, 'en')).toBe(expected);
+});
+
+it('rounds an about figure in the user locale', () => {
+  expect(formatAbout({ count: 719_111 }, 'de')).toBe('720.000');
+  expect(formatAbout({ bytes: 106_394 }, 'de')).toBe('100 KiB');
+  expect(formatAbout({ bytes: 2_040_109_466 }, 'de')).toBe('1,9 GiB');
 });
 
 it('rounds the nightly bound strictly above the measured download', () => {
@@ -38,8 +54,8 @@ it('labels known axes with optional numeric metadata and preserves new publisher
   addMessages('en', en);
   await locale.set('en');
   const t = await getFormatter();
-  expect(formatAxisValue('poiTier', { value: 'major', label: 'Major (~900K POIs)', count: 19 }, t, 'en')).toBe(
-    'Major (about 19)',
+  expect(formatAxisValue('poiTier', { value: 'major', label: 'Major (~900K POIs)', count: 719_111 }, t, 'en')).toBe(
+    'Major (about 720,000)',
   );
   expect(formatAxisValue('poiTier', { value: 'major', label: 'Major (~900K POIs)' }, t, 'en')).toBe('Major');
   expect(formatAxisValue('water', { value: 'none', label: 'None', count: 0 }, t, 'en')).toBe('None');

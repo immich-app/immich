@@ -1,5 +1,5 @@
 import { dateFormats } from '#lib/constants.ts';
-import { convertToBytes, getByteUnitString, getBytesWithUnit } from '#lib/utils/byte-units.ts';
+import { convertFromBytes, convertToBytes, getByteUnitString, getBytesWithUnit } from '#lib/utils/byte-units.ts';
 import type { getFormatter } from '#lib/utils/i18n.ts';
 import { GeocoderPreset, type GeocoderAxesDto, type GeocoderAxisValueDto } from '@immich/sdk';
 import type { Translations } from 'svelte-i18n';
@@ -67,12 +67,25 @@ const axisLabels: Record<keyof GeocoderAxesDto, Record<string, Translations>> = 
   names: { en: 'admin.geocoder_local_names', all: 'admin.geocoder_all_languages' },
 };
 
-export const formatFeatureCount = (count: number, locale: string) =>
-  new Intl.NumberFormat(locale, {
-    notation: count >= 1_000_000 ? 'compact' : 'standard',
+const aboutDigits = 2;
+const million = 1_000_000;
+
+export function formatAbout(value: { count: number } | { bytes: number }, locale: string) {
+  if ('bytes' in value) {
+    const [, unit] = getBytesWithUnit(value.bytes);
+    const size = new Intl.NumberFormat(locale, { maximumSignificantDigits: aboutDigits });
+    return `${size.format(convertFromBytes(value.bytes, unit))} ${unit}`;
+  }
+  const rounded = Number(value.count.toPrecision(aboutDigits));
+  if (rounded < million) {
+    return new Intl.NumberFormat(locale).format(rounded);
+  }
+  return new Intl.NumberFormat(locale, {
+    notation: 'compact',
     compactDisplay: 'long',
     maximumFractionDigits: 1,
-  }).format(count);
+  }).format(value.count >= million ? value.count : rounded);
+}
 
 const regionCount = ({ count, countByRegion }: GeocoderAxisValueDto, region = 'planet') =>
   region === 'planet' ? count : countByRegion?.[region];
@@ -93,7 +106,7 @@ export function formatAxisValue(
   }
   const count = regionCount(option, region);
   if ((axis === 'poiTier' || axis === 'water') && option.value !== 'none' && typeof count === 'number') {
-    return t('admin.geocoder_tier_count', { values: { label, count: formatFeatureCount(count, locale) } });
+    return t('admin.geocoder_tier_count', { values: { label, count: formatAbout({ count }, locale) } });
   }
   return label;
 }

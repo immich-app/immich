@@ -8,8 +8,8 @@
     exampleKeys,
     exampleModes,
     fields,
+    formatAbout,
     formatAxisValue,
-    formatFeatureCount,
     formatUpdateSeconds,
     type DatasetChoice,
   } from '#lib/utils/geocoder-display.ts';
@@ -126,7 +126,7 @@
   const description = (row: GeocoderPreset) =>
     row === GeocoderPreset.Max && typeof allPlaces === 'number'
       ? $t(settings ? 'admin.geocoder_settings_max_count' : 'admin.geocoder_detail_max_count', {
-          values: { count: formatFeatureCount(allPlaces, $locale) },
+          values: { count: formatAbout({ count: allPlaces }, $locale) },
         })
       : $t((settings ? settingsDescriptions : descriptions)[row]);
   const reason = (row: DatasetChoice) => {
@@ -456,7 +456,13 @@
                   {#if settings}
                     <Alert color="warning" title={$t('admin.geocoder_wont_fit')}>
                       {$t('admin.geocoder_wont_fit_detail', {
-                        values: { need: sizeText(card?.updateBytes, false), free: sizeText(free, false) },
+                        values: {
+                          need:
+                            typeof card?.updateBytes === 'number'
+                              ? formatAbout({ bytes: card.updateBytes }, $locale)
+                              : '—',
+                          free: sizeText(free, false),
+                        },
                       })}
                     </Alert>
                   {:else}<span class="text-warning-900">
