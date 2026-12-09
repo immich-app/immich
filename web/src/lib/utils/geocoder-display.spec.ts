@@ -8,6 +8,7 @@ import {
   formatRequiredBytes,
   formatShortfall,
   formatUpdateSeconds,
+  hasShortfall,
   nightlyUpperBound,
 } from '#lib/utils/geocoder-display.ts';
 import { getFormatter } from '#lib/utils/i18n.ts';
@@ -76,8 +77,26 @@ it.each([
   expect(formatRequiredBytes(bytes, 'en')).toBe(expected);
 });
 
-it('keeps free space in its own unit, rounded down to one decimal', () => {
-  expect(formatFreeBytes(1023.95 * 1024 ** 2, 'en')).toBe('1,023.9 MiB');
+it.each([
+  [Math.round(999.95 * mib), '999.9 MiB'],
+  [1000 * mib, '0.9 GiB'],
+  [Math.round(1023.95 * mib), '0.9 GiB'],
+  [Math.round(16.97 * gib), '16.9 GiB'],
+])(
+  'rounds free space of %d bytes down, moving to the next unit at four digits like a requirement',
+  (bytes, expected) => {
+    expect(formatFreeBytes(bytes, 'en')).toBe(expected);
+  },
+);
+
+it.each([
+  [Math.round(16.95 * gib), Math.round(16.97 * gib), true],
+  [Math.round(16.95 * gib), Math.round(17.05 * gib), false],
+  [Math.round(404.01 * mib), Math.round(403.99 * mib), true],
+  [400 * mib, 400 * mib, false],
+  [1000 * mib, Math.round(1023.95 * mib), true],
+])('decides a shortfall of %d bytes over %d free bytes on the figures it shows', (need, free, expected) => {
+  expect(hasShortfall(need, free)).toBe(expected);
 });
 
 it('rounds an about figure in the user locale', () => {
@@ -114,6 +133,7 @@ it.each([
   [1_123_787_809, Math.round(900.55 * mib), '1.1 GiB', '900.5 MiB', '225.9 MiB'],
   [18_253_500_619, 500 * mib, '17 GiB', '500 MiB', '16.6 GiB'],
   [Math.round(404.01 * mib), Math.round(403.99 * mib), '404.1 MiB', '403.9 MiB', '0.2 MiB'],
+  [Math.round(16.95 * gib), Math.round(16.97 * gib), '17 GiB', '16.9 GiB', '0.1 GiB'],
 ])(
   'says a requirement of %d bytes needs the shown figures apart beyond %d free bytes, never less than the true gap',
   (need, free, needText, freeText, shortfallText) => {

@@ -383,6 +383,22 @@ test('states a shortfall that the shown requirement and free space add up to', a
   }
 });
 
+test('warns of a shortfall the shown figures make even where the bytes would fit', async ({ data, render }) => {
+  data.geocoderPresets.freeBytes = Math.round(16.97 * 1024 ** 3);
+  data.geocoderPresets.presets[3].updateBytes = Math.round(16.95 * 1024 ** 3);
+  addMessages('en', en);
+  await locale.set('en');
+  try {
+    await render(Page, load);
+    const pane = page.elementLocator(document.querySelector('[data-pane="max"]')!);
+    await expect.element(page.getByText('16.9 GiB free on this server')).toBeVisible();
+    await expect.element(pane.getByText('17 GiB', { exact: true })).toBeInTheDocument();
+    await expect.element(pane.getByText('The update needs 0.1 GiB more free space.')).toBeInTheDocument();
+  } finally {
+    await locale.set('dev');
+  }
+});
+
 test('keeps bundled Cities selectable when the planner returns a dataset error', async ({ data, render }) => {
   data.geocoderPresets.presets[0].error = 'Missing update files';
   await render(Page, load);

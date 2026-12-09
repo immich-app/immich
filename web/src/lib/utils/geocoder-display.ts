@@ -131,25 +131,27 @@ type ShownSize = { tenths: number; unit: ByteUnit };
 
 const tenthsIn = (bytes: number, unit: ByteUnit) => (bytes * tenthsPerUnit) / convertToBytes(1, unit);
 
-const roundedUpToUnit = ({ tenths, unit }: ShownSize): ShownSize =>
+type Round = (tenths: number) => number;
+
+/** A size that reads four digits in its unit ("1,000 MiB") reads in the next unit up, rounded the same way. */
+const inReadableUnit = ({ tenths, unit }: ShownSize, round: Round): ShownSize =>
   tenths >= nextUnitAt * tenthsPerUnit
-    ? roundedUpToUnit({
-        tenths: Math.ceil(tenths / unitStep),
-        unit: getBytesWithUnit(convertToBytes(unitStep, unit))[1],
-      })
+    ? inReadableUnit(
+        { tenths: round(tenths / unitStep), unit: getBytesWithUnit(convertToBytes(unitStep, unit))[1] },
+        round,
+      )
     : { tenths, unit };
 
-/** Rounds up, so a requirement never reads as fitting in the free space it exceeds. */
-const requiredSize = (bytes: number) => {
+const shownSize = (bytes: number, round: Round) => {
   const [, unit] = getBytesWithUnit(bytes);
-  return roundedUpToUnit({ tenths: Math.ceil(tenthsIn(bytes, unit)), unit });
+  return inReadableUnit({ tenths: round(tenthsIn(bytes, unit)), unit }, round);
 };
 
-/** Rounds down in its own unit, so free space never reads as more room than the server has. */
-const freeSize = (bytes: number): ShownSize => {
-  const [, unit] = getBytesWithUnit(bytes);
-  return { tenths: Math.floor(tenthsIn(bytes, unit)), unit };
-};
+/** Rounds up, so a requirement never reads as fitting in the free space it exceeds. */
+const requiredSize = (bytes: number) => shownSize(bytes, Math.ceil);
+
+/** Rounds down, so free space never reads as more room than the server has. */
+const freeSize = (bytes: number) => shownSize(bytes, Math.floor);
 
 const formatSize = ({ tenths, unit }: ShownSize, locale: string) =>
   `${new Intl.NumberFormat(locale, { maximumFractionDigits: 1 }).format(tenths / tenthsPerUnit)} ${unit}`;
@@ -158,14 +160,21 @@ export const formatRequiredBytes = (bytes: number, locale: string) => formatSize
 
 export const formatFreeBytes = (bytes: number, locale: string) => formatSize(freeSize(bytes), locale);
 
-/** The gap between the shown requirement and the shown free space, which is never below the true gap. */
-export function formatShortfall(requiredBytes: number, freeBytes: number, locale: string) {
+/** The shown requirement less the shown free space, in tenths of the smaller of their two units. */
+const shownGap = (requiredBytes: number, freeBytes: number): ShownSize => {
   const need = requiredSize(requiredBytes);
   const have = freeSize(freeBytes);
   const unit = convertToBytes(1, need.unit) < convertToBytes(1, have.unit) ? need.unit : have.unit;
   const tenths = (size: ShownSize) => (size.tenths * convertToBytes(1, size.unit)) / convertToBytes(1, unit);
-  return formatSize(roundedUpToUnit({ tenths: tenths(need) - tenths(have), unit }), locale);
-}
+  return { tenths: tenths(need) - tenths(have), unit };
+};
+
+/** Whether the shown requirement is above the shown free space, so every gap the figures show warns. */
+export const hasShortfall = (requiredBytes: number, freeBytes: number) => shownGap(requiredBytes, freeBytes).tenths > 0;
+
+/** The gap between the shown requirement and the shown free space, which is never below the true gap. */
+export const formatShortfall = (requiredBytes: number, freeBytes: number, locale: string) =>
+  formatSize(inReadableUnit(shownGap(requiredBytes, freeBytes), Math.ceil), locale);
 
 const regionCount = ({ count, countByRegion }: GeocoderAxisValueDto, region = 'planet') =>
   region === 'planet' ? count : countByRegion?.[region];

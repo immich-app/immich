@@ -15,6 +15,7 @@
     formatRequiredBytes,
     formatShortfall,
     formatUpdateSeconds,
+    hasShortfall,
     type DatasetChoice,
   } from '#lib/utils/geocoder-display.ts';
   import {
@@ -107,9 +108,9 @@
   const required = (n: number) => formatRequiredBytes(n, $locale);
   const figureFormats = { downloadBytes: bytes, diskBytes: required, updateBytes: required };
   const shortfallText = (need: number | null | undefined) =>
-    typeof need === 'number' && typeof free === 'number' && need > free
+    typeof need === 'number' && typeof free === 'number' && hasShortfall(need, free)
       ? formatShortfall(need, free, $locale)
-      : required(0);
+      : undefined;
   const allPlaces = $derived(catalog?.axes.poiTier.find((option) => option.value === 'all')?.count);
   const customExample = $derived(selection.mode ? exampleModes[selection.mode] : undefined);
   const descriptions: Record<GeocoderPreset, Translations> = {
@@ -243,6 +244,7 @@
       {#each datasetChoices as row (row)}
         {const card = $derived(row === 'custom' ? undefined : cardFor(row))}
         {const rowReason = $derived(reason(row))}
+        {const rowShortfall = $derived(shortfallText(card?.updateBytes))}
         {const rowDisabled = $derived(
           disabled || locked || !canPick(row) || !!rowReason || (row !== GeocoderPreset.Cities && !!card?.error),
         )}
@@ -309,11 +311,9 @@
                   {@render example(row)}
                 </span>
               {/if}
-              {#if card?.updateBytes && typeof free === 'number' && card.updateBytes > free}
+              {#if rowShortfall}
                 <span class="mt-2 block">
-                  {@render warning([
-                    $t('admin.geocoder_shortfall', { values: { bytes: shortfallText(card.updateBytes) } }),
-                  ])}
+                  {@render warning([$t('admin.geocoder_shortfall', { values: { bytes: rowShortfall } })])}
                 </span>
               {/if}
             {:else}
@@ -355,7 +355,7 @@
         {const custom = $derived(row === 'custom')}
         {const card = $derived(row === 'custom' ? customCard : cardFor(row))}
         {const loading = $derived(checking || (custom && checkingCustom))}
-        {const shortfall = $derived((card?.updateBytes ?? 0) - (free ?? Infinity))}
+        {const shortfall = $derived(shortfallText(card?.updateBytes))}
         <div
           data-pane={row}
           class="col-start-1 row-start-1 flex min-w-0 flex-col text-[13px]/[18px]"
@@ -477,7 +477,7 @@
                 <dt class="text-neutral-600 dark:text-neutral-400">{$t(label)}</dt>
                 <dd
                   class={settings ? 'text-base font-medium' : 'text-end font-medium'}
-                  class:text-danger={settings && key === 'updateBytes' && shortfall > 0}
+                  class:text-danger={settings && key === 'updateBytes' && !!shortfall}
                 >
                   {#if row === GeocoderPreset.Cities && key === 'downloadBytes' && !loading}
                     {typeof card?.downloadBytes === 'number'
@@ -505,12 +505,12 @@
           </dl>
           {#if custom}
             <div class={settings ? 'grid' : 'grid text-xs/[18px]'}>
-              {#if !settings || shortfall > 0}
+              {#if !settings || shortfall}
                 <div
                   role={settings ? 'alert' : undefined}
                   class="col-start-1 row-start-1"
-                  class:invisible={shortfall <= 0 || customUnavailable}
-                  aria-hidden={shortfall <= 0 || customUnavailable}
+                  class:invisible={!shortfall || customUnavailable}
+                  aria-hidden={!shortfall || customUnavailable}
                 >
                   {#if settings}
                     <Alert color="warning" title={$t('admin.geocoder_wont_fit')}>
@@ -522,7 +522,7 @@
                       })}
                     </Alert>
                   {:else}<span class="text-warning-900">
-                      {$t('admin.geocoder_shortfall', { values: { bytes: shortfallText(card?.updateBytes) } })}
+                      {$t('admin.geocoder_shortfall', { values: { bytes: shortfall ?? required(0) } })}
                     </span>{/if}
                 </div>
               {/if}
@@ -547,7 +547,7 @@
             {#if settings && edited}<p class="text-sm text-neutral-600 dark:text-neutral-400">
                 {$t('admin.geocoder_after_save', { values: { dataset: $t(datasetNames[servingName]) } })}
               </p>{/if}
-          {:else if row === GeocoderPreset.Max || shortfall > 0}
+          {:else if row === GeocoderPreset.Max || shortfall}
             {@render warning([
               row === GeocoderPreset.Max &&
                 `${
@@ -559,7 +559,7 @@
                     ? 'admin.geocoder_ssd_warning_hour'
                     : 'admin.geocoder_ssd_warning',
                 )}`,
-              shortfall > 0 && $t('admin.geocoder_shortfall', { values: { bytes: shortfallText(card?.updateBytes) } }),
+              !!shortfall && $t('admin.geocoder_shortfall', { values: { bytes: shortfall } }),
             ])}
           {/if}
         </div>

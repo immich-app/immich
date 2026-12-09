@@ -1074,6 +1074,30 @@ describe('reverse geocoding settings', () => {
     }
   });
 
+  test('warns wherever the shown requirement is above the shown free space', async ({ data, render, app }) => {
+    enableGeocoder(data);
+    data.geocoderPresets.freeBytes = Math.round(16.97 * 1024 ** 3);
+    for (const card of data.geocoderPresets.presets) {
+      card.updateBytes = Math.round(16.95 * 1024 ** 3);
+    }
+    await render(Page, load);
+    await open(app);
+    await preset('admin.geocoder_custom').click();
+    addMessages('en', en);
+    await locale.set('en');
+    try {
+      await expect.element(page.getByText('16.9 GiB free on this server')).toBeVisible();
+      await expect.element(page.getByText('The update needs 0.1 GiB more free space.').first()).toBeVisible();
+      const pane = document.querySelector('[data-pane=custom]')!;
+      await expect
+        .element(page.elementLocator(pane).getByRole('alert'))
+        .toMatchTextContent(/Updates need about 17 GiB free, and your server has 16\.9 GiB free\./);
+      expect(pane.querySelectorAll('dd')[2].classList).toContain('text-danger');
+    } finally {
+      await locale.set('dev');
+    }
+  });
+
   test('states a failed update shortfall as the dataset rows round its requirement and free space', async ({
     data,
     render,
