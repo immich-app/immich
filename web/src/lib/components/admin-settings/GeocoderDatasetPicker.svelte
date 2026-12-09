@@ -173,7 +173,8 @@
     class="flex items-start gap-2 rounded-[10px] border border-warning-200 bg-warning-100 px-2.5 py-2 text-xs/[17px] text-warning-800"
   >
     <Icon icon={mdiAlertOutline} size="16" class="shrink-0" />
-    <span class="grid">
+    <!-- Each line is a paragraph of its own, as far from the next as the box is padded. -->
+    <span class="grid gap-2">
       {#each lines.filter(Boolean) as line (line)}<span>{line}</span>{/each}
     </span>
   </span>

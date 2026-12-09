@@ -442,6 +442,20 @@ test('rounds the free memory the maximum quality warning asks for up', async ({ 
   }
 });
 
+test('puts the shortfall in its own paragraph of the maximum quality warning', async ({ data, render }) => {
+  data.geocoderPresets.freeBytes = 10;
+  await render(Page, load);
+  await radio('preset_max').click();
+  const pane = page.elementLocator(document.querySelector('[data-pane="max"]')!);
+  const shortfall = pane.getByText('admin.geocoder_shortfall');
+  await expect.element(shortfall).toBeVisible();
+  const advice = pane.getByText(/admin\.geocoder_ssd_/).element();
+  const box = advice.closest('.bg-warning-100')!;
+  expect(advice.contains(shortfall.element())).toBe(false);
+  const paragraphGap = shortfall.element().getBoundingClientRect().top - advice.getBoundingClientRect().bottom;
+  expect(paragraphGap).toBe(Number.parseFloat(getComputedStyle(box).paddingTop));
+});
+
 test.for([760, 900, 1024, 1280])(
   'keeps each nightly update duration on one line at %i pixels',
   async (width, { data, render }) => {
