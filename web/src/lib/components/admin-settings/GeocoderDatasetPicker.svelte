@@ -608,9 +608,11 @@
   .field {
     @apply text-xs font-medium text-primary;
   }
-  /* One column of names, each on one line, beside one of selects that take the width left. */
+  /* One column of names, each on one line, beside one of selects that take the width left. An 8px gap (the design has
+     10px) and the design's normal letter spacing in the selects give a counted option such as "Landmarks (about 400K)"
+     the room it needs. */
   .fields {
-    @apply grid grid-cols-[auto_minmax(0,1fr)] gap-x-2.5 gap-y-1.5;
+    @apply grid grid-cols-[auto_minmax(0,1fr)] gap-x-2 gap-y-1.5;
   }
   .fields .field {
     @apply col-span-full grid grid-cols-subgrid items-center gap-y-0.5;
@@ -628,7 +630,7 @@
     }
   }
   .fields .option-label {
-    @apply min-w-0;
+    @apply min-w-0 tracking-normal;
   }
   /* A fixed height, as a select takes its line height from the font rather than from the line-height. */
   .fields .option-label select {

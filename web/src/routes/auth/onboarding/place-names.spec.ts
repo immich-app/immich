@@ -4,11 +4,13 @@ import ru from '#i18n/ru.json';
 import { queryClient } from '#lib/queries/client.ts';
 import { getServerConfigQuery } from '#lib/queries/server-info.query.ts';
 import { Route } from '#lib/route.ts';
+import { formatAxisValue } from '#lib/utils/geocoder-display.ts';
+import { getFormatter } from '#lib/utils/i18n.ts';
 import type { MockData } from '#test/common/data.ts';
 import type { MockApi } from '#test/common/dispatcher.ts';
 import { test } from '#test/unit/fixtures.ts';
 import type { MockConsole } from '#test/unit/mocks/logger.ts';
-import { ConfigSource, GeocoderPreset, GeocoderUpdates } from '@immich/sdk';
+import { ConfigSource, GeocoderPreset, GeocoderUpdates, type GeocoderAxisValueDto } from '@immich/sdk';
 import { toastManager } from '@immich/ui';
 import { addMessages, locale } from 'svelte-i18n';
 import { expect, vi } from 'vitest';
@@ -174,6 +176,11 @@ const pixels = (element: Element, property: string) => {
   return value instanceof CSSUnitValue ? value.value : 0;
 };
 
+/** Whether an element's text is wider than its content box, below a pixel as the browser decides on an ellipsis. */
+const overflows = (element: Element) =>
+  textWidth(element) >
+  element.getBoundingClientRect().width - pixels(element, 'padding-left') - pixels(element, 'padding-right');
+
 /** Whether a Custom field's name sits beside its select or above it. */
 const fieldLayout = (control: HTMLSelectElement) =>
   control.closest('.field')!.firstElementChild!.getBoundingClientRect().bottom <= control.getBoundingClientRect().top
@@ -253,7 +260,7 @@ test.for([1280, 430, 412, 390])(
         for (const option of control.options) {
           await page.elementLocator(control).selectOptions(option.value);
           await expect.poll(() => text.textContent?.trim()).toBe(option.text);
-          expect(text.scrollWidth > text.clientWidth, option.text).toBe(clipped.has(option.text));
+          expect(overflows(text), option.text).toBe(clipped.has(option.text));
           expect(fieldLayout(control), option.text).toBe([...layouts][0]);
         }
         await page.elementLocator(control).selectOptions(initial);
@@ -294,16 +301,9 @@ const mirrorPoints = () => [
   },
 ];
 
-// Short counts fit every option of the whole world; Europe's landmarks label is still a pixel wider than a select's text.
-test.for<[string, string[]]>([
-  ['planet', []],
-  ['europe', ['Landmarks (about 100K)']],
-  ['asia', []],
-  ['central-america', []],
-  ['antarctica', []],
-])(
-  'shows the points of interest options of %s whole when selected at 1280 × 760, clipping only %j',
-  async ([region, clipped], { data, render }) => {
+test.for(['planet', 'europe', 'asia', 'central-america', 'antarctica'])(
+  'shows every points of interest option of %s whole when selected at 1280 × 760',
+  async (region, { data, render }) => {
     const original = [window.innerWidth, window.innerHeight] as const;
     data.geocoderPresets.axes = { ...designAxes(), poiTier: mirrorPoints() };
     await page.viewport(1280, 760);
@@ -321,8 +321,63 @@ test.for<[string, string[]]>([
       for (const option of control.options) {
         await page.elementLocator(control).selectOptions(option.value);
         await expect.poll(() => text.textContent?.trim()).toBe(option.text);
-        expect(text.scrollWidth > text.clientWidth, option.text).toBe(clipped.includes(option.text));
+        expect(overflows(text), option.text).toBe(false);
       }
+    } finally {
+      await locale.set('dev');
+      await page.viewport(...original);
+    }
+  },
+);
+
+// The map grows, so each option has to fit the counts it may read later, not only today's.
+const countGrowth = 10;
+
+/** Every label an option can read in a number format, for each count up to the given one. */
+const countedLabels = (
+  option: GeocoderAxisValueDto,
+  top: number,
+  t: Parameters<typeof formatAxisValue>[2],
+  numberFormat: string,
+) => {
+  const labels = new Set<string>();
+  // Three significant digits give every value the label rounds to.
+  for (let scale = 1; scale * 100 <= top; scale *= 10) {
+    for (let digits = 100; digits < 1000 && digits * scale <= top; digits++) {
+      labels.add(formatAxisValue('poiTier', { ...option, count: digits * scale }, t, numberFormat));
+    }
+  }
+  return labels;
+};
+
+test.for(['en-US', 'en-GB'])(
+  'fits every points of interest option at 1280 × 760 up to ten times its count today, in the %s number format',
+  async (numberFormat, { data, render }) => {
+    const original = [window.innerWidth, window.innerHeight] as const;
+    data.geocoderPresets.axes = { ...designAxes(), poiTier: mirrorPoints() };
+    await page.viewport(1280, 760);
+    addMessages('en', en);
+    await locale.set('en');
+    try {
+      const t = await getFormatter();
+      await render(Page, load);
+      await radio('Custom').click();
+      const control = page.getByRole('combobox', { name: 'Points of interest' }).element() as HTMLSelectElement;
+      await expect.poll(() => control.options.length).toBe(5);
+      // A copy of the selected text in the same cell measures each label without changing the selection.
+      const text = control.previousElementSibling!.cloneNode() as HTMLElement;
+      control.before(text);
+      const clipped: string[] = [];
+      for (const option of mirrorPoints()) {
+        for (const label of countedLabels(option, (option.count ?? 0) * countGrowth, t, numberFormat)) {
+          text.textContent = label;
+          if (overflows(text)) {
+            clipped.push(label);
+          }
+        }
+      }
+      text.remove();
+      expect(clipped).toEqual([]);
     } finally {
       await locale.set('dev');
       await page.viewport(...original);
