@@ -210,7 +210,7 @@
       aria-label={$t('admin.geocoder_preset_setting')}
     >
       <div class="flex flex-wrap items-center justify-between gap-x-2">
-        <span class="text-sm font-medium text-primary">
+        <span class="flex items-center gap-x-1.5 text-sm font-medium text-primary">
           {$t('admin.geocoder_preset_setting')}
           {#if settings && edited}{@render changed()}{/if}
         </span>

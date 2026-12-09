@@ -987,6 +987,35 @@ describe('reverse geocoding settings', () => {
     }
   });
 
+  test('keeps the dataset list in place when the unsaved change badge joins its label', async ({
+    data,
+    render,
+    app,
+  }) => {
+    const original = [window.innerWidth, window.innerHeight] as const;
+    enableGeocoder(data);
+    await page.viewport(1280, 900);
+    await render(Page, load);
+    await open(app);
+    addMessages('en', en);
+    await locale.set('en');
+    try {
+      const list = page.getByRole('radiogroup', { name: 'Dataset' });
+      const cities = preset('Cities');
+      await expect.element(cities).toBeChecked();
+      const offset = () =>
+        cities.element().closest('label')!.getBoundingClientRect().top - list.element().getBoundingClientRect().top;
+      const before = offset();
+      await expect.element(list.getByText('Unsaved change')).not.toBeInTheDocument();
+      await preset('Places and landmarks').click();
+      await expect.element(list.getByText('Unsaved change')).toBeVisible();
+      expect(offset()).toBe(before);
+    } finally {
+      await locale.set('dev');
+      await page.viewport(...original);
+    }
+  });
+
   test.for([1280, 390])('shows the full selected Custom option at %i pixels', async (width, { data, render, app }) => {
     const original = [window.innerWidth, window.innerHeight] as const;
     const label = 'Seas, oceans and large lakes (about 98,000)';
