@@ -227,15 +227,15 @@ export class GeocoderService extends BaseService {
       config.updates === 'mirror' &&
       !isEqual(config, asGeocoderConfig(oldConfig.reverseGeocoding))
     ) {
-      await this.queueInstall(config);
+      await this.jobRepository.queue(
+        await geocoderCheckJob(
+          this.geocoderRepository,
+          this.configRepository,
+          this.cryptoRepository,
+          newConfig.reverseGeocoding,
+        ),
+      );
     }
-  }
-
-  private queueInstall(config: GeocoderConfig) {
-    return this.jobRepository.queue({
-      name: JobName.GeocoderInstall,
-      data: { selectionKey: geocoderInstallKey(config, this.cryptoRepository) },
-    });
   }
 
   private async configure(config: GeocoderConfig) {

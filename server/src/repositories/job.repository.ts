@@ -283,7 +283,12 @@ export class JobRepository {
   private getJobOptions(item: JobItem): JobsOptions | null {
     switch (item.name) {
       case JobName.GeocoderUpdate: {
-        return { jobId: 'geocoder-update', removeOnComplete: true, removeOnFail: true };
+        // A save that keeps the served selection aborts a run for the old settings, so its check must still run after.
+        return {
+          deduplication: { id: 'geocoder-update', keepLastIfActive: true },
+          removeOnComplete: true,
+          removeOnFail: true,
+        };
       }
       case JobName.AssetGeocodeQueueAll: {
         return {

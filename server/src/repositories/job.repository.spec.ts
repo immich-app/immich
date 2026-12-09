@@ -81,10 +81,10 @@ describe(JobRepository.name, () => {
     expect(getJobState).not.toHaveBeenCalled();
   });
 
-  it.each([true, false])('shares the same update slot for nightly=%s', (nightly) => {
+  it.each([true, false])('keeps one more dataset check queued while a check is running for nightly=%s', (nightly) => {
     const sut = newJobRepository(newFailedQueue(0));
     expect(sut['getJobOptions']({ name: JobName.GeocoderUpdate, data: { nightly } })).toEqual({
-      jobId: 'geocoder-update',
+      deduplication: { id: 'geocoder-update', keepLastIfActive: true },
       removeOnComplete: true,
       removeOnFail: true,
     });

@@ -617,6 +617,35 @@ describe(GeocoderService.name, () => {
       await expect(sut.getStatus()).resolves.toMatchObject({ installQueued: false });
     });
 
+    it.each<[string, (config: SystemConfig) => void]>([
+      [
+        'nightly updates turned on',
+        ({ reverseGeocoding }) => {
+          reverseGeocoding.geocoder.updates = GeocoderUpdates.Off;
+        },
+      ],
+      [
+        'a new mirror',
+        ({ reverseGeocoding }) => {
+          reverseGeocoding.geocoder.mirrorUrl = 'https://old-mirror.example';
+        },
+      ],
+      [
+        'reverse geocoding turned back on',
+        ({ reverseGeocoding }) => {
+          reverseGeocoding.enabled = false;
+        },
+      ],
+    ])('keeps a ready dataset ready after a save of %s', async (_, before) => {
+      const { sut, mocks, config, installs } = withInstallQueue();
+      const oldConfig = structuredClone(config);
+      before(oldConfig);
+      await sut.onSelectionSaved({ oldConfig, newConfig: config });
+      expect(mocks.job.queue).toHaveBeenCalledExactlyOnceWith({ name: JobName.GeocoderUpdate });
+      expect(installs).toEqual([]);
+      await expect(sut.getStatus()).resolves.toMatchObject({ installQueued: false });
+    });
+
     it('reconciles bootstrap and a saved change with a stable install id', async () => {
       const { sut, mocks, installs, standard } = withInstallQueue();
       const disabled = structuredClone(standard);
