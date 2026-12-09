@@ -16,11 +16,13 @@
     formatShortfall,
     formatUpdateSeconds,
     hasShortfall,
+    onboardingAxisValues,
     unbroken,
     type DatasetChoice,
   } from '#lib/utils/geocoder-display.ts';
   import {
     GeocoderPreset,
+    type GeocoderAxesDto,
     type GeocoderPresetDto,
     type GeocoderPresetsResponseDto,
     type GeocoderSelectionDto,
@@ -112,6 +114,10 @@
     typeof need === 'number' && typeof free === 'number' && hasShortfall(need, free)
       ? formatShortfall(need, free, $locale)
       : undefined;
+  const axisValues = (axis: keyof GeocoderAxesDto) => {
+    const options = catalog?.axes[axis] ?? [];
+    return settings ? options : onboardingAxisValues(axis, options);
+  };
   const allPlaces = $derived(catalog?.axes.poiTier.find((option) => option.value === 'all')?.count);
   const customExample = $derived(selection.mode ? exampleModes[selection.mode] : undefined);
   const descriptions: Record<GeocoderPreset, Translations> = {
@@ -405,7 +411,7 @@
               </label>
               {#each settings ? settingsFields : fields as [axis, label] (axis)}
                 {const selected = $derived(selection[axis])}
-                {const option = $derived(catalog?.axes[axis].find((option) => option.value === selected))}
+                {const option = $derived(axisValues(axis).find((option) => option.value === selected))}
                 {const optionLabel = $derived(
                   option ? formatAxisValue(axis, option, $t, $locale, selection.region) : selected,
                 )}
@@ -413,9 +419,7 @@
                 {const choices = $derived(
                   axisOptions(
                     axis,
-                    (catalog?.axes[axis] ?? []).filter(
-                      (option) => !settings || axis !== 'region' || option.value !== 'planet',
-                    ),
+                    axisValues(axis).filter((option) => !settings || axis !== 'region' || option.value !== 'planet'),
                     { t: $t, locale: $locale, language: $language, region: selection.region },
                   ),
                 )}

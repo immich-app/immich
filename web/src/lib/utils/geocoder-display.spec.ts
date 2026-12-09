@@ -10,8 +10,10 @@ import {
   formatUpdateSeconds,
   hasShortfall,
   nightlyUpperBound,
+  onboardingAxisValues,
 } from '#lib/utils/geocoder-display.ts';
 import { getFormatter } from '#lib/utils/i18n.ts';
+import type { GeocoderAxisValueDto } from '@immich/sdk';
 import { addMessages, locale } from 'svelte-i18n';
 import { expect, it } from 'vitest';
 
@@ -282,6 +284,19 @@ it.each<{ language: string; locale: string; names: Record<string, string>; expec
     expect(listed.map(({ value }) => value)).toEqual(expected);
   },
 );
+
+it('lists bodies of water without counts in onboarding and keeps the counts of points of interest', async () => {
+  addMessages('en', en);
+  await locale.set('en');
+  const t = await getFormatter();
+  const water = [{ value: 'major', label: 'Major', count: 98_000, countByRegion: { europe: 30 } }];
+  const points = [{ value: 'major', label: 'Major', count: 900_000 }];
+  const texts = (axis: 'water' | 'poiTier', options: GeocoderAxisValueDto[], region?: string) =>
+    axisOptions(axis, onboardingAxisValues(axis, options), { t, locale: 'en', region }).map(({ text }) => text);
+  expect(texts('water', water)).toEqual(['Seas, oceans and large lakes']);
+  expect(texts('water', water, 'europe')).toEqual(['Seas, oceans and large lakes']);
+  expect(texts('poiTier', points)).toEqual(['Major (about 900,000)']);
+});
 
 it('leaves the count off all waters with exact shores, which counts the same features as all', async () => {
   addMessages('en', en);

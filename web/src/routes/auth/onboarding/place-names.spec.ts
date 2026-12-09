@@ -148,6 +148,14 @@ test.for([1280, 430, 412, 390])(
       await expect.element(page.getByRole('combobox', { name: 'Level of detail' })).toHaveValue('admin');
       const controls = [...document.querySelectorAll<HTMLSelectElement>('[data-pane="custom"] select')];
       expect(controls).toHaveLength(7);
+      // The step names bodies of water as its design does, without the counts Settings gives them.
+      const water = controls.find((control) => control.getAttribute('aria-label') === 'Bodies of water')!;
+      expect([...water.options].map((option) => option.text)).toEqual([
+        'None',
+        'Seas, oceans and large lakes',
+        'All',
+        'All, with exact shores',
+      ]);
       const beside = new Set<string>();
       for (const control of controls) {
         const name = control.getAttribute('aria-label')!;
@@ -172,11 +180,7 @@ test.for([1280, 430, 412, 390])(
             expect(labelBox.right).toBeLessThanOrEqual(box.left);
           }
           widest = Math.max(widest, valueWidth(text));
-          // Only the counted water option is longer than a full-width select can show on a phone.
-          const fullWidth = valueWidth(text) <= field.getBoundingClientRect().width;
-          if (fullWidth || !(name === 'Bodies of water' && option.value === 'major')) {
-            expect(text.scrollWidth, `${name}: ${option.text}`).toBeLessThanOrEqual(text.clientWidth);
-          }
+          expect(text.scrollWidth, `${name}: ${option.text}`).toBeLessThanOrEqual(text.clientWidth);
         }
         await page.elementLocator(control).selectOptions(initial);
         expect([...layouts], name).toHaveLength(1);

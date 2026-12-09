@@ -75,6 +75,8 @@ const axisLabels: Record<keyof GeocoderAxesDto, Record<string, Translations>> = 
 };
 
 const countedAxes = new Set<keyof GeocoderAxesDto>(['poiTier', 'water']);
+// The onboarding step names bodies of water as its design does, without the counts Settings gives them.
+const uncountedInOnboarding = new Set<keyof GeocoderAxesDto>(['water']);
 // "None" has nothing to count, and exact shores hold the same features as All.
 const uncounted = new Set(['none', 'all-exact']);
 const aboutDigits = 2;
@@ -229,6 +231,12 @@ export function axisOptions(
   const rank = (value: string) => (known.includes(value) ? known.indexOf(value) : known.length);
   return listed.sort((a, b) => rank(a.value) - rank(b.value));
 }
+
+/** An axis's options as the onboarding step lists them. */
+export const onboardingAxisValues = (axis: keyof GeocoderAxesDto, options: GeocoderAxisValueDto[]) =>
+  uncountedInOnboarding.has(axis)
+    ? options.map((option) => ({ ...option, count: undefined, countByRegion: undefined }))
+    : options;
 
 const secondsPerMinute = 60;
 const secondsPerHour = 3600;
