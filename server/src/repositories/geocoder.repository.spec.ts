@@ -51,7 +51,8 @@ describe(GeocoderRepository.name, () => {
     await writeFile(join(root, '.link-probe-stale'), '');
     await writeFile(join(root, '.link-probe-stale.source'), '');
     await datasets.init(root);
-    expect((await readdir(root)).filter((entry) => entry.startsWith('.link-probe'))).toEqual([]);
+    const entries = await readdir(root);
+    expect(entries.filter((entry) => entry.startsWith('.link-probe'))).toEqual([]);
   });
 
   const placeSearchOptions = { lang: 'en-GB', lat: 0, lon: -108, zoom: 0 };

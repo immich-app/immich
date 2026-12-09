@@ -113,6 +113,31 @@ const answeredBy = ({ preset, selection }: { preset: string; selection: string }
   geocodeSelection: selection,
 });
 
+const withInstallQueue = () => {
+  const crypto = new CryptoRepository();
+  const { sut, mocks, config } = setup({ crypto });
+  const installs: string[] = [];
+  mocks.job.queue.mockImplementation((item) => {
+    if (item.name === JobName.GeocoderInstall && item.data?.selectionKey) {
+      installs.push(item.data.selectionKey);
+    }
+    return Promise.resolve();
+  });
+  mocks.job.isGeocoderInstallPending.mockImplementation((selectionKey) =>
+    Promise.resolve(installs.includes(selectionKey)),
+  );
+  const jobs = newTestService(JobService, {
+    crypto,
+    job: mocks.job as never,
+    geocoder: mocks.geocoder as never,
+    config: mocks.config as never,
+  }).sut;
+  vi.spyOn(jobs, 'getConfig').mockResolvedValue(config);
+  const standard = structuredClone(config);
+  standard.reverseGeocoding.geocoder.preset = GeocoderPreset.Standard;
+  return { sut, mocks, config, jobs, installs, standard };
+};
+
 describe(GeocoderService.name, () => {
   const geocoding = {
     requestId: 'abc',
@@ -529,8 +554,8 @@ describe(GeocoderService.name, () => {
     async (defaults, custom) => {
       const { sut, mocks, config } = setup();
       config.reverseGeocoding.geocoder.preset = GeocoderPreset.Standard;
-      mocks.geocoder.matchesStamp.mockImplementation((_choice, _stamp, _manifest, overrides) =>
-        overrides === undefined ? false : defaults,
+      mocks.geocoder.matchesStamp.mockImplementation(
+        (_choice, _stamp, _manifest, overrides) => overrides !== undefined && defaults,
       );
       expect(await sut.getStatus()).toMatchObject({ serving: { custom } });
       expect(mocks.geocoder.matchesStamp).toHaveBeenCalledWith(
@@ -560,31 +585,6 @@ describe(GeocoderService.name, () => {
   });
 
   describe('install marker', () => {
-    const withInstallQueue = () => {
-      const crypto = new CryptoRepository();
-      const { sut, mocks, config } = setup({ crypto });
-      const installs: string[] = [];
-      mocks.job.queue.mockImplementation((item) => {
-        if (item.name === JobName.GeocoderInstall && item.data?.selectionKey) {
-          installs.push(item.data.selectionKey);
-        }
-        return Promise.resolve();
-      });
-      mocks.job.isGeocoderInstallPending.mockImplementation((selectionKey) =>
-        Promise.resolve(installs.includes(selectionKey)),
-      );
-      const jobs = newTestService(JobService, {
-        crypto,
-        job: mocks.job as never,
-        geocoder: mocks.geocoder as never,
-        config: mocks.config as never,
-      }).sut;
-      vi.spyOn(jobs, 'getConfig').mockResolvedValue(config);
-      const standard = structuredClone(config);
-      standard.reverseGeocoding.geocoder.preset = GeocoderPreset.Standard;
-      return { sut, mocks, config, jobs, installs, standard };
-    };
-
     it('shows a saved change as queued', async () => {
       const { sut, config, installs, standard } = withInstallQueue();
       await sut.onSelectionSaved({ oldConfig: config, newConfig: standard });
