@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { sql, type Kysely } from 'kysely';
 import { jsonArrayFrom, jsonObjectFrom } from 'kysely/helpers/postgres';
 import { InjectKysely } from 'nestjs-kysely';
-import { TransactionHandle, columns } from 'src/database.js';
+import { columns } from 'src/database.js';
 import { DummyValue, GenerateSql } from 'src/decorators.js';
 import { AssetFileType, AssetStatus, AssetType, AssetVisibility } from 'src/enum.js';
 import { DB } from 'src/schema/index.js';
@@ -455,9 +455,9 @@ export class AssetJobRepository {
     return this.db.selectFrom('asset').select(['id']).where('asset.deletedAt', 'is', null).stream();
   }
 
-  @GenerateSql({ params: [DummyValue.UUID, DummyValue.TRANSACTION] })
-  getForAssetUploadCleanupJob(id: string, trx: TransactionHandle) {
-    return trx.unwrap().selectFrom('asset_upload').select('path').where('id', '=', id).executeTakeFirst();
+  @GenerateSql({ params: [DummyValue.UUID] })
+  getForAssetUploadCleanupJob(id: string) {
+    return this.db.selectFrom('asset_upload').select('path').where('id', '=', id).executeTakeFirst();
   }
 
   @GenerateSql({ params: [DummyValue.DATE], stream: true })

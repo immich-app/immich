@@ -461,10 +461,6 @@ export class DatabaseRepository {
     return res as R;
   }
 
-  acquireUuidLock(uuid: string, trx: TransactionHandle): Promise<unknown> {
-    return sql`SELECT pg_advisory_xact_lock(uuid_hash_extended(${uuid}, 0))`.execute(trx.unwrap());
-  }
-
   tryLock(lock: DatabaseLock): Promise<boolean> {
     return this.db.connection().execute(async (connection) => this.acquireTryLock(lock, connection));
   }

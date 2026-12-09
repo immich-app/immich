@@ -1,7 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { Insertable, Kysely, sql } from 'kysely';
 import { InjectKysely } from 'nestjs-kysely';
-import { TransactionHandle } from 'src/database.js';
 import { DummyValue, GenerateSql } from 'src/decorators.js';
 import { AssetMetadataKey, AssetType, AssetVisibility, ChecksumAlgorithm } from 'src/enum.js';
 import { DB } from 'src/schema/index.js';
@@ -38,16 +37,15 @@ export class AssetUploadRepository {
       .executeTakeFirst();
   }
 
-  @GenerateSql({ params: [DummyValue.UUID, DummyValue.UUID, DummyValue.TRANSACTION] })
-  get(id: string, ownerId: string, trx: TransactionHandle) {
-    const db = trx.unwrap();
-    return db
+  @GenerateSql({ params: [DummyValue.UUID, DummyValue.UUID] })
+  get(id: string, ownerId: string) {
+    return this.db
       .selectFrom('asset')
       .select(['originalPath as path', sql<number | null>`null`.as('size'), 'checksum', 'createdAt'])
       .where('id', '=', id)
       .where('ownerId', '=', ownerId)
       .unionAll(
-        db
+        this.db
           .selectFrom('asset_upload')
           .select(['path', 'size', 'checksum', 'createdAt'])
           .where('id', '=', id)
@@ -57,16 +55,10 @@ export class AssetUploadRepository {
   }
 
   @GenerateSql({
-    params: [
-      DummyValue.UUID,
-      AssetType.Image,
-      DummyValue.TRANSACTION,
-      { albumId: DummyValue.UUID, id: DummyValue.UUID },
-    ],
+    params: [DummyValue.UUID, AssetType.Image, { albumId: DummyValue.UUID, id: DummyValue.UUID }],
   })
-  complete(id: string, type: AssetType, trx: TransactionHandle, sharedLink?: { albumId?: string | null; id: string }) {
-    let query = trx
-      .unwrap()
+  complete(id: string, type: AssetType, sharedLink?: { albumId?: string | null; id: string }) {
+    let query = this.db
       .with('pending', (qb) =>
         qb
           .selectFrom('asset_upload')
@@ -195,10 +187,9 @@ export class AssetUploadRepository {
       .executeTakeFirstOrThrow();
   }
 
-  @GenerateSql({ params: [DummyValue.UUID, DummyValue.TRANSACTION] })
-  async delete(id: string, trx: TransactionHandle): Promise<void> {
-    await trx
-      .unwrap()
+  @GenerateSql({ params: [DummyValue.UUID] })
+  async delete(id: string): Promise<void> {
+    await this.db
       .with('upload', (qb) => qb.deleteFrom('asset_upload').where('id', '=', id).returning(['ownerId', 'size']))
       .updateTable('user')
       .from('upload')
