@@ -805,6 +805,36 @@ describe('reverse geocoding settings', () => {
     },
   );
 
+  test('keeps a Custom field with the unsaved change badge level with its neighbour', async ({ data, render, app }) => {
+    const original = [window.innerWidth, window.innerHeight] as const;
+    enableGeocoder(data);
+    data.geocoderPresets.axes.mode = [
+      { value: 'admin-minimal', label: 'Admin minimal' },
+      { value: 'admin', label: 'Admin' },
+    ];
+    data.geocoderPresets.axes.quality = [{ value: 'simplified', label: 'Simplified' }];
+    try {
+      await page.viewport(1280, 900);
+      await render(Page, load);
+      await open(app);
+      await preset('admin.geocoder_custom').click();
+      const detail = page.getByRole('combobox', { name: 'admin.geocoder_level' });
+      const precision = page.getByRole('combobox', { name: 'admin.geocoder_precision' });
+      await detail.selectOptions('admin');
+      const badge = (control: typeof detail) =>
+        control.element().closest('.field')!.querySelector('label')!.textContent!.includes('unsaved_change');
+      await expect.poll(() => badge(detail)).toBe(true);
+      expect(badge(precision)).toBe(false);
+      const top = (control: typeof detail) => control.element().getBoundingClientRect().top;
+      expect(detail.element().closest('.field')!.getBoundingClientRect().top).toBe(
+        precision.element().closest('.field')!.getBoundingClientRect().top,
+      );
+      expect(top(detail)).toBe(top(precision));
+    } finally {
+      await page.viewport(...original);
+    }
+  });
+
   test.for([1280, 390])('shows the full selected Custom option at %i pixels', async (width, { data, render, app }) => {
     const original = [window.innerWidth, window.innerHeight] as const;
     const label = 'Seas, oceans and large lakes (about 98,000)';

@@ -154,7 +154,8 @@
 </script>
 
 {#snippet changed()}
-  <Badge size="tiny" color="warning" shape="round">{$t('unsaved_change')}</Badge>
+  <!-- The tiny badge is 2 px taller than the label's line, so it overhangs by a pixel each side instead of moving the field. -->
+  <Badge size="tiny" color="warning" shape="round" class="-my-px">{$t('unsaved_change')}</Badge>
 {/snippet}
 
 {#snippet example(preset: GeocoderPreset)}
