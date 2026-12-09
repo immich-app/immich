@@ -15,7 +15,7 @@ import { StorageCore } from 'src/cores/storage.core.js';
 import { TransactionHandle } from 'src/database.js';
 import { OnEvent, OnJob } from 'src/decorators.js';
 import { AssetMediaStatus } from 'src/dtos/asset-media-response.dto.js';
-import { GetUploadStatusDto, ResumeUploadDto, StartUploadDto } from 'src/dtos/asset-upload.dto.js';
+import { ResumeUploadDto, StartUploadDto } from 'src/dtos/asset-upload.dto.js';
 import { AuthDto } from 'src/dtos/auth.dto.js';
 import { SystemConfig } from 'src/dtos/config.dto.js';
 import { AssetType, ImmichWorker, JobName, JobStatus, Permission, QueueName, StorageFolder } from 'src/enum.js';
@@ -43,13 +43,14 @@ const pipe = (req: IncomingMessage, writeStream: Writable): Promise<void> =>
     writeStream.on('close', () => (error ? reject(error) : resolve()));
   });
 
-const sendInterimResponse = ({ socket }: Response, location: string, interopVersion: number, limits: string): void => {
+const sendInterimResponse = ({ socket }: Response, location: string, version: number | undefined, limits: string) => {
   // Express doesn't understand interim responses, so write directly to socket
   socket?.write(
     'HTTP/1.1 104 Upload Resumption Supported\r\n' +
       `Location: ${location}\r\n` +
       `Upload-Limit: ${limits}\r\n` +
-      `Upload-Draft-Interop-Version: ${interopVersion}\r\n\r\n`,
+      (version ? `Upload-Draft-Interop-Version: ${version}\r\n` : '') +
+      '\r\n',
   );
 };
 
@@ -79,11 +80,7 @@ const sendOffsetMismatch = (res: Response, expected: number, actual: number): vo
   });
 };
 
-const setCompleteHeader = (res: Response, interopVersion: number | undefined, isComplete: boolean): void => {
-  if (interopVersion) {
-    res.setHeader('Upload-Complete', isComplete ? '?1' : '?0');
-  }
-};
+const setComplete = (res: Response, isComplete: boolean) => res.setHeader('Upload-Complete', isComplete ? '?1' : '?0');
 
 const requestKey = (auth: AuthDto, assetId: string) => `${auth.user.id}/${assetId}`;
 
@@ -117,11 +114,13 @@ export class AssetUploadService extends BaseService {
 
   async startUpload(auth: AuthDto, req: IncomingMessage, res: Response, dto: StartUploadDto): Promise<void> {
     requireUploadAccess(auth);
-    const { isComplete, checksum, assetData, uploadLength, contentLength, version } = dto;
+    const { isResumable, isComplete, checksum, assetData, uploadLength, contentLength, version } = dto;
     const { upload: limits } = await this.getConfig({ withCache: true });
 
     res.setHeader('Upload-Limit', getUploadLimits(limits));
-    setCompleteHeader(res, version, false);
+    if (isResumable) {
+      setComplete(res, false);
+    }
     const { minSize, maxSize } = limits;
     if (!uploadLength || (!isComplete && uploadLength < minSize) || (maxSize !== null && uploadLength > maxSize)) {
       throw new BadRequestException('Upload length must be known and within the upload limits');
@@ -135,7 +134,9 @@ export class AssetUploadService extends BaseService {
     if (!auth.sharedLink) {
       const duplicateId = await this.assetRepository.getUploadAssetIdByChecksum(auth.user.id, checksum);
       if (duplicateId) {
-        setCompleteHeader(res, version, true);
+        if (isResumable) {
+          setComplete(res, true);
+        }
         return sendDuplicate(res, duplicateId);
       }
     }
@@ -143,7 +144,7 @@ export class AssetUploadService extends BaseService {
     const { id, path, createdAt } = await this.onStart(auth, assetData, checksum, uploadLength);
     const isDuplicate = !!createdAt;
     const location = `/api/uploads/${id}`;
-    if (version) {
+    if (isResumable) {
       sendInterimResponse(res, location, version, getUploadLimits(limits, createdAt));
       if (isDuplicate) {
         // closing without a final response makes the client do offset retrieval and resume
@@ -179,7 +180,9 @@ export class AssetUploadService extends BaseService {
       req.on('data', (data: Buffer) => hash.update(data));
     }
     await pipe(req, writeStream);
-    setCompleteHeader(res, version, isComplete);
+    if (isResumable) {
+      setComplete(res, isComplete);
+    }
     if (!isComplete) {
       res.status(201).set('Location', location).send();
       return;
@@ -189,7 +192,7 @@ export class AssetUploadService extends BaseService {
 
   async resumeUpload(auth: AuthDto, req: IncomingMessage, res: Response, id: string, dto: ResumeUploadDto) {
     requireUploadAccess(auth);
-    const { uploadComplete, uploadLength, uploadOffset, contentLength, version } = dto;
+    const { uploadComplete, uploadLength, uploadOffset, contentLength } = dto;
     this.abortExistingRequest(auth, id);
     this.addRequest(auth, id, req);
     await using trx = await this.databaseRepository.transaction('read committed');
@@ -201,7 +204,7 @@ export class AssetUploadService extends BaseService {
     const { path, checksum, size } = upload;
 
     if (size === null) {
-      setCompleteHeader(res, version, true);
+      setComplete(res, true);
       return sendDuplicate(res, id);
     }
 
@@ -223,7 +226,7 @@ export class AssetUploadService extends BaseService {
 
     const writeStream = this.storageRepository.createWriteStream(path, { flags: 'a', flush: uploadComplete });
     await pipe(req, writeStream);
-    setCompleteHeader(res, version, uploadComplete);
+    setComplete(res, uploadComplete);
     if (!uploadComplete) {
       res.status(204).setHeader('Upload-Offset', newOffset.toString()).send();
       return;
@@ -249,7 +252,7 @@ export class AssetUploadService extends BaseService {
     res.status(204).send();
   }
 
-  async getUploadStatus(auth: AuthDto, res: Response, id: string, { version }: GetUploadStatusDto): Promise<void> {
+  async getUploadStatus(auth: AuthDto, res: Response, id: string): Promise<void> {
     requireUploadAccess(auth);
     const { upload: limits } = await this.getConfig({ withCache: true });
     this.abortExistingRequest(auth, id);
@@ -261,7 +264,7 @@ export class AssetUploadService extends BaseService {
     }
 
     const offset = await this.getCurrentOffset(upload.path);
-    setCompleteHeader(res, version, upload.size === null);
+    setComplete(res, upload.size === null);
     res.status(204).setHeader('Upload-Offset', offset.toString()).setHeader('Cache-Control', 'no-store');
     res.setHeader('Upload-Length', (upload.size ?? offset).toString());
     res.setHeader('Upload-Limit', getUploadLimits(limits, upload.createdAt)).send();
