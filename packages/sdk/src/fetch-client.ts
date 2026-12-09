@@ -560,6 +560,10 @@ export type GeocoderLegacyCountResponseDto = {
 export type GeocoderAxisValueDto = {
     /** Number of features published for this axis value */
     count?: number;
+    /** Number of features published for this axis value in each region */
+    countByRegion?: {
+        [key: string]: number;
+    };
     /** Label from the dataset catalog */
     label: string;
     /** Boundary precision in meters */

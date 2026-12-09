@@ -24872,6 +24872,18 @@
             "minimum": 0,
             "type": "integer"
           },
+          "countByRegion": {
+            "additionalProperties": {
+              "maximum": 9007199254740991,
+              "minimum": 0,
+              "type": "integer"
+            },
+            "description": "Number of features published for this axis value in each region",
+            "propertyNames": {
+              "type": "string"
+            },
+            "type": "object"
+          },
           "label": {
             "description": "Label from the dataset catalog",
             "type": "string"

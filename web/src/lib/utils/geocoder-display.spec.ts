@@ -49,6 +49,19 @@ it('labels known axes with optional numeric metadata and preserves new publisher
   expect(formatAxisValue('region', { value: 'fixture', label: 'Local region' }, t, 'en')).toBe('Local region');
 });
 
+it('counts the features of the picked region and leaves out a count the region lacks', async () => {
+  addMessages('en', en);
+  await locale.set('en');
+  const t = await getFormatter();
+  const major = { value: 'major', label: 'Major', count: 19, countByRegion: { planet: 19, europe: 7 } };
+  expect(formatAxisValue('poiTier', major, t, 'en', 'europe')).toBe('Major (about 7)');
+  expect(formatAxisValue('poiTier', major, t, 'en', 'planet')).toBe('Major (about 19)');
+  expect(formatAxisValue('poiTier', major, t, 'en', 'asia')).toBe('Major');
+  expect(formatAxisValue('water', { value: 'major', label: 'Major', count: 30 }, t, 'en', 'europe')).toBe(
+    'Seas, oceans and large lakes',
+  );
+});
+
 it.each([
   ['en-GB', '20 Oct 2026'],
   ['en-US', 'Oct 20, 2026'],

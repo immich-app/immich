@@ -273,6 +273,32 @@ describe('reverse geocoding settings', () => {
     }
   });
 
+  test('counts the points of interest and bodies of water of the picked region', async ({ data, render, app }) => {
+    enableGeocoder(data);
+    data.geocoderPresets.axes.poiTier = [
+      { value: 'all', label: 'All', count: 19, countByRegion: { planet: 19, europe: 7 } },
+    ];
+    data.geocoderPresets.axes.water = [{ value: 'major', label: 'Major', count: 30, countByRegion: { planet: 30 } }];
+    await render(Page, load);
+    await open(app);
+    await preset('admin.geocoder_custom').click();
+    addMessages('en', en);
+    await locale.set('en');
+    const options = (axis: string) =>
+      [...document.querySelectorAll<HTMLOptionElement>(`[data-pane=custom] select[id$="-${axis}"] option`)].map(
+        ({ text }) => text.trim(),
+      );
+    try {
+      await expect.poll(() => options('poiTier')).toContain('All (about 19)');
+      await expect.poll(() => options('water')).toContain('Seas, oceans and large lakes (about 30)');
+      await page.getByRole('checkbox', { name: 'Whole world' }).click();
+      await expect.poll(() => options('poiTier')).toContain('All (about 7)');
+      expect(options('water')).toContain('Seas, oceans and large lakes');
+    } finally {
+      await locale.set('dev');
+    }
+  });
+
   test('locks both dataset controls for the full Settings save', async ({ data, render, app, api, settle }) => {
     enableGeocoder(data);
     const pending = Promise.withResolvers<void>();

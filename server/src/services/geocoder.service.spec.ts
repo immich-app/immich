@@ -1716,6 +1716,22 @@ describe('geocoder presets', () => {
     expect(axes.quality).toEqual([{ value: 'simplified', label: 'simplified', precisionMeters: 37.5 }]);
   });
 
+  it('passes the feature count of each region with a catalog value', async () => {
+    const { sut, mocks, config } = presetSetup();
+    const counted = structuredClone(catalog);
+    counted.axes.poi_tier.values = {
+      major: { label: 'Major', count: 900, count_by_region: { planet: 900, europe: 300 } },
+    } as never;
+    mocks.geocoder.cachedManifest.mockResolvedValue({
+      mirror: config.reverseGeocoding.geocoder.mirrorUrl,
+      manifest: counted,
+    });
+    const { axes } = await sut.getPresets({});
+    expect(axes.poiTier).toEqual([
+      { value: 'major', label: 'Major', count: 900, countByRegion: { planet: 900, europe: 300 } },
+    ]);
+  });
+
   it('lists no values for an axis the catalog does not publish', async () => {
     const { sut, mocks, config } = presetSetup();
     const { names: _, ...axes } = catalog.axes;

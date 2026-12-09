@@ -160,6 +160,10 @@ const axisValues = z
           .optional()
           .describe('Boundary precision in meters'),
         count: z.int().nonnegative().optional().describe('Number of features published for this axis value'),
+        countByRegion: z
+          .record(z.string(), z.int().nonnegative())
+          .optional()
+          .describe('Number of features published for this axis value in each region'),
         label: z.string().describe('Label from the dataset catalog'),
       })
       .meta({ id: 'GeocoderAxisValueDto' }),

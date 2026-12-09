@@ -374,7 +374,9 @@
                     >
                       {#if settings}
                         {const option = $derived(catalog?.axes[axis].find((option) => option.value === selected))}
-                        <span aria-hidden="true">{option ? formatAxisValue(axis, option, $t, $locale) : selected}</span>
+                        <span aria-hidden="true">
+                          {option ? formatAxisValue(axis, option, $t, $locale, selection.region) : selected}
+                        </span>
                       {/if}
                       <select
                         id={`${id}-${axis}`}
@@ -389,7 +391,9 @@
                             {selected}
                           </option>{/if}
                         {#each (catalog?.axes[axis] ?? []).filter((option) => !settings || axis !== 'region' || option.value !== 'planet') as option (option.value)}
-                          <option value={option.value}>{formatAxisValue(axis, option, $t, $locale)}</option>
+                          <option value={option.value}>
+                            {formatAxisValue(axis, option, $t, $locale, selection.region)}
+                          </option>
                         {/each}
                       </select>
                     </div>{/if}

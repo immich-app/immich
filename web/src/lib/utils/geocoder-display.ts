@@ -74,11 +74,15 @@ export const formatFeatureCount = (count: number, locale: string) =>
     maximumFractionDigits: 1,
   }).format(count);
 
+const regionCount = ({ count, countByRegion }: GeocoderAxisValueDto, region = 'planet') =>
+  region === 'planet' ? count : countByRegion?.[region];
+
 export function formatAxisValue(
   axis: keyof GeocoderAxesDto,
   option: GeocoderAxisValueDto,
   t: Translate,
   locale: string,
+  region?: string,
 ) {
   const key = axisLabels[axis][option.value];
   const label = key ? t(key) : option.label;
@@ -87,8 +91,9 @@ export function formatAxisValue(
       values: { label, meters: Math.floor(option.precisionMeters).toLocaleString(locale) },
     });
   }
-  if ((axis === 'poiTier' || axis === 'water') && option.value !== 'none' && typeof option.count === 'number') {
-    return t('admin.geocoder_tier_count', { values: { label, count: formatFeatureCount(option.count, locale) } });
+  const count = regionCount(option, region);
+  if ((axis === 'poiTier' || axis === 'water') && option.value !== 'none' && typeof count === 'number') {
+    return t('admin.geocoder_tier_count', { values: { label, count: formatFeatureCount(count, locale) } });
   }
   return label;
 }

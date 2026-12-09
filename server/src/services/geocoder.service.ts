@@ -629,15 +629,22 @@ export class GeocoderService extends BaseService {
   private axisValues(manifest: geocoder.Manifest, key: keyof geocoder.Selection) {
     const values = Object.entries(manifest.axes[key]?.values ?? {}) as [
       string,
-      { label?: string; order?: number; count?: number; precision_m?: number },
+      {
+        label?: string;
+        order?: number;
+        count?: number;
+        count_by_region?: Record<string, number>;
+        precision_m?: number;
+      },
     ][];
     return values
       .filter(([value]) => key !== 'poi_tier' || value !== GeocoderHostOnlyPoiTier)
       .toSorted(([, a], [, b]) => (a.order ?? 0) - (b.order ?? 0))
-      .map(([value, { label = value, count, precision_m: precisionMeters }]) => ({
+      .map(([value, { label = value, count, count_by_region: countByRegion, precision_m: precisionMeters }]) => ({
         value,
         label,
         count,
+        countByRegion,
         precisionMeters,
       }));
   }
