@@ -85,11 +85,12 @@
         </Button>
       </div>
     {/if}
-    <!-- Between the buttons, so a failed save leaves the card its height; above them where they leave it no room. -->
+    <!-- Between the buttons and no taller than them, so a failed save leaves the card its height; above them where they
+         leave it no room. -->
     {#if saveFailed}
       <p
         role="alert"
-        class="grow-4 basis-0 rounded-xl bg-danger-50 px-3 py-2 text-sm max-[759px]:order-first max-[759px]:basis-full"
+        class="grow-4 basis-0 rounded-xl bg-danger-50 px-3 py-1 text-[13px]/4 max-[759px]:order-first max-[759px]:basis-full"
       >
         <strong>{$t('admin.geocoder_save_failed')}</strong>
         {$t('admin.geocoder_save_retry')}

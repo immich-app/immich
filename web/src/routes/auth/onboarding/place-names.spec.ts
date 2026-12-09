@@ -212,7 +212,7 @@ const fitStates: Record<
   string,
   {
     setup?: (data: MockData, api: MockApi) => void | Promise<void>;
-    act?: (fixtures: { api: MockApi; logger: MockConsole }) => Promise<void>;
+    act?: (fixtures: { data: MockData; api: MockApi; logger: MockConsole }) => Promise<void>;
   }
 > = {
   light: {},
@@ -286,8 +286,6 @@ test.for(Object.keys(fitStates))(
       await setup?.(data, api);
       await render(Page, load);
       await settle();
-      await act?.({ api, logger });
-      await settle();
       const card = document.querySelector<HTMLElement>('#onboarding-card')!;
       const height = card.getBoundingClientRect().height;
       const fits = (when: string) => {
@@ -296,6 +294,11 @@ test.for(Object.keys(fitStates))(
         expect(card.getBoundingClientRect().bottom, `${state}, ${when}`).toBeLessThanOrEqual(760);
       };
       fits('as it opens');
+      if (act) {
+        await act({ data, api, logger });
+        await settle();
+        fits('after the action');
+      }
       for (const choice of page.getByRole('radio').all()) {
         if ((choice.element() as HTMLInputElement).disabled) {
           continue;

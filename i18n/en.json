@@ -214,7 +214,7 @@
     "geocoder_region_help": "Untick to pick one region. Photos taken outside it get no place name.",
     "geocoder_region_picked_help": "Photos taken outside {region} will get no place name, including photos from trips abroad.",
     "geocoder_save_failed": "Couldn't save your choice",
-    "geocoder_save_retry": "Nothing changed. Check that the server is running, then select Mobile App to try again.",
+    "geocoder_save_retry": "Nothing changed. Check that the server is running, then try again.",
     "geocoder_saving": "Saving…",
     "geocoder_search_names": "Search names",
     "geocoder_seconds": "{n, number} s",
