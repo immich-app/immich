@@ -156,8 +156,9 @@
       row === 'custom' ? catalog?.presets.some((item) => item.available && item.selection) : cardFor(row)?.available;
     return offered ? undefined : $t('admin.geocoder_preset_unavailable');
   };
+  const pendingText = (loading: boolean) => (loading ? $t('admin.geocoder_checking_sizes') : '—');
   const sizeText = (value: number | null | undefined, loading: boolean, format: (n: number) => string) =>
-    loading ? $t('admin.geocoder_checking_sizes') : typeof value === 'number' ? format(value) : '—';
+    !loading && typeof value === 'number' ? format(value) : pendingText(loading);
 </script>
 
 {#snippet changed()}
@@ -473,7 +474,7 @@
                     <span class="font-normal text-neutral-600 dark:text-neutral-400">
                       {$t(drive === 'ssd' ? 'admin.geocoder_ssd' : 'admin.geocoder_hdd')}
                     </span>
-                    {card?.updateSeconds ? formatUpdateSeconds(card.updateSeconds[drive], $t) : sizeText(null, loading)}
+                    {card?.updateSeconds ? formatUpdateSeconds(card.updateSeconds[drive], $t) : pendingText(loading)}
                   </div>
                 {/each}
               </dd>
