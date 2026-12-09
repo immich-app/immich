@@ -1375,7 +1375,7 @@ describe('reverse geocoding settings', () => {
 
   test.for([1280, 390])('shows the full selected Custom option at %i pixels', async (width, { data, render, app }) => {
     const original = [window.innerWidth, window.innerHeight] as const;
-    const label = 'Seas, oceans and large lakes (about 98,000)';
+    const label = 'Seas, oceans and large lakes (about 98K)';
     enableGeocoder(data);
     data.geocoderPresets.axes.water = [{ value: 'regional-lakes', label }];
     data.adminConfig.reverseGeocoding.geocoder.customize.water = 'regional-lakes';
