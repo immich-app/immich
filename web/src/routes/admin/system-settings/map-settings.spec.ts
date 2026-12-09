@@ -139,7 +139,9 @@ describe('reverse geocoding settings', () => {
           .element(page.getByRole('radio', { name: new RegExp('^' + name + ' ') }))
           .toHaveAccessibleName(/94 MiB download · 143 MiB on disk · 400 MiB free for updates/);
       }
-      await expect.element(preset('Cities')).toHaveAccessibleName(/201 MiB on disk · 94 MiB if downloaded again/);
+      await expect
+        .element(preset('Cities'))
+        .toHaveAccessibleName(/201 MiB on disk · 94 MiB if downloaded again · 400 MiB free for updates/);
       await expect.element(preset('Custom')).not.toHaveAccessibleName(/download|Preview:/);
 
       await expect.element(preset('Maximum quality')).toHaveAccessibleName(/about 19 named places and exact borders/);

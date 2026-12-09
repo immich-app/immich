@@ -217,7 +217,7 @@
     "geocoder_serving_size": "{region} · {disk} on disk",
     "geocoder_settings_attribution": "Map data © <link>OpenStreetMap contributors</link>.",
     "geocoder_settings_cities": "Countries, states, cities, towns and islands. Included with Immich and kept up to date.",
-    "geocoder_settings_cities_sizes": "{disk} on disk · {download} if downloaded again",
+    "geocoder_settings_cities_sizes": "{disk} on disk · {download} if downloaded again · {update} free for updates",
     "geocoder_settings_custom": "Choose one region, the level of detail, points of interest, bodies of water and more.",
     "geocoder_settings_intro": "Place names come from OpenStreetMap data on this server. Cities is included with Immich and kept up to date. Larger datasets add more detail.",
     "geocoder_settings_max": "Everything in Streets, plus house numbers, named places and exact borders.",
