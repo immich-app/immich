@@ -609,6 +609,31 @@ describe('reverse geocoding settings', () => {
     }
   });
 
+  test('shows the background download note only while a change is unsaved', async ({
+    data,
+    render,
+    settle,
+    api,
+    app,
+  }) => {
+    enableGeocoder(data);
+    await render(Page, load);
+    await open(app);
+    await preset('admin.geocoder_custom').click();
+    await expect.element(page.getByText('admin.geocoder_after_save')).toBeVisible();
+    await app.admin.settings.saveButton.click();
+    await settle();
+    expect(api.updateAdminConfig).toHaveBeenCalledWith({
+      body: expect.objectContaining({
+        reverseGeocoding: expect.objectContaining({
+          geocoder: expect.objectContaining({ preset: GeocoderPreset.Standard }),
+        }),
+      }),
+    });
+    await expect.element(page.getByText('unsaved_change')).not.toBeInTheDocument();
+    await expect.element(page.getByText('admin.geocoder_after_save')).not.toBeInTheDocument();
+  });
+
   test('names the selected and serving datasets after cancellation and can restart the install', async ({
     data,
     render,

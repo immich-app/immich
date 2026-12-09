@@ -491,7 +491,7 @@
                 </div>
               {/if}
             </div>
-            {#if settings}<p class="text-sm text-neutral-600 dark:text-neutral-400">
+            {#if settings && edited}<p class="text-sm text-neutral-600 dark:text-neutral-400">
                 {$t('admin.geocoder_after_save', { values: { dataset: $t(datasetNames[servingName]) } })}
               </p>{/if}
           {:else if row === GeocoderPreset.Max || shortfall > 0}
