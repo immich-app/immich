@@ -19,6 +19,7 @@ import {
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
+  GeocoderLinkProbeStaleAge,
   GeocoderNetworkFilesystems,
   GeocoderPlaceSearchLimit,
   GeocoderSeedSearchDir,
@@ -223,9 +224,16 @@ export class GeocoderRepository {
     for (const dir of ['generations', 'staging', 'scratch', 'mirror-cache', 'readers', 'retired']) {
       await mkdir(join(root, dir), { recursive: true });
     }
+    const staleBefore = Date.now() - GeocoderLinkProbeStaleAge;
     for (const entry of await readdir(root)) {
-      if (entry.startsWith(linkProbePrefix)) {
-        await rm(join(root, entry), { force: true });
+      if (!entry.startsWith(linkProbePrefix)) {
+        continue;
+      }
+      const probe = join(root, entry);
+      // A probe that is gone by now has finished.
+      const { mtimeMs } = await stat(probe).catch(() => ({ mtimeMs: Infinity }));
+      if (mtimeMs < staleBefore) {
+        await rm(probe, { force: true });
       }
     }
     try {
@@ -455,20 +463,9 @@ export class GeocoderRepository {
     }
   }
 
-  private async nearestDirectory(path: string): Promise<string> {
-    try {
-      await stat(path);
-      return path;
-    } catch (error) {
-      if (isMissing(error) && dirname(path) !== path) {
-        return this.nearestDirectory(dirname(path));
-      }
-      throw error;
-    }
-  }
-
+  /** Probes only inside the dataset folder, which init sweeps; a folder that doesn't exist yet can't confirm links. */
   async canLink(root: string, source?: string) {
-    const probe = join(await this.nearestDirectory(root), linkProbePrefix + randomUUID());
+    const probe = join(root, linkProbePrefix + randomUUID());
     const local = probe + '.source';
     try {
       if (!source) await writeFile(local, '', { flag: 'wx' });

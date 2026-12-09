@@ -294,6 +294,7 @@ describe(GeocoderMirrorRepository.name, () => {
     config.reverseGeocoding.geocoder.mirrorUrl = base;
     vi.spyOn(sut, 'getConfig').mockResolvedValue(config);
     const volume = join(root, 'datasets');
+    await mkdir(volume);
     mocks.config.getEnv.mockReturnValue(
       mockEnvData({ storage: { geocoderLocation: volume, ignoreMountCheckErrors: false } }),
     );

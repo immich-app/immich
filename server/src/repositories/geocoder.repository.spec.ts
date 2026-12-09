@@ -1,8 +1,9 @@
 import { geocoder } from '@immich/native-core';
 import { fork, type ChildProcess } from 'node:child_process';
-import { mkdir, mkdtemp, readFile, readdir, rm, utimes, writeFile } from 'node:fs/promises';
+import { link, mkdir, mkdtemp, readFile, readdir, rm, utimes, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
+import { GeocoderLinkProbeStaleAge } from 'src/constants.js';
 import { defaults } from 'src/dtos/config.dto.js';
 import type { DatasetManifest } from 'src/repositories/geocoder-mirror.repository.js';
 import { GeocoderRepository } from 'src/repositories/geocoder.repository.js';
@@ -10,6 +11,11 @@ import { LoggingRepository } from 'src/repositories/logging.repository.js';
 import { ProcessRepository } from 'src/repositories/process.repository.js';
 import { GeocoderService } from 'src/services/geocoder.service.js';
 import { newTestService } from 'test/utils.js';
+
+vi.mock(import('node:fs/promises'), async (importOriginal) => {
+  const fs = await importOriginal();
+  return { ...fs, link: vi.fn(fs.link), writeFile: vi.fn(fs.writeFile) };
+});
 
 vi.mock(import('@immich/native-core'), async (importOriginal) => {
   const addon = await importOriginal();
@@ -47,12 +53,44 @@ describe(GeocoderRepository.name, () => {
     await rm(root, { recursive: true, force: true });
   });
 
-  it('removes the link probes an interrupted process left in the dataset folder', async () => {
-    await writeFile(join(root, '.link-probe-stale'), '');
-    await writeFile(join(root, '.link-probe-stale.source'), '');
+  const probes = async (folder: string) =>
+    (await readdir(folder)).filter((entry) => entry.startsWith('.link-probe')).toSorted();
+
+  it('removes only the link probes too old to belong to a running probe', async () => {
+    const stale = new Date(Date.now() - GeocoderLinkProbeStaleAge - 1000);
+    for (const name of ['.link-probe-stale', '.link-probe-stale.source', '.link-probe-running.source']) {
+      await writeFile(join(root, name), '');
+    }
+    await utimes(join(root, '.link-probe-stale'), stale, stale);
+    await utimes(join(root, '.link-probe-stale.source'), stale, stale);
     await datasets.init(root);
-    const entries = await readdir(root);
-    expect(entries.filter((entry) => entry.startsWith('.link-probe'))).toEqual([]);
+    expect(await probes(root)).toEqual(['.link-probe-running.source']);
+  });
+
+  it('still links a probe when the dataset folder is swept between its two steps', async () => {
+    const original = vi.mocked(writeFile).getMockImplementation()!;
+    vi.mocked(writeFile).mockImplementationOnce(async (...args) => {
+      await original(...args);
+      await datasets.init(root);
+    });
+    await expect(datasets.canLink(root)).resolves.toBe(true);
+    expect(await probes(root)).toEqual([]);
+  });
+
+  it('never writes a link probe outside the dataset folder', async () => {
+    const volume = join(root, 'volume', 'datasets');
+    vi.mocked(writeFile).mockClear();
+    vi.mocked(link).mockClear();
+    await expect(datasets.canLink(volume)).resolves.toBe(false);
+    await mkdir(volume, { recursive: true });
+    await expect(datasets.canLink(volume)).resolves.toBe(true);
+    const written = [
+      ...vi.mocked(writeFile).mock.calls.map(([path]) => String(path)),
+      ...vi.mocked(link).mock.calls.map(([, path]) => String(path)),
+    ];
+    expect(written.length).toBeGreaterThan(0);
+    expect(written.every((path) => dirname(path) === volume)).toBe(true);
+    expect(await probes(root)).toEqual([]);
   });
 
   const placeSearchOptions = { lang: 'en-GB', lat: 0, lon: -108, zoom: 0 };
