@@ -255,27 +255,36 @@ type Selection = Partial<GeocoderSelectionDto>;
 type Axis = keyof GeocoderSelectionDto;
 
 // A catalog rule between two options hides or moves the option of the later axis here, so the level of detail decides
-// which points of interest go with it rather than the reverse.
+// which points of interest go with it rather than the reverse. An axis that can't move decides for every other one.
 const ruleOrder: Axis[] = ['region', 'mode', 'quality', 'poiTier', 'water', 'names'];
 
 const rulesOut = ({ when, requires }: GeocoderConstraintDto, selection: Selection) =>
   Object.entries(when).every(([axis, value]) => selection[axis as Axis] === value) &&
   Object.entries(requires).some(([axis, value]) => selection[axis as Axis] !== value);
 
-/** Whether an option goes with the options chosen on every axis a catalog rule ties it to above its own. */
-export function isOptionOffered(axis: Axis, value: string, selection: Selection, rules: GeocoderConstraintDto[]) {
+/**
+Whether an option goes with the options chosen on every axis a catalog rule ties it to, above its own or fixed where it
+is.
+*/
+export function isOptionOffered(
+  axis: Axis,
+  value: string,
+  selection: Selection,
+  rules: GeocoderConstraintDto[],
+  fixed: (axis: Axis) => boolean = () => false,
+) {
   const above = new Set(ruleOrder.slice(0, ruleOrder.indexOf(axis)));
   const picked = { ...selection, [axis]: value };
   return rules.every((rule) => {
-    const tied = [...Object.keys(rule.when), ...Object.keys(rule.requires)];
-    const applies = tied.includes(axis) && tied.every((other) => other === axis || above.has(other as Axis));
+    const tied = [...Object.keys(rule.when), ...Object.keys(rule.requires)] as Axis[];
+    const applies = tied.includes(axis) && tied.every((other) => other === axis || above.has(other) || fixed(other));
     return !applies || !rulesOut(rule, picked);
   });
 }
 
 /**
 The selection with each option the catalog rules no longer offer moved to the nearest offered one, the one with more
-detail on a tie. Options the caller keeps stay as they are.
+detail on a tie. Options the caller keeps stay as they are, and the others move off what they rule out.
 */
 export function withOfferedOptions(
   selection: Selection,
@@ -286,7 +295,7 @@ export function withOfferedOptions(
   const moved = { ...selection };
   for (const axis of ruleOrder) {
     const value = moved[axis];
-    if (value === undefined || keep(axis) || isOptionOffered(axis, value, moved, rules)) {
+    if (value === undefined || keep(axis) || isOptionOffered(axis, value, moved, rules, keep)) {
       continue;
     }
 
@@ -296,7 +305,7 @@ export function withOfferedOptions(
     let nearest: string | undefined;
     for (const [index, candidate] of values.entries()) {
       if (
-        isOptionOffered(axis, candidate, moved, rules) &&
+        isOptionOffered(axis, candidate, moved, rules, keep) &&
         (nearest === undefined || Math.abs(index - at) <= Math.abs(values.indexOf(nearest) - at))
       ) {
         nearest = candidate;

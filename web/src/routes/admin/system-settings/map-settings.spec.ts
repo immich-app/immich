@@ -369,6 +369,39 @@ describe('reverse geocoding settings', () => {
     });
   });
 
+  test('hides the levels of detail a boundary precision set by an environment variable rules out', async ({
+    data,
+    render,
+    app,
+  }) => {
+    enableGeocoder(data);
+    data.adminConfig.reverseGeocoding.geocoder.customize.quality = 'exact';
+    data.adminConfigFields = [
+      {
+        key: 'reverseGeocoding.geocoder.customize.quality',
+        envName: 'IMMICH_CONFIG_REVERSE_GEOCODING_GEOCODER_CUSTOMIZE_QUALITY',
+        value: 'exact',
+        sources: [{ source: ConfigSource.Env, value: 'exact' }],
+        isEditable: false,
+      },
+    ];
+    data.geocoderPresets.presets[1].selection = { ...selection, mode: 'admin', poiTier: 'major', quality: 'exact' };
+    data.geocoderPresets.axes = {
+      ...data.geocoderPresets.axes,
+      mode: ['admin-minimal', 'admin'].map((value) => ({ value, label: value })),
+      quality: ['simplified', 'exact'].map((value) => ({ value, label: value })),
+      poiTier: ['landmarks', 'major'].map((value) => ({ value, label: value })),
+    };
+    data.geocoderPresets.constraints = [{ when: { mode: 'admin-minimal' }, requires: { quality: 'simplified' } }];
+    await render(Page, load);
+    await open(app);
+    await preset('admin.geocoder_custom').click();
+    await page.getByRole('combobox', { name: 'admin.geocoder_start_from' }).selectOptions(GeocoderPreset.Standard);
+    const level = page.getByRole('combobox', { name: 'admin.geocoder_level' });
+    await expect.element(level).toHaveValue('admin');
+    expect([...(level.element() as HTMLSelectElement).options].map((option) => option.value)).toEqual(['admin']);
+  });
+
   test('locks both dataset controls for the full Settings save', async ({ data, render, app, api, settle }) => {
     enableGeocoder(data);
     const pending = Promise.withResolvers<void>();

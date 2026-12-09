@@ -419,12 +419,34 @@ it.each([
   expect(withOfferedOptions({ ...from, ...change }, catalogRules, catalogAxes)).toEqual(expected);
 });
 
-it('leaves an option the caller keeps where it is', () => {
-  const moved = withOfferedOptions(
-    { ...cities, mode: 'admin' },
-    catalogRules,
-    catalogAxes,
-    (axis) => axis === 'poiTier',
-  );
-  expect(moved).toEqual({ ...cities, mode: 'admin' });
-});
+it.each([
+  { locked: 'quality', selection: { ...standard, quality: 'exact' }, expected: ['full', 'no-addresses', 'admin'] },
+  { locked: 'poiTier', selection: standard, expected: ['full', 'no-addresses', 'admin'] },
+  { locked: 'poiTier', selection: cities, expected: ['admin-minimal'] },
+] as const)(
+  'offers $expected for mode with $locked locked at $selection.quality',
+  ({ locked, selection, expected }) => {
+    const modes = catalogAxes.mode.map(({ value }) => value);
+    expect(
+      modes.filter((value) => isOptionOffered('mode', value, selection, catalogRules, (axis) => axis === locked)),
+    ).toEqual(expected);
+  },
+);
+
+it.each([
+  {
+    keep: 'poiTier',
+    selection: { ...cities, mode: 'admin' },
+    expected: cities,
+  },
+  {
+    keep: 'quality',
+    selection: { ...cities, quality: 'exact' },
+    expected: { ...cities, mode: 'admin', quality: 'exact', poiTier: 'major' },
+  },
+] as const)(
+  'leaves the $keep the caller keeps where it is and moves what it rules out',
+  ({ keep, selection, expected }) => {
+    expect(withOfferedOptions(selection, catalogRules, catalogAxes, (axis) => axis === keep)).toEqual(expected);
+  },
+);

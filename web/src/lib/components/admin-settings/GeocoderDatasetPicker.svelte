@@ -415,7 +415,8 @@
                     axisValues(axis).filter(
                       (option) =>
                         (!settings || axis !== 'region' || option.value !== 'planet') &&
-                        (option.value === selected || isOptionOffered(axis, option.value, selection, rules)),
+                        (option.value === selected ||
+                          isOptionOffered(axis, option.value, selection, rules, axisLocked)),
                     ),
                     { t: $t, locale: $locale, language: $language, region: selection.region },
                   ),
