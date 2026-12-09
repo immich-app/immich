@@ -23,7 +23,9 @@ import { GeocoderMirrorRepository, type DatasetManifest } from 'src/repositories
 import { GeocoderRepository, type ServingGeneration } from 'src/repositories/geocoder.repository.js';
 import { JobRepository } from 'src/repositories/job.repository.js';
 import { LoggingRepository } from 'src/repositories/logging.repository.js';
+import { ResourceRepository } from 'src/repositories/resource.repository.js';
 import { SystemMetadataRepository } from 'src/repositories/system-metadata.repository.js';
+import { UserRepository } from 'src/repositories/user.repository.js';
 import type { DB } from 'src/schema/index.js';
 import { GeocoderService } from 'src/services/geocoder.service.js';
 import { mapGeocode, selectionFingerprint } from 'src/utils/geocode.js';
@@ -338,7 +340,7 @@ describe('the seed place search index', () => {
     const newWorker = (worker: ImmichWorker) => {
       const { sut, ctx } = newMediumService(GeocoderService, {
         database,
-        real: [LoggingRepository, SystemMetadataRepository, DatabaseRepository],
+        real: [LoggingRepository, SystemMetadataRepository, DatabaseRepository, UserRepository],
         mock: [
           GeocoderRepository,
           GeocoderMirrorRepository,
@@ -347,6 +349,7 @@ describe('the seed place search index', () => {
           EventRepository,
           CronRepository,
           CryptoRepository,
+          ResourceRepository,
         ],
       });
       vi.spyOn(sut, 'getConfig').mockImplementation(() => Promise.resolve(config));
