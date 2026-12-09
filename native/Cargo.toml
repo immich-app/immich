@@ -14,7 +14,7 @@ license = "AGPL-3.0-only"
 
 [workspace.dependencies]
 cbindgen = { version = "0.29", default-features = false }
-geocoder-node = { git = "https://github.com/immich-app/geoshenanigans", rev = "82963a1fb5a14e1b1a22e65aa49089133e9562b4", features = ["native-core"] }
+geocoder-node = { git = "https://github.com/immich-app/geoshenanigans", rev = "4187d7911a16bb2bd217b56db9f2b3a402dd47ba", features = ["native-core"] }
 jni = { version = "0.22", default-features = false }
 # For tone mapping from a peak, which no release has yet.
 jxl = { git = "https://github.com/libjxl/jxl-rs", rev = "ec28da9a904112d1838a0a838a054c61e8d9cea2", default-features = false, features = [
