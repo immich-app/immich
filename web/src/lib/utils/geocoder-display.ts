@@ -168,11 +168,11 @@ export function axisOptions(
   if (axis === 'region') {
     const collator = new Intl.Collator(locale);
     const rank = (value: string) => (value === 'planet' ? 0 : 1);
-    return listed.toSorted((a, b) => rank(a.value) - rank(b.value) || collator.compare(a.text, b.text));
+    return listed.sort((a, b) => rank(a.value) - rank(b.value) || collator.compare(a.text, b.text));
   }
   const known = Object.keys(axisLabels[axis]);
   const rank = (value: string) => (known.includes(value) ? known.indexOf(value) : known.length);
-  return listed.toSorted((a, b) => rank(a.value) - rank(b.value));
+  return listed.sort((a, b) => rank(a.value) - rank(b.value));
 }
 
 const secondsPerMinute = 60;
