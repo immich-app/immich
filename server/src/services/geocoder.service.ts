@@ -370,7 +370,15 @@ export class GeocoderService extends BaseService {
     }
     const state = await this.systemMetadataRepository.get(stateKey);
     if (this.enabled && this.configured) {
+      const opened = this.geocoderRepository.serving()?.name;
       await this.openServing(state?.badGeneration, await this.preferredSeed(this.configured));
+      // The status and the preset figures describe the dataset the API worker serves.
+      if (this.worker === ImmichWorker.Api && this.geocoderRepository.serving()?.name !== opened) {
+        this.resourceRepository.send({
+          userIds: await this.userRepository.getAdminIds(),
+          changed: [Resource.geocoderStatus(), Resource.geocoderPresets()],
+        });
+      }
     }
     if (!this.enabled || this.worker !== ImmichWorker.Microservices) {
       return;

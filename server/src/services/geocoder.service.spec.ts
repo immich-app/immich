@@ -967,6 +967,44 @@ describe(GeocoderService.name, () => {
       expect(mocks.geocoder.plan).toHaveBeenCalledWith(expect.objectContaining({ local: patched.stamp }), undefined);
     });
 
+    it.each([
+      ['tells admins', ImmichWorker.Api, true],
+      ['leaves admins alone', ImmichWorker.Microservices, false],
+    ])('%s when a swap opens another dataset in the %s worker', async (_, worker, notifies) => {
+      const { sut, mocks, config } = switchBack(latest.latest);
+      mocks.config.getWorker.mockReturnValue(worker);
+      const admins = mockAdmins(mocks.user);
+      const mirror = config.reverseGeocoding.geocoder.mirrorUrl;
+      const rejected = { build: { date: '2026-11-01' } } as DatasetManifest;
+      mocks.geocoder.cachedManifest.mockResolvedValue({ mirror, manifest: rejected });
+      mocks.geocoder.matchesStamp.mockImplementation((choice, { preset }, catalog) => {
+        if (catalog === rejected) {
+          throw new Error('missing field `presets`');
+        }
+        return choice.preset === preset;
+      });
+      const standard = structuredClone(config);
+      standard.reverseGeocoding.geocoder.preset = GeocoderPreset.Standard;
+      await sut.onConfigUpdate({ oldConfig: standard, newConfig: config });
+      expect(mocks.geocoder.openSeed).not.toHaveBeenCalled();
+      expect(mocks.resource.send).not.toHaveBeenCalled();
+
+      mocks.geocoder.cachedManifest.mockResolvedValue({ mirror, manifest });
+      await sut.reload();
+      expect(mocks.geocoder.openSeed).toHaveBeenCalledOnce();
+      const refresh = { userIds: admins, changed: ['/admin/geocoder/status', '/admin/geocoder/presets'] };
+      expect(mocks.resource.send.mock.calls).toEqual(notifies ? [[refresh]] : []);
+    });
+
+    it('leaves the dataset figures alone when a reload keeps the dataset the api worker serves', async () => {
+      const { sut, mocks, config } = setup();
+      mocks.config.getWorker.mockReturnValue(ImmichWorker.Api);
+      mockAdmins(mocks.user);
+      await sut.onBootstrap({ newConfig: config });
+      await sut.reload();
+      expect(mocks.resource.send).not.toHaveBeenCalled();
+    });
+
     it('opens the bundled seed in every worker once its selection is saved', async () => {
       const { sut, mocks, config } = switchBack(latest.latest);
       mocks.config.getWorker.mockReturnValue(ImmichWorker.Api);
