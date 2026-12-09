@@ -287,9 +287,65 @@ test('uses the measured hard-drive range in the maximum quality warning', async 
   data.geocoderPresets.presets[3].updateSeconds = { ssd: [657, 657], hdd: [1953, 8425] };
   await render(Page, load);
   await radio('preset_max').click();
-  const warning = document.querySelector('[data-pane="max"] .text-warning-900')!;
-  expect(warning.textContent).toContain('admin.geocoder_ssd_memory');
-  expect(warning.textContent).toContain('admin.geocoder_ssd_warning_hour');
+  const warning = page
+    .elementLocator(document.querySelector('[data-pane="max"]')!)
+    .getByText(/admin\.geocoder_ssd_memory/);
+  await expect.element(warning).toBeInTheDocument();
+  const warningText = warning.element().textContent;
+  expect(warningText).toContain('admin.geocoder_ssd_memory');
+  expect(warningText).toContain('admin.geocoder_ssd_warning_hour');
+});
+
+const boxOf = (element: Element) => {
+  let box: Element | null = element;
+  while (box && getComputedStyle(box).backgroundColor === 'rgba(0, 0, 0, 0)') {
+    box = box.parentElement;
+  }
+  return box!;
+};
+const colours = (element: Element) => {
+  const { backgroundColor, color, borderTopColor, borderTopWidth, borderTopStyle } = getComputedStyle(element);
+  return { backgroundColor, color, borderTopColor, borderTopWidth, borderTopStyle };
+};
+
+test.for(['light', 'dark'])(
+  'draws the maximum quality warning in the colours of its SSD recommended badge in %s mode',
+  async (theme, { data, render }) => {
+    data.geocoderPresets.freeBytes = 10;
+    document.documentElement.classList.toggle('dark', theme === 'dark');
+    try {
+      await render(Page, load);
+      await radio('preset_max').click();
+      const pane = page.elementLocator(document.querySelector('[data-pane="max"]')!);
+      const warning = pane.getByText('admin.geocoder_shortfall');
+      await expect.element(warning).toBeVisible();
+      const badge = page.getByText('admin.geocoder_ssd_recommended', { exact: true });
+      expect(colours(boxOf(warning.element()))).toEqual(colours(badge.element()));
+    } finally {
+      document.documentElement.classList.remove('dark');
+    }
+  },
+);
+
+test('draws the dark detail panel on the design panel colour with its border', async ({ render }) => {
+  document.documentElement.classList.add('dark');
+  try {
+    await render(Page, load);
+    const panel = document.querySelector('[aria-live="polite"]')!;
+    await expect.element(page.elementLocator(panel)).toBeVisible();
+    const { backgroundColor, borderTopWidth, borderTopStyle, borderTopLeftRadius } = getComputedStyle(panel);
+    const pixel = document.createElement('canvas').getContext('2d', { willReadFrequently: true })!;
+    pixel.fillStyle = backgroundColor;
+    pixel.fillRect(0, 0, 1, 1);
+    expect([...pixel.getImageData(0, 0, 1, 1).data]).toEqual([23, 23, 23, 255]);
+    expect({ borderTopWidth, borderTopStyle, borderTopLeftRadius }).toEqual({
+      borderTopWidth: '1px',
+      borderTopStyle: 'solid',
+      borderTopLeftRadius: '16px',
+    });
+  } finally {
+    document.documentElement.classList.remove('dark');
+  }
 });
 
 test('uses the server default URL to identify its mirror', async ({ data, api, render }) => {

@@ -166,7 +166,9 @@
 {/snippet}
 
 {#snippet warning(lines: (string | false)[])}
-  <span class="flex items-start gap-2 rounded-[10px] bg-warning-50 px-2.5 py-2 text-xs/[17px] text-warning-900">
+  <span
+    class="flex items-start gap-2 rounded-[10px] border border-warning-200 bg-warning-100 px-2.5 py-2 text-xs/[17px] text-warning-800"
+  >
     <Icon icon={mdiAlertOutline} size="16" class="shrink-0" />
     <span class="grid">
       {#each lines.filter(Boolean) as line (line)}<span>{line}</span>{/each}
@@ -326,7 +328,7 @@
   </div>
   {#if !settings || choice === 'custom'}
     <div
-      class="grid min-w-0 rounded-2xl border border-primary/10 bg-white px-4 py-3.5 dark:bg-immich-dark-bg"
+      class="grid min-w-0 rounded-2xl border border-primary/10 bg-white px-4 py-3.5 dark:bg-neutral-900"
       aria-live="polite"
     >
       {#each settings ? (['custom'] as const) : datasetChoices as row (row)}

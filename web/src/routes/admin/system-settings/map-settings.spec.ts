@@ -929,13 +929,14 @@ describe('reverse geocoding settings', () => {
     },
   );
 
-  test('shows a dataset that will not fit in the warning colours in dark mode', async ({ data, render, app }) => {
+  test('shows a dataset that will not fit in the colours of the SSD recommended badge in dark mode', async ({
+    data,
+    render,
+    app,
+  }) => {
     enableGeocoder(data);
     data.geocoderPresets.freeBytes = 100 * 1024 ** 2;
     document.documentElement.classList.add('dark');
-    const reference = document.createElement('div');
-    reference.className = 'bg-warning-50 text-warning-900';
-    document.body.append(reference);
     try {
       await render(Page, load);
       await open(app);
@@ -945,11 +946,13 @@ describe('reverse geocoding settings', () => {
       while (box && getComputedStyle(box).backgroundColor === 'rgba(0, 0, 0, 0)') {
         box = box.parentElement;
       }
-      const expected = getComputedStyle(reference);
-      expect(getComputedStyle(box!).backgroundColor).toBe(expected.backgroundColor);
-      expect(getComputedStyle(message.element()).color).toBe(expected.color);
+      const colours = (element: Element) => {
+        const { backgroundColor, color, borderTopColor, borderTopWidth } = getComputedStyle(element);
+        return { backgroundColor, color, borderTopColor, borderTopWidth };
+      };
+      const badge = page.getByText('admin.geocoder_ssd_recommended', { exact: true }).element();
+      expect(colours(box!)).toEqual(colours(badge));
     } finally {
-      reference.remove();
       document.documentElement.classList.remove('dark');
     }
   });
