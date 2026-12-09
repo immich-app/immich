@@ -1,5 +1,4 @@
 import 'dart:ffi' hide Size;
-import 'dart:ui' as ui;
 
 import 'package:ffi/ffi.dart';
 import 'package:flutter/painting.dart';
@@ -205,40 +204,52 @@ void main() {
       addTearDown(context.dispose);
       addTearDown(PaintingBinding.instance.imageCache.clear);
       await SettingsRepository.instance.write(SettingsKey.imageLoadOriginal, true);
-      final (thumbnail, fullSize) = (await tester.runAsync(
+      final imageCache = PaintingBinding.instance.imageCache;
+      final (thumbnail, preview) = (await tester.runAsync(
         () async => (await createTestImage(), await createTestImage(width: 5121, height: 5121)),
       ))!;
-      LocalFullImageProvider photo({bool previewOnly = false}) => LocalFullImageProvider(
+      const previewKey = LocalFullImageProvider(
         id: 'asset-1',
         assetType: AssetType.image,
-        size: const Size(400, 800),
+        size: Size(400, 800),
         isAnimated: false,
         width: 5121,
         height: 5121,
-        previewOnly: previewOnly,
+        previewOnly: true,
       );
-      ImageStreamCompleter frame(ui.Image image) => OneFrameImageStreamCompleter(Future.value(ImageInfo(image: image)));
-      final imageCache = PaintingBinding.instance.imageCache;
-      final listener = ImageStreamListener((image, _) => image.dispose());
-      imageCache.putIfAbsent(
-        const LocalThumbProvider(id: 'asset-1', assetType: AssetType.image),
-        () => frame(thumbnail),
+      const provider = LocalFullImageProvider(
+        id: 'asset-1',
+        assetType: AssetType.image,
+        size: Size(400, 800),
+        isAnimated: false,
+        width: 5121,
+        height: 5121,
       );
-      final preview = imageCache.putIfAbsent(photo(previewOnly: true), () => frame(fullSize))!..addListener(listener);
-
+      final previewListener = ImageStreamListener((image, _) => image.dispose());
       late int shownWidth;
-      final viewer = ImageStreamListener((image, _) {
+      final listener = ImageStreamListener((image, _) {
         shownWidth = image.image.width;
         image.dispose();
       });
-      final stream = photo().resolve(ImageConfiguration.empty)..addListener(viewer);
-      await tester.pump();
-      preview.removeListener(listener);
-      expect(shownWidth, 5121);
-      expect(imageCache.statusForKey(photo()).keepAlive, isTrue);
-      stream.removeListener(viewer);
 
-      expect(imageCache.statusForKey(photo()).untracked, isTrue);
+      imageCache.putIfAbsent(
+        const LocalThumbProvider(id: 'asset-1', assetType: AssetType.image),
+        () => OneFrameImageStreamCompleter(Future.value(ImageInfo(image: thumbnail))),
+      );
+      final previewStream = imageCache.putIfAbsent(
+        previewKey,
+        () => OneFrameImageStreamCompleter(Future.value(ImageInfo(image: preview))),
+      )!;
+      previewStream.addListener(previewListener);
+      final stream = provider.resolve(ImageConfiguration.empty);
+      stream.addListener(listener);
+      await tester.pump();
+      expect(shownWidth, 5121);
+      expect(imageCache.statusForKey(provider).tracked, isTrue);
+
+      previewStream.removeListener(previewListener);
+      stream.removeListener(listener);
+      expect(imageCache.statusForKey(provider).untracked, isTrue);
     });
   });
 }

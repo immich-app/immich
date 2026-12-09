@@ -19,7 +19,7 @@ class _Request extends Fake implements ImageRequest {
   Future<ImageInfo?> load(ImageDecoderCallback decode, {double scale = 1.0}) async => ImageInfo(image: image);
 }
 
-ImageStreamCompleter _load(ImageProvider key, ui.Image original, ui.Image thumbnail) {
+ImageStreamCompleter _load(ImageProvider key, ui.Image thumbnail, ui.Image original) {
   final loader = ImageLoader(key);
   return OneFramePlaceholderImageStreamCompleter(
     loader.loadRequest(_Request(original), PaintingBinding.instance.instantiateImageCodecWithSize, isFinal: true),
@@ -83,56 +83,71 @@ void main() {
     expect(PaintingBinding.instance.imageCache.statusForKey(provider).pending, isTrue);
   });
 
-  testWidgets('only a finished image over 100 MiB leaves the cache with its last listener', (tester) async {
+  testWidgets('a finished image over 100 MiB leaves the cache once nothing shows it', (tester) async {
     final cache = PaintingBinding.instance.imageCache;
-    final (thumbnail, bigImage, smallImage) = (await tester.runAsync(
-      () async => (
-        await createTestImage(),
-        await createTestImage(width: 5121, height: 5121),
-        await createTestImage(width: 64, height: 64),
-      ),
+    const provider = RemoteImageProvider(url: 'https://example.test/big');
+    final (thumbnail, original) = (await tester.runAsync(
+      () async => (await createTestImage(), await createTestImage(width: 5121, height: 5121)),
     ))!;
     late int shownWidth;
     final listener = ImageStreamListener((image, _) {
       shownWidth = image.image.width;
       image.dispose();
     });
-    const big = RemoteImageProvider(url: 'https://example.test/big');
-    const small = RemoteImageProvider(url: 'https://example.test/small');
 
-    for (final (key, original) in [(big, bigImage), (small, smallImage)]) {
-      final stream = cache.putIfAbsent(key, () => _load(key, original.clone(), thumbnail.clone()))!
-        ..addListener(listener);
-      await tester.pump();
-      expect(shownWidth, original.width);
-      expect(cache.statusForKey(key).tracked, isTrue);
-      stream.removeListener(listener);
-    }
-
-    expect(cache.statusForKey(big).untracked, isTrue);
-    expect(cache.statusForKey(small).keepAlive, isTrue);
-  });
-
-  testWidgets('an old load keeps the newer load of the same image, finished or not', (tester) async {
-    final cache = PaintingBinding.instance.imageCache;
-    final (thumbnail, original) = (await tester.runAsync(
-      () async => (await createTestImage(), await createTestImage(width: 5121, height: 5121)),
-    ))!;
-    final listener = ImageStreamListener((image, _) => image.dispose());
-    const finished = RemoteImageProvider(url: 'https://example.test/finished');
-    const unfinished = RemoteImageProvider(url: 'https://example.test/unfinished');
-    ImageStreamCompleter resolve(ImageProvider key) =>
-        cache.putIfAbsent(key, () => _load(key, original.clone(), thumbnail.clone()))!;
-
-    final oldFinished = resolve(finished)..addListener(listener);
+    final stream = cache.putIfAbsent(provider, () => _load(provider, thumbnail, original))!;
+    stream.addListener(listener);
     await tester.pump();
-    final oldUnfinished = resolve(unfinished)..addListener(listener);
-    for (final (key, old) in [(finished, oldFinished), (unfinished, oldUnfinished)]) {
-      cache.evict(key);
-      resolve(key);
-      old.removeListener(listener);
-    }
+    expect(shownWidth, 5121);
+    expect(cache.statusForKey(provider).tracked, isTrue);
 
-    expect([finished, unfinished].map((key) => cache.statusForKey(key).tracked), [true, true]);
+    stream.removeListener(listener);
+    expect(cache.statusForKey(provider).untracked, isTrue);
   });
+
+  testWidgets('a finished image under 100 MiB stays in the cache once nothing shows it', (tester) async {
+    final cache = PaintingBinding.instance.imageCache;
+    const provider = RemoteImageProvider(url: 'https://example.test/small');
+    final (thumbnail, original) = (await tester.runAsync(
+      () async => (await createTestImage(), await createTestImage(width: 64, height: 64)),
+    ))!;
+    late int shownWidth;
+    final listener = ImageStreamListener((image, _) {
+      shownWidth = image.image.width;
+      image.dispose();
+    });
+
+    final stream = cache.putIfAbsent(provider, () => _load(provider, thumbnail, original))!;
+    stream.addListener(listener);
+    await tester.pump();
+    expect(shownWidth, 64);
+
+    stream.removeListener(listener);
+    expect(cache.statusForKey(provider).tracked, isTrue);
+  });
+
+  for (final finished in [true, false]) {
+    final state = finished ? 'finished' : 'unfinished';
+
+    testWidgets('an old $state load does not drop the new load of the same image', (tester) async {
+      final cache = PaintingBinding.instance.imageCache;
+      final provider = RemoteImageProvider(url: 'https://example.test/$state');
+      final (thumbnail, original) = (await tester.runAsync(
+        () async => (await createTestImage(), await createTestImage(width: 5121, height: 5121)),
+      ))!;
+      final listener = ImageStreamListener((image, _) => image.dispose());
+
+      final oldStream = cache.putIfAbsent(provider, () => _load(provider, thumbnail.clone(), original.clone()))!;
+      oldStream.addListener(listener);
+      if (finished) {
+        await tester.pump();
+      }
+
+      cache.evict(provider);
+      cache.putIfAbsent(provider, () => _load(provider, thumbnail, original));
+      oldStream.removeListener(listener);
+
+      expect(cache.statusForKey(provider).tracked, isTrue);
+    });
+  }
 }

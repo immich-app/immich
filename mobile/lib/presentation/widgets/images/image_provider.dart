@@ -73,7 +73,6 @@ class ImageLoader {
         return;
       }
       isFinished = isFinal;
-      // The cache only checks the first frame's size, so a large frame after a small one stays cached.
       isTooLarge = isFinal && image.sizeBytes > kLargeDecodedImageBytes;
       yield image;
     } catch (e, stack) {
