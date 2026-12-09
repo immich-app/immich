@@ -45,6 +45,18 @@ it('rounds an about figure in the user locale', () => {
   expect(formatAbout({ bytes: 2_040_109_466 }, 'de')).toBe('1,9 GiB');
 });
 
+it.each([
+  ['en', 245_123_456, '245 million'],
+  ['en', 1_245_008, '1.2 million'],
+  ['ja', 1_245_008, '125万'],
+  ['ja', 24_512_345, '2450万'],
+  ['ja', 3_612_345, '361万'],
+  ['zh', 24_512_345, '2450万'],
+  ['ko', 24_512_345, '2450만'],
+])('rounds an about count of a million or more in %s before grouping it: %d', (locale, count, expected) => {
+  expect(formatAbout({ count }, locale)).toBe(expected);
+});
+
 it('rounds the nightly bound strictly above the measured download', () => {
   expect(nightlyUpperBound(4 * 1024 ** 2, 'en')).toBe('5 MiB');
   expect(nightlyUpperBound(4200, 'en')).toBe('5 KiB');

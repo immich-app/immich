@@ -68,6 +68,7 @@ const axisLabels: Record<keyof GeocoderAxesDto, Record<string, Translations>> = 
 };
 
 const aboutDigits = 2;
+const compactAboutDigits = 3;
 const million = 1_000_000;
 
 export function formatAbout(value: { count: number } | { bytes: number }, locale: string) {
@@ -80,10 +81,13 @@ export function formatAbout(value: { count: number } | { bytes: number }, locale
   if (rounded < million) {
     return new Intl.NumberFormat(locale).format(rounded);
   }
+  // One decimal keeps "about 24.5 million"; the digit cap stops locales that group by 10,000 showing the thousands.
   return new Intl.NumberFormat(locale, {
     notation: 'compact',
     compactDisplay: 'long',
     maximumFractionDigits: 1,
+    maximumSignificantDigits: compactAboutDigits,
+    roundingPriority: 'lessPrecision',
   }).format(value.count >= million ? value.count : rounded);
 }
 
