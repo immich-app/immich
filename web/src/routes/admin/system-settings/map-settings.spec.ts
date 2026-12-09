@@ -311,6 +311,61 @@ describe('reverse geocoding settings', () => {
     }
   });
 
+  test('offers landmarks only with cities and towns and moves it to major when the level of detail changes', async ({
+    data,
+    render,
+    settle,
+    app,
+    api,
+  }) => {
+    enableGeocoder(data);
+    const cities = { ...selection, poiTier: 'landmarks' };
+    const standard = { ...selection, mode: 'admin', poiTier: 'major', names: 'all' };
+    data.geocoderPresets.presets[0].selection = cities;
+    data.geocoderPresets.presets[1].selection = standard;
+    data.geocoderPresets.axes = {
+      ...data.geocoderPresets.axes,
+      mode: ['admin-minimal', 'admin'].map((value) => ({ value, label: value })),
+      poiTier: ['none', 'landmarks', 'major'].map((value) => ({ value, label: value })),
+    };
+    data.geocoderPresets.constraints = [
+      { when: { mode: 'admin-minimal' }, requires: { poiTier: 'landmarks' } },
+      { when: { poiTier: 'landmarks' }, requires: { mode: 'admin-minimal' } },
+    ];
+    await render(Page, load);
+    await open(app);
+    await preset('admin.geocoder_custom').click();
+    const level = page.getByRole('combobox', { name: 'admin.geocoder_level' });
+    const points = page.getByRole('combobox', { name: 'admin.geocoder_points_of_interest' });
+    const values = () => [...(points.element() as HTMLSelectElement).options].map((option) => option.value);
+    await expect.element(points).toHaveValue('major');
+    expect(values()).toEqual(['none', 'major']);
+
+    await page.getByRole('combobox', { name: 'admin.geocoder_start_from' }).selectOptions(GeocoderPreset.Cities);
+    await expect.element(points).toHaveValue('landmarks');
+    expect(values()).toEqual(['landmarks']);
+    const pointsLabel = () => document.querySelector(`label[for="${points.element().id}"]`)?.textContent;
+    expect(pointsLabel()).not.toContain('unsaved_change');
+
+    await level.selectOptions('admin');
+    await expect.element(points).toHaveValue('major');
+    expect(values()).toEqual(['none', 'major']);
+    expect(pointsLabel()).toContain('unsaved_change');
+
+    await app.admin.settings.saveButton.click();
+    await settle();
+    expect(api.updateAdminConfig).toHaveBeenCalledWith({
+      body: expect.objectContaining({
+        reverseGeocoding: expect.objectContaining({
+          geocoder: expect.objectContaining({
+            preset: GeocoderPreset.Cities,
+            customize: expect.objectContaining({ mode: 'admin', poiTier: 'major' }),
+          }),
+        }),
+      }),
+    });
+  });
+
   test('locks both dataset controls for the full Settings save', async ({ data, render, app, api, settle }) => {
     enableGeocoder(data);
     const pending = Promise.withResolvers<void>();

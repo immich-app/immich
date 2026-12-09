@@ -9,11 +9,13 @@ import {
   formatShortfall,
   formatUpdateSeconds,
   hasShortfall,
+  isOptionOffered,
   nightlyUpperBound,
   onboardingAxisValues,
+  withOfferedOptions,
 } from '#lib/utils/geocoder-display.ts';
 import { getFormatter } from '#lib/utils/i18n.ts';
-import type { GeocoderAxisValueDto } from '@immich/sdk';
+import type { GeocoderAxesDto, GeocoderAxisValueDto, GeocoderConstraintDto } from '@immich/sdk';
 import { addMessages, locale } from 'svelte-i18n';
 import { expect, it } from 'vitest';
 
@@ -329,4 +331,75 @@ it.each([
   ['en-US', 'Oct 20, 2026'],
 ])('formats a publication date in the user locale %s', (locale, expected) => {
   expect(formatDatasetDate('2026-10-20', locale)).toBe(expected);
+});
+
+// The rules of the mirror's catalog that concern the options Immich offers.
+const catalogRules: GeocoderConstraintDto[] = [
+  { when: { mode: 'admin-minimal' }, requires: { quality: 'simplified' } },
+  { when: { mode: 'admin-minimal' }, requires: { poiTier: 'landmarks' } },
+  { when: { poiTier: 'landmarks' }, requires: { mode: 'admin-minimal' } },
+  { when: { water: 'all-exact' }, requires: { quality: 'exact' } },
+];
+const values = (...list: string[]) => list.map((value) => ({ value, label: value }));
+const catalogAxes: GeocoderAxesDto = {
+  region: values('planet', 'europe'),
+  mode: values('full', 'no-addresses', 'admin', 'admin-minimal'),
+  quality: values('exact', 'simplified'),
+  poiTier: values('none', 'landmarks', 'major', 'notable', 'all'),
+  water: values('none', 'major', 'all', 'all-exact'),
+  names: values('en', 'all'),
+};
+const cities = {
+  region: 'planet',
+  mode: 'admin-minimal',
+  quality: 'simplified',
+  poiTier: 'landmarks',
+  water: 'none',
+  names: 'en',
+};
+const standard = { ...cities, mode: 'admin', poiTier: 'major', names: 'all' };
+const offered = (axis: keyof GeocoderAxesDto, selection: typeof cities) =>
+  catalogAxes[axis].map(({ value }) => value).filter((value) => isOptionOffered(axis, value, selection, catalogRules));
+
+it.each([
+  { selection: standard, axis: 'poiTier', expected: ['none', 'major', 'notable', 'all'] },
+  { selection: cities, axis: 'poiTier', expected: ['landmarks'] },
+  { selection: cities, axis: 'quality', expected: ['simplified'] },
+  { selection: standard, axis: 'quality', expected: ['exact', 'simplified'] },
+  { selection: cities, axis: 'mode', expected: ['full', 'no-addresses', 'admin', 'admin-minimal'] },
+  { selection: standard, axis: 'water', expected: ['none', 'major', 'all'] },
+  { selection: { ...standard, quality: 'exact' }, axis: 'water', expected: ['none', 'major', 'all', 'all-exact'] },
+] as const)(
+  'offers $expected for $axis with $selection.mode and $selection.quality',
+  ({ selection, axis, expected }) => {
+    expect(offered(axis, selection)).toEqual(expected);
+  },
+);
+
+it.each([
+  { change: { mode: 'admin' }, from: cities, expected: { ...cities, mode: 'admin', poiTier: 'major' } },
+  { change: { mode: 'full' }, from: cities, expected: { ...cities, mode: 'full', poiTier: 'major' } },
+  {
+    change: { mode: 'admin-minimal' },
+    from: { ...standard, quality: 'exact' },
+    expected: { ...standard, mode: 'admin-minimal', quality: 'simplified', poiTier: 'landmarks' },
+  },
+  {
+    change: { quality: 'simplified' },
+    from: { ...standard, quality: 'exact', water: 'all-exact' },
+    expected: { ...standard, quality: 'simplified', water: 'all' },
+  },
+  { change: { poiTier: 'all' }, from: standard, expected: { ...standard, poiTier: 'all' } },
+])('moves what $change rules out to the nearest option offered', ({ change, from, expected }) => {
+  expect(withOfferedOptions({ ...from, ...change }, catalogRules, catalogAxes)).toEqual(expected);
+});
+
+it('leaves an option the caller keeps where it is', () => {
+  const moved = withOfferedOptions(
+    { ...cities, mode: 'admin' },
+    catalogRules,
+    catalogAxes,
+    (axis) => axis === 'poiTier',
+  );
+  expect(moved).toEqual({ ...cities, mode: 'admin' });
 });

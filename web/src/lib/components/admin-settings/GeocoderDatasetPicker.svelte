@@ -16,8 +16,10 @@
     formatShortfall,
     formatUpdateSeconds,
     hasShortfall,
+    isOptionOffered,
     onboardingAxisValues,
     unbroken,
+    withOfferedOptions,
     type DatasetChoice,
   } from '#lib/utils/geocoder-display.ts';
   import {
@@ -117,6 +119,25 @@
   const axisValues = (axis: keyof GeocoderAxesDto) => {
     const options = catalog?.axes[axis] ?? [];
     return settings ? options : onboardingAxisValues(axis, options);
+  };
+  const rules = $derived(catalog?.constraints ?? []);
+  // A change the catalog rules don't allow with the other options moves those to the nearest ones they allow.
+  const pickOption = (axis: keyof GeocoderSelectionDto, value: string) => {
+    const before = { ...selection };
+    const after = catalog
+      ? withOfferedOptions(
+          { ...before, [axis]: value },
+          rules,
+          catalog.axes,
+          (other) => other === axis || axisLocked(other),
+        )
+      : { ...before, [axis]: value };
+    onAxis(axis, value);
+    for (const other of Object.keys(after) as (keyof GeocoderSelectionDto)[]) {
+      if (other !== axis && after[other] !== undefined && after[other] !== before[other]) {
+        onAxis(other, after[other]);
+      }
+    }
   };
   const allPlaces = $derived(catalog?.axes.poiTier.find((option) => option.value === 'all')?.count);
   const customExample = $derived(selection.mode ? exampleModes[selection.mode] : undefined);
@@ -396,7 +417,11 @@
                 {const choices = $derived(
                   axisOptions(
                     axis,
-                    axisValues(axis).filter((option) => !settings || axis !== 'region' || option.value !== 'planet'),
+                    axisValues(axis).filter(
+                      (option) =>
+                        (!settings || axis !== 'region' || option.value !== 'planet') &&
+                        (option.value === selected || isOptionOffered(axis, option.value, selection, rules)),
+                    ),
                     { t: $t, locale: $locale, language: $language, region: selection.region },
                   ),
                 )}
@@ -413,7 +438,8 @@
                         aria-label={$t('admin.geocoder_world')}
                         checked={selected === 'planet'}
                         disabled={disabled || locked || axisLocked('region') || !updates || !firstRegion}
-                        onchange={(event) => onAxis('region', event.currentTarget.checked ? 'planet' : firstRegion!)}
+                        onchange={(event) =>
+                          pickOption('region', event.currentTarget.checked ? 'planet' : firstRegion!)}
                       />
                       {$t('admin.geocoder_world')}
                     </label>
@@ -426,7 +452,7 @@
                         title={optionLabel}
                         value={selected}
                         disabled={disabled || locked || axisLocked(axis) || !updates}
-                        onchange={(event) => onAxis(axis, event.currentTarget.value)}
+                        onchange={(event) => pickOption(axis, event.currentTarget.value)}
                       >
                         {#if settings && selected && !catalog?.axes[axis].some((option) => option.value === selected)}<option
                             value={selected}

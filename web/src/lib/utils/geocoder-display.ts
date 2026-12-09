@@ -7,7 +7,13 @@ import {
   type ByteUnit,
 } from '#lib/utils/byte-units.ts';
 import type { getFormatter } from '#lib/utils/i18n.ts';
-import { GeocoderPreset, type GeocoderAxesDto, type GeocoderAxisValueDto } from '@immich/sdk';
+import {
+  GeocoderPreset,
+  type GeocoderAxesDto,
+  type GeocoderAxisValueDto,
+  type GeocoderConstraintDto,
+  type GeocoderSelectionDto,
+} from '@immich/sdk';
 import type { Translations } from 'svelte-i18n';
 
 type Translate = Awaited<ReturnType<typeof getFormatter>>;
@@ -210,6 +216,12 @@ export function formatAxisValue(
     : t('admin.geocoder_tier_count', { values: { label, count: formatAbout({ count }, locale) } });
 }
 
+/** An option's place from the least to the most detail, with values the UI doesn't know last. */
+const detailRank = (axis: keyof GeocoderAxesDto) => {
+  const known = Object.keys(axisLabels[axis]);
+  return (value: string) => (known.includes(value) ? known.indexOf(value) : known.length);
+};
+
 type AxisOptionsFormat = { t: Translate; locale: string; language?: string | null; region?: string };
 
 /** Options from the least to the most detail, or the whole world and then the regions by name in the UI language. */
@@ -227,9 +239,66 @@ export function axisOptions(
     const rank = (value: string) => (value === 'planet' ? 0 : 1);
     return listed.sort((a, b) => rank(a.value) - rank(b.value) || collator.compare(a.text, b.text));
   }
-  const known = Object.keys(axisLabels[axis]);
-  const rank = (value: string) => (known.includes(value) ? known.indexOf(value) : known.length);
+  const rank = detailRank(axis);
   return listed.sort((a, b) => rank(a.value) - rank(b.value));
+}
+
+type Selection = Partial<GeocoderSelectionDto>;
+type Axis = keyof GeocoderSelectionDto;
+
+// A catalog rule between two options hides or moves the option of the later axis here, so the level of detail decides
+// which points of interest go with it rather than the reverse.
+const ruleOrder: Axis[] = ['region', 'mode', 'quality', 'poiTier', 'water', 'names'];
+
+const rulesOut = ({ when, requires }: GeocoderConstraintDto, selection: Selection) =>
+  Object.entries(when).every(([axis, value]) => selection[axis as Axis] === value) &&
+  Object.entries(requires).some(([axis, value]) => selection[axis as Axis] !== value);
+
+/** Whether an option goes with the options chosen on every axis a catalog rule ties it to above its own. */
+export function isOptionOffered(axis: Axis, value: string, selection: Selection, rules: GeocoderConstraintDto[]) {
+  const above = new Set(ruleOrder.slice(0, ruleOrder.indexOf(axis)));
+  const picked = { ...selection, [axis]: value };
+  return rules.every((rule) => {
+    const tied = [...Object.keys(rule.when), ...Object.keys(rule.requires)];
+    const applies = tied.includes(axis) && tied.every((other) => other === axis || above.has(other as Axis));
+    return !applies || !rulesOut(rule, picked);
+  });
+}
+
+/**
+ * The selection with each option the catalog rules no longer offer moved to the nearest offered one, the one with more
+ * detail on a tie. Options the caller keeps stay as they are.
+ */
+export function withOfferedOptions(
+  selection: Selection,
+  rules: GeocoderConstraintDto[],
+  axes: GeocoderAxesDto,
+  keep: (axis: Axis) => boolean = () => false,
+) {
+  const moved = { ...selection };
+  for (const axis of ruleOrder) {
+    const value = moved[axis];
+    if (value === undefined || keep(axis) || isOptionOffered(axis, value, moved, rules)) {
+      continue;
+    }
+
+    const rank = detailRank(axis);
+    const values = axes[axis].map((option) => option.value).sort((a, b) => rank(a) - rank(b));
+    const at = values.indexOf(value);
+    let nearest: string | undefined;
+    for (const [index, candidate] of values.entries()) {
+      if (
+        isOptionOffered(axis, candidate, moved, rules) &&
+        (nearest === undefined || Math.abs(index - at) <= Math.abs(values.indexOf(nearest) - at))
+      ) {
+        nearest = candidate;
+      }
+    }
+    if (nearest !== undefined) {
+      moved[axis] = nearest;
+    }
+  }
+  return moved;
 }
 
 /** An axis's options as the onboarding step lists them. */
