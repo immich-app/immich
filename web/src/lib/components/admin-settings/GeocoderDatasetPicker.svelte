@@ -13,6 +13,7 @@
     formatAxisValue,
     formatFreeBytes,
     formatRequiredBytes,
+    formatShortfall,
     formatUpdateSeconds,
     type DatasetChoice,
   } from '#lib/utils/geocoder-display.ts';
@@ -105,6 +106,10 @@
   const bytes = (n: number) => getByteUnitString(n, $locale);
   const required = (n: number) => formatRequiredBytes(n, $locale);
   const figureFormats = { downloadBytes: bytes, diskBytes: required, updateBytes: required };
+  const shortfallText = (need: number | null | undefined) =>
+    typeof need === 'number' && typeof free === 'number' && need > free
+      ? formatShortfall(need, free, $locale)
+      : required(0);
   const allPlaces = $derived(catalog?.axes.poiTier.find((option) => option.value === 'all')?.count);
   const customExample = $derived(selection.mode ? exampleModes[selection.mode] : undefined);
   const descriptions: Record<GeocoderPreset, Translations> = {
@@ -285,7 +290,7 @@
               {#if card?.updateBytes && typeof free === 'number' && card.updateBytes > free}
                 <span class="mt-2 block">
                   {@render warning([
-                    $t('admin.geocoder_shortfall', { values: { bytes: required(card.updateBytes - free) } }),
+                    $t('admin.geocoder_shortfall', { values: { bytes: shortfallText(card.updateBytes) } }),
                   ])}
                 </span>
               {/if}
@@ -491,7 +496,7 @@
                       })}
                     </Alert>
                   {:else}<span class="text-warning-900">
-                      {$t('admin.geocoder_shortfall', { values: { bytes: required(Math.max(0, shortfall)) } })}
+                      {$t('admin.geocoder_shortfall', { values: { bytes: shortfallText(card?.updateBytes) } })}
                     </span>{/if}
                 </div>
               {/if}
@@ -528,7 +533,7 @@
                     ? 'admin.geocoder_ssd_warning_hour'
                     : 'admin.geocoder_ssd_warning',
                 )}`,
-              shortfall > 0 && $t('admin.geocoder_shortfall', { values: { bytes: required(shortfall) } }),
+              shortfall > 0 && $t('admin.geocoder_shortfall', { values: { bytes: shortfallText(card?.updateBytes) } }),
             ])}
           {/if}
         </div>

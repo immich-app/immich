@@ -6,6 +6,7 @@ import {
   formatDatasetDate,
   formatFreeBytes,
   formatRequiredBytes,
+  formatShortfall,
   formatUpdateSeconds,
   nightlyUpperBound,
 } from '#lib/utils/geocoder-display.ts';
@@ -100,6 +101,23 @@ it.each([
   expect(formatRequiredBytes(need, 'en')).toBe(needText);
   expect(formatFreeBytes(free, 'en')).toBe(freeText);
 });
+
+it.each([
+  [Math.round(16.95 * gib), Math.round(13.38 * gib), '17 GiB', '13.3 GiB', '3.7 GiB'],
+  [18_253_500_619, Math.round(1.36 * gib), '17 GiB', '1.3 GiB', '15.7 GiB'],
+  [1_123_787_809, Math.round(900.55 * mib), '1.1 GiB', '900.5 MiB', '225.9 MiB'],
+  [18_253_500_619, 500 * mib, '17 GiB', '500 MiB', '16.6 GiB'],
+  [Math.round(404.01 * mib), Math.round(403.99 * mib), '404.1 MiB', '403.9 MiB', '0.2 MiB'],
+])(
+  'says a requirement of %d bytes needs the shown figures apart beyond %d free bytes, never less than the true gap',
+  (need, free, needText, freeText, shortfallText) => {
+    expect(formatRequiredBytes(need, 'en')).toBe(needText);
+    expect(formatFreeBytes(free, 'en')).toBe(freeText);
+    expect(formatShortfall(need, free, 'en')).toBe(shortfallText);
+    const [value, unit] = shortfallText.split(' ');
+    expect(Number(value) * 1024 ** ['B', 'KiB', 'MiB', 'GiB'].indexOf(unit)).toBeGreaterThanOrEqual(need - free);
+  },
+);
 
 it('rounds the nightly bound strictly above the measured download', () => {
   expect(nightlyUpperBound(4 * 1024 ** 2, 'en')).toBe('5 MiB');

@@ -158,6 +158,15 @@ export const formatRequiredBytes = (bytes: number, locale: string) => formatSize
 
 export const formatFreeBytes = (bytes: number, locale: string) => formatSize(freeSize(bytes), locale);
 
+/** The gap between the shown requirement and the shown free space, which is never below the true gap. */
+export function formatShortfall(requiredBytes: number, freeBytes: number, locale: string) {
+  const need = requiredSize(requiredBytes);
+  const have = freeSize(freeBytes);
+  const unit = convertToBytes(1, need.unit) < convertToBytes(1, have.unit) ? need.unit : have.unit;
+  const tenths = (size: ShownSize) => (size.tenths * convertToBytes(1, size.unit)) / convertToBytes(1, unit);
+  return formatSize(roundedUpToUnit({ tenths: tenths(need) - tenths(have), unit }), locale);
+}
+
 const regionCount = ({ count, countByRegion }: GeocoderAxisValueDto, region = 'planet') =>
   region === 'planet' ? count : countByRegion?.[region];
 
