@@ -1711,19 +1711,53 @@ describe('seed place search', () => {
       });
     });
 
+    const removesRetired = () => {
+      const context = setup();
+      context.mocks.geocoder.current.mockResolvedValue('current');
+      context.mocks.geocoder.generations.mockResolvedValue(['current', 'previous']);
+      context.mocks.geocoder.retiredAt.mockResolvedValue(Date.now() - GeocoderCleanupDelay - 1000);
+      context.mocks.geocoder.removeGeneration.mockResolvedValue(true);
+      return context;
+    };
+    const failedForSpace = { phase: GeocoderPhase.Error, requiredBytes: 20, shortfall: 4 };
+
     it('tells admins to refresh the space figures once it removes a retired generation', async () => {
-      const { sut, mocks } = setup();
+      const { sut, mocks } = removesRetired();
       const admins = mockAdmins(mocks.user);
-      mocks.geocoder.current.mockResolvedValue('current');
-      mocks.geocoder.generations.mockResolvedValue(['current', 'previous']);
-      mocks.geocoder.retiredAt.mockResolvedValue(Date.now() - GeocoderCleanupDelay - 1000);
-      mocks.geocoder.removeGeneration.mockResolvedValue(true);
       await sut.cleanup();
       expect(mocks.geocoder.removeGeneration).toHaveBeenCalledExactlyOnceWith('/datasets', 'previous');
       expect(mocks.resource.send).toHaveBeenCalledExactlyOnceWith({
         userIds: admins,
         changed: ['/admin/geocoder/presets'],
       });
+    });
+
+    it('retries an install that failed for space once it removes a retired generation', async () => {
+      const { sut, mocks, config } = removesRetired();
+      config.reverseGeocoding.geocoder.preset = GeocoderPreset.Max;
+      const admins = mockAdmins(mocks.user);
+      mocks.systemMetadata.get.mockResolvedValue(failedForSpace);
+      await sut.cleanup();
+      expect(mocks.job.queue).toHaveBeenCalledExactlyOnceWith({
+        name: JobName.GeocoderInstall,
+        data: { selectionKey: expect.any(String) },
+      });
+      expect(mocks.resource.send).toHaveBeenCalledExactlyOnceWith({
+        userIds: admins,
+        changed: ['/admin/geocoder/presets', '/admin/geocoder/status'],
+      });
+    });
+
+    it.each([
+      ['the last update did not fail for space', GeocoderUpdates.Mirror, { phase: GeocoderPhase.Ready }],
+      ['nightly updates are off', GeocoderUpdates.Off, failedForSpace],
+    ])('frees space without retrying an update when %s', async (_, updates, state) => {
+      const { sut, mocks, config } = removesRetired();
+      config.reverseGeocoding.geocoder.updates = updates;
+      mocks.systemMetadata.get.mockResolvedValue(state);
+      await sut.cleanup();
+      expect(mocks.geocoder.removeGeneration).toHaveBeenCalledOnce();
+      expect(mocks.job.queue).not.toHaveBeenCalled();
     });
 
     it.each([

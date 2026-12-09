@@ -1037,7 +1037,8 @@ export class GeocoderService extends BaseService {
 
   @OnJob({ name: JobName.GeocoderCleanup, queue: QueueName.GeocoderDataset })
   async cleanup() {
-    const { enabled } = await this.datasetConfig(true);
+    const { reverseGeocoding } = await this.getConfig({ withCache: true });
+    const { enabled, updates } = asGeocoderConfig(reverseGeocoding);
     if (!enabled) {
       return JobStatus.Skipped;
     }
@@ -1046,10 +1047,17 @@ export class GeocoderService extends BaseService {
       this.geocoderRepository.withWriter(root, () => this.sweepRetired(root)),
     );
     if (freed) {
+      // An update that failed for space may fit now; its run replaces the shortfall the status shows.
+      const retry = updates === 'mirror' && !!(await this.systemMetadataRepository.get(stateKey))?.shortfall;
+      if (retry) {
+        await this.jobRepository.queue(
+          await geocoderCheckJob(this.geocoderRepository, this.configRepository, this.cryptoRepository, reverseGeocoding),
+        );
+      }
       // The preset figures quote the free space a removed copy gave back.
       this.resourceRepository.send({
         userIds: await this.userRepository.getAdminIds(),
-        changed: [Resource.geocoderPresets()],
+        changed: [Resource.geocoderPresets(), ...(retry ? [Resource.geocoderStatus()] : [])],
       });
     }
     if (pending) {
