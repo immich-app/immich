@@ -1,6 +1,6 @@
 # External libraries
 
-import ComposeBuilder from '/docs/partials/_compose-builder.mdx';
+import ComposeBuilder from '/docs/partials/\_compose-builder.mdx';
 
 :::info
 Currently an external library can only belong to a single user which is selected when the library is initially created.

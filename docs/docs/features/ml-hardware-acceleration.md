@@ -1,6 +1,6 @@
 # Hardware-accelerated machine learning
 
-import ComposeBuilder from '/docs/partials/_compose-builder.mdx';
+import ComposeBuilder from '/docs/partials/\_compose-builder.mdx';
 
 This feature allows you to use a GPU to accelerate machine learning tasks, such as Smart Search and Facial Recognition, while reducing CPU load.
 As this is a new feature, it is still experimental and may not work on all systems.

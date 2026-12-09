@@ -1,6 +1,6 @@
 # Pre-existing Postgres
 
-import ComposeBuilder from '/docs/partials/_compose-builder.mdx';
+import ComposeBuilder from '/docs/partials/\_compose-builder.mdx';
 
 While not officially recommended, it is possible to run Immich using a pre-existing Postgres server. To use this setup, you should have a baseline level of familiarity with Postgres and the Linux command line. If you do not have these, we recommend using the default setup with a dedicated Postgres container.
 

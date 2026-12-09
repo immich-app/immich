@@ -1,6 +1,6 @@
 # External library
 
-import ComposeBuilder from '/docs/partials/_compose-builder.mdx';
+import ComposeBuilder from '/docs/partials/\_compose-builder.mdx';
 
 This guide walks you through adding an [External Library](/features/libraries).
 This guide assumes you are running Immich in Docker and that the files you wish to access are stored

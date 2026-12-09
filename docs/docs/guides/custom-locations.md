@@ -1,6 +1,6 @@
 # Files custom locations
 
-import ComposeBuilder from '/docs/partials/_compose-builder.mdx';
+import ComposeBuilder from '/docs/partials/\_compose-builder.mdx';
 
 This guide explains how to store generated and raw files with Docker's volume mount in different locations.
 
