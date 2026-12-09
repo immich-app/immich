@@ -293,9 +293,9 @@ describe('reverse geocoding settings', () => {
     addMessages('en', en);
     await locale.set('en');
     const options = (axis: string) =>
-      [...document.querySelectorAll<HTMLOptionElement>(`[data-pane=custom] select[id$="-${axis}"] option`)].map(
-        ({ text }) => text.trim(),
-      );
+      [
+        ...document.querySelectorAll<HTMLOptionElement>(`[data-pane=custom] select[id$="-${CSS.escape(axis)}"] option`),
+      ].map(({ text }) => text.trim());
     try {
       await expect.poll(() => options('poiTier')).toContain('All (about 19)');
       await expect.poll(() => options('water')).toContain('Seas, oceans and large lakes (about 30)');
