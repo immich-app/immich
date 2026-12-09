@@ -2218,6 +2218,20 @@ describe('geocoder presets', () => {
     expect(mocks.geocoder.planUpdate).not.toHaveBeenCalledWith(expect.objectContaining({ local: generation.stamp }));
   });
 
+  it('keeps the catalog and leaves out only the update figure where the dataset pointer cannot be read', async () => {
+    const { sut, mocks } = presetSetup();
+    const generation = servingStandard(mocks);
+    mocks.systemMetadata.get.mockResolvedValue({ badGeneration: generation.name });
+    mocks.geocoder.current.mockRejectedValue(new Error('EACCES: permission denied'));
+    const result = await sut.getPresets({ updates: GeocoderUpdates.Mirror });
+    expect(result.catalogDate).toBe(latest.latest);
+    expect(result.presets.map(({ available, error }) => [available, error])).toEqual(
+      Object.values(GeocoderPreset).map(() => [true, undefined]),
+    );
+    expect(result.presets[1]).toMatchObject({ updateBytes: null, updateBytesPending: false, selection: expect.any(Object) });
+    expect(mocks.logger.debug).toHaveBeenCalledWith(expect.stringContaining('EACCES'));
+  });
+
   const chainBehind = (mocks: ReturnType<typeof presetSetup>['mocks']) => {
     servingStandard(mocks, '2026-12-01');
     mocks.geocoder.planUpdate.mockImplementation(({ local, builds }) => {

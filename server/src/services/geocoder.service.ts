@@ -955,16 +955,23 @@ export class GeocoderService extends BaseService {
   The free space the next update of the serving dataset needs. The update check keeps the figure for its serving stamp
   and latest build; otherwise the patch chain comes from the mirror once for them, and a request waits for it as long
   as for the nightly figures. Past that it gets no figure and a pending flag, to ask again; a chain the mirror fails to
-  give leaves no figure. Without an update plan (no build before the latest) the fresh install figure stands, so this
-  gives none.
+  give leaves no figure, as does an input of the plan that can't be read. Without an update plan (no build before the
+  latest) the fresh install figure stands, so this gives none.
   */
   private async servingUpdateBytes(
     mirror: string,
     serving: ServingGeneration,
     fresh: geocoder.PlanRequest,
   ): Promise<{ bytes: number | null; pending: boolean } | undefined> {
-    const state = await this.systemMetadataRepository.get(stateKey);
-    const { request, key } = await this.servingUpdateRequest(mirror, serving, fresh, await this.isBadGeneration(state));
+    let inputs;
+    try {
+      const state = await this.systemMetadataRepository.get(stateKey);
+      inputs = { state, ...(await this.servingUpdateRequest(mirror, serving, fresh, await this.isBadGeneration(state))) };
+    } catch (error) {
+      this.logger.debug(`Sizing the next update of the serving dataset: ${errorMessage(error)}`);
+      return { bytes: null, pending: false };
+    }
+    const { state, request, key } = inputs;
     if (state?.servingUpdate?.key === key) {
       const { bytes } = state.servingUpdate;
       return bytes === null ? undefined : { bytes, pending: false };
