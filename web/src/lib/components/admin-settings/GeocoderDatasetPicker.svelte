@@ -602,22 +602,23 @@
   .field {
     @apply text-xs font-medium text-primary;
   }
-  /* One column of names beside one of selects, the selects as wide as the longest option of the design needs; a long
-     name wraps instead. */
+  /* One column of names, each on one line, beside one of selects that take the width left. */
   .fields {
-    @apply grid grid-cols-[auto_minmax(13.75rem,1fr)] gap-x-2.5 gap-y-0.5;
+    @apply grid grid-cols-[auto_minmax(0,1fr)] gap-x-2.5 gap-y-1.5;
   }
   .fields .field {
     @apply col-span-full grid grid-cols-subgrid items-center gap-y-0.5;
   }
-  /* A name on two lines is as tall as its select, so a wrapped name leaves the pane its height. */
   .fields .field > :first-child {
-    @apply leading-[14px];
+    @apply leading-[14px] whitespace-nowrap;
   }
   /* A pane too narrow for both columns puts every name above its select. */
   @container (width < 18.75rem) {
     .fields {
-      @apply grid-cols-1 gap-y-1.5;
+      @apply grid-cols-1;
+    }
+    .fields .field > :first-child {
+      @apply whitespace-normal;
     }
   }
   .fields .option-label {

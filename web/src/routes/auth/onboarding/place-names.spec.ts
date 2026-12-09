@@ -82,6 +82,20 @@ test('pads the card by 24 pixels on a phone and keeps its height across datasets
   }
 });
 
+/** How many lines the text in an element takes. */
+const textLines = (element: Element) => {
+  const texts = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+  const lines = new Set<number>();
+  for (let node = texts.nextNode(); node; node = texts.nextNode()) {
+    const range = document.createRange();
+    range.selectNodeContents(node);
+    for (const { top, width } of range.getClientRects()) {
+      if (width > 0) lines.add(Math.round(top));
+    }
+  }
+  return lines.size;
+};
+
 test('keeps each footer button on one line on a phone', async ({ render, settle }) => {
   const original = [window.innerWidth, window.innerHeight] as const;
   await page.viewport(390, 2000);
@@ -93,16 +107,7 @@ test('keeps each footer button on one line on a phone', async ({ render, settle 
     const buttons = [...document.querySelector('#onboarding-card')!.lastElementChild!.querySelectorAll('button')];
     expect(buttons.map((button) => button.textContent?.trim())).toEqual(['Backups', 'Mobile App']);
     for (const button of buttons) {
-      const label = document.createTreeWalker(button, NodeFilter.SHOW_TEXT);
-      const lines = new Set<number>();
-      for (let node = label.nextNode(); node; node = label.nextNode()) {
-        const range = document.createRange();
-        range.selectNodeContents(node);
-        for (const { top, width } of range.getClientRects()) {
-          if (width > 0) lines.add(Math.round(top));
-        }
-      }
-      expect(lines.size, button.textContent!).toBe(1);
+      expect(textLines(button), button.textContent!).toBe(1);
     }
   } finally {
     await locale.set('dev');
@@ -165,7 +170,7 @@ const fieldLayout = (control: HTMLSelectElement) =>
     : 'beside';
 
 test.for([1280, 430, 412, 390])(
-  'lays out the seven Custom fields alike and shows every option of the design whole at %i pixels',
+  'lays out the seven Custom fields alike at %i pixels, clipping only the longest options beside the names',
   async (width, { data, render }) => {
     const original = [window.innerWidth, window.innerHeight] as const;
     data.geocoderPresets.axes = designAxes();
@@ -205,6 +210,14 @@ test.for([1280, 430, 412, 390])(
       expect(layouts.size).toBe(1);
       if (width === 1280) {
         expect([...layouts]).toEqual(['beside']);
+        // Every name on one line, and the rows as far apart as on the design board.
+        for (const name of names) {
+          expect(textLines(name), name.textContent!).toBe(1);
+        }
+        const rowGaps = controls
+          .slice(1)
+          .map((control, index) => control.getBoundingClientRect().top - controls[index].getBoundingClientRect().bottom);
+        expect(new Set(rowGaps)).toEqual(new Set([6]));
       }
       if (layouts.has('beside')) {
         // One column of names, with every select beside it at the same start and width.
@@ -215,6 +228,10 @@ test.for([1280, 430, 412, 390])(
           expect(name.getBoundingClientRect().right).toBeLessThanOrEqual(controls[index].getBoundingClientRect().left);
         }
       }
+      // Beside the names the selects give up the width the names need, so the three longest options end in an ellipsis.
+      const clipped = layouts.has('beside')
+        ? new Set(['Streets and house numbers', 'Notable (about 3.8 million)', 'Seas, oceans and large lakes'])
+        : new Set();
       for (const control of controls) {
         const text = control.previousElementSibling as HTMLElement;
         expect(text.getAttribute('aria-hidden')).toBe('true');
@@ -223,7 +240,7 @@ test.for([1280, 430, 412, 390])(
         for (const option of control.options) {
           await page.elementLocator(control).selectOptions(option.value);
           await expect.poll(() => text.textContent?.trim()).toBe(option.text);
-          expect(text.scrollWidth, option.text).toBeLessThanOrEqual(text.clientWidth);
+          expect(text.scrollWidth > text.clientWidth, option.text).toBe(clipped.has(option.text));
           expect(fieldLayout(control), option.text).toBe([...layouts][0]);
         }
         await page.elementLocator(control).selectOptions(initial);
