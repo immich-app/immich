@@ -1,4 +1,6 @@
 import en from '#i18n/en.json';
+import { queryClient } from '#lib/queries/client.ts';
+import { QueryKeys } from '#lib/queries/query-keys.ts';
 import { Route } from '#lib/route.ts';
 import type { MockData } from '#test/common/data.ts';
 import type { App } from '#test/unit/app.ts';
@@ -833,6 +835,51 @@ describe('reverse geocoding settings', () => {
     expect(api.createJob).toHaveBeenCalled();
     expect(api.getGeocoderPresets.calls.some(({ params }) => params?.refreshNightly === true)).toBe(true);
     await expect.element(page.getByText('admin.geocoder_settings_nightly_sizes', { exact: true })).toBeVisible();
+  });
+
+  test('sends its own nightly refresh while the catalog is still loading', async ({ data, render, app, api }) => {
+    enableGeocoder(data);
+    await render(Page, load);
+    await open(app);
+    await expect.element(page.getByText('admin.geocoder_settings_nightly', { exact: true })).toBeVisible();
+    const pending = Promise.withResolvers<void>();
+    api.on({
+      getGeocoderPresets: async ({ params }) => {
+        if (!params?.refreshNightly) {
+          await pending.promise;
+        }
+        return { json: data.geocoderPresets };
+      },
+    });
+    try {
+      void queryClient.invalidateQueries({ queryKey: QueryKeys.geocoderPresets() });
+      await expect.poll(() => queryClient.isFetching({ queryKey: QueryKeys.geocoderPresets() })).toBeGreaterThan(0);
+      data.geocoderPresets.presets.at(-1)!.nightlyBytes = 4000;
+      await updateNowButton().click();
+      await expect.poll(() => api.getGeocoderPresets.calls.some(({ params }) => params?.refreshNightly)).toBe(true);
+      expect(api.createJob).toHaveBeenCalled();
+      await expect.element(page.getByText('admin.geocoder_settings_nightly_sizes', { exact: true })).toBeVisible();
+    } finally {
+      pending.resolve();
+    }
+    await expect.element(page.getByText('admin.geocoder_settings_nightly_sizes', { exact: true })).toBeVisible();
+  });
+
+  test('leaves the nightly refresh out of later catalog reads', async ({ data, render, app, api, settle }) => {
+    enableGeocoder(data);
+    await render(Page, load);
+    await open(app);
+    await expect.element(page.getByText('admin.geocoder_settings_nightly', { exact: true })).toBeVisible();
+    await updateNowButton().click();
+    await settle();
+    expect(api.createJob).toHaveBeenCalled();
+    expect(api.getGeocoderPresets.calls.filter(({ params }) => params?.refreshNightly)).toHaveLength(1);
+    const before = api.getGeocoderPresets.calls.length;
+    await queryClient.invalidateQueries({ queryKey: QueryKeys.geocoderPresets() });
+    await settle();
+    const later = api.getGeocoderPresets.calls.slice(before);
+    expect(later.some(({ params }) => params?.updates === GeocoderUpdates.Mirror)).toBe(true);
+    expect(later.filter(({ params }) => params?.refreshNightly)).toEqual([]);
   });
 
   test('checks for a dataset update from the status line', async ({ data, render, settle, api, app }) => {

@@ -14,6 +14,7 @@ import {
   type GeocoderStatusResponseDto,
 } from '@immich/sdk';
 import { keepPreviousData, mutationOptions, queryOptions } from '@tanstack/svelte-query';
+import { isEqual } from 'lodash-es';
 
 type PresetParams = Parameters<typeof getGeocoderPresets>[0];
 
@@ -63,20 +64,27 @@ export const cancelGeocoderDownloadMutation = () =>
     onSuccess: invalidateGeocoder,
   });
 
+const refreshNightlySizes = async (params: PresetParams) => {
+  const { queryKey } = getGeocoderPresetsQuery(params);
+  await queryClient.cancelQueries({ queryKey, exact: true });
+  try {
+    queryClient.setQueryData(queryKey, await getGeocoderPresets({ ...params, refreshNightly: true }));
+  } catch {
+    await queryClient.invalidateQueries({ queryKey, exact: true });
+  }
+};
+
 export const updateGeocoderDatasetMutation = () =>
   mutationOptions({
     mutationFn: () => createJob({ jobCreateDto: { name: ManualJobName.GeocoderUpdate } }),
     onSuccess: () => {
       const params = { updates: GeocoderUpdates.Mirror };
-      void queryClient
-        .fetchQuery({
-          ...getGeocoderPresetsQuery(params),
-          staleTime: 0,
-          queryFn: ({ signal }) => getGeocoderPresets({ ...params, refreshNightly: true }, { signal }),
-        })
-        .catch(() => {});
-      // Refreshes the Custom estimates too, without restarting the catalog read that retries missing nightly sizes.
-      void queryClient.invalidateQueries({ queryKey: QueryKeys.geocoderPresets() }, { cancelRefetch: false });
+      const { queryKey } = getGeocoderPresetsQuery(params);
+      void refreshNightlySizes(params);
+      void queryClient.invalidateQueries({
+        queryKey: QueryKeys.geocoderPresets(),
+        predicate: ({ queryKey: key }) => !isEqual(key, queryKey),
+      });
       return invalidateGeocoder();
     },
     meta: {
