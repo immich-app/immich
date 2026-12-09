@@ -26,10 +26,21 @@ const shouldPoll = (status?: GeocoderStatusResponseDto) =>
     isGeocoderUpdating(status) ||
     isGeocoderInstalling(status));
 
+const isChangingDataset = (status?: GeocoderStatusResponseDto) =>
+  !!status && (!!status.installQueued || isGeocoderUpdating(status) || isGeocoderInstalling(status));
+
 export const getGeocoderStatusQuery = () =>
   queryOptions({
     queryKey: QueryKeys.geocoderStatus(),
-    queryFn: ({ signal }) => getGeocoderStatus({ signal }),
+    queryFn: async ({ signal }) => {
+      const previous = queryClient.getQueryData<GeocoderStatusResponseDto>(QueryKeys.geocoderStatus());
+      const status = await getGeocoderStatus({ signal });
+      // A finished install or update changes the free space and the serving footprint the presets report.
+      if (isChangingDataset(previous) && !isChangingDataset(status)) {
+        void queryClient.invalidateQueries({ queryKey: QueryKeys.geocoderPresets() });
+      }
+      return status;
+    },
     refetchInterval: ({ state }) => (shouldPoll(state.data) ? geocoderStatusPollInterval : false),
   });
 

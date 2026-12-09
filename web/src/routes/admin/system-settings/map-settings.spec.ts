@@ -881,6 +881,26 @@ describe('reverse geocoding settings', () => {
     }
   });
 
+  test('refreshes the free space once an install finishes', async ({ data, render, app }) => {
+    enableGeocoder(data);
+    data.geocoderStatus.phase = GeocoderPhase.Downloading;
+    data.geocoderStatus.download = { preset: GeocoderPreset.Standard, percent: 64 };
+    data.geocoderPresets.freeBytes = Math.round(13.7 * 1024 ** 3);
+    await render(Page, load);
+    await open(app);
+    addMessages('en', en);
+    await locale.set('en');
+    try {
+      await expect.element(page.getByText('13.7 GiB free on this server')).toBeVisible();
+      data.geocoderStatus.phase = GeocoderPhase.Ready;
+      data.geocoderStatus.download = undefined;
+      data.geocoderPresets.freeBytes = Math.round(13.4 * 1024 ** 3);
+      await expect.element(page.getByText('13.4 GiB free on this server'), { timeout: 8000 }).toBeVisible();
+    } finally {
+      await locale.set('dev');
+    }
+  }, 12_000);
+
   test('displays measured download progress and cancels the observed transfer', async ({
     data,
     render,
