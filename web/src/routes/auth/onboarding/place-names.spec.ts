@@ -79,6 +79,63 @@ test('pads the card by 24 pixels on a phone and keeps its height across datasets
   }
 });
 
+test.for([1280, 390])(
+  'shows each selected Custom value whole at %i pixels, with an ellipsis for a longer one',
+  async (width, { data, render }) => {
+    const original = [window.innerWidth, window.innerHeight] as const;
+    data.geocoderPresets.axes = {
+      region: [
+        { value: 'planet', label: 'Planet' },
+        { value: 'europe', label: 'Europe' },
+      ],
+      mode: ['admin-minimal', 'admin', 'no-addresses', 'full'].map((value) => ({ value, label: value })),
+      poiTier: [
+        { value: 'none', label: 'None' },
+        { value: 'major', label: 'Major', count: 719_111 },
+      ],
+      water: [
+        { value: 'none', label: 'None' },
+        { value: 'major', label: 'Major', count: 98_123 },
+      ],
+      quality: [
+        { value: 'simplified', label: 'Simplified', precisionMeters: 37.5 },
+        { value: 'exact', label: 'Exact' },
+      ],
+      names: [
+        { value: 'en', label: 'en' },
+        { value: 'all', label: 'all' },
+      ],
+    };
+    await page.viewport(width, width < 760 ? 2000 : 760);
+    addMessages('en', en);
+    await locale.set('en');
+    try {
+      await render(Page, load);
+      await radio('Custom').click();
+      await expect.element(page.getByRole('combobox', { name: 'Level of detail' })).toHaveValue('admin');
+      const controls = [...document.querySelectorAll<HTMLSelectElement>('[data-pane="custom"] select')];
+      expect(controls).toHaveLength(7);
+      for (const control of controls) {
+        const text = control.previousElementSibling as HTMLElement;
+        expect(text.getAttribute('aria-hidden')).toBe('true');
+        expect(text.textContent?.trim()).toBe(control.selectedOptions[0].text);
+        expect(text.scrollWidth).toBeLessThanOrEqual(text.clientWidth);
+        expect(getComputedStyle(text).textOverflow).toBe('ellipsis');
+        const label = control.closest('.field')!.firstElementChild!.getBoundingClientRect();
+        const box = control.getBoundingClientRect();
+        if (width < 760) {
+          expect(label.bottom).toBeLessThanOrEqual(box.top);
+        } else {
+          expect(label.right).toBeLessThanOrEqual(box.left);
+        }
+      }
+    } finally {
+      await locale.set('dev');
+      await page.viewport(...original);
+    }
+  },
+);
+
 test('switching updates off selects Cities and saves it', async ({ render, api, settle }) => {
   await render(Page, load);
   await radio('preset_streets').click();

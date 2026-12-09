@@ -336,7 +336,7 @@
         {const shortfall = $derived((card?.updateBytes ?? 0) - (free ?? Infinity))}
         <div
           data-pane={row}
-          class="col-start-1 row-start-1 flex min-w-0 flex-col text-[13px]/[18px]"
+          class="@container col-start-1 row-start-1 flex min-w-0 flex-col text-[13px]/[18px]"
           class:gap-1.5={custom && !settings}
           class:gap-2.5={!custom || settings}
           class:invisible={row !== choice}
@@ -350,14 +350,18 @@
               {/if}
             </div>{/if}
           {#if custom}
-            <div class={settings ? 'settings-fields' : 'grid grid-cols-[auto_minmax(0,1fr)] gap-x-2 gap-y-0.5'}>
+            <div
+              class={settings
+                ? 'settings-fields'
+                : 'fields grid grid-cols-[auto_minmax(0,1fr)] gap-x-2 gap-y-0.5 @max-2xs:grid-cols-1 @max-2xs:gap-y-1.5'}
+            >
               <label class="field">
                 <span>
                   {$t('admin.geocoder_start_from')}
                   {#if settings && base !== savedBase}{@render changed()}{/if}
                 </span>
-                <span class={settings ? 'option-label' : 'contents'}>
-                  {#if settings}<span aria-hidden="true">{$t(datasetNames[base])}</span>{/if}
+                <span class="option-label">
+                  <span aria-hidden="true">{$t(datasetNames[base])}</span>
                   <select
                     aria-label={$t('admin.geocoder_start_from')}
                     value={base}
@@ -405,12 +409,8 @@
                       {$t('admin.geocoder_world')}
                     </label>
                   {/if}
-                  {#if !settings || axis !== 'region' || selected !== 'planet'}<div
-                      class={settings ? 'option-label' : 'contents'}
-                    >
-                      {#if settings}
-                        <span aria-hidden="true">{optionLabel}</span>
-                      {/if}
+                  {#if !settings || axis !== 'region' || selected !== 'planet'}<div class="option-label">
+                      <span aria-hidden="true">{optionLabel}</span>
                       <select
                         id={`${id}-${axis}`}
                         aria-label={$t(label)}
@@ -545,7 +545,7 @@
 <style lang="postcss">
   @reference "../../../app.css";
   .field {
-    @apply col-span-2 grid grid-cols-subgrid items-center text-xs font-medium text-primary;
+    @apply col-span-full grid grid-cols-subgrid items-center gap-y-0.5 text-xs font-medium text-primary;
   }
   .settings-fields {
     @apply grid gap-4;
@@ -564,10 +564,19 @@
     @apply relative isolate grid;
   }
   .option-label > span {
-    @apply pointer-events-none z-1 m-px me-7 min-w-0 rounded-s-lg bg-light-200 py-2.5 ps-3 text-base font-normal text-black dark:bg-immich-dark-gray dark:text-immich-dark-fg;
+    @apply pointer-events-none z-1 m-px min-w-0 rounded-s-lg bg-light-200 font-normal text-black dark:bg-immich-dark-gray dark:text-immich-dark-fg;
+  }
+  .settings-fields .option-label > span {
+    @apply me-7 py-2.5 ps-3 text-base;
     overflow-wrap: anywhere;
   }
-  .option-label select {
+  .fields .option-label > * {
+    @apply col-start-1 row-start-1;
+  }
+  .fields .option-label > span {
+    @apply me-5 content-center truncate ps-2 text-[13px]/[18px];
+  }
+  .settings-fields .option-label select {
     @apply absolute inset-0 h-full;
   }
   .recovered {
