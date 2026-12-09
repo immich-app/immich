@@ -67,19 +67,42 @@ const axisLabels: Record<keyof GeocoderAxesDto, Record<string, Translations>> = 
   names: { en: 'admin.geocoder_local_names', all: 'admin.geocoder_all_languages' },
 };
 
+const countedAxes = new Set<keyof GeocoderAxesDto>(['poiTier', 'water']);
+const uncounted = new Set(['none']);
 const aboutDigits = 2;
 const compactAboutDigits = 3;
 const freeSpaceDecimals = 1;
 const million = 1_000_000;
 
-const formatInUnit = (bytes: number, locale: string, options: Intl.NumberFormatOptions) => {
+const unitStep = 1024;
+// A size that rounds to four digits ("1,000 KiB") reads in the next unit up instead ("1 MiB").
+const nextUnitAt = 1000;
+
+const formatInUnit = (
+  bytes: number,
+  locale: string,
+  options: Intl.NumberFormatOptions,
+  [, unit] = getBytesWithUnit(bytes),
+) => `${new Intl.NumberFormat(locale, options).format(convertFromBytes(bytes, unit))} ${unit}`;
+
+/** Picks the unit after rounding to two significant digits. */
+const formatAboutBytes = (bytes: number, locale: string, roundingMode?: Intl.NumberFormatOptions['roundingMode']) => {
+  const options = { maximumSignificantDigits: aboutDigits, roundingMode };
   const [, unit] = getBytesWithUnit(bytes);
-  return `${new Intl.NumberFormat(locale, options).format(convertFromBytes(bytes, unit))} ${unit}`;
+  const rounded = Number(
+    new Intl.NumberFormat('en-US', { ...options, useGrouping: false }).format(convertFromBytes(bytes, unit)),
+  );
+  return formatInUnit(
+    bytes,
+    locale,
+    options,
+    rounded >= nextUnitAt ? getBytesWithUnit(convertToBytes(unitStep, unit)) : undefined,
+  );
 };
 
 export function formatAbout(value: { count: number } | { bytes: number }, locale: string) {
   if ('bytes' in value) {
-    return formatInUnit(value.bytes, locale, { maximumSignificantDigits: aboutDigits });
+    return formatAboutBytes(value.bytes, locale);
   }
   const rounded = Number(value.count.toPrecision(aboutDigits));
   if (rounded < million) {
@@ -96,8 +119,7 @@ export function formatAbout(value: { count: number } | { bytes: number }, locale
 }
 
 /** Rounds up, so a requirement never reads as fitting in the free space it exceeds. */
-export const formatRequiredBytes = (bytes: number, locale: string) =>
-  formatInUnit(bytes, locale, { maximumSignificantDigits: aboutDigits, roundingMode: 'ceil' });
+export const formatRequiredBytes = (bytes: number, locale: string) => formatAboutBytes(bytes, locale, 'ceil');
 
 /** Rounds down, so free space never reads as more room than the server has. */
 export const formatFreeBytes = (bytes: number, locale: string) =>
@@ -121,10 +143,12 @@ export function formatAxisValue(
     });
   }
   const count = regionCount(option, region);
-  if ((axis === 'poiTier' || axis === 'water') && option.value !== 'none' && typeof count === 'number') {
-    return t('admin.geocoder_tier_count', { values: { label, count: formatAbout({ count }, locale) } });
+  if (!countedAxes.has(axis) || uncounted.has(option.value) || typeof count !== 'number') {
+    return label;
   }
-  return label;
+  return count === 0
+    ? t('admin.geocoder_tier_none', { values: { label, none: t('none') } })
+    : t('admin.geocoder_tier_count', { values: { label, count: formatAbout({ count }, locale) } });
 }
 
 const secondsPerMinute = 60;

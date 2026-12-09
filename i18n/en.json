@@ -242,6 +242,7 @@
     "geocoder_status": "Dataset status",
     "geocoder_suburbs": "Suburbs and postcodes",
     "geocoder_tier_count": "{label} (about {count})",
+    "geocoder_tier_none": "{label} ({none})",
     "geocoder_time_over": "{low} to over {high}",
     "geocoder_time_range": "{low} to {high}",
     "geocoder_transfer": "{done} of {total}",

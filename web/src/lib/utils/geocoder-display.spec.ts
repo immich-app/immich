@@ -41,6 +41,28 @@ it.each([
   expect(formatAbout(value, 'en')).toBe(expected);
 });
 
+it.each([
+  [999.5 * 1024, '0.98 MiB'],
+  [1_048_575, '1 MiB'],
+  [1023.7 * 1024 ** 2, '1 GiB'],
+  [995 * 1024 ** 2, '0.97 GiB'],
+  [994 * 1024 ** 2, '990 MiB'],
+])('moves an about size of %d bytes that rounds to four digits to the next unit', (bytes, expected) => {
+  expect(formatAbout({ bytes }, 'en')).toBe(expected);
+});
+
+it.each([
+  [1001 * 1024 ** 2, '0.98 GiB'],
+  [1023.7 * 1024 ** 2, '1 GiB'],
+  [1_048_575, '1 MiB'],
+])('moves a requirement of %d bytes that rounds up to four digits to the next unit', (bytes, expected) => {
+  expect(formatRequiredBytes(bytes, 'en')).toBe(expected);
+});
+
+it('keeps free space in its own unit, rounded down to one decimal', () => {
+  expect(formatFreeBytes(1023.95 * 1024 ** 2, 'en')).toBe('1,023.9 MiB');
+});
+
 it('rounds an about figure in the user locale', () => {
   expect(formatAbout({ count: 719_111 }, 'de')).toBe('720.000');
   expect(formatAbout({ bytes: 106_394 }, 'de')).toBe('100 KiB');
@@ -103,6 +125,18 @@ it('counts the features of the picked region and leaves out a count the region l
   expect(formatAxisValue('water', { value: 'major', label: 'Major', count: 30 }, t, 'en', 'europe')).toBe(
     'Seas, oceans and large lakes',
   );
+});
+
+it.each([
+  ['poiTier', 'major', 'Major (None)'],
+  ['poiTier', 'landmarks', 'Landmarks (None)'],
+  ['water', 'all', 'All (None)'],
+])('says none for a %s %s count of zero in the picked region', async (axis, value, expected) => {
+  addMessages('en', en);
+  await locale.set('en');
+  const t = await getFormatter();
+  const option = { value, label: value, count: 19, countByRegion: { planet: 19, antarctica: 0 } };
+  expect(formatAxisValue(axis as 'poiTier' | 'water', option, t, 'en', 'antarctica')).toBe(expected);
 });
 
 it.each([
