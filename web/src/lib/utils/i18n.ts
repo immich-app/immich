@@ -44,7 +44,9 @@ const placeNameFallbacks: Record<string, string[]> = {
   yue: ['zh-Hant'],
 };
 
-// OSM name:sr is Cyrillic, so a reader of the Latin script variant takes the English name before it.
+// OSM name:sr is Cyrillic, so a reader of the Latin script variant takes the English name before it. The language
+// still ends the list, or the geocoder would add it straight after the tag. The cost: a place with neither name:sr-Latn
+// nor name:en shows its Cyrillic name:sr even where its local name is Latin (name=Novi Grad, name:sr=Нови Град).
 const placeNameOtherScriptVariants = new Set(['sr-Latn']);
 
 const placeSearchLanguagePattern = /^[a-z]+(?:-[a-z]+)*$/i;
