@@ -918,22 +918,19 @@ export class GeocoderService extends BaseService {
   }
 
   /**
-  The free space the next update of the serving dataset needs, planned with the inputs the update check gives it: a
-  patch from the serving stamp, after a copy of its files where they can't be hard-linked. A dataset at the latest
-  build is planned one build behind it, as its next update patches the way the latest build did. The patch chain comes
-  from the mirror once for a serving stamp and latest build, and a request waits for it as long as for the nightly
-  figures. Past that it gets no figure and a pending flag, to ask again; a chain the mirror fails to give leaves no
-  figure. Without an update plan (no build before the latest) the fresh install figure stands, so this gives none.
+  The request that sizes the next update of the serving dataset with the inputs the update check gives it, and the key
+  its figure is kept under: a patch from the serving stamp, after a copy of its files where they can't be hard-linked.
+  A dataset at the latest build is planned one build behind it, as its next update patches the way the latest build did.
   */
-  private async servingUpdateBytes(
+  private async servingUpdateRequest(
     mirror: string,
     serving: ServingGeneration,
     fresh: geocoder.PlanRequest,
-  ): Promise<{ bytes: number | null; pending: boolean } | undefined> {
+    bad: boolean,
+  ) {
     const date = fresh.latest.latest;
     const previous = fresh.builds[date].manifest.build.previous;
-    const state = await this.systemMetadataRepository.get(stateKey);
-    const { local, baseCopyBytes } = await this.servingPlanInputs(serving, await this.isBadGeneration(state));
+    const { local, baseCopyBytes } = await this.servingPlanInputs(serving, bad);
     const request: geocoder.PlanRequest = {
       ...fresh,
       builds: { [date]: { ...fresh.builds[date] } },
@@ -951,12 +948,33 @@ export class GeocoderService extends BaseService {
       searchBytes,
       searchScratch,
     ]);
+    return { request, key };
+  }
+
+  /**
+  The free space the next update of the serving dataset needs. The update check keeps the figure for its serving stamp
+  and latest build; otherwise the patch chain comes from the mirror once for them, and a request waits for it as long
+  as for the nightly figures. Past that it gets no figure and a pending flag, to ask again; a chain the mirror fails to
+  give leaves no figure. Without an update plan (no build before the latest) the fresh install figure stands, so this
+  gives none.
+  */
+  private async servingUpdateBytes(
+    mirror: string,
+    serving: ServingGeneration,
+    fresh: geocoder.PlanRequest,
+  ): Promise<{ bytes: number | null; pending: boolean } | undefined> {
+    const state = await this.systemMetadataRepository.get(stateKey);
+    const { request, key } = await this.servingUpdateRequest(mirror, serving, fresh, await this.isBadGeneration(state));
+    if (state?.servingUpdate?.key === key) {
+      const { bytes } = state.servingUpdate;
+      return bytes === null ? undefined : { bytes, pending: false };
+    }
     if (this.servingUpdate?.key !== key) {
       this.servingUpdate = { key, retryAfter: 0 };
     }
     const cache = this.servingUpdate;
     if (cache.bytes === undefined && !cache.pending && Date.now() >= cache.retryAfter) {
-      cache.pending = this.planServingUpdate(mirror, request)
+      cache.pending = this.sizeServingUpdate(mirror, request, AbortSignal.timeout(GeocoderUpdateChainTimeout))
         .then((bytes) => {
           cache.bytes = bytes;
         })
@@ -981,8 +999,9 @@ export class GeocoderService extends BaseService {
     return { bytes: cache.bytes ?? null, pending: !!cache.pending };
   }
 
-  private async planServingUpdate(mirror: string, request: geocoder.PlanRequest) {
-    await this.loadGeocoderChain(mirror, request, AbortSignal.timeout(GeocoderUpdateChainTimeout));
+  /** Null without an update plan, where the fresh install figure stands. */
+  private async sizeServingUpdate(mirror: string, request: geocoder.PlanRequest, signal: AbortSignal) {
+    await this.loadGeocoderChain(mirror, request, signal);
     const plan = this.geocoderRepository.planUpdate(request);
     return plan.kind === 'patch' || plan.kind === 'fresh'
       ? plan.disk.total + (await this.assemblyCopyBytes(this.paths.root, request, plan))
@@ -1368,6 +1387,7 @@ export class GeocoderService extends BaseService {
     }
     if (plan.kind === 'current' || plan.kind === 'ahead') {
       await save({ phase: GeocoderPhase.Ready, badGeneration: undefined });
+      await this.keepServingUpdate(config, manifest, request, state, save, signal);
       return JobStatus.Success;
     }
     if (!budget) {
@@ -1463,9 +1483,41 @@ export class GeocoderService extends BaseService {
       await this.eventRepository.emit('GeocoderDatasetSwapped');
       await this.jobRepository.queue({ name: JobName.GeocoderCleanup });
       await save({ phase: GeocoderPhase.Ready, badGeneration: undefined });
+      await this.keepServingUpdate(config, manifest, request, state, save, signal);
       return JobStatus.Success;
     } finally {
       await this.geocoderRepository.resetStaging(root);
+    }
+  }
+
+  /**
+  Sizes the next update of the dataset this check leaves serving, from the chain the check loaded, and keeps the figure
+  for the presets, so they rarely ask the mirror themselves. A failure leaves the presets to size it.
+  */
+  private async keepServingUpdate(
+    config: GeocoderConfig,
+    manifest: geocoder.Manifest,
+    { latest, wanted, builds }: geocoder.PlanRequest,
+    state: State,
+    save: (changes: State) => Promise<void>,
+    signal: AbortSignal,
+  ) {
+    const serving = this.geocoderRepository.serving();
+    const budget = this.geocoderRepository.searchBudget(manifest, wanted);
+    if (!serving || !budget || !this.geocoderRepository.matchesStamp(config, serving.stamp, manifest)) {
+      return;
+    }
+    try {
+      const fresh = { latest, builds: { [latest.latest]: builds[latest.latest] }, local: null, wanted, ...budget };
+      const bad = await this.isBadGeneration(state);
+      const { request, key } = await this.servingUpdateRequest(config.mirrorUrl, serving, fresh, bad);
+      if (state.servingUpdate?.key === key) {
+        return;
+      }
+      const chain = AbortSignal.any([signal, AbortSignal.timeout(GeocoderUpdateChainTimeout)]);
+      await save({ servingUpdate: { key, bytes: await this.sizeServingUpdate(config.mirrorUrl, request, chain) } });
+    } catch (error) {
+      this.logger.debug(`Sizing the next update of the serving dataset: ${errorMessage(error)}`);
     }
   }
 

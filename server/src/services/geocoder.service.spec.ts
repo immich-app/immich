@@ -2270,6 +2270,47 @@ describe('geocoder presets', () => {
     expect(mocks.logger.debug).toHaveBeenCalledWith(expect.stringContaining('mirror down'));
   });
 
+  it.each([
+    { check: 'finds the dataset current', kind: 'current' as const },
+    { check: 'installs the dataset', kind: 'fresh' as const },
+  ])('reads the update figure of the serving dataset that an update check which $check keeps', async ({ kind }) => {
+    const { sut, mocks, config } = presetSetup();
+    Object.assign(config.reverseGeocoding.geocoder, { preset: GeocoderPreset.Standard, updates: GeocoderUpdates.Mirror });
+    const online = { ...catalog, build: { ...catalog.build, previous: '2026-12-02' } } as DatasetManifest;
+    mocks.geocoderMirror.target.mockResolvedValue({ latest, manifest: online });
+    mocks.geocoder.serving.mockReturnValue({
+      ...serving,
+      name: 'live-standard',
+      path: '/datasets/generations/live-standard',
+      source: 'live',
+      stamp: { ...stamp, buildDate: latest.latest, preset: GeocoderPreset.Standard },
+    });
+    mocks.geocoder.planUpdate.mockImplementation(({ local, builds }) => {
+      if (!local) {
+        return { ...fresh, disk: { ...disk, total: 300 } };
+      }
+      return builds[latest.latest].checksums
+        ? { ...patch, disk: { ...disk, total: 500 } }
+        : { ...fresh, reason: 'checksum', disk: { ...disk, total: 300 } };
+    });
+    mocks.geocoder.plan.mockReturnValue(kind === 'current' ? { kind, disk } : fresh);
+    mocks.geocoderMirror.readText.mockResolvedValue('checksums');
+    let state: SystemMetadata[typeof key] | null = null;
+    mocks.systemMetadata.get.mockImplementation(() => Promise.resolve(state));
+    mocks.systemMetadata.set.mockImplementation((_key, value) => {
+      state = value as typeof state;
+      return Promise.resolve();
+    });
+
+    expect(await sut.update({})).toBe(JobStatus.Success);
+    const walks = mocks.geocoderMirror.readText.mock.calls.length;
+    const { presets } = await sut.getPresets({ updates: GeocoderUpdates.Mirror });
+
+    expect(state).toMatchObject({ phase: GeocoderPhase.Ready, servingUpdate: { bytes: 500 } });
+    expect(presets[1]).toMatchObject({ updateBytes: 500, updateBytesPending: false });
+    expect(mocks.geocoderMirror.readText).toHaveBeenCalledTimes(walks);
+  });
+
   it('keeps the fresh install figure for a serving dataset the mirror has no update plan for', async () => {
     const { sut, mocks } = presetSetup();
     mocks.geocoderMirror.target.mockResolvedValue({ latest, manifest: catalog });

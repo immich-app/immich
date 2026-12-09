@@ -546,6 +546,8 @@ export interface SystemMetadata extends Record<SystemMetadataKey, Record<string,
     shortfall?: number;
     /** The bundled generation whose place search index the last seed search job built, or failed to build. */
     seedSearch?: { name: string; state: GeocoderPlaceSearch; error?: string; shortfall?: number };
+    /** The free space the next update of the serving dataset needs, null where the fresh install figure stands. */
+    servingUpdate?: { key: string; bytes: number | null };
   };
   [SystemMetadataKey.GeocodeRequest]: {
     requestId: string;
