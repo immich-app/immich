@@ -9229,7 +9229,8 @@ export enum ServerFeatureLevel {
     FeatureLevel = 1,
     Passkeys = 2,
     SyncPendingReset = 3,
-    AlbumPinning = 4
+    AlbumPinning = 4,
+    ResumableUploads = 5
 }
 export enum UserMetadataKey {
     Preferences = "preferences",
