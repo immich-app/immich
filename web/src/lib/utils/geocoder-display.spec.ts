@@ -25,13 +25,13 @@ it.each([
 ])('formats the measured update interval %j', async (seconds, expected) => {
   addMessages('en', en);
   await locale.set('en');
-  expect(formatUpdateSeconds(seconds as number[], await getFormatter()).replaceAll('\u00A0', ' ')).toBe(expected);
+  expect(formatUpdateSeconds(seconds as number[], await getFormatter()).replaceAll('\u{A0}', ' ')).toBe(expected);
 });
 
 it('keeps the spaces inside each duration from breaking, and only those', async () => {
   addMessages('en', en);
   await locale.set('en');
-  expect(formatUpdateSeconds([1953, 8425], await getFormatter())).toBe('33\u00A0min to over 2\u00A0h\u00A020\u00A0min');
+  expect(formatUpdateSeconds([1953, 8425], await getFormatter())).toBe('33\u{A0}min to over 2\u{A0}h\u{A0}20\u{A0}min');
 });
 
 it.each([
@@ -120,7 +120,7 @@ it.each([
     expect(formatRequiredBytes(need, 'en')).toBe(needText);
     expect(formatFreeBytes(free, 'en')).toBe(freeText);
     expect(formatShortfall(need, free, 'en')).toBe(shortfallText);
-    const [value, unit] = shortfallText.split(' ');
+    const [value, unit] = shortfallText.split(' ', 2);
     expect(Number(value) * 1024 ** ['B', 'KiB', 'MiB', 'GiB'].indexOf(unit)).toBeGreaterThanOrEqual(need - free);
   },
 );
@@ -216,7 +216,7 @@ it('sorts the regions by their translated names in the interface language', () =
   ).toEqual(['planet', 'africa', 'asia', 'europe', 'central-america', 'north-america', 'oceania', 'south-america']);
 });
 
-it.each([
+it.each<{ language: string; locale: string; names: Record<string, string>; expected: string[] }>([
   {
     language: 'es',
     locale: 'en',
