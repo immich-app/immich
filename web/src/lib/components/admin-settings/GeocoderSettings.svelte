@@ -12,9 +12,9 @@
   import { getAdminConfigFieldsQuery } from '#lib/queries/config-admin.query.ts';
   import { getGeocoderPresetsQuery, getGeocoderStatusQuery } from '#lib/queries/geocoder.query.ts';
   import { locale } from '#lib/stores/preferences.store.ts';
-  import { nightlyUpperBound, type DatasetChoice } from '#lib/utils/geocoder-display.ts';
+  import { nightlyUpperBound, offeredSelection, type DatasetChoice } from '#lib/utils/geocoder-display.ts';
   import { getGeocoderOverrides, isCustomDataset } from '#lib/utils/geocoder.ts';
-  import { GeocoderPreset, GeocoderUpdates, type AdminConfigGeocoderDto } from '@immich/sdk';
+  import { GeocoderPreset, GeocoderUpdates, type AdminConfigGeocoderDto, type GeocoderSelectionDto } from '@immich/sdk';
   import { Heading } from '@immich/ui';
   import { isEqual } from 'lodash-es';
   import { t } from 'svelte-i18n';
@@ -112,6 +112,15 @@
     }
     return customize;
   };
+  /** A selection Settings builds: the fields the environment locks as set, the rest as the catalog rules allow with them. */
+  const withinRules = (values: Partial<GeocoderSelectionDto>) => {
+    const selection = { ...values };
+    for (const axis of axes) {
+      const value = saved.customize[axis];
+      if (axisLocked(axis) && value !== null) selection[axis] = value;
+    }
+    return offeredSelection(selection, catalog, { locked: axisLocked });
+  };
   const canPick = (row: DatasetChoice) => {
     if (row === 'custom') return !!catalog?.catalogDate && !!customStart && axes.some((axis) => !axisLocked(axis));
     return !locked('preset') || saved.preset === row;
@@ -123,7 +132,7 @@
   );
   function startFrom(preset: GeocoderPreset) {
     const base = offered?.find((card) => card.preset === preset)?.selection;
-    if (base) geocoder = { ...geocoder, preset, customize: keepLocked(base) };
+    if (base) geocoder = { ...geocoder, preset, customize: { ...emptyCustomize, ...withinRules(base) } };
   }
   function pick(row: DatasetChoice) {
     if (row === 'custom') {
@@ -132,6 +141,20 @@
       geocoder = { ...geocoder, preset: row, customize: keepLocked(emptyCustomize) };
     }
   }
+  // A saved selection that a field the environment locks takes outside the catalog rules opens on the nearest one they
+  // allow, ready to save.
+  $effect(() => {
+    if (choice !== 'custom' || !catalog?.catalogDate) {
+      return;
+    }
+    const allowed = withinRules(selection);
+    for (const axis of axes) {
+      const value = allowed[axis];
+      if (value !== undefined && value !== selection[axis]) {
+        geocoder.customize[axis] = value;
+      }
+    }
+  });
 </script>
 
 <div class="flex flex-col gap-4">

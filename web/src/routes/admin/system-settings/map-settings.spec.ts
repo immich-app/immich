@@ -441,6 +441,66 @@ describe('reverse geocoding settings', () => {
     expect([...(level.element() as HTMLSelectElement).options].map((option) => option.value)).toEqual(['admin']);
   });
 
+  // Cities and towns only goes with simplified boundaries, and the environment sets exact ones.
+  const exactSetByEnvironment = (data: MockData) => {
+    enableGeocoder(data);
+    data.adminConfig.reverseGeocoding.geocoder.customize.quality = 'exact';
+    data.adminConfigFields = [
+      {
+        key: 'reverseGeocoding.geocoder.customize.quality',
+        envName: 'IMMICH_CONFIG_REVERSE_GEOCODING_GEOCODER_CUSTOMIZE_QUALITY',
+        value: 'exact',
+        sources: [{ source: ConfigSource.Env, value: 'exact' }],
+        isEditable: false,
+      },
+    ];
+    data.geocoderPresets.presets[0].custom = true;
+    for (const card of data.geocoderPresets.presets.slice(1)) {
+      card.selection = { ...selection, mode: 'admin', poiTier: 'major', quality: 'exact' };
+    }
+    data.geocoderPresets.axes = {
+      ...data.geocoderPresets.axes,
+      mode: ['admin-minimal', 'admin'].map((value) => ({ value, label: value })),
+      quality: ['simplified', 'exact'].map((value) => ({ value, label: value })),
+      poiTier: ['none', 'major'].map((value) => ({ value, label: value })),
+    };
+    data.geocoderPresets.constraints = [{ when: { mode: 'admin-minimal' }, requires: { quality: 'simplified' } }];
+  };
+
+  test.for([
+    { way: 'opening on a saved Cities', act: () => Promise.resolve() },
+    {
+      way: 'starting from Cities',
+      setup: (data: MockData) => void (data.adminConfig.reverseGeocoding.geocoder.preset = GeocoderPreset.Streets),
+      act: async () => {
+        await preset('admin.geocoder_custom').click();
+        await page.getByRole('combobox', { name: 'admin.geocoder_start_from' }).selectOptions(GeocoderPreset.Cities);
+      },
+    },
+    {
+      way: 'choosing Custom where it starts from Cities',
+      setup: (data: MockData) => {
+        data.adminConfig.reverseGeocoding.geocoder.preset = GeocoderPreset.Streets;
+        data.geocoderPresets.presets[1].available = false;
+      },
+      act: () => preset('admin.geocoder_custom').click(),
+    },
+  ])(
+    'never combines a boundary precision set by an environment variable with a level of detail it rules out, $way',
+    async ({ setup, act }, { data, render, app }) => {
+      exactSetByEnvironment(data);
+      setup?.(data);
+      await render(Page, load);
+      await open(app);
+      await act();
+      const level = page.getByRole('combobox', { name: 'admin.geocoder_level' });
+      await expect.element(level).toHaveValue('admin');
+      expect([...(level.element() as HTMLSelectElement).options].map((option) => option.value)).toEqual(['admin']);
+      await expect.element(page.getByRole('combobox', { name: 'admin.geocoder_precision' })).toHaveValue('exact');
+      expect(document.body.textContent).not.toContain('admin.geocoder_selection_unpublished');
+    },
+  );
+
   test('locks both dataset controls for the full Settings save', async ({ data, render, app, api, settle }) => {
     enableGeocoder(data);
     const pending = Promise.withResolvers<void>();

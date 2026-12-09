@@ -13,6 +13,7 @@ import {
   isOptionOffered,
   nightlyUpperBound,
   onboardingAxisValues,
+  offeredSelection,
   withOfferedOptions,
 } from '#lib/utils/geocoder-display.ts';
 import { getFormatter } from '#lib/utils/i18n.ts';
@@ -450,3 +451,31 @@ it.each([
     expect(withOfferedOptions(selection, catalogRules, catalogAxes, (axis) => axis === keep)).toEqual(expected);
   },
 );
+
+it.each([
+  {
+    way: 'a locked field, as Start from builds it',
+    selection: { ...cities, quality: 'exact' },
+    options: { locked: (axis: string) => axis === 'quality' },
+    expected: { ...cities, mode: 'admin', quality: 'exact', poiTier: 'major' },
+  },
+  {
+    way: 'a locked field beside the option just picked',
+    selection: { ...standard, quality: 'exact', mode: 'full' },
+    options: { locked: (axis: string) => axis === 'quality', picked: 'mode' as const },
+    expected: { ...standard, quality: 'exact', mode: 'full' },
+  },
+  {
+    way: 'the option just picked',
+    selection: { ...cities, mode: 'admin' },
+    options: { picked: 'mode' as const },
+    expected: { ...cities, mode: 'admin', poiTier: 'major' },
+  },
+])('keeps $way and moves what the catalog rules out with it', ({ selection, options, expected }) => {
+  expect(offeredSelection(selection, { axes: catalogAxes, constraints: catalogRules }, options)).toEqual(expected);
+});
+
+it('leaves a selection as it is without a catalog', () => {
+  const selection = { ...cities, quality: 'exact' };
+  expect(offeredSelection(selection, undefined, { locked: () => true })).toEqual(selection);
+});

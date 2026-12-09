@@ -6,6 +6,7 @@ import {
   type GeocoderAxesDto,
   type GeocoderAxisValueDto,
   type GeocoderConstraintDto,
+  type GeocoderPresetsResponseDto,
   type GeocoderSelectionDto,
 } from '@immich/sdk';
 import type { Translations } from 'svelte-i18n';
@@ -290,13 +291,13 @@ export function isOptionOffered(
 The selection with each option the catalog rules no longer offer moved to the nearest offered one, the one with more
 detail on a tie. Options the caller keeps stay as they are, and the others move off what they rule out.
 */
-export function withOfferedOptions(
-  selection: Selection,
+export function withOfferedOptions<T extends Selection>(
+  selection: T,
   rules: GeocoderConstraintDto[],
   axes: GeocoderAxesDto,
   keep: (axis: Axis) => boolean = () => false,
-) {
-  const moved = { ...selection };
+): T {
+  const moved: Selection = { ...selection };
   for (const axis of ruleOrder) {
     const value = moved[axis];
     if (value === undefined || keep(axis) || isOptionOffered(axis, value, moved, rules, keep)) {
@@ -319,8 +320,22 @@ export function withOfferedOptions(
       moved[axis] = nearest;
     }
   }
-  return moved;
+  return moved as T;
 }
+
+/**
+A selection as the admin builds it, by picking an option, starting from a preset or opening Custom: the options of the
+fields the environment locks keep their values, as does the option just picked, and each other option the catalog
+rules out with them moves to the nearest one the rules allow.
+*/
+export const offeredSelection = <T extends Selection>(
+  selection: T,
+  catalog: Pick<GeocoderPresetsResponseDto, 'axes' | 'constraints'> | undefined,
+  { locked = () => false, picked }: { locked?: (axis: Axis) => boolean; picked?: Axis } = {},
+) =>
+  catalog
+    ? withOfferedOptions(selection, catalog.constraints, catalog.axes, (axis) => axis === picked || locked(axis))
+    : selection;
 
 /** An axis's options as the onboarding step lists them. */
 export const onboardingAxisValues = (axis: keyof GeocoderAxesDto, options: GeocoderAxisValueDto[]) =>

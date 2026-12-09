@@ -18,8 +18,8 @@
     formatUpdateSeconds,
     hasShortfall,
     isOptionOffered,
+    offeredSelection,
     onboardingAxisValues,
-    withOfferedOptions,
     type DatasetChoice,
   } from '#lib/utils/geocoder-display.ts';
   import {
@@ -123,17 +123,9 @@
   const rules = $derived(catalog?.constraints ?? []);
   // The server's message for a combination the catalog rules out is for the API; the admin reads it translated.
   const unpublished = $derived(breaksCatalogRule(selection, rules));
-  // A change the catalog rules don't allow with the other options moves those to the nearest ones they allow.
   const pickOption = (axis: keyof GeocoderSelectionDto, value: string) => {
     const before = { ...selection };
-    const after = catalog
-      ? withOfferedOptions(
-          { ...before, [axis]: value },
-          rules,
-          catalog.axes,
-          (other) => other === axis || axisLocked(other),
-        )
-      : { ...before, [axis]: value };
+    const after = offeredSelection({ ...before, [axis]: value }, catalog, { locked: axisLocked, picked: axis });
     onAxis(axis, value);
     for (const other of Object.keys(after) as (keyof GeocoderSelectionDto)[]) {
       if (other !== axis && after[other] !== undefined && after[other] !== before[other]) {
