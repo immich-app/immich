@@ -12,7 +12,6 @@ import type { IncomingMessage } from 'node:http';
 import { extname, join } from 'node:path';
 import { Writable, finished } from 'node:stream';
 import { StorageCore } from 'src/cores/storage.core.js';
-import { TransactionHandle } from 'src/database.js';
 import { OnEvent, OnJob } from 'src/decorators.js';
 import { AssetMediaStatus } from 'src/dtos/asset-media-response.dto.js';
 import { ResumeUploadDto, StartUploadDto } from 'src/dtos/asset-upload.dto.js';
@@ -156,11 +155,10 @@ export class AssetUploadService extends BaseService {
       this.abortExistingRequest(auth, id);
     }
     this.addRequest(auth, id, req);
-    await using trx = await this.databaseRepository.transaction('read committed');
-    await this.databaseRepository.acquireUuidLock(id, trx);
+    await using _lock = await this.databaseRepository.lockUuid(id);
     // conventional upload, check status again with lock acquired before overwriting
     if (isDuplicate) {
-      const upload = await this.assetUploadRepository.get(id, auth.user.id, trx);
+      const upload = await this.assetUploadRepository.get(id, auth.user.id);
       if (!upload) {
         throw new ConflictException('Upload was cancelled');
       }
@@ -168,7 +166,7 @@ export class AssetUploadService extends BaseService {
         return sendDuplicate(res, id);
       }
       if (upload.size !== uploadLength) {
-        await this.onCancel(trx, id, path);
+        await this.onCancel(id, path);
         return sendInconsistentLength(res);
       }
     }
@@ -187,7 +185,7 @@ export class AssetUploadService extends BaseService {
       res.status(201).set('Location', location).send();
       return;
     }
-    res.status(200).send(await this.onComplete(trx, auth, id, path, checksum, hash.digest()));
+    res.status(200).send(await this.onComplete(auth, id, path, checksum, hash.digest()));
   }
 
   async resumeUpload(auth: AuthDto, req: IncomingMessage, res: Response, id: string, dto: ResumeUploadDto) {
@@ -195,9 +193,8 @@ export class AssetUploadService extends BaseService {
     const { uploadComplete, uploadLength, uploadOffset, contentLength } = dto;
     this.abortExistingRequest(auth, id);
     this.addRequest(auth, id, req);
-    await using trx = await this.databaseRepository.transaction('read committed');
-    await this.databaseRepository.acquireUuidLock(id, trx);
-    const upload = await this.assetUploadRepository.get(id, auth.user.id, trx);
+    await using _lock = await this.databaseRepository.lockUuid(id);
+    const upload = await this.assetUploadRepository.get(id, auth.user.id);
     if (!upload) {
       throw new NotFoundException('Asset not found');
     }
@@ -220,7 +217,7 @@ export class AssetUploadService extends BaseService {
       (uploadComplete && newOffset !== size)
     ) {
       // deactivate, or every retry of this file is routed back to an upload it cannot complete
-      await this.onCancel(trx, id, path);
+      await this.onCancel(id, path);
       return sendInconsistentLength(res);
     }
 
@@ -233,22 +230,21 @@ export class AssetUploadService extends BaseService {
     }
 
     const actual = await this.cryptoRepository.hashFile(path);
-    res.status(200).send(await this.onComplete(trx, auth, id, path, checksum, actual));
+    res.status(200).send(await this.onComplete(auth, id, path, checksum, actual));
   }
 
   async cancelUpload(auth: AuthDto, assetId: string, res: Response): Promise<void> {
     requireUploadAccess(auth);
     this.abortExistingRequest(auth, assetId);
-    await using trx = await this.databaseRepository.transaction('read committed');
-    await this.databaseRepository.acquireUuidLock(assetId, trx);
-    const upload = await this.assetUploadRepository.get(assetId, auth.user.id, trx);
+    await using _lock = await this.databaseRepository.lockUuid(assetId);
+    const upload = await this.assetUploadRepository.get(assetId, auth.user.id);
     if (!upload) {
       throw new NotFoundException('Asset not found');
     }
     if (upload.size === null) {
       throw new BadRequestException('Upload is already complete');
     }
-    await this.onCancel(trx, assetId, upload.path);
+    await this.onCancel(assetId, upload.path);
     res.status(204).send();
   }
 
@@ -256,9 +252,8 @@ export class AssetUploadService extends BaseService {
     requireUploadAccess(auth);
     const { upload: limits } = await this.getConfig({ withCache: true });
     this.abortExistingRequest(auth, id);
-    await using trx = await this.databaseRepository.transaction('read committed');
-    await this.databaseRepository.acquireUuidLock(id, trx);
-    const upload = await this.assetUploadRepository.get(id, auth.user.id, trx);
+    await using _lock = await this.databaseRepository.lockUuid(id);
+    const upload = await this.assetUploadRepository.get(id, auth.user.id);
     if (!upload) {
       throw new NotFoundException('Asset not found');
     }
@@ -290,13 +285,12 @@ export class AssetUploadService extends BaseService {
 
   @OnJob({ name: JobName.AssetUploadCleanup, queue: QueueName.BackgroundTask })
   async removeStaleUpload({ id }: JobOf<JobName.AssetUploadCleanup>): Promise<JobStatus> {
-    await using trx = await this.databaseRepository.transaction('read committed');
-    await this.databaseRepository.acquireUuidLock(id, trx);
-    const upload = await this.assetJobRepository.getForAssetUploadCleanupJob(id, trx);
+    await using _lock = await this.databaseRepository.lockUuid(id);
+    const upload = await this.assetJobRepository.getForAssetUploadCleanupJob(id);
     if (!upload) {
       return JobStatus.Skipped;
     }
-    await this.onCancel(trx, id, upload.path);
+    await this.onCancel(id, upload.path);
     return JobStatus.Success;
   }
 
@@ -342,9 +336,9 @@ export class AssetUploadService extends BaseService {
     return { id: assetId, path, createdAt: undefined };
   }
 
-  async onComplete(trx: TransactionHandle, auth: AuthDto, id: string, path: string, checksum: Buffer, actual: Buffer) {
+  async onComplete(auth: AuthDto, id: string, path: string, checksum: Buffer, actual: Buffer) {
     if (!checksum.equals(actual)) {
-      await this.onCancel(trx, id, path);
+      await this.onCancel(id, path);
       throw new BadRequestException('File on server does not match provided checksum');
     }
 
@@ -352,9 +346,9 @@ export class AssetUploadService extends BaseService {
     const { sharedLink } = auth;
     const type = mimeTypes.assetType(path);
     const { duplicateId, fileModifiedAt, hiddenMotionAssetId, albumUserIds } =
-      await this.assetUploadRepository.complete(id, type, trx, sharedLink);
+      await this.assetUploadRepository.complete(id, type, sharedLink);
     if (duplicateId) {
-      await this.onCancel(trx, id, path);
+      await this.onCancel(id, path);
       if (sharedLink) {
         await this.addToSharedLink(sharedLink, duplicateId);
       }
@@ -362,7 +356,7 @@ export class AssetUploadService extends BaseService {
     }
 
     await Promise.all([
-      trx.commit().then(() => this.eventRepository.emit('AssetCreate', { asset: { id, ownerId: auth.user.id } })),
+      this.eventRepository.emit('AssetCreate', { asset: { id, ownerId: auth.user.id } }),
       this.storageRepository.utimes(path, new Date(), fileModifiedAt),
     ]);
     const promises = [this.jobRepository.queue({ name: JobName.AssetExtractMetadata, data: { id, source: 'upload' } })];
@@ -379,10 +373,11 @@ export class AssetUploadService extends BaseService {
     return { id, status: AssetMediaStatus.CREATED };
   }
 
-  async onCancel(trx: TransactionHandle, assetId: string, path: string): Promise<void> {
+  async onCancel(assetId: string, path: string): Promise<void> {
     this.logger.log(`Cancelling upload for asset ${assetId}`);
-    await Promise.all([this.storageRepository.unlink(path), this.assetUploadRepository.delete(assetId, trx)]);
-    await trx.commit();
+    // unlink first, so a failed unlink leaves the upload tracked
+    await this.storageRepository.unlink(path);
+    await this.assetUploadRepository.delete(assetId);
   }
 
   private addRequest(auth: AuthDto, assetId: string, req: IncomingMessage) {

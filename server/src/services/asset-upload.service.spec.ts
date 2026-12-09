@@ -4,7 +4,7 @@ import { JobName, JobStatus } from 'src/enum.js';
 import { AssetUploadService } from 'src/services/asset-upload.service.js';
 import { AuthFactory } from 'test/factories/auth.factory.js';
 import { factory } from 'test/small.factory.js';
-import { ServiceMocks, makeStream, newTestService, newTransactionMock } from 'test/utils.js';
+import { ServiceMocks, makeStream, newTestService } from 'test/utils.js';
 
 describe(AssetUploadService.name, () => {
   let sut: AssetUploadService;
@@ -70,7 +70,6 @@ describe(AssetUploadService.name, () => {
       const userIds = [factory.uuid()];
       const checksum = Buffer.from('checksum');
       const auth = AuthFactory.from().sharedLink({ albumId }).build();
-      const trx = newTransactionMock();
       mocks.assetUpload.complete.mockResolvedValue({
         duplicateId: null,
         fileModifiedAt: new Date('2025-01-01T12:00:00Z'),
@@ -79,16 +78,16 @@ describe(AssetUploadService.name, () => {
       });
       mocks.storage.utimes.mockResolvedValue();
       mocks.event.emit.mockImplementation(() => {
-        expect(trx.commit).toHaveResolved();
+        expect(mocks.assetUpload.complete).toHaveResolved();
         return Promise.resolve();
       });
       mocks.job.queue.mockImplementation(() => {
-        expect(trx.commit).toHaveResolved();
+        expect(mocks.assetUpload.complete).toHaveResolved();
         expect(mocks.storage.utimes).toHaveResolved();
         return Promise.resolve();
       });
 
-      await expect(sut.onComplete(trx, auth, assetId, `/upload/${assetId}.jpg`, checksum, checksum)).resolves.toEqual({
+      await expect(sut.onComplete(auth, assetId, `/upload/${assetId}.jpg`, checksum, checksum)).resolves.toEqual({
         id: assetId,
         status: AssetMediaStatus.CREATED,
       });
@@ -124,15 +123,13 @@ describe(AssetUploadService.name, () => {
     it('should cancel a stale upload', async () => {
       const assetId = factory.uuid();
       const path = `/upload/${assetId}/file.jpg`;
-      const trx = newTransactionMock();
-      mocks.database.transaction.mockResolvedValue(trx);
       mocks.assetJob.getForAssetUploadCleanupJob.mockResolvedValue({ path });
       mocks.assetUpload.delete.mockResolvedValue();
 
       await expect(sut.removeStaleUpload({ id: assetId })).resolves.toBe(JobStatus.Success);
 
       expect(mocks.storage.unlink).toHaveBeenCalledWith(path);
-      expect(mocks.assetUpload.delete).toHaveBeenCalledWith(assetId, trx);
+      expect(mocks.assetUpload.delete).toHaveBeenCalledWith(assetId);
     });
   });
 });

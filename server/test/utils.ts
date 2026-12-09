@@ -14,7 +14,6 @@ import { ChildProcessWithoutNullStreams } from 'node:child_process';
 import { Duplex, Readable, Writable } from 'node:stream';
 import { PNG } from 'pngjs';
 import { Mock, Mocked, assert, expect, vitest } from 'vitest';
-import type { TransactionHandle } from 'src/database.js';
 import { UploadFieldName } from 'src/dtos/asset-media.dto.js';
 import { AssetUploadInterceptor } from 'src/middleware/asset-upload.interceptor.js';
 import { AuthGuard } from 'src/middleware/auth.guard.js';
@@ -323,12 +322,6 @@ type BaseServiceArgs = ConstructorParameters<typeof BaseService>;
 type Constructor<Type, Args extends Array<any>> = {
   new (...deps: Args): Type;
 };
-
-export const newTransactionMock = () =>
-  ({
-    commit: vitest.fn().mockResolvedValue(undefined),
-    [Symbol.asyncDispose]: vitest.fn(),
-  }) as unknown as TransactionHandle;
 
 export const getMocks = () => {
   const loggerMock = { setContext: () => {} };
