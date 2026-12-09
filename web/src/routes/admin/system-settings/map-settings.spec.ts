@@ -501,6 +501,31 @@ describe('reverse geocoding settings', () => {
     },
   );
 
+  test('draws a boundary precision set by an environment variable disabled, with its note in its field', async ({
+    data,
+    render,
+    app,
+  }) => {
+    exactSetByEnvironment(data);
+    await render(Page, load);
+    await open(app);
+    const precision = page.getByRole('combobox', { name: 'admin.geocoder_precision' });
+    await expect.element(precision).toBeDisabled();
+    const level = page.getByRole('combobox', { name: 'admin.geocoder_level' }).element();
+    const look = (element: Element) => {
+      const { cursor, backgroundColor } = getComputedStyle(element);
+      return { cursor, backgroundColor };
+    };
+    const locked = look(precision.element());
+    expect(locked.cursor).toBe('not-allowed');
+    expect(locked.backgroundColor).not.toBe(look(level).backgroundColor);
+    // The text drawn over the select too.
+    expect(look(precision.element().previousElementSibling!).backgroundColor).toBe(locked.backgroundColor);
+    const field = precision.element().closest('.field')!;
+    expect(field.textContent).toContain('IMMICH_CONFIG_REVERSE_GEOCODING_GEOCODER_CUSTOMIZE_QUALITY');
+    expect(level.closest('.field')!.textContent).not.toContain('IMMICH_CONFIG_REVERSE_GEOCODING_GEOCODER');
+  });
+
   test('locks both dataset controls for the full Settings save', async ({ data, render, app, api, settle }) => {
     enableGeocoder(data);
     const pending = Promise.withResolvers<void>();

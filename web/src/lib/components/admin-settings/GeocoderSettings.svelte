@@ -204,12 +204,16 @@
         geocoder.customize[axis] = value;
       }}
       onRetry={() => void catalogQuery.refetch()}
-    />
-    {#each lockedFields as field (field.key)}<SettingSourceHint {field} />{/each}
+    >
+      {#snippet lockNote(key)}
+        <SettingSourceHint field={lockedFields.find((field) => field.key === 'reverseGeocoding.geocoder.' + key)} />
+      {/snippet}
+    </GeocoderDatasetPicker>
     <SettingSwitch
+      key="reverseGeocoding.geocoder.updates"
       title={$t('admin.geocoder_nightly')}
       checked={updates}
-      disabled={disabled || locked('updates') || (updates && !canUseSeed)}
+      disabled={disabled || (updates && !canUseSeed)}
       subtitle={typeof largest === 'number'
         ? $t('admin.geocoder_settings_nightly_sizes', { values: { largest: nightlyUpperBound(largest, $locale) } })
         : $t('admin.geocoder_settings_nightly')}

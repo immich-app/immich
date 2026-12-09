@@ -36,6 +36,8 @@
 
   interface Props {
     belowList?: Snippet;
+    /** Says where a setting the config file or the environment sets comes from, by its key under the geocoder's. */
+    lockNote?: Snippet<[key: string]>;
     canPick?: (row: DatasetChoice) => boolean;
     axisLocked?: (axis: keyof GeocoderSelectionDto) => boolean;
     baseLocked?: boolean;
@@ -66,6 +68,7 @@
 
   let {
     belowList,
+    lockNote,
     citiesBytes,
     canPick = () => true,
     axisLocked = () => false,
@@ -349,6 +352,7 @@
         </label>
       {/each}
     </div>
+    {#if settings}{@render lockNote?.('preset')}{/if}
     {@render belowList?.()}
   </div>
   {#if !settings || choice === 'custom'}
@@ -460,6 +464,7 @@
                   {#if settings && axis === 'region' && selected !== 'planet'}<span class="helper">
                       {$t('admin.geocoder_region_picked_help', { values: { region: optionLabel } })}
                     </span>{:else if settings && hint}<span class="helper">{$t(hint)}</span>{/if}
+                  {#if settings}{@render lockNote?.(`customize.${axis}`)}{/if}
                 </div>
               {/each}
             </div>
@@ -667,5 +672,12 @@
 
   .field select {
     @apply min-w-0 rounded-lg border border-primary/10 bg-light-200 px-2 py-1 text-[13px]/[18px] font-normal text-black dark:bg-immich-dark-gray dark:text-immich-dark-fg;
+  }
+  /* A disabled option looks like Immich's other disabled inputs, the text over it too. */
+  .field select:disabled {
+    @apply cursor-not-allowed bg-gray-300 text-dark dark:bg-gray-900 dark:text-gray-200;
+  }
+  .option-label:has(select:disabled) > span {
+    @apply bg-gray-300 text-dark dark:bg-gray-900 dark:text-gray-200;
   }
 </style>
