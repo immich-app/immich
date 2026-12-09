@@ -1,7 +1,7 @@
 <script lang="ts">
   import { accordionManager } from '#lib/managers/accordion-manager.svelte.ts';
   import { Icon } from '@immich/ui';
-  import { onDestroy, type Snippet } from 'svelte';
+  import { flushSync, onDestroy, type Snippet } from 'svelte';
   import { slide } from 'svelte/transition';
 
   interface Props {
@@ -27,10 +27,22 @@
   }: Props = $props();
 
   let accordionElement: HTMLDivElement | undefined = $state();
+  let hasOpened = $state(false);
 
   $effect(() => {
-    isOpen = accordionManager.isOpen(key);
+    const open = accordionManager.isOpen(key);
+    isOpen = open;
+    if (open) {
+      hasOpened = true;
+    }
   });
+
+  const handleInvalid = () => {
+    if (!isOpen) {
+      accordionManager.open(key);
+      flushSync();
+    }
+  };
 
   const toggleOpen = () => {
     if (isOpen) {
@@ -100,10 +112,18 @@
     </div>
   </button>
 
-  {#if isOpen}
-    <ul transition:slide={{ duration: 150 }} class="ms-4 mb-2">
-      {@render children?.()}
-    </ul>
+  {#if hasOpened}
+    <div
+      in:slide={{ duration: 150 }}
+      oninvalidcapture={handleInvalid}
+      class="grid duration-150 {isOpen
+        ? 'visible grid-rows-[1fr] transition-[grid-template-rows]'
+        : 'invisible grid-rows-[0fr] transition-[grid-template-rows,visibility]'}"
+    >
+      <ul class="ms-4 min-h-0 overflow-hidden pb-2">
+        {@render children?.()}
+      </ul>
+    </div>
   {/if}
 </div>
 

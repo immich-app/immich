@@ -2,7 +2,7 @@
   import SettingAccordion from '#lib/components/shared-components/settings/SettingAccordion.svelte';
   import SettingInputField from '#lib/components/shared-components/settings/SettingInputField.svelte';
   import SettingSwitch from '#lib/components/shared-components/settings/SettingSwitch.svelte';
-  import SystemConfigButtonRow from '#lib/components/shared-components/settings/SystemConfigButtonRow.svelte';
+  import SystemConfigForm from '#lib/components/shared-components/settings/SystemConfigForm.svelte';
   import { SettingInputFieldType } from '#lib/constants.ts';
   import FormatMessage from '#lib/elements/FormatMessage.svelte';
   import { createPreloadedQuery } from '#lib/queries/client.ts';
@@ -10,7 +10,6 @@
   import { Link } from '@immich/ui';
   import { cloneDeep } from 'lodash-es';
   import { t } from 'svelte-i18n';
-  import { fade } from 'svelte/transition';
 
   const query = createPreloadedQuery(getAdminConfigQuery);
   const config = $derived(query.data);
@@ -18,152 +17,145 @@
   let configToEdit = $state(cloneDeep(config));
 </script>
 
-<div>
-  <div in:fade={{ duration: 500 }}>
-    <form autocomplete="off" onsubmit={(event) => event.preventDefault()}>
+<SystemConfigForm bind:configToEdit keys={['integrityChecks']}>
+  <div class="ms-4 mt-4 flex flex-col gap-4">
+    <SettingAccordion
+      key="integrity-checks-missing-files"
+      title={$t('admin.integrity_checks_missing_files')}
+      subtitle={$t('admin.integrity_checks_missing_files_description')}
+    >
       <div class="ms-4 mt-4 flex flex-col gap-4">
-        <SettingAccordion
-          key="integrity-checks-missing-files"
-          title={$t('admin.integrity_checks_missing_files')}
-          subtitle={$t('admin.integrity_checks_missing_files_description')}
+        <SettingSwitch
+          title={$t('admin.integrity_checks_missing_files_enable_description')}
+          key="integrityChecks.missingFiles.enabled"
+          bind:checked={configToEdit.integrityChecks.missingFiles.enabled}
+        />
+
+        <SettingInputField
+          inputType={SettingInputFieldType.TEXT}
+          label={$t('admin.cron_expression')}
+          key="integrityChecks.missingFiles.cronExpression"
+          bind:value={configToEdit.integrityChecks.missingFiles.cronExpression}
+          required={true}
+          isEdited={configToEdit.integrityChecks.missingFiles.cronExpression !==
+            config.integrityChecks.missingFiles.cronExpression}
         >
-          <div class="ms-4 mt-4 flex flex-col gap-4">
-            <SettingSwitch
-              title={$t('admin.integrity_checks_missing_files_enable_description')}
-              key="integrityChecks.missingFiles.enabled"
-              bind:checked={configToEdit.integrityChecks.missingFiles.enabled}
-            />
-
-            <SettingInputField
-              inputType={SettingInputFieldType.TEXT}
-              label={$t('admin.cron_expression')}
-              key="integrityChecks.missingFiles.cronExpression"
-              bind:value={configToEdit.integrityChecks.missingFiles.cronExpression}
-              required={true}
-              isEdited={configToEdit.integrityChecks.missingFiles.cronExpression !==
-                config.integrityChecks.missingFiles.cronExpression}
-            >
-              {#snippet descriptionSnippet()}
-                <p class="text-sm dark:text-immich-dark-fg">
-                  <FormatMessage key="admin.cron_expression_description">
-                    {#snippet children({ message })}
-                      <Link
-                        href="https://crontab.guru/#{configToEdit.backup.database.cronExpression.replaceAll(' ', '_')}"
-                      >
-                        {message}
-                        <br />
-                      </Link>
-                    {/snippet}
-                  </FormatMessage>
-                </p>
-              {/snippet}
-            </SettingInputField>
-          </div>
-        </SettingAccordion>
-
-        <SettingAccordion
-          key="integrity-checks-untracked-files"
-          title={$t('admin.integrity_checks_untracked_files')}
-          subtitle={$t('admin.integrity_checks_untracked_files_description')}
-        >
-          <div class="ms-4 mt-4 flex flex-col gap-4">
-            <SettingSwitch
-              title={$t('admin.integrity_checks_untracked_files_enable_description')}
-              key="integrityChecks.untrackedFiles.enabled"
-              bind:checked={configToEdit.integrityChecks.untrackedFiles.enabled}
-            />
-
-            <SettingInputField
-              inputType={SettingInputFieldType.TEXT}
-              label={$t('admin.cron_expression')}
-              key="integrityChecks.untrackedFiles.cronExpression"
-              bind:value={configToEdit.integrityChecks.untrackedFiles.cronExpression}
-              required={true}
-              isEdited={configToEdit.integrityChecks.untrackedFiles.cronExpression !==
-                config.integrityChecks.untrackedFiles.cronExpression}
-            >
-              {#snippet descriptionSnippet()}
-                <p class="text-sm dark:text-immich-dark-fg">
-                  <FormatMessage key="admin.cron_expression_description">
-                    {#snippet children({ message })}
-                      <Link
-                        href="https://crontab.guru/#{configToEdit.backup.database.cronExpression.replaceAll(' ', '_')}"
-                      >
-                        {message}
-                        <br />
-                      </Link>
-                    {/snippet}
-                  </FormatMessage>
-                </p>
-              {/snippet}
-            </SettingInputField>
-          </div>
-        </SettingAccordion>
-
-        <SettingAccordion
-          key="integrity-checks-checksum-files"
-          title={$t('admin.integrity_checks_checksum_files')}
-          subtitle={$t('admin.integrity_checks_checksum_files_description')}
-        >
-          <div class="ms-4 mt-4 flex flex-col gap-4">
-            <SettingSwitch
-              title={$t('admin.integrity_checks_checksum_files_enable_description')}
-              key="integrityChecks.checksumFiles.enabled"
-              bind:checked={configToEdit.integrityChecks.checksumFiles.enabled}
-            />
-
-            <SettingInputField
-              inputType={SettingInputFieldType.TEXT}
-              label={$t('admin.cron_expression')}
-              key="integrityChecks.checksumFiles.cronExpression"
-              bind:value={configToEdit.integrityChecks.checksumFiles.cronExpression}
-              required={true}
-              isEdited={configToEdit.integrityChecks.checksumFiles.cronExpression !==
-                config.integrityChecks.checksumFiles.cronExpression}
-            >
-              {#snippet descriptionSnippet()}
-                <p class="text-sm dark:text-immich-dark-fg">
-                  <FormatMessage key="admin.cron_expression_description">
-                    {#snippet children({ message })}
-                      <Link
-                        href="https://crontab.guru/#{configToEdit.backup.database.cronExpression.replaceAll(' ', '_')}"
-                      >
-                        {message}
-                        <br />
-                      </Link>
-                    {/snippet}
-                  </FormatMessage>
-                </p>
-              {/snippet}
-            </SettingInputField>
-
-            <SettingInputField
-              inputType={SettingInputFieldType.NUMBER}
-              label={$t('admin.integrity_checks_checksum_files_time_limit')}
-              description={$t('admin.integrity_checks_checksum_files_time_limit_description')}
-              key="integrityChecks.checksumFiles.timeLimit"
-              bind:value={configToEdit.integrityChecks.checksumFiles.timeLimit}
-              isEdited={configToEdit.integrityChecks.checksumFiles.timeLimit !==
-                config.integrityChecks.checksumFiles.timeLimit}
-            />
-
-            <SettingInputField
-              inputType={SettingInputFieldType.NUMBER}
-              label={$t('admin.integrity_checks_checksum_files_percentage_limit')}
-              description={$t('admin.integrity_checks_checksum_files_percentage_limit_description')}
-              key="integrityChecks.checksumFiles.percentageLimit"
-              bind:value={configToEdit.integrityChecks.checksumFiles.percentageLimit}
-              step="0.01"
-              min={0.01}
-              max={1}
-              isEdited={configToEdit.integrityChecks.checksumFiles.percentageLimit !==
-                config.integrityChecks.checksumFiles.percentageLimit}
-            />
-          </div>
-        </SettingAccordion>
-
-        <SystemConfigButtonRow bind:configToEdit keys={['integrityChecks']} />
+          {#snippet descriptionSnippet()}
+            <p class="text-sm dark:text-immich-dark-fg">
+              <FormatMessage key="admin.cron_expression_description">
+                {#snippet children({ message })}
+                  <Link href="https://crontab.guru/#{configToEdit.backup.database.cronExpression.replaceAll(' ', '_')}">
+                    {message}
+                    <br />
+                  </Link>
+                {/snippet}
+              </FormatMessage>
+            </p>
+          {/snippet}
+        </SettingInputField>
       </div>
-    </form>
+    </SettingAccordion>
+
+    <SettingAccordion
+      key="integrity-checks-untracked-files"
+      title={$t('admin.integrity_checks_untracked_files')}
+      subtitle={$t('admin.integrity_checks_untracked_files_description')}
+    >
+      <div class="ms-4 mt-4 flex flex-col gap-4">
+        <SettingSwitch
+          title={$t('admin.integrity_checks_untracked_files_enable_description')}
+          key="integrityChecks.untrackedFiles.enabled"
+          bind:checked={configToEdit.integrityChecks.untrackedFiles.enabled}
+        />
+
+        <SettingInputField
+          inputType={SettingInputFieldType.TEXT}
+          label={$t('admin.cron_expression')}
+          key="integrityChecks.untrackedFiles.cronExpression"
+          bind:value={configToEdit.integrityChecks.untrackedFiles.cronExpression}
+          required={true}
+          isEdited={configToEdit.integrityChecks.untrackedFiles.cronExpression !==
+            config.integrityChecks.untrackedFiles.cronExpression}
+        >
+          {#snippet descriptionSnippet()}
+            <p class="text-sm dark:text-immich-dark-fg">
+              <FormatMessage key="admin.cron_expression_description">
+                {#snippet children({ message })}
+                  <Link
+                    href="https://crontab.guru/#{configToEdit.integrityChecks.untrackedFiles.cronExpression.replaceAll(
+                      ' ',
+                      '_',
+                    )}"
+                  >
+                    {message}
+                    <br />
+                  </Link>
+                {/snippet}
+              </FormatMessage>
+            </p>
+          {/snippet}
+        </SettingInputField>
+      </div>
+    </SettingAccordion>
+
+    <SettingAccordion
+      key="integrity-checks-checksum-files"
+      title={$t('admin.integrity_checks_checksum_files')}
+      subtitle={$t('admin.integrity_checks_checksum_files_description')}
+    >
+      <div class="ms-4 mt-4 flex flex-col gap-4">
+        <SettingSwitch
+          title={$t('admin.integrity_checks_checksum_files_enable_description')}
+          key="integrityChecks.checksumFiles.enabled"
+          bind:checked={configToEdit.integrityChecks.checksumFiles.enabled}
+        />
+
+        <SettingInputField
+          inputType={SettingInputFieldType.TEXT}
+          label={$t('admin.cron_expression')}
+          key="integrityChecks.checksumFiles.cronExpression"
+          bind:value={configToEdit.integrityChecks.checksumFiles.cronExpression}
+          required={true}
+          isEdited={configToEdit.integrityChecks.checksumFiles.cronExpression !==
+            config.integrityChecks.checksumFiles.cronExpression}
+        >
+          {#snippet descriptionSnippet()}
+            <p class="text-sm dark:text-immich-dark-fg">
+              <FormatMessage key="admin.cron_expression_description">
+                {#snippet children({ message })}
+                  <Link href="https://crontab.guru/#{configToEdit.backup.database.cronExpression.replaceAll(' ', '_')}">
+                    {message}
+                    <br />
+                  </Link>
+                {/snippet}
+              </FormatMessage>
+            </p>
+          {/snippet}
+        </SettingInputField>
+
+        <SettingInputField
+          inputType={SettingInputFieldType.NUMBER}
+          label={$t('admin.integrity_checks_checksum_files_time_limit')}
+          description={$t('admin.integrity_checks_checksum_files_time_limit_description')}
+          key="integrityChecks.checksumFiles.timeLimit"
+          bind:value={configToEdit.integrityChecks.checksumFiles.timeLimit}
+          isEdited={configToEdit.integrityChecks.checksumFiles.timeLimit !==
+            config.integrityChecks.checksumFiles.timeLimit}
+        />
+
+        <SettingInputField
+          inputType={SettingInputFieldType.NUMBER}
+          label={$t('admin.integrity_checks_checksum_files_percentage_limit')}
+          description={$t('admin.integrity_checks_checksum_files_percentage_limit_description')}
+          key="integrityChecks.checksumFiles.percentageLimit"
+          bind:value={configToEdit.integrityChecks.checksumFiles.percentageLimit}
+          step="0.01"
+          min={0.01}
+          max={1}
+          isEdited={configToEdit.integrityChecks.checksumFiles.percentageLimit !==
+            config.integrityChecks.checksumFiles.percentageLimit}
+        />
+      </div>
+    </SettingAccordion>
   </div>
-</div>
+</SystemConfigForm>

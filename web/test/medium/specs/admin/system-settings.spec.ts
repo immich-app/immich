@@ -55,4 +55,49 @@ test.describe('system settings', () => {
     await expect(page.getByText('preview of {{y}}/{{MM}}.jpg')).toBeVisible();
     expect(api.previewStorageTemplate).toHaveBeenCalledWith({ body: { template: '{{y}}/{{MM}}' } });
   });
+
+  test('does not save while a required field is empty', async ({ page, api }) => {
+    await page.goto(Route.systemSettings());
+    await page.getByRole('button', { name: 'admin.backup_settings' }).click();
+
+    const cronExpression = page.getByRole('textbox', { name: 'admin.cron_expression' });
+    const save = page.getByRole('button', { name: 'save' });
+    await expect(save).toBeDisabled();
+
+    await cronExpression.fill('');
+    await save.click();
+
+    await expect(cronExpression).toBeFocused();
+    expect(api.updateAdminConfig).not.toHaveBeenCalled();
+
+    await cronExpression.fill('0 02 * * *');
+    await expect(save).toBeDisabled();
+
+    await cronExpression.fill('0 3 * * *');
+    await save.click();
+
+    expect(api.updateAdminConfig).toHaveBeenCalledWith({
+      body: expect.objectContaining({
+        backup: { database: expect.objectContaining({ cronExpression: '0 3 * * *' }) },
+      }),
+    });
+  });
+
+  test('opens a closed section that holds an invalid field', async ({ page, api }) => {
+    await page.goto(Route.systemSettings());
+    await page.getByRole('button', { name: 'admin.integrity_checks_settings' }).click();
+
+    const section = page.getByRole('button', { name: 'admin.integrity_checks_missing_files' });
+    await section.click();
+    const cronExpression = page.getByRole('textbox', { name: 'admin.cron_expression' }).first();
+    await cronExpression.fill('');
+    await section.click();
+    await expect(section).toHaveAttribute('aria-expanded', 'false');
+
+    await page.getByRole('button', { name: 'save' }).click();
+
+    await expect(section).toHaveAttribute('aria-expanded', 'true');
+    await expect(cronExpression).toBeFocused();
+    expect(api.updateAdminConfig).not.toHaveBeenCalled();
+  });
 });
