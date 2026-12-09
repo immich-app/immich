@@ -61,7 +61,7 @@ type GeocoderSelectionConfig = Pick<GeocoderConfig, 'preset' | 'customize'>;
 const isMissing = (error: unknown) => (error as NodeJS.ErrnoException).code === 'ENOENT';
 // A probe carries its start in its name, from this server's clock: a file server's mtime can run behind.
 const linkProbeName = () => `.link-probe-${Date.now()}-${randomUUID()}`;
-const linkProbeStart = (name: string) => Number(/^\.link-probe-(\d+)-/.exec(name)?.[1] ?? Number.NaN);
+const linkProbeStart = (name: string) => Number(/^\.link-probe-(\d+)-/.exec(name)?.[1] ?? NaN);
 const sweepLinkProbes = async (dir: string) => {
   const staleBefore = Date.now() - GeocoderLinkProbeStaleAge;
   for (const entry of await readdir(dir)) {
