@@ -85,7 +85,7 @@ test('searches places in the interface language', async ({ data, api }) => {
     await expect
       .element(page.getByRole('button', { name: 'Fixture Crossing, Mesa County, Colorado, United States' }))
       .toBeVisible();
-    expect(api.searchPlaces).toHaveBeenCalledWith({ params: { name: 'Fixture', lang: 'nb-NO,no,en' } });
+    expect(api.searchPlaces).toHaveBeenCalledWith({ params: { name: 'Fixture', lang: 'nb-NO,nb,no,en' } });
   } finally {
     lang.set(previous);
   }

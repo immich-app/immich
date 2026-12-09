@@ -44,20 +44,10 @@ const placeNameFallbacks: Record<string, string[]> = {
   yue: ['zh-Hant'],
 };
 
+// OSM name:sr is Cyrillic, so a reader of the Latin script variant takes the English name before it.
+const placeNameOtherScriptVariants = new Set(['sr-Latn']);
+
 const placeSearchLanguagePattern = /^[a-z]+(?:-[a-z]+)*$/i;
-
-export const getPlaceSearchLanguage = (code: string) => {
-  const tag = convertBCP47(code);
-  const canonical = aliases[tag] ?? tag;
-  const [language] = canonical.split('-', 1);
-  const preferred = placeSearchLanguagePattern.test(canonical) ? canonical : language;
-  if (preferred === 'dev' || !placeSearchLanguagePattern.test(preferred)) {
-    return;
-  }
-
-  // Datasets store English names first, so a place without a name in the interface language keeps that name.
-  return [...new Set([preferred, ...(placeNameFallbacks[language] ?? []), defaultLang.code])].join(',');
-};
 
 // https://github.com/kaisermann/svelte-i18n/blob/780932a3e1270d521d348aac8ba03be9df309f04/src/runtime/stores/locale.ts#L11
 const getSubLocales = (locale: string) => {
@@ -65,6 +55,24 @@ const getSubLocales = (locale: string) => {
     .split('-')
     .map((_, i, arr) => arr.slice(0, i + 1).join('-'))
     .reverse();
+};
+
+export const getPlaceSearchLanguage = (code: string) => {
+  const tag = convertBCP47(code);
+  const canonical = aliases[tag] ?? tag;
+  const [language] = canonical.split('-', 1);
+  const subLocales = getSubLocales(canonical).filter((subLocale) => placeSearchLanguagePattern.test(subLocale));
+  if (language === 'dev' || subLocales.length === 0) {
+    return;
+  }
+
+  // The geocoder adds only a tag's primary language, right after the tag and only when the list leaves it out, so
+  // every sublocale is listed in the order to try. Datasets store English names first, so a place without a name in
+  // the interface language keeps that name.
+  const fallbacks = (placeNameFallbacks[language] ?? []).flatMap((fallback) => getSubLocales(fallback));
+  const afterDefault = subLocales.some((subLocale) => placeNameOtherScriptVariants.has(subLocale)) ? [language] : [];
+  const preferred = [...subLocales, ...fallbacks].filter((subLocale) => !afterDefault.includes(subLocale));
+  return [...new Set([...preferred, defaultLang.code, ...afterDefault])].join(',');
 };
 
 export const getClosestAvailableLocale = (locales: readonly string[], allLocales: readonly string[]) => {
