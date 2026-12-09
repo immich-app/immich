@@ -640,6 +640,73 @@ describe(GeocoderService.name, () => {
     expect(mocks.geocoder.close).not.toHaveBeenCalled();
   });
 
+  describe('the bundled selection', () => {
+    const europe = { ...wanted, region: 'europe' };
+    const live = {
+      ...serving,
+      name: 'live-europe',
+      path: '/datasets/generations/live-europe',
+      source: 'live' as const,
+      stamp: { ...stamp, preset: GeocoderPreset.Standard, selection: europe },
+    };
+    const switchBack = (seedDate: string, served = live) => {
+      const context = setup();
+      const { mocks } = context;
+      const seed = { ...serving, stamp: { ...stamp, buildDate: seedDate } };
+      mocks.geocoder.current.mockResolvedValue(served.name);
+      mocks.geocoder.generations.mockResolvedValue([served.name]);
+      mocks.geocoder.serving.mockReturnValue(served);
+      mocks.geocoder.seedStamp.mockResolvedValue(seed.stamp);
+      mocks.geocoder.openSeed.mockImplementation(() => {
+        mocks.geocoder.serving.mockReturnValue(seed);
+        return Promise.resolve();
+      });
+      return { ...context, seed };
+    };
+
+    it('serves the bundled seed instead of downloading its selection again', async () => {
+      const { sut, mocks, seed } = switchBack(latest.latest);
+      mocks.geocoder.plan.mockImplementation((request) =>
+        request.local === seed.stamp ? { kind: 'current', disk } : fresh,
+      );
+      expect(await sut.update({})).toBe(JobStatus.Success);
+      expect(mocks.geocoder.openSeed).toHaveBeenCalledWith(expect.objectContaining({ root: '/datasets' }));
+      expect(mocks.geocoderMirror.download).not.toHaveBeenCalled();
+      expect(mocks.systemMetadata.set).toHaveBeenLastCalledWith(
+        key,
+        expect.objectContaining({ phase: GeocoderPhase.Ready }),
+      );
+    });
+
+    it('patches an older bundled seed forward instead of downloading its selection again', async () => {
+      const { sut, mocks, seed } = switchBack('2026-12-01');
+      mocks.geocoder.plan.mockImplementation((request) => (request.local === seed.stamp ? patch : fresh));
+      expect(await sut.update({})).toBe(JobStatus.Success);
+      expect(mocks.geocoder.prepareBase).toHaveBeenCalledWith(seed.path, '/datasets/staging/base');
+      expect(mocks.geocoderMirror.download).not.toHaveBeenCalled();
+      expect(mocks.geocoder.publish).toHaveBeenCalledOnce();
+    });
+
+    it('keeps a live generation of the bundled selection that was patched forward', async () => {
+      const patched = { ...live, name: 'live-cities', stamp: { ...stamp, buildDate: latest.latest } };
+      const { sut, mocks } = switchBack('2026-12-01', patched);
+      mocks.geocoder.plan.mockReturnValue({ kind: 'current', disk });
+      expect(await sut.update({})).toBe(JobStatus.Success);
+      expect(mocks.geocoder.openSeed).not.toHaveBeenCalled();
+      expect(mocks.geocoder.plan).toHaveBeenCalledWith(expect.objectContaining({ local: patched.stamp }), undefined);
+    });
+
+    it('opens the bundled seed in every worker once its selection is saved', async () => {
+      const { sut, mocks, config } = switchBack(latest.latest);
+      mocks.config.getWorker.mockReturnValue(ImmichWorker.Api);
+      const standard = structuredClone(config);
+      standard.reverseGeocoding.geocoder.preset = GeocoderPreset.Standard;
+      await sut.onConfigUpdate({ oldConfig: standard, newConfig: config });
+      expect(mocks.geocoder.openSeed).toHaveBeenCalledOnce();
+      expect(mocks.geocoder.openLive).not.toHaveBeenCalled();
+    });
+  });
+
   it('opens the seed for jobs received before the worker finishes bootstrap', async () => {
     const { sut, mocks } = setup();
     mocks.geocoder.serving.mockReturnValue(null);

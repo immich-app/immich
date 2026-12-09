@@ -178,6 +178,11 @@ export class GeocoderService extends BaseService {
     return stamp && this.geocoderRepository.matchesStamp(config, stamp, manifest) ? stamp.selection : null;
   }
 
+  private async chooseSeed(config: GeocoderConfig, manifest: geocoder.Manifest | null) {
+    const selection = await this.seedSelection(config, manifest);
+    return selection ? { config, selection } : undefined;
+  }
+
   private servingSelection(config: GeocoderConfig, manifest: geocoder.Manifest | null) {
     const serving = this.geocoderRepository.serving();
     return serving && this.geocoderRepository.matchesStamp(config, serving.stamp, manifest)
@@ -249,19 +254,14 @@ export class GeocoderService extends BaseService {
       }
       return;
     }
-    if (config.updates === 'off') {
-      try {
-        const manifest = await this.cachedManifest(config);
-        if (manifest) {
-          this.geocoderRepository.resolveSelection(manifest, config);
-        }
-        const selection = await this.seedSelection(config, manifest);
-        if (selection) {
-          this.seedChoice = { config, selection };
-        }
-      } catch (error) {
-        this.selectionError = String(error);
+    try {
+      const manifest = await this.cachedManifest(config);
+      if (manifest && config.updates === 'off') {
+        this.geocoderRepository.resolveSelection(manifest, config);
       }
+      this.seedChoice = await this.chooseSeed(config, manifest);
+    } catch (error) {
+      this.selectionError = String(error);
     }
     try {
       const { unsafeLocks } = await this.geocoderRepository.disk(this.paths.root);
@@ -1093,7 +1093,7 @@ export class GeocoderService extends BaseService {
     signal: AbortSignal,
   ) {
     const { root } = this.paths;
-    await this.openServing(state.badGeneration);
+    await this.openServing(state.badGeneration, await this.chooseSeed(config, await this.cachedManifest(config)));
     const serving = this.geocoderRepository.serving();
     const pointer = state.badGeneration && (await this.geocoderRepository.current(root));
     const bad =
