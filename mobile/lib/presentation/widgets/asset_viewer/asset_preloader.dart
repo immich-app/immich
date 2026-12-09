@@ -6,8 +6,6 @@ import 'package:immich_mobile/domain/services/timeline.service.dart';
 import 'package:immich_mobile/infrastructure/repositories/settings.repository.dart';
 import 'package:immich_mobile/presentation/widgets/images/image_provider.dart';
 
-const _kMaxPreloadOriginalBytes = 100 * 1024 * 1024;
-
 class AssetPreloader {
   static final _dummyListener = ImageStreamListener((image, _) => image.dispose());
 
@@ -53,7 +51,7 @@ class AssetPreloader {
         SettingsRepository.instance.appConfig.image.loadOriginal &&
         asset.isImage &&
         !asset.isAnimatedImage &&
-        decodedBytes > _kMaxPreloadOriginalBytes;
+        decodedBytes > kLargeDecodedImageBytes;
     if (previewOnly) {
       final thumbnail = getThumbnailImageProvider(asset, remoteSize: thumbnailSize)?.resolve(ImageConfiguration.empty);
       if (thumbnail != null) {
