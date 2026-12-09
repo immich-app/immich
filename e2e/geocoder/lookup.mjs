@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
+import { createRequire } from 'node:module';
+import { join } from 'node:path';
 import { setTimeout } from 'node:timers/promises';
 const [mode] = process.argv.slice(2);
 const api = 'http://127.0.0.1:2299/api';
@@ -25,7 +27,10 @@ if (seed) await request('/auth/admin-sign-up', 'POST', { ...auth, name: 'Fixture
 token = (await request('/auth/login', 'POST', auth)).accessToken;
 if (mode === 'update') await request('/jobs', 'POST', { name: 'geocoder-update' });
 let geocodeRequestId;
+let namedByGeoNames;
 if (preset === 'streets') {
+  namedByGeoNames = await nameByGeoNames('palisade.jpg');
+  assert.equal(Number((await request('/admin/geocoder/legacy-count')).count), 1);
   const config = await request('/admin/config');
   const { customize } = config.reverseGeocoding.geocoder;
   const catalog = await request('/admin/geocoder/presets?region=' + customize.region);
@@ -184,6 +189,22 @@ async function reGeocode(force) {
   assert.equal(statistics.failed, 0);
 }
 
+/** Leaves a photo as an upgrade finds it: place names that no dataset answered, as GeoNames left them. */
+async function nameByGeoNames(filename) {
+  const { assets } = await request('/search/metadata', 'POST', { originalFileName: filename });
+  assert.equal(assets.items.length, 1);
+  const [{ id }] = assets.items;
+  const { Client } = createRequire(join(process.cwd(), 'package.json'))('pg');
+  const client = new Client({ connectionString: process.env.DB_URL });
+  await client.connect();
+  try {
+    await client.query('update asset_exif set "geocodeDatasetBuild" = null where "assetId" = $1', [id]);
+  } finally {
+    await client.end();
+  }
+  return id;
+}
+
 async function setReverseGeocoding(enabled) {
   const config = await request('/admin/config');
   await request('/admin/config', 'PUT', { ...config, reverseGeocoding: { ...config.reverseGeocoding, enabled } });
@@ -256,19 +277,22 @@ if (seed) {
 }
 
 if (geocodeRequestId) {
-  const { assets } = await request('/search/metadata', 'POST', { originalFileName: '.jpg' });
-  assert.equal(assets.items.length, 3);
-  for (const { id, originalFileName } of assets.items) {
-    let exif;
-    for (let i = 0; i < 120 && exif?.location?.preset !== preset; i++) {
-      await setTimeout(500);
-      exif = (await request('/assets/' + id)).exifInfo;
-    }
-    assert.equal(exif.location?.preset, preset, originalFileName);
-    assert.equal(exif.location.datasetBuild, status.serving.buildDate);
-    console.log('Requested re-geocode answered', originalFileName, exif.city, exif.location.preset);
+  let exif;
+  for (let i = 0; i < 120 && exif?.location?.preset !== preset; i++) {
+    await setTimeout(500);
+    exif = (await request('/assets/' + namedByGeoNames)).exifInfo;
   }
+  assert.equal(exif.location?.preset, preset);
+  assert.equal(exif.location.datasetBuild, status.serving.buildDate);
+  console.log('Requested re-geocode answered', exif.city, exif.location.preset);
   const [{ statistics }] = await waitForQueues('geocoding');
   assert.equal(statistics.failed, 0);
   assert.equal((await request('/admin/geocoder/status')).geocodeRequest, undefined);
+  // The request looks up only photos named by GeoNames; the others keep their answers.
+  const { assets } = await request('/search/metadata', 'POST', { originalFileName: '.jpg' });
+  assert.equal(assets.items.length, 3);
+  for (const { id, originalFileName } of assets.items.filter(({ id }) => id !== namedByGeoNames)) {
+    assert.equal((await request('/assets/' + id)).exifInfo.location?.preset, 'cities', originalFileName);
+  }
+  assert.equal(Number((await request('/admin/geocoder/legacy-count')).count), 0);
 }
