@@ -48,6 +48,7 @@ describe(GeocoderAdminController.name, () => {
         catalogDate: null,
         seedDate: null,
         presets: [],
+        constraints: [],
         axes: {} as never,
       });
       await request(ctx.getHttpServer())
