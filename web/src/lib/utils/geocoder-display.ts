@@ -219,9 +219,11 @@ const secondsPerMinute = 60;
 const secondsPerHour = 3600;
 const secondsIncrement = 5;
 const nearMinute = 45;
+// Each duration stays on one line ("2 h 20 min"), so a range wraps only between its two durations.
+const unbroken = (text: string) => text.replaceAll(' ', '\u00A0');
 
 export function formatUpdateSeconds([low, high]: number[], t: Translate) {
-  const duration = (seconds: number) => {
+  const spelled = (seconds: number) => {
     if (seconds < secondsPerMinute) {
       return t('admin.geocoder_seconds', {
         values: { n: seconds < secondsIncrement ? seconds : Math.round(seconds / secondsIncrement) * secondsIncrement },
@@ -236,6 +238,7 @@ export function formatUpdateSeconds([low, high]: number[], t: Translate) {
       ? t('admin.geocoder_hours_minutes', { values: { hours, minutes } })
       : t('admin.geocoder_hours', { values: { n: hours } });
   };
+  const duration = (seconds: number) => unbroken(spelled(seconds));
   if (low === high) {
     return low >= nearMinute && low < secondsPerMinute
       ? t('admin.geocoder_under', { values: { time: duration(secondsPerMinute) } })

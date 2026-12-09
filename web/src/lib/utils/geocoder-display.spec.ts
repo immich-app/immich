@@ -25,7 +25,13 @@ it.each([
 ])('formats the measured update interval %j', async (seconds, expected) => {
   addMessages('en', en);
   await locale.set('en');
-  expect(formatUpdateSeconds(seconds as number[], await getFormatter())).toBe(expected);
+  expect(formatUpdateSeconds(seconds as number[], await getFormatter()).replaceAll('\u00A0', ' ')).toBe(expected);
+});
+
+it('keeps the spaces inside each duration from breaking, and only those', async () => {
+  addMessages('en', en);
+  await locale.set('en');
+  expect(formatUpdateSeconds([1953, 8425], await getFormatter())).toBe('33\u00A0min to over 2\u00A0h\u00A020\u00A0min');
 });
 
 it.each([

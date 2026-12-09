@@ -296,6 +296,39 @@ test('uses the measured hard-drive range in the maximum quality warning', async 
   expect(warningText).toContain('admin.geocoder_ssd_warning_hour');
 });
 
+test.for([760, 900, 1024, 1280])(
+  'keeps each nightly update duration on one line at %i pixels',
+  async (width, { data, render }) => {
+    const original = [window.innerWidth, window.innerHeight] as const;
+    data.geocoderPresets.presets[3].updateSeconds = { ssd: [657, 657], hdd: [1953, 8425] };
+    addMessages('en', en);
+    await locale.set('en');
+    await page.viewport(width, 760);
+    try {
+      await render(Page, load);
+      await radio('Maximum quality').click();
+      const value = page.elementLocator(document.querySelector('[data-pane="max"]')!).getByText(/to over/);
+      await expect.element(value).toBeVisible();
+      const text = [...value.element().childNodes].find(
+        (node): node is Text => node instanceof Text && node.data.includes('to over'),
+      )!;
+      const match = /(\d+\s+min)\s+to over\s+(\d+\s+h\s+\d+\s+min)/.exec(text.data)!;
+      const lines = (duration: string, from: number) => {
+        const start = text.data.indexOf(duration, from);
+        const range = document.createRange();
+        range.setStart(text, start);
+        range.setEnd(text, start + duration.length);
+        return new Set([...range.getClientRects()].map(({ top }) => Math.round(top))).size;
+      };
+      expect(lines(match[1], match.index)).toBe(1);
+      expect(lines(match[2], match.index + match[0].length - match[2].length)).toBe(1);
+    } finally {
+      await locale.set('dev');
+      await page.viewport(...original);
+    }
+  },
+);
+
 const boxOf = (element: Element) => {
   let box: Element | null = element;
   while (box && getComputedStyle(box).backgroundColor === 'rgba(0, 0, 0, 0)') {
