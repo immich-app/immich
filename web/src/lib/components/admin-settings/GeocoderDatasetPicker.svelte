@@ -103,6 +103,8 @@
     if (unavailable) reserveNotice = true;
   });
   const bytes = (n: number) => getByteUnitString(n, $locale);
+  const required = (n: number) => formatRequiredBytes(n, $locale);
+  const figureFormats = { downloadBytes: bytes, diskBytes: required, updateBytes: required };
   const allPlaces = $derived(catalog?.axes.poiTier.find((option) => option.value === 'all')?.count);
   const customExample = $derived(selection.mode ? exampleModes[selection.mode] : undefined);
   const descriptions: Record<GeocoderPreset, Translations> = {
@@ -149,8 +151,8 @@
       row === 'custom' ? catalog?.presets.some((item) => item.available && item.selection) : cardFor(row)?.available;
     return offered ? undefined : $t('admin.geocoder_preset_unavailable');
   };
-  const sizeText = (value: number | null | undefined, loading: boolean) =>
-    loading ? $t('admin.geocoder_checking_sizes') : typeof value === 'number' ? bytes(value) : '—';
+  const sizeText = (value: number | null | undefined, loading: boolean, format: (n: number) => string) =>
+    loading ? $t('admin.geocoder_checking_sizes') : typeof value === 'number' ? format(value) : '—';
 </script>
 
 {#snippet changed()}
@@ -261,12 +263,13 @@
                       : 'admin.geocoder_settings_sizes',
                     {
                       values: {
-                        download: sizeText(card?.downloadBytes, checking),
+                        download: sizeText(card?.downloadBytes, checking, bytes),
                         disk: sizeText(
                           row === GeocoderPreset.Cities ? (citiesBytes ?? catalog?.seedDiskBytes) : card?.diskBytes,
                           checking,
+                          required,
                         ),
-                        update: sizeText(card?.updateBytes, checking),
+                        update: sizeText(card?.updateBytes, checking, required),
                       },
                     },
                   )}
@@ -282,7 +285,7 @@
               {#if card?.updateBytes && typeof free === 'number' && card.updateBytes > free}
                 <span class="mt-2 block">
                   {@render warning([
-                    $t('admin.geocoder_shortfall', { values: { bytes: bytes(card.updateBytes - free) } }),
+                    $t('admin.geocoder_shortfall', { values: { bytes: required(card.updateBytes - free) } }),
                   ])}
                 </span>
               {/if}
@@ -309,7 +312,7 @@
                 ? $t('admin.geocoder_choose_size')
                 : row === GeocoderPreset.Cities
                   ? $t('admin.geocoder_no_download')
-                  : sizeText(card?.downloadBytes, checking)}
+                  : sizeText(card?.downloadBytes, checking, bytes)}
             </span>{/if}
         </label>
       {/each}
@@ -450,7 +453,7 @@
                       ? $t('admin.geocoder_none_redownload', { values: { size: bytes(card.downloadBytes) } })
                       : $t('none')}
                   {:else}
-                    {sizeText(card?.[key], loading)}
+                    {sizeText(card?.[key], loading, figureFormats[key])}
                   {/if}
                 </dd>
               </div>
@@ -482,16 +485,13 @@
                     <Alert color="warning" title={$t('admin.geocoder_wont_fit')}>
                       {$t('admin.geocoder_wont_fit_detail', {
                         values: {
-                          need:
-                            typeof card?.updateBytes === 'number'
-                              ? formatRequiredBytes(card.updateBytes, $locale)
-                              : '—',
+                          need: typeof card?.updateBytes === 'number' ? required(card.updateBytes) : '—',
                           free: typeof free === 'number' ? formatFreeBytes(free, $locale) : '—',
                         },
                       })}
                     </Alert>
                   {:else}<span class="text-warning-900">
-                      {$t('admin.geocoder_shortfall', { values: { bytes: bytes(Math.max(0, shortfall)) } })}
+                      {$t('admin.geocoder_shortfall', { values: { bytes: required(Math.max(0, shortfall)) } })}
                     </span>{/if}
                 </div>
               {/if}
@@ -528,7 +528,7 @@
                     ? 'admin.geocoder_ssd_warning_hour'
                     : 'admin.geocoder_ssd_warning',
                 )}`,
-              shortfall > 0 && $t('admin.geocoder_shortfall', { values: { bytes: bytes(shortfall) } }),
+              shortfall > 0 && $t('admin.geocoder_shortfall', { values: { bytes: required(shortfall) } }),
             ])}
           {/if}
         </div>

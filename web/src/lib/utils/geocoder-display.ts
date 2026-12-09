@@ -1,5 +1,11 @@
 import { dateFormats } from '#lib/constants.ts';
-import { convertFromBytes, convertToBytes, getByteUnitString, getBytesWithUnit } from '#lib/utils/byte-units.ts';
+import {
+  convertFromBytes,
+  convertToBytes,
+  getByteUnitString,
+  getBytesWithUnit,
+  type ByteUnit,
+} from '#lib/utils/byte-units.ts';
 import type { getFormatter } from '#lib/utils/i18n.ts';
 import { GeocoderPreset, type GeocoderAxesDto, type GeocoderAxisValueDto } from '@immich/sdk';
 import type { Translations } from 'svelte-i18n';
@@ -73,7 +79,7 @@ const countedAxes = new Set<keyof GeocoderAxesDto>(['poiTier', 'water']);
 const uncounted = new Set(['none', 'all-exact']);
 const aboutDigits = 2;
 const compactAboutDigits = 3;
-const freeSpaceDecimals = 1;
+const tenthsPerUnit = 10;
 const million = 1_000_000;
 
 const unitStep = 1024;
@@ -88,8 +94,8 @@ const formatInUnit = (
 ) => `${new Intl.NumberFormat(locale, options).format(convertFromBytes(bytes, unit))} ${unit}`;
 
 /** Picks the unit after rounding to two significant digits. */
-const formatAboutBytes = (bytes: number, locale: string, roundingMode?: Intl.NumberFormatOptions['roundingMode']) => {
-  const options = { maximumSignificantDigits: aboutDigits, roundingMode };
+const formatAboutBytes = (bytes: number, locale: string) => {
+  const options = { maximumSignificantDigits: aboutDigits };
   const [, unit] = getBytesWithUnit(bytes);
   const rounded = Number(
     new Intl.NumberFormat('en-US', { ...options, useGrouping: false }).format(convertFromBytes(bytes, unit)),
@@ -120,12 +126,37 @@ export function formatAbout(value: { count: number } | { bytes: number }, locale
   }).format(value.count >= million ? value.count : rounded);
 }
 
-/** Rounds up, so a requirement never reads as fitting in the free space it exceeds. */
-export const formatRequiredBytes = (bytes: number, locale: string) => formatAboutBytes(bytes, locale, 'ceil');
+/** A size in whole tenths of its unit, so the shown figures add and subtract exactly. */
+type ShownSize = { tenths: number; unit: ByteUnit };
 
-/** Rounds down, so free space never reads as more room than the server has. */
-export const formatFreeBytes = (bytes: number, locale: string) =>
-  formatInUnit(bytes, locale, { maximumFractionDigits: freeSpaceDecimals, roundingMode: 'floor' });
+const tenthsIn = (bytes: number, unit: ByteUnit) => (bytes * tenthsPerUnit) / convertToBytes(1, unit);
+
+const roundedUpToUnit = ({ tenths, unit }: ShownSize): ShownSize =>
+  tenths >= nextUnitAt * tenthsPerUnit
+    ? roundedUpToUnit({
+        tenths: Math.ceil(tenths / unitStep),
+        unit: getBytesWithUnit(convertToBytes(unitStep, unit))[1],
+      })
+    : { tenths, unit };
+
+/** Rounds up, so a requirement never reads as fitting in the free space it exceeds. */
+const requiredSize = (bytes: number) => {
+  const [, unit] = getBytesWithUnit(bytes);
+  return roundedUpToUnit({ tenths: Math.ceil(tenthsIn(bytes, unit)), unit });
+};
+
+/** Rounds down in its own unit, so free space never reads as more room than the server has. */
+const freeSize = (bytes: number): ShownSize => {
+  const [, unit] = getBytesWithUnit(bytes);
+  return { tenths: Math.floor(tenthsIn(bytes, unit)), unit };
+};
+
+const formatSize = ({ tenths, unit }: ShownSize, locale: string) =>
+  `${new Intl.NumberFormat(locale, { maximumFractionDigits: 1 }).format(tenths / tenthsPerUnit)} ${unit}`;
+
+export const formatRequiredBytes = (bytes: number, locale: string) => formatSize(requiredSize(bytes), locale);
+
+export const formatFreeBytes = (bytes: number, locale: string) => formatSize(freeSize(bytes), locale);
 
 const regionCount = ({ count, countByRegion }: GeocoderAxisValueDto, region = 'planet') =>
   region === 'planet' ? count : countByRegion?.[region];

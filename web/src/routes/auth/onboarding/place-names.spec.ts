@@ -175,6 +175,24 @@ test('rounds the nightly download of Cities', async ({ data, render }) => {
   }
 });
 
+test('rounds the space a dataset needs up in its figures', async ({ data, render }) => {
+  Object.assign(data.geocoderPresets.presets[1], {
+    downloadBytes: 307_518_143,
+    diskBytes: Math.round(1023.96 * 1024 ** 2),
+    updateBytes: 1_123_787_809,
+  });
+  addMessages('en', en);
+  await locale.set('en');
+  try {
+    await render(Page, load);
+    const figures = () =>
+      [...document.querySelectorAll('[data-pane="standard"] dd')].slice(0, 3).map((value) => value.textContent?.trim());
+    await expect.poll(figures).toEqual(['293.3 MiB', '1 GiB', '1.1 GiB']);
+  } finally {
+    await locale.set('dev');
+  }
+});
+
 test('keeps bundled Cities selectable when the planner returns a dataset error', async ({ data, render }) => {
   data.geocoderPresets.presets[0].error = 'Missing update files';
   await render(Page, load);

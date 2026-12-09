@@ -964,6 +964,26 @@ describe('reverse geocoding settings', () => {
     }
   });
 
+  test('rounds the space each dataset needs up to the figure its row shows', async ({ data, render, app }) => {
+    enableGeocoder(data);
+    Object.assign(data.geocoderPresets.presets[1], {
+      downloadBytes: 307_518_143,
+      diskBytes: Math.round(1023.96 * 1024 ** 2),
+      updateBytes: 1_123_787_809,
+    });
+    await render(Page, load);
+    await open(app);
+    addMessages('en', en);
+    await locale.set('en');
+    try {
+      await expect
+        .element(page.getByText('293.3 MiB download · 1 GiB on disk · 1.1 GiB free for updates'))
+        .toBeVisible();
+    } finally {
+      await locale.set('dev');
+    }
+  });
+
   test('refreshes the free space once an install finishes', async ({ data, render, app }) => {
     enableGeocoder(data);
     data.geocoderStatus.phase = GeocoderPhase.Downloading;

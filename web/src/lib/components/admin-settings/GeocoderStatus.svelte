@@ -7,7 +7,13 @@
   } from '#lib/queries/geocoder.query.ts';
   import { locale } from '#lib/stores/preferences.store.ts';
   import { getByteUnitString } from '#lib/utils/byte-units.ts';
-  import { datasetNames, formatAxisValue, formatDatasetDate, type DatasetChoice } from '#lib/utils/geocoder-display.ts';
+  import {
+    datasetNames,
+    formatAxisValue,
+    formatDatasetDate,
+    formatRequiredBytes,
+    type DatasetChoice,
+  } from '#lib/utils/geocoder-display.ts';
   import { geocoderPhaseText, isGeocoderInstalling, isGeocoderUpdating } from '#lib/utils/geocoder.ts';
   import { GeocoderPhase, type GeocoderPreset } from '@immich/sdk';
   import { Alert, Badge, Button, Icon, Text } from '@immich/ui';
@@ -156,7 +162,7 @@
                     $t,
                     $locale,
                   ),
-                  disk: bytes(serving.bytes),
+                  disk: formatRequiredBytes(serving.bytes, $locale),
                 },
               })}
             </p>
@@ -188,7 +194,7 @@
     {/if}
     {#if status.shortfall}
       <Alert size="small" color="danger">
-        {$t('admin.geocoder_shortfall', { values: { bytes: getByteUnitString(status.shortfall, $locale) } })}
+        {$t('admin.geocoder_shortfall', { values: { bytes: formatRequiredBytes(status.shortfall, $locale) } })}
       </Alert>
     {/if}
     {#if status.error}

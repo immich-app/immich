@@ -52,11 +52,20 @@ it.each([
   expect(formatAbout({ bytes }, 'en')).toBe(expected);
 });
 
+const mib = 1024 ** 2;
+const gib = 1024 ** 3;
+
 it.each([
-  [1001 * 1024 ** 2, '0.98 GiB'],
-  [1023.7 * 1024 ** 2, '1 GiB'],
+  [1_123_787_809, '1.1 GiB'],
+  [Math.round(1023.96 * mib), '1 GiB'],
+  [1001 * mib, '1 GiB'],
   [1_048_575, '1 MiB'],
-])('moves a requirement of %d bytes that rounds up to four digits to the next unit', (bytes, expected) => {
+  [749_835_707, '715.1 MiB'],
+  [13_134_718_943, '12.3 GiB'],
+  [18_253_500_619, '17 GiB'],
+  [404 * mib, '404 MiB'],
+  [Math.round(7.74 * gib), '7.8 GiB'],
+])('rounds a requirement of %d bytes up to one decimal in the unit it reads in', (bytes, expected) => {
   expect(formatRequiredBytes(bytes, 'en')).toBe(expected);
 });
 
@@ -82,14 +91,11 @@ it.each([
   expect(formatAbout({ count }, locale)).toBe(expected);
 });
 
-const mib = 1024 ** 2;
-const gib = 1024 ** 3;
-
 it.each([
-  [404 * mib, 401 * mib, '410 MiB', '401 MiB'],
+  [404 * mib, 401 * mib, '404 MiB', '401 MiB'],
   [Math.round(7.74 * gib), Math.round(7.7 * gib), '7.8 GiB', '7.7 GiB'],
   [Math.round(7.78 * gib), Math.round(7.76 * gib), '7.8 GiB', '7.7 GiB'],
-  [Math.round(403.9 * mib), 1, '410 MiB', '1 B'],
+  [Math.round(403.9 * mib), 1, '403.9 MiB', '1 B'],
 ])('shows a requirement of %d bytes above %d bytes of free space', (need, free, needText, freeText) => {
   expect(formatRequiredBytes(need, 'en')).toBe(needText);
   expect(formatFreeBytes(free, 'en')).toBe(freeText);
