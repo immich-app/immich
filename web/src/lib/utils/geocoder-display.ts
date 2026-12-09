@@ -83,8 +83,10 @@ const tenthsPerUnit = 10;
 const million = 1_000_000;
 
 const unitStep = 1024;
-// A size that rounds to four digits ("1,000 KiB") reads in the next unit up instead ("1 MiB").
+// A requirement or an about size that rounds to four digits ("1,000 KiB") reads in the next unit up instead ("1 MiB").
 const nextUnitAt = 1000;
+// Rounded down, free space can only move up once it reads 1 there: at 1,000 MiB it would read 0.9 GiB, below 999 MiB.
+const freeNextUnitAt = unitStep;
 
 const formatInUnit = (
   bytes: number,
@@ -131,27 +133,31 @@ type ShownSize = { tenths: number; unit: ByteUnit };
 
 const tenthsIn = (bytes: number, unit: ByteUnit) => (bytes * tenthsPerUnit) / convertToBytes(1, unit);
 
-type Round = (tenths: number) => number;
+/** How a figure rounds its tenths, and the count of its unit at which it reads in the next unit up instead. */
+type UnitRule = { round: (tenths: number) => number; moveAt: number };
 
-/** A size that reads four digits in its unit ("1,000 MiB") reads in the next unit up, rounded the same way. */
-const inReadableUnit = ({ tenths, unit }: ShownSize, round: Round): ShownSize =>
-  tenths >= nextUnitAt * tenthsPerUnit
+/** Rounds up, so a requirement never reads as fitting in the free space it exceeds. */
+const requirement: UnitRule = { round: Math.ceil, moveAt: nextUnitAt };
+
+/** Rounds down, so free space never reads as more room than the server has, nor as less than a smaller free space. */
+const freeSpace: UnitRule = { round: Math.floor, moveAt: freeNextUnitAt };
+
+const inReadableUnit = ({ tenths, unit }: ShownSize, rule: UnitRule): ShownSize =>
+  tenths >= rule.moveAt * tenthsPerUnit
     ? inReadableUnit(
-        { tenths: round(tenths / unitStep), unit: getBytesWithUnit(convertToBytes(unitStep, unit))[1] },
-        round,
+        { tenths: rule.round(tenths / unitStep), unit: getBytesWithUnit(convertToBytes(unitStep, unit))[1] },
+        rule,
       )
     : { tenths, unit };
 
-const shownSize = (bytes: number, round: Round) => {
+const shownSize = (bytes: number, rule: UnitRule) => {
   const [, unit] = getBytesWithUnit(bytes);
-  return inReadableUnit({ tenths: round(tenthsIn(bytes, unit)), unit }, round);
+  return inReadableUnit({ tenths: rule.round(tenthsIn(bytes, unit)), unit }, rule);
 };
 
-/** Rounds up, so a requirement never reads as fitting in the free space it exceeds. */
-const requiredSize = (bytes: number) => shownSize(bytes, Math.ceil);
+const requiredSize = (bytes: number) => shownSize(bytes, requirement);
 
-/** Rounds down, so free space never reads as more room than the server has. */
-const freeSize = (bytes: number) => shownSize(bytes, Math.floor);
+const freeSize = (bytes: number) => shownSize(bytes, freeSpace);
 
 const formatSize = ({ tenths, unit }: ShownSize, locale: string) =>
   `${new Intl.NumberFormat(locale, { maximumFractionDigits: 1 }).format(tenths / tenthsPerUnit)} ${unit}`;
@@ -174,7 +180,7 @@ export const hasShortfall = (requiredBytes: number, freeBytes: number) => shownG
 
 /** The gap between the shown requirement and the shown free space, which is never below the true gap. */
 export const formatShortfall = (requiredBytes: number, freeBytes: number, locale: string) =>
-  formatSize(inReadableUnit(shownGap(requiredBytes, freeBytes), Math.ceil), locale);
+  formatSize(inReadableUnit(shownGap(requiredBytes, freeBytes), requirement), locale);
 
 const regionCount = ({ count, countByRegion }: GeocoderAxisValueDto, region = 'planet') =>
   region === 'planet' ? count : countByRegion?.[region];

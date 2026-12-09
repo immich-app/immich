@@ -79,15 +79,23 @@ it.each([
 
 it.each([
   [Math.round(999.95 * mib), '999.9 MiB'],
-  [1000 * mib, '0.9 GiB'],
-  [Math.round(1023.95 * mib), '0.9 GiB'],
+  [1000 * mib, '1,000 MiB'],
+  [Math.round(1023.95 * mib), '1,023.9 MiB'],
+  [1024 * mib, '1 GiB'],
   [Math.round(16.97 * gib), '16.9 GiB'],
-])(
-  'rounds free space of %d bytes down, moving to the next unit at four digits like a requirement',
-  (bytes, expected) => {
-    expect(formatFreeBytes(bytes, 'en')).toBe(expected);
-  },
-);
+  [1010 * gib, '1,010 GiB'],
+  [1024 * gib, '1 TiB'],
+])('rounds free space of %d bytes down, moving to the next unit only once it reads 1 there', (bytes, expected) => {
+  expect(formatFreeBytes(bytes, 'en')).toBe(expected);
+});
+
+it.each([
+  [950 * mib, mib],
+  [950 * gib, gib],
+])('never warns about a requirement of %d bytes with more free space than a free space that fits it', (need, unit) => {
+  const free = Array.from({ length: 200 }, (_, index) => need + index * unit);
+  expect(free.filter((bytes) => hasShortfall(need, bytes))).toEqual([]);
+});
 
 it.each([
   [Math.round(16.95 * gib), Math.round(16.97 * gib), true],
@@ -95,6 +103,8 @@ it.each([
   [Math.round(404.01 * mib), Math.round(403.99 * mib), true],
   [400 * mib, 400 * mib, false],
   [1000 * mib, Math.round(1023.95 * mib), true],
+  [950 * mib, 999 * mib, false],
+  [950 * mib, 1010 * mib, false],
 ])('decides a shortfall of %d bytes over %d free bytes on the figures it shows', (need, free, expected) => {
   expect(hasShortfall(need, free)).toBe(expected);
 });
