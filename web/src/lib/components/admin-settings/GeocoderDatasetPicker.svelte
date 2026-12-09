@@ -561,7 +561,7 @@
     @apply flex flex-wrap items-center gap-x-1.5;
   }
   .option-label {
-    @apply relative grid;
+    @apply relative isolate grid;
   }
   .option-label > span {
     @apply pointer-events-none z-1 m-px me-7 min-w-0 rounded-s-lg bg-light-200 py-2.5 ps-3 text-base font-normal text-black dark:bg-immich-dark-gray dark:text-immich-dark-fg;

@@ -803,6 +803,47 @@ describe('reverse geocoding settings', () => {
     }
   });
 
+  const formsStackingContext = (element: Element, style: CSSStyleDeclaration) => {
+    const parent = element.parentElement ? getComputedStyle(element.parentElement).display : '';
+    const item = /flex|grid/.test(parent);
+    return (
+      (style.zIndex !== 'auto' && (style.position !== 'static' || item)) ||
+      style.isolation === 'isolate' ||
+      Number(style.opacity) < 1 ||
+      style.transform !== 'none' ||
+      ['fixed', 'sticky'].includes(style.position)
+    );
+  };
+  const pageLayer = (element: Element) => {
+    let layer = 0;
+    for (let node: Element | null = element; node && node !== document.documentElement; node = node.parentElement) {
+      const style = getComputedStyle(node);
+      if (formsStackingContext(node, style)) {
+        layer = style.zIndex === 'auto' ? 0 : Number(style.zIndex);
+      }
+    }
+    return layer;
+  };
+
+  test('draws the text of every Custom field in the page layer, under menus layered above it', async ({
+    data,
+    render,
+    app,
+  }) => {
+    enableGeocoder(data);
+    await render(Page, load);
+    await open(app);
+    await preset('admin.geocoder_custom').click();
+    await Promise.all(document.getAnimations().map((animation) => animation.finished));
+    const texts = [...document.querySelectorAll<HTMLSelectElement>('.settings-fields select')].map(
+      (control) => control.previousElementSibling!,
+    );
+    expect(texts.length).toBeGreaterThan(1);
+    for (const text of texts) {
+      expect(pageLayer(text)).toBeLessThanOrEqual(0);
+    }
+  });
+
   test('offers a retry instead of an install for a saved selection the mirror cannot resolve', async ({
     data,
     render,
