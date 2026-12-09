@@ -352,6 +352,7 @@ export const createApp = () => {
     },
     people: {
       filterSharedByButton: page.getByRole('button', { name: /^shared_by/ }),
+      searchInput: page.getByPlaceholder('search_people'),
       nameInput: (index: number) => main.getByPlaceholder('add_a_name').nth(index),
       cardMenuButton: (index: number) => button('show_person_options').nth(index),
       menuItem: (name: string) => page.getByRole('menuitem', { name, exact: true }),
