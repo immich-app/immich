@@ -671,7 +671,14 @@ export class GeocoderService extends BaseService {
     const cards = () =>
       Promise.all(
         Object.values(GeocoderPreset).map((preset) =>
-          this.presetCard({ ...config, preset, customize }, manifest, seed?.stamp ?? null, seedBytes, target?.latest),
+          this.presetCard(
+            { ...config, preset, customize },
+            manifest,
+            seed?.stamp ?? null,
+            seedBytes,
+            target?.latest,
+            signal,
+          ),
         ),
       );
     let presets = await cards();
@@ -814,6 +821,7 @@ export class GeocoderService extends BaseService {
     seed: geocoder.Stamp | null,
     seedBytes: number | null,
     latest?: geocoder.PlanRequest['latest'],
+    signal?: AbortSignal,
   ): Promise<PresetCard> {
     const datasets = this.geocoderRepository;
     const bundled = !!seed && datasets.matchesStamp(config, seed, null);
@@ -866,7 +874,11 @@ export class GeocoderService extends BaseService {
         if (plan.kind !== 'fresh') throw new Error(`Unexpected ${plan.kind} plan for a fresh install`);
         downloadBytes = plan.bytes;
         diskBytes ??= plan.disk.staging;
-        updateBytes = plan.disk.total + (await this.assemblyCopyBytes(this.paths.root, request, plan));
+        // The serving selection's updates are patches, which the update check sizes from what is serving.
+        const updating = latest && signal && serving && datasets.matchesStamp(config, serving.stamp, manifest);
+        updateBytes =
+          (updating ? await this.servingUpdateBytes(config.mirrorUrl, serving, request, signal) : undefined) ??
+          plan.disk.total + (await this.assemblyCopyBytes(this.paths.root, request, plan));
       } else {
         downloadBytes = datasets.resolve(manifest, wanted, true).objects.reduce((sum, object) => sum + object.bytes, 0);
       }
@@ -897,6 +909,35 @@ export class GeocoderService extends BaseService {
       // The catalog names the rule a selection breaks by its id, for the catalog's authors rather than the admin.
       const unpublished = manifest.constraints?.some(({ id }) => message.startsWith(`${id}: `));
       return { ...card, available: true, error: unpublished ? GeocoderSelectionUnpublished : message };
+    }
+  }
+
+  /**
+  The free space the next update of the serving dataset needs, planned with the inputs the update check gives it: a
+  patch from the serving stamp, after a copy of its files where they can't be hard-linked. A dataset at the latest
+  build is planned one build behind it, as its next update patches the way the latest build did.
+  */
+  private async servingUpdateBytes(
+    mirror: string,
+    serving: ServingGeneration,
+    fresh: geocoder.PlanRequest,
+    signal: AbortSignal,
+  ) {
+    const { root } = this.paths;
+    const date = fresh.latest.latest;
+    const previous = fresh.builds[date].manifest.build.previous;
+    const request: geocoder.PlanRequest = {
+      ...fresh,
+      builds: { [date]: { ...fresh.builds[date] } },
+      local: serving.stamp.buildDate >= date && previous ? { ...serving.stamp, buildDate: previous } : serving.stamp,
+      baseCopyBytes: (await this.geocoderRepository.canLink(root, join(serving.path, '.generation.json')))
+        ? 0
+        : serving.dataBytes,
+    };
+    await this.loadGeocoderChain(mirror, request, signal).catch(() => {});
+    const plan = this.geocoderRepository.planUpdate(request);
+    if (plan.kind === 'patch' || plan.kind === 'fresh') {
+      return plan.disk.total + (await this.assemblyCopyBytes(root, request, plan));
     }
   }
 

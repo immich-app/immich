@@ -2133,6 +2133,68 @@ describe('geocoder presets', () => {
     expect(world.presets.map(({ diskBytes }) => diskBytes)).toEqual([261, 143, 143, 143]);
   });
 
+  it.each([
+    { linked: true, copied: 0, dataset: 'at the latest build', buildDate: latest.latest, from: '2026-12-02' },
+    { linked: false, copied: 19, dataset: 'at the latest build', buildDate: latest.latest, from: '2026-12-02' },
+    { linked: true, copied: 0, dataset: 'a build behind', buildDate: '2026-12-02', from: '2026-12-02' },
+    { linked: false, copied: 19, dataset: 'a build behind', buildDate: '2026-12-01', from: '2026-12-01' },
+  ])(
+    'sizes the updates of a serving dataset $dataset as the update check plans them with hard links $linked',
+    async ({ linked, copied, buildDate, from }) => {
+      const { sut, mocks } = presetSetup();
+      const online = { ...catalog, build: { ...catalog.build, previous: '2026-12-02' } } as DatasetManifest;
+      mocks.geocoderMirror.target.mockResolvedValue({ latest, manifest: online });
+      const generation = {
+        ...serving,
+        name: 'live-standard',
+        path: '/datasets/generations/live-standard',
+        source: 'live' as const,
+        stamp: { ...stamp, buildDate, preset: GeocoderPreset.Standard },
+      };
+      mocks.geocoder.serving.mockReturnValue(generation);
+      mocks.geocoder.canLink.mockResolvedValue(linked);
+      mocks.geocoder.resolve.mockReturnValue({
+        files: { a: { source: 'data/a', size: 91, sha256: 'a' } },
+        objects: [],
+      });
+      mocks.geocoder.planUpdate.mockImplementation(({ local }) =>
+        local ? { ...patch, disk: { ...disk, total: 500 } } : { ...fresh, disk: { ...disk, total: 300 } },
+      );
+
+      const { presets } = await sut.getPresets({ updates: GeocoderUpdates.Mirror });
+
+      const assembly = linked ? 0 : 91;
+      expect(presets.map(({ updateBytes }) => updateBytes)).toEqual([
+        300 + assembly,
+        500 + assembly,
+        300 + assembly,
+        300 + assembly,
+      ]);
+      expect(mocks.geocoder.planUpdate).toHaveBeenCalledWith(
+        expect.objectContaining({ local: { ...generation.stamp, buildDate: from }, baseCopyBytes: copied }),
+      );
+      expect(mocks.geocoder.canLink).toHaveBeenCalledWith(
+        '/datasets',
+        '/datasets/generations/live-standard/.generation.json',
+      );
+    },
+  );
+
+  it('keeps the fresh install figure for a serving dataset the mirror has no update plan for', async () => {
+    const { sut, mocks } = presetSetup();
+    mocks.geocoderMirror.target.mockResolvedValue({ latest, manifest: catalog });
+    mocks.geocoder.serving.mockReturnValue({
+      ...serving,
+      source: 'live',
+      stamp: { ...stamp, buildDate: latest.latest, preset: GeocoderPreset.Standard },
+    });
+    mocks.geocoder.planUpdate.mockImplementation(({ local }) =>
+      local ? { kind: 'current', disk } : { ...fresh, disk: { ...disk, total: 300 } },
+    );
+    const { presets } = await sut.getPresets({ updates: GeocoderUpdates.Mirror });
+    expect(presets[1].updateBytes).toBe(300);
+  });
+
   it('lists the catalog values in order without the hosted search POI tier', async () => {
     const { sut, mocks, config } = presetSetup();
     mocks.geocoder.cachedManifest.mockResolvedValue({
