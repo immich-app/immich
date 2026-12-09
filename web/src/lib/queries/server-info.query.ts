@@ -47,7 +47,8 @@ export const getServerVersionQuery = () =>
   queryOptions({
     queryKey: QueryKeys.serverVersion(),
     queryFn: ({ signal }) => getServerVersion({ signal }),
-    select: ({ major, minor, patch }) => `${major}.${minor}.${patch}`,
+    select: ({ major, minor, patch, prerelease }) =>
+      `${major}.${minor}.${patch}${prerelease === null ? '' : `-rc.${prerelease}`}`,
   });
 
 export const getServerFeaturesQuery = () =>
