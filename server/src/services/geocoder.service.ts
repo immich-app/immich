@@ -1527,12 +1527,12 @@ export class GeocoderService extends BaseService {
     save: (changes: State) => Promise<void>,
     signal: AbortSignal,
   ) {
-    const serving = this.geocoderRepository.serving();
-    const budget = this.geocoderRepository.searchBudget(manifest, wanted);
-    if (!serving || !budget || !this.geocoderRepository.matchesStamp(config, serving.stamp, manifest)) {
-      return;
-    }
     try {
+      const serving = this.geocoderRepository.serving();
+      const budget = this.geocoderRepository.searchBudget(manifest, wanted);
+      if (!serving || !budget || !this.geocoderRepository.matchesStamp(config, serving.stamp, manifest)) {
+        return;
+      }
       const fresh = { latest, builds: { [latest.latest]: builds[latest.latest] }, local: null, wanted, ...budget };
       const bad = await this.isBadGeneration(state);
       const { request, key } = await this.servingUpdateRequest(config.mirrorUrl, serving, fresh, bad);

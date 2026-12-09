@@ -513,6 +513,16 @@ describe(GeocoderService.name, () => {
     expect(JSON.stringify(status)).not.toContain(rule);
   });
 
+  it('finishes a check whose serving dataset fails to match the catalog when it sizes the next update', async () => {
+    const { sut, mocks } = setup();
+    mocks.geocoder.plan.mockReturnValue({ kind: 'current', disk });
+    mocks.geocoder.matchesStamp.mockImplementation(() => {
+      throw new Error('missing field `presets`');
+    });
+    expect(await sut.update({})).toBe(JobStatus.Success);
+    expect(mocks.logger.debug).toHaveBeenCalledWith(expect.stringContaining('missing field'));
+  });
+
   it('rejects a cached host-only preset offline even if its old stamp still matches', async () => {
     const { sut, mocks, config } = setup();
     config.reverseGeocoding.geocoder.updates = GeocoderUpdates.Off;
