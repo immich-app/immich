@@ -18,7 +18,6 @@
     hasShortfall,
     isOptionOffered,
     onboardingAxisValues,
-    unbroken,
     withOfferedOptions,
     type DatasetChoice,
   } from '#lib/utils/geocoder-display.ts';
@@ -188,10 +187,8 @@
   const pendingText = (loading: boolean) => (loading ? $t('admin.geocoder_checking_sizes') : '—');
   const sizeText = (value: number | null | undefined, loading: boolean, format: (n: number) => string) =>
     !loading && typeof value === 'number' ? format(value) : pendingText(loading);
-  // Each figure keeps its number with its unit, so a row wraps only between figures.
   const rowSizes = (row: GeocoderPreset, card: GeocoderPresetDto | undefined) => {
-    const size = (value: number | null | undefined, format: (n: number) => string) =>
-      sizeText(value, checking, (n) => unbroken(format(n)));
+    const size = (value: number | null | undefined, format: (n: number) => string) => sizeText(value, checking, format);
     const download = size(card?.downloadBytes, bytes);
     const disk = $t('admin.geocoder_preset_disk', {
       values: {

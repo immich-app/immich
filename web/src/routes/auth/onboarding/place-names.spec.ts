@@ -544,7 +544,36 @@ test('rounds the nightly download of Cities', async ({ data, render }) => {
   await locale.set('en');
   try {
     await render(Page, load);
-    await expect.element(page.getByText(/About 100 KiB a night for Cities/)).toBeVisible();
+    await expect.element(page.getByText(/About 100\u{A0}KiB a night for Cities/u)).toBeVisible();
+  } finally {
+    await locale.set('dev');
+  }
+});
+
+test('keeps every size in the step with its unit, in sentences as in figures', async ({ data, render }) => {
+  data.geocoderPresets.freeBytes = 500 * 1024 ** 2;
+  Object.assign(data.geocoderPresets.presets[0], { downloadBytes: 82_173_073, nightlyBytes: 106_357 });
+  Object.assign(data.geocoderPresets.presets[3], {
+    nightlyBytes: 8_101_885,
+    recommendedMemoryBytes: 2_190_000_000,
+    updateBytes: 18_253_500_619,
+  });
+  addMessages('en', en);
+  await locale.set('en');
+  try {
+    await render(Page, load);
+    await expect.element(page.getByText(/About 100\u{A0}KiB a night for Cities/u)).toBeVisible();
+    const text = document.querySelector('#onboarding-card')!.textContent!;
+    for (const sentence of [
+      /None \(78\.4.MiB if downloaded again\)/,
+      /Best on an SSD with 2\.1.GiB of free memory/,
+      /needs 16\.6.GiB more free space/,
+      /500.MiB free on this server/,
+      /About 100.KiB a night for Cities, under 8.MiB for the largest/,
+    ]) {
+      expect(text).toMatch(sentence);
+    }
+    expect(text.match(/\d (?:[KMGT]i)?B\b/g)).toBeNull();
   } finally {
     await locale.set('dev');
   }
@@ -562,7 +591,7 @@ test('rounds the space a dataset needs up in its figures', async ({ data, render
     await render(Page, load);
     const figures = () =>
       [...document.querySelectorAll('[data-pane="standard"] dd')].slice(0, 3).map((value) => value.textContent?.trim());
-    await expect.poll(figures).toEqual(['293.3 MiB', '1 GiB', '1.1 GiB']);
+    await expect.poll(figures).toEqual(['293.3\u{A0}MiB', '1\u{A0}GiB', '1.1\u{A0}GiB']);
   } finally {
     await locale.set('dev');
   }
@@ -637,7 +666,7 @@ test('rounds the free memory the maximum quality warning asks for up', async ({ 
   try {
     await render(Page, load);
     const pane = page.elementLocator(document.querySelector('[data-pane="max"]')!);
-    await expect.element(pane.getByText(/Best on an SSD with 2\.1 GiB of free memory\./)).toBeInTheDocument();
+    await expect.element(pane.getByText(/Best on an SSD with 2\.1\u{A0}GiB of free memory\./u)).toBeInTheDocument();
   } finally {
     await locale.set('dev');
   }

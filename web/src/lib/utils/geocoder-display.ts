@@ -90,12 +90,15 @@ const nextUnitAt = 1000;
 // Rounded down, free space can only move up once it reads 1 there: at 1,000 MiB it would read 0.9 GiB, below 999 MiB.
 const freeNextUnitAt = unitStep;
 
+// A size keeps its number and unit on one line, in a sentence as in a list of sizes.
+const withUnit = (number: string, unit: ByteUnit) => `${number}\u{A0}${unit}`;
+
 const formatInUnit = (
   bytes: number,
   locale: string,
   options: Intl.NumberFormatOptions,
   [, unit] = getBytesWithUnit(bytes),
-) => `${new Intl.NumberFormat(locale, options).format(convertFromBytes(bytes, unit))} ${unit}`;
+) => withUnit(new Intl.NumberFormat(locale, options).format(convertFromBytes(bytes, unit)), unit);
 
 /** Picks the unit after rounding to two significant digits. */
 const formatAboutBytes = (bytes: number, locale: string) => {
@@ -171,7 +174,7 @@ const requiredSize = (bytes: number) => shownSize(bytes, requirement);
 const freeSize = (bytes: number) => shownSize(bytes, freeSpace);
 
 const formatSize = ({ tenths, unit }: ShownSize, locale: string) =>
-  `${new Intl.NumberFormat(locale, { maximumFractionDigits: 1 }).format(tenths / tenthsPerUnit)} ${unit}`;
+  withUnit(new Intl.NumberFormat(locale, { maximumFractionDigits: 1 }).format(tenths / tenthsPerUnit), unit);
 
 export const formatRequiredBytes = (bytes: number, locale: string) => formatSize(requiredSize(bytes), locale);
 
@@ -317,7 +320,7 @@ const secondsPerHour = 3600;
 const secondsIncrement = 5;
 const nearMinute = 45;
 // Each duration stays on one line ("2 h 20 min"), so a range wraps only between its two durations.
-export const unbroken = (text: string) => text.replaceAll(' ', '\u{A0}');
+const unbroken = (text: string) => text.replaceAll(' ', '\u{A0}');
 
 export function formatUpdateSeconds([low, high]: number[], t: Translate) {
   const spelled = (seconds: number) => {

@@ -13,7 +13,6 @@
     formatDownloadBytes,
     formatRequiredBytes,
     formatShortfall,
-    unbroken,
     type DatasetChoice,
   } from '#lib/utils/geocoder-display.ts';
   import { geocoderPhaseText, isGeocoderInstalling, isGeocoderUpdating } from '#lib/utils/geocoder.ts';
@@ -170,7 +169,7 @@
               </span>
               <span>
                 {$t('admin.geocoder_preset_disk', {
-                  values: { disk: unbroken(formatRequiredBytes(serving.bytes, $locale)) },
+                  values: { disk: formatRequiredBytes(serving.bytes, $locale) },
                 })}
               </span>
             </p>

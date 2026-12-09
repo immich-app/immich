@@ -281,6 +281,8 @@ describe('reverse geocoding settings', () => {
       await expect
         .poll(() => warning.textContent?.replaceAll(/\s+/g, ' '))
         .toContain('Updates need about 7.8 GiB free, and your server has 7.7 GiB free.');
+      expect(warning.textContent).toContain('7.8\u{A0}GiB');
+      expect(warning.textContent).toContain('7.7\u{A0}GiB');
     } finally {
       await locale.set('dev');
     }

@@ -20,6 +20,9 @@ import type { GeocoderAxesDto, GeocoderAxisValueDto, GeocoderConstraintDto } fro
 import { addMessages, locale } from 'svelte-i18n';
 import { expect, it } from 'vitest';
 
+/** A size as the formatters write it, its number and unit joined by a no-break space. */
+const nbsp = (text: string) => text.replace(' ', '\u{A0}');
+
 it.each([
   [[15, 15], 'About 15 s'],
   [[29, 29], 'About 30 s'],
@@ -52,7 +55,7 @@ it.each([
   [{ bytes: 344_247_910 }, '330 MiB'],
   [{ bytes: 2_040_109_466 }, '1.9 GiB'],
 ])('rounds the about figure %j to two significant digits below a million', (value, expected) => {
-  expect(formatAbout(value, 'en')).toBe(expected);
+  expect(formatAbout(value, 'en')).toBe('bytes' in value ? nbsp(expected) : expected);
 });
 
 it.each([
@@ -62,7 +65,7 @@ it.each([
   [995 * 1024 ** 2, '0.97 GiB'],
   [994 * 1024 ** 2, '990 MiB'],
 ])('moves an about size of %d bytes that rounds to four digits to the next unit', (bytes, expected) => {
-  expect(formatAbout({ bytes }, 'en')).toBe(expected);
+  expect(formatAbout({ bytes }, 'en')).toBe(nbsp(expected));
 });
 
 const mib = 1024 ** 2;
@@ -79,7 +82,7 @@ it.each([
   [404 * mib, '404 MiB'],
   [Math.round(7.74 * gib), '7.8 GiB'],
 ])('rounds a requirement of %d bytes up to one decimal in the unit it reads in', (bytes, expected) => {
-  expect(formatRequiredBytes(bytes, 'en')).toBe(expected);
+  expect(formatRequiredBytes(bytes, 'en')).toBe(nbsp(expected));
 });
 
 it.each([
@@ -91,7 +94,7 @@ it.each([
   [1010 * gib, '1,010 GiB'],
   [1024 * gib, '1 TiB'],
 ])('rounds free space of %d bytes down, moving to the next unit only once it reads 1 there', (bytes, expected) => {
-  expect(formatFreeBytes(bytes, 'en')).toBe(expected);
+  expect(formatFreeBytes(bytes, 'en')).toBe(nbsp(expected));
 });
 
 it.each([
@@ -116,8 +119,8 @@ it.each([
 
 it('rounds an about figure in the user locale', () => {
   expect(formatAbout({ count: 719_111 }, 'de')).toBe('720.000');
-  expect(formatAbout({ bytes: 106_394 }, 'de')).toBe('100 KiB');
-  expect(formatAbout({ bytes: 2_040_109_466 }, 'de')).toBe('1,9 GiB');
+  expect(formatAbout({ bytes: 106_394 }, 'de')).toBe(nbsp('100 KiB'));
+  expect(formatAbout({ bytes: 2_040_109_466 }, 'de')).toBe(nbsp('1,9 GiB'));
 });
 
 it.each([
@@ -138,8 +141,8 @@ it.each([
   [Math.round(7.78 * gib), Math.round(7.76 * gib), '7.8 GiB', '7.7 GiB'],
   [Math.round(403.9 * mib), 1, '403.9 MiB', '1 B'],
 ])('shows a requirement of %d bytes above %d bytes of free space', (need, free, needText, freeText) => {
-  expect(formatRequiredBytes(need, 'en')).toBe(needText);
-  expect(formatFreeBytes(free, 'en')).toBe(freeText);
+  expect(formatRequiredBytes(need, 'en')).toBe(nbsp(needText));
+  expect(formatFreeBytes(free, 'en')).toBe(nbsp(freeText));
 });
 
 it.each([
@@ -152,17 +155,17 @@ it.each([
 ])(
   'says a requirement of %d bytes needs the shown figures apart beyond %d free bytes, never less than the true gap',
   (need, free, needText, freeText, shortfallText) => {
-    expect(formatRequiredBytes(need, 'en')).toBe(needText);
-    expect(formatFreeBytes(free, 'en')).toBe(freeText);
-    expect(formatShortfall(need, free, 'en')).toBe(shortfallText);
+    expect(formatRequiredBytes(need, 'en')).toBe(nbsp(needText));
+    expect(formatFreeBytes(free, 'en')).toBe(nbsp(freeText));
+    expect(formatShortfall(need, free, 'en')).toBe(nbsp(shortfallText));
     const [value, unit] = shortfallText.split(' ', 2);
     expect(Number(value) * 1024 ** ['B', 'KiB', 'MiB', 'GiB'].indexOf(unit)).toBeGreaterThanOrEqual(need - free);
   },
 );
 
 it('rounds the nightly bound strictly above the measured download', () => {
-  expect(nightlyUpperBound(4 * 1024 ** 2, 'en')).toBe('5 MiB');
-  expect(nightlyUpperBound(4200, 'en')).toBe('5 KiB');
+  expect(nightlyUpperBound(4 * 1024 ** 2, 'en')).toBe(nbsp('5 MiB'));
+  expect(nightlyUpperBound(4200, 'en')).toBe(nbsp('5 KiB'));
 });
 
 const mebibyte = 1024 ** 2;
@@ -175,7 +178,7 @@ it.each([
   [1023 * mebibyte, '1 GiB'],
   [1.26 * 1024 * mebibyte, '1.3 GiB'],
 ])('reads a download of %d bytes in the unit a requirement takes: %s', (bytes, expected) => {
-  expect(formatDownloadBytes(bytes, 'en').replaceAll('\u{A0}', ' ')).toBe(expected);
+  expect(formatDownloadBytes(bytes, 'en')).toBe(nbsp(expected));
 });
 
 it.each([
@@ -183,7 +186,7 @@ it.each([
   [1000.5 * mebibyte, '1 GiB'],
   [998.5 * mebibyte, '999 MiB'],
 ])('reads the nightly bound above %d bytes in the unit a requirement takes: %s', (bytes, expected) => {
-  expect(nightlyUpperBound(bytes, 'en').replaceAll('\u{A0}', ' ')).toBe(expected);
+  expect(nightlyUpperBound(bytes, 'en')).toBe(nbsp(expected));
 });
 
 it('labels known axes with optional numeric metadata and preserves new publisher values', async () => {
