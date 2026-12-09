@@ -1609,6 +1609,51 @@ describe('seed place search', () => {
       expect(mocks.geocoder.remove).not.toHaveBeenCalledWith('/datasets/seed-search');
     });
 
+    it('tells admins to refresh the space figures once it removes the seed index', async () => {
+      const { sut, mocks } = sweepSetup(GeocoderCleanupDelay + 1000);
+      const admins = mockAdmins(mocks.user);
+      await sut.cleanup();
+      expect(mocks.resource.send).toHaveBeenCalledExactlyOnceWith({
+        userIds: admins,
+        changed: ['/admin/geocoder/presets'],
+      });
+    });
+
+    it('tells admins to refresh the space figures once it removes a retired generation', async () => {
+      const { sut, mocks } = setup();
+      const admins = mockAdmins(mocks.user);
+      mocks.geocoder.current.mockResolvedValue('current');
+      mocks.geocoder.generations.mockResolvedValue(['current', 'previous']);
+      mocks.geocoder.retiredAt.mockResolvedValue(Date.now() - GeocoderCleanupDelay - 1000);
+      mocks.geocoder.removeGeneration.mockResolvedValue(true);
+      await sut.cleanup();
+      expect(mocks.geocoder.removeGeneration).toHaveBeenCalledExactlyOnceWith('/datasets', 'previous');
+      expect(mocks.resource.send).toHaveBeenCalledExactlyOnceWith({
+        userIds: admins,
+        changed: ['/admin/geocoder/presets'],
+      });
+    });
+
+    it.each([
+      ['the seed index serves too briefly', () => sweepSetup(1000)],
+      [
+        'a retired generation is still recent',
+        () => {
+          const context = setup();
+          context.mocks.geocoder.current.mockResolvedValue('current');
+          context.mocks.geocoder.generations.mockResolvedValue(['current', 'previous']);
+          context.mocks.geocoder.retiredAt.mockResolvedValue(Date.now());
+          return context;
+        },
+      ],
+    ])('leaves the space figures alone when nothing is removed because %s', async (_, arrange) => {
+      const { sut, mocks } = arrange();
+      mockAdmins(mocks.user);
+      await sut.cleanup();
+      expect(mocks.geocoder.removeGeneration).not.toHaveBeenCalled();
+      expect(mocks.resource.send).not.toHaveBeenCalled();
+    });
+
     it('keeps the seed index while the bundled dataset serves', async () => {
       const { sut, mocks } = sweepSetup(GeocoderCleanupDelay + 1000);
       mocks.geocoder.serving.mockReturnValue(serving);

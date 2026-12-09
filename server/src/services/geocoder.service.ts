@@ -1034,9 +1034,16 @@ export class GeocoderService extends BaseService {
       return JobStatus.Skipped;
     }
     const { root } = this.paths;
-    const pending = await this.databaseRepository.withLock(DatabaseLock.GeocoderDataset, () =>
+    const { pending, freed } = await this.databaseRepository.withLock(DatabaseLock.GeocoderDataset, () =>
       this.geocoderRepository.withWriter(root, () => this.sweepRetired(root)),
     );
+    if (freed) {
+      // The preset figures quote the free space a removed copy gave back.
+      this.resourceRepository.send({
+        userIds: await this.userRepository.getAdminIds(),
+        changed: [Resource.geocoderPresets()],
+      });
+    }
     if (pending) {
       await this.jobRepository.queue({ name: JobName.GeocoderCleanup });
     }
@@ -1050,9 +1057,9 @@ export class GeocoderService extends BaseService {
     const current = await datasets.current(root);
     const generations = await datasets.generations(root);
     const names = generations.filter((name) => name !== current);
-    const seedSearchPending = !!current && (await this.sweepSeedSearch(root, current));
+    const seedSearch = current ? await this.sweepSeedSearch(root, current) : { pending: false, freed: false };
     if (!current || names.length === 0) {
-      return names.length > 0 || seedSearchPending;
+      return { pending: names.length > 0 || seedSearch.pending, freed: seedSearch.freed };
     }
     const { unsafeLocks } = await datasets.disk(root);
     const retired = await Promise.all(
@@ -1063,34 +1070,36 @@ export class GeocoderService extends BaseService {
     );
     retired.sort((a, b) => b.retired - a.retired);
     const cutoff = Date.now() - GeocoderCleanupDelay;
-    let pending = seedSearchPending;
+    let { pending, freed } = seedSearch;
     for (const generation of unsafeLocks ? retired.slice(1) : retired) {
       if ((!unsafeLocks && generation.retired > cutoff) || !(await datasets.removeGeneration(root, generation.name))) {
         pending = true;
+      } else {
+        freed = true;
       }
     }
-    return pending;
+    return { pending, freed };
   }
 
   /**
   Removes the bundled dataset's place search index once the live generation has served past the clean-up delay,
-  on a local filesystem. A later fallback to the bundled dataset builds it again. Returns true to check again later.
+  on a local filesystem. A later fallback to the bundled dataset builds it again. Pending means check again later.
   */
   private async sweepSeedSearch(root: string, current: string) {
     const datasets = this.geocoderRepository;
     const index = join(root, GeocoderSeedSearchDir);
     if (datasets.serving()?.name !== current || (await datasets.indexBytes(index)) === null) {
-      return false;
+      return { pending: false, freed: false };
     }
     const { network } = await datasets.disk(root);
     if (network) {
-      return false;
+      return { pending: false, freed: false };
     }
     if ((await datasets.currentSince(root)) > Date.now() - GeocoderCleanupDelay) {
-      return true;
+      return { pending: true, freed: false };
     }
     await datasets.remove(index);
-    return false;
+    return { pending: false, freed: true };
   }
 
   private async retainedForPublish(root: string, unsafeLocks?: boolean) {
