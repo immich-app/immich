@@ -1414,7 +1414,9 @@ describe('reverse geocoding settings', () => {
         ['poiTier', 5],
         ['water', 4],
       ] as const) {
-        const control = document.querySelector<HTMLSelectElement>(`[data-pane=custom] select[id$="-${axis}"]`)!;
+        const control = document.querySelector<HTMLSelectElement>(
+          `[data-pane=custom] select[id$="-${CSS.escape(axis)}"]`,
+        )!;
         const text = control.previousElementSibling as HTMLElement;
         await expect.poll(() => control.options.length).toBe(count);
         for (const option of control.options) {
