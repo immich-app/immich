@@ -248,11 +248,15 @@ describe('reverse geocoding settings', () => {
     enableGeocoder(data);
     data.geocoderPresets.freeBytes = 123 * 1024 ** 2;
     for (const card of data.geocoderPresets.presets) {
-      card.updateBytes = 403.9 * 1024 ** 2;
+      card.updateBytes = Math.round(7.78 * 1024 ** 3);
     }
+    const europeFree = Math.round(7.76 * 1024 ** 3);
     api.on({
       getGeocoderPresets: ({ params }) => ({
-        json: { ...data.geocoderPresets, freeBytes: params?.region === 'europe' ? 1 : data.geocoderPresets.freeBytes },
+        json: {
+          ...data.geocoderPresets,
+          freeBytes: params?.region === 'europe' ? europeFree : data.geocoderPresets.freeBytes,
+        },
       }),
     });
     await render(Page, load);
@@ -271,11 +275,11 @@ describe('reverse geocoding settings', () => {
     addMessages('en', en);
     await locale.set('en');
     try {
-      await expect.element(page.getByText('1 B free on this server')).toBeVisible();
+      await expect.element(page.getByText('7.7 GiB free on this server')).toBeVisible();
       const warning = document.querySelector<HTMLElement>('[data-pane=custom] [role=alert]')!;
       await expect
         .poll(() => warning.textContent?.replaceAll(/\s+/g, ' '))
-        .toContain('Updates need about 400 MiB free, and your server has 1 B free.');
+        .toContain('Updates need about 7.8 GiB free, and your server has 7.7 GiB free.');
     } finally {
       await locale.set('dev');
     }

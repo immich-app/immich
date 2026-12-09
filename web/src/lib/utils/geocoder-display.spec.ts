@@ -3,6 +3,8 @@ import {
   formatAbout,
   formatAxisValue,
   formatDatasetDate,
+  formatFreeBytes,
+  formatRequiredBytes,
   formatUpdateSeconds,
   nightlyUpperBound,
 } from '#lib/utils/geocoder-display.ts';
@@ -55,6 +57,19 @@ it.each([
   ['ko', 24_512_345, '2450만'],
 ])('rounds an about count of a million or more in %s before grouping it: %d', (locale, count, expected) => {
   expect(formatAbout({ count }, locale)).toBe(expected);
+});
+
+const mib = 1024 ** 2;
+const gib = 1024 ** 3;
+
+it.each([
+  [404 * mib, 401 * mib, '410 MiB', '401 MiB'],
+  [Math.round(7.74 * gib), Math.round(7.7 * gib), '7.8 GiB', '7.7 GiB'],
+  [Math.round(7.78 * gib), Math.round(7.76 * gib), '7.8 GiB', '7.7 GiB'],
+  [Math.round(403.9 * mib), 1, '410 MiB', '1 B'],
+])('shows a requirement of %d bytes above %d bytes of free space', (need, free, needText, freeText) => {
+  expect(formatRequiredBytes(need, 'en')).toBe(needText);
+  expect(formatFreeBytes(free, 'en')).toBe(freeText);
 });
 
 it('rounds the nightly bound strictly above the measured download', () => {

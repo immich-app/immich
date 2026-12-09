@@ -10,6 +10,8 @@
     fields,
     formatAbout,
     formatAxisValue,
+    formatFreeBytes,
+    formatRequiredBytes,
     formatUpdateSeconds,
     type DatasetChoice,
   } from '#lib/utils/geocoder-display.ts';
@@ -194,7 +196,7 @@
         </span>
         {#if typeof free === 'number'}
           <span class="text-xs text-neutral-600 dark:text-neutral-400">
-            {$t('admin.geocoder_free_on_server', { values: { size: bytes(free) } })}
+            {$t('admin.geocoder_free_on_server', { values: { size: formatFreeBytes(free, $locale) } })}
           </span>
         {/if}
       </div>
@@ -462,9 +464,9 @@
                         values: {
                           need:
                             typeof card?.updateBytes === 'number'
-                              ? formatAbout({ bytes: card.updateBytes }, $locale)
+                              ? formatRequiredBytes(card.updateBytes, $locale)
                               : '—',
-                          free: sizeText(free, false),
+                          free: typeof free === 'number' ? formatFreeBytes(free, $locale) : '—',
                         },
                       })}
                     </Alert>

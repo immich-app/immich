@@ -69,13 +69,17 @@ const axisLabels: Record<keyof GeocoderAxesDto, Record<string, Translations>> = 
 
 const aboutDigits = 2;
 const compactAboutDigits = 3;
+const freeSpaceDecimals = 1;
 const million = 1_000_000;
+
+const formatInUnit = (bytes: number, locale: string, options: Intl.NumberFormatOptions) => {
+  const [, unit] = getBytesWithUnit(bytes);
+  return `${new Intl.NumberFormat(locale, options).format(convertFromBytes(bytes, unit))} ${unit}`;
+};
 
 export function formatAbout(value: { count: number } | { bytes: number }, locale: string) {
   if ('bytes' in value) {
-    const [, unit] = getBytesWithUnit(value.bytes);
-    const size = new Intl.NumberFormat(locale, { maximumSignificantDigits: aboutDigits });
-    return `${size.format(convertFromBytes(value.bytes, unit))} ${unit}`;
+    return formatInUnit(value.bytes, locale, { maximumSignificantDigits: aboutDigits });
   }
   const rounded = Number(value.count.toPrecision(aboutDigits));
   if (rounded < million) {
@@ -90,6 +94,14 @@ export function formatAbout(value: { count: number } | { bytes: number }, locale
     roundingPriority: 'lessPrecision',
   }).format(value.count >= million ? value.count : rounded);
 }
+
+/** Rounds up, so a requirement never reads as fitting in the free space it exceeds. */
+export const formatRequiredBytes = (bytes: number, locale: string) =>
+  formatInUnit(bytes, locale, { maximumSignificantDigits: aboutDigits, roundingMode: 'ceil' });
+
+/** Rounds down, so free space never reads as more room than the server has. */
+export const formatFreeBytes = (bytes: number, locale: string) =>
+  formatInUnit(bytes, locale, { maximumFractionDigits: freeSpaceDecimals, roundingMode: 'floor' });
 
 const regionCount = ({ count, countByRegion }: GeocoderAxisValueDto, region = 'planet') =>
   region === 'planet' ? count : countByRegion?.[region];
