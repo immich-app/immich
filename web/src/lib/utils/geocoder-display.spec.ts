@@ -1,5 +1,6 @@
 import en from '#i18n/en.json';
 import {
+  axisOptions,
   formatAbout,
   formatAxisValue,
   formatDatasetDate,
@@ -125,6 +126,79 @@ it('counts the features of the picked region and leaves out a count the region l
   expect(formatAxisValue('water', { value: 'major', label: 'Major', count: 30 }, t, 'en', 'europe')).toBe(
     'Seas, oceans and large lakes',
   );
+});
+
+const asOptions = (values: string[]) => values.map((value) => ({ value, label: value }));
+
+it.each([
+  ['mode', ['full', 'no-addresses', 'admin', 'admin-minimal'], ['admin-minimal', 'admin', 'no-addresses', 'full']],
+  ['poiTier', ['all', 'notable', 'major', 'landmarks', 'none'], ['none', 'landmarks', 'major', 'notable', 'all']],
+  ['water', ['all-exact', 'all', 'major', 'none'], ['none', 'major', 'all', 'all-exact']],
+  ['quality', ['exact', 'simplified'], ['simplified', 'exact']],
+  ['names', ['all', 'en'], ['en', 'all']],
+  ['mode', ['later', 'full', 'admin'], ['admin', 'full', 'later']],
+] as const)('lists the %s options from the least to the most detail: %j', async (axis, values, expected) => {
+  addMessages('en', en);
+  await locale.set('en');
+  const options = axisOptions(axis, asOptions([...values]), await getFormatter(), 'en');
+  expect(options.map(({ value }) => value)).toEqual(expected);
+});
+
+const regions = ['planet', 'europe', 'asia', 'north-america', 'south-america', 'africa', 'oceania', 'central-america'];
+
+it('lists the whole world first and then the regions by their displayed names', async () => {
+  addMessages('en', en);
+  await locale.set('en');
+  const options = axisOptions('region', asOptions([...regions, 'antarctica']), await getFormatter(), 'en');
+  expect(options.map(({ text }) => text)).toEqual([
+    'Whole world',
+    'Africa',
+    'Antarctica',
+    'Asia',
+    'Central America',
+    'Europe',
+    'North America',
+    'Oceania',
+    'South America',
+  ]);
+});
+
+it('sorts the regions by their translated names in the user locale', () => {
+  const german: Record<string, string> = {
+    'admin.geocoder_world': 'Ganze Welt',
+    'admin.geocoder_europe': 'Europa',
+    'admin.geocoder_africa': 'Afrika',
+    'admin.geocoder_asia': 'Asien',
+    'admin.geocoder_central_america': 'Mittelamerika',
+    'admin.geocoder_north_america': 'Nordamerika',
+    'admin.geocoder_oceania': 'Ozeanien',
+    'admin.geocoder_south_america': 'Südamerika',
+  };
+  const t = ((key: string) => german[key] ?? key) as unknown as Parameters<typeof axisOptions>[2];
+  expect(axisOptions('region', asOptions(regions), t, 'de').map(({ value }) => value)).toEqual([
+    'planet',
+    'africa',
+    'asia',
+    'europe',
+    'central-america',
+    'north-america',
+    'oceania',
+    'south-america',
+  ]);
+});
+
+it('leaves the count off all waters with exact shores, which counts the same features as all', async () => {
+  addMessages('en', en);
+  await locale.set('en');
+  const t = await getFormatter();
+  const exact = {
+    value: 'all-exact',
+    label: 'All, exact shores',
+    count: 1_245_008,
+    countByRegion: { europe: 555_311 },
+  };
+  expect(formatAxisValue('water', exact, t, 'en')).toBe('All, with exact shores');
+  expect(formatAxisValue('water', exact, t, 'en', 'europe')).toBe('All, with exact shores');
 });
 
 it.each([

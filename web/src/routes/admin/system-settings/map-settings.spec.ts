@@ -588,6 +588,32 @@ describe('reverse geocoding settings', () => {
     }
   });
 
+  test('lists the Custom options from the least detail and the regions by name', async ({ data, render, app }) => {
+    enableGeocoder(data);
+    data.geocoderPresets.axes.region.push({ value: 'asia', label: 'Asia' }, { value: 'africa', label: 'Africa' });
+    data.geocoderPresets.axes.mode = [
+      { value: 'full', label: 'Full' },
+      { value: 'admin', label: 'Admin' },
+      { value: 'admin-minimal', label: 'Admin minimal' },
+    ];
+    await render(Page, load);
+    await open(app);
+    await preset('admin.geocoder_custom').click();
+    addMessages('en', en);
+    await locale.set('en');
+    const options = (axis: string) =>
+      [
+        ...document.querySelectorAll<HTMLOptionElement>(`[data-pane=custom] select[id$="-${CSS.escape(axis)}"] option`),
+      ].map(({ value }) => value);
+    try {
+      await page.getByRole('checkbox', { name: 'Whole world' }).click();
+      await expect.poll(() => options('region')).toEqual(['africa', 'asia', 'europe']);
+      expect(options('mode')).toEqual(['admin-minimal', 'admin', 'full']);
+    } finally {
+      await locale.set('dev');
+    }
+  });
+
   test('names the picked region in the region help', async ({ data, render, app }) => {
     enableGeocoder(data);
     data.geocoderPresets.axes.region.push({ value: 'asia', label: 'Asia' });

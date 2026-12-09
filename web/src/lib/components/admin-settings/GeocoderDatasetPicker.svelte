@@ -3,6 +3,7 @@
   import { locale } from '#lib/stores/preferences.store.ts';
   import { getByteUnitString } from '#lib/utils/byte-units.ts';
   import {
+    axisOptions,
     datasetChoices,
     datasetNames,
     exampleKeys,
@@ -357,6 +358,17 @@
                   option ? formatAxisValue(axis, option, $t, $locale, selection.region) : selected,
                 )}
                 {const hint = hints[axis]}
+                {const choices = $derived(
+                  axisOptions(
+                    axis,
+                    (catalog?.axes[axis] ?? []).filter(
+                      (option) => !settings || axis !== 'region' || option.value !== 'planet',
+                    ),
+                    $t,
+                    $locale,
+                    selection.region,
+                  ),
+                )}
                 <div class="field">
                   <label for={`${id}-${axis}`}>
                     {$t(label)}
@@ -393,10 +405,8 @@
                           >
                             {selected}
                           </option>{/if}
-                        {#each (catalog?.axes[axis] ?? []).filter((option) => !settings || axis !== 'region' || option.value !== 'planet') as option (option.value)}
-                          <option value={option.value}>
-                            {formatAxisValue(axis, option, $t, $locale, selection.region)}
-                          </option>
+                        {#each choices as option (option.value)}
+                          <option value={option.value}>{option.text}</option>
                         {/each}
                       </select>
                     </div>{/if}

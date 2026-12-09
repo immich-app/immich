@@ -37,6 +37,7 @@ export const fields = [
   ['quality', 'admin.geocoder_precision'],
   ['names', 'admin.geocoder_search_names'],
 ] as const;
+// Each axis but region lists its known values in display order, from the least to the most detail.
 const axisLabels: Record<keyof GeocoderAxesDto, Record<string, Translations>> = {
   region: {
     planet: 'admin.geocoder_world',
@@ -68,7 +69,8 @@ const axisLabels: Record<keyof GeocoderAxesDto, Record<string, Translations>> = 
 };
 
 const countedAxes = new Set<keyof GeocoderAxesDto>(['poiTier', 'water']);
-const uncounted = new Set(['none']);
+// "None" has nothing to count, and exact shores hold the same features as All.
+const uncounted = new Set(['none', 'all-exact']);
 const aboutDigits = 2;
 const compactAboutDigits = 3;
 const freeSpaceDecimals = 1;
@@ -149,6 +151,28 @@ export function formatAxisValue(
   return count === 0
     ? t('admin.geocoder_tier_none', { values: { label, none: t('none') } })
     : t('admin.geocoder_tier_count', { values: { label, count: formatAbout({ count }, locale) } });
+}
+
+/** Options from the least to the most detail, or the whole world and then the regions by displayed name. */
+export function axisOptions(
+  axis: keyof GeocoderAxesDto,
+  options: GeocoderAxisValueDto[],
+  t: Translate,
+  locale: string,
+  region?: string,
+) {
+  const listed = options.map((option) => ({
+    value: option.value,
+    text: formatAxisValue(axis, option, t, locale, region),
+  }));
+  if (axis === 'region') {
+    const collator = new Intl.Collator(locale);
+    const rank = (value: string) => (value === 'planet' ? 0 : 1);
+    return listed.toSorted((a, b) => rank(a.value) - rank(b.value) || collator.compare(a.text, b.text));
+  }
+  const known = Object.keys(axisLabels[axis]);
+  const rank = (value: string) => (known.includes(value) ? known.indexOf(value) : known.length);
+  return listed.toSorted((a, b) => rank(a.value) - rank(b.value));
 }
 
 const secondsPerMinute = 60;
