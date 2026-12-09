@@ -169,6 +169,7 @@ const geocoderPresets = (): ResponseOf<'getGeocoderPresets'> => ({
         },
   ),
   axes: { region: [], mode: [], quality: [], poiTier: [], water: [], names: [] },
+  constraints: [],
 });
 
 const aboutInfo = (overrides: Partial<ResponseOf<'getAboutInfo'>> = {}): ResponseOf<'getAboutInfo'> => ({

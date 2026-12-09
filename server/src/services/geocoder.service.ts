@@ -29,6 +29,7 @@ import {
   mapGeocoderCredit,
   mapGeocoderStatus,
   mapSelection,
+  mapSelectionPart,
   updateEstimatesSchema,
   type GeocoderDownloadCancelDto,
   type GeocoderStatusResponseDto,
@@ -701,6 +702,10 @@ export class GeocoderService extends BaseService {
       axes: Object.fromEntries(
         Object.entries(axes).map(([axis, key]) => [axis, manifest ? this.axisValues(manifest, key) : []]),
       ) as GeocoderPresetsResponseDto['axes'],
+      constraints: (manifest?.constraints ?? []).map(({ when, requires }) => ({
+        when: mapSelectionPart(when),
+        requires: mapSelectionPart(requires),
+      })),
     };
   }
 

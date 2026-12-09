@@ -585,6 +585,26 @@ export type GeocoderAxesDto = {
     /** Values offered for this axis */
     water: GeocoderAxisValueDto[];
 };
+export type GeocoderSelectionPartDto = {
+    /** Coverage mode */
+    mode?: string;
+    /** Place name coverage */
+    names?: string;
+    /** Point of interest tier */
+    poiTier?: string;
+    /** Geometry precision */
+    quality?: string;
+    /** Region identifier */
+    region?: string;
+    /** Water coverage */
+    water?: string;
+};
+export type GeocoderConstraintDto = {
+    /** Options the rule then requires */
+    requires: GeocoderSelectionPartDto;
+    /** Options that bring the rule in */
+    when: GeocoderSelectionPartDto;
+};
 export type GeocoderSelectionDto = {
     /** Coverage mode */
     mode: string;
@@ -634,6 +654,8 @@ export type GeocoderPresetsResponseDto = {
     axes: GeocoderAxesDto;
     /** Build date of the dataset catalog */
     catalogDate: string | null;
+    /** Rules of the dataset catalog on which options go together */
+    constraints: GeocoderConstraintDto[];
     /** Estimated free space on the dataset volume */
     freeBytes: number | null;
     presets: GeocoderPresetDto[];

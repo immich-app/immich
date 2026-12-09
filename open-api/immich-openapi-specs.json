@@ -24905,6 +24905,23 @@
         ],
         "type": "object"
       },
+      "GeocoderConstraintDto": {
+        "properties": {
+          "requires": {
+            "$ref": "#/components/schemas/GeocoderSelectionPartDto",
+            "description": "Options the rule then requires"
+          },
+          "when": {
+            "$ref": "#/components/schemas/GeocoderSelectionPartDto",
+            "description": "Options that bring the rule in"
+          }
+        },
+        "required": [
+          "requires",
+          "when"
+        ],
+        "type": "object"
+      },
       "GeocoderCreditDto": {
         "description": "Data source credit",
         "properties": {
@@ -25170,6 +25187,13 @@
               "null"
             ]
           },
+          "constraints": {
+            "description": "Rules of the dataset catalog on which options go together",
+            "items": {
+              "$ref": "#/components/schemas/GeocoderConstraintDto"
+            },
+            "type": "array"
+          },
           "freeBytes": {
             "description": "Estimated free space on the dataset volume",
             "maximum": 9007199254740991,
@@ -25207,6 +25231,7 @@
         "required": [
           "axes",
           "catalogDate",
+          "constraints",
           "freeBytes",
           "presets",
           "seedDate"
@@ -25249,6 +25274,36 @@
           "region",
           "water"
         ],
+        "type": "object"
+      },
+      "GeocoderSelectionPartDto": {
+        "description": "Options of a dataset selection",
+        "properties": {
+          "mode": {
+            "description": "Coverage mode",
+            "type": "string"
+          },
+          "names": {
+            "description": "Place name coverage",
+            "type": "string"
+          },
+          "poiTier": {
+            "description": "Point of interest tier",
+            "type": "string"
+          },
+          "quality": {
+            "description": "Geometry precision",
+            "type": "string"
+          },
+          "region": {
+            "description": "Region identifier",
+            "type": "string"
+          },
+          "water": {
+            "description": "Water coverage",
+            "type": "string"
+          }
+        },
         "type": "object"
       },
       "GeocoderSource": {

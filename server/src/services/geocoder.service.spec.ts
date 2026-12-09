@@ -1820,6 +1820,7 @@ describe('geocoder presets', () => {
     const result = await sut.getPresets({});
     expect(result).toMatchObject({ catalogDate: null, seedDate: '2026-11-30' });
     expect(result.axes.region).toEqual([]);
+    expect(result.constraints).toEqual([]);
     expect(result.presets.map(({ preset }) => preset)).toEqual(Object.values(GeocoderPreset));
     expect(result.presets[0]).toEqual({
       preset: GeocoderPreset.Cities,
@@ -2173,6 +2174,35 @@ describe('geocoder presets', () => {
     expect(result.axes.names).toEqual([]);
     expect(result.axes.region).toHaveLength(2);
     expect(result.presets).toHaveLength(Object.values(GeocoderPreset).length);
+  });
+
+  it('passes the combinations the catalog rules out by the option names Immich uses', async () => {
+    const { sut, mocks, config } = presetSetup();
+    mocks.geocoder.cachedManifest.mockResolvedValue({
+      mirror: config.reverseGeocoding.geocoder.mirrorUrl,
+      manifest: {
+        ...catalog,
+        constraints: [
+          {
+            id: 'landmarks-needs-admin-minimal',
+            message: 'The landmarks tier is the smallest mode its own',
+            when: { poi_tier: 'landmarks' },
+            requires: { mode: 'admin-minimal' },
+          },
+          {
+            id: 'all-exact-water-needs-exact',
+            message: 'Exact shores go with exact boundaries',
+            when: { water: 'all-exact' },
+            requires: { quality: 'exact' },
+          },
+        ],
+      },
+    });
+    const { constraints } = await sut.getPresets({});
+    expect(constraints).toEqual([
+      { when: { poiTier: 'landmarks' }, requires: { mode: 'admin-minimal' } },
+      { when: { water: 'all-exact' }, requires: { quality: 'exact' } },
+    ]);
   });
 
   it('marks a preset the catalog does not publish for Immich as unavailable', async () => {

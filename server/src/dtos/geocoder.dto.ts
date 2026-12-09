@@ -49,6 +49,11 @@ const selection = z
   .describe('Resolved dataset selection')
   .meta({ id: 'GeocoderSelectionDto' });
 
+const selectionPart = selection
+  .partial()
+  .describe('Options of a dataset selection')
+  .meta({ id: 'GeocoderSelectionPartDto' });
+
 const geocodeRequest = z
   .object({
     requestId: z.uuidv4().describe('Request ID that deduplicates repeated submissions'),
@@ -224,6 +229,16 @@ export class GeocoderPresetsResponseDto extends createZodDto(
         })
         .describe('Customise values the catalog offers')
         .meta({ id: 'GeocoderAxesDto' }),
+      constraints: z
+        .array(
+          z
+            .object({
+              when: selectionPart.describe('Options that bring the rule in'),
+              requires: selectionPart.describe('Options the rule then requires'),
+            })
+            .meta({ id: 'GeocoderConstraintDto' }),
+        )
+        .describe('Rules of the dataset catalog on which options go together'),
     })
     .meta({ id: 'GeocoderPresetsResponseDto' }),
 ) {}
@@ -231,6 +246,12 @@ export class GeocoderPresetsResponseDto extends createZodDto(
 export function mapSelection({ poi_tier: poiTier, region, mode, quality, names, water }: geocoder.Selection) {
   return { region, mode, quality, poiTier, water, names };
 }
+
+/** Some options of a selection by the names Immich uses, leaving out those it doesn't name. */
+export const mapSelectionPart = (part: Partial<geocoder.Selection> = {}) =>
+  Object.fromEntries(
+    Object.entries(mapSelection(part as geocoder.Selection)).filter(([, value]) => value !== undefined),
+  ) as Partial<ReturnType<typeof mapSelection>>;
 
 export function mapGeocoderStatus(
   config: Pick<GeocoderStatusResponseDto, 'enabled' | 'desiredPreset' | 'credits' | 'geocodeRequest' | 'installQueued'>,
