@@ -870,6 +870,40 @@ describe('reverse geocoding settings', () => {
     await expect.element(page.getByText('admin.geocoder_settings_nightly_sizes', { exact: true })).toBeVisible();
   });
 
+  test('keeps checking the catalog through a manual check before its first load', async ({
+    data,
+    render,
+    app,
+    api,
+  }) => {
+    enableGeocoder(data);
+    const firstLoad = Promise.withResolvers<void>();
+    const refresh = Promise.withResolvers<void>();
+    api.on({
+      getGeocoderPresets: async ({ params }) => {
+        await (params?.refreshNightly ? refresh.promise : firstLoad.promise);
+        return { json: data.geocoderPresets };
+      },
+    });
+    try {
+      await render(Page, load);
+      await open(app);
+      await updateNowButton().click();
+      await expect.poll(() => api.createJob.calls.length > 0 && queryClient.isMutating() === 0).toBe(true);
+      expect(api.createJob).toHaveBeenCalled();
+      await expect.element(page.getByText('admin.geocoder_unreachable', { exact: true })).not.toBeInTheDocument();
+      await expect.element(preset('admin.geocoder_preset_standard')).toBeEnabled();
+      firstLoad.resolve();
+      await expect.poll(() => api.getGeocoderPresets.calls.some(({ params }) => params?.refreshNightly)).toBe(true);
+      data.geocoderPresets.presets.at(-1)!.nightlyBytes = 4000;
+      refresh.resolve();
+      await expect.element(page.getByText('admin.geocoder_settings_nightly_sizes', { exact: true })).toBeVisible();
+    } finally {
+      firstLoad.resolve();
+      refresh.resolve();
+    }
+  });
+
   test('leaves the nightly refresh out of later catalog reads', async ({ data, render, app, api, settle }) => {
     enableGeocoder(data);
     await render(Page, load);

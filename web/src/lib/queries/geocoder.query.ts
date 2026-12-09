@@ -66,6 +66,10 @@ export const cancelGeocoderDownloadMutation = () =>
 
 const refreshNightlySizes = async (params: PresetParams) => {
   const { queryKey } = getGeocoderPresetsQuery(params);
+  if (queryClient.getQueryData(queryKey) === undefined) {
+    // Cancelling a first load leaves no catalog and nothing loading, which reads as an unreachable mirror.
+    await queryClient.refetchQueries({ queryKey, exact: true }, { cancelRefetch: false });
+  }
   await queryClient.cancelQueries({ queryKey, exact: true });
   try {
     queryClient.setQueryData(queryKey, await getGeocoderPresets({ ...params, refreshNightly: true }));
