@@ -65,16 +65,10 @@
   {/if}
   {@render children?.()}
 
-  {#if saveFailed}
-    <p role="alert" class="rounded-xl bg-danger-50 px-3 py-2 text-sm">
-      <strong>{$t('admin.geocoder_save_failed')}</strong>
-      {$t('admin.geocoder_save_retry')}
-    </p>
-  {/if}
-  <div class="flex items-center" class:pt-4={!placeNames}>
+  <div class="flex items-center gap-x-3" class:pt-4={!placeNames} class:flex-wrap={saveFailed} class:gap-y-2={saveFailed}>
     {#if placeNames && disabled}<span class="text-sm" role="status">{$t('admin.geocoder_saving')}</span>{/if}
     {#if previousTitle}
-      <div class="flex w-full place-content-start">
+      <div class="flex flex-1 place-content-start">
         <Button
           shape="round"
           leadingIcon={languageManager.rtl ? mdiArrowRight : mdiArrowLeft}
@@ -86,8 +80,18 @@
         </Button>
       </div>
     {/if}
+    <!-- Between the buttons, so a failed save leaves the card its height; above them where they leave it no room. -->
+    {#if saveFailed}
+      <p
+        role="alert"
+        class="grow-4 basis-0 rounded-xl bg-danger-50 px-3 py-2 text-sm max-[759px]:order-first max-[759px]:basis-full"
+      >
+        <strong>{$t('admin.geocoder_save_failed')}</strong>
+        {$t('admin.geocoder_save_retry')}
+      </p>
+    {/if}
 
-    <div class="flex w-full place-content-end gap-2">
+    <div class="flex flex-1 place-content-end gap-2">
       {#if onSkip}
         <Button shape="round" color="secondary" {disabled} onclick={onSkip}>{$t('skip')}</Button>
       {/if}

@@ -2,6 +2,9 @@ import en from '#i18n/en.json';
 import { queryClient } from '#lib/queries/client.ts';
 import { getServerConfigQuery } from '#lib/queries/server-info.query.ts';
 import { Route } from '#lib/route.ts';
+import type { MockData } from '#test/common/data.ts';
+import type { MockApi } from '#test/common/dispatcher.ts';
+import type { MockConsole } from '#test/unit/mocks/logger.ts';
 import { test } from '#test/unit/fixtures.ts';
 import { GeocoderPreset, GeocoderUpdates } from '@immich/sdk';
 import { addMessages, locale } from 'svelte-i18n';
@@ -127,15 +130,14 @@ const pixels = (element: Element, property: string) => {
   return value instanceof CSSUnitValue ? value.value : 0;
 };
 
-/** The width a field's visible value needs to show whole: its text plus the space it keeps from the select's edges. */
-const valueWidth = (text: HTMLElement) =>
-  textWidth(text) +
-  pixels(text, 'padding-inline-start') +
-  pixels(text, 'margin-inline-start') +
-  pixels(text, 'margin-inline-end');
+/** Whether a Custom field's name sits beside its select or above it. */
+const fieldLayout = (control: HTMLSelectElement) =>
+  control.closest('.field')!.firstElementChild!.getBoundingClientRect().bottom <= control.getBoundingClientRect().top
+    ? 'above'
+    : 'beside';
 
 test.for([1280, 430, 412, 390])(
-  'shows every Custom option whole, with its label beside the select only where the longest option fits, at %i pixels',
+  'lays out the seven Custom fields alike and shows every option of the design whole at %i pixels',
   async (width, { data, render }) => {
     const original = [window.innerWidth, window.innerHeight] as const;
     data.geocoderPresets.axes = designAxes();
@@ -156,43 +158,47 @@ test.for([1280, 430, 412, 390])(
         'All',
         'All, with exact shores',
       ]);
-      const beside = new Set<string>();
+      const names = controls.map((control) => control.closest('.field')!.firstElementChild!);
+      for (const name of names) {
+        const { fontSize, fontWeight } = getComputedStyle(name);
+        expect({ fontSize, fontWeight }, name.textContent!).toEqual({ fontSize: '12px', fontWeight: '500' });
+      }
       for (const control of controls) {
-        const name = control.getAttribute('aria-label')!;
-        const field = control.closest('.field')!;
-        const label = field.firstElementChild!;
+        const { fontSize, paddingTop, paddingBottom, paddingInlineStart, paddingInlineEnd } = getComputedStyle(control);
+        expect({ fontSize, paddingTop, paddingBottom, paddingInlineStart, paddingInlineEnd }).toEqual({
+          fontSize: '13px',
+          paddingTop: '5px',
+          paddingBottom: '5px',
+          paddingInlineStart: '8px',
+          paddingInlineEnd: '8px',
+        });
+      }
+      const layouts = new Set(controls.map((control) => fieldLayout(control)));
+      expect(layouts.size).toBe(1);
+      if (width === 1280) {
+        expect([...layouts]).toEqual(['beside']);
+      }
+      if (layouts.has('beside')) {
+        // One column of names, with every select beside it at the same start and width.
+        const edges = (elements: Element[], edge: 'left' | 'width') =>
+          new Set(elements.map((element) => Math.round(element.getBoundingClientRect()[edge]))).size;
+        expect([edges(names, 'left'), edges(controls, 'left'), edges(controls, 'width')]).toEqual([1, 1, 1]);
+        for (const [index, name] of names.entries()) {
+          expect(name.getBoundingClientRect().right).toBeLessThanOrEqual(controls[index].getBoundingClientRect().left);
+        }
+      }
+      for (const control of controls) {
         const text = control.previousElementSibling as HTMLElement;
         expect(text.getAttribute('aria-hidden')).toBe('true');
         expect(getComputedStyle(text).textOverflow).toBe('ellipsis');
         const initial = control.value;
-        const layouts = new Set<'beside' | 'above'>();
-        let widest = 0;
         for (const option of control.options) {
           await page.elementLocator(control).selectOptions(option.value);
           await expect.poll(() => text.textContent?.trim()).toBe(option.text);
-          const box = control.getBoundingClientRect();
-          const labelBox = label.getBoundingClientRect();
-          if (labelBox.bottom <= box.top) {
-            layouts.add('above');
-            expect(box.width).toBeCloseTo(field.getBoundingClientRect().width, 0);
-          } else {
-            layouts.add('beside');
-            expect(labelBox.right).toBeLessThanOrEqual(box.left);
-          }
-          widest = Math.max(widest, valueWidth(text));
-          expect(text.scrollWidth, `${name}: ${option.text}`).toBeLessThanOrEqual(text.clientWidth);
+          expect(text.scrollWidth, option.text).toBeLessThanOrEqual(text.clientWidth);
+          expect(fieldLayout(control), option.text).toBe([...layouts][0]);
         }
         await page.elementLocator(control).selectOptions(initial);
-        expect([...layouts], name).toHaveLength(1);
-        const fits =
-          label.getBoundingClientRect().width + pixels(field, 'column-gap') + widest <=
-          field.getBoundingClientRect().width;
-        expect(layouts.has('beside'), name).toBe(fits);
-        if (fits) beside.add(name);
-      }
-      if (width === 1280) {
-        expect(beside).toContain('Region');
-        expect(document.querySelector('#onboarding-card')!.getBoundingClientRect().bottom).toBeLessThanOrEqual(760);
       }
     } finally {
       await locale.set('dev');
@@ -201,12 +207,128 @@ test.for([1280, 430, 412, 390])(
   },
 );
 
-test('keeps every Custom field in place and the card its height when a region changes the counts', async ({
+/** The states the step must fit 1280 × 760 in: a setup before it renders, and an action once it has. */
+const fitStates: Record<
+  string,
+  {
+    setup?: (data: MockData, api: MockApi) => void | Promise<void>;
+    act?: (fixtures: { api: MockApi; logger: MockConsole }) => Promise<void>;
+  }
+> = {
+  light: {},
+  dark: { setup: () => void document.documentElement.classList.add('dark') },
+  'right to left': { setup: () => void document.body.setAttribute('dir', 'rtl') },
+  'a maximum quality warning with a shortfall': {
+    setup: (data) => {
+      data.geocoderPresets.freeBytes = 10;
+      Object.assign(data.geocoderPresets.presets[3], {
+        recommendedMemoryBytes: 2_190_000_000,
+        updateSeconds: { ssd: [657, 657], hdd: [1953, 8425] },
+      });
+    },
+  },
+  'an upgrade': {
+    setup: async (data) => {
+      data.isOnboarded = true;
+      data.serverConfig.isOnboarded = true;
+      data.legacyPhotoCount = 7;
+      await queryClient.refetchQueries({ queryKey: getServerConfigQuery().queryKey, exact: true });
+    },
+  },
+  'an unreachable mirror': { setup: (data) => void (data.geocoderPresets.catalogDate = null) },
+  'a dataset the mirror refuses': {
+    setup: (data) =>
+      void Object.assign(data.geocoderPresets.presets[1], {
+        diskBytes: null,
+        updateBytes: null,
+        error: 'The mirror has no search index sizes for this selection',
+      }),
+  },
+  'a failed custom estimate': {
+    setup: (data, api) =>
+      api.on({
+        getGeocoderPresets: ({ params }) => ({
+          json: params?.region ? { ...data.geocoderPresets, catalogDate: null } : data.geocoderPresets,
+        }),
+      }),
+  },
+  'a failed save': {
+    setup: (_, api) =>
+      api.on({ updateAdminConfig: () => ({ status: 500, json: { message: 'failed', statusCode: 500 } }) }),
+    act: async ({ api, logger }) => {
+      await radio('Streets').click();
+      await page.getByRole('button', { name: en.mobile_app }).click();
+      await expect.element(page.getByText(en.admin.geocoder_save_failed)).toBeVisible();
+      expect(api.updateAdminConfig).toHaveBeenCalled();
+      expect(logger.error).toHaveBeenCalledWith(/handleError/);
+    },
+  },
+};
+
+test.for(Object.keys(fitStates))(
+  'fits the card at 1280 × 760 without scrolling, at one height across datasets and regions, with %s',
+  async (state, { data, api, render, logger, settle }) => {
+    const original = [window.innerWidth, window.innerHeight] as const;
+    const { setup, act } = fitStates[state];
+    data.geocoderPresets.axes = {
+      ...designAxes(),
+      poiTier: [
+        { value: 'none', label: 'None' },
+        { value: 'major', label: 'Major', count: 900_000, countByRegion: { antarctica: 0 } },
+        { value: 'notable', label: 'Notable', count: 3_800_000, countByRegion: { antarctica: 0 } },
+        { value: 'all', label: 'All', count: 24_500_000, countByRegion: { antarctica: 2300 } },
+      ],
+    };
+    await page.viewport(1280, 760);
+    addMessages('en', en);
+    await locale.set('en');
+    try {
+      await setup?.(data, api);
+      await render(Page, load);
+      await settle();
+      await act?.({ api, logger });
+      await settle();
+      const card = document.querySelector<HTMLElement>('#onboarding-card')!;
+      const height = card.getBoundingClientRect().height;
+      const fits = (when: string) => {
+        expect(card.scrollHeight, `${state}, ${when}`).toBeLessThanOrEqual(card.clientHeight);
+        expect(card.getBoundingClientRect().height, `${state}, ${when}`).toBe(height);
+        expect(card.getBoundingClientRect().bottom, `${state}, ${when}`).toBeLessThanOrEqual(760);
+      };
+      fits('as it opens');
+      for (const choice of page.getByRole('radio').all()) {
+        if ((choice.element() as HTMLInputElement).disabled) {
+          continue;
+        }
+        await choice.click();
+        fits(choice.element().getAttribute('value')!);
+      }
+      const region = page.getByRole('combobox', { name: 'Region' });
+      if ((radio('Custom').element() as HTMLInputElement).disabled || (region.element() as HTMLSelectElement).disabled) {
+        return;
+      }
+      await radio('Custom').click();
+      for (const { value } of (region.element() as HTMLSelectElement).options) {
+        await region.selectOptions(value);
+        await expect.element(region).toHaveValue(value);
+        fits(value);
+      }
+    } finally {
+      document.documentElement.classList.remove('dark');
+      document.body.removeAttribute('dir');
+      await locale.set('dev');
+      await page.viewport(...original);
+    }
+  },
+);
+
+test('keeps every Custom field in place and the card its height while a region changes the counts and the sizes', async ({
   data,
+  api,
   render,
+  settle,
 }) => {
   const original = [window.innerWidth, window.innerHeight] as const;
-  // Antarctica's few points of interest make each of its options short enough to show beside the field's name.
   data.geocoderPresets.axes = {
     ...designAxes(),
     poiTier: [
@@ -216,29 +338,41 @@ test('keeps every Custom field in place and the card its height when a region ch
       { value: 'all', label: 'All', count: 24_500_000, countByRegion: { antarctica: 2300 } },
     ],
   };
+  const estimate = Promise.withResolvers<void>();
+  api.on({
+    getGeocoderPresets: async ({ params }) => {
+      if (params?.region) await estimate.promise;
+      return { json: data.geocoderPresets };
+    },
+  });
   await page.viewport(1280, 760);
   addMessages('en', en);
   await locale.set('en');
   try {
     await render(Page, load);
+    await settle();
     await radio('Custom').click();
     const card = document.querySelector('#onboarding-card')!;
+    const pane = page.elementLocator(document.querySelector('[data-pane="custom"]')!);
     const points = page.getByRole('combobox', { name: 'Points of interest' }).element() as HTMLSelectElement;
-    const layout = () =>
-      [...document.querySelectorAll<HTMLSelectElement>('[data-pane="custom"] select')].map((control) =>
-        control.closest('.field')!.firstElementChild!.getBoundingClientRect().bottom <=
-        control.getBoundingClientRect().top
-          ? 'above'
-          : 'beside',
-      );
+    const layout = () => ({
+      fields: [...document.querySelectorAll<HTMLSelectElement>('[data-pane="custom"] select')].map((control) => {
+        const { top, left, width } = control.getBoundingClientRect();
+        return { top, left, width };
+      }),
+      height: card.getBoundingClientRect().height,
+    });
     await expect.poll(() => [...points.options].map((option) => option.text)).toContain('All (about 24.5 million)');
-    const world = { layout: layout(), height: card.getBoundingClientRect().height };
-    expect(world.layout).toContain('above');
+    const world = layout();
 
     await page.getByRole('combobox', { name: 'Region' }).selectOptions('antarctica');
 
     await expect.poll(() => [...points.options].map((option) => option.text)).toContain('All (about 2,300)');
-    expect({ layout: layout(), height: card.getBoundingClientRect().height }).toEqual(world);
+    await expect.element(pane.getByText('Checking sizes…')).toBeVisible();
+    expect(layout()).toEqual(world);
+    estimate.resolve();
+    await expect.element(pane.getByText('Checking sizes…')).not.toBeVisible();
+    expect(layout()).toEqual(world);
   } finally {
     await locale.set('dev');
     await page.viewport(...original);
@@ -296,11 +430,19 @@ test.for([1280, 390])(
       });
       expect(text.scrollWidth).toBeGreaterThan(text.clientWidth);
       expect(textWidth(text)).toBeGreaterThan(control.getBoundingClientRect().width);
+      // The select's title and its open list keep the whole text.
+      expect(control.title).toBe(label);
+      expect(control.selectedOptions[0].text).toBe(label);
       text.style.visibility = 'hidden';
       const arrow = await arrowStart(control);
       text.style.visibility = '';
       expect(arrow).toBeGreaterThan(control.getBoundingClientRect().width / 2);
       expect(text.getBoundingClientRect().right - control.getBoundingClientRect().left).toBeLessThanOrEqual(arrow);
+      // A long option leaves the fields where the pane's width puts them.
+      const layouts = [...document.querySelectorAll<HTMLSelectElement>('[data-pane="custom"] select')].map((item) =>
+        fieldLayout(item),
+      );
+      expect(new Set(layouts)).toEqual(new Set([width === 1280 ? 'beside' : 'above']));
     } finally {
       await locale.set('dev');
       await page.viewport(...original);
@@ -359,7 +501,7 @@ test.for([
   [390, 2000],
 ] as const)(
   'keeps the card size when retry restores the catalog at %j',
-  async ([width, height], { data, render, api }) => {
+  async ([width, height], { data, render, api, settle }) => {
     const original = [window.innerWidth, window.innerHeight] as const;
     await page.viewport(width, height);
     addMessages('en', en);
@@ -376,6 +518,7 @@ test.for([
         }),
       });
       await render(Page, load);
+      await settle();
       const retry = page.getByRole('button', { name: 'Retry' });
       await expect.element(retry).toBeVisible();
       const card = document.querySelector<HTMLElement>('#onboarding-card')!;

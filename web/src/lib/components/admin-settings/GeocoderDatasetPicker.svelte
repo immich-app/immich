@@ -17,7 +17,6 @@
     formatUpdateSeconds,
     hasShortfall,
     onboardingAxisValues,
-    optionTextsInRegions,
     unbroken,
     type DatasetChoice,
   } from '#lib/utils/geocoder-display.ts';
@@ -119,7 +118,6 @@
     const options = catalog?.axes[axis] ?? [];
     return settings ? options : onboardingAxisValues(axis, options);
   };
-  const regions = $derived([selection.region, ...(catalog?.axes.region.map((option) => option.value) ?? [])]);
   const allPlaces = $derived(catalog?.axes.poiTier.find((option) => option.value === 'all')?.count);
   const customExample = $derived(selection.mode ? exampleModes[selection.mode] : undefined);
   const descriptions: Record<GeocoderPreset, Translations> = {
@@ -136,7 +134,6 @@
   };
   const [region, detail, pointsOfInterest, water, precision, names] = fields;
   const settingsFields = [region, detail, precision, pointsOfInterest, water, names] as const;
-  const fieldNames = $derived([$t('admin.geocoder_start_from'), ...fields.map(([, label]) => $t(label))]);
   const hints: Partial<Record<keyof GeocoderSelectionDto, Translations>> = {
     region: 'admin.geocoder_region_help',
     quality: 'admin.geocoder_precision_help',
@@ -202,24 +199,6 @@
       {#each lines.filter(Boolean) as line (line)}<span>{line}</span>{/each}
     </span>
   </span>
-{/snippet}
-
-{#snippet fieldName(name: string)}
-  <!-- Every name takes the width of the longest, so the selects beside their names line up. -->
-  <span class="grid">
-    {#each fieldNames as other, index (index)}<span
-        class="col-start-1 row-start-1"
-        class:invisible={other !== name}
-        aria-hidden={other === name ? undefined : 'true'}
-      >
-        {other}
-      </span>{/each}
-  </span>
-{/snippet}
-
-{#snippet widestOption(texts: string[])}
-  <!-- Every option, unseen, so the field is as wide as its longest option whichever one is selected. -->
-  {#each texts as text, index (index)}<span class="invisible" aria-hidden="true">{text}</span>{/each}
 {/snippet}
 
 {#snippet example(preset: GeocoderPreset)}
@@ -371,7 +350,7 @@
         {const shortfall = $derived(shortfallText(card?.updateBytes))}
         <div
           data-pane={row}
-          class="col-start-1 row-start-1 flex min-w-0 flex-col text-[13px]/[18px]"
+          class="@container col-start-1 row-start-1 flex min-w-0 flex-col text-[13px]/[18px]"
           class:gap-1.5={custom && !settings}
           class:gap-2.5={!custom || settings}
           class:invisible={row !== choice}
@@ -388,18 +367,14 @@
             <div class={settings ? 'settings-fields' : 'fields'}>
               <label class="field">
                 <span>
-                  {#if settings}
-                    {$t('admin.geocoder_start_from')}
-                    {#if base !== savedBase}{@render changed()}{/if}
-                  {:else}{@render fieldName($t('admin.geocoder_start_from'))}{/if}
+                  {$t('admin.geocoder_start_from')}
+                  {#if settings && base !== savedBase}{@render changed()}{/if}
                 </span>
                 <span class="option-label">
-                  {#if !settings}{@render widestOption(
-                      Object.values(GeocoderPreset).map((preset) => $t(datasetNames[preset])),
-                    )}{/if}
                   <span aria-hidden="true">{$t(datasetNames[base])}</span>
                   <select
                     aria-label={$t('admin.geocoder_start_from')}
+                    title={$t(datasetNames[base])}
                     value={base}
                     disabled={disabled || locked || baseLocked || !updates}
                     onchange={(event) => onBase(event.currentTarget.value as GeocoderPreset)}
@@ -427,10 +402,8 @@
                 )}
                 <div class="field">
                   <label for={`${id}-${axis}`}>
-                    {#if settings}
-                      {$t(label)}
-                      {#if selected !== savedSelection[axis]}{@render changed()}{/if}
-                    {:else}{@render fieldName($t(label))}{/if}
+                    {$t(label)}
+                    {#if settings && selected !== savedSelection[axis]}{@render changed()}{/if}
                   </label>
                   {#if settings && axis === 'region'}
                     <label class="flex items-center gap-2 text-base font-normal text-black dark:text-immich-dark-fg">
@@ -446,13 +419,11 @@
                     </label>
                   {/if}
                   {#if !settings || axis !== 'region' || selected !== 'planet'}<div class="option-label">
-                      {#if !settings}{@render widestOption(
-                          optionTextsInRegions(axis, axisValues(axis), regions, { t: $t, locale: $locale }),
-                        )}{/if}
                       <span aria-hidden="true">{optionLabel}</span>
                       <select
                         id={`${id}-${axis}`}
                         aria-label={$t(label)}
+                        title={optionLabel}
                         value={selected}
                         disabled={disabled || locked || axisLocked(axis) || !updates}
                         onchange={(event) => onAxis(axis, event.currentTarget.value)}
@@ -486,7 +457,10 @@
                 : 'grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1'}
           >
             {#each [['downloadBytes', 'download'], ['diskBytes', 'admin.geocoder_on_disk'], ['updateBytes', 'admin.geocoder_free_for_updates']] as const as [key, label] (key)}
-              <div class={settings ? 'flex flex-col gap-0.5' : custom ? 'flex gap-1' : 'contents'}>
+              <div
+                class={settings ? 'flex flex-col gap-0.5' : custom ? 'flex gap-1' : 'contents'}
+                class:basis-full={custom && !settings && key === 'updateBytes'}
+              >
                 <dt class="text-neutral-600 dark:text-neutral-400">{$t(label)}</dt>
                 <dd
                   class={settings ? 'text-base font-medium' : 'text-end font-medium'}
@@ -496,6 +470,9 @@
                     {typeof card?.downloadBytes === 'number'
                       ? $t('admin.geocoder_none_redownload', { values: { size: bytes(card.downloadBytes) } })
                       : $t('none')}
+                  {:else if custom && !settings && loading}
+                    <!-- The line below says the sizes are being checked; a short mark keeps this line its length. -->
+                    …
                   {:else}
                     {sizeText(card?.[key], loading, figureFormats[key])}
                   {/if}
@@ -517,7 +494,8 @@
             {/if}
           </dl>
           {#if custom}
-            <div class={settings ? 'grid' : 'grid text-xs/[18px]'}>
+            <!-- Two lines, so a message as long as a mirror's reason leaves the pane its height. -->
+            <div class={settings ? 'grid' : 'grid min-h-9 text-xs/[18px]'}>
               {#if !settings || shortfall}
                 <div
                   role={settings ? 'alert' : undefined}
@@ -543,6 +521,15 @@
                   {:else}<span class="text-warning-900">
                       {$t('admin.geocoder_shortfall', { values: { bytes: shortfall ?? required(0) } })}
                     </span>{/if}
+                </div>
+              {/if}
+              {#if !settings}
+                <div
+                  class="col-start-1 row-start-1 text-neutral-600 dark:text-neutral-400"
+                  class:invisible={!loading}
+                  aria-hidden={!loading}
+                >
+                  {$t('admin.geocoder_checking_sizes')}
                 </div>
               {/if}
               {#if !settings || customUnavailable}
@@ -594,24 +581,30 @@
   .field {
     @apply text-xs font-medium text-primary;
   }
+  /* One column of names beside one of selects, the selects as wide as the longest option of the design needs; a long
+     name wraps instead. */
   .fields {
-    @apply grid gap-y-0.5;
+    @apply grid grid-cols-[auto_minmax(13.75rem,1fr)] gap-x-2.5 gap-y-0.5;
   }
-  /* A select wraps below its name when its longest option can't show whole beside it, and then takes the full width. */
   .fields .field {
-    @apply flex flex-wrap items-baseline gap-x-2 gap-y-0.5;
+    @apply col-span-full grid grid-cols-subgrid items-center gap-y-0.5;
   }
-  /* The top padding keeps a wrapped name clear of the field above; beside its select only the baselines line up. */
+  /* A name on two lines is as tall as its select, so a wrapped name leaves the pane its height. */
   .fields .field > :first-child {
-    @apply shrink-0 pt-1;
+    @apply leading-[14px];
+  }
+  /* A pane too narrow for both columns puts every name above its select. */
+  @container (width < 18.75rem) {
+    .fields {
+      @apply grid-cols-1 gap-y-1.5;
+    }
   }
   .fields .option-label {
-    @apply min-w-0 grow;
+    @apply min-w-0;
   }
-  /* The select takes the line's width rather than sizing it, which the unseen widest option does. Its text gives the
-     field the baseline its name lines up with, as the clipped spans over it have none. */
+  /* A fixed height, as a select takes its line height from the font rather than from the line-height. */
   .fields .option-label select {
-    @apply w-0 min-w-full self-baseline;
+    @apply h-7 w-full py-[5px] text-[13px]/[16px];
   }
   .settings-fields {
     @apply grid gap-4;
@@ -640,18 +633,14 @@
     @apply col-start-1 row-start-1;
   }
   .fields .option-label > span {
-    @apply me-5 content-center truncate ps-2 text-[13px]/[18px];
+    @apply me-4 content-center truncate ps-2 text-[13px]/[18px];
   }
   .settings-fields .option-label select {
     @apply absolute inset-0 h-full;
   }
+  /* A notice the mirror answered after keeps its room, so the card keeps its height. */
   .recovered {
     visibility: hidden;
-  }
-  @media (min-width: 760px) {
-    .recovered {
-      display: none;
-    }
   }
   .helper {
     @apply text-[13px]/[18px] font-normal text-neutral-600 dark:text-neutral-400;
