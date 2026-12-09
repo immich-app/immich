@@ -25,6 +25,7 @@ import { CryptoRepository } from 'src/repositories/crypto.repository.js';
 import type { DatasetManifest } from 'src/repositories/geocoder-mirror.repository.js';
 import { GeocoderService } from 'src/services/geocoder.service.js';
 import { JobService } from 'src/services/job.service.js';
+import type { SystemMetadata } from 'src/types.js';
 import { selectionFingerprint } from 'src/utils/geocode.js';
 import { mockEnvData } from 'test/repositories/config.repository.mock.js';
 import { mockAdmins } from 'test/repositories/user.repository.mock.js';
@@ -429,6 +430,47 @@ describe(GeocoderService.name, () => {
       error: expect.stringContaining('mirror'),
     });
     await expect(sut.validate({ newConfig: config, oldConfig: structuredClone(defaults) })).rejects.toThrow('mirror');
+  });
+
+  it.each([
+    ['a cached catalog the binding rejects', 'catalog', JobName.GeocoderInstall],
+    ['an unreadable seed stamp', 'stamp', JobName.GeocoderUpdate],
+  ])('reports ready after a good check that follows %s at boot', async (_, broken, check) => {
+    const { sut, mocks, config } = setup();
+    const mirror = config.reverseGeocoding.geocoder.mirrorUrl;
+    const rejected = { build: { date: '2026-11-01' } } as DatasetManifest;
+    let cached = { mirror, manifest: broken === 'catalog' ? rejected : manifest };
+    let state: SystemMetadata[typeof key] | null = null;
+    mocks.systemMetadata.get.mockImplementation(() => Promise.resolve(state));
+    mocks.systemMetadata.set.mockImplementation((_key, value) => {
+      state = value as typeof state;
+      return Promise.resolve();
+    });
+    mocks.geocoder.cachedManifest.mockImplementation(() => Promise.resolve(cached));
+    mocks.geocoder.cacheManifest.mockImplementation((_root, url, value) => {
+      cached = { mirror: url, manifest: value };
+      return Promise.resolve();
+    });
+    let stampReadable = broken !== 'stamp';
+    mocks.geocoder.seedStamp.mockImplementation(() =>
+      stampReadable ? Promise.resolve(stamp) : Promise.reject(new Error('EACCES: permission denied')),
+    );
+    mocks.geocoder.matchesStamp.mockImplementation((choice, { preset }, catalog) => {
+      if (catalog === rejected) {
+        throw new Error('missing field `presets`');
+      }
+      return choice.preset === preset;
+    });
+    mocks.geocoder.plan.mockReturnValue({ kind: 'current', disk });
+
+    await sut.onBootstrap({ newConfig: config });
+    expect(mocks.job.queue).toHaveBeenCalledWith(expect.objectContaining({ name: check }));
+    stampReadable = true;
+    expect(await sut.update({})).toBe(JobStatus.Success);
+
+    const status = await sut.getStatus();
+    expect(status.phase).toBe(GeocoderPhase.Ready);
+    expect(status.error).toBeUndefined();
   });
 
   it('rejects a cached host-only preset offline even if its old stamp still matches', async () => {

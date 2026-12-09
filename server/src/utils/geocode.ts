@@ -109,7 +109,8 @@ export async function geocoderCheckJob(
   crypto: CryptoRepository,
   config: SystemConfig['reverseGeocoding'],
 ): Promise<JobItem> {
-  const { target } = await geocodingTarget(reader, env, config);
+  // A cached catalog the binding rejects can't confirm the serving selection; the install re-caches it.
+  const { target } = await geocodingTarget(reader, env, config).catch(() => ({ target: undefined }));
   return target
     ? { name: JobName.GeocoderUpdate }
     : { name: JobName.GeocoderInstall, data: { selectionKey: geocoderInstallKey(asGeocoderConfig(config), crypto) } };

@@ -109,8 +109,8 @@ export class GeocoderService extends BaseService {
   private scheduled = false;
   private openError?: string;
   private selectionError?: string;
-  private seedChoice?: SeedChoice;
   private enabled = false;
+  private configured?: GeocoderConfig;
   private get paths() {
     return geocoderPaths(this.configRepository);
   }
@@ -186,6 +186,15 @@ export class GeocoderService extends BaseService {
     return selection ? { config, selection } : undefined;
   }
 
+  /** Chosen afresh for each reader reload, because a check can re-cache the catalog the choice depends on. */
+  private async preferredSeed(config: GeocoderConfig) {
+    try {
+      return await this.chooseSeed(config, await this.cachedManifest(config));
+    } catch (error) {
+      this.logger.warn(`Comparing the bundled geocoder dataset with the saved selection: ${error}`);
+    }
+  }
+
   private servingSelection(config: GeocoderConfig, manifest: geocoder.Manifest | null) {
     const serving = this.geocoderRepository.serving();
     return serving && this.geocoderRepository.matchesStamp(config, serving.stamp, manifest)
@@ -243,8 +252,8 @@ export class GeocoderService extends BaseService {
       this.cronRepository.update({ name: 'geocoder-reconcile', start: false });
     }
     this.enabled = config.enabled;
+    this.configured = config;
     this.selectionError = undefined;
-    this.seedChoice = undefined;
     this.openError = undefined;
     if (!this.enabled) {
       await this.readerLock.acquire('reader', () => this.geocoderRepository.close());
@@ -257,14 +266,17 @@ export class GeocoderService extends BaseService {
       }
       return;
     }
-    try {
-      const manifest = await this.cachedManifest(config);
-      if (manifest && config.updates === 'off') {
-        this.geocoderRepository.resolveSelection(manifest, config);
+    // With updates on, the next check reports a bad catalog or seed and clears it once it succeeds.
+    if (config.updates === 'off') {
+      try {
+        const manifest = await this.cachedManifest(config);
+        if (manifest) {
+          this.geocoderRepository.resolveSelection(manifest, config);
+        }
+        await this.chooseSeed(config, manifest);
+      } catch (error) {
+        this.selectionError = String(error);
       }
-      this.seedChoice = await this.chooseSeed(config, manifest);
-    } catch (error) {
-      this.selectionError = String(error);
     }
     try {
       const { unsafeLocks } = await this.geocoderRepository.disk(this.paths.root);
@@ -318,8 +330,8 @@ export class GeocoderService extends BaseService {
       return;
     }
     const state = await this.systemMetadataRepository.get(stateKey);
-    if (this.enabled) {
-      await this.openServing(state?.badGeneration, this.seedChoice);
+    if (this.enabled && this.configured) {
+      await this.openServing(state?.badGeneration, await this.preferredSeed(this.configured));
     }
     if (!this.enabled || this.worker !== ImmichWorker.Microservices) {
       return;
@@ -1117,7 +1129,7 @@ export class GeocoderService extends BaseService {
     signal: AbortSignal,
   ) {
     const { root } = this.paths;
-    await this.openServing(state.badGeneration, await this.chooseSeed(config, await this.cachedManifest(config)));
+    await this.openServing(state.badGeneration, await this.preferredSeed(config));
     const serving = this.geocoderRepository.serving();
     const pointer = state.badGeneration && (await this.geocoderRepository.current(root));
     const bad =
