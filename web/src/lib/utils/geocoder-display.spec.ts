@@ -17,6 +17,7 @@ import {
   onboardingAxisValues,
   poiTierCount,
   widestFigure,
+  widestFreeFigure,
   withOfferedOptions,
 } from '#lib/utils/geocoder-display.ts';
 import { getFormatter } from '#lib/utils/i18n.ts';
@@ -41,9 +42,9 @@ it.each([
   expect(formatUpdateSeconds(seconds as number[], await getFormatter()).replaceAll('\u{A0}', ' ')).toBe(expected);
 });
 
-it('reserves room for the widest figure a size can read', () => {
+it('reserves room for the widest figure a size and the free space can read', () => {
   const widestBytes = Math.floor(999.9 * 1024 ** 2);
-  expect(widestFigure('en')).toBe(nbsp('999.9 MiB'));
+  expect([widestFigure('en'), widestFreeFigure('en')]).toEqual([nbsp('999.9 MiB'), nbsp('1,023.9 MiB')]);
   expect([formatDownloadBytes(widestBytes, 'en'), formatRequiredBytes(widestBytes, 'en')]).toEqual([
     widestFigure('en'),
     widestFigure('en'),
@@ -58,6 +59,7 @@ it('reads no size with more digits than the reserved figure', () => {
   const longest = (format: (bytes: number, locale: string) => string) =>
     Math.max(...sizes.map((bytes) => digits(format(bytes, 'en'))));
   expect(Math.max(longest(formatDownloadBytes), longest(formatRequiredBytes))).toBe(digits(widestFigure('en')));
+  expect(longest(formatFreeBytes)).toBeLessThanOrEqual(digits(widestFreeFigure('en')));
 });
 
 it('keeps the spaces inside each duration from breaking, and only those', async () => {

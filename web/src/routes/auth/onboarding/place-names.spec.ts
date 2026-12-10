@@ -1441,3 +1441,23 @@ test.for(viewports)(
     });
   },
 );
+
+test.for(viewports)(
+  'gives the free space its room beside the dataset label from the first paint, at $size',
+  async ({ viewport }, { api, render, settle }) => {
+    const answer = catalogLater(api);
+    await inEnglish(viewport, async () => {
+      await render(Page, load);
+      await expect.element(radio('Cities')).toBeVisible();
+      const line = document.querySelector('[role="radiogroup"]')!.firstElementChild!;
+      expect(line.children).toHaveLength(2);
+      const before = await takeLayout(line);
+
+      answer.resolve();
+      await settle();
+
+      expect(line.querySelector(':scope > :nth-child(2)')!.textContent).toMatch(/497\.2\sGiB free on this server/);
+      expect(await movedSince(before)).toEqual([]);
+    });
+  },
+);

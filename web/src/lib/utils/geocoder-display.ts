@@ -200,6 +200,9 @@ const widestUnit = ByteUnit.MiB;
 export const widestFigure = (locale: string) =>
   formatSize({ tenths: nextUnitAt * tenthsPerUnit - 1, unit: widestUnit }, locale);
 
+export const widestFreeFigure = (locale: string) =>
+  formatSize({ tenths: freeNextUnitAt * tenthsPerUnit - 1, unit: widestUnit }, locale);
+
 /** The shown requirement less the shown free space, in tenths of the smaller of their two units. */
 const shownGap = (requiredBytes: number, freeBytes: number): ShownSize => {
   const need = requiredSize(requiredBytes);

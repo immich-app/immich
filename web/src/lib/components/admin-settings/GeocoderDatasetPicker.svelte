@@ -24,6 +24,7 @@
     onboardingAxisValues,
     poiTierCount,
     widestFigure,
+    widestFreeFigure,
     type DatasetChoice,
   } from '#lib/utils/geocoder-display.ts';
   import {
@@ -118,6 +119,12 @@
   });
   const checkingText = $derived($t('admin.geocoder_checking_sizes'));
   const widest = $derived(widestFigure($locale));
+  const freeText = $derived(
+    typeof free === 'number'
+      ? $t('admin.geocoder_free_on_server', { values: { size: formatFreeBytes(free, $locale) } })
+      : '',
+  );
+  const widestFreeText = $derived($t('admin.geocoder_free_on_server', { values: { size: widestFreeFigure($locale) } }));
   const bytes = (n: number) => formatDownloadBytes(n, $locale);
   const required = (n: number) => formatRequiredBytes(n, $locale);
   const figureFormats = { downloadBytes: bytes, diskBytes: required, updateBytes: required };
@@ -290,11 +297,9 @@
           {$t('admin.geocoder_preset_setting')}
           {#if settings && edited}{@render changed()}{/if}
         </span>
-        {#if typeof free === 'number'}
-          <span class="text-xs text-neutral-600 dark:text-neutral-400">
-            {$t('admin.geocoder_free_on_server', { values: { size: formatFreeBytes(free, $locale) } })}
-          </span>
-        {/if}
+        <span class="grid justify-items-end text-xs text-neutral-600 tabular-nums dark:text-neutral-400">
+          {@render figure(checking ? undefined : freeText, widestFreeText)}
+        </span>
       </div>
       {#each datasetChoices as row (row)}
         {const card = $derived(row === 'custom' ? undefined : cardFor(row))}
