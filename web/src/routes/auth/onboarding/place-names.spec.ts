@@ -262,7 +262,7 @@ test.for([
       expect(layouts.size).toBe(1);
       if (width === 1280) {
         expect([...layouts]).toEqual(['beside']);
-        // Every name on one line, and the rows as far apart as on the design board.
+        // Every name on one line.
         for (const name of names) {
           expect(textLines(name), name.textContent!).toBe(1);
         }
@@ -271,7 +271,7 @@ test.for([
           .map(
             (control, index) => control.getBoundingClientRect().top - controls[index].getBoundingClientRect().bottom,
           );
-        expect(new Set(rowGaps)).toEqual(new Set([6]));
+        expect(new Set(rowGaps)).toEqual(new Set([4]));
       }
       if (layouts.has('beside')) {
         // One column of names, with every select beside it at the same start and width.

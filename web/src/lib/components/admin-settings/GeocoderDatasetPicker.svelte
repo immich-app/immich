@@ -756,7 +756,7 @@
      10px) and the design's normal letter spacing in the selects give a counted option such as "Landmarks (about 400K)"
      the room it needs. */
   .fields {
-    @apply grid grid-cols-[auto_minmax(0,1fr)] gap-x-2 gap-y-1.5;
+    @apply grid grid-cols-[auto_minmax(0,1fr)] gap-x-2 gap-y-1;
   }
   .fields .field {
     @apply col-span-full grid grid-cols-subgrid items-center gap-y-0.5;
