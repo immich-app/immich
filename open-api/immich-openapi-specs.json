@@ -36644,7 +36644,6 @@
       },
       "bearer": {
         "bearerFormat": "JWT",
-        "in": "header",
         "scheme": "Bearer",
         "type": "http"
       },
