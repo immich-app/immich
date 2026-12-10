@@ -2013,4 +2013,95 @@ describe('reverse geocoding settings', () => {
       });
     },
   );
+
+  const section = () => preset('Cities').element().closest('.flex.flex-col.gap-4')!;
+
+  test.for([
+    { width: 1280, mirror: 'answers', catalog: mirrorCatalog },
+    { width: 390, mirror: 'answers', catalog: mirrorCatalog },
+    { width: 1280, mirror: 'is unreachable', catalog: unreachableMirrorCatalog },
+    { width: 390, mirror: 'is unreachable', catalog: unreachableMirrorCatalog },
+  ])(
+    'keeps every box of the section in place when the mirror $mirror, at $width pixels',
+    async ({ width, catalog }, { data, api, render, app, settle }) => {
+      const answer = catalogLater(data, api, catalog);
+      await inEnglish(width, async () => {
+        await render(Page, load);
+        await showInEnglish(app);
+        const before = await takeLayout(section());
+
+        answer.resolve();
+        await settle();
+
+        await expect.element(page.getByText('© OpenStreetMap contributors')).toBeVisible();
+        expect(await movedSince(before)).toEqual([]);
+      });
+    },
+  );
+
+  test.for([1280, 390])(
+    'keeps every box of the section in place while the free space for updates is sized, at %i pixels',
+    async (width, { data, api, render, app, settle }) => {
+      let sized = false;
+      const answer = catalogLater(data, api, () => {
+        const catalog = mirrorCatalog();
+        if (!sized) {
+          Object.assign(catalog.presets[0], { updateBytes: null, updateBytesPending: true });
+        }
+        return catalog;
+      });
+      await inEnglish(width, async () => {
+        await render(Page, load);
+        await showInEnglish(app);
+        const before = await takeLayout(section());
+
+        answer.resolve();
+        await settle();
+        await expect.element(preset('Cities')).toHaveAccessibleName(/Checking sizes…/);
+        const checking = await movedSince(before);
+        sized = true;
+        await queryClient.refetchQueries({ queryKey: QueryKeys.geocoderPresets() });
+        await settle();
+
+        await expect.element(preset('Cities')).toHaveAccessibleName(/377\.9\sMiB free for updates/);
+        expect({ checking, sized: await movedSince(before) }).toEqual({ checking: [], sized: [] });
+      });
+    },
+  );
+
+  test.for([1280, 390])(
+    'keeps every box of the section in place while Custom checks the sizes of a region, at %i pixels',
+    async (width, { data, api, render, app, settle }) => {
+      enableGeocoder(data);
+      data.geocoderStatus = mirrorStatus();
+      const estimate = Promise.withResolvers<void>();
+      onTestFinished(() => estimate.resolve());
+      api.on({
+        getGeocoderPresets: async ({ params }) => {
+          if (!params?.region || params.region === 'planet') {
+            return { json: mirrorCatalog() };
+          }
+          await estimate.promise;
+          return { json: { ...mirrorCatalog(), freeBytes: 533_845_000_000 } };
+        },
+      });
+      await inEnglish(width, async () => {
+        await render(Page, load);
+        await showInEnglish(app);
+        await settle();
+        await preset('Custom').click();
+        await settle();
+        await page.getByRole('checkbox', { name: 'Whole world' }).click();
+        await expect
+          .poll(() => api.getGeocoderPresets.calls.some(({ params }) => params?.region === 'europe'))
+          .toBe(true);
+        const before = await takeLayout(section());
+
+        estimate.resolve();
+        await settle();
+
+        expect(await movedSince(before)).toEqual([]);
+      });
+    },
+  );
 });

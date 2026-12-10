@@ -3,6 +3,7 @@ import en from '#i18n/en.json';
 import es from '#i18n/es.json';
 import ru from '#i18n/ru.json';
 import { queryClient } from '#lib/queries/client.ts';
+import { QueryKeys } from '#lib/queries/query-keys.ts';
 import { getServerConfigQuery } from '#lib/queries/server-info.query.ts';
 import { Route } from '#lib/route.ts';
 import { localeSetting } from '#lib/stores/preferences.store.ts';
@@ -1613,6 +1614,128 @@ test.for(viewports)(
       await settle();
 
       await expect.element(page.getByText(/7 photos with GPS data/)).toBeVisible();
+      expect(await movedSince(before)).toEqual([]);
+    });
+  },
+);
+
+const loadingStates: Record<
+  string,
+  {
+    viewport: readonly [number, number];
+    setup?: (data: MockData) => void | Promise<void>;
+    catalog?: () => GeocoderPresetsResponseDto;
+    whilePending?: () => Promise<void>;
+  }
+> = {
+  'a new install at 1280 × 760': { viewport: desktop },
+  'a new install at 390 pixels': { viewport: phone },
+  'an upgrade at 1280 × 760': { viewport: desktop, setup: upgrade },
+  'an upgrade at 390 pixels': { viewport: phone, setup: upgrade },
+  'an unreachable mirror at 1280 × 760': { viewport: desktop, catalog: unreachableMirrorCatalog },
+  'an unreachable mirror at 390 pixels': { viewport: phone, catalog: unreachableMirrorCatalog },
+  'an upgrade with an unreachable mirror at 390 pixels': {
+    viewport: phone,
+    setup: upgrade,
+    catalog: unreachableMirrorCatalog,
+  },
+  'Maximum quality picked while the sizes load': {
+    viewport: desktop,
+    whilePending: () => radio('Maximum quality').click(),
+  },
+  'Maximum quality picked while the sizes load at 390 pixels': {
+    viewport: phone,
+    whilePending: () => radio('Maximum quality').click(),
+  },
+  'Custom picked while the sizes load': { viewport: desktop, whilePending: () => radio('Custom').click() },
+};
+
+test.for(Object.keys(loadingStates))(
+  'keeps every box on the page in place when the mirror answers, with %s',
+  async (state, { data, api, render, settle }) => {
+    const { viewport, setup, catalog = mirrorCatalog, whilePending } = loadingStates[state];
+    const answer = catalogLater(api, catalog);
+    api.on({
+      getGeocoderLegacyCount: async () => {
+        await answer.promise;
+        return { json: { count: data.legacyPhotoCount } };
+      },
+    });
+    await setup?.(data);
+    await inEnglish(viewport, async () => {
+      await render(Page, load);
+      await expect.element(radio('Cities')).toBeVisible();
+      await whilePending?.();
+      const before = await takeLayout(document.body);
+
+      answer.resolve();
+      await settle();
+
+      expect(await movedSince(before)).toEqual([]);
+    });
+  },
+);
+
+test.for(viewports)(
+  'keeps every box on the page in place while the free space for updates is sized, at $size',
+  async ({ viewport }, { api, render, settle }) => {
+    let sized = false;
+    const answer = catalogLater(api, () => {
+      const catalog = mirrorCatalog();
+      if (!sized) {
+        Object.assign(catalog.presets[0], { updateBytes: null, updateBytesPending: true });
+      }
+      return catalog;
+    });
+    await inEnglish(viewport, async () => {
+      await render(Page, load);
+      await expect.element(radio('Cities')).toBeVisible();
+      const pane = page.elementLocator(document.querySelector('[data-pane="cities"]')!);
+      const before = await takeLayout(document.body);
+
+      answer.resolve();
+      await settle();
+      await expect.element(pane.getByText(/377\.9\sMiB/)).not.toBeInTheDocument();
+      const checking = await movedSince(before);
+      sized = true;
+      await queryClient.refetchQueries({ queryKey: QueryKeys.geocoderPresets() });
+      await settle();
+
+      await expect.element(pane.getByText(/377\.9\sMiB/)).toBeVisible();
+      expect({ checking, sized: await movedSince(before) }).toEqual({ checking: [], sized: [] });
+    });
+  },
+);
+
+test.for(viewports)(
+  'keeps every box on the page in place while Custom checks the sizes of a region, at $size',
+  async ({ viewport }, { api, render, settle }) => {
+    const estimate = Promise.withResolvers<void>();
+    onTestFinished(() => estimate.resolve());
+    api.on({
+      getGeocoderPresets: async ({ params }) => {
+        if (!params?.region) {
+          return { json: mirrorCatalog() };
+        }
+        await estimate.promise;
+        return { json: { ...mirrorCatalog(), freeBytes: 533_845_000_000 } };
+      },
+    });
+    await inEnglish(viewport, async () => {
+      await render(Page, load);
+      await settle();
+      await radio('Custom').click();
+      const checking = page
+        .elementLocator(document.querySelector('[data-pane="custom"]')!)
+        .getByText('Checking sizes…');
+      await page.getByRole('combobox', { name: 'Region' }).selectOptions('europe');
+      await expect.element(checking).toBeVisible();
+      const before = await takeLayout(document.body);
+
+      estimate.resolve();
+      await settle();
+
+      await expect.element(checking).not.toBeVisible();
       expect(await movedSince(before)).toEqual([]);
     });
   },
