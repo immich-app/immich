@@ -35,4 +35,4 @@ run = "wrangler pages deploy build --project-name=${PROJECT_NAME} --branch=${BRA
 
 [tools]
 "aqua:vale-cli/vale" = "3.28.1"
-wrangler = "4.165.0"
+wrangler = "4.170.0"

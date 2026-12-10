@@ -18,6 +18,7 @@ import {
   type ActivityCreateDto,
   type ActivityResponseDto,
   type AdminConfigDto,
+  type AdminConfigFieldDto,
   type AlbumResponseDto,
   type AlbumUserRole,
   type ApiKeyResponseDto,
@@ -167,11 +168,14 @@ export class MockData {
   readonly publicConfig = payload.publicConfig();
   readonly userConfig = payload.userConfig();
   readonly serverFeatures = payload.serverFeatures();
+  readonly futoBackupsIntegrations = payload.futoBackupsIntegrations();
+  readonly futoBackupsStatus = payload.futoBackupsStatus();
   readonly aboutInfo = payload.aboutInfo();
   readonly storage = payload.storage();
   readonly versionHistory = payload.versionHistory();
   readonly mediaTypes = payload.mediaTypes();
   adminConfig = payload.adminConfig();
+  adminConfigFields: AdminConfigFieldDto[] = [];
   readonly serverVersion = payload.serverVersion();
   readonly queues = payload.queues();
   readonly notifications = payload.notifications();
@@ -954,7 +958,11 @@ export class MockData {
 
       const existing = asset.tags ?? [];
       const added = tags.filter((tag) => existing.every(({ id }) => id !== tag.id));
-      count += added.length;
+      if (added.length === 0) {
+        continue;
+      }
+
+      count++;
       this.assets.set(assetId, { ...asset, tags: [...existing, ...added] });
     }
     return count;
@@ -1572,8 +1580,7 @@ export class MockData {
     const items = matches.slice((page - 1) * size, page * size);
     const nextPage = matches.length > page * size ? String(page + 1) : null;
     return {
-      albums: { total: 0, count: 0, items: [], facets: [] },
-      assets: { count: items.length, items, facets: [], nextPage, nextCursor: null },
+      assets: { count: items.length, items, nextPage, nextCursor: null },
     };
   }
 

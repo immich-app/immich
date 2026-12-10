@@ -35,7 +35,7 @@
       allowUpload,
       allowDownload,
       showMetadata,
-      slug: slug.trim() ?? null,
+      slug: slug.trim() || null,
     };
     await executeMutation(updateSharedLinkMutation, [{ id: sharedLink.id, sharedLinkEditDto }], { onSuccess: onClose });
   };

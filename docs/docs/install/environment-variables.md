@@ -37,7 +37,7 @@ These environment variables are used by the `docker-compose.yml` file and do **N
 | `IMMICH_LOG_FORMAT`                 | Log output format (`console`, `json`)                                                                                                                  |          `console`           | server                   | api, microservices |
 | `IMMICH_MEDIA_LOCATION`             | Media location inside the container ⚠️**You probably shouldn't set this**<sup>\*2</sup>⚠️                                                              |           `/data`            | server                   | api, microservices |
 | `IMMICH_CONFIG_FILE`                | Path to config file                                                                                                                                    |                              | server                   | api, microservices |
-| `IMMICH_HELMET_FILE`                | Path to a JSON file with [helmet](https://www.npmjs.com/package/helmet) options. Set to `false` to disable. Set to `true` to use `server/helmet.json`. |           `false`            | server                   | api                |
+| `IMMICH_HELMET_FILE`                | Path to a JSON file with [helmet](https://www.npmjs.com/package/helmet) options. Set to `false` to disable. Set to `true` to use `server/helmet.json`. |            `true`            | server                   | api                |
 | `NO_COLOR`                          | Set to `true` to disable color-coded log output                                                                                                        |           `false`            | server, machine learning |                    |
 | `CPU_CORES`                         | Number of cores available to the Immich server                                                                                                         | auto-detected CPU core count | server                   |                    |
 | `IMMICH_API_METRICS_PORT`           | Port for the OTEL metrics                                                                                                                              |            `8081`            | server                   | api                |
@@ -51,6 +51,53 @@ These environment variables are used by the `docker-compose.yml` file and do **N
 `TZ` is used by `exiftool` as a fallback in case the timezone cannot be determined from the image metadata. It is also used for logfile timestamps and cron job execution.
 
 \*2: This path is where the Immich code looks for the files, which is internal to the Docker container. Setting it to a path on your host will certainly break things, you should use the `UPLOAD_LOCATION` variable instead.
+
+## System config
+
+Every setting from the [config file](/install/config-file.md) can also be set with an environment variable. The name is `IMMICH_CONFIG_` followed by the path of the property in upper snake case:
+
+| Property                                     | Variable                                                      |
+| :------------------------------------------- | :------------------------------------------------------------ |
+| `ffmpeg.crf`                                 | `IMMICH_CONFIG_FFMPEG_CRF`                                    |
+| `trash.enabled`                              | `IMMICH_CONFIG_TRASH_ENABLED`                                 |
+| `oauth.clientSecret`                         | `IMMICH_CONFIG_OAUTH_CLIENT_SECRET`                           |
+| `machineLearning.urls`                       | `IMMICH_CONFIG_MACHINE_LEARNING_URLS`                         |
+| `machineLearning.facialRecognition.minScore` | `IMMICH_CONFIG_MACHINE_LEARNING_FACIAL_RECOGNITION_MIN_SCORE` |
+
+| Type    | Example                                                                                            |
+| :------ | :------------------------------------------------------------------------------------------------- |
+| Text    | `IMMICH_CONFIG_FFMPEG_PRESET=ultrafast`                                                            |
+| Number  | `IMMICH_CONFIG_FFMPEG_CRF=28`                                                                      |
+| Boolean | `IMMICH_CONFIG_TRASH_ENABLED=false`                                                                |
+| List    | `IMMICH_CONFIG_FFMPEG_ACCEPTED_VIDEO_CODECS=h264,hevc` or a JSON array such as `["h264","hevc"]`   |
+| Empty   | `IMMICH_CONFIG_OAUTH_DEFAULT_STORAGE_QUOTA=null` for a property that can be empty, `[]` for a list |
+
+- Environment variables override the config file, which overrides settings saved from the web UI.
+- A property set this way cannot be changed from the web UI. It is shown as locked, with the name of the variable.
+- A variable with an empty value is ignored.
+- A list of numbers must be a JSON array, for example `[480,720]`.
+- An invalid value stops the server from starting. A variable that matches no property is logged as a warning.
+
+```
+Invalid config environment variables:
+  IMMICH_CONFIG_FFMPEG_CRF=99: Too big: expected number to be <=51
+```
+
+:::info
+When running multiple immich-server containers (e.g., a separate microservices worker), ensure that all get the same environment variables.
+:::
+
+### Deprecated variables
+
+These variables still work on the server, and log a warning at startup. Use the new name instead.
+
+| Deprecated                        | Use instead                              |
+| :-------------------------------- | :--------------------------------------- |
+| `IMMICH_LOG_LEVEL`                | `IMMICH_CONFIG_LOGGING_LEVEL`            |
+| `IMMICH_MACHINE_LEARNING_ENABLED` | `IMMICH_CONFIG_MACHINE_LEARNING_ENABLED` |
+| `IMMICH_MACHINE_LEARNING_URL`     | `IMMICH_CONFIG_MACHINE_LEARNING_URLS`    |
+
+`IMMICH_LOG_LEVEL` is still the way to set the log level of the machine learning container.
 
 ## Workers
 
@@ -179,7 +226,7 @@ Redis (Sentinel) URL example JSON before encoding:
 | `MACHINE_LEARNING_RKNN`                                     | Enable RKNN hardware acceleration if supported                                                      |           `True`            | machine learning |
 | `MACHINE_LEARNING_RKNN_THREADS`                             | Number of RKNN contexts per model, which share its weights                                          |     number of NPU cores     | machine learning |
 | `MACHINE_LEARNING_MODEL_ARENA`                              | Pre-allocates CPU memory to avoid memory fragmentation                                              |            true             | machine learning |
-| `MACHINE_LEARNING_MODEL_REVISION`                           | Model revision to download; `main` selects the original exports and `v2` selects the newer exports  |           `main`            | machine learning |
+| `MACHINE_LEARNING_MODEL_REVISION`                           | Model revision to download; `main` selects the original exports and `v2` selects the newer exports  |            `v2`             | machine learning |
 
 \*1: It is recommended to begin with this parameter when changing the concurrency levels of the machine learning service and then tune the other ones.
 

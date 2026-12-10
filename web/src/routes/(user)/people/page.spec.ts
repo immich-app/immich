@@ -166,3 +166,12 @@ test('loads the people matching the filters in the url', async ({ router, render
 
   expect(api.getAllPeople).toHaveBeenCalledWith({ params: { withHidden: true, isFavorite: true, name: 'ali' } });
 });
+
+test('fills the search input with the name from the url', async ({ router, render, settle, app }) => {
+  await router.goto(`${Route.people()}?searchedPeople=alec`);
+
+  await render(Page, load);
+  await settle();
+
+  await expect.element(app.people.searchInput).toHaveValue('alec');
+});

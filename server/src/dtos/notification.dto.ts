@@ -21,6 +21,11 @@ export class EmailTemplateParamDto extends createZodDto({
   name: z.enum(EmailTemplate).describe('Email template name').meta({ id: 'EmailTemplate' }),
 }) {}
 
+export class AppriseTagsResponseDto extends createZodDto({
+  enabled: z.boolean().describe('Whether the Apprise configuration set by the administrator can be used'),
+  tags: z.array(z.string()).describe('Tags in that configuration'),
+}) {}
+
 export class NotificationDto extends createZodDto({
   id: z.uuidv4().describe('Notification ID'),
   createdAt: isoDatetimeToDate.describe('Creation date'),

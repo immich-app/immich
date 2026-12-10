@@ -97,6 +97,42 @@ describe(CliService.name, () => {
     });
   });
 
+  describe('enableSetup', () => {
+    it('should make setup available again once it is complete', async () => {
+      mocks.systemMetadata.get.mockResolvedValue({ isComplete: true });
+
+      await expect(sut.enableSetup()).resolves.toEqual({ alreadyEnabled: false });
+
+      expect(mocks.systemMetadata.delete).toHaveBeenCalledWith(SystemMetadataKey.Setup);
+    });
+
+    it('should not do anything if setup is not complete', async () => {
+      mocks.systemMetadata.get.mockResolvedValue(null);
+
+      await expect(sut.enableSetup()).resolves.toEqual({ alreadyEnabled: true });
+
+      expect(mocks.systemMetadata.delete).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('disableSetup', () => {
+    it('should mark setup as complete', async () => {
+      mocks.systemMetadata.get.mockResolvedValue(null);
+
+      await expect(sut.disableSetup()).resolves.toEqual({ alreadyDisabled: false });
+
+      expect(mocks.systemMetadata.set).toHaveBeenCalledWith(SystemMetadataKey.Setup, { isComplete: true });
+    });
+
+    it('should not do anything if setup is already complete', async () => {
+      mocks.systemMetadata.get.mockResolvedValue({ isComplete: true });
+
+      await expect(sut.disableSetup()).resolves.toEqual({ alreadyDisabled: true });
+
+      expect(mocks.systemMetadata.set).not.toHaveBeenCalled();
+    });
+  });
+
   describe('disableMaintenanceMode', () => {
     it('should not do anything if not in maintenance mode', async () => {
       mocks.systemMetadata.get.mockResolvedValue({ isMaintenanceMode: false });

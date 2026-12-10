@@ -382,6 +382,18 @@ export enum StorageFolder {
 
 export const StorageFolderSchema = z.enum(StorageFolder).describe('Storage folder').meta({ id: 'StorageFolder' });
 
+export enum ConfigSource {
+  Default = 'default',
+  Database = 'database',
+  File = 'file',
+  Env = 'env',
+}
+
+export const ConfigSourceSchema = z
+  .enum(ConfigSource)
+  .describe('Where a configuration value comes from')
+  .meta({ id: 'ConfigSource' });
+
 export enum SystemMetadataKey {
   MediaLocation = 'MediaLocation',
   ReverseGeocodingState = 'reverse-geocoding-state',
@@ -389,6 +401,7 @@ export enum SystemMetadataKey {
   MemoriesState = 'memories-state',
   AdminOnboarding = 'admin-onboarding',
   MaintenanceMode = 'maintenance-mode',
+  Setup = 'setup',
   SystemConfig = 'system-config',
   SystemFlags = 'system-flags',
   VersionCheckState = 'version-check-state',
@@ -959,6 +972,7 @@ export enum JobName {
   SessionCleanup = 'SessionCleanup',
 
   SendMail = 'SendMail',
+  SendApprise = 'SendApprise',
 
   SidecarQueueAll = 'SidecarQueueAll',
   SidecarCheck = 'SidecarCheck',
@@ -1069,6 +1083,7 @@ export enum ExitCode {
 
 export enum SyncRequestType {
   AlbumsV2 = 'AlbumsV2',
+  AlbumsV3 = 'AlbumsV3',
   AlbumUsersV1 = 'AlbumUsersV1',
   AlbumToAssetsV1 = 'AlbumToAssetsV1',
   AlbumAssetsV2 = 'AlbumAssetsV2',
@@ -1140,6 +1155,7 @@ export enum SyncEntityType {
 
   AlbumV1 = 'AlbumV1',
   AlbumV2 = 'AlbumV2',
+  AlbumV3 = 'AlbumV3',
   AlbumDeleteV1 = 'AlbumDeleteV1',
 
   AlbumUserV1 = 'AlbumUserV1',
@@ -1353,6 +1369,7 @@ export enum ServerFeatureLevel {
   FeatureLevel = 1,
   Passkeys = 2,
   SyncPendingReset = 3,
+  AlbumPinning = 4,
 }
 
 export const ServerFeatureLevelSchema = z
