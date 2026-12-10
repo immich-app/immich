@@ -1,3 +1,4 @@
+import type { Encode, Fit, Bitmap as NativeBitmap } from '@immich/native-core';
 import { WorkflowTrigger } from '@immich/plugin-sdk';
 import { ShallowDehydrateObject } from 'kysely';
 import { Mocked } from 'vitest';
@@ -18,11 +19,8 @@ import {
   ColorTransfer,
   DvProfile,
   DvSignalCompatibility,
-  ExifOrientation,
   H264Profile,
   HevcProfile,
-  ImageEffort,
-  ImageFormat,
   IntegrityReport,
   JobName,
   MemoryType,
@@ -45,45 +43,16 @@ export type DeepPartial<T> = T extends Date
 
 export type RepositoryInterface<T extends object> = Pick<T, keyof T>;
 
-export type ImageOptions = {
-  format: ImageFormat;
-  quality: number;
-  progressive?: boolean;
-  effort: ImageEffort;
-  decodingTier: 0 | 1 | 2 | 3 | 4;
-};
-
-export type FullsizeImageOptions = ImageOptions & { enabled: boolean };
-
-export type RawImageInfo = {
-  width: number;
-  height: number;
-  channels: 1 | 2 | 3 | 4;
-};
-
-export type Bitmap = {
-  data: Buffer;
-  info: RawImageInfo;
-};
-
-type ImageColorOptions = {
-  colorspace: string;
-  processInvalidImages: boolean;
-};
-
-export interface DecodeToBufferOptions extends ImageColorOptions {
-  size?: number;
-  orientation?: ExifOrientation;
-}
+export type Bitmap = NativeBitmap & Disposable;
 
 export type TransformOptions = {
   size?: number;
-  fit?: 'inside' | 'outside';
+  fit?: Fit;
   edits?: AssetEditActionItem[];
 };
 
-export type GenerateThumbnailOptions = ImageOptions & ImageColorOptions & TransformOptions;
-export type GenerateThumbhashOptions = ImageColorOptions & Pick<TransformOptions, 'edits'>;
+export type GenerateThumbnailOptions = Encode & TransformOptions;
+export type GenerateThumbhashOptions = Pick<TransformOptions, 'edits'>;
 
 export interface VideoStreamInfo {
   index: number;
@@ -270,6 +239,13 @@ export interface IEmailJob {
   imageAttachments?: EmailImageAttachment[];
 }
 
+export type IAppriseJob = {
+  recipientId: string;
+  title: string;
+  body: string;
+  type?: 'info' | 'success' | 'warning' | 'failure';
+};
+
 export interface INotifySignupJob extends IEntityJob {
   password?: string;
 }
@@ -418,6 +394,7 @@ export type JobItem =
 
   // Notification
   | { name: JobName.SendMail; data: IEmailJob }
+  | { name: JobName.SendApprise; data: IAppriseJob }
   | { name: JobName.NotifyAlbumInvite; data: INotifyAlbumInviteJob }
   | { name: JobName.NotifyAlbumUpdate; data: INotifyAlbumUpdateJob }
   | { name: JobName.NotifyUserSignup; data: INotifySignupJob }
@@ -540,6 +517,7 @@ export interface SystemMetadata extends Record<SystemMetadataKey, Record<string,
   [SystemMetadataKey.License]: { licenseKey: string; activationKey: string; activatedAt: Date };
   [SystemMetadataKey.MaintenanceMode]: MaintenanceModeState;
   [SystemMetadataKey.MediaLocation]: MediaLocation;
+  [SystemMetadataKey.Setup]: { isComplete: true };
   [SystemMetadataKey.ReverseGeocodingState]: { lastUpdate?: string; lastImportFileName?: string };
   [SystemMetadataKey.SystemConfig]: DeepPartial<SystemConfig>;
   [SystemMetadataKey.SystemFlags]: DeepPartial<SystemFlags>;
@@ -582,6 +560,14 @@ export type UserPreferences = {
     enabled: boolean;
     albumInvite: boolean;
     albumUpdate: boolean;
+  };
+  appriseNotifications: {
+    enabled: boolean;
+    albumInvite: boolean;
+    albumUpdate: boolean;
+    urls: string[];
+    useServerConfig: boolean;
+    tag: string;
   };
   download: {
     archiveSize: number;

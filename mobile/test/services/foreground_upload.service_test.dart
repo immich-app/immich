@@ -44,7 +44,6 @@ void main() {
     await SettingsRepository.ensureInitialized(db);
 
     await Store.put(StoreKey.serverEndpoint, 'http://demo.immich.app');
-    await Store.put(StoreKey.deviceId, 'device-id');
 
     registerFallbackValue(File('file'));
     registerFallbackValue(<String, String>{});

@@ -2,24 +2,21 @@
   import ImageThumbnail from '#lib/components/assets/thumbnail/ImageThumbnail.svelte';
   import UserPageLayout from '#lib/components/layouts/UserPageLayout.svelte';
   import { ToggleVisibility } from '#lib/constants.ts';
-  import { executeMutation, queryClient } from '#lib/queries/client.ts';
+  import { createInfiniteQuery, executeMutation } from '#lib/queries/client.ts';
   import { getAllPeoplePagesQuery, updatePeopleMutation } from '#lib/queries/person.query.ts';
+  import { Route } from '#lib/route.ts';
   import { locale } from '#lib/stores/preferences.store.ts';
   import { getPeopleThumbnailUrl } from '#lib/utils.ts';
   import { handleError } from '#lib/utils/handle-error.ts';
   import { type BulkIdResponseDto, type PersonResponseDto } from '@immich/sdk';
   import { Button, IconButton, toastManager } from '@immich/ui';
   import { mdiClose, mdiEye, mdiEyeOff, mdiEyeSettings, mdiRestart } from '@mdi/js';
-  import { createInfiniteQuery } from '@tanstack/svelte-query';
   import { t } from 'svelte-i18n';
   import { SvelteMap } from 'svelte/reactivity';
   import { goto } from '$app/navigation';
   import PeopleInfiniteScroll from '../PeopleInfiniteScroll.svelte';
 
-  const query = createInfiniteQuery(
-    () => getAllPeoplePagesQuery({ withHidden: true }),
-    () => queryClient,
-  );
+  const query = createInfiniteQuery(() => getAllPeoplePagesQuery({ withHidden: true }));
   const people = $derived(query.data?.pages.flatMap((page) => page.people) ?? []);
   const totalPeopleCount = $derived(query.data?.pages[0].total ?? 0);
   let toggleVisibility = $state(ToggleVisibility.SHOW_ALL);
@@ -54,7 +51,7 @@
   const handleSaveVisibility = async () => {
     const changes = Array.from(overrides, ([id, isHidden]) => ({ id, isHidden }));
     if (changes.length === 0) {
-      await goto('/people');
+      await goto(Route.people());
       return;
     }
 
@@ -66,7 +63,7 @@
         onSuccess: (results) => {
           showVisibilityToasts(results);
           overrides.clear();
-          void goto('/people');
+          void goto(Route.people());
         },
         onError: (error) =>
           handleError(error, $t('errors.unable_to_change_visibility', { values: { count: changes.length } })),
@@ -110,7 +107,7 @@
           variant="ghost"
           aria-label={$t('close')}
           icon={mdiClose}
-          onclick={() => goto('/people')}
+          href={Route.people()}
         />
         <IconButton
           shape="round"

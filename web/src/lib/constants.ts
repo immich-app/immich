@@ -77,6 +77,7 @@ export const timeDebounceOnSearch: number = 300;
 export const resourceUpdateBatchDelay = 500;
 export const correlationIdHeader = 'X-Correlation-ID';
 export const workflowLogsPageSize = 50;
+export const tagChangeConfirmationThreshold = 40;
 
 export const fallbackLocale = {
   code: 'en-US',

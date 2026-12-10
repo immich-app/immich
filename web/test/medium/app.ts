@@ -37,7 +37,7 @@ export const createApp = (page: Page, data: MockData) => {
       search: (query: string) => dialog.getByRole('textbox').fill(query),
       item: (title: string) => dialog.getByRole('button').filter({ has: page.getByText(title, { exact: true }) }),
       pressEnterOn: async (title: string) => {
-        const titles = await dialog.getByRole('button').allInnerTexts();
+        const titles = await dialog.getByRole('button').or(dialog.getByRole('link')).allInnerTexts();
         const index = titles.findIndex((text) => text.split('\n', 1)[0] === title);
         for (let step = 0; step < index; step++) {
           await page.keyboard.press('ArrowDown');
@@ -70,7 +70,7 @@ export const createApp = (page: Page, data: MockData) => {
         downloadMenuItem: page.getByRole('menuitem', { name: 'download', exact: true }),
       },
       users: {
-        createUserButton: button('create_user'),
+        createUserLink: page.getByRole('link', { name: 'create_user', exact: true }),
         restoreButton: button('restore'),
         editButton: button('edit'),
         deleteButton: button('delete'),
@@ -129,7 +129,7 @@ export const createApp = (page: Page, data: MockData) => {
     },
 
     tags: {
-      child: (name: string) => page.getByRole('main').getByRole('button', { name, exact: true }),
+      child: (name: string) => page.getByRole('main').getByRole('link', { name, exact: true }),
     },
 
     folders: createFolders(page),
@@ -160,6 +160,10 @@ export const createApp = (page: Page, data: MockData) => {
       activity: {
         commentsButton: page.getByRole('button', { name: 'activity', exact: true }),
       },
+    },
+
+    map: {
+      markers: page.locator('.maplibregl-marker'),
     },
 
     memories: {
@@ -197,6 +201,8 @@ export const createApp = (page: Page, data: MockData) => {
       progressSteps: memoryRoot.getByRole('link', { name: 'view', exact: true }),
       favoriteButton: memoryRoot.getByRole('button', { name: 'favorite', exact: true }),
       unfavoriteButton: memoryRoot.getByRole('button', { name: 'unfavorite', exact: true }),
+      viewInTimelineLink: memoryRoot.getByRole('link', { name: 'view_in_timeline', exact: true }),
+      place: (name: string) => memoryRoot.getByText(name),
       removeMemory: async () => {
         await memoryRoot.getByRole('button', { name: 'menu', exact: true }).click();
         await page.getByRole('menuitem', { name: 'remove_memory', exact: true }).click();
@@ -507,6 +513,12 @@ const createViewer = (page: Page) => {
     await page.getByRole('menuitem', { name, exact: true }).click();
   };
 
+  const moreMenuItemWithKeyboard = async (name: string) => {
+    await page.getByLabel('more', { exact: true }).click();
+    await page.getByRole('menuitem', { name, exact: true }).hover();
+    await page.keyboard.press('Enter');
+  };
+
   const media = (asset: Asset) =>
     content
       .locator(`img[src*="/assets/${asset.id}/thumbnail"], video[poster*="/assets/${asset.id}/thumbnail"]`)
@@ -567,7 +579,7 @@ const createViewer = (page: Page) => {
     removeTagButton: page.getByTestId('detail-panel-tags').getByRole('button', { name: 'remove_tag', exact: true }),
     tagAssets: {
       input: page.getByRole('dialog').getByLabel('tag', { exact: true }),
-      submitButton: page.getByRole('dialog').getByRole('button', { name: 'tag_assets', exact: true }),
+      submitButton: page.getByRole('dialog').getByRole('button', { name: 'save_tags', exact: true }),
       pick: async (value: string) => {
         await page.getByRole('dialog').getByLabel('tag', { exact: true }).fill(value);
         await page.getByRole('dialog').getByLabel('tag', { exact: true }).press('Enter');
@@ -618,6 +630,7 @@ const createViewer = (page: Page) => {
     openSlideshow: () => moreMenuItem('slideshow'),
     download: () => moreMenuItem('download'),
     viewInTimeline: () => moreMenuItem('view_in_timeline'),
+    viewInTimelineWithKeyboard: () => moreMenuItemWithKeyboard('view_in_timeline'),
     archive: () => moreMenuItem('to_archive'),
     unarchive: () => moreMenuItem('unarchive'),
     unstack: () => moreMenuItem('unstack'),

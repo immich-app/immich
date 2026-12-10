@@ -1,6 +1,7 @@
 <script lang="ts">
   import { authManager } from '#lib/managers/auth-manager.svelte.ts';
   import { searchManager } from '#lib/managers/search-manager.svelte.ts';
+  import { createQuery } from '#lib/queries/client.ts';
   import { getAllTagsQuery } from '#lib/queries/tag.query.ts';
   import { type PersonResponseDto } from '@immich/sdk';
   import { Button, Text } from '@immich/ui';
@@ -15,7 +16,6 @@
     mdiTagMultiple,
     mdiTune,
   } from '@mdi/js';
-  import { createQuery } from '@tanstack/svelte-query';
   import { onMount } from 'svelte';
   import { t } from 'svelte-i18n';
   import { fly } from 'svelte/transition';

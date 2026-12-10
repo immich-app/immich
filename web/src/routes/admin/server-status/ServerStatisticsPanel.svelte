@@ -1,6 +1,6 @@
 <script lang="ts">
   import ServerStatisticsCard from '#lib/components/server-statistics/ServerStatisticsCard.svelte';
-  import { createPreloadedQuery } from '#lib/queries/client.ts';
+  import { createPreloadedQuery, createQuery } from '#lib/queries/client.ts';
   import { getServerStatisticsQuery } from '#lib/queries/server-info.query.ts';
   import { searchUsersAdminQuery } from '#lib/queries/user-admin.query.ts';
   import { locale } from '#lib/stores/preferences.store.ts';
@@ -18,7 +18,6 @@
     Text,
   } from '@immich/ui';
   import { mdiCameraIris, mdiChartPie, mdiPlayCircle } from '@mdi/js';
-  import { createQuery } from '@tanstack/svelte-query';
   import { t } from 'svelte-i18n';
 
   const queries = {

@@ -59,7 +59,6 @@
     "backup_settings": "Bazanın Dump Parametrləri",
     "backup_settings_description": "Verilənlər bazasının ehtiyat nüsxə parametrləri.",
     "cleared_jobs": "{job} üçün tapşırıqlar silindi",
-    "config_set_by_file": "Konfiqurasiya hal-hazırda konfiqurasiya faylı ilə təyin olunub",
     "confirm_delete_library": "{library} kitabxanasını silmək istədiyinizə əminmisiniz?",
     "confirm_delete_library_assets": "Bu kitabxananı silmək istədiyinizə əminsiniz? {count, plural, one {# contained asset} other {all # contained assets}} Immich-dən silinəcək və geri qaytarmaq mümkün olmayacaq. Fayllar diskdə qalacaq.",
     "confirm_email_below": "Təsdiqləmək üçün aşağıya {email} yazın",

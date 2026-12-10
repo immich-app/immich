@@ -1,10 +1,22 @@
 import { BeforeUpdateTrigger, Column, ColumnOptions } from '@immich/sql-tools';
-import { CallHandler, ExecutionContext, SetMetadata, UseInterceptors, applyDecorators } from '@nestjs/common';
+import {
+  CallHandler,
+  ExecutionContext,
+  HttpException,
+  HttpStatus,
+  SetMetadata,
+  UseInterceptors,
+  applyDecorators,
+} from '@nestjs/common';
 import { ApiOperation, ApiOperationOptions, ApiTags } from '@nestjs/swagger';
+import { urlencoded } from 'body-parser';
+import type { Response } from 'express';
 import { contentSecurityPolicy } from 'helmet';
 import { chunk, flatten } from 'lodash-es';
+import { SemVer } from 'semver';
 import type { TransactionHandle } from 'src/database.js';
 import { ApiCustomExtension, ApiTag, ImmichWorker, JobName, MetadataKey, QueueName } from 'src/enum.js';
+import type { AuthRequest } from 'src/middleware/auth.guard.js';
 import { EmitEvent } from 'src/repositories/event.repository.js';
 import { immich_uuid_v7, updated_at } from 'src/schema/functions.js';
 import { restrictiveCspDirectives, type CspDirectives } from 'src/utils/helmet.js';
@@ -181,6 +193,33 @@ export const ContentSecurityPolicy = (directives: CspDirectives = {}) => {
   });
 };
 
+const formBodyParser = urlencoded({ limit: '10mb' });
+
+export const FormBody = () =>
+  UseInterceptors({
+    intercept: async (context: ExecutionContext, next: CallHandler) => {
+      const http = context.switchToHttp();
+      await new Promise<void>((resolve, reject) =>
+        formBodyParser(http.getRequest(), http.getResponse(), (error?: Error & { status?: number }) =>
+          error ? reject(new HttpException(error.message, error.status ?? HttpStatus.BAD_REQUEST)) : resolve(),
+        ),
+      );
+      return next.handle();
+    },
+  });
+
+export const CrossOriginResource = () =>
+  UseInterceptors({
+    intercept: (context: ExecutionContext, next: CallHandler) => {
+      const http = context.switchToHttp();
+      const auth = http.getRequest<AuthRequest>().user;
+      if (auth && (!auth.session || auth.session.explicit)) {
+        http.getResponse<Response>().header('Cross-Origin-Resource-Policy', 'cross-origin');
+      }
+      return next.handle();
+    },
+  });
+
 export const Endpoint = ({ history, ...options }: EndpointOptions) => {
   const decorators: MethodDecorator[] = [];
   const extensions = history?.getExtensions() ?? {};
@@ -265,12 +304,21 @@ export class HistoryBuilder {
     return this.push({ version, state: ApiState.Deprecated, replacementId });
   }
 
-  v3PatchMigration() {
+  patchMigration(rawVersion: string) {
+    const version = new SemVer(rawVersion);
     return this.push({
-      version: 'v3.0.0',
+      version: `v${version}`,
       state: 'Updated',
-      description:
-        'This endpoint now also supports PATCH, in addition to PUT. PATCH will become the default in v4, and then PUT will be dropped in v5. Please migrate accordingly.',
+      description: `This endpoint now also supports PATCH, in addition to PUT. PATCH will become the default in v${version.inc('major').major}, and then PUT will be dropped in v${version.inc('major').major}. Please migrate accordingly.`,
+    });
+  }
+
+  patchDefault(rawVersion: string) {
+    const version = new SemVer(rawVersion);
+    return this.push({
+      version: `v${version}`,
+      state: 'Updated',
+      description: `PATCH is now the default method for this endpoint. PUT is still supported but will be dropped in v${version.inc('major').major}. Please migrate accordingly.`,
     });
   }
 

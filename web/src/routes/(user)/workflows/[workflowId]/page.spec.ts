@@ -56,4 +56,27 @@ describe('workflow page', () => {
     });
     await expect.element(page.getByRole('button', { name: 'save', exact: true })).not.toBeInTheDocument();
   });
+
+  test('save is disabled until a failed save settles', async ({ data, router, render, settle, api, app, logger }) => {
+    await setup(data, router);
+    const failed = Promise.withResolvers<void>();
+    api.on({
+      updateWorkflow: async () => {
+        await failed.promise;
+        return { status: 500, json: { message: 'Server error', statusCode: 500 } };
+      },
+    });
+    await render(Page, load);
+
+    await page.getByPlaceholder('workflow_name').fill('Renamed');
+    await page.getByRole('button', { name: 'save', exact: true }).click();
+    await expect.element(page.getByRole('button', { name: 'save', exact: true })).toBeDisabled();
+    failed.resolve();
+    await settle();
+
+    await expect.element(app.toast(/Server error/)).toBeVisible();
+    await expect.element(page.getByRole('button', { name: 'save', exact: true })).toBeEnabled();
+    expect(api.updateWorkflow).toHaveBeenCalled();
+    expect(logger.error).toHaveBeenCalledWith(/handleError/);
+  });
 });

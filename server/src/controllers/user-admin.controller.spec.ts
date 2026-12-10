@@ -25,6 +25,19 @@ describe(UserAdminController.name, () => {
   });
 
   describe('POST /admin/users', () => {
+    it('should not allow an empty password', async () => {
+      const { status } = await request(ctx.getHttpServer())
+        .post(`/admin/users`)
+        .send({ name: 'Test user', email: 'test@immich.cloud', password: '' });
+      expect(status).toBe(400);
+      expect(service.create).not.toHaveBeenCalled();
+    });
+
+    it('should allow omitting the password', async () => {
+      await request(ctx.getHttpServer()).post(`/admin/users`).send({ name: 'Test user', email: 'test@immich.cloud' });
+      expect(service.create).toHaveBeenCalledWith(expect.not.objectContaining({ password: expect.anything() }));
+    });
+
     it('should allow a null pinCode', async () => {
       await request(ctx.getHttpServer()).post(`/admin/users`).send({
         name: 'Test user',
@@ -91,6 +104,14 @@ describe(UserAdminController.name, () => {
   });
 
   describe('PUT /admin/users/:id', () => {
+    it('should not allow an empty password', async () => {
+      const { status } = await request(ctx.getHttpServer())
+        .put(`/admin/users/${factory.uuid()}`)
+        .send({ password: '' });
+      expect(status).toBe(400);
+      expect(service.update).not.toHaveBeenCalled();
+    });
+
     it(`should not allow decimal quota`, async () => {
       const { status, body } = await request(ctx.getHttpServer())
         .put(`/admin/users/${factory.uuid()}`)

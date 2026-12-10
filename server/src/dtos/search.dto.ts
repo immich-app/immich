@@ -2,7 +2,6 @@ import { createZodDto } from '@immich/nestjs-standard-schema/zod';
 import z from 'zod';
 import { Place } from 'src/database.js';
 import { HistoryBuilder } from 'src/decorators.js';
-import { AlbumResponseSchema } from 'src/dtos/album.dto.js';
 import { AssetResponseSchema } from 'src/dtos/asset-response.dto.js';
 import {
   AssetOrder,
@@ -315,7 +314,7 @@ const withShapeExclusivity = <T extends z.ZodObject<z.ZodRawShape>>(schema: T) =
 };
 
 const filterField = SearchFilterSchema.optional().meta(ADDED_V3_2);
-const cursorField = z.string().min(1).optional().describe('Cursor for the next page of results').meta(ADDED_V3_2);
+const cursorField = z.string().min(1).optional().describe('Cursor for the next page of results');
 
 const RandomSearchBaseSchema = BaseSearchWithResultsSchema.extend({
   withStacked: z.boolean().optional().describe('Include stacked assets'),
@@ -338,7 +337,7 @@ const MetadataSearchSchema = withShapeExclusivity(
     order: AssetOrderSchema.optional().describe('Sort order').meta(DEPRECATED_FLAT_FIELD),
     page: z.int().min(1).optional().describe('Page number').meta(DEPRECATED_FLAT_FIELD),
     orderBy: SearchOrderSchema.optional().meta(ADDED_V3_2),
-    cursor: cursorField,
+    cursor: cursorField.meta(ADDED_V3_2),
   }),
 ).meta({ id: 'MetadataSearchDto' });
 
@@ -357,6 +356,7 @@ const SmartSearchSchema = withShapeExclusivity(
     language: z.string().optional().describe('Search language code'),
     page: z.int().min(1).optional().describe('Page number').meta(DEPRECATED_FLAT_FIELD),
     filter: filterField,
+    cursor: cursorField.meta(HistoryBuilder.v4().getExtensions()),
   }),
 ).meta({ id: 'SmartSearchDto' });
 
@@ -410,41 +410,16 @@ export function mapPlaces(place: Place): PlacesResponseDto {
   };
 }
 
-const SearchFacetCountResponseSchema = z
-  .object({
-    count: z.int().min(0).describe('Number of assets with this facet value'),
-    value: z.string().describe('Facet value'),
-  })
-  .meta({ id: 'SearchFacetCountResponseDto' });
-
-const SearchFacetResponseSchema = z
-  .object({
-    fieldName: z.string().describe('Facet field name'),
-    counts: z.array(SearchFacetCountResponseSchema),
-  })
-  .meta({ id: 'SearchFacetResponseDto' });
-
-const SearchAlbumResponseSchema = z
-  .object({
-    total: z.int().min(0).describe('Total number of matching albums'),
-    count: z.int().min(0).describe('Number of albums in this page'),
-    items: z.array(AlbumResponseSchema),
-    facets: z.array(SearchFacetResponseSchema),
-  })
-  .meta({ id: 'SearchAlbumResponseDto' });
-
 const SearchAssetResponseSchema = z
   .object({
     count: z.int().min(0).describe('Number of assets in this page'),
     items: z.array(AssetResponseSchema),
-    facets: z.array(SearchFacetResponseSchema),
     nextPage: z.string().nullable().describe('Next page token').meta(DEPRECATED_FLAT_FIELD),
     nextCursor: z.string().nullable().describe('Cursor for the next page of results').meta(ADDED_V3_2),
   })
   .meta({ id: 'SearchAssetResponseDto' });
 
 export class SearchResponseDto extends createZodDto({
-  albums: SearchAlbumResponseSchema,
   assets: SearchAssetResponseSchema,
 }) {}
 

@@ -3,7 +3,7 @@ import { DateTime } from 'luxon';
 import { SALT_ROUNDS } from 'src/constants.js';
 import { UserAdmin } from 'src/database.js';
 import { AuthDto, SignUpDto } from 'src/dtos/auth.dto.js';
-import { AuthChallengeType, AuthType, Permission } from 'src/enum.js';
+import { AuthChallengeType, AuthType, Permission, SystemMetadataKey } from 'src/enum.js';
 import { Resource } from 'src/resource-paths.js';
 import { AuthService } from 'src/services/auth.service.js';
 import type { UserMetadataItem } from 'src/types.js';
@@ -355,6 +355,7 @@ describe(AuthService.name, () => {
       });
 
       expect(mocks.user.create).toHaveBeenCalled();
+      expect(mocks.systemMetadata.set).toHaveBeenCalledWith(SystemMetadataKey.Setup, { isComplete: true });
     });
   });
 
@@ -393,6 +394,7 @@ describe(AuthService.name, () => {
         session: {
           id: session.id,
           hasElevatedPermission: false,
+          explicit: true,
         },
       });
     });
@@ -560,6 +562,7 @@ describe(AuthService.name, () => {
         session: {
           id: session.id,
           hasElevatedPermission: false,
+          explicit: false,
         },
       });
     });
@@ -1143,11 +1146,11 @@ describe(AuthService.name, () => {
       expect(mocks.oauth.getProfilePicture).toHaveBeenCalledWith(rawProfile.picture);
       expect(mocks.media.decodeImage).toHaveBeenCalledWith(
         Buffer.from(pictureBytes.buffer, pictureBytes.byteOffset, pictureBytes.byteLength),
-        expect.objectContaining({ processInvalidImages: false }),
+        expect.objectContaining({ strict: true }),
       );
       expect(mocks.media.generateThumbnail).toHaveBeenCalledWith(
         expect.anything(),
-        expect.objectContaining({ format: 'webp', processInvalidImages: false }),
+        expect.objectContaining({ format: 'webp' }),
         expect.stringContaining(`/data/profile/${user.id}/${fileId}.webp`),
       );
     });
@@ -1238,6 +1241,7 @@ describe(AuthService.name, () => {
       );
 
       expect(mocks.user.create).toHaveBeenCalledWith(expect.objectContaining({ isAdmin: true }));
+      expect(mocks.systemMetadata.set).toHaveBeenCalledWith(SystemMetadataKey.Setup, { isComplete: true });
     });
 
     it('should accept a custom role claim', async () => {
@@ -1298,6 +1302,7 @@ describe(AuthService.name, () => {
       );
 
       expect(mocks.user.create).toHaveBeenCalledWith(expect.objectContaining({ isAdmin: false }));
+      expect(mocks.systemMetadata.set).not.toHaveBeenCalledWith(SystemMetadataKey.Setup, expect.anything());
     });
 
     it('should sync the storage quota on subsequent logins when the claim is present', async () => {

@@ -7,6 +7,7 @@ import type { Call, Handler, Handlers, OperationId } from '#test/common/types.ts
 const mutationMethods = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 const readOperations = new Set<OperationId>([
   'searchAssets',
+  'queryTagsForAssets',
   'searchSmart',
   'searchLargeAssets',
   'getDownloadInfo',
@@ -57,9 +58,14 @@ export class Dispatcher {
   readonly failures: string[] = [];
   private readonly handlers = new Map<string, Handler<OperationId>>();
   private readonly spies = new Map<string, OperationSpy<OperationId>>();
+  private readonly futoBackupsReads: Map<string, unknown>;
 
   constructor(private readonly data: MockData) {
     this.on(createHandlers(data));
+    this.futoBackupsReads = new Map<string, unknown>([
+      ['/api/futo-backups/integrations', data.futoBackupsIntegrations],
+      ['/api/futo-backups/integrations/immich/status', data.futoBackupsStatus],
+    ]);
   }
 
   on(handlers: Handlers) {
@@ -110,6 +116,11 @@ export class Dispatcher {
     const activation = activationPattern.exec(url.pathname);
     if (activation) {
       return this.activate(decodeURIComponent(activation[1]));
+    }
+
+    const futoBackupsRead = method === 'GET' ? this.futoBackupsReads.get(url.pathname) : undefined;
+    if (futoBackupsRead) {
+      return { status: 200, json: futoBackupsRead };
     }
 
     const match = matchOperation(method, url.pathname);

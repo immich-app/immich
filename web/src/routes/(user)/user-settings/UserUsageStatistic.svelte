@@ -3,6 +3,7 @@
   import Skeleton from '#lib/elements/Skeleton.svelte';
   import { getAlbumStatisticsQuery } from '#lib/queries/album.query.ts';
   import { getAssetStatisticsQuery } from '#lib/queries/asset.query.ts';
+  import { createQuery } from '#lib/queries/client.ts';
   import { getMyCalendarHeatmapQuery } from '#lib/queries/user.query.ts';
   import { locale } from '#lib/stores/preferences.store.ts';
   import {
@@ -12,7 +13,6 @@
     type AssetStatsResponseDto,
   } from '@immich/sdk';
   import { Heading, Table, TableBody, TableCell, TableHeader, TableHeading, TableRow } from '@immich/ui';
-  import { createQuery } from '@tanstack/svelte-query';
   import { t } from 'svelte-i18n';
 
   const queries = {

@@ -101,6 +101,8 @@ export const createApp = () => {
     explore: {
       recentlyAdded: page.getByRole('button', { name: 'image_alt_text_date', exact: true }),
       assetViewer: page.getByTestId('viewer-content'),
+      closeViewerButton: button('go_back'),
+      unfavoriteButton: button('unfavorite'),
       person: (name: string) => main.getByRole('link').filter({ hasText: name }),
     },
     places: {
@@ -164,10 +166,27 @@ export const createApp = () => {
           presetSelect: page.getByRole('combobox', { name: 'preset', exact: true }),
           templateInput: page.getByRole('textbox', { name: 'template', exact: true }),
         },
+        trash: {
+          enabledSwitch: page.getByRole('switch', { name: 'admin.trash_enabled_description', exact: true }),
+          daysInput: page.getByRole('spinbutton', { name: 'admin.trash_number_of_days', exact: true }),
+        },
+        machineLearning: {
+          urlInput: (index: number) => page.getByRole('textbox', { name: 'url', exact: true }).nth(index),
+          removeUrlButton: (index: number) => button('remove').nth(index),
+          addUrlButton: button('add_url'),
+        },
+        backup: {
+          cronPresetSelect: page.getByRole('combobox', { name: 'admin.cron_expression_presets', exact: true }),
+          cronInput: page.getByRole('textbox', { name: 'admin.cron_expression', exact: true }),
+        },
         notifications: {
           secureSwitch: page.getByRole('switch', { name: 'admin.notification_email_secure', exact: true }),
           sendTestEmailButton: button('admin.notification_email_sent_test_email_button'),
-          testEmailButton: button('admin.notification_email_test_email'),
+          appriseTimeoutInput: page.getByRole('spinbutton', {
+            name: 'admin.notification_apprise_timeout',
+            exact: true,
+          }),
+          sendTestAppriseButton: button('admin.notification_apprise_sent_test_button'),
         },
       },
     },
@@ -175,6 +194,7 @@ export const createApp = () => {
       descriptionInput: page.getByTestId('autogrow-textarea'),
     },
     sharedLinkForm: {
+      slugInput: dialog.getByLabelText('shared_link_custom_url_title', { exact: true }),
       descriptionInput: dialog.getByLabelText('description', { exact: true }),
       passwordInput: dialog.getByLabelText('password', { exact: true }),
     },
@@ -216,7 +236,7 @@ export const createApp = () => {
       editButton: button('edit_tag'),
       deleteButton: button('delete_tag'),
       explorerLink: (name: string) => sidebar.getByRole('link', { name, exact: true }),
-      child: (name: string) => main.getByRole('button', { name, exact: true }),
+      child: (name: string) => main.getByRole('link', { name, exact: true }),
       form: {
         tagInput: page.getByLabelText('tag', { exact: true }),
         nameInput: page.getByLabelText('name', { exact: true }),
@@ -264,6 +284,7 @@ export const createApp = () => {
       signUpButton: button('sign_up'),
       changePasswordButton: button('to_change_password'),
       button,
+      link: (name: string) => page.getByRole('link', { name, exact: true }),
       text: (text: string) => page.getByText(text, { exact: true }),
     },
     settings: {
@@ -331,6 +352,7 @@ export const createApp = () => {
     },
     people: {
       filterSharedByButton: page.getByRole('button', { name: /^shared_by/ }),
+      searchInput: page.getByPlaceholder('search_people'),
       nameInput: (index: number) => main.getByPlaceholder('add_a_name').nth(index),
       cardMenuButton: (index: number) => button('show_person_options').nth(index),
       menuItem: (name: string) => page.getByRole('menuitem', { name, exact: true }),

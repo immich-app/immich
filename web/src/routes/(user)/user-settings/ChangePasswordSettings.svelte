@@ -1,7 +1,7 @@
 <script lang="ts">
   import { changePasswordMutation } from '#lib/queries/auth.query.ts';
+  import { createMutation } from '#lib/queries/client.ts';
   import { Button, Field, PasswordInput, Switch } from '@immich/ui';
-  import { createMutation } from '@tanstack/svelte-query';
   import { t } from 'svelte-i18n';
   import { fade } from 'svelte/transition';
 

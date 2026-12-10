@@ -429,6 +429,11 @@
           {
             "state": "Alpha",
             "version": "v3.2.0"
+          },
+          {
+            "description": "This endpoint now also supports PATCH, in addition to PUT. PATCH will become the default in v5, and then PUT will be dropped in v6. Please migrate accordingly.",
+            "state": "Updated",
+            "version": "v4.0.0"
           }
         ],
         "x-immich-permission": "adminConfig.update",
@@ -476,6 +481,56 @@
           {
             "state": "Alpha",
             "version": "v3.2.0"
+          }
+        ],
+        "x-immich-permission": "adminConfig.read",
+        "x-immich-state": "Alpha"
+      }
+    },
+    "/admin/config/fields": {
+      "get": {
+        "description": "Retrieve, for every configuration property, the effective value, every source that sets it (default, database, config file, or environment variable), and whether it can be changed.",
+        "operationId": "getAdminConfigFields",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/AdminConfigFieldDto"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          },
+          {
+            "api_key": []
+          }
+        ],
+        "summary": "Get the admin configuration fields",
+        "tags": [
+          "Config (admin)"
+        ],
+        "x-immich-admin-only": true,
+        "x-immich-history": [
+          {
+            "state": "Added",
+            "version": "v4.0.0"
+          },
+          {
+            "state": "Alpha",
+            "version": "v4.0.0"
           }
         ],
         "x-immich-permission": "adminConfig.read",
@@ -1487,6 +1542,56 @@
         "x-immich-state": "Internal"
       }
     },
+    "/admin/notifications/test-apprise": {
+      "post": {
+        "description": "Check that the Apprise API server can be reached with the provided login, without sending anything.",
+        "operationId": "sendTestAppriseAdmin",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdminConfigAppriseDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          },
+          {
+            "api_key": []
+          }
+        ],
+        "summary": "Test Apprise connection",
+        "tags": [
+          "Notifications (admin)"
+        ],
+        "x-immich-admin-only": true,
+        "x-immich-history": [
+          {
+            "state": "Added",
+            "version": "v4.0.0"
+          },
+          {
+            "state": "Beta",
+            "version": "v4.0.0"
+          }
+        ],
+        "x-immich-permission": "notification.create",
+        "x-immich-state": "Beta"
+      }
+    },
     "/admin/notifications/test-email": {
       "post": {
         "description": "Send a test email using the provided SMTP configuration.",
@@ -1813,7 +1918,7 @@
         "x-immich-permission": "adminUser.read",
         "x-immich-state": "Stable"
       },
-      "put": {
+      "patch": {
         "description": "Update an existing user.",
         "operationId": "updateUserAdmin",
         "parameters": [
@@ -1883,6 +1988,11 @@
             "description": "This endpoint now also supports PATCH, in addition to PUT. PATCH will become the default in v4, and then PUT will be dropped in v5. Please migrate accordingly.",
             "state": "Updated",
             "version": "v3.0.0"
+          },
+          {
+            "description": "PATCH is now the default method for this endpoint. PUT is still supported but will be dropped in v5. Please migrate accordingly.",
+            "state": "Updated",
+            "version": "v4.0.0"
           }
         ],
         "x-immich-permission": "adminUser.update",
@@ -2041,7 +2151,7 @@
         "x-immich-permission": "adminUser.read",
         "x-immich-state": "Stable"
       },
-      "put": {
+      "patch": {
         "description": "Update the preferences of a specific user.",
         "operationId": "updateUserPreferencesAdmin",
         "parameters": [
@@ -2111,6 +2221,11 @@
             "description": "This endpoint now also supports PATCH, in addition to PUT. PATCH will become the default in v4, and then PUT will be dropped in v5. Please migrate accordingly.",
             "state": "Updated",
             "version": "v3.0.0"
+          },
+          {
+            "description": "PATCH is now the default method for this endpoint. PUT is still supported but will be dropped in v5. Please migrate accordingly.",
+            "state": "Updated",
+            "version": "v4.0.0"
           }
         ],
         "x-immich-permission": "adminUser.update",
@@ -3035,11 +3150,13 @@
             }
           },
           {
-            "description": "Album user ID, or \"me\" to reference the current user.",
+            "description": "Album user ID",
             "in": "path",
             "name": "userId",
             "required": true,
             "schema": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
               "type": "string"
             },
             "x-immich-history": [
@@ -3047,6 +3164,11 @@
                 "description": "\"me\" as a value is deprecated",
                 "state": "Updated",
                 "version": "v3"
+              },
+              {
+                "description": "\"me\" is no longer supported; use the user ID instead",
+                "state": "Updated",
+                "version": "v4.0.0"
               }
             ]
           }
@@ -3104,11 +3226,13 @@
             }
           },
           {
-            "description": "Album user ID, or \"me\" to reference the current user.",
+            "description": "Album user ID",
             "in": "path",
             "name": "userId",
             "required": true,
             "schema": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
               "type": "string"
             },
             "x-immich-history": [
@@ -3116,6 +3240,11 @@
                 "description": "\"me\" as a value is deprecated",
                 "state": "Updated",
                 "version": "v3"
+              },
+              {
+                "description": "\"me\" is no longer supported; use the user ID instead",
+                "state": "Updated",
+                "version": "v4.0.0"
               }
             ]
           }
@@ -3511,7 +3640,7 @@
         "x-immich-permission": "apiKey.read",
         "x-immich-state": "Stable"
       },
-      "put": {
+      "patch": {
         "description": "Updates the name and permissions of an API key by its ID. The current user must own this API key.",
         "operationId": "updateApiKey",
         "parameters": [
@@ -3580,6 +3709,11 @@
             "description": "This endpoint now also supports PATCH, in addition to PUT. PATCH will become the default in v4, and then PUT will be dropped in v5. Please migrate accordingly.",
             "state": "Updated",
             "version": "v3.0.0"
+          },
+          {
+            "description": "PATCH is now the default method for this endpoint. PUT is still supported but will be dropped in v5. Please migrate accordingly.",
+            "state": "Updated",
+            "version": "v4.0.0"
           }
         ],
         "x-immich-permission": "apiKey.update",
@@ -3950,6 +4084,67 @@
         "x-immich-permission": "asset.delete",
         "x-immich-state": "Stable"
       },
+      "patch": {
+        "description": "Updates multiple assets at the same time.",
+        "operationId": "updateAssets",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AssetBulkUpdateDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          },
+          {
+            "api_key": []
+          }
+        ],
+        "summary": "Update assets",
+        "tags": [
+          "Assets"
+        ],
+        "x-immich-history": [
+          {
+            "state": "Added",
+            "version": "v1"
+          },
+          {
+            "state": "Beta",
+            "version": "v1"
+          },
+          {
+            "state": "Stable",
+            "version": "v2"
+          },
+          {
+            "description": "This endpoint now also supports PATCH, in addition to PUT. PATCH will become the default in v4, and then PUT will be dropped in v5. Please migrate accordingly.",
+            "state": "Updated",
+            "version": "v3.0.0"
+          },
+          {
+            "description": "PATCH is now the default method for this endpoint. PUT is still supported but will be dropped in v5. Please migrate accordingly.",
+            "state": "Updated",
+            "version": "v4.0.0"
+          }
+        ],
+        "x-immich-permission": "asset.update",
+        "x-immich-state": "Stable"
+      },
       "post": {
         "description": "Uploads a new asset to the server.",
         "operationId": "uploadAsset",
@@ -4043,62 +4238,6 @@
           }
         ],
         "x-immich-permission": "asset.upload",
-        "x-immich-state": "Stable"
-      },
-      "put": {
-        "description": "Updates multiple assets at the same time.",
-        "operationId": "updateAssets",
-        "parameters": [],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/AssetBulkUpdateDto"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "204": {
-            "description": ""
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          },
-          {
-            "cookie": []
-          },
-          {
-            "api_key": []
-          }
-        ],
-        "summary": "Update assets",
-        "tags": [
-          "Assets"
-        ],
-        "x-immich-history": [
-          {
-            "state": "Added",
-            "version": "v1"
-          },
-          {
-            "state": "Beta",
-            "version": "v1"
-          },
-          {
-            "state": "Stable",
-            "version": "v2"
-          },
-          {
-            "description": "This endpoint now also supports PATCH, in addition to PUT. PATCH will become the default in v4, and then PUT will be dropped in v5. Please migrate accordingly.",
-            "state": "Updated",
-            "version": "v3.0.0"
-          }
-        ],
-        "x-immich-permission": "asset.update",
         "x-immich-state": "Stable"
       }
     },
@@ -4527,7 +4666,7 @@
         "x-immich-permission": "asset.read",
         "x-immich-state": "Stable"
       },
-      "put": {
+      "patch": {
         "description": "Update information of a specific asset.",
         "operationId": "updateAsset",
         "parameters": [
@@ -4596,6 +4735,11 @@
             "description": "This endpoint now also supports PATCH, in addition to PUT. PATCH will become the default in v4, and then PUT will be dropped in v5. Please migrate accordingly.",
             "state": "Updated",
             "version": "v3.0.0"
+          },
+          {
+            "description": "PATCH is now the default method for this endpoint. PUT is still supported but will be dropped in v5. Please migrate accordingly.",
+            "state": "Updated",
+            "version": "v4.0.0"
           }
         ],
         "x-immich-permission": "asset.update",
@@ -5236,6 +5380,11 @@
                 "description": "Specifying 'original' is deprecated. Use the original endpoint directly instead",
                 "state": "Updated",
                 "version": "v3"
+              },
+              {
+                "description": "Specifying 'original' is no longer supported. Use the original endpoint instead",
+                "state": "Updated",
+                "version": "v4.0.0"
               }
             ]
           },
@@ -7907,7 +8056,7 @@
         "x-immich-permission": "library.read",
         "x-immich-state": "Stable"
       },
-      "put": {
+      "patch": {
         "description": "Update an existing external library.",
         "operationId": "updateLibrary",
         "parameters": [
@@ -7977,6 +8126,11 @@
             "description": "This endpoint now also supports PATCH, in addition to PUT. PATCH will become the default in v4, and then PUT will be dropped in v5. Please migrate accordingly.",
             "state": "Updated",
             "version": "v3.0.0"
+          },
+          {
+            "description": "PATCH is now the default method for this endpoint. PUT is still supported but will be dropped in v5. Please migrate accordingly.",
+            "state": "Updated",
+            "version": "v4.0.0"
           }
         ],
         "x-immich-permission": "library.update",
@@ -8810,7 +8964,7 @@
         "x-immich-permission": "memory.read",
         "x-immich-state": "Stable"
       },
-      "put": {
+      "patch": {
         "description": "Update an existing memory by its ID.",
         "operationId": "updateMemory",
         "parameters": [
@@ -8879,6 +9033,11 @@
             "description": "This endpoint now also supports PATCH, in addition to PUT. PATCH will become the default in v4, and then PUT will be dropped in v5. Please migrate accordingly.",
             "state": "Updated",
             "version": "v3.0.0"
+          },
+          {
+            "description": "PATCH is now the default method for this endpoint. PUT is still supported but will be dropped in v5. Please migrate accordingly.",
+            "state": "Updated",
+            "version": "v4.0.0"
           }
         ],
         "x-immich-permission": "memory.update",
@@ -9221,6 +9380,52 @@
         ],
         "x-immich-permission": "notification.update",
         "x-immich-state": "Stable"
+      }
+    },
+    "/notifications/apprise/tags": {
+      "get": {
+        "description": "Retrieve the tags in the Apprise configuration set by the administrator.",
+        "operationId": "getAppriseTags",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppriseTagsResponseDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          },
+          {
+            "api_key": []
+          }
+        ],
+        "summary": "Retrieve Apprise tags",
+        "tags": [
+          "Notifications"
+        ],
+        "x-immich-history": [
+          {
+            "state": "Added",
+            "version": "v4.0.0"
+          },
+          {
+            "state": "Beta",
+            "version": "v4.0.0"
+          }
+        ],
+        "x-immich-permission": "notification.read",
+        "x-immich-state": "Beta"
       }
     },
     "/notifications/{id}": {
@@ -11021,7 +11226,7 @@
         "x-immich-permission": "person.read",
         "x-immich-state": "Stable"
       },
-      "put": {
+      "patch": {
         "description": "Update an individual person.",
         "operationId": "updatePerson",
         "parameters": [
@@ -11090,6 +11295,11 @@
             "description": "This endpoint now also supports PATCH, in addition to PUT. PATCH will become the default in v4, and then PUT will be dropped in v5. Please migrate accordingly.",
             "state": "Updated",
             "version": "v3.0.0"
+          },
+          {
+            "description": "PATCH is now the default method for this endpoint. PUT is still supported but will be dropped in v5. Please migrate accordingly.",
+            "state": "Updated",
+            "version": "v4.0.0"
           }
         ],
         "x-immich-permission": "person.update",
@@ -14413,7 +14623,7 @@
         "x-immich-permission": "session.delete",
         "x-immich-state": "Stable"
       },
-      "put": {
+      "patch": {
         "description": "Update a specific session identified by id.",
         "operationId": "updateSession",
         "parameters": [
@@ -14482,6 +14692,11 @@
             "description": "This endpoint now also supports PATCH, in addition to PUT. PATCH will become the default in v4, and then PUT will be dropped in v5. Please migrate accordingly.",
             "state": "Updated",
             "version": "v3.0.0"
+          },
+          {
+            "description": "PATCH is now the default method for this endpoint. PUT is still supported but will be dropped in v5. Please migrate accordingly.",
+            "state": "Updated",
+            "version": "v4.0.0"
           }
         ],
         "x-immich-permission": "session.update",
@@ -15434,7 +15649,7 @@
         "x-immich-permission": "stack.read",
         "x-immich-state": "Stable"
       },
-      "put": {
+      "patch": {
         "description": "Update an existing stack by its ID.",
         "operationId": "updateStack",
         "parameters": [
@@ -15503,6 +15718,11 @@
             "description": "This endpoint now also supports PATCH, in addition to PUT. PATCH will become the default in v4, and then PUT will be dropped in v5. Please migrate accordingly.",
             "state": "Updated",
             "version": "v3.0.0"
+          },
+          {
+            "description": "PATCH is now the default method for this endpoint. PUT is still supported but will be dropped in v5. Please migrate accordingly.",
+            "state": "Updated",
+            "version": "v4.0.0"
           }
         ],
         "x-immich-permission": "stack.update",
@@ -16399,6 +16619,60 @@
       }
     },
     "/tags/assets": {
+      "delete": {
+        "description": "Remove multiple tags from multiple assets in a single request.",
+        "operationId": "bulkUntagAssets",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TagBulkAssetsDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TagBulkAssetsResponseDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          },
+          {
+            "api_key": []
+          }
+        ],
+        "summary": "Untag assets",
+        "tags": [
+          "Tags"
+        ],
+        "x-immich-history": [
+          {
+            "state": "Added",
+            "version": "v4.0.0"
+          },
+          {
+            "state": "Stable",
+            "version": "v4.0.0"
+          }
+        ],
+        "x-immich-permission": "tag.asset",
+        "x-immich-state": "Stable"
+      },
       "put": {
         "description": "Add multiple tags to multiple assets in a single request.",
         "operationId": "bulkTagAssets",
@@ -16455,6 +16729,65 @@
           }
         ],
         "x-immich-permission": "tag.asset",
+        "x-immich-state": "Stable"
+      }
+    },
+    "/tags/assets/search": {
+      "post": {
+        "description": "Retrieve all tags associated with the specified assets.",
+        "operationId": "queryTagsForAssets",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TagsForAssetsDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/TagsForAssetsResponseDto"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          },
+          {
+            "api_key": []
+          }
+        ],
+        "summary": "Retrieve tags for assets",
+        "tags": [
+          "Tags"
+        ],
+        "x-immich-history": [
+          {
+            "state": "Added",
+            "version": "v4.0.0"
+          },
+          {
+            "state": "Stable",
+            "version": "v4.0.0"
+          }
+        ],
+        "x-immich-permission": "tag.read",
         "x-immich-state": "Stable"
       }
     },
@@ -16570,7 +16903,7 @@
         "x-immich-permission": "tag.read",
         "x-immich-state": "Stable"
       },
-      "put": {
+      "patch": {
         "description": "Update an existing tag identified by its ID.",
         "operationId": "updateTag",
         "parameters": [
@@ -16639,6 +16972,11 @@
             "description": "This endpoint now also supports PATCH, in addition to PUT. PATCH will become the default in v4, and then PUT will be dropped in v5. Please migrate accordingly.",
             "state": "Updated",
             "version": "v3.0.0"
+          },
+          {
+            "description": "PATCH is now the default method for this endpoint. PUT is still supported but will be dropped in v5. Please migrate accordingly.",
+            "state": "Updated",
+            "version": "v4.0.0"
           }
         ],
         "x-immich-permission": "tag.update",
@@ -17462,7 +17800,7 @@
         "x-immich-permission": "user.read",
         "x-immich-state": "Stable"
       },
-      "put": {
+      "patch": {
         "description": "Update the current user making the API request.",
         "operationId": "updateMyUser",
         "parameters": [],
@@ -17520,6 +17858,11 @@
             "description": "This endpoint now also supports PATCH, in addition to PUT. PATCH will become the default in v4, and then PUT will be dropped in v5. Please migrate accordingly.",
             "state": "Updated",
             "version": "v3.0.0"
+          },
+          {
+            "description": "PATCH is now the default method for this endpoint. PUT is still supported but will be dropped in v5. Please migrate accordingly.",
+            "state": "Updated",
+            "version": "v4.0.0"
           }
         ],
         "x-immich-permission": "user.update",
@@ -17953,7 +18296,7 @@
         "x-immich-permission": "userPreference.read",
         "x-immich-state": "Stable"
       },
-      "put": {
+      "patch": {
         "description": "Update the preferences of the current user.",
         "operationId": "updateMyPreferences",
         "parameters": [],
@@ -18011,6 +18354,11 @@
             "description": "This endpoint now also supports PATCH, in addition to PUT. PATCH will become the default in v4, and then PUT will be dropped in v5. Please migrate accordingly.",
             "state": "Updated",
             "version": "v3.0.0"
+          },
+          {
+            "description": "PATCH is now the default method for this endpoint. PUT is still supported but will be dropped in v5. Please migrate accordingly.",
+            "state": "Updated",
+            "version": "v4.0.0"
           }
         ],
         "x-immich-permission": "userPreference.update",
@@ -18644,7 +18992,7 @@
         ],
         "x-immich-permission": "workflow.read"
       },
-      "put": {
+      "patch": {
         "description": "Update the information of a specific workflow by its ID. This endpoint can be used to update the workflow name, description, trigger type, filters and actions order, etc.",
         "operationId": "updateWorkflow",
         "parameters": [
@@ -18705,6 +19053,11 @@
             "description": "This endpoint now also supports PATCH, in addition to PUT. PATCH will become the default in v4, and then PUT will be dropped in v5. Please migrate accordingly.",
             "state": "Updated",
             "version": "v3.0.0"
+          },
+          {
+            "description": "PATCH is now the default method for this endpoint. PUT is still supported but will be dropped in v5. Please migrate accordingly.",
+            "state": "Updated",
+            "version": "v4.0.0"
           }
         ],
         "x-immich-permission": "workflow.update"
@@ -18855,7 +19208,7 @@
     "contact": {},
     "description": "Immich API",
     "title": "Immich",
-    "version": "3.4.0-rc.0"
+    "version": "4.0.0-rc.0"
   },
   "tags": [
     {
@@ -19155,12 +19508,47 @@
         ],
         "type": "object"
       },
-      "AdminConfigBackupsDto": {
+      "AdminConfigAppriseDto": {
         "properties": {
-          "beta": {
-            "description": "Whether the backups feature is enabled",
+          "configId": {
+            "description": "Apprise configuration ID the username and password belong to",
+            "type": "string"
+          },
+          "enabled": {
+            "description": "Whether Apprise notifications are enabled",
             "type": "boolean"
           },
+          "password": {
+            "description": "Apprise API password",
+            "type": "string"
+          },
+          "timeout": {
+            "description": "Request timeout in seconds",
+            "maximum": 300,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "url": {
+            "description": "Apprise API server URL",
+            "type": "string"
+          },
+          "username": {
+            "description": "Apprise API username",
+            "type": "string"
+          }
+        },
+        "required": [
+          "configId",
+          "enabled",
+          "password",
+          "timeout",
+          "url",
+          "username"
+        ],
+        "type": "object"
+      },
+      "AdminConfigBackupsDto": {
+        "properties": {
           "database": {
             "$ref": "#/components/schemas/AdminConfigDatabaseBackupDto"
           }
@@ -19537,6 +19925,57 @@
           "minFaces",
           "minScore",
           "modelName"
+        ],
+        "type": "object"
+      },
+      "AdminConfigFieldDto": {
+        "description": "Resolution details of a configuration property",
+        "properties": {
+          "envName": {
+            "description": "Environment variable that overrides the property",
+            "type": "string"
+          },
+          "isEditable": {
+            "description": "Whether the value can be changed, which is false when the config file or an environment variable sets it",
+            "type": "boolean"
+          },
+          "key": {
+            "description": "Dotted path of the property, for example \"ffmpeg.crf\"",
+            "type": "string"
+          },
+          "sources": {
+            "description": "Every source that defines the property, lowest priority first",
+            "items": {
+              "$ref": "#/components/schemas/AdminConfigFieldSourceDto"
+            },
+            "type": "array"
+          },
+          "value": {
+            "description": "Effective value"
+          }
+        },
+        "required": [
+          "envName",
+          "isEditable",
+          "key",
+          "sources",
+          "value"
+        ],
+        "type": "object"
+      },
+      "AdminConfigFieldSourceDto": {
+        "description": "Value of a configuration property from one source",
+        "properties": {
+          "source": {
+            "$ref": "#/components/schemas/ConfigSource"
+          },
+          "value": {
+            "description": "Value defined by this source"
+          }
+        },
+        "required": [
+          "source",
+          "value"
         ],
         "type": "object"
       },
@@ -20000,11 +20439,15 @@
       },
       "AdminConfigNotificationsDto": {
         "properties": {
+          "apprise": {
+            "$ref": "#/components/schemas/AdminConfigAppriseDto"
+          },
           "smtp": {
             "$ref": "#/components/schemas/AdminConfigSmtpDto"
           }
         },
         "required": [
+          "apprise",
           "smtp"
         ],
         "type": "object"
@@ -20477,7 +20920,7 @@
                 "version": "v1"
               },
               {
-                "description": "An empty string is returned instead of null for backwards compatibility; null will be returned in v4.",
+                "description": "An empty string is returned instead of null for backwards compatibility.",
                 "state": "Updated",
                 "version": "v3"
               },
@@ -20505,6 +20948,10 @@
           },
           "isActivityEnabled": {
             "description": "Activity feed enabled",
+            "type": "boolean"
+          },
+          "isPinned": {
+            "description": "Is album pinned",
             "type": "boolean"
           },
           "lastModifiedAssetTimestamp": {
@@ -20540,6 +20987,7 @@
           "hasSharedLink",
           "id",
           "isActivityEnabled",
+          "isPinned",
           "shared",
           "updatedAt"
         ],
@@ -20837,6 +21285,100 @@
             "type": "array"
           }
         },
+        "type": "object"
+      },
+      "AppriseNotificationsResponse": {
+        "properties": {
+          "albumInvite": {
+            "description": "Whether to receive Apprise notifications for album invites",
+            "type": "boolean"
+          },
+          "albumUpdate": {
+            "description": "Whether to receive Apprise notifications for album updates",
+            "type": "boolean"
+          },
+          "enabled": {
+            "description": "Whether Apprise notifications are enabled",
+            "type": "boolean"
+          },
+          "tag": {
+            "description": "Tag to notify in that configuration",
+            "type": "string"
+          },
+          "urls": {
+            "description": "Apprise URLs to notify",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "useServerConfig": {
+            "description": "Whether to notify through the Apprise configuration set by the administrator instead of the URLs",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "albumInvite",
+          "albumUpdate",
+          "enabled",
+          "tag",
+          "urls",
+          "useServerConfig"
+        ],
+        "type": "object"
+      },
+      "AppriseNotificationsUpdate": {
+        "properties": {
+          "albumInvite": {
+            "description": "Whether to receive Apprise notifications for album invites",
+            "type": "boolean"
+          },
+          "albumUpdate": {
+            "description": "Whether to receive Apprise notifications for album updates",
+            "type": "boolean"
+          },
+          "enabled": {
+            "description": "Whether Apprise notifications are enabled",
+            "type": "boolean"
+          },
+          "tag": {
+            "description": "Tag to notify in that configuration",
+            "pattern": "^((?!all$)[\\da-z][\\w-]*)?$",
+            "type": "string"
+          },
+          "urls": {
+            "description": "Apprise URLs to notify",
+            "items": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "useServerConfig": {
+            "description": "Whether to notify through the Apprise configuration set by the administrator instead of the URLs",
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
+      "AppriseTagsResponseDto": {
+        "properties": {
+          "enabled": {
+            "description": "Whether the Apprise configuration set by the administrator can be used",
+            "type": "boolean"
+          },
+          "tags": {
+            "description": "Tags in that configuration",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "enabled",
+          "tags"
+        ],
         "type": "object"
       },
       "AssetBulkDeleteDto": {
@@ -22479,6 +23021,7 @@
           "password": {
             "description": "Current password",
             "example": "password",
+            "minLength": 1,
             "type": "string"
           }
         },
@@ -22546,6 +23089,16 @@
         ],
         "type": "string"
       },
+      "ConfigSource": {
+        "description": "Where a configuration value comes from",
+        "enum": [
+          "default",
+          "database",
+          "file",
+          "env"
+        ],
+        "type": "string"
+      },
       "ContributorCountResponseDto": {
         "properties": {
           "assetCount": {
@@ -22601,7 +23154,7 @@
                 "version": "v1"
               },
               {
-                "description": "Sending an empty string is deprecated; send null instead. Empty strings will no longer be coerced to null in v4.",
+                "description": "Sending an empty string is deprecated; send null instead.",
                 "state": "Updated",
                 "version": "v3"
               },
@@ -23667,6 +24220,7 @@
           "PersonGenerateThumbnail",
           "SessionCleanup",
           "SendMail",
+          "SendApprise",
           "SidecarQueueAll",
           "SidecarCheck",
           "SidecarWrite",
@@ -23848,6 +24402,7 @@
           "password": {
             "description": "User password",
             "example": "password",
+            "minLength": 1,
             "type": "string"
           }
         },
@@ -26883,6 +27438,7 @@
           "password": {
             "description": "User password (required if PIN code is not provided)",
             "example": "password",
+            "minLength": 1,
             "type": "string"
           },
           "pinCode": {
@@ -26902,6 +27458,7 @@
           "password": {
             "description": "User password (required if PIN code is not provided)",
             "example": "password",
+            "minLength": 1,
             "type": "string"
           },
           "pinCode": {
@@ -26916,7 +27473,7 @@
       "PinCodeSetupDto": {
         "properties": {
           "pinCode": {
-            "description": "PIN code (4-6 digits)",
+            "description": "PIN code (6 digits)",
             "example": "123456",
             "pattern": "^\\d{6}$",
             "type": "string"
@@ -28454,41 +29011,6 @@
         ],
         "type": "object"
       },
-      "SearchAlbumResponseDto": {
-        "properties": {
-          "count": {
-            "description": "Number of albums in this page",
-            "maximum": 9007199254740991,
-            "minimum": 0,
-            "type": "integer"
-          },
-          "facets": {
-            "items": {
-              "$ref": "#/components/schemas/SearchFacetResponseDto"
-            },
-            "type": "array"
-          },
-          "items": {
-            "items": {
-              "$ref": "#/components/schemas/AlbumResponseDto"
-            },
-            "type": "array"
-          },
-          "total": {
-            "description": "Total number of matching albums",
-            "maximum": 9007199254740991,
-            "minimum": 0,
-            "type": "integer"
-          }
-        },
-        "required": [
-          "count",
-          "facets",
-          "items",
-          "total"
-        ],
-        "type": "object"
-      },
       "SearchAssetResponseDto": {
         "properties": {
           "count": {
@@ -28496,12 +29018,6 @@
             "maximum": 9007199254740991,
             "minimum": 0,
             "type": "integer"
-          },
-          "facets": {
-            "items": {
-              "$ref": "#/components/schemas/SearchFacetResponseDto"
-            },
-            "type": "array"
           },
           "items": {
             "items": {
@@ -28548,7 +29064,6 @@
         },
         "required": [
           "count",
-          "facets",
           "items",
           "nextCursor",
           "nextPage"
@@ -28587,44 +29102,6 @@
         "required": [
           "fieldName",
           "items"
-        ],
-        "type": "object"
-      },
-      "SearchFacetCountResponseDto": {
-        "properties": {
-          "count": {
-            "description": "Number of assets with this facet value",
-            "maximum": 9007199254740991,
-            "minimum": 0,
-            "type": "integer"
-          },
-          "value": {
-            "description": "Facet value",
-            "type": "string"
-          }
-        },
-        "required": [
-          "count",
-          "value"
-        ],
-        "type": "object"
-      },
-      "SearchFacetResponseDto": {
-        "properties": {
-          "counts": {
-            "items": {
-              "$ref": "#/components/schemas/SearchFacetCountResponseDto"
-            },
-            "type": "array"
-          },
-          "fieldName": {
-            "description": "Facet field name",
-            "type": "string"
-          }
-        },
-        "required": [
-          "counts",
-          "fieldName"
         ],
         "type": "object"
       },
@@ -28863,15 +29340,11 @@
       },
       "SearchResponseDto": {
         "properties": {
-          "albums": {
-            "$ref": "#/components/schemas/SearchAlbumResponseDto"
-          },
           "assets": {
             "$ref": "#/components/schemas/SearchAssetResponseDto"
           }
         },
         "required": [
-          "albums",
           "assets"
         ],
         "type": "object"
@@ -29106,21 +29579,19 @@
         "enum": [
           1,
           2,
-          3
+          3,
+          4
         ],
         "type": "integer",
         "x-enum-varnames": [
           "FeatureLevel",
           "Passkeys",
-          "SyncPendingReset"
+          "SyncPendingReset",
+          "AlbumPinning"
         ]
       },
       "ServerFeaturesDto": {
         "properties": {
-          "backups": {
-            "description": "Whether the backups feature is enabled",
-            "type": "boolean"
-          },
           "configFile": {
             "description": "Whether config file is available",
             "type": "boolean"
@@ -29187,7 +29658,6 @@
           }
         },
         "required": [
-          "backups",
           "configFile",
           "duplicateDetection",
           "email",
@@ -29634,6 +30104,7 @@
           "password": {
             "description": "User password (required if PIN code is not provided)",
             "example": "password",
+            "minLength": 1,
             "type": "string"
           },
           "pinCode": {
@@ -29802,6 +30273,7 @@
           "password": {
             "description": "Shared link password",
             "example": "password",
+            "minLength": 1,
             "type": "string"
           }
         },
@@ -29982,6 +30454,7 @@
           "password": {
             "description": "User password",
             "example": "password",
+            "minLength": 1,
             "type": "string"
           }
         },
@@ -30110,6 +30583,17 @@
               }
             ],
             "x-immich-state": "Deprecated"
+          },
+          "cursor": {
+            "description": "Cursor for the next page of results",
+            "minLength": 1,
+            "type": "string",
+            "x-immich-history": [
+              {
+                "state": "Added",
+                "version": "v4.0.0"
+              }
+            ]
           },
           "filter": {
             "$ref": "#/components/schemas/SearchFilter",
@@ -31920,6 +32404,68 @@
         ],
         "type": "object"
       },
+      "SyncAlbumV3": {
+        "properties": {
+          "createdAt": {
+            "description": "Created at",
+            "example": "2024-01-01T00:00:00.000Z",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+            "type": "string"
+          },
+          "description": {
+            "description": "Album description",
+            "type": "string"
+          },
+          "id": {
+            "description": "Album ID",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
+            "type": "string"
+          },
+          "isActivityEnabled": {
+            "description": "Is activity enabled",
+            "type": "boolean"
+          },
+          "isPinned": {
+            "description": "Is album pinned",
+            "type": "boolean"
+          },
+          "name": {
+            "description": "Album name",
+            "type": "string"
+          },
+          "order": {
+            "$ref": "#/components/schemas/AssetOrder"
+          },
+          "thumbnailAssetId": {
+            "description": "Thumbnail asset ID",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "updatedAt": {
+            "description": "Updated at",
+            "example": "2024-01-01T00:00:00.000Z",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "createdAt",
+          "description",
+          "id",
+          "isActivityEnabled",
+          "isPinned",
+          "name",
+          "order",
+          "thumbnailAssetId",
+          "updatedAt"
+        ],
+        "type": "object"
+      },
       "SyncAssetDeleteV1": {
         "properties": {
           "assetId": {
@@ -33131,6 +33677,7 @@
           "PartnerStackV1",
           "AlbumV1",
           "AlbumV2",
+          "AlbumV3",
           "AlbumDeleteV1",
           "AlbumUserV1",
           "AlbumUserBackfillV1",
@@ -33596,6 +34143,7 @@
         "description": "Sync request type",
         "enum": [
           "AlbumsV2",
+          "AlbumsV3",
           "AlbumUsersV1",
           "AlbumToAssetsV1",
           "AlbumAssetsV2",
@@ -33924,7 +34472,7 @@
       "TagBulkAssetsResponseDto": {
         "properties": {
           "count": {
-            "description": "Number of assets tagged",
+            "description": "Number of assets tagged/untagged",
             "maximum": 9007199254740991,
             "minimum": -9007199254740991,
             "type": "integer"
@@ -34039,6 +34587,48 @@
         },
         "required": [
           "tags"
+        ],
+        "type": "object"
+      },
+      "TagsForAssetsDto": {
+        "properties": {
+          "assetIds": {
+            "description": "Asset IDs to retrieve tags for",
+            "items": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
+              "type": "string"
+            },
+            "maxItems": 10000,
+            "minItems": 1,
+            "type": "array"
+          }
+        },
+        "required": [
+          "assetIds"
+        ],
+        "type": "object"
+      },
+      "TagsForAssetsResponseDto": {
+        "properties": {
+          "assetIds": {
+            "description": "Asset IDs associated with the tag",
+            "items": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "tagId": {
+            "description": "Tag ID",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "tagId"
         ],
         "type": "object"
       },
@@ -34396,7 +34986,7 @@
                 "version": "v1"
               },
               {
-                "description": "Sending an empty string is deprecated; send null instead. Empty strings will no longer be coerced to null in v4.",
+                "description": "Sending an empty string is deprecated; send null instead.",
                 "state": "Updated",
                 "version": "v3"
               },
@@ -34409,6 +34999,10 @@
           },
           "isActivityEnabled": {
             "description": "Enable activity feed",
+            "type": "boolean"
+          },
+          "isPinned": {
+            "description": "Is album pinned",
             "type": "boolean"
           },
           "order": {
@@ -34637,7 +35231,8 @@
             "type": "boolean"
           },
           "password": {
-            "description": "User password",
+            "description": "User password (required unless OAuth is enabled)",
+            "minLength": 1,
             "type": "string"
           },
           "pinCode": {
@@ -34672,8 +35267,7 @@
         },
         "required": [
           "email",
-          "name",
-          "password"
+          "name"
         ],
         "type": "object"
       },
@@ -34893,6 +35487,7 @@
           },
           "password": {
             "description": "User password",
+            "minLength": 1,
             "type": "string"
           },
           "pinCode": {
@@ -34942,6 +35537,18 @@
           "amber"
         ],
         "type": "string"
+      },
+      "UserConfigAppriseDto": {
+        "properties": {
+          "enabled": {
+            "description": "Whether Apprise notifications are enabled",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "enabled"
+        ],
+        "type": "object"
       },
       "UserConfigClipDto": {
         "properties": {
@@ -35180,11 +35787,15 @@
       },
       "UserConfigNotificationsDto": {
         "properties": {
+          "apprise": {
+            "$ref": "#/components/schemas/UserConfigAppriseDto"
+          },
           "smtp": {
             "$ref": "#/components/schemas/UserConfigSmtpDto"
           }
         },
         "required": [
+          "apprise",
           "smtp"
         ],
         "type": "object"
@@ -35371,6 +35982,9 @@
           "albums": {
             "$ref": "#/components/schemas/AlbumsResponse"
           },
+          "appriseNotifications": {
+            "$ref": "#/components/schemas/AppriseNotificationsResponse"
+          },
           "cast": {
             "$ref": "#/components/schemas/CastResponse"
           },
@@ -35407,6 +36021,7 @@
         },
         "required": [
           "albums",
+          "appriseNotifications",
           "cast",
           "download",
           "emailNotifications",
@@ -35425,6 +36040,9 @@
         "properties": {
           "albums": {
             "$ref": "#/components/schemas/AlbumsUpdate"
+          },
+          "appriseNotifications": {
+            "$ref": "#/components/schemas/AppriseNotificationsUpdate"
           },
           "avatar": {
             "$ref": "#/components/schemas/AvatarUpdate"

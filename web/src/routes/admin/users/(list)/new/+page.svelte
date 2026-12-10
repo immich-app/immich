@@ -1,12 +1,11 @@
 <script lang="ts">
-  import { createPreloadedQuery, executeMutation } from '#lib/queries/client.ts';
+  import { createPreloadedQuery, createQuery, executeMutation } from '#lib/queries/client.ts';
   import { getUserConfigQuery } from '#lib/queries/config-user.query.ts';
   import { getStorageQuery } from '#lib/queries/server-info.query.ts';
   import { createUserAdminMutation } from '#lib/queries/user-admin.query.ts';
   import { Route } from '#lib/route.ts';
   import { ByteUnit, convertToBytes } from '#lib/utils/byte-units.ts';
   import { Field, FormModal, HelperText, Input, PasswordInput, Stack, Switch } from '@immich/ui';
-  import { createQuery } from '@tanstack/svelte-query';
   import { t } from 'svelte-i18n';
   import { goto } from '$app/navigation';
 
@@ -53,7 +52,19 @@
 
     await executeMutation(
       createUserAdminMutation,
-      [{ userAdminCreateDto: { email, password, shouldChangePassword, name, quotaSizeInBytes, notify, isAdmin } }],
+      [
+        {
+          userAdminCreateDto: {
+            email,
+            password: password || undefined,
+            shouldChangePassword,
+            name,
+            quotaSizeInBytes,
+            notify,
+            isAdmin,
+          },
+        },
+      ],
       { onSuccess: (user) => void goto(Route.viewUser(user), { replaceState: true }) },
     );
 

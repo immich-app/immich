@@ -1,7 +1,7 @@
 <script lang="ts">
   import PinCodeCreateForm from '#lib/components/user-settings-page/PinCodeCreateForm.svelte';
   import { getAuthStatusQuery } from '#lib/queries/auth.query.ts';
-  import { createQuery } from '@tanstack/svelte-query';
+  import { createQuery } from '#lib/queries/client.ts';
   import { fade } from 'svelte/transition';
   import PinCodeChangeForm from './PinCodeChangeForm.svelte';
 

@@ -3,17 +3,16 @@
   import Portal from '#lib/elements/Portal.svelte';
   import { authManager } from '#lib/managers/auth-manager.svelte.ts';
   import PurchaseModal from '#lib/modals/PurchaseModal.svelte';
+  import { createMutation } from '#lib/queries/client.ts';
   import { updateMyPreferencesMutation } from '#lib/queries/user.query.ts';
   import { Route } from '#lib/route.ts';
   import { getAccountAge } from '#lib/utils/auth.ts';
   import { getButtonVisibility } from '#lib/utils/purchase-utils.ts';
   import { Button, Icon, IconButton, Logo, SupporterBadge, modalManager } from '@immich/ui';
   import { mdiClose, mdiInformationOutline } from '@mdi/js';
-  import { createMutation } from '@tanstack/svelte-query';
   import { t } from 'svelte-i18n';
   import { SvelteDate } from 'svelte/reactivity';
   import { fade } from 'svelte/transition';
-  import { goto } from '$app/navigation';
 
   let showMessage = $state(false);
   let hoverMessage = $state(false);
@@ -62,13 +61,9 @@
 
 <div class="license-status ps-4 text-sm">
   {#if authManager.isPurchased && authManager.preferences.purchase.showSupportBadge}
-    <button
-      onclick={() => goto(Route.userSettings({ isOpen: OpenQueryParam.PURCHASE_SETTINGS }))}
-      class="mt-2 w-full"
-      type="button"
-    >
+    <a href={Route.userSettings({ isOpen: OpenQueryParam.PURCHASE_SETTINGS })} class="mt-2 block w-full">
       <SupporterBadge size="small" effect="always" />
-    </button>
+    </a>
   {:else if !authManager.isPurchased && showBuyButton && getAccountAge() > 14}
     <button
       type="button"

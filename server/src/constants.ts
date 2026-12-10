@@ -6,7 +6,6 @@ import {
   ApiTag,
   AudioCodec,
   DatabaseExtension,
-  ExifOrientation,
   TranscodeHardwareAcceleration,
   VectorIndex,
   VideoCodec,
@@ -24,7 +23,7 @@ export const ErrorMessages = {
 
 export const POSTGRES_VERSION_RANGE = '>=14.0.0';
 export const VECTORCHORD_VERSION_RANGE = '>=0.3 <2';
-export const VECTOR_VERSION_RANGE = '>=0.5 <1';
+export const VECTOR_VERSION_RANGE = '>=0.7 <1';
 
 export const ASSET_VISIBILITY_DEPENDENT_PATHS = [
   Resource.albums(),
@@ -64,6 +63,20 @@ export const LOGIN_DUMMY_HASH = '$2b$10$abcdefghijklmnopqrstuuABCDEFGHIJKLMNOPQR
 export const AUTH_CODE_TTL = Duration.fromObject({ minutes: 1 });
 
 export const IWorker = 'IWorker';
+
+export const CONFIG_ENV_PREFIX = 'IMMICH_CONFIG_';
+export const CONFIG_FILE_ENV = 'IMMICH_CONFIG_FILE';
+export const CONFIG_SECRET_KEYS = new Set([
+  'oauth.clientSecret',
+  'notifications.smtp.transport.password',
+  'notifications.apprise.password',
+]);
+export const CONFIG_ERROR_VALUE_MAX_LENGTH = 100;
+export const DEPRECATED_CONFIG_VARIABLES: Record<string, string> = {
+  IMMICH_LOG_LEVEL: 'IMMICH_CONFIG_LOGGING_LEVEL',
+  IMMICH_MACHINE_LEARNING_ENABLED: 'IMMICH_CONFIG_MACHINE_LEARNING_ENABLED',
+  IMMICH_MACHINE_LEARNING_URL: 'IMMICH_CONFIG_MACHINE_LEARNING_URLS',
+};
 
 const basePath = dirname(import.meta.filename);
 const packageFile = join(basePath, '..', 'package.json');
@@ -144,22 +157,6 @@ export const CLIP_MODEL_INFO: Record<string, ModelInfo> = {
   'ViT-gopt-16-SigLIP2-256__webli': { dimSize: 1536 },
   'ViT-gopt-16-SigLIP2-384__webli': { dimSize: 1536 },
 };
-
-type SharpRotationData = {
-  angle?: number;
-  flip?: boolean;
-  flop?: boolean;
-};
-export const ORIENTATION_TO_SHARP_ROTATION: Record<ExifOrientation, SharpRotationData> = {
-  [ExifOrientation.Horizontal]: { angle: 0 },
-  [ExifOrientation.MirrorHorizontal]: { angle: 0, flop: true },
-  [ExifOrientation.Rotate180]: { angle: 180 },
-  [ExifOrientation.MirrorVertical]: { angle: 180, flop: true },
-  [ExifOrientation.MirrorHorizontalRotate270CW]: { angle: 270, flip: true },
-  [ExifOrientation.Rotate90CW]: { angle: 90 },
-  [ExifOrientation.MirrorHorizontalRotate90CW]: { angle: 90, flip: true },
-  [ExifOrientation.Rotate270CW]: { angle: 270 },
-} as const;
 
 export const endpointTags: Record<ApiTag, string> = {
   [ApiTag.Activities]: 'An activity is a like or a comment made by a user on an asset or album.',

@@ -1,8 +1,8 @@
 import { Body, Controller, Header, HttpCode, HttpStatus, Param, Post } from '@nestjs/common';
 import { ApiProduces, ApiTags } from '@nestjs/swagger';
-import { ContentSecurityPolicy, Endpoint, HistoryBuilder } from 'src/decorators.js';
+import { ContentSecurityPolicy, Endpoint, FormBody, HistoryBuilder } from 'src/decorators.js';
 import type { AuthDto } from 'src/dtos/auth.dto.js';
-import { SystemConfigSmtpDto } from 'src/dtos/config.dto.js';
+import { SystemConfigAppriseDto, SystemConfigSmtpDto } from 'src/dtos/config.dto.js';
 import {
   EmailTemplateParamDto,
   NotificationCreateDto,
@@ -44,6 +44,18 @@ export class NotificationAdminController {
     return this.service.sendTestEmail(auth.user.id, dto);
   }
 
+  @Post('test-apprise')
+  @Authenticated({ permission: Permission.NotificationCreate, admin: true })
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @Endpoint({
+    summary: 'Test Apprise connection',
+    description: 'Check that the Apprise API server can be reached with the provided login, without sending anything.',
+    history: new HistoryBuilder().added('v4.0.0').beta('v4.0.0'),
+  })
+  sendTestAppriseAdmin(@Body() dto: SystemConfigAppriseDto): Promise<void> {
+    return this.service.sendTestApprise(dto);
+  }
+
   @Post('templates/:name')
   @Authenticated({ permission: Permission.NotificationCreate, admin: true })
   @HttpCode(HttpStatus.OK)
@@ -75,6 +87,7 @@ export class NotificationAdminController {
     'frame-ancestors': ["'self'"],
   })
   @ApiProduces('text/html')
+  @FormBody()
   @Endpoint({
     summary: 'Preview email template',
     description: 'Render the provided email template as an HTML document.',

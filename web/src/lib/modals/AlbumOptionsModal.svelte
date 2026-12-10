@@ -3,7 +3,7 @@
   import AlbumSharedLink from '#lib/components/album-page/AlbumSharedLink.svelte';
   import UserAvatar from '#lib/components/shared-components/UserAvatar.svelte';
   import { getAlbumQuery, updateAlbumInfoMutation } from '#lib/queries/album.query.ts';
-  import { executeMutation, queryClient } from '#lib/queries/client.ts';
+  import { createQuery, executeMutation } from '#lib/queries/client.ts';
   import { getAllSharedLinksQuery } from '#lib/queries/shared-link.query.ts';
   import {
     getAlbumActions,
@@ -18,7 +18,6 @@
     type UserResponseDto,
   } from '@immich/sdk';
   import { Field, HStack, Modal, ModalBody, Select, Stack, Switch, Text, type SelectOption } from '@immich/ui';
-  import { createQuery } from '@tanstack/svelte-query';
   import { t } from 'svelte-i18n';
   import { SvelteMap } from 'svelte/reactivity';
 
@@ -30,10 +29,7 @@
 
   let { album: initialAlbum, readOnly = false, onClose }: Props = $props();
 
-  const query = createQuery(
-    () => getAlbumQuery(initialAlbum.id),
-    () => queryClient,
-  );
+  const query = createQuery(() => getAlbumQuery(initialAlbum.id));
   const album = $derived(query.data ?? initialAlbum);
 
   // TODO: migrate the pending values to optimistic query updates
@@ -69,10 +65,7 @@
     }
   };
 
-  const sharedLinksQuery = createQuery(
-    () => getAllSharedLinksQuery({ albumId: album.id }),
-    () => queryClient,
-  );
+  const sharedLinksQuery = createQuery(() => getAllSharedLinksQuery({ albumId: album.id }));
   const sharedLinks = $derived(sharedLinksQuery.data ?? []);
 </script>
 

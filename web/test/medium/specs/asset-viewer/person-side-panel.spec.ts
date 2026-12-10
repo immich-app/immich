@@ -43,6 +43,7 @@ test('a deleted face is no longer listed in the detail panel', async ({ page, da
   await app.dialogButton('confirm').click();
   await app.viewer.editFacesDoneButton.click();
 
+  await expect(app.viewer.editPeopleHeading).toBeHidden();
   await expect(app.viewer.personThumbnail(bob.name)).toBeVisible();
   await expect(app.viewer.personThumbnail(alice.name)).toHaveCount(0);
   expect(api.deleteFace).toHaveBeenCalledWith({ params: { id: face.id }, body: { force: false } });
@@ -67,6 +68,28 @@ test('reassigns a face to another person', async ({ page, data, api, app }) => {
   expect(api.reassignFacesById).toHaveBeenCalledWith({ params: { id: bob.id }, body: { id: face.id } });
   expect(api.getAllPeople).toHaveBeenCalledWith({ params: { withHidden: true, closestAssetId: face.id } });
   expect(api.createPerson).not.toHaveBeenCalled();
+});
+
+test('a reassigned face is listed under the new person in the detail panel', async ({ page, data, api, app }) => {
+  const asset = factory.asset({ width: 4000, height: 3000 });
+  const alice = factory.person({ name: 'Alice Johnson' });
+  const bob = factory.person({ name: 'Bob Smith' });
+  const face = factory.face({ person: alice });
+  data.addAssets(asset).addPeople([alice, bob]).addFaces(asset.id, face);
+  await page.goto(Route.viewAsset({ id: asset.id }));
+  await app.viewer.waitForAsset(asset);
+  await app.viewer.openDetailPanel();
+  await expect(app.viewer.personThumbnail(alice.name)).toBeVisible();
+  await app.viewer.editPeopleButton.click();
+  await app.viewer.selectNewFaceButton.click();
+  await app.viewer.facePickerPerson('Bob Smith').click();
+
+  await app.viewer.editFacesDoneButton.click();
+
+  await expect(app.viewer.editPeopleHeading).toBeHidden();
+  await expect(app.viewer.personThumbnail(bob.name)).toBeVisible();
+  await expect(app.viewer.personThumbnail(alice.name)).toHaveCount(0);
+  expect(api.reassignFacesById).toHaveBeenCalledWith({ params: { id: bob.id }, body: { id: face.id } });
 });
 
 test('reassigns a face to a person found by name', async ({ page, data, api, app }) => {

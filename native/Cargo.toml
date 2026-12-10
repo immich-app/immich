@@ -15,7 +15,8 @@ license = "AGPL-3.0-only"
 [workspace.dependencies]
 cbindgen = { version = "0.29", default-features = false }
 jni = { version = "0.22", default-features = false }
-jxl = { version = "0.8", default-features = false, features = [
+# For tone mapping from a peak, which no release has yet.
+jxl = { git = "https://github.com/libjxl/jxl-rs", rev = "ec28da9a904112d1838a0a838a054c61e8d9cea2", default-features = false, features = [
     "avx512",
     "neon",
 ] }
@@ -55,7 +56,10 @@ rav1d = { version = "1.1.1", git = "https://github.com/memorysafety/rav1d", rev 
     "bitdepth_8",
     "bitdepth_16",
 ] }
+# For the DNG gain table map, which no release has yet, and dnglab/dnglab#1012 and #1011.
+rawler = { git = "https://github.com/mertalev/dnglab", rev = "7ae27fac22293c907d46c7925edaed9b313986fd", default-features = false }
 rayon = { version = "1.11", default-features = false }
+rs-vips = { version = "0.7", default-features = false }
 yuv = { version = "0.8", default-features = false, features = [
     "avx",
     "rdm",
@@ -74,3 +78,9 @@ strip = true
 # rav1d decodes untiled images on the caller's thread, whose stack it overflows on Android when unoptimized.
 [profile.dev.package.rav1d]
 opt-level = 3
+
+[patch.crates-io]
+# Links libvips through pkg-config until mrdkprj/rs-vips#6 is released.
+rs-vips = { git = "https://github.com/mertalev/rs-vips", rev = "9bfc47697b704957fce3514e49acdfa60e312cd2" }
+# rawler's jxl, so that one jxl-rs is built.
+jxl = { git = "https://github.com/libjxl/jxl-rs", rev = "ec28da9a904112d1838a0a838a054c61e8d9cea2" }

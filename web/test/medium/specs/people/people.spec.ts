@@ -15,12 +15,21 @@ test('searching shows only the matching people', async ({ page, data, api, app }
   expect(api.getAllPeople).toHaveBeenCalledWith({ params: { withHidden: true, name: 'ali' } });
 });
 
-test('refreshes a face once its thumbnail is ready', async ({ page, data, api, app }) => {
-  data.addPeople(factory.person({ name: 'Alice' }));
-  await page.goto(Route.people());
-  await expect(app.people.thumbnail('Alice')).toHaveAttribute('src', /updatedAt=2025-01-01/);
+const thumbnailPages = [
+  { name: 'people', route: () => Route.people() },
+  { name: 'explore', route: () => Route.explore() },
+  { name: 'person', route: (person: { id: string }) => Route.viewPerson(person) },
+];
 
-  api.emit('on_person_thumbnail', data.getPeople()[0].id);
+for (const { name, route } of thumbnailPages) {
+  test(`${name} page refreshes a face once its thumbnail is ready`, async ({ page, data, api, app }) => {
+    const alice = factory.person({ name: 'Alice' });
+    data.addPeople(alice);
+    await page.goto(route(alice));
+    await expect(app.people.thumbnail('Alice')).toHaveAttribute('src', /updatedAt=2025-01-01/);
 
-  await expect(app.people.thumbnail('Alice')).not.toHaveAttribute('src', /updatedAt=2025-01-01/);
-});
+    api.emit('on_person_thumbnail', alice.id);
+
+    await expect(app.people.thumbnail('Alice')).not.toHaveAttribute('src', /updatedAt=2025-01-01/);
+  });
+}
