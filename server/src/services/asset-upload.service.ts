@@ -19,13 +19,10 @@ import { requireLivePhotoAccess, requireQuota, requireUploadAccess } from 'src/u
 import { mimeTypes } from 'src/utils/mime-types.js';
 import { batched } from 'src/utils/misc.js';
 
-// This is important to let go of the asset lock for an inactive request
-const SOCKET_TIMEOUT_MS = 30_000;
-
 const pipe = (req: IncomingMessage, writeStream: Writable): Promise<void> =>
   new Promise((resolve, reject) => {
     let error: Error | null | undefined;
-    req.setTimeout(SOCKET_TIMEOUT_MS);
+    req.setTimeout(30_000); // this is important to let go of the asset lock for an inactive request
     req.pipe(writeStream, { end: false });
     finished(req, (requestError) => {
       error ??= requestError;
