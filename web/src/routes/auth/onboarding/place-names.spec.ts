@@ -11,11 +11,18 @@ import { getFormatter } from '#lib/utils/i18n.ts';
 import type { MockData } from '#test/common/data.ts';
 import type { MockApi } from '#test/common/dispatcher.ts';
 import { test } from '#test/unit/fixtures.ts';
+import { mirrorCatalog } from '#test/unit/geocoder-mirror.ts';
 import type { MockConsole } from '#test/unit/mocks/logger.ts';
-import { ConfigSource, GeocoderPreset, GeocoderUpdates, type GeocoderAxisValueDto } from '@immich/sdk';
+import {
+  ConfigSource,
+  GeocoderPreset,
+  GeocoderUpdates,
+  type GeocoderAxisValueDto,
+  type GeocoderPresetsResponseDto,
+} from '@immich/sdk';
 import { toastManager } from '@immich/ui';
 import { addMessages, locale } from 'svelte-i18n';
-import { expect, vi } from 'vitest';
+import { expect, onTestFinished, vi } from 'vitest';
 import { page } from 'vitest/browser';
 import '../../../app.css';
 import Page from './+page.svelte';
@@ -1368,3 +1375,44 @@ test.for(['updateAdminConfig', 'updateMyAdminOnboarding'] as const)(
     }
   },
 );
+
+const desktop = [1280, 760] as const;
+const catalogLater = (api: MockApi, catalog: () => GeocoderPresetsResponseDto = mirrorCatalog) => {
+  const answer = Promise.withResolvers<void>();
+  onTestFinished(() => answer.resolve());
+  api.on({
+    getGeocoderPresets: async () => {
+      await answer.promise;
+      return { json: catalog() };
+    },
+  });
+  return answer;
+};
+const inEnglish = async (viewport: readonly [number, number], run: () => Promise<void>) => {
+  const original = [window.innerWidth, window.innerHeight] as const;
+  await page.viewport(...viewport);
+  addMessages('en', en);
+  await locale.set('en');
+  try {
+    await run();
+  } finally {
+    await locale.set('dev');
+    await page.viewport(...original);
+  }
+};
+
+test('keeps the card its height at 1280 × 760 when the catalog arrives', async ({ api, render, settle }) => {
+  const answer = catalogLater(api);
+  await inEnglish(desktop, async () => {
+    await render(Page, load);
+    await expect.element(radio('Cities')).toBeVisible();
+    const card = document.querySelector('#onboarding-card')!;
+    const height = card.getBoundingClientRect().height;
+
+    answer.resolve();
+    await settle();
+
+    await expect.element(page.getByText(/free on this server/)).toBeVisible();
+    expect(card.getBoundingClientRect().height).toBe(height);
+  });
+});

@@ -489,7 +489,17 @@
                 </div>
               {/each}
             </div>
-            {#if customExample}{@render example(customExample)}{/if}
+            <div class="grid">
+              {#each Object.values(GeocoderPreset) as preset (preset)}
+                <div
+                  class="col-start-1 row-start-1"
+                  class:invisible={preset !== customExample}
+                  aria-hidden={preset !== customExample}
+                >
+                  {@render example(preset)}
+                </div>
+              {/each}
+            </div>
           {/if}
           {#if updates && !custom && (reason(row) || card?.error)}
             <p class="text-neutral-600 dark:text-neutral-400">{reason(row) ?? card?.error}</p>
