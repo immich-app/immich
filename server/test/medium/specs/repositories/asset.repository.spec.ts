@@ -547,7 +547,7 @@ describe(AssetRepository.name, () => {
           .executeTakeFirstOrThrow(),
       ).resolves.toEqual({ lockedProperties: ['dateTimeOriginal', 'description'] });
 
-      await sut.unlockProperties(asset.id, ['dateTimeOriginal']);
+      await sut.unlockProperties(asset.id, { dateTimeOriginal: '2023-11-19T18:11:00' });
 
       await expect(
         ctx.database
@@ -576,7 +576,46 @@ describe(AssetRepository.name, () => {
           .executeTakeFirstOrThrow(),
       ).resolves.toEqual({ lockedProperties: ['dateTimeOriginal', 'description'] });
 
-      await sut.unlockProperties(asset.id, ['description', 'dateTimeOriginal']);
+      await sut.unlockProperties(asset.id, { description: '', dateTimeOriginal: '2023-11-19T18:11:00' });
+
+      await expect(
+        ctx.database
+          .selectFrom('asset_exif')
+          .select('lockedProperties')
+          .where('assetId', '=', asset.id)
+          .executeTakeFirstOrThrow(),
+      ).resolves.toEqual({ lockedProperties: null });
+    });
+
+    it('should keep a property locked when its value changed after it was read', async () => {
+      const { ctx, sut } = setup();
+      const { user } = await ctx.newUser();
+      const { asset } = await ctx.newAsset({ ownerId: user.id });
+      await ctx.newExif({
+        assetId: asset.id,
+        description: 'description',
+        latitude: 52.370217,
+        rating: 4,
+        tags: ['tag-a', 'tag-b'],
+        lockedProperties: ['description', 'latitude', 'rating', 'tags'],
+      });
+
+      await sut.unlockProperties(asset.id, {
+        description: 'description',
+        latitude: 52.370217,
+        rating: 4,
+        tags: ['tag-a'],
+      });
+
+      await expect(
+        ctx.database
+          .selectFrom('asset_exif')
+          .select('lockedProperties')
+          .where('assetId', '=', asset.id)
+          .executeTakeFirstOrThrow(),
+      ).resolves.toEqual({ lockedProperties: ['tags'] });
+
+      await sut.unlockProperties(asset.id, { tags: ['tag-a', 'tag-b'] });
 
       await expect(
         ctx.database

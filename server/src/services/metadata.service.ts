@@ -532,7 +532,7 @@ export class MetadataService extends BaseService {
       await this.assetRepository.upsertFile({ assetId: id, type: AssetFileType.Sidecar, path: sidecarPath });
     }
 
-    await this.assetRepository.unlockProperties(asset.id, lockedProperties);
+    await this.assetRepository.unlockProperties(asset.id, pick(asset.exifInfo, lockedProperties));
 
     return JobStatus.Success;
   }
