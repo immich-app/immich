@@ -70,13 +70,8 @@
   const catalogQuery = createQuery(() => getGeocoderPresetsQuery({ updates: updateMode }));
   const catalog = $derived(catalogQuery.data);
   const unreachable = $derived(updates && !catalogQuery.isLoading && !catalog?.catalogDate);
-  // Once shown, the notice keeps its room after the mirror answers, so the card keeps its height.
-  let reserveNotice = $state(false);
-  $effect(() => {
-    if (unreachable) reserveNotice = true;
-  });
   /** What the step tells the admin beside its buttons, where it leaves the card its height. */
-  export const notice = () => (locked ? lockedNotice : reserveNotice ? unreachableNotice : undefined);
+  export const notice = () => (locked ? lockedNotice : unreachableNotice);
   const wasCustom = $derived(isCustomDataset(saved, catalog, axisLocked));
   const choice = $derived(updates ? (picked ?? (wasCustom ? 'custom' : saved.preset)) : GeocoderPreset.Cities);
   const offered = $derived(catalog?.presets.filter((card) => card.available && card.selection));
@@ -173,12 +168,12 @@
 
 {#snippet lockedNotice()}
   <p class="rounded-xl bg-primary/5 px-3 py-1 text-[13px]/4">
-    {$t('admin.geocoder_choice_locked')}
+    <span>{$t('admin.geocoder_choice_locked')}</span>
     <!-- Nothing in a locked step chooses another dataset, so the mirror's state and a retry are all that follow. -->
-    {#if reserveNotice}<span class:invisible={!unreachable} aria-hidden={!unreachable} role="status">
-        <strong>{$t('admin.geocoder_unreachable')}</strong>
-        {@render tryAgain()}
-      </span>{/if}
+    <span class:invisible={!unreachable} aria-hidden={!unreachable} role="status">
+      <strong>{$t('admin.geocoder_unreachable')}</strong>
+      {@render tryAgain()}
+    </span>
   </p>
 {/snippet}
 

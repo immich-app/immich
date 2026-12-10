@@ -116,10 +116,6 @@
   const cardFor = (preset: GeocoderPreset) => catalog?.presets.find((card) => card.preset === preset);
   const free = $derived(choice === 'custom' && customFreeBytes !== undefined ? customFreeBytes : catalog?.freeBytes);
   const unavailable = $derived(updates && !checking && !catalog?.catalogDate);
-  let reserveNotice = $state(false);
-  $effect(() => {
-    if (unavailable) reserveNotice = true;
-  });
   const checkingText = $derived($t('admin.geocoder_checking_sizes'));
   const widest = $derived(widestFigure($locale));
   const freeText = $derived(
@@ -128,6 +124,12 @@
       : '',
   );
   const widestFreeText = $derived($t('admin.geocoder_free_on_server', { values: { size: widestFreeFigure($locale) } }));
+  const rowReasonTexts = $derived([
+    $t('admin.geocoder_enable_nightly'),
+    $t('admin.geocoder_preset_sizes_unknown'),
+    $t('admin.geocoder_preset_unavailable'),
+  ]);
+  const paneReasonTexts = $derived(rowReasonTexts.slice(1));
   const widestTimes = $derived(widestUpdateTimes($t));
   const widestRange = $derived(widestUpdateRange($t));
   const bytes = (n: number) => formatDownloadBytes(n, $locale);
@@ -406,13 +408,12 @@
                       {$t('admin.geocoder_custom_hint')}
                     </span>{:else}{@render example(row)}{/if}
                 </span>
+                {#if row !== GeocoderPreset.Cities}{@render reserve(rowReasonTexts)}{/if}
                 <span
                   class="col-start-1 row-start-1 text-neutral-600 dark:text-neutral-400"
                   class:invisible={!rowReason && !card?.error}
                 >
-                  {rowReason ??
-                    card?.error ??
-                    (row !== GeocoderPreset.Cities && reserveNotice ? $t('admin.geocoder_preset_sizes_unknown') : '')}
+                  {rowReason ?? card?.error}
                 </span>
               </span>
             {/if}
@@ -452,9 +453,11 @@
           {#if !settings}<div>
               <h2 class="text-base font-medium">{$t(datasetNames[row])}</h2>
               {#if row !== 'custom'}
+                {const paneReason = $derived(updates ? (reason(row) ?? card?.error) : undefined)}
                 <p class="mt-1 grid text-neutral-600 dark:text-neutral-400">
-                  <span class="col-start-1 row-start-1">{description(row)}</span>
-                  {@render reserve([widestDescription(row)])}
+                  <span class="col-start-1 row-start-1" class:invisible={!!paneReason}>{description(row)}</span>
+                  {@render reserve([widestDescription(row), ...paneReasonTexts])}
+                  <span class="col-start-1 row-start-1" class:invisible={!paneReason}>{paneReason}</span>
                 </p>
               {/if}
             </div>{/if}
@@ -560,9 +563,6 @@
                 </div>
               {/each}
             </div>
-          {/if}
-          {#if updates && !custom && (reason(row) || card?.error)}
-            <p class="text-neutral-600 dark:text-neutral-400">{reason(row) ?? card?.error}</p>
           {/if}
           <dl
             class={settings

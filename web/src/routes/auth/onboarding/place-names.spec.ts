@@ -11,7 +11,7 @@ import { getFormatter } from '#lib/utils/i18n.ts';
 import type { MockData } from '#test/common/data.ts';
 import type { MockApi } from '#test/common/dispatcher.ts';
 import { test } from '#test/unit/fixtures.ts';
-import { mirrorCatalog } from '#test/unit/geocoder-mirror.ts';
+import { mirrorCatalog, unreachableMirrorCatalog } from '#test/unit/geocoder-mirror.ts';
 import { movedSince, takeLayout } from '#test/unit/layout.ts';
 import type { MockConsole } from '#test/unit/mocks/logger.ts';
 import {
@@ -126,7 +126,9 @@ test.for([
     try {
       await render(Page, load);
       await settle();
-      const buttons = [...document.querySelector('#onboarding-card')!.lastElementChild!.querySelectorAll('button')];
+      const buttons = [
+        ...document.querySelector('#onboarding-card')!.lastElementChild!.querySelectorAll('button'),
+      ].filter((button) => button.checkVisibility({ visibilityProperty: true }));
       expect(buttons.map((button) => button.textContent?.trim())).toEqual(labels);
       for (const button of buttons) {
         expect(textLines(button), button.textContent!).toBe(1);
@@ -1505,6 +1507,30 @@ test.for([
       await settle();
 
       expect(shown.textContent).toMatch(/about (190,000|24\.2 million)/);
+      expect(await movedSince(before)).toEqual([]);
+    });
+  },
+);
+
+test.for([
+  { saved: GeocoderPreset.Cities, size: '1280 × 760', viewport: desktop },
+  { saved: GeocoderPreset.Cities, size: '390 pixels', viewport: phone },
+  { saved: GeocoderPreset.Standard, size: '1280 × 760', viewport: desktop },
+])(
+  'keeps every box of the card in place when the mirror is unreachable, with $saved saved, at $size',
+  async ({ saved, viewport }, { data, api, render, settle }) => {
+    data.adminConfig.reverseGeocoding.geocoder.preset = saved;
+    const answer = catalogLater(api, unreachableMirrorCatalog);
+    await inEnglish(viewport, async () => {
+      await render(Page, load);
+      await expect.element(radio('Cities')).toBeVisible();
+      const card = document.querySelector('#onboarding-card')!;
+      const before = await takeLayout(card);
+
+      answer.resolve();
+      await settle();
+
+      await expect.element(page.getByText("Couldn't reach the dataset mirror").first()).toBeVisible();
       expect(await movedSince(before)).toEqual([]);
     });
   },
