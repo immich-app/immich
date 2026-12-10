@@ -21343,7 +21343,7 @@
           },
           "tag": {
             "description": "Tag to notify in that configuration",
-            "pattern": "^((?!all$)[\\da-z][\\w-]*)?$",
+            "pattern": "^([\\dA-Za-z][\\w-]*)?$",
             "type": "string"
           },
           "urls": {
