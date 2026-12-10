@@ -129,6 +129,9 @@ export const toEmail = z
     pattern: unicodeEmail,
     error: (iss) => `Invalid input: expected email, received ${typeof iss.input}`,
   })
+  // Our pattern accepts Unicode emails that the standard `email` format rejects. Declaring a format would let clients
+  // substitute their own, stricter check, so the spec describes this field by the pattern alone.
+  .meta({ format: undefined })
   .transform((val) => val.toLowerCase());
 
 /**
