@@ -44,12 +44,6 @@ const sendInterimResponse = ({ socket }: Response, location: string, version: nu
   );
 };
 
-const closeConnection = ({ socket }: Response): void => {
-  // end gracefully first: an immediate reset can discard the interim response before the client reads it
-  socket?.end();
-  setTimeout(() => socket?.destroy(), 1000);
-};
-
 const sendInconsistentLength = (res: Response): void => {
   res.status(400).contentType('application/problem+json').send({
     type: 'https://iana.org/assignments/http-problem-types#inconsistent-upload-length',
@@ -141,10 +135,6 @@ export class AssetUploadService extends BaseService {
     const location = `/api/uploads/${id}`;
     if (isResumable) {
       sendInterimResponse(res, location, version, getUploadLimits(limits, createdAt));
-      if (isDuplicate) {
-        // closing without a final response makes the client do offset retrieval and resume
-        return closeConnection(res);
-      }
     }
 
     if (isDuplicate) {
@@ -152,7 +142,7 @@ export class AssetUploadService extends BaseService {
     }
     this.addRequest(auth, id, req);
     await using _lock = await this.lockRepository.lock(id);
-    // conventional upload, check status again with lock acquired before overwriting
+    // check status again with lock acquired before overwriting
     if (isDuplicate) {
       const upload = await this.getUpload(auth, id);
       if (!upload) {

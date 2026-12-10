@@ -77,9 +77,9 @@ const getOffset = (token: string, resource: string) =>
     .head(resource)
     .set({ Authorization: `Bearer ${token}`, 'Upload-Draft-Interop-Version': '11' });
 
-const rawRequest = (token: string, method: string, path: string, headers: Record<string, string>) =>
+const rawRequest = (token: string, path: string, headers: Record<string, string>) =>
   httpRequest(`${baseUrl}${path}`, {
-    method,
+    method: 'PATCH',
     headers: { Authorization: `Bearer ${token}`, 'Upload-Draft-Interop-Version': '11', ...headers },
   });
 
@@ -165,36 +165,14 @@ describe('/uploads', () => {
       expect(content.compare(await downloaded.bytes())).toBe(0);
     });
 
-    it('should point a resumable duplicate to the partial upload and let a conventional upload overwrite it', async () => {
+    it('should restart a partial upload from a resumable duplicate', async () => {
       const content = randomBytes(1024);
-
       const resource = await startPartial(user.accessToken, content, 512);
 
-      const interim: { statusCode?: number; location?: string }[] = [];
-      const finalStatus = await new Promise<number | undefined>((resolve) => {
-        const req = rawRequest(user.accessToken, 'POST', '/api/uploads', {
-          'Upload-Complete': '?1',
-          'X-Immich-Asset-Data': makeAssetData(),
-          'Repr-Digest': digest(content),
-          'Content-Length': String(content.byteLength),
-        });
-        req.on('information', ({ statusCode, headers }) => {
-          interim.push({ statusCode, location: headers.location });
-        });
-        req.on('response', (res) => resolve(res.statusCode));
-        req.on('error', () => resolve(undefined));
-        req.end(content);
-      });
+      const { status, body } = await start(user.accessToken, content);
 
-      expect(interim).toEqual([{ statusCode: 104, location: resource }]);
-      expect(finalStatus).toBeUndefined();
-
-      const offset = await getOffset(user.accessToken, resource);
-      expect(offset.headers['upload-offset']).toBe('512');
-
-      const { headers, body } = await post(content, { Authorization: `Bearer ${user.accessToken}` });
-
-      expect(headers['upload-complete']).toBeUndefined();
+      expect(status).toBe(200);
+      expect(body).toEqual({ id: resource.replace('/api/uploads/', ''), status: 'created' });
       const downloaded = await downloadAsset({ id: body.id }, { headers: asBearerAuth(user.accessToken) });
       expect(content.compare(await downloaded.bytes())).toBe(0);
     });
@@ -390,7 +368,7 @@ describe('/uploads', () => {
     it("should not abort the owner's request in progress", async () => {
       const content = randomBytes(2000);
       const resource = await startPartial(user.accessToken, content, 0);
-      const req = rawRequest(user.accessToken, 'PATCH', resource, {
+      const req = rawRequest(user.accessToken, resource, {
         'Upload-Complete': '?1',
         'Upload-Offset': '0',
         'Content-Length': '2000',
@@ -560,7 +538,7 @@ describe('/uploads', () => {
       const resource = await startPartial(user.accessToken, content, 0);
 
       const didAbort = new Promise<boolean>((resolve, reject) => {
-        const req = rawRequest(user.accessToken, 'PATCH', resource, {
+        const req = rawRequest(user.accessToken, resource, {
           'Upload-Complete': '?1',
           'Upload-Offset': '0',
           'Content-Length': '10000',
