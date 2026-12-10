@@ -1740,3 +1740,22 @@ test.for(viewports)(
     });
   },
 );
+
+test.for([
+  { dataset: 'Cities', line: 'Toronto, Ontario, Canada', bold: 'Toronto' },
+  {
+    dataset: 'Places and landmarks',
+    line: 'Kensington Market · Toronto, Ontario, Canada',
+    bold: 'Kensington Market',
+  },
+  { dataset: 'Streets', line: 'Kensington Market · Kensington Avenue', bold: 'Kensington Avenue' },
+  { dataset: 'Maximum quality', line: 'Kensington Market · 73 Kensington Avenue', bold: '73 Kensington Avenue' },
+])('samples $dataset at Kensington Market in Toronto', async ({ dataset, line, bold }, { render, settle }) => {
+  await inEnglish(desktop, async () => {
+    await render(Page, load);
+    await settle();
+    const row = radio(dataset).element().closest('label')!;
+    await expect.element(radio(dataset)).toHaveAccessibleName(new RegExp(line));
+    expect(row.querySelector('strong')?.textContent).toBe(bold);
+  });
+});
