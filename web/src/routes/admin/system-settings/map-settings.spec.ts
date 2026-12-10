@@ -6,7 +6,7 @@ import type { MockData } from '#test/common/data.ts';
 import type { MockApi } from '#test/common/dispatcher.ts';
 import type { App } from '#test/unit/app.ts';
 import { test } from '#test/unit/fixtures.ts';
-import { mirrorCatalog, mirrorStatus } from '#test/unit/geocoder-mirror.ts';
+import { mirrorCatalog, mirrorStatus, unreachableMirrorCatalog } from '#test/unit/geocoder-mirror.ts';
 import { movedSince, takeLayout } from '#test/unit/layout.ts';
 import {
   ConfigSource,
@@ -147,11 +147,12 @@ describe('reverse geocoding settings', () => {
     try {
       await expect.element(preset('Cities')).toHaveAccessibleName(/Checking sizes/);
       pending.resolve();
-      for (const name of ['Places and landmarks', 'Streets', 'Maximum quality']) {
+      for (const name of ['Places and landmarks', 'Streets']) {
         await expect
           .element(page.getByRole('radio', { name: new RegExp('^' + name + ' ') }))
           .toHaveAccessibleName(/94\sMiB download\s+143\sMiB on disk\s+400\sMiB free for updates/);
       }
+      await expect.element(preset('Maximum quality')).toHaveAccessibleName(/Not offered by the dataset mirror$/);
       await expect
         .element(preset('Cities'))
         .toHaveAccessibleName(/201\sMiB on disk\s+94\sMiB if downloaded again\s+400\sMiB free for updates/);
@@ -1989,6 +1990,25 @@ describe('reverse geocoding settings', () => {
         await settle();
 
         await expect.element(preset('Places and landmarks')).toHaveAccessibleName(/293\.3\sMiB download/);
+        expect(await movedSince(before)).toEqual([]);
+      });
+    },
+  );
+
+  test.for([1280, 390])(
+    'keeps every box of the section in place when the mirror is unreachable, at %i pixels',
+    async (width, { data, api, render, app, settle }) => {
+      const answer = catalogLater(data, api, unreachableMirrorCatalog);
+      await inEnglish(width, async () => {
+        await render(Page, load);
+        await showInEnglish(app);
+        const section = preset('Cities').element().closest('.flex.flex-col.gap-4')!;
+        const before = await takeLayout(section);
+
+        answer.resolve();
+        await settle();
+
+        await expect.element(page.getByText("Couldn't reach the dataset mirror")).toBeVisible();
         expect(await movedSince(before)).toEqual([]);
       });
     },

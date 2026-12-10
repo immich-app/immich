@@ -337,13 +337,6 @@
 {/if}
 <div class="grid items-start gap-4 {settings ? '' : 'min-[760px]:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]'}">
   <div class="grid min-w-0 gap-2">
-    {#if settings && unavailable}
-      <div class="rounded-xl bg-warning-50 px-3 py-2 text-sm" role="status">
-        <strong>{$t('admin.geocoder_unreachable')}</strong>
-        {$t('admin.geocoder_unreachable_hint')}
-        <button type="button" class="text-primary underline" onclick={onRetry}>{$t('try_again')}</button>
-      </div>
-    {/if}
     <div
       class="grid min-w-0 {settings ? 'gap-2' : 'gap-1'}"
       role="radiogroup"
@@ -355,7 +348,19 @@
           {#if settings && edited}{@render changed()}{/if}
         </span>
         <span class="grid justify-items-end text-xs text-neutral-600 tabular-nums dark:text-neutral-400">
-          {@render figure(checking ? undefined : freeText, widestFreeText)}
+          {#if settings}
+            <ReservedText class="font-bold" text={`${$t('admin.geocoder_unreachable')} ${$t('try_again')}`} />
+            {#if unavailable}<span class="col-start-1 row-start-1" role="status">
+                <strong class="text-black dark:text-immich-dark-fg">{$t('admin.geocoder_unreachable')}</strong>
+                <button type="button" class="text-primary underline" onclick={onRetry}>{$t('try_again')}</button>
+              </span>{/if}
+          {/if}
+          <span
+            class="col-start-1 row-start-1 grid justify-items-end text-end"
+            class:invisible={settings && unavailable}
+          >
+            {@render figure(checking ? undefined : freeText, widestFreeText)}
+          </span>
         </span>
       </div>
       {#each datasetChoices as row (row)}
@@ -398,23 +403,41 @@
               {/if}
             </span>
             {#if settings}
+              {const reasonShown = $derived(updates && (!!rowReason || !!card?.error))}
               <span class="grid text-sm text-neutral-600 dark:text-neutral-400">
-                <span class="col-start-1 row-start-1">
+                <span class="col-start-1 row-start-1" class:invisible={row === 'custom' && reasonShown}>
                   {row === 'custom' ? $t('admin.geocoder_settings_custom') : description(row)}
                 </span>
                 {#if row !== 'custom'}{@render reserve([widestDescription(row)])}{/if}
+                {#if row === 'custom'}
+                  <span class="col-start-1 row-start-1 text-xs" class:invisible={!reasonShown}>
+                    {rowReason ?? card?.error}
+                  </span>
+                {/if}
               </span>
               {#if row !== 'custom'}
                 {const sizes = $derived(rowSizes(row, card))}
-                <span class="flex flex-wrap gap-x-1.5 text-sm text-neutral-600 dark:text-neutral-400">
-                  <!-- A separator keeps to the size before it, so a wrapped line never starts with one. -->
-                  {#each sizes as size, index (index)}<span class="flex gap-x-1.5">
-                      <span class="grid tabular-nums">{@render figure(size.text, size.widest, size.checking)}</span>
-                      {#if index < sizes.length - 1}<span aria-hidden="true">·</span>{/if}
-                    </span>{/each}
+                <span class="grid text-sm text-neutral-600 dark:text-neutral-400">
+                  <span
+                    class="col-start-1 row-start-1 flex flex-wrap gap-x-1.5"
+                    class:invisible={reasonShown}
+                    aria-hidden={reasonShown}
+                  >
+                    <!-- A separator keeps to the size before it, so a wrapped line never starts with one. -->
+                    {#each sizes as size, index (index)}<span class="flex gap-x-1.5">
+                        <span class="grid tabular-nums">{@render figure(size.text, size.widest, size.checking)}</span>
+                        {#if index < sizes.length - 1}<span aria-hidden="true">·</span>{/if}
+                      </span>{/each}
+                  </span>
+                  <span
+                    class="col-start-1 row-start-1 text-xs text-black dark:text-immich-dark-fg"
+                    class:invisible={!reasonShown}
+                  >
+                    {rowReason ?? card?.error}
+                  </span>
                 </span>
               {/if}
-              {#if rowReason || card?.error}<span class="block text-xs">{rowReason ?? card?.error}</span>{/if}
+              {#if !updates && rowReason}<span class="block text-xs">{rowReason}</span>{/if}
               {#if row === choice && row !== 'custom'}
                 <span class="mt-2 flex flex-wrap items-center gap-1 text-sm">
                   {$t('admin.geocoder_preview')}
