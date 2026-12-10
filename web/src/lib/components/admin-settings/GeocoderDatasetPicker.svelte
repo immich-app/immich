@@ -139,7 +139,12 @@
     }
   };
   const allPlaces = $derived(poiTierCount(catalog, 'all'));
-  const landmarks = $derived(poiTierCount(catalog, 'landmarks', cardFor(GeocoderPreset.Cities)?.selection?.region));
+  const citiesSelection = $derived(cardFor(GeocoderPreset.Cities)?.selection);
+  const landmarks = $derived(
+    citiesSelection?.poiTier === 'landmarks'
+      ? poiTierCount(catalog, citiesSelection.poiTier, citiesSelection.region)
+      : undefined,
+  );
   const customExample = $derived(selection.mode ? exampleModes[selection.mode] : undefined);
   const descriptions: Record<GeocoderPreset, Translations> = {
     cities: 'admin.geocoder_detail_cities',

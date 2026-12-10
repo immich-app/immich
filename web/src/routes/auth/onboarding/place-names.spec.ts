@@ -427,6 +427,9 @@ const lockedByConfigFile = (data: MockData) =>
     },
   ]);
 
+const citiesCard = (data: MockData) =>
+  data.geocoderPresets.presets.find((card) => card.preset === GeocoderPreset.Cities)!;
+
 /** The states the step must fit 1280 × 760 in: a setup before it renders, and an action once it has. */
 const fitStates: Record<
   string,
@@ -543,6 +546,8 @@ test.for(Object.keys(fitStates))(
         { value: 'all', label: 'All', count: 24_500_000, countByRegion: { antarctica: 2300 } },
       ],
     };
+    const cities = citiesCard(data);
+    cities.selection = { ...cities.selection!, poiTier: 'landmarks' };
     await page.viewport(1280, 760);
     addMessages('en', en);
     await locale.set('en');
@@ -843,8 +848,6 @@ test('rounds the nightly download of Cities', async ({ data, render }) => {
 });
 
 const citiesDescription = () => document.querySelector('[data-pane="cities"] p')?.textContent?.trim();
-const citiesCard = (data: MockData) =>
-  data.geocoderPresets.presets.find((card) => card.preset === GeocoderPreset.Cities)!;
 
 test.for([
   { region: 'planet', count: '190,000' },
@@ -854,7 +857,7 @@ test.for([
   async ({ region, count }, { data, render }) => {
     data.geocoderPresets.axes.poiTier = mirrorPoints();
     const cities = citiesCard(data);
-    cities.selection = { ...cities.selection!, region };
+    cities.selection = { ...cities.selection!, region, poiTier: 'landmarks' };
     addMessages('en', en);
     await locale.set('en');
     try {
@@ -871,24 +874,33 @@ test.for([
 );
 
 test.for([
-  { catalog: 'no points of interest', region: 'planet', poiTier: [] },
-  { catalog: 'landmarks without a count', region: 'planet', poiTier: [{ value: 'landmarks', label: 'Landmarks' }] },
+  { catalog: 'the catalog has no points of interest', region: 'planet', tier: 'landmarks', poiTier: [] },
   {
-    catalog: 'no landmark count for the region Cities covers',
+    catalog: 'the catalog has landmarks without a count',
+    region: 'planet',
+    tier: 'landmarks',
+    poiTier: [{ value: 'landmarks', label: 'Landmarks' }],
+  },
+  {
+    catalog: 'the catalog has no landmark count for the region Cities covers',
     region: 'europe',
+    tier: 'landmarks',
     poiTier: [{ value: 'landmarks', label: 'Landmarks', count: 185_066, countByRegion: { asia: 41_027 } }],
   },
+  { catalog: 'Cities has no points of interest', region: 'planet', tier: 'none', poiTier: mirrorPoints() },
+  { catalog: 'Cities has the major points of interest', region: 'planet', tier: 'major', poiTier: mirrorPoints() },
 ])(
-  'keeps the Cities detail without a landmark count when the catalog has $catalog',
-  async ({ region, poiTier }, { data, render }) => {
+  'keeps the Cities detail without a landmark count when $catalog',
+  async ({ region, tier, poiTier }, { data, render, settle }) => {
     data.geocoderPresets.axes.poiTier = poiTier;
     const cities = citiesCard(data);
-    cities.selection = { ...cities.selection!, region };
+    cities.selection = { ...cities.selection!, region, poiTier: tier };
     addMessages('en', en);
     await locale.set('en');
     try {
       await render(Page, load);
-      await expect.poll(citiesDescription).toBe(en.admin.geocoder_detail_cities);
+      await settle();
+      expect(citiesDescription()).toBe(en.admin.geocoder_detail_cities);
     } finally {
       await locale.set('dev');
     }

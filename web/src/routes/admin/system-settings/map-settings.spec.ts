@@ -165,18 +165,28 @@ describe('reverse geocoding settings', () => {
   test.for([
     {
       catalog: 'a landmark count',
+      citiesTier: 'landmarks',
       poiTier: [{ value: 'landmarks', label: 'Landmarks', count: 185_066 }],
       description:
         'Countries, states, cities, towns and islands, and about 190,000 of the best-known landmarks. Included with Immich and kept up to date.',
     },
     {
       catalog: 'no landmark count',
+      citiesTier: 'landmarks',
       poiTier: [{ value: 'landmarks', label: 'Landmarks' }],
       description: en.admin.geocoder_settings_cities,
     },
-  ])('describes Cities with $catalog', async ({ poiTier, description }, { data, render, app }) => {
+    {
+      catalog: 'a landmark count and no points of interest in Cities',
+      citiesTier: 'none',
+      poiTier: [{ value: 'landmarks', label: 'Landmarks', count: 185_066 }],
+      description: en.admin.geocoder_settings_cities,
+    },
+  ])('describes Cities with $catalog', async ({ citiesTier, poiTier, description }, { data, render, app }) => {
     enableGeocoder(data);
     data.geocoderPresets.axes.poiTier = poiTier;
+    const cities = data.geocoderPresets.presets.find((card) => card.preset === GeocoderPreset.Cities)!;
+    cities.selection = { ...selection, poiTier: citiesTier };
     await render(Page, load);
     await open(app);
     addMessages('en', en);
