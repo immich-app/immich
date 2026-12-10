@@ -1556,3 +1556,36 @@ test.for(viewports)(
     });
   },
 );
+
+test.for(viewports)(
+  'keeps the Custom pane in place while it checks the sizes of a region, at $size',
+  async ({ viewport }, { api, render, settle }) => {
+    const estimate = Promise.withResolvers<void>();
+    onTestFinished(() => estimate.resolve());
+    api.on({
+      getGeocoderPresets: async ({ params }) => {
+        if (!params?.region) {
+          return { json: mirrorCatalog() };
+        }
+        await estimate.promise;
+        return { json: { ...mirrorCatalog(), freeBytes: 533_845_000_000 } };
+      },
+    });
+    await inEnglish(viewport, async () => {
+      await render(Page, load);
+      await settle();
+      await radio('Custom').click();
+      const pane = document.querySelector('[data-pane="custom"]')!;
+      const checking = page.elementLocator(pane).getByText('Checking sizes…');
+      await page.getByRole('combobox', { name: 'Region' }).selectOptions('europe');
+      await expect.element(checking).toBeVisible();
+      const before = await takeLayout(pane);
+
+      estimate.resolve();
+      await settle();
+
+      await expect.element(checking).not.toBeVisible();
+      expect(await movedSince(before)).toEqual([]);
+    });
+  },
+);

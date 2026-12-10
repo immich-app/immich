@@ -582,11 +582,8 @@
                   class="grid font-medium tabular-nums {settings ? 'text-base' : 'justify-items-end text-end'}"
                   class:text-danger={settings && key === 'updateBytes' && !!shortfall}
                 >
-                  {#if custom && !settings && sizing}
-                    <!-- A short mark keeps this line its length while the sizes are checked. -->
-                    …
-                  {:else if custom && !settings}
-                    {sizeText(card?.[key], sizing, figureFormats[key])}
+                  {#if custom && !settings}
+                    {@render figure(figureText(card?.[key], sizing, figureFormats[key]), widest)}
                   {:else}
                     {const shown = $derived(paneFigure(row, key, card, sizing))}
                     {@render reserve(shown.widest)}
