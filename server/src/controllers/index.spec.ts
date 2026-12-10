@@ -67,6 +67,7 @@ const SHARED_LINK_ROUTES = new Set([
   'POST search/metadata',
   'POST shared-links/login',
   'POST uploads',
+  'PUT uploads/:id/sidecar',
 ]);
 
 const isAdminPermission = (permission: AuthenticatedOptions['permission']) =>
