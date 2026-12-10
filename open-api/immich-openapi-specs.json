@@ -18030,6 +18030,17 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/partial-upload": {
+              "schema": {
+                "format": "binary",
+                "type": "string"
+              }
+            }
+          },
+          "required": false
+        },
         "responses": {
           "200": {
             "content": {

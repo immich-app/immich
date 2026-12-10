@@ -435,6 +435,15 @@ describe('/uploads', () => {
       expect(offset.status).toBe(404);
     });
 
+    it('should reject an append that is not application/partial-upload', async () => {
+      const { status, headers } = await append(admin.accessToken, uploadResource, 0, randomBytes(100), {
+        'Content-Type': 'application/octet-stream',
+      });
+
+      expect(status).toBe(415);
+      expect(headers['upload-complete']).toBe('?0');
+    });
+
     it('should reject append with mismatching offset', async () => {
       const { status, headers, body } = await append(admin.accessToken, uploadResource, 10_000, randomBytes(100));
 

@@ -8138,13 +8138,14 @@ export function getUploadStatus({ id, key, slug }: {
 /**
  * Resume an upload
  */
-export function resumeUpload({ id, key, slug, uploadComplete, uploadLength, uploadOffset }: {
+export function resumeUpload({ id, key, slug, uploadComplete, uploadLength, uploadOffset, body }: {
     id: string;
     key?: string;
     slug?: string;
     uploadComplete: "?0" | "?1";
     uploadLength?: number;
     uploadOffset: number;
+    body?: Blob;
 }, opts?: Oazapfts.RequestOpts) {
     return oazapfts.ok(oazapfts.fetchJson<{
         status: 200;
@@ -8155,6 +8156,7 @@ export function resumeUpload({ id, key, slug, uploadComplete, uploadLength, uplo
     }))}`, {
         ...opts,
         method: "PATCH",
+        body,
         headers: oazapfts.mergeHeaders(opts?.headers, {
             "upload-complete": uploadComplete,
             "upload-length": uploadLength,

@@ -11,6 +11,7 @@ const MAX_RUFH_INTEROP_VERSION = 11;
 enum Header {
   ContentEncoding = 'content-encoding',
   ContentLength = 'content-length',
+  ContentType = 'content-type',
   InteropVersion = 'upload-draft-interop-version',
   ReprDigest = 'repr-digest',
   UploadComplete = 'upload-complete',
@@ -145,6 +146,11 @@ const ResumeUploadSchema = z
     const contentLength = getContentLength(headers);
     if (headers[Header.ContentEncoding] !== undefined) {
       throw new UnsupportedMediaTypeException(`${Header.ContentEncoding} is not allowed when appending`);
+    }
+    if (!/^application\/partial-upload\s*(;|$)/i.test(String(headers[Header.ContentType]))) {
+      throw new UnsupportedMediaTypeException(
+        `${Header.ContentType} must be application/partial-upload when appending`,
+      );
     }
 
     return {

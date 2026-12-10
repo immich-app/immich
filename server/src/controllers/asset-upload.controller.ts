@@ -1,5 +1,5 @@
 import { Controller, Delete, Get, Header, Headers, Options, Param, Patch, Post, Req, Res } from '@nestjs/common';
-import { ApiOkResponse, ApiTags } from '@nestjs/swagger';
+import { ApiBody, ApiConsumes, ApiOkResponse, ApiTags } from '@nestjs/swagger';
 import { type Request, type Response } from 'express';
 import { Endpoint, HistoryBuilder } from 'src/decorators.js';
 import { AssetMediaResponseDto } from 'src/dtos/asset-media-response.dto.js';
@@ -39,6 +39,8 @@ export class AssetUploadController {
     description: 'Appends data to a resumable upload at the offset in the Upload-Offset header.',
     history: new HistoryBuilder().added('v4').alpha('v4'),
   })
+  @ApiConsumes('application/partial-upload')
+  @ApiBody({ required: false, schema: { type: 'string', format: 'binary' } })
   @ApiOkResponse({ type: AssetMediaResponseDto })
   @Header('Upload-Complete', '?0') // A 400 for missing or invalid append headers needs to includes this
   resumeUpload(
