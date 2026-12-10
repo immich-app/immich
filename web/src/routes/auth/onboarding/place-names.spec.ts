@@ -1461,3 +1461,27 @@ test.for(viewports)(
     });
   },
 );
+
+test.for([
+  { dataset: 'Cities', pane: 'cities', size: '1280 × 760', viewport: desktop },
+  { dataset: 'Maximum quality', pane: 'max', size: '1280 × 760', viewport: desktop },
+  { dataset: 'Cities', pane: 'cities', size: '390 pixels', viewport: phone },
+  { dataset: 'Maximum quality', pane: 'max', size: '390 pixels', viewport: phone },
+])(
+  "keeps the $dataset pane's figures in place when the catalog arrives, at $size",
+  async ({ dataset, pane, viewport }, { api, render, settle }) => {
+    const answer = catalogLater(api);
+    await inEnglish(viewport, async () => {
+      await render(Page, load);
+      await radio(dataset).click();
+      const figures = document.querySelector(`[data-pane="${CSS.escape(pane)}"] dl`)!;
+      const before = await takeLayout(figures);
+
+      answer.resolve();
+      await settle();
+
+      expect(figures.textContent).toMatch(/About/);
+      expect(await movedSince(before)).toEqual([]);
+    });
+  },
+);

@@ -25,6 +25,8 @@
     poiTierCount,
     widestFigure,
     widestFreeFigure,
+    widestUpdateRange,
+    widestUpdateTimes,
     type DatasetChoice,
   } from '#lib/utils/geocoder-display.ts';
   import {
@@ -125,6 +127,8 @@
       : '',
   );
   const widestFreeText = $derived($t('admin.geocoder_free_on_server', { values: { size: widestFreeFigure($locale) } }));
+  const widestTimes = $derived(widestUpdateTimes($t));
+  const widestRange = $derived(widestUpdateRange($t));
   const bytes = (n: number) => formatDownloadBytes(n, $locale);
   const required = (n: number) => formatRequiredBytes(n, $locale);
   const figureFormats = { downloadBytes: bytes, diskBytes: required, updateBytes: required };
@@ -230,6 +234,24 @@
     return row === GeocoderPreset.Cities
       ? [disk, $t('admin.geocoder_preset_redownload', { values: { download } }), update]
       : [$t('admin.geocoder_preset_download', { values: { download } }), disk, update];
+  };
+  const paneFigure = (
+    row: DatasetChoice,
+    key: keyof typeof figureFormats,
+    card: GeocoderPresetDto | undefined,
+    sizing: boolean,
+  ) => {
+    if (row === GeocoderPreset.Cities && key === 'downloadBytes') {
+      const none = $t('none');
+      const redownload = (size: string) => $t('admin.geocoder_none_redownload', { values: { size } });
+      const text = sizing
+        ? checkingText
+        : typeof card?.downloadBytes === 'number'
+          ? redownload(bytes(card.downloadBytes))
+          : none;
+      return { text, widest: [redownload(widest), none, checkingText] };
+    }
+    return { text: sizeText(card?.[key], sizing, figureFormats[key]), widest: [widest, checkingText] };
   };
 </script>
 
@@ -545,32 +567,37 @@
               >
                 <dt class="text-neutral-600 dark:text-neutral-400">{$t(label)}</dt>
                 <dd
-                  class={settings ? 'text-base font-medium' : 'text-end font-medium'}
+                  class="grid font-medium tabular-nums {settings ? 'text-base' : 'justify-items-end text-end'}"
                   class:text-danger={settings && key === 'updateBytes' && !!shortfall}
                 >
-                  {#if row === GeocoderPreset.Cities && key === 'downloadBytes' && !loading}
-                    {typeof card?.downloadBytes === 'number'
-                      ? $t('admin.geocoder_none_redownload', { values: { size: bytes(card.downloadBytes) } })
-                      : $t('none')}
-                  {:else if custom && !settings && sizing}
+                  {#if custom && !settings && sizing}
                     <!-- A short mark keeps this line its length while the sizes are checked. -->
                     …
-                  {:else}
+                  {:else if custom && !settings}
                     {sizeText(card?.[key], sizing, figureFormats[key])}
+                  {:else}
+                    {const shown = $derived(paneFigure(row, key, card, sizing))}
+                    {@render reserve(shown.widest)}
+                    <span class="col-start-1 row-start-1 justify-self-stretch">{shown.text}</span>
                   {/if}
                 </dd>
               </div>
             {/each}
             {#if !custom}
               <dt class="text-neutral-600 dark:text-neutral-400">{$t('admin.geocoder_nightly_update')}</dt>
-              <dd class="text-end font-medium">
+              <dd class="grid grid-cols-[auto_minmax(0,1fr)] gap-x-1.5 font-medium">
                 {#each ['ssd', 'hdd'] as const as drive (drive)}
-                  <div>
-                    <span class="font-normal text-neutral-600 dark:text-neutral-400">
-                      {$t(drive === 'ssd' ? 'admin.geocoder_ssd' : 'admin.geocoder_hdd')}
+                  <span class="font-normal text-neutral-600 dark:text-neutral-400">
+                    {$t(drive === 'ssd' ? 'admin.geocoder_ssd' : 'admin.geocoder_hdd')}
+                  </span>
+                  <span class="grid text-end">
+                    {@render reserve(
+                      drive === 'ssd' ? [...widestTimes, checkingText] : [...widestTimes, widestRange, checkingText],
+                    )}
+                    <span class="col-start-1 row-start-1">
+                      {card?.updateSeconds ? formatUpdateSeconds(card.updateSeconds[drive], $t) : pendingText(loading)}
                     </span>
-                    {card?.updateSeconds ? formatUpdateSeconds(card.updateSeconds[drive], $t) : pendingText(loading)}
-                  </div>
+                  </span>
                 {/each}
               </dd>
             {/if}

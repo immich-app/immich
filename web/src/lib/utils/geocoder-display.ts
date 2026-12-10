@@ -420,4 +420,16 @@ export function formatUpdateSeconds([low, high]: number[], t: Translate) {
   return t(key, { values: { low: duration(low), high: duration(high) } });
 }
 
+const longestMinutes = secondsPerHour - secondsPerMinute;
+const longestRangeHours = 3;
+const secondPastTheMinute = 1;
+const longestRangeEnd = longestRangeHours * secondsPerHour - secondsPerMinute + secondPastTheMinute;
+
+export const widestUpdateTimes = (t: Translate) => [
+  formatUpdateSeconds([longestMinutes, longestMinutes], t),
+  formatUpdateSeconds([nearMinute, nearMinute], t),
+];
+
+export const widestUpdateRange = (t: Translate) => formatUpdateSeconds([longestMinutes, longestRangeEnd], t);
+
 export const nightlyUpperBound = (bytes: number, locale: string) => formatSize(shownSize(bytes, upperBound), locale);

@@ -18,6 +18,8 @@ import {
   poiTierCount,
   widestFigure,
   widestFreeFigure,
+  widestUpdateRange,
+  widestUpdateTimes,
   withOfferedOptions,
 } from '#lib/utils/geocoder-display.ts';
 import { getFormatter } from '#lib/utils/i18n.ts';
@@ -40,6 +42,14 @@ it.each([
   addMessages('en', en);
   await locale.set('en');
   expect(formatUpdateSeconds(seconds as number[], await getFormatter()).replaceAll('\u{A0}', ' ')).toBe(expected);
+});
+
+it('reserves room for the longest update times a dataset can take', async () => {
+  addMessages('en', en);
+  await locale.set('en');
+  const t = await getFormatter();
+  expect(widestUpdateTimes(t).map((text) => text.replaceAll('\u{A0}', ' '))).toEqual(['About 59 min', 'Under 1 min']);
+  expect(widestUpdateRange(t).replaceAll('\u{A0}', ' ')).toBe('59 min to over 2 h 59 min');
 });
 
 it('reserves room for the widest figure a size and the free space can read', () => {
