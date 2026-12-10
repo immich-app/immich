@@ -37,7 +37,7 @@
       password: password || null,
       allowDownload,
       showMetadata,
-      slug,
+      slug: slug.trim() || null,
     };
     await executeMutation(createSharedLinkMutation, [{ sharedLinkCreateDto }], {
       onSuccess: (sharedLink) => {

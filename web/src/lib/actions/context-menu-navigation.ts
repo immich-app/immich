@@ -42,7 +42,7 @@ export const contextMenuNavigation = (options: Options) => {
         return;
       }
 
-      const children = Array.from(container.children).filter((child) => child.tagName !== 'HR') as HTMLElement[];
+      const children = Array.from(container.querySelectorAll<HTMLElement>('[role="menuitem"]'));
       if (children.length === 0) {
         return;
       }

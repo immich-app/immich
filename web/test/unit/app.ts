@@ -194,6 +194,7 @@ export const createApp = () => {
       descriptionInput: page.getByTestId('autogrow-textarea'),
     },
     sharedLinkForm: {
+      slugInput: dialog.getByLabelText('shared_link_custom_url_title', { exact: true }),
       descriptionInput: dialog.getByLabelText('description', { exact: true }),
       passwordInput: dialog.getByLabelText('password', { exact: true }),
     },
@@ -235,7 +236,7 @@ export const createApp = () => {
       editButton: button('edit_tag'),
       deleteButton: button('delete_tag'),
       explorerLink: (name: string) => sidebar.getByRole('link', { name, exact: true }),
-      child: (name: string) => main.getByRole('button', { name, exact: true }),
+      child: (name: string) => main.getByRole('link', { name, exact: true }),
       form: {
         tagInput: page.getByLabelText('tag', { exact: true }),
         nameInput: page.getByLabelText('name', { exact: true }),
@@ -283,6 +284,7 @@ export const createApp = () => {
       signUpButton: button('sign_up'),
       changePasswordButton: button('to_change_password'),
       button,
+      link: (name: string) => page.getByRole('link', { name, exact: true }),
       text: (text: string) => page.getByText(text, { exact: true }),
     },
     settings: {
@@ -350,6 +352,7 @@ export const createApp = () => {
     },
     people: {
       filterSharedByButton: page.getByRole('button', { name: /^shared_by/ }),
+      searchInput: page.getByPlaceholder('search_people'),
       nameInput: (index: number) => main.getByPlaceholder('add_a_name').nth(index),
       cardMenuButton: (index: number) => button('show_person_options').nth(index),
       menuItem: (name: string) => page.getByRole('menuitem', { name, exact: true }),

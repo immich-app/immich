@@ -31,7 +31,6 @@ dependencies:
   flutter_local_notifications: ^17.2.4
   flutter_secure_storage: ^9.2.4
   flutter_svg: ^2.2.4
-  flutter_udid: ^4.1.6
   flutter_web_auth_2: ^5.0.2
   fluttertoast: ^8.2.14
   geolocator: ^14.0.2

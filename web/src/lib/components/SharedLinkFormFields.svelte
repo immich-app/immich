@@ -39,7 +39,7 @@
       {/if}
     </Field>
     {#if slug}
-      <Text size="tiny" color="muted" class="pt-2 break-all">/s/{encodeURIComponent(slug)}</Text>
+      <Text size="tiny" color="muted" class="pt-2 break-all">/s/{encodeURIComponent(slug.trim())}</Text>
     {/if}
   </div>
 

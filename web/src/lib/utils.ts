@@ -363,6 +363,8 @@ export const withoutIcons = (actions: ActionItem[]): ActionItem[] =>
 
 export const isEnabled = ({ $if }: IfLike) => $if?.() ?? true;
 
+export const getLinkProps = (action: ActionItem) => ('href' in action ? { href: action.href } : {});
+
 export const transformToTitleCase = (text: string) => {
   if (text.length === 0) {
     return text;
