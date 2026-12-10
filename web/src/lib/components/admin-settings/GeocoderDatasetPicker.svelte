@@ -112,6 +112,7 @@
 
   const id = $props.id();
   const secondsPerHour = 3600;
+  const widestPlaceCount = 88_800_000;
   const cardFor = (preset: GeocoderPreset) => catalog?.presets.find((card) => card.preset === preset);
   const free = $derived(choice === 'custom' && customFreeBytes !== undefined ? customFreeBytes : catalog?.freeBytes);
   const unavailable = $derived(updates && !checking && !catalog?.catalogDate);
@@ -191,13 +192,17 @@
   };
   const firstRegion = $derived(catalog?.axes.region.find((option) => option.value !== 'planet')?.value);
 
-  const description = (row: GeocoderPreset) => {
-    const count = descriptionCounts[row];
+  const describe = (row: GeocoderPreset, count: number | undefined) => {
     const counted = (settings ? countedSettingsDescriptions : countedDescriptions)[row];
     return counted && count
       ? $t(counted, { values: { count: formatAbout({ count }, $locale) } })
       : $t((settings ? settingsDescriptions : descriptions)[row]);
   };
+  const description = (row: GeocoderPreset) => describe(row, descriptionCounts[row]);
+  const widestDescription = (row: GeocoderPreset) => describe(row, widestPlaceCount);
+  const widestMaxWarning = $derived(
+    `${$t('admin.geocoder_ssd_memory', { values: { memory: widest } })} ${$t('admin.geocoder_ssd_warning_hour')}`,
+  );
   const reason = (row: DatasetChoice) => {
     if (row === GeocoderPreset.Cities) {
       return;
@@ -260,14 +265,17 @@
   <Badge size="tiny" color="warning" shape="round" class="-my-px">{$t('unsaved_change')}</Badge>
 {/snippet}
 
-{#snippet warning(lines: (string | false)[])}
+{#snippet warning(lines: (string | false)[], widestFirstLine = '')}
   <span
     class="flex items-start gap-2 rounded-[10px] border border-warning-200 bg-warning-100 px-2.5 py-2 text-xs/[17px] text-warning-800"
   >
     <Icon icon={mdiAlertOutline} size="16" class="shrink-0" />
     <!-- Each line is a paragraph of its own, as far from the next as the box is padded. -->
     <span class="grid gap-2">
-      {#each lines.filter(Boolean) as line (line)}<span>{line}</span>{/each}
+      {#each lines.filter(Boolean) as line, index (line)}<span class="grid">
+          <span class="col-start-1 row-start-1">{line}</span>
+          {#if index === 0 && widestFirstLine}{@render reserve([widestFirstLine])}{/if}
+        </span>{/each}
     </span>
   </span>
 {/snippet}
@@ -363,8 +371,11 @@
               {/if}
             </span>
             {#if settings}
-              <span class="block text-sm text-neutral-600 dark:text-neutral-400">
-                {row === 'custom' ? $t('admin.geocoder_settings_custom') : description(row)}
+              <span class="grid text-sm text-neutral-600 dark:text-neutral-400">
+                <span class="col-start-1 row-start-1">
+                  {row === 'custom' ? $t('admin.geocoder_settings_custom') : description(row)}
+                </span>
+                {#if row !== 'custom'}{@render reserve([widestDescription(row)])}{/if}
               </span>
               {#if row !== 'custom'}
                 {const sizes = $derived(rowSizes(row, card))}
@@ -441,8 +452,9 @@
           {#if !settings}<div>
               <h2 class="text-base font-medium">{$t(datasetNames[row])}</h2>
               {#if row !== 'custom'}
-                <p class="mt-1 text-neutral-600 dark:text-neutral-400">
-                  {description(row)}
+                <p class="mt-1 grid text-neutral-600 dark:text-neutral-400">
+                  <span class="col-start-1 row-start-1">{description(row)}</span>
+                  {@render reserve([widestDescription(row)])}
                 </p>
               {/if}
             </div>{/if}
@@ -667,19 +679,22 @@
                   : $t('admin.geocoder_after_save_in_use')}
               </p>{/if}
           {:else if row === GeocoderPreset.Max || shortfall}
-            {@render warning([
-              row === GeocoderPreset.Max &&
-                `${
-                  typeof card?.recommendedMemoryBytes === 'number'
-                    ? $t('admin.geocoder_ssd_memory', { values: { memory: required(card.recommendedMemoryBytes) } })
-                    : $t('admin.geocoder_ssd_intro')
-                } ${$t(
-                  (card?.updateSeconds?.hdd[1] ?? 0) > secondsPerHour
-                    ? 'admin.geocoder_ssd_warning_hour'
-                    : 'admin.geocoder_ssd_warning',
-                )}`,
-              !!shortfall && $t('admin.geocoder_shortfall', { values: { bytes: shortfall } }),
-            ])}
+            {@render warning(
+              [
+                row === GeocoderPreset.Max &&
+                  `${
+                    typeof card?.recommendedMemoryBytes === 'number'
+                      ? $t('admin.geocoder_ssd_memory', { values: { memory: required(card.recommendedMemoryBytes) } })
+                      : $t('admin.geocoder_ssd_intro')
+                  } ${$t(
+                    (card?.updateSeconds?.hdd[1] ?? 0) > secondsPerHour
+                      ? 'admin.geocoder_ssd_warning_hour'
+                      : 'admin.geocoder_ssd_warning',
+                  )}`,
+                !!shortfall && $t('admin.geocoder_shortfall', { values: { bytes: shortfall } }),
+              ],
+              row === GeocoderPreset.Max ? widestMaxWarning : '',
+            )}
           {/if}
         </div>
       {/each}

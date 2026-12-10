@@ -6,6 +6,8 @@ import type { MockData } from '#test/common/data.ts';
 import type { MockApi } from '#test/common/dispatcher.ts';
 import type { App } from '#test/unit/app.ts';
 import { test } from '#test/unit/fixtures.ts';
+import { mirrorCatalog, mirrorStatus } from '#test/unit/geocoder-mirror.ts';
+import { movedSince, takeLayout } from '#test/unit/layout.ts';
 import {
   ConfigSource,
   GeocoderPhase,
@@ -14,9 +16,10 @@ import {
   GeocoderSource,
   GeocoderUpdates,
   ManualJobName,
+  type GeocoderPresetsResponseDto,
 } from '@immich/sdk';
 import { addMessages, locale } from 'svelte-i18n';
-import { describe, expect } from 'vitest';
+import { describe, expect, onTestFinished } from 'vitest';
 import { page } from 'vitest/browser';
 import '../../../app.css';
 import Page from './+page.svelte';
@@ -1878,4 +1881,56 @@ describe('reverse geocoding settings', () => {
 
     await expect.element(page.getByText('admin.geocoder_regeocode_pending', { exact: true })).toBeVisible();
   });
+
+  const viewportHeight = 2400;
+  const catalogLater = (data: MockData, api: MockApi, catalog: () => GeocoderPresetsResponseDto = mirrorCatalog) => {
+    enableGeocoder(data);
+    data.geocoderStatus = mirrorStatus();
+    const answer = Promise.withResolvers<void>();
+    onTestFinished(() => answer.resolve());
+    api.on({
+      getGeocoderPresets: async () => {
+        await answer.promise;
+        return { json: catalog() };
+      },
+    });
+    return answer;
+  };
+  const inEnglish = async (width: number, run: () => Promise<void>) => {
+    const original = [window.innerWidth, window.innerHeight] as const;
+    await page.viewport(width, viewportHeight);
+    try {
+      await run();
+    } finally {
+      await locale.set('dev');
+      await page.viewport(...original);
+    }
+  };
+  const showInEnglish = async (app: App) => {
+    await open(app);
+    addMessages('en', en);
+    await locale.set('en');
+    await expect.element(preset('Cities')).toBeVisible();
+  };
+
+  test.for([1280, 390])(
+    'keeps the counted descriptions their size when the catalog arrives, at %i pixels',
+    async (width, { data, api, render, app, settle }) => {
+      const answer = catalogLater(data, api);
+      await inEnglish(width, async () => {
+        await render(Page, load);
+        await showInEnglish(app);
+        const descriptions = ['Cities', 'Maximum quality'].map((name) =>
+          preset(name).element().closest('label')!.querySelector(':scope .grow > :nth-child(2)')!,
+        );
+        const before = await takeLayout(...descriptions);
+
+        answer.resolve();
+        await settle();
+
+        await expect.element(preset('Cities')).toHaveAccessibleName(/about 190,000 of the best-known landmarks/);
+        expect(await movedSince(before)).toEqual([]);
+      });
+    },
+  );
 });
