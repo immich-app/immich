@@ -25,20 +25,11 @@ export class AssetUploadTable {
   @ForeignKeyColumn(() => SharedLinkTable, { nullable: true, onDelete: 'SET NULL', onUpdate: 'CASCADE' })
   sharedLinkId!: string | null;
 
-  @Column({ type: 'bytea' })
-  checksum!: Buffer;
-
-  @Column()
-  path!: string;
-
-  @Column({ nullable: true })
-  sidecarPath!: string | null;
+  @Column({ type: 'uuid', nullable: true })
+  livePhotoVideoId!: string | null;
 
   @Column({ type: 'bigint' })
   size!: number;
-
-  @Column()
-  originalFileName!: string;
 
   @Column({ type: 'timestamp with time zone' })
   fileCreatedAt!: Timestamp;
@@ -46,18 +37,27 @@ export class AssetUploadTable {
   @Column({ type: 'timestamp with time zone' })
   fileModifiedAt!: Timestamp;
 
-  @Column({ type: 'boolean', default: false })
-  isFavorite!: Generated<boolean>;
+  @CreateDateColumn()
+  createdAt!: Generated<Timestamp>;
 
   @Column({ enum: asset_visibility_enum, default: AssetVisibility.Timeline })
   visibility!: Generated<AssetVisibility>;
 
-  @Column({ type: 'uuid', nullable: true })
-  livePhotoVideoId!: string | null;
+  @Column({ type: 'boolean', default: false })
+  isFavorite!: Generated<boolean>;
+
+  @Column({ type: 'bytea' })
+  checksum!: Buffer;
+
+  @Column()
+  path!: string;
+
+  @Column()
+  originalFileName!: string;
+
+  @Column({ nullable: true })
+  sidecarPath!: string | null;
 
   @Column({ nullable: true })
   iCloudId!: string | null;
-
-  @CreateDateColumn()
-  createdAt!: Generated<Timestamp>;
 }
