@@ -887,6 +887,12 @@ test.for([
     tier: 'landmarks',
     poiTier: [{ value: 'landmarks', label: 'Landmarks', count: 185_066, countByRegion: { asia: 41_027 } }],
   },
+  {
+    catalog: 'the catalog counts no landmarks in the region Cities covers',
+    region: 'europe',
+    tier: 'landmarks',
+    poiTier: [{ value: 'landmarks', label: 'Landmarks', count: 185_066, countByRegion: { europe: 0 } }],
+  },
   { catalog: 'Cities has no points of interest', region: 'planet', tier: 'none', poiTier: mirrorPoints() },
   { catalog: 'Cities has the major points of interest', region: 'planet', tier: 'major', poiTier: mirrorPoints() },
 ])(

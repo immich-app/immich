@@ -179,7 +179,7 @@
   const description = (row: GeocoderPreset) => {
     const count = descriptionCounts[row];
     const counted = (settings ? countedSettingsDescriptions : countedDescriptions)[row];
-    return counted && typeof count === 'number'
+    return counted && count
       ? $t(counted, { values: { count: formatAbout({ count }, $locale) } })
       : $t((settings ? settingsDescriptions : descriptions)[row]);
   };

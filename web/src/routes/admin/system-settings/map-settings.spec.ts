@@ -177,6 +177,12 @@ describe('reverse geocoding settings', () => {
       description: en.admin.geocoder_settings_cities,
     },
     {
+      catalog: 'a landmark count of 0',
+      citiesTier: 'landmarks',
+      poiTier: [{ value: 'landmarks', label: 'Landmarks', count: 0 }],
+      description: en.admin.geocoder_settings_cities,
+    },
+    {
       catalog: 'a landmark count and no points of interest in Cities',
       citiesTier: 'none',
       poiTier: [{ value: 'landmarks', label: 'Landmarks', count: 185_066 }],
