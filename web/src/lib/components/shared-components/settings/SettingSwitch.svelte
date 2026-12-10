@@ -1,5 +1,6 @@
 <script lang="ts">
   import SettingSourceHint from '#lib/components/shared-components/settings/SettingSourceHint.svelte';
+  import ReservedText from '#lib/elements/ReservedText.svelte';
   import { createAdminConfigField, type AdminConfigKey } from '#lib/queries/config-admin.query.ts';
   import { Field, Switch } from '@immich/ui';
   import type { Snippet } from 'svelte';
@@ -57,12 +58,7 @@
 
     {#if subtitle}
       <p id={subtitleId} class="text-sm dark:text-immich-dark-fg" class:grid={!!subtitlePlaceholder}>
-        {#if subtitlePlaceholder}<span
-            class="invisible col-start-1 row-start-1 hidden max-[759px]:block"
-            aria-hidden="true"
-          >
-            {subtitlePlaceholder}
-          </span>{/if}
+        {#if subtitlePlaceholder}<ReservedText text={subtitlePlaceholder} />{/if}
         <span class="col-start-1 row-start-1">{subtitle}</span>
       </p>
     {/if}

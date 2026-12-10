@@ -1933,4 +1933,24 @@ describe('reverse geocoding settings', () => {
       });
     },
   );
+
+  test.for([1280, 390])(
+    'keeps the nightly sentence its room when the catalog arrives, at %i pixels',
+    async (width, { data, api, render, app, settle }) => {
+      const answer = catalogLater(data, api);
+      await inEnglish(width, async () => {
+        await render(Page, load);
+        await showInEnglish(app);
+        const toggle = page.getByRole('switch', { name: 'Download nightly updates' }).element();
+        const sentence = document.querySelector(`#${CSS.escape(toggle.getAttribute('aria-describedby')!)}`)!;
+        const before = await takeLayout(sentence.parentElement!);
+
+        answer.resolve();
+        await settle();
+
+        expect(sentence.textContent).toMatch(/Each night's download is under/);
+        expect(await movedSince(before)).toEqual([]);
+      });
+    },
+  );
 });

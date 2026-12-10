@@ -21,7 +21,7 @@
   } from '#lib/queries/geocoder.query.ts';
   import { getServerConfigQuery } from '#lib/queries/server-info.query.ts';
   import { locale } from '#lib/stores/preferences.store.ts';
-  import { formatAbout, nightlyUpperBound, type DatasetChoice } from '#lib/utils/geocoder-display.ts';
+  import { formatAbout, nightlyUpperBound, widestFigure, type DatasetChoice } from '#lib/utils/geocoder-display.ts';
   import { getGeocoderOverrides, isCustomDataset, newRequestId } from '#lib/utils/geocoder.ts';
   import {
     GeocoderPreset,
@@ -254,7 +254,9 @@
     title={$t('admin.geocoder_nightly')}
     checked={updates}
     disabled={locked || disabled}
-    subtitlePlaceholder={$t('admin.geocoder_nightly_sizes', { values: { cities: '————', largest: '————' } })}
+    subtitlePlaceholder={$t('admin.geocoder_nightly_sizes', {
+      values: { cities: widestFigure($locale), largest: widestFigure($locale) },
+    })}
     subtitle={typeof cities === 'number' && typeof largest === 'number'
       ? $t('admin.geocoder_nightly_sizes', {
           values: { cities: formatAbout({ bytes: cities }, $locale), largest: nightlyUpperBound(largest, $locale) },

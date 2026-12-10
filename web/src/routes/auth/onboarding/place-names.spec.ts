@@ -1535,3 +1535,24 @@ test.for([
     });
   },
 );
+
+test.for(viewports)(
+  'keeps the nightly sentence its room when the catalog arrives, at $size',
+  async ({ viewport }, { api, render, settle }) => {
+    const answer = catalogLater(api);
+    await inEnglish(viewport, async () => {
+      await render(Page, load);
+      await expect.element(radio('Cities')).toBeVisible();
+      const sentence = document.querySelector(
+        `#${CSS.escape(page.getByRole('switch').element().getAttribute('aria-describedby')!)}`,
+      )!;
+      const before = await takeLayout(sentence.parentElement!);
+
+      answer.resolve();
+      await settle();
+
+      expect(sentence.textContent).toMatch(/a night for Cities/);
+      expect(await movedSince(before)).toEqual([]);
+    });
+  },
+);

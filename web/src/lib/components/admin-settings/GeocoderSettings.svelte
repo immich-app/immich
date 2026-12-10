@@ -12,7 +12,12 @@
   import { getAdminConfigFieldsQuery } from '#lib/queries/config-admin.query.ts';
   import { getGeocoderPresetsQuery, getGeocoderStatusQuery } from '#lib/queries/geocoder.query.ts';
   import { locale } from '#lib/stores/preferences.store.ts';
-  import { nightlyUpperBound, offeredSelection, type DatasetChoice } from '#lib/utils/geocoder-display.ts';
+  import {
+    nightlyUpperBound,
+    offeredSelection,
+    widestFigure,
+    type DatasetChoice,
+  } from '#lib/utils/geocoder-display.ts';
   import { getGeocoderOverrides, isCustomDataset } from '#lib/utils/geocoder.ts';
   import { GeocoderPreset, GeocoderUpdates, type AdminConfigGeocoderDto, type GeocoderSelectionDto } from '@immich/sdk';
   import { Heading } from '@immich/ui';
@@ -217,6 +222,7 @@
       subtitle={typeof largest === 'number'
         ? $t('admin.geocoder_settings_nightly_sizes', { values: { largest: nightlyUpperBound(largest, $locale) } })
         : $t('admin.geocoder_settings_nightly')}
+      subtitlePlaceholder={$t('admin.geocoder_settings_nightly_sizes', { values: { largest: widestFigure($locale) } })}
       onToggle={(value) => {
         geocoder.updates = value ? GeocoderUpdates.Mirror : GeocoderUpdates.Off;
         if (!value) pick(GeocoderPreset.Cities);
