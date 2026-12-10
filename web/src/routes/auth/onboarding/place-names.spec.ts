@@ -1,3 +1,4 @@
+import de from '#i18n/de.json';
 import en from '#i18n/en.json';
 import es from '#i18n/es.json';
 import ru from '#i18n/ru.json';
@@ -437,6 +438,18 @@ const fitStates: Record<
   light: {},
   dark: { setup: () => void document.documentElement.classList.add('dark') },
   'right to left': { setup: () => void document.body.setAttribute('dir', 'rtl') },
+  'German, in English where it has no translation': {
+    setup: async () => {
+      addMessages('de', en, de);
+      await locale.set('de');
+    },
+  },
+  'Russian, in English where it has no translation': {
+    setup: async () => {
+      addMessages('ru', en, ru);
+      await locale.set('ru');
+    },
+  },
   'a maximum quality warning with a shortfall': {
     setup: (data) => {
       data.geocoderPresets.freeBytes = 10;
@@ -524,6 +537,7 @@ test.for(Object.keys(fitStates))(
       ...designAxes(),
       poiTier: [
         { value: 'none', label: 'None' },
+        { value: 'landmarks', label: 'Landmarks', count: 185_066, countByRegion: { antarctica: 154 } },
         { value: 'major', label: 'Major', count: 900_000, countByRegion: { antarctica: 0 } },
         { value: 'notable', label: 'Notable', count: 3_800_000, countByRegion: { antarctica: 0 } },
         { value: 'all', label: 'All', count: 24_500_000, countByRegion: { antarctica: 2300 } },
