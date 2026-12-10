@@ -7,6 +7,7 @@ import {
   formatDownloadBytes,
   formatFreeBytes,
   formatRequiredBytes,
+  formatSelectedAxisValue,
   formatShortfall,
   formatUpdateSeconds,
   hasShortfall,
@@ -351,6 +352,41 @@ it('lists bodies of water without counts in onboarding and keeps the counts of p
   expect(texts('water', water)).toEqual(['Seas, oceans and large lakes']);
   expect(texts('water', water, 'europe')).toEqual(['Seas, oceans and large lakes']);
   expect(texts('poiTier', points)).toEqual(['Major (about 900K)']);
+});
+
+it('names two selected options short in onboarding and in full in its lists and in Settings', async () => {
+  addMessages('en', en);
+  await locale.set('en');
+  const t = await getFormatter();
+  const options: Pick<GeocoderAxesDto, 'mode' | 'water'> = {
+    mode: [
+      { value: 'admin', label: 'admin' },
+      { value: 'full', label: 'full' },
+    ],
+    water: [
+      { value: 'none', label: 'None' },
+      { value: 'major', label: 'Major', count: 98_000 },
+    ],
+  };
+  const selected = (axis: 'mode' | 'water', values: GeocoderAxisValueDto[]) =>
+    values.map((option) => formatSelectedAxisValue(axis, option, t, 'en'));
+  const listed = (axis: 'mode' | 'water', values: GeocoderAxisValueDto[]) =>
+    axisOptions(axis, values, { t, locale: 'en' }).map(({ text }) => text);
+  expect(selected('mode', onboardingAxisValues('mode', options.mode))).toEqual([
+    'Suburbs and postcodes',
+    'House numbers',
+  ]);
+  expect(selected('water', onboardingAxisValues('water', options.water))).toEqual(['None', 'Seas and large lakes']);
+  expect(listed('mode', onboardingAxisValues('mode', options.mode))).toEqual([
+    'Suburbs and postcodes',
+    'Streets and house numbers',
+  ]);
+  expect(listed('water', onboardingAxisValues('water', options.water))).toEqual([
+    'None',
+    'Seas, oceans and large lakes',
+  ]);
+  expect(selected('mode', options.mode)).toEqual(['Suburbs and postcodes', 'Streets and house numbers']);
+  expect(selected('water', options.water)).toEqual(['None', 'Seas, oceans and large lakes (about 98K)']);
 });
 
 it('words the count of an option short and leaves the count of a sentence in full', async () => {

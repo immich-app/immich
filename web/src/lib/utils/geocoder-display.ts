@@ -78,6 +78,11 @@ const axisLabels: Record<keyof GeocoderAxesDto, Record<string, Translations>> = 
 const countedAxes = new Set<keyof GeocoderAxesDto>(['poiTier', 'water']);
 // The onboarding step names bodies of water as its design does, without the counts Settings gives them.
 const uncountedInOnboarding = new Set<keyof GeocoderAxesDto>(['water']);
+// Selected, these options are wider than the onboarding step's selects; their open lists keep the full names.
+const shortInOnboarding: Partial<Record<keyof GeocoderAxesDto, Record<string, Translations>>> = {
+  mode: { full: 'house_numbers' },
+  water: { major: 'seas_and_large_lakes' },
+};
 // "None" has nothing to count, and exact shores hold the same features as All.
 const uncounted = new Set(['none', 'all-exact']);
 const aboutDigits = 2;
@@ -210,14 +215,17 @@ export const formatShortfall = (requiredBytes: number, freeBytes: number, locale
 const regionCount = ({ count, countByRegion }: GeocoderAxisValueDto, region = 'planet') =>
   region === 'planet' ? count : countByRegion?.[region];
 
+/** An axis option, with the shorter name its select shows once it is selected, if it has one. */
+export type AxisValue = GeocoderAxisValueDto & { shortKey?: Translations };
+
 export function formatAxisValue(
   axis: keyof GeocoderAxesDto,
   option: GeocoderAxisValueDto,
   t: Translate,
   locale: string,
   region?: string,
+  key: Translations | undefined = axisLabels[axis][option.value],
 ) {
-  const key = axisLabels[axis][option.value];
   const label = key ? t(key) : option.label;
   if (axis === 'quality' && option.precisionMeters) {
     return t('admin.geocoder_precision_label', {
@@ -234,6 +242,15 @@ export function formatAxisValue(
         values: { label, count: formatAbout({ count }, locale, { countDisplay: 'short' }) },
       });
 }
+
+/** The text a select shows for its selected option: the option's short name if it has one. */
+export const formatSelectedAxisValue = (
+  axis: keyof GeocoderAxesDto,
+  option: AxisValue,
+  t: Translate,
+  locale: string,
+  region?: string,
+) => formatAxisValue(axis, option, t, locale, region, option.shortKey);
 
 /** An option's place from the least to the most detail, with values the UI doesn't know last. */
 const detailRank = (axis: keyof GeocoderAxesDto) => {
@@ -347,11 +364,13 @@ export const offeredSelection = <T extends Selection>(
     ? withOfferedOptions(selection, catalog.constraints, catalog.axes, (axis) => axis === picked || locked(axis))
     : selection;
 
-/** An axis's options as the onboarding step lists them. */
-export const onboardingAxisValues = (axis: keyof GeocoderAxesDto, options: GeocoderAxisValueDto[]) =>
-  uncountedInOnboarding.has(axis)
-    ? options.map((option) => ({ ...option, count: undefined, countByRegion: undefined }))
-    : options;
+/** An axis's options as the onboarding step lists them, each with the short name it shows selected, if it has one. */
+export const onboardingAxisValues = (axis: keyof GeocoderAxesDto, options: GeocoderAxisValueDto[]): AxisValue[] =>
+  options.map((option) => ({
+    ...option,
+    ...(uncountedInOnboarding.has(axis) && { count: undefined, countByRegion: undefined }),
+    shortKey: shortInOnboarding[axis]?.[option.value],
+  }));
 
 const secondsPerMinute = 60;
 const secondsPerHour = 3600;

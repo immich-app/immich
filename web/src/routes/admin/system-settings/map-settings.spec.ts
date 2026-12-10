@@ -1443,6 +1443,35 @@ describe('reverse geocoding settings', () => {
     }
   });
 
+  test('names a selected option in full where onboarding names it short', async ({ data, render, app }) => {
+    enableGeocoder(data);
+    data.geocoderPresets.axes.mode = ['admin-minimal', 'full'].map((value) => ({ value, label: value }));
+    data.geocoderPresets.axes.water = [
+      { value: 'none', label: 'None' },
+      { value: 'major', label: 'Major' },
+    ];
+    await render(Page, load);
+    await open(app);
+    await preset('admin.geocoder_custom').click();
+    addMessages('en', en);
+    await locale.set('en');
+    try {
+      for (const [axis, value, label] of [
+        ['mode', 'full', 'Streets and house numbers'],
+        ['water', 'major', 'Seas, oceans and large lakes'],
+      ] as const) {
+        const control = document.querySelector<HTMLSelectElement>(
+          `[data-pane=custom] select[id$="-${CSS.escape(axis)}"]`,
+        )!;
+        await page.elementLocator(control).selectOptions(value);
+        await expect.poll(() => control.previousElementSibling?.textContent?.trim()).toBe(label);
+        expect(control.title).toBe(label);
+      }
+    } finally {
+      await locale.set('dev');
+    }
+  });
+
   test('rounds the space each dataset needs up to the figure its row shows', async ({ data, render, app }) => {
     enableGeocoder(data);
     Object.assign(data.geocoderPresets.presets[1], {

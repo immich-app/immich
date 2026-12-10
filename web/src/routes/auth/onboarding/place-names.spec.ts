@@ -4,6 +4,7 @@ import ru from '#i18n/ru.json';
 import { queryClient } from '#lib/queries/client.ts';
 import { getServerConfigQuery } from '#lib/queries/server-info.query.ts';
 import { Route } from '#lib/route.ts';
+import { localeSetting } from '#lib/stores/preferences.store.ts';
 import { formatAxisValue } from '#lib/utils/geocoder-display.ts';
 import { getFormatter } from '#lib/utils/i18n.ts';
 import type { MockData } from '#test/common/data.ts';
@@ -187,14 +188,27 @@ const fieldLayout = (control: HTMLSelectElement) =>
     ? 'above'
     : 'beside';
 
-test.for([1280, 430, 412, 390])(
-  'lays out the seven Custom fields alike at %i pixels, clipping only the longest options beside the names',
-  async (width, { data, render }) => {
+// Selected, these options read shorter; the open list keeps their full names.
+const shortNames: Record<string, string> = {
+  'Streets and house numbers': 'House numbers',
+  'Seas, oceans and large lakes': 'Seas and large lakes',
+};
+
+test.for([
+  { width: 1280, numberFormat: 'en-US' },
+  { width: 1280, numberFormat: 'en-GB' },
+  { width: 430, numberFormat: 'en-US' },
+  { width: 412, numberFormat: 'en-US' },
+  { width: 390, numberFormat: 'en-US' },
+])(
+  'lays out the seven Custom fields alike at $width pixels, showing every selected option whole in $numberFormat',
+  async ({ width, numberFormat }, { data, render }) => {
     const original = [window.innerWidth, window.innerHeight] as const;
     data.geocoderPresets.axes = designAxes();
     await page.viewport(width, width < 760 ? 2000 : 760);
     addMessages('en', en);
     await locale.set('en');
+    localeSetting.set(numberFormat);
     try {
       await render(Page, load);
       await radio('Custom').click();
@@ -248,10 +262,7 @@ test.for([1280, 430, 412, 390])(
           expect(name.getBoundingClientRect().right).toBeLessThanOrEqual(controls[index].getBoundingClientRect().left);
         }
       }
-      // Beside the names the selects give up the width the names need, so the two longest options end in an ellipsis.
-      const clipped = layouts.has('beside')
-        ? new Set(['Streets and house numbers', 'Seas, oceans and large lakes'])
-        : new Set();
+      const clipped: string[] = [];
       for (const control of controls) {
         const text = control.previousElementSibling as HTMLElement;
         expect(text.getAttribute('aria-hidden')).toBe('true');
@@ -259,13 +270,18 @@ test.for([1280, 430, 412, 390])(
         const initial = control.value;
         for (const option of control.options) {
           await page.elementLocator(control).selectOptions(option.value);
-          await expect.poll(() => text.textContent?.trim()).toBe(option.text);
-          expect(overflows(text), option.text).toBe(clipped.has(option.text));
+          await expect.poll(() => text.textContent?.trim()).toBe(shortNames[option.text] ?? option.text);
+          expect(control.title).toBe(option.text);
+          if (overflows(text)) {
+            clipped.push(text.textContent!.trim());
+          }
           expect(fieldLayout(control), option.text).toBe([...layouts][0]);
         }
         await page.elementLocator(control).selectOptions(initial);
       }
+      expect(clipped).toEqual([]);
     } finally {
+      localeSetting.set('default');
       await locale.set('dev');
       await page.viewport(...original);
     }

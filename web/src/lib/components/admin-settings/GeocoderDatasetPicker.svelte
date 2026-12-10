@@ -14,6 +14,7 @@
     formatDownloadBytes,
     formatFreeBytes,
     formatRequiredBytes,
+    formatSelectedAxisValue,
     formatShortfall,
     formatUpdateSeconds,
     hasShortfall,
@@ -409,6 +410,9 @@
                 {const optionLabel = $derived(
                   option ? formatAxisValue(axis, option, $t, $locale, selection.region) : selected,
                 )}
+                {const selectedLabel = $derived(
+                  option ? formatSelectedAxisValue(axis, option, $t, $locale, selection.region) : selected,
+                )}
                 {const hint = hints[axis]}
                 {const choices = $derived(
                   axisOptions(
@@ -442,7 +446,7 @@
                     </label>
                   {/if}
                   {#if !settings || axis !== 'region' || selected !== 'planet'}<div class="option-label">
-                      <span aria-hidden="true">{optionLabel}</span>
+                      <span aria-hidden="true">{selectedLabel}</span>
                       <select
                         id={`${id}-${axis}`}
                         aria-label={$t(label)}
