@@ -227,20 +227,45 @@
     !loading && typeof value === 'number' ? format(value) : pendingText(loading);
   const figureText = (value: number | null | undefined, loading: boolean, format: (n: number) => string) =>
     loading ? undefined : sizeText(value, false, format);
+  const sizePhrase = (
+    key: Translations,
+    name: 'download' | 'disk' | 'update',
+    value: number | null | undefined,
+    loading: boolean,
+    format: (n: number) => string,
+  ) => {
+    const phrase = (figure: string) => $t(key, { values: { [name]: figure } });
+    const figure = figureText(value, loading, format);
+    return {
+      text: figure === undefined ? undefined : phrase(figure),
+      widest: phrase(widest),
+      checking: phrase(checkingText),
+    };
+  };
   const rowSizes = (row: GeocoderPreset, card: GeocoderPresetDto | undefined) => {
-    const size = (value: number | null | undefined, format: (n: number) => string) => sizeText(value, checking, format);
-    const download = size(card?.downloadBytes, bytes);
-    const disk = $t('admin.geocoder_preset_disk', {
-      values: {
-        disk: size(row === GeocoderPreset.Cities ? (citiesBytes ?? catalog?.seedDiskBytes) : card?.diskBytes, required),
-      },
-    });
-    const update = $t('admin.geocoder_preset_update', {
-      values: { update: sizeText(card?.updateBytes, checking || !!card?.updateBytesPending, required) },
-    });
-    return row === GeocoderPreset.Cities
-      ? [disk, $t('admin.geocoder_preset_redownload', { values: { download } }), update]
-      : [$t('admin.geocoder_preset_download', { values: { download } }), disk, update];
+    const cities = row === GeocoderPreset.Cities;
+    const download = sizePhrase(
+      cities ? 'admin.geocoder_preset_redownload' : 'admin.geocoder_preset_download',
+      'download',
+      card?.downloadBytes,
+      checking,
+      bytes,
+    );
+    const disk = sizePhrase(
+      'admin.geocoder_preset_disk',
+      'disk',
+      cities ? (citiesBytes ?? catalog?.seedDiskBytes) : card?.diskBytes,
+      checking,
+      required,
+    );
+    const update = sizePhrase(
+      'admin.geocoder_preset_update',
+      'update',
+      card?.updateBytes,
+      checking || !!card?.updateBytesPending,
+      required,
+    );
+    return cities ? [disk, download, update] : [download, disk, update];
   };
   const paneFigure = (
     row: DatasetChoice,
@@ -384,7 +409,7 @@
                 <span class="flex flex-wrap gap-x-1.5 text-sm text-neutral-600 dark:text-neutral-400">
                   <!-- A separator keeps to the size before it, so a wrapped line never starts with one. -->
                   {#each sizes as size, index (index)}<span class="flex gap-x-1.5">
-                      <span>{size}</span>
+                      <span class="grid tabular-nums">{@render figure(size.text, size.widest, size.checking)}</span>
                       {#if index < sizes.length - 1}<span aria-hidden="true">·</span>{/if}
                     </span>{/each}
                 </span>

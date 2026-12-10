@@ -1597,12 +1597,12 @@ describe('reverse geocoding settings', () => {
       const sizes = ['293.3 MiB download', '12.3 GiB on disk', '17 GiB free for updates'];
       const items = sizes.map((text) => page.getByText(text, { exact: true }));
       await expect.element(items[0]).toBeVisible();
-      const row = items[0].element().parentElement!.parentElement!;
-      expect(items.map((item) => item.element().parentElement!.parentElement)).toEqual([row, row, row]);
+      const row = items[0].element().closest('.flex-wrap')!;
+      expect(items.map((item) => item.element().closest('.flex-wrap'))).toEqual([row, row, row]);
       expect(items.map((item) => item.element().textContent)).toEqual(sizes.map((text) => text.replace(' ', '\u{A0}')));
       const { display, flexWrap, columnGap } = getComputedStyle(row);
       expect({ display, flexWrap, columnGap }).toEqual({ display: 'flex', flexWrap: 'wrap', columnGap: '6px' });
-      const separators = [...row.querySelectorAll('[aria-hidden="true"]')];
+      const separators = [...row.querySelectorAll('[aria-hidden="true"]')].filter((child) => child.textContent);
       expect(separators.map((child) => [child.textContent, child.getAttribute('aria-hidden')])).toEqual([
         ['·', 'true'],
         ['·', 'true'],
@@ -1975,4 +1975,22 @@ describe('reverse geocoding settings', () => {
     await expect.element(page.getByText('admin.geocoder_serving_date', { exact: true })).toBeVisible();
     await expect.element(page.getByRole('link', { name: credit.text })).toBeVisible();
   });
+
+  test.for([1280, 390])(
+    'keeps each dataset row in place when the catalog arrives, at %i pixels',
+    async (width, { data, api, render, app, settle }) => {
+      const answer = catalogLater(data, api);
+      await inEnglish(width, async () => {
+        await render(Page, load);
+        await showInEnglish(app);
+        const before = await takeLayout(...document.querySelectorAll('[role="radiogroup"] label'));
+
+        answer.resolve();
+        await settle();
+
+        await expect.element(preset('Places and landmarks')).toHaveAccessibleName(/293\.3\sMiB download/);
+        expect(await movedSince(before)).toEqual([]);
+      });
+    },
+  );
 });
