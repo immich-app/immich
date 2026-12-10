@@ -165,6 +165,27 @@ describe('/uploads', () => {
       expect(content.compare(await downloaded.bytes())).toBe(0);
     });
 
+    it('should attach a sidecar uploaded before completion', async () => {
+      const content = await readFile(join(testAssetDir, 'formats/png/density_plot.png'));
+      const resource = await startPartial(admin.accessToken, content, content.byteLength);
+
+      const sidecar = await request(baseUrl)
+        .put(`${resource}/sidecar`)
+        .set({ Authorization: `Bearer ${admin.accessToken}`, 'Content-Type': 'application/xml' })
+        .send(
+          '<x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">' +
+            '<rdf:Description rdf:about="" xmlns:xmp="http://ns.adobe.com/xap/1.0/" xmp:Rating="4"/></rdf:RDF></x:xmpmeta>',
+        );
+      const { body } = await append(admin.accessToken, resource, content.byteLength, Buffer.alloc(0), {
+        'Upload-Complete': '?1',
+      });
+
+      expect(sidecar.status).toBe(204);
+      await utils.waitForWebsocketEvent({ event: 'assetUpload', id: body.id });
+      const asset = await utils.getAssetInfo(admin.accessToken, body.id);
+      expect(asset.exifInfo?.rating).toBe(4);
+    });
+
     it('should restart a partial upload from a resumable duplicate', async () => {
       const content = randomBytes(1024);
       const resource = await startPartial(user.accessToken, content, 512);

@@ -219,6 +219,23 @@ export class AssetUploadService extends BaseService {
     res.status(200).send(await this.onComplete(auth, id, path, checksum, actual, fileModifiedAt));
   }
 
+  async uploadSidecar(auth: AuthDto, req: IncomingMessage, res: Response, id: string): Promise<void> {
+    requireUploadAccess(auth);
+    await using _lock = await this.lockRepository.lock(id);
+    const upload = await this.getUpload(auth, id);
+    if (!upload) {
+      throw new NotFoundException('Asset not found');
+    }
+    if (upload.size === null) {
+      throw new BadRequestException('Upload is already complete');
+    }
+    const sidecarPath = `${upload.path}.xmp`;
+    await pipe(req, this.storageRepository.createWriteStream(sidecarPath, { flags: 'w' }));
+    await this.storageRepository.utimes(sidecarPath, new Date(), upload.fileModifiedAt);
+    await this.assetUploadRepository.update(id, { sidecarPath });
+    res.status(204).send();
+  }
+
   async cancelUpload(auth: AuthDto, assetId: string, res: Response): Promise<void> {
     requireUploadAccess(auth);
     this.abortExistingRequest(auth, assetId);
@@ -361,7 +378,10 @@ export class AssetUploadService extends BaseService {
   async onCancel(assetId: string, path: string): Promise<void> {
     this.logger.log(`Cancelling upload for asset ${assetId}`);
     await this.storageRepository.unlink(path); // unlink first so a failed unlink leaves the upload tracked
-    await this.assetUploadRepository.delete(assetId);
+    const upload = await this.assetUploadRepository.delete(assetId);
+    if (upload?.sidecarPath) {
+      await this.storageRepository.unlink(upload.sidecarPath);
+    }
   }
 
   private async getUpload(auth: AuthDto, id: string) {

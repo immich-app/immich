@@ -7,6 +7,7 @@ export async function up(db: Kysely<any>): Promise<void> {
   "sharedLinkId" uuid,
   "checksum" bytea NOT NULL,
   "path" character varying NOT NULL,
+  "sidecarPath" character varying,
   "size" bigint NOT NULL,
   "originalFileName" character varying NOT NULL,
   "fileCreatedAt" timestamp with time zone NOT NULL,

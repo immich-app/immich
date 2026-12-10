@@ -8165,6 +8165,24 @@ export function resumeUpload({ id, key, slug, uploadComplete, uploadLength, uplo
     }));
 }
 /**
+ * Upload a sidecar
+ */
+export function uploadSidecar({ id, key, slug, body }: {
+    id: string;
+    key?: string;
+    slug?: string;
+    body: Blob;
+}, opts?: Oazapfts.RequestOpts) {
+    return oazapfts.ok(oazapfts.fetchText(`/uploads/${encodeURIComponent(id)}/sidecar${QS.query(QS.explode({
+        key,
+        slug
+    }))}`, {
+        ...opts,
+        method: "PUT",
+        body
+    }));
+}
+/**
  * Get all users
  */
 export function searchUsers(opts?: Oazapfts.RequestOpts) {

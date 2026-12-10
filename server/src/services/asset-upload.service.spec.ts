@@ -136,11 +136,12 @@ describe(AssetUploadService.name, () => {
       const assetId = factory.uuid();
       const path = `/upload/${assetId}/file.jpg`;
       mocks.assetJob.getForAssetUploadCleanupJob.mockResolvedValue({ path });
-      mocks.assetUpload.delete.mockResolvedValue();
+      mocks.assetUpload.delete.mockResolvedValue({ sidecarPath: `${path}.xmp` });
 
       await expect(sut.removeStaleUpload({ id: assetId })).resolves.toBe(JobStatus.Success);
 
       expect(mocks.storage.unlink).toHaveBeenCalledWith(path);
+      expect(mocks.storage.unlink).toHaveBeenCalledWith(`${path}.xmp`);
       expect(mocks.assetUpload.delete).toHaveBeenCalledWith(assetId);
     });
   });

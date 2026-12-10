@@ -1,8 +1,8 @@
 import { Injectable } from '@nestjs/common';
-import { Insertable, Kysely, sql } from 'kysely';
+import { Insertable, Kysely, sql, type Updateable } from 'kysely';
 import { InjectKysely } from 'nestjs-kysely';
 import { DummyValue, GenerateSql } from 'src/decorators.js';
-import { AssetMetadataKey, AssetType, AssetVisibility, ChecksumAlgorithm } from 'src/enum.js';
+import { AssetFileType, AssetMetadataKey, AssetType, AssetVisibility, ChecksumAlgorithm } from 'src/enum.js';
 import { DB } from 'src/schema/index.js';
 import { AssetUploadTable } from 'src/schema/tables/asset-upload.table.js';
 
@@ -25,6 +25,11 @@ export class AssetUploadRepository {
       .whereRef('user.id', '=', 'upload.ownerId')
       .returning('upload.id')
       .executeTakeFirst();
+  }
+
+  @GenerateSql({ params: [DummyValue.UUID, { sidecarPath: DummyValue.STRING }] })
+  async update(id: string, upload: Updateable<AssetUploadTable>): Promise<void> {
+    await this.db.updateTable('asset_upload').set(upload).where('id', '=', id).execute();
   }
 
   @GenerateSql({ params: [DummyValue.UUID, DummyValue.BUFFER, DummyValue.UUID] })
@@ -145,6 +150,17 @@ export class AssetUploadRepository {
               .where('upload.iCloudId', 'is not', null),
           ),
       )
+      .with('sidecar', (qb) =>
+        qb
+          .insertInto('asset_file')
+          .columns(['assetId', 'type', 'path'])
+          .expression((eb) =>
+            eb
+              .selectFrom('upload')
+              .select(['upload.id', sql.lit(AssetFileType.Sidecar).as('type'), 'upload.sidecarPath'])
+              .where('upload.sidecarPath', 'is not', null),
+          ),
+      )
       .with('motion_asset', (qb) =>
         qb
           .updateTable('asset')
@@ -190,13 +206,16 @@ export class AssetUploadRepository {
   }
 
   @GenerateSql({ params: [DummyValue.UUID] })
-  async delete(id: string): Promise<void> {
-    await this.db
-      .with('upload', (qb) => qb.deleteFrom('asset_upload').where('id', '=', id).returning(['ownerId', 'size']))
+  delete(id: string) {
+    return this.db
+      .with('upload', (qb) =>
+        qb.deleteFrom('asset_upload').where('id', '=', id).returning(['ownerId', 'size', 'sidecarPath']),
+      )
       .updateTable('user')
       .from('upload')
       .set({ quotaUsageInBytes: sql`"quotaUsageInBytes" - "upload"."size"` })
       .whereRef('user.id', '=', 'upload.ownerId')
-      .execute();
+      .returning('upload.sidecarPath')
+      .executeTakeFirst();
   }
 }

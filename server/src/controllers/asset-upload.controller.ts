@@ -1,4 +1,4 @@
-import { Controller, Delete, Get, Header, Headers, Options, Param, Patch, Post, Req, Res } from '@nestjs/common';
+import { Controller, Delete, Get, Header, Headers, Options, Param, Patch, Post, Put, Req, Res } from '@nestjs/common';
 import { ApiBody, ApiConsumes, ApiOkResponse, ApiTags } from '@nestjs/swagger';
 import { type Request, type Response } from 'express';
 import { Endpoint, HistoryBuilder } from 'src/decorators.js';
@@ -51,6 +51,19 @@ export class AssetUploadController {
     @Headers() dto: ResumeUploadDto,
   ) {
     return this.service.resumeUpload(auth, req, res, id, dto);
+  }
+
+  @Put(':id/sidecar')
+  @Authenticated({ sharedLink: true, permission: Permission.AssetUpload })
+  @Endpoint({
+    summary: 'Upload a sidecar',
+    description: 'Stores an XMP sidecar for an incomplete upload, to be attached to the asset when it completes.',
+    history: new HistoryBuilder().added('v4').alpha('v4'),
+  })
+  @ApiConsumes('application/xml')
+  @ApiBody({ schema: { type: 'string', format: 'binary' } })
+  uploadSidecar(@Auth() auth: AuthDto, @Req() req: Request, @Res() res: Response, @Param() { id }: UUIDParamDto) {
+    return this.service.uploadSidecar(auth, req, res, id);
   }
 
   @Delete(':id')

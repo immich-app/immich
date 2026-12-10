@@ -29,6 +29,9 @@ export class AssetUploadTable {
   @Column()
   path!: string;
 
+  @Column({ nullable: true })
+  sidecarPath!: string | null;
+
   @Column({ type: 'bigint' })
   size!: number;
 
