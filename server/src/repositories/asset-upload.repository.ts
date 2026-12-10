@@ -41,13 +41,13 @@ export class AssetUploadRepository {
   get(id: string, ownerId: string) {
     return this.db
       .selectFrom('asset')
-      .select(['originalPath as path', sql<number | null>`null`.as('size'), 'checksum', 'createdAt'])
+      .select(['originalPath as path', sql<number | null>`null`.as('size'), 'checksum', 'fileModifiedAt', 'createdAt'])
       .where('id', '=', id)
       .where('ownerId', '=', ownerId)
       .unionAll(
         this.db
           .selectFrom('asset_upload')
-          .select(['path', 'size', 'checksum', 'createdAt'])
+          .select(['path', 'size', 'checksum', 'fileModifiedAt', 'createdAt'])
           .where('id', '=', id)
           .where('ownerId', '=', ownerId),
       )
@@ -68,7 +68,7 @@ export class AssetUploadRepository {
               .onRef('asset.checksum', '=', 'asset_upload.checksum')
               .on('asset.libraryId', 'is', null),
           )
-          .select(['asset.id as duplicateId', 'asset_upload.fileModifiedAt'])
+          .select('asset.id as duplicateId')
           .where('asset_upload.id', '=', id),
       )
       .with('upload', (qb) =>
@@ -171,7 +171,7 @@ export class AssetUploadRepository {
     return query
       .selectFrom('pending')
       .selectAll('pending')
-      .select((eb) => eb.selectFrom('motion_asset').select('motion_asset.id').as('hiddenMotionAssetId'))
+      .select((eb) => eb.selectFrom('motion_asset').select('motion_asset.id').as('motionId'))
       .$if(!!sharedLink?.albumId, (qb) =>
         qb.select((eb) =>
           eb

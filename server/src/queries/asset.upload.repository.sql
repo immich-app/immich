@@ -16,6 +16,7 @@ select
   "originalPath" as "path",
   null as "size",
   "checksum",
+  "fileModifiedAt",
   "createdAt"
 from
   "asset"
@@ -27,6 +28,7 @@ select
   "path",
   "size",
   "checksum",
+  "fileModifiedAt",
   "createdAt"
 from
   "asset_upload"
@@ -38,8 +40,7 @@ where
 with
   "pending" as (
     select
-      "asset"."id" as "duplicateId",
-      "asset_upload"."fileModifiedAt"
+      "asset"."id" as "duplicateId"
     from
       "asset_upload"
       left join "asset" on "asset"."ownerId" = "asset_upload"."ownerId"
@@ -152,7 +153,7 @@ select
       "motion_asset"."id"
     from
       "motion_asset"
-  ) as "hiddenMotionAssetId",
+  ) as "motionId",
   array(
     (
       select

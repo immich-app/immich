@@ -190,7 +190,7 @@ export class AssetUploadService extends BaseService {
       res.status(201).set('Location', location).send();
       return;
     }
-    res.status(200).send(await this.onComplete(auth, id, path, checksum, hash.digest()));
+    res.status(200).send(await this.onComplete(auth, id, path, checksum, hash.digest(), assetData.fileModifiedAt));
   }
 
   async resumeUpload(auth: AuthDto, req: IncomingMessage, res: Response, id: string, dto: ResumeUploadDto) {
@@ -203,7 +203,7 @@ export class AssetUploadService extends BaseService {
     if (!upload) {
       throw new NotFoundException('Asset not found');
     }
-    const { path, checksum, size } = upload;
+    const { path, checksum, size, fileModifiedAt } = upload;
 
     if (size === null) {
       setComplete(res, true);
@@ -235,7 +235,7 @@ export class AssetUploadService extends BaseService {
     }
 
     const actual = await this.cryptoRepository.hashFile(path);
-    res.status(200).send(await this.onComplete(auth, id, path, checksum, actual));
+    res.status(200).send(await this.onComplete(auth, id, path, checksum, actual, fileModifiedAt));
   }
 
   async cancelUpload(auth: AuthDto, assetId: string, res: Response): Promise<void> {
@@ -341,17 +341,18 @@ export class AssetUploadService extends BaseService {
     return { id: assetId, path, createdAt: undefined };
   }
 
-  async onComplete(auth: AuthDto, id: string, path: string, checksum: Buffer, actual: Buffer) {
+  async onComplete(auth: AuthDto, id: string, path: string, checksum: Buffer, actual: Buffer, fileModifiedAt: Date) {
     if (!checksum.equals(actual)) {
       await this.onCancel(id, path);
       throw new BadRequestException('File on server does not match provided checksum');
     }
 
+    await this.storageRepository.utimes(path, new Date(), fileModifiedAt);
+
     this.logger.log(`Completing upload for asset ${id}`);
     const { sharedLink } = auth;
     const type = mimeTypes.assetType(path);
-    const { duplicateId, fileModifiedAt, hiddenMotionAssetId, albumUserIds } =
-      await this.assetUploadRepository.complete(id, type, sharedLink);
+    const { duplicateId, motionId, albumUserIds } = await this.assetUploadRepository.complete(id, type, sharedLink);
     if (duplicateId) {
       await this.onCancel(id, path);
       if (sharedLink) {
@@ -360,13 +361,10 @@ export class AssetUploadService extends BaseService {
       return { id: duplicateId, status: AssetMediaStatus.DUPLICATE };
     }
 
-    await Promise.all([
-      this.eventRepository.emit('AssetCreate', { asset: { id, ownerId: auth.user.id } }),
-      this.storageRepository.utimes(path, new Date(), fileModifiedAt),
-    ]);
+    await this.eventRepository.emit('AssetCreate', { asset: { id, ownerId: auth.user.id } });
     const promises = [this.jobRepository.queue({ name: JobName.AssetExtractMetadata, data: { id, source: 'upload' } })];
-    if (hiddenMotionAssetId) {
-      promises.push(this.eventRepository.emit('AssetHide', { assetId: hiddenMotionAssetId, userId: auth.user.id }));
+    if (motionId) {
+      promises.push(this.eventRepository.emit('AssetHide', { assetId: motionId, userId: auth.user.id }));
     }
 
     if (sharedLink?.albumId && albumUserIds) {

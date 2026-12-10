@@ -72,8 +72,7 @@ describe(AssetUploadService.name, () => {
       const auth = AuthFactory.from().sharedLink({ albumId }).build();
       mocks.assetUpload.complete.mockResolvedValue({
         duplicateId: null,
-        fileModifiedAt: new Date('2025-01-01T12:00:00Z'),
-        hiddenMotionAssetId: motionAssetId,
+        motionId: motionAssetId,
         albumUserIds: userIds,
       });
       mocks.storage.utimes.mockResolvedValue();
@@ -87,13 +86,26 @@ describe(AssetUploadService.name, () => {
         return Promise.resolve();
       });
 
-      await expect(sut.onComplete(auth, assetId, `/upload/${assetId}.jpg`, checksum, checksum)).resolves.toEqual({
+      const path = `/upload/${assetId}.jpg`;
+      await expect(sut.onComplete(auth, assetId, path, checksum, checksum, new Date())).resolves.toEqual({
         id: assetId,
         status: AssetMediaStatus.CREATED,
       });
 
       expect(mocks.event.emit).toHaveBeenCalledWith('AssetHide', { assetId: motionAssetId, userId: auth.user.id });
       expect(mocks.event.emit).toHaveBeenCalledWith('AlbumUpdate', { id: albumId, userIds, recipientIds: userIds });
+    });
+
+    it('should leave the upload pending if setting the file time fails', async () => {
+      const assetId = factory.uuid();
+      const checksum = Buffer.from('checksum');
+      mocks.storage.utimes.mockRejectedValue(new Error('EPERM'));
+
+      await expect(
+        sut.onComplete(AuthFactory.create(), assetId, `/upload/${assetId}.jpg`, checksum, checksum, new Date()),
+      ).rejects.toThrow('EPERM');
+
+      expect(mocks.assetUpload.complete).not.toHaveBeenCalled();
     });
   });
 
