@@ -1953,4 +1953,26 @@ describe('reverse geocoding settings', () => {
       });
     },
   );
+
+  test('shows the dataset list only with its status and credits', async ({ data, api, render, app }) => {
+    enableGeocoder(data);
+    const status = Promise.withResolvers<void>();
+    onTestFinished(() => status.resolve());
+    api.on({
+      getGeocoderStatus: async () => {
+        await status.promise;
+        return { json: data.geocoderStatus };
+      },
+    });
+    const shown = render(Page, load).then(() => open(app));
+    await expect.poll(() => api.getGeocoderStatus.calls.length).toBeGreaterThan(0);
+    const listBeforeStatus = page.getByRole('radiogroup').query();
+    status.resolve();
+    await shown;
+
+    expect(listBeforeStatus).toBeNull();
+    await expect.element(preset('admin.geocoder_preset_cities')).toBeVisible();
+    await expect.element(page.getByText('admin.geocoder_serving_date', { exact: true })).toBeVisible();
+    await expect.element(page.getByRole('link', { name: credit.text })).toBeVisible();
+  });
 });
