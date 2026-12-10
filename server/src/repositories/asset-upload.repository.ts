@@ -101,6 +101,7 @@ export class AssetUploadRepository {
             'fileModifiedAt',
             'localDateTime',
             'isFavorite',
+            'visibility',
             'livePhotoVideoId',
           ])
           .expression((eb) =>
@@ -118,6 +119,7 @@ export class AssetUploadRepository {
                 'upload.fileModifiedAt',
                 'upload.fileCreatedAt as localDateTime',
                 'upload.isFavorite',
+                'upload.visibility',
                 eb
                   .selectFrom('asset')
                   .select('asset.id')

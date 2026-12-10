@@ -17787,7 +17787,7 @@
             }
           },
           {
-            "description": "RFC 9651 structured dictionary containing asset metadata with the following keys:\n- file-created-at (string, required): ISO 8601 date string\n- file-modified-at (string, required): ISO 8601 date string\n- filename (string or display string, required): Original filename; non-ASCII names must be sent as a display string\n- is-favorite (boolean, optional): Favorite status\n- live-photo-video-id (string, optional): Live photo ID for assets from iOS devices\n- icloud-id (string, optional): iCloud identifier for assets from iOS devices",
+            "description": "RFC 9651 structured dictionary containing asset metadata with the following keys:\n- file-created-at (string, required): ISO 8601 date string\n- file-modified-at (string, required): ISO 8601 date string\n- filename (string or display string, required): Original filename; non-ASCII names must be sent as a display string\n- is-favorite (boolean, optional): Favorite status\n- visibility (token, optional): timeline, archive, hidden or locked\n- live-photo-video-id (string, optional): Live photo ID for assets from iOS devices\n- icloud-id (string, optional): iCloud identifier for assets from iOS devices",
             "in": "header",
             "name": "x-immich-asset-data",
             "required": true,

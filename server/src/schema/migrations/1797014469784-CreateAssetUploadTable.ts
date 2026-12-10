@@ -13,6 +13,7 @@ export async function up(db: Kysely<any>): Promise<void> {
   "fileCreatedAt" timestamp with time zone NOT NULL,
   "fileModifiedAt" timestamp with time zone NOT NULL,
   "isFavorite" boolean NOT NULL DEFAULT false,
+  "visibility" asset_visibility_enum NOT NULL DEFAULT 'timeline',
   "livePhotoVideoId" uuid,
   "iCloudId" character varying,
   "createdAt" timestamp with time zone NOT NULL DEFAULT now(),

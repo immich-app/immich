@@ -24,7 +24,8 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 const makeAssetData = ({
   filename = 'test-image.jpg',
   livePhotoVideoId,
-}: { filename?: string; livePhotoVideoId?: string } = {}) =>
+  visibility,
+}: { filename?: string; livePhotoVideoId?: string; visibility?: string } = {}) =>
   [
     `filename="${filename}"`,
     'file-created-at="2025-01-02T00:00:00.000Z"',
@@ -32,6 +33,7 @@ const makeAssetData = ({
     'is-favorite',
     'icloud-id="example-icloud-id"',
     ...(livePhotoVideoId ? [`live-photo-video-id="${livePhotoVideoId}"`] : []),
+    ...(visibility ? [`visibility=${visibility}`] : []),
   ].join(', ');
 
 const digest = (content: Buffer) => `sha=:${utils.sha1(content)}:`;
@@ -163,6 +165,15 @@ describe('/uploads', () => {
       );
       const downloaded = await downloadAsset({ id: body.id }, { headers: asBearerAuth(admin.accessToken) });
       expect(content.compare(await downloaded.bytes())).toBe(0);
+    });
+
+    it('should upload with the given visibility', async () => {
+      const { body } = await start(admin.accessToken, randomBytes(1024), {
+        'X-Immich-Asset-Data': makeAssetData({ visibility: 'archive' }),
+      });
+
+      const asset = await utils.getAssetInfo(admin.accessToken, body.id);
+      expect(asset.visibility).toBe('archive');
     });
 
     it('should attach a sidecar uploaded before completion', async () => {

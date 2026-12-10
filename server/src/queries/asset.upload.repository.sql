@@ -80,6 +80,7 @@ with
         "fileModifiedAt",
         "localDateTime",
         "isFavorite",
+        "visibility",
         "livePhotoVideoId"
       )
     select
@@ -94,6 +95,7 @@ with
       "upload"."fileModifiedAt",
       "upload"."fileCreatedAt" as "localDateTime",
       "upload"."isFavorite",
+      "upload"."visibility",
       (
         select
           "asset"."id"

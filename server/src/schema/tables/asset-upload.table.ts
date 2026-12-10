@@ -8,6 +8,8 @@ import {
   type Generated,
   type Timestamp,
 } from '@immich/sql-tools';
+import { AssetVisibility } from 'src/enum.js';
+import { asset_visibility_enum } from 'src/schema/enums.js';
 import { SharedLinkTable } from 'src/schema/tables/shared-link.table.js';
 import { UserTable } from 'src/schema/tables/user.table.js';
 
@@ -46,6 +48,9 @@ export class AssetUploadTable {
 
   @Column({ type: 'boolean', default: false })
   isFavorite!: Generated<boolean>;
+
+  @Column({ enum: asset_visibility_enum, default: AssetVisibility.Timeline })
+  visibility!: Generated<AssetVisibility>;
 
   @Column({ type: 'uuid', nullable: true })
   livePhotoVideoId!: string | null;

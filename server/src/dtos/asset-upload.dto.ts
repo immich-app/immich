@@ -2,7 +2,7 @@ import { createZodDto } from '@immich/nestjs-standard-schema/zod';
 import { HttpException, HttpStatus, UnsupportedMediaTypeException } from '@nestjs/common';
 import { DisplayString, parseDictionary, type Dictionary } from 'structured-headers';
 import z from 'zod';
-import { ImmichHeader } from 'src/enum.js';
+import { AssetVisibilitySchema, ImmichHeader } from 'src/enum.js';
 import { isoDatetimeToDate } from 'src/validation.js';
 
 const MIN_RUFH_INTEROP_VERSION = 6;
@@ -24,6 +24,7 @@ const UploadAssetDataSchema = z.object({
   fileModifiedAt: isoDatetimeToDate,
   originalFileName: z.string().min(1),
   isFavorite: z.boolean().optional(),
+  visibility: AssetVisibilitySchema.optional(),
   livePhotoVideoId: z.uuidv4().optional(),
   iCloudId: z.string().min(1).optional(),
 });
@@ -45,6 +46,7 @@ const assetData = structuredDictionary.pipe(
       fileCreatedAt: dict.get('file-created-at')?.[0],
       fileModifiedAt: dict.get('file-modified-at')?.[0],
       isFavorite: dict.get('is-favorite')?.[0],
+      visibility: dict.get('visibility')?.[0]?.toString(),
       livePhotoVideoId: dict.get('live-photo-video-id')?.[0],
       iCloudId: dict.get('icloud-id')?.[0],
     };
@@ -98,6 +100,7 @@ const StartUploadSchema = z
 - file-modified-at (string, required): ISO 8601 date string
 - filename (string or display string, required): Original filename; non-ASCII names must be sent as a display string
 - is-favorite (boolean, optional): Favorite status
+- visibility (token, optional): timeline, archive, hidden or locked
 - live-photo-video-id (string, optional): Live photo ID for assets from iOS devices
 - icloud-id (string, optional): iCloud identifier for assets from iOS devices`,
       example: 'filename="photo.jpg", file-created-at="2024-01-01T00:00:00Z", file-modified-at="2024-01-01T00:00:00Z"',
