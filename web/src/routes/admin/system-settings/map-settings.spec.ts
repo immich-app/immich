@@ -162,6 +162,32 @@ describe('reverse geocoding settings', () => {
     }
   });
 
+  test.for([
+    {
+      catalog: 'a landmark count',
+      poiTier: [{ value: 'landmarks', label: 'Landmarks', count: 185_066 }],
+      description:
+        'Countries, states, cities, towns and islands, and about 190,000 of the best-known landmarks. Included with Immich and kept up to date.',
+    },
+    {
+      catalog: 'no landmark count',
+      poiTier: [{ value: 'landmarks', label: 'Landmarks' }],
+      description: en.admin.geocoder_settings_cities,
+    },
+  ])('describes Cities with $catalog', async ({ poiTier, description }, { data, render, app }) => {
+    enableGeocoder(data);
+    data.geocoderPresets.axes.poiTier = poiTier;
+    await render(Page, load);
+    await open(app);
+    addMessages('en', en);
+    await locale.set('en');
+    try {
+      await expect.element(page.getByText(description, { exact: true })).toBeVisible();
+    } finally {
+      await locale.set('dev');
+    }
+  });
+
   test('checks the free space for updates of the dataset in use until the server has sized it', async ({
     data,
     render,

@@ -21,6 +21,7 @@
     isOptionOffered,
     offeredSelection,
     onboardingAxisValues,
+    poiTierCount,
     type DatasetChoice,
   } from '#lib/utils/geocoder-display.ts';
   import {
@@ -137,7 +138,8 @@
       }
     }
   };
-  const allPlaces = $derived(catalog?.axes.poiTier.find((option) => option.value === 'all')?.count);
+  const allPlaces = $derived(poiTierCount(catalog, 'all'));
+  const landmarks = $derived(poiTierCount(catalog, 'landmarks', cardFor(GeocoderPreset.Cities)?.selection?.region));
   const customExample = $derived(selection.mode ? exampleModes[selection.mode] : undefined);
   const descriptions: Record<GeocoderPreset, Translations> = {
     cities: 'admin.geocoder_detail_cities',
@@ -151,6 +153,15 @@
     streets: 'admin.geocoder_detail_streets',
     max: 'admin.geocoder_settings_max',
   };
+  const countedDescriptions: Partial<Record<GeocoderPreset, Translations>> = {
+    cities: 'admin.geocoder_detail_cities_count',
+    max: 'admin.geocoder_detail_max_count',
+  };
+  const countedSettingsDescriptions: Partial<Record<GeocoderPreset, Translations>> = {
+    cities: 'admin.geocoder_settings_cities_count',
+    max: 'admin.geocoder_settings_max_count',
+  };
+  const descriptionCounts = $derived<Partial<Record<GeocoderPreset, number>>>({ cities: landmarks, max: allPlaces });
   const [region, detail, pointsOfInterest, water, precision, names] = fields;
   const settingsFields = [region, detail, precision, pointsOfInterest, water, names] as const;
   const hints: Partial<Record<keyof GeocoderSelectionDto, Translations>> = {
@@ -160,12 +171,13 @@
   };
   const firstRegion = $derived(catalog?.axes.region.find((option) => option.value !== 'planet')?.value);
 
-  const description = (row: GeocoderPreset) =>
-    row === GeocoderPreset.Max && typeof allPlaces === 'number'
-      ? $t(settings ? 'admin.geocoder_settings_max_count' : 'admin.geocoder_detail_max_count', {
-          values: { count: formatAbout({ count: allPlaces }, $locale) },
-        })
+  const description = (row: GeocoderPreset) => {
+    const count = descriptionCounts[row];
+    const counted = (settings ? countedSettingsDescriptions : countedDescriptions)[row];
+    return counted && typeof count === 'number'
+      ? $t(counted, { values: { count: formatAbout({ count }, $locale) } })
       : $t((settings ? settingsDescriptions : descriptions)[row]);
+  };
   const reason = (row: DatasetChoice) => {
     if (row === GeocoderPreset.Cities) {
       return;

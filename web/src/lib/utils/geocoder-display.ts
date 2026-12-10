@@ -214,6 +214,15 @@ export const formatShortfall = (requiredBytes: number, freeBytes: number, locale
 const regionCount = ({ count, countByRegion }: GeocoderAxisValueDto, region = 'planet') =>
   region === 'planet' ? count : countByRegion?.[region];
 
+export const poiTierCount = (
+  catalog: Pick<GeocoderPresetsResponseDto, 'axes'> | undefined,
+  tier: string,
+  region?: string,
+) => {
+  const option = catalog?.axes.poiTier.find(({ value }) => value === tier);
+  return option && regionCount(option, region);
+};
+
 export type AxisValue = GeocoderAxisValueDto & { shortKey?: Translations };
 
 export function formatAxisValue(

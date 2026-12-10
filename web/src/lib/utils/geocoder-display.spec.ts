@@ -15,6 +15,7 @@ import {
   nightlyUpperBound,
   offeredSelection,
   onboardingAxisValues,
+  poiTierCount,
   withOfferedOptions,
 } from '#lib/utils/geocoder-display.ts';
 import { getFormatter } from '#lib/utils/i18n.ts';
@@ -244,6 +245,29 @@ it('counts the features of the picked region and leaves out a count the region l
   expect(formatAxisValue('water', { value: 'major', label: 'Major', count: 30 }, t, 'en', 'europe')).toBe(
     'Seas, oceans and large lakes',
   );
+});
+
+it.each([
+  ['landmarks', undefined, 185_066],
+  ['landmarks', 'planet', 185_066],
+  ['landmarks', 'europe', 102_115],
+  ['landmarks', 'asia', undefined],
+  ['all', undefined, 24_235_024],
+  ['notable', undefined, undefined],
+] as const)('reads the catalog count of the %s points of interest in region %s', (tier, region, expected) => {
+  const axes = {
+    region: [],
+    mode: [],
+    quality: [],
+    water: [],
+    names: [],
+    poiTier: [
+      { value: 'landmarks', label: 'Landmarks', count: 185_066, countByRegion: { europe: 102_115 } },
+      { value: 'all', label: 'All', count: 24_235_024 },
+    ],
+  };
+  expect(poiTierCount({ axes }, tier, region)).toBe(expected);
+  expect(poiTierCount(undefined, tier, region)).toBeUndefined();
 });
 
 const asOptions = (values: string[]) => values.map((value) => ({ value, label: value }));

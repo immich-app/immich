@@ -828,6 +828,59 @@ test('rounds the nightly download of Cities', async ({ data, render }) => {
   }
 });
 
+const citiesDescription = () => document.querySelector('[data-pane="cities"] p')?.textContent?.trim();
+const citiesCard = (data: MockData) =>
+  data.geocoderPresets.presets.find((card) => card.preset === GeocoderPreset.Cities)!;
+
+test.for([
+  { region: 'planet', count: '190,000' },
+  { region: 'europe', count: '100,000' },
+])(
+  'names about $count of the best-known landmarks in the Cities detail when Cities covers $region',
+  async ({ region, count }, { data, render }) => {
+    data.geocoderPresets.axes.poiTier = mirrorPoints();
+    const cities = citiesCard(data);
+    cities.selection = { ...cities.selection!, region };
+    addMessages('en', en);
+    await locale.set('en');
+    try {
+      await render(Page, load);
+      await expect
+        .poll(citiesDescription)
+        .toBe(
+          `Countries, states, cities, towns and islands, and about ${count} of the best-known landmarks. Included with Immich and kept up to date. Search finds places by their English or local name.`,
+        );
+    } finally {
+      await locale.set('dev');
+    }
+  },
+);
+
+test.for([
+  { catalog: 'no points of interest', region: 'planet', poiTier: [] },
+  { catalog: 'landmarks without a count', region: 'planet', poiTier: [{ value: 'landmarks', label: 'Landmarks' }] },
+  {
+    catalog: 'no landmark count for the region Cities covers',
+    region: 'europe',
+    poiTier: [{ value: 'landmarks', label: 'Landmarks', count: 185_066, countByRegion: { asia: 41_027 } }],
+  },
+])(
+  'keeps the Cities detail without a landmark count when the catalog has $catalog',
+  async ({ region, poiTier }, { data, render }) => {
+    data.geocoderPresets.axes.poiTier = poiTier;
+    const cities = citiesCard(data);
+    cities.selection = { ...cities.selection!, region };
+    addMessages('en', en);
+    await locale.set('en');
+    try {
+      await render(Page, load);
+      await expect.poll(citiesDescription).toBe(en.admin.geocoder_detail_cities);
+    } finally {
+      await locale.set('dev');
+    }
+  },
+);
+
 test('keeps every size in the step with its unit, in sentences as in figures', async ({ data, render }) => {
   data.geocoderPresets.freeBytes = 500 * 1024 ** 2;
   Object.assign(data.geocoderPresets.presets[0], { downloadBytes: 82_173_073, nightlyBytes: 106_357 });
