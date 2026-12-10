@@ -413,6 +413,66 @@ describe('/uploads', () => {
     });
   });
 
+  describe('a shared link', () => {
+    let key: string;
+    let ownerUpload: string;
+    let ownerAssetId: string;
+
+    beforeAll(async () => {
+      const seed = await start(user.accessToken, randomBytes(1024));
+      ({ key } = await utils.createSharedLink(user.accessToken, {
+        type: SharedLinkType.Individual,
+        assetIds: [seed.body.id],
+        allowUpload: true,
+      }));
+      ownerUpload = await startPartial(user.accessToken, randomBytes(200), 100);
+      const asset = await start(user.accessToken, randomBytes(1024));
+      ownerAssetId = asset.body.id;
+    });
+
+    it("should not reach the owner's own upload", async () => {
+      const { status } = await request(baseUrl).delete(ownerUpload).query({ key });
+
+      expect(status).toBe(404);
+    });
+
+    it("should not reach the owner's assets outside the link", async () => {
+      const { status } = await request(baseUrl).head(`/api/uploads/${ownerAssetId}`).query({ key });
+
+      expect(status).toBe(404);
+    });
+
+    it('should resume and complete its own upload', async () => {
+      const content = randomBytes(1000);
+      const created = await post(content.subarray(0, 400), {
+        'Repr-Digest': digest(content),
+        'Upload-Complete': '?0',
+        'Upload-Length': '1000',
+      }).query({ key });
+      const resource = created.headers['location'];
+
+      const completed = await request(baseUrl)
+        .patch(resource)
+        .query({ key })
+        .set({ 'Upload-Offset': '400', 'Upload-Complete': '?1', 'Content-Type': 'application/partial-upload' })
+        .send(content.subarray(400));
+      const status = await request(baseUrl).head(resource).query({ key });
+
+      expect(completed.body).toEqual({ id: resource.replace('/api/uploads/', ''), status: 'created' });
+      expect(status.headers['upload-complete']).toBe('?1');
+    });
+
+    it("should conflict with the owner's upload of the same file", async () => {
+      const content = randomBytes(1000);
+      await startPartial(user.accessToken, content, 100);
+
+      const { status, body } = await post(content, { 'Upload-Complete': '?1' }).query({ key });
+
+      expect(status).toBe(409);
+      expect(body).toEqual({ message: 'Another upload of this file is in progress' });
+    });
+  });
+
   describe('resumeUpload', () => {
     const content = randomBytes(150_000);
     const chunks = [content.subarray(10_000, 100_000), content.subarray(100_000)];

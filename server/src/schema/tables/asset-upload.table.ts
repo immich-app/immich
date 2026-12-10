@@ -8,6 +8,7 @@ import {
   type Generated,
   type Timestamp,
 } from '@immich/sql-tools';
+import { SharedLinkTable } from 'src/schema/tables/shared-link.table.js';
 import { UserTable } from 'src/schema/tables/user.table.js';
 
 @Table('asset_upload')
@@ -18,6 +19,9 @@ export class AssetUploadTable {
 
   @ForeignKeyColumn(() => UserTable, { onDelete: 'CASCADE', onUpdate: 'CASCADE', index: false })
   ownerId!: string;
+
+  @ForeignKeyColumn(() => SharedLinkTable, { nullable: true, onDelete: 'SET NULL', onUpdate: 'CASCADE' })
+  sharedLinkId!: string | null;
 
   @Column({ type: 'bytea' })
   checksum!: Buffer;

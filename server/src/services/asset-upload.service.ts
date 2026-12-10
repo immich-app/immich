@@ -1,10 +1,4 @@
-import {
-  BadRequestException,
-  ConflictException,
-  Injectable,
-  InternalServerErrorException,
-  NotFoundException,
-} from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import type { Response } from 'express';
 import { DateTime } from 'luxon';
 import { createHash } from 'node:crypto';
@@ -163,7 +157,7 @@ export class AssetUploadService extends BaseService {
     await using _lock = await this.lockRepository.lock(id);
     // conventional upload, check status again with lock acquired before overwriting
     if (isDuplicate) {
-      const upload = await this.assetUploadRepository.get(id, auth.user.id);
+      const upload = await this.getUpload(auth, id);
       if (!upload) {
         throw new ConflictException('Upload was cancelled');
       }
@@ -199,7 +193,7 @@ export class AssetUploadService extends BaseService {
     this.abortExistingRequest(auth, id);
     this.addRequest(auth, id, req);
     await using _lock = await this.lockRepository.lock(id);
-    const upload = await this.assetUploadRepository.get(id, auth.user.id);
+    const upload = await this.getUpload(auth, id);
     if (!upload) {
       throw new NotFoundException('Asset not found');
     }
@@ -242,7 +236,7 @@ export class AssetUploadService extends BaseService {
     requireUploadAccess(auth);
     this.abortExistingRequest(auth, assetId);
     await using _lock = await this.lockRepository.lock(assetId);
-    const upload = await this.assetUploadRepository.get(assetId, auth.user.id);
+    const upload = await this.getUpload(auth, assetId);
     if (!upload) {
       throw new NotFoundException('Asset not found');
     }
@@ -258,7 +252,7 @@ export class AssetUploadService extends BaseService {
     const { upload: limits } = await this.getConfig({ withCache: true });
     this.abortExistingRequest(auth, id);
     await using _lock = await this.lockRepository.lock(id);
-    const upload = await this.assetUploadRepository.get(id, auth.user.id);
+    const upload = await this.getUpload(auth, id);
     if (!upload) {
       throw new NotFoundException('Asset not found');
     }
@@ -310,7 +304,7 @@ export class AssetUploadService extends BaseService {
     try {
       requireQuota(auth, uploadLength);
     } catch (error) {
-      const duplicate = await this.assetUploadRepository.getByChecksum(auth.user.id, checksum);
+      const duplicate = await this.assetUploadRepository.getByChecksum(auth.user.id, checksum, auth.sharedLink?.id);
       if (!duplicate) {
         throw error;
       }
@@ -325,14 +319,15 @@ export class AssetUploadService extends BaseService {
       ...assetData,
       id: assetId,
       ownerId: auth.user.id,
+      sharedLinkId: auth.sharedLink?.id,
       checksum,
       path,
       size: uploadLength,
     });
     if (!upload) {
-      const duplicate = await this.assetUploadRepository.getByChecksum(auth.user.id, checksum);
+      const duplicate = await this.assetUploadRepository.getByChecksum(auth.user.id, checksum, auth.sharedLink?.id);
       if (!duplicate) {
-        throw new InternalServerErrorException('Error locating duplicate for checksum constraint');
+        throw new ConflictException('Another upload of this file is in progress');
       }
       return duplicate;
     }
@@ -380,6 +375,15 @@ export class AssetUploadService extends BaseService {
     this.logger.log(`Cancelling upload for asset ${assetId}`);
     await this.storageRepository.unlink(path); // unlink first so a failed unlink leaves the upload tracked
     await this.assetUploadRepository.delete(assetId);
+  }
+
+  private async getUpload(auth: AuthDto, id: string) {
+    const upload = await this.assetUploadRepository.get(id, auth.user.id, auth.sharedLink?.id);
+    if (upload?.size !== null || !auth.sharedLink) {
+      return upload;
+    }
+    const allowed = await this.accessRepository.asset.checkSharedLinkAccess(auth.sharedLink.id, new Set([id]));
+    return allowed.has(id) ? upload : undefined;
   }
 
   private addRequest(auth: AuthDto, assetId: string, req: IncomingMessage) {

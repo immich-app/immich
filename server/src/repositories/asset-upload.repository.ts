@@ -27,18 +27,19 @@ export class AssetUploadRepository {
       .executeTakeFirst();
   }
 
-  @GenerateSql({ params: [DummyValue.UUID, DummyValue.BUFFER] })
-  getByChecksum(ownerId: string, checksum: Buffer) {
+  @GenerateSql({ params: [DummyValue.UUID, DummyValue.BUFFER, DummyValue.UUID] })
+  getByChecksum(ownerId: string, checksum: Buffer, sharedLinkId?: string) {
     return this.db
       .selectFrom('asset_upload')
       .select(['id', 'path', 'createdAt'])
       .where('ownerId', '=', ownerId)
       .where('checksum', '=', checksum)
+      .$if(!!sharedLinkId, (qb) => qb.where('sharedLinkId', '=', sharedLinkId!))
       .executeTakeFirst();
   }
 
-  @GenerateSql({ params: [DummyValue.UUID, DummyValue.UUID] })
-  get(id: string, ownerId: string) {
+  @GenerateSql({ params: [DummyValue.UUID, DummyValue.UUID, DummyValue.UUID] })
+  get(id: string, ownerId: string, sharedLinkId?: string) {
     return this.db
       .selectFrom('asset')
       .select(['originalPath as path', sql<number | null>`null`.as('size'), 'checksum', 'fileModifiedAt', 'createdAt'])
@@ -49,7 +50,8 @@ export class AssetUploadRepository {
           .selectFrom('asset_upload')
           .select(['path', 'size', 'checksum', 'fileModifiedAt', 'createdAt'])
           .where('id', '=', id)
-          .where('ownerId', '=', ownerId),
+          .where('ownerId', '=', ownerId)
+          .$if(!!sharedLinkId, (qb) => qb.where('sharedLinkId', '=', sharedLinkId!)),
       )
       .executeTakeFirst();
   }

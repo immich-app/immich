@@ -10,6 +10,7 @@ from
 where
   "ownerId" = $1
   and "checksum" = $2
+  and "sharedLinkId" = $3
 
 -- AssetUploadRepository.get
 select
@@ -35,6 +36,7 @@ from
 where
   "id" = $3
   and "ownerId" = $4
+  and "sharedLinkId" = $5
 
 -- AssetUploadRepository.complete
 with
