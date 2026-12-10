@@ -40,7 +40,7 @@ describe(AssetUploadService.name, () => {
         'a live photo video the shared link cannot access',
         AuthFactory.from().sharedLink().build(),
         { ...assetData, livePhotoVideoId: factory.uuid() },
-        'Not found or no asset.read access',
+        'Not found or no asset.update permission',
       ],
     ])('should reject %s before creating the upload', async (_, auth, data, message) => {
       mocks.assetUpload.getByChecksum.mockResolvedValue(void 0);

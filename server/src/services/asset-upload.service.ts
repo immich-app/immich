@@ -17,11 +17,11 @@ import { AssetMediaStatus } from 'src/dtos/asset-media-response.dto.js';
 import { ResumeUploadDto, StartUploadDto } from 'src/dtos/asset-upload.dto.js';
 import { AuthDto } from 'src/dtos/auth.dto.js';
 import { SystemConfig } from 'src/dtos/config.dto.js';
-import { AssetType, ImmichWorker, JobName, JobStatus, Permission, QueueName, StorageFolder } from 'src/enum.js';
+import { AssetType, ImmichWorker, JobName, JobStatus, QueueName, StorageFolder } from 'src/enum.js';
 import type { ArgOf } from 'src/repositories/event.repository.js';
 import { BaseService } from 'src/services/base.service.js';
 import type { JobOf } from 'src/types.js';
-import { requireQuota, requireUploadAccess } from 'src/utils/access.js';
+import { requireLivePhotoAccess, requireQuota, requireUploadAccess } from 'src/utils/access.js';
 import { mimeTypes } from 'src/utils/mime-types.js';
 import { batched } from 'src/utils/misc.js';
 
@@ -317,8 +317,8 @@ export class AssetUploadService extends BaseService {
       return duplicate;
     }
 
-    if (auth.sharedLink && assetData.livePhotoVideoId) {
-      await this.requireAccess({ auth, permission: Permission.AssetRead, ids: [assetData.livePhotoVideoId] });
+    if (assetData.livePhotoVideoId) {
+      await requireLivePhotoAccess(this.accessRepository, auth, assetData.livePhotoVideoId);
     }
 
     const upload = await this.assetUploadRepository.create({

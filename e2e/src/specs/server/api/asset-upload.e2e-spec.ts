@@ -320,11 +320,10 @@ describe('/uploads', () => {
     });
 
     it.each([
-      { target: 'own video', owner: () => user, filename: 'motion-photo.mp4', linked: true },
-      { target: "another user's video", owner: () => admin, filename: 'motion-photo.mp4', linked: false },
-      { target: 'own photo', owner: () => user, filename: 'photo.jpg', linked: false },
-    ])('should link a live photo to $target only if it is an own video', async ({ owner, filename, linked }) => {
-      const targetResponse = await start(owner().accessToken, randomBytes(1024), {
+      { target: 'own video', filename: 'motion-photo.mp4', linked: true },
+      { target: 'own photo', filename: 'photo.jpg', linked: false },
+    ])('should link a live photo to $target only if it is an own video', async ({ filename, linked }) => {
+      const targetResponse = await start(user.accessToken, randomBytes(1024), {
         'X-Immich-Asset-Data': makeAssetData({ filename }),
       });
       const imageResponse = await start(user.accessToken, randomBytes(1024), {
@@ -332,11 +331,24 @@ describe('/uploads', () => {
       });
 
       const [target, image] = await Promise.all([
-        utils.getAssetInfo(owner().accessToken, targetResponse.body.id),
+        utils.getAssetInfo(user.accessToken, targetResponse.body.id),
         utils.getAssetInfo(user.accessToken, imageResponse.body.id),
       ]);
       expect(image.livePhotoVideoId).toBe(linked ? target.id : null);
       expect(target.visibility).toBe(linked ? AssetVisibility.Hidden : AssetVisibility.Timeline);
+    });
+
+    it("should reject a live photo linked to another user's video", async () => {
+      const video = await start(admin.accessToken, randomBytes(1024), {
+        'X-Immich-Asset-Data': makeAssetData({ filename: 'motion-photo.mp4' }),
+      });
+
+      const { status, body } = await start(user.accessToken, randomBytes(1024), {
+        'X-Immich-Asset-Data': makeAssetData({ livePhotoVideoId: video.body.id }),
+      });
+
+      expect(status).toBe(400);
+      expect(body).toEqual(errorDto.badRequest('Not found or no asset.update access'));
     });
   });
 

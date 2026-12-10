@@ -101,6 +101,21 @@ export const checkPersonAccess = async (
   }
 };
 
+export const requireLivePhotoAccess = async (access: AccessRepository, auth: AuthDto, livePhotoVideoId: string) => {
+  if (!auth.sharedLink) {
+    return requireAccess(access, { auth, permission: Permission.AssetUpdate, ids: [livePhotoVideoId] });
+  }
+
+  const ids = new Set([livePhotoVideoId]);
+  const [linked, owned] = await Promise.all([
+    access.asset.checkSharedLinkAccess(auth.sharedLink.id, ids),
+    access.asset.checkOwnerAccess(auth.user.id, ids, false),
+  ]);
+  if (!linked.intersection(owned).has(livePhotoVideoId)) {
+    throw new BadRequestException(`Not found or no ${Permission.AssetUpdate} permission`);
+  }
+};
+
 export const checkAccess = async (
   access: AccessRepository,
   { ids, auth, permission }: AccessRequest,
