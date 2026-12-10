@@ -188,7 +188,6 @@ const fieldLayout = (control: HTMLSelectElement) =>
     ? 'above'
     : 'beside';
 
-// Selected, these options read shorter; the open list keeps their full names.
 const shortNames: Record<string, string> = {
   'Streets and house numbers': 'House numbers',
   'Seas, oceans and large lakes': 'Seas and large lakes',
@@ -215,9 +214,18 @@ test.for([
       await expect.element(page.getByRole('combobox', { name: 'Level of detail' })).toHaveValue('admin');
       const controls = [...document.querySelectorAll<HTMLSelectElement>('[data-pane="custom"] select')];
       expect(controls).toHaveLength(7);
+      const optionTexts = (field: string) =>
+        [...controls.find((control) => control.getAttribute('aria-label') === field)!.options].map(
+          (option) => option.text,
+        );
+      expect(optionTexts('Level of detail')).toEqual([
+        'Cities and towns',
+        'Suburbs and postcodes',
+        'Streets',
+        'Streets and house numbers',
+      ]);
       // The step names bodies of water as its design does, without the counts Settings gives them.
-      const water = controls.find((control) => control.getAttribute('aria-label') === 'Bodies of water')!;
-      expect([...water.options].map((option) => option.text)).toEqual([
+      expect(optionTexts('Bodies of water')).toEqual([
         'None',
         'Seas, oceans and large lakes',
         'All',

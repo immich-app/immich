@@ -78,7 +78,6 @@ const axisLabels: Record<keyof GeocoderAxesDto, Record<string, Translations>> = 
 const countedAxes = new Set<keyof GeocoderAxesDto>(['poiTier', 'water']);
 // The onboarding step names bodies of water as its design does, without the counts Settings gives them.
 const uncountedInOnboarding = new Set<keyof GeocoderAxesDto>(['water']);
-// Selected, these options are wider than the onboarding step's selects; their open lists keep the full names.
 const shortInOnboarding: Partial<Record<keyof GeocoderAxesDto, Record<string, Translations>>> = {
   mode: { full: 'house_numbers' },
   water: { major: 'seas_and_large_lakes' },
@@ -215,7 +214,6 @@ export const formatShortfall = (requiredBytes: number, freeBytes: number, locale
 const regionCount = ({ count, countByRegion }: GeocoderAxisValueDto, region = 'planet') =>
   region === 'planet' ? count : countByRegion?.[region];
 
-/** An axis option, with the shorter name its select shows once it is selected, if it has one. */
 export type AxisValue = GeocoderAxisValueDto & { shortKey?: Translations };
 
 export function formatAxisValue(
@@ -243,7 +241,6 @@ export function formatAxisValue(
       });
 }
 
-/** The text a select shows for its selected option: the option's short name if it has one. */
 export const formatSelectedAxisValue = (
   axis: keyof GeocoderAxesDto,
   option: AxisValue,
@@ -364,7 +361,7 @@ export const offeredSelection = <T extends Selection>(
     ? withOfferedOptions(selection, catalog.constraints, catalog.axes, (axis) => axis === picked || locked(axis))
     : selection;
 
-/** An axis's options as the onboarding step lists them, each with the short name it shows selected, if it has one. */
+/** An axis's options as the onboarding step lists them. */
 export const onboardingAxisValues = (axis: keyof GeocoderAxesDto, options: GeocoderAxisValueDto[]): AxisValue[] =>
   options.map((option) => ({
     ...option,
