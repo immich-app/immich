@@ -136,7 +136,8 @@ describe(AssetUploadService.name, () => {
       const assetId = factory.uuid();
       const path = `/upload/${assetId}/file.jpg`;
       mocks.assetJob.getForAssetUploadCleanupJob.mockResolvedValue({ path });
-      mocks.assetUpload.delete.mockResolvedValue({ sidecarPath: `${path}.xmp` });
+      mocks.assetUpload.getSidecarPath.mockResolvedValue({ sidecarPath: `${path}.xmp` });
+      mocks.assetUpload.delete.mockResolvedValue();
 
       await expect(sut.removeStaleUpload({ id: assetId })).resolves.toBe(JobStatus.Success);
 

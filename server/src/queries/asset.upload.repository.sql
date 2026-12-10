@@ -188,6 +188,14 @@ select
 from
   "pending"
 
+-- AssetUploadRepository.getSidecarPath
+select
+  "sidecarPath"
+from
+  "asset_upload"
+where
+  "id" = $1
+
 -- AssetUploadRepository.delete
 with
   "upload" as (
@@ -196,8 +204,7 @@ with
       "id" = $1
     returning
       "ownerId",
-      "size",
-      "sidecarPath"
+      "size"
   )
 update "user"
 set
@@ -206,5 +213,3 @@ from
   "upload"
 where
   "user"."id" = "upload"."ownerId"
-returning
-  "upload"."sidecarPath"

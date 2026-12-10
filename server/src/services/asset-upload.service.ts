@@ -377,11 +377,12 @@ export class AssetUploadService extends BaseService {
 
   async onCancel(assetId: string, path: string): Promise<void> {
     this.logger.log(`Cancelling upload for asset ${assetId}`);
+    const upload = await this.assetUploadRepository.getSidecarPath(assetId);
     await this.storageRepository.unlink(path); // unlink first so a failed unlink leaves the upload tracked
-    const upload = await this.assetUploadRepository.delete(assetId);
     if (upload?.sidecarPath) {
       await this.storageRepository.unlink(upload.sidecarPath);
     }
+    await this.assetUploadRepository.delete(assetId);
   }
 
   private async getUpload(auth: AuthDto, id: string) {

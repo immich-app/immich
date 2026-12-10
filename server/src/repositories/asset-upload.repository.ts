@@ -206,16 +206,18 @@ export class AssetUploadRepository {
   }
 
   @GenerateSql({ params: [DummyValue.UUID] })
-  delete(id: string) {
-    return this.db
-      .with('upload', (qb) =>
-        qb.deleteFrom('asset_upload').where('id', '=', id).returning(['ownerId', 'size', 'sidecarPath']),
-      )
+  getSidecarPath(id: string) {
+    return this.db.selectFrom('asset_upload').select('sidecarPath').where('id', '=', id).executeTakeFirst();
+  }
+
+  @GenerateSql({ params: [DummyValue.UUID] })
+  async delete(id: string): Promise<void> {
+    await this.db
+      .with('upload', (qb) => qb.deleteFrom('asset_upload').where('id', '=', id).returning(['ownerId', 'size']))
       .updateTable('user')
       .from('upload')
       .set({ quotaUsageInBytes: sql`"quotaUsageInBytes" - "upload"."size"` })
       .whereRef('user.id', '=', 'upload.ownerId')
-      .returning('upload.sidecarPath')
-      .executeTakeFirst();
+      .execute();
   }
 }
