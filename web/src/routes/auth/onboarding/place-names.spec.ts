@@ -1589,3 +1589,31 @@ test.for(viewports)(
     });
   },
 );
+
+test.for(viewports)(
+  'keeps the upgrade step in place when the photo count arrives, at $size',
+  async ({ viewport }, { data, api, render, settle }) => {
+    await upgrade(data);
+    const count = Promise.withResolvers<void>();
+    onTestFinished(() => count.resolve());
+    api.on({
+      getGeocoderPresets: () => ({ json: mirrorCatalog() }),
+      getGeocoderLegacyCount: async () => {
+        await count.promise;
+        return { json: { count: data.legacyPhotoCount } };
+      },
+    });
+    await inEnglish(viewport, async () => {
+      await render(Page, load);
+      await expect.element(page.getByText(/free on this server/)).toBeVisible();
+      const card = document.querySelector('#onboarding-card')!;
+      const before = await takeLayout(card);
+
+      count.resolve();
+      await settle();
+
+      await expect.element(page.getByText(/7 photos with GPS data/)).toBeVisible();
+      expect(await movedSince(before)).toEqual([]);
+    });
+  },
+);

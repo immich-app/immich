@@ -47,7 +47,7 @@
     ? 'max-h-full gap-3.5 overflow-auto px-6'
     : 'max-w-4xl gap-4 p-8'}"
   class:py-5={placeNames && !upgrade}
-  class:py-4={upgrade}
+  class:py-3={upgrade}
   in:fade={{ duration: 250 }}
 >
   {#if title || icon}

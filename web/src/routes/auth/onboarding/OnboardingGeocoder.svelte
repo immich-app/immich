@@ -2,6 +2,7 @@
   import GeocoderDatasetPicker from '#lib/components/admin-settings/GeocoderDatasetPicker.svelte';
   import GeocoderPrivacy from '#lib/components/admin-settings/GeocoderPrivacy.svelte';
   import SettingSwitch from '#lib/components/shared-components/settings/SettingSwitch.svelte';
+  import ReservedText from '#lib/elements/ReservedText.svelte';
   import {
     createMutation,
     createPreloadedQuery,
@@ -42,6 +43,7 @@
   let regeocode = $state(false);
   let pendingRequest: GeocodeRequestCreateDto | undefined;
   const count = createQuery(() => ({ ...getGeocoderLegacyCountQuery(), enabled: upgrade }));
+  const widestPhotoCount = 999_999;
   export const canSubmit = () => !upgrade || count.isSuccess;
   const config = createPreloadedQuery(getAdminConfigQuery);
   const configFields = createPreloadedQuery(getAdminConfigFieldsQuery);
@@ -222,12 +224,17 @@
           aria-hidden={!count.data?.count}
           inert={!count.data?.count}
           class:invisible={!count.data?.count}
-          class="col-start-1 row-start-1 flex items-start gap-2 rounded-xl bg-primary/5 px-3 py-2 text-[13px]/[18px]"
+          class="col-start-1 row-start-1 flex items-start gap-2 rounded-xl bg-primary/5 px-3 py-1.5 text-[13px]/[18px]"
         >
           <Checkbox {disabled} size="tiny" bind:checked={regeocode} aria-label={$t('admin.geocoder_lookup_existing')} />
           <span>
             <strong class="block font-medium">{$t('admin.geocoder_lookup_existing')}</strong>
-            {$t('admin.geocoder_lookup_legacy', { values: { n: count.data?.count ?? 0 } })}
+            <span class="grid">
+              <span class="col-start-1 row-start-1">
+                {$t('admin.geocoder_lookup_legacy', { values: { n: count.data?.count ?? 0 } })}
+              </span>
+              <ReservedText text={$t('admin.geocoder_lookup_legacy', { values: { n: widestPhotoCount } })} />
+            </span>
             <span class="block text-xs text-neutral-600 dark:text-neutral-400">
               {$t('admin.geocoder_lookup_later')}
             </span>
