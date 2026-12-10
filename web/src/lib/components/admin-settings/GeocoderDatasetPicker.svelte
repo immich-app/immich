@@ -1,5 +1,6 @@
 <script lang="ts">
   import FormatMessage from '#lib/elements/FormatMessage.svelte';
+  import ReservedText from '#lib/elements/ReservedText.svelte';
   import { locale } from '#lib/stores/preferences.store.ts';
   import {
     axisOptions,
@@ -22,6 +23,7 @@
     offeredSelection,
     onboardingAxisValues,
     poiTierCount,
+    widestFigure,
     type DatasetChoice,
   } from '#lib/utils/geocoder-display.ts';
   import {
@@ -114,6 +116,8 @@
   $effect(() => {
     if (unavailable) reserveNotice = true;
   });
+  const checkingText = $derived($t('admin.geocoder_checking_sizes'));
+  const widest = $derived(widestFigure($locale));
   const bytes = (n: number) => formatDownloadBytes(n, $locale);
   const required = (n: number) => formatRequiredBytes(n, $locale);
   const figureFormats = { downloadBytes: bytes, diskBytes: required, updateBytes: required };
@@ -200,9 +204,11 @@
       row === 'custom' ? catalog?.presets.some((item) => item.available && item.selection) : cardFor(row)?.available;
     return offered ? undefined : $t('admin.geocoder_preset_unavailable');
   };
-  const pendingText = (loading: boolean) => (loading ? $t('admin.geocoder_checking_sizes') : '—');
+  const pendingText = (loading: boolean) => (loading ? checkingText : '—');
   const sizeText = (value: number | null | undefined, loading: boolean, format: (n: number) => string) =>
     !loading && typeof value === 'number' ? format(value) : pendingText(loading);
+  const figureText = (value: number | null | undefined, loading: boolean, format: (n: number) => string) =>
+    loading ? undefined : sizeText(value, false, format);
   const rowSizes = (row: GeocoderPreset, card: GeocoderPresetDto | undefined) => {
     const size = (value: number | null | undefined, format: (n: number) => string) => sizeText(value, checking, format);
     const download = size(card?.downloadBytes, bytes);
@@ -235,6 +241,19 @@
       {#each lines.filter(Boolean) as line (line)}<span>{line}</span>{/each}
     </span>
   </span>
+{/snippet}
+
+{#snippet reserve(texts: string[])}
+  {#each texts as text, index (index)}<ReservedText {text} />{/each}
+{/snippet}
+
+{#snippet figure(text: string | undefined, widestText: string, checkingLabel?: string)}
+  {@render reserve([widestText])}
+  {#if text === undefined}<span class="col-start-1 row-start-1 grid" aria-hidden={!checkingLabel}>
+      <ReservedText text={widestText} />
+      <span class="col-start-1 row-start-1 my-[0.3em] animate-pulse rounded-sm bg-gray-400/35"></span>
+      {#if checkingLabel}<span class="sr-only">{checkingLabel}</span>{/if}
+    </span>{:else}<span class="col-start-1 row-start-1 justify-self-stretch">{text}</span>{/if}
 {/snippet}
 
 {#snippet example(preset: GeocoderPreset)}
@@ -360,12 +379,14 @@
               </span>
             {/if}
           </span>
-          {#if !settings}<span class="shrink-0 text-end text-[13px] text-neutral-600 dark:text-neutral-400">
-              {row === 'custom'
-                ? $t('admin.geocoder_choose_size')
-                : row === GeocoderPreset.Cities
-                  ? $t('admin.geocoder_no_download')
-                  : sizeText(card?.downloadBytes, checking, bytes)}
+          {#if !settings && (row === 'custom' || row === GeocoderPreset.Cities)}<span
+              class="shrink-0 text-end text-[13px] text-neutral-600 dark:text-neutral-400"
+            >
+              {row === 'custom' ? $t('admin.geocoder_choose_size') : $t('admin.geocoder_no_download')}
+            </span>{:else if !settings}<span
+              class="grid shrink-0 justify-items-end text-end text-[13px] text-neutral-600 tabular-nums dark:text-neutral-400"
+            >
+              {@render figure(figureText(card?.downloadBytes, checking, bytes), widest, checkingText)}
             </span>{/if}
         </label>
       {/each}

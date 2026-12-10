@@ -1,5 +1,5 @@
 import { dateFormats } from '#lib/constants.ts';
-import { convertFromBytes, convertToBytes, getBytesWithUnit, type ByteUnit } from '#lib/utils/byte-units.ts';
+import { ByteUnit, convertFromBytes, convertToBytes, getBytesWithUnit } from '#lib/utils/byte-units.ts';
 import type { getFormatter } from '#lib/utils/i18n.ts';
 import {
   GeocoderPreset,
@@ -194,6 +194,11 @@ export const formatRequiredBytes = (bytes: number, locale: string) => formatSize
 export const formatFreeBytes = (bytes: number, locale: string) => formatSize(freeSize(bytes), locale);
 
 export const formatDownloadBytes = (bytes: number, locale: string) => formatSize(shownSize(bytes, download), locale);
+
+const widestUnit = ByteUnit.MiB;
+
+export const widestFigure = (locale: string) =>
+  formatSize({ tenths: nextUnitAt * tenthsPerUnit - 1, unit: widestUnit }, locale);
 
 /** The shown requirement less the shown free space, in tenths of the smaller of their two units. */
 const shownGap = (requiredBytes: number, freeBytes: number): ShownSize => {

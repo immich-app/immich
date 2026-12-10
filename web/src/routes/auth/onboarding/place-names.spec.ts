@@ -12,6 +12,7 @@ import type { MockData } from '#test/common/data.ts';
 import type { MockApi } from '#test/common/dispatcher.ts';
 import { test } from '#test/unit/fixtures.ts';
 import { mirrorCatalog } from '#test/unit/geocoder-mirror.ts';
+import { movedSince, takeLayout } from '#test/unit/layout.ts';
 import type { MockConsole } from '#test/unit/mocks/logger.ts';
 import {
   ConfigSource,
@@ -766,7 +767,8 @@ test('allows picking while checking sizes', async ({ render, data, api }) => {
   await render(Page, load);
   await radio('preset_streets').click();
   await expect.element(radio('preset_streets')).toBeChecked();
-  await expect.element(page.getByText('admin.geocoder_checking_sizes').first()).toBeVisible();
+  const pane = page.elementLocator(document.querySelector('[data-pane="streets"]')!);
+  await expect.element(pane.getByText('admin.geocoder_checking_sizes').first()).toBeVisible();
   pending.resolve();
 });
 
@@ -1377,6 +1379,11 @@ test.for(['updateAdminConfig', 'updateMyAdminOnboarding'] as const)(
 );
 
 const desktop = [1280, 760] as const;
+const phone = [390, 844] as const;
+const viewports = [
+  { size: '1280 × 760', viewport: desktop },
+  { size: '390 pixels', viewport: phone },
+];
 const catalogLater = (api: MockApi, catalog: () => GeocoderPresetsResponseDto = mirrorCatalog) => {
   const answer = Promise.withResolvers<void>();
   onTestFinished(() => answer.resolve());
@@ -1416,3 +1423,21 @@ test('keeps the card its height at 1280 × 760 when the catalog arrives', async 
     expect(card.getBoundingClientRect().height).toBe(height);
   });
 });
+
+test.for(viewports)(
+  'keeps each dataset row in place when the catalog arrives, at $size',
+  async ({ viewport }, { api, render, settle }) => {
+    const answer = catalogLater(api);
+    await inEnglish(viewport, async () => {
+      await render(Page, load);
+      await expect.element(radio('Cities')).toBeVisible();
+      const before = await takeLayout(...document.querySelectorAll('[role="radiogroup"] label'));
+
+      answer.resolve();
+      await settle();
+
+      await expect.element(radio('Places and landmarks')).toHaveAccessibleName(/293\.3\sMiB/);
+      expect(await movedSince(before)).toEqual([]);
+    });
+  },
+);
