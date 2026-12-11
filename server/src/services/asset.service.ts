@@ -412,19 +412,46 @@ export class AssetService extends BaseService {
 
   async deleteAll(auth: AuthDto, dto: AssetBulkDeleteDto): Promise<void> {
     const { ids, force } = dto;
-
     await this.requireAccess({ auth, permission: Permission.AssetDelete, ids });
-    await this.assetRepository.updateAll(ids, {
-      deletedAt: new Date(),
-      status: force ? AssetStatus.Deleted : AssetStatus.Trashed,
-    });
+
+    const assetVisibilities = await this.assetRepository.getVisibilityByIds(ids);
+
+    const lockedIds: string[] = [];
+    const notLockedIds: string[] = [];
+    const now: Date = new Date();
+
+    for (const asset of assetVisibilities) {
+      if (asset.visibility === AssetVisibility.Locked) {
+        lockedIds.push(asset.id);
+      } else {
+        notLockedIds.push(asset.id);
+      }
+    }
+
+    if (notLockedIds.length > 0) {
+      await this.assetRepository.updateAll(notLockedIds, {
+        deletedAt: now,
+        status: force ? AssetStatus.Deleted : AssetStatus.Trashed,
+      });
+
+      await this.eventRepository.emit(force ? 'AssetDeleteAll' : 'AssetTrashAll', {
+        assetIds: notLockedIds,
+        userId: auth.user.id,
+      });
+    }
+    if (lockedIds.length > 0) {
+      await this.assetRepository.updateAll(lockedIds, {
+        deletedAt: now,
+        status: AssetStatus.Deleted,
+      });
+      await this.eventRepository.emit('AssetDeleteAll', {
+        assetIds: lockedIds,
+        userId: auth.user.id,
+      });
+    }
     this.resourceRepository.send({
       userIds: [auth.user.id],
       changed: [Resource.assets(), ...ASSET_VISIBILITY_DEPENDENT_PATHS],
-    });
-    await this.eventRepository.emit(force ? 'AssetDeleteAll' : 'AssetTrashAll', {
-      assetIds: ids,
-      userId: auth.user.id,
     });
   }
 

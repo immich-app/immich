@@ -525,6 +525,16 @@ export class AssetRepository {
   }
 
   @GenerateSql({ params: [[DummyValue.UUID]] })
+  @ChunkedArray()
+  getVisibilityByIds(ids: string[]) {
+    return this.db
+      .selectFrom('asset')
+      .select(['asset.id', 'asset.visibility'])
+      .where('asset.id', '=', anyUuid(ids))
+      .execute();
+  }
+
+  @GenerateSql({ params: [[DummyValue.UUID]] })
   @ChunkedArray({ paramIndex: 0 })
   getByIdsWithAllRelationsButStacks(ids: string[], viewingUserId?: string) {
     return this.db
