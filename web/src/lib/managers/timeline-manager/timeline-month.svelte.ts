@@ -178,6 +178,7 @@ export class TimelineMonth {
   addAssets(bucketAssets: TimeBucketAssetResponseDto, preSorted: boolean) {
     const addContext = new GroupInsertionCache();
     for (let i = 0; i < bucketAssets.id.length; i++) {
+      const deletedAt = bucketAssets.deletedAt?.[i];
       const { localDateTime, fileCreatedAt } = getTimes(
         bucketAssets.fileCreatedAt[i],
         bucketAssets.localOffsetHours[i],
@@ -196,6 +197,7 @@ export class TimelineMonth {
         livePhotoVideoId: bucketAssets.livePhotoVideoId[i],
         localDateTime,
         createdAt: fromISODateTimeUTC(bucketAssets.createdAt[i]).toLocal().toObject(),
+        deletedAt: deletedAt ? fromISODateTimeUTC(deletedAt).toObject() : null,
         fileCreatedAt,
         ownerId: bucketAssets.ownerId[i],
         projectionType: bucketAssets.projectionType[i],

@@ -141,6 +141,7 @@ export const toTimelineAsset = (unknownAsset: AssetResponseDto | TimelineAsset):
   const people = assetResponse.people?.map((person) => person.name ?? '') || [];
 
   const localDateTime = fromISODateTimeUTCToObject(assetResponse.localDateTime);
+  const deletedAt = assetResponse.deletedAt ? fromISODateTimeUTCToObject(assetResponse.deletedAt) : null;
   // Keep this consistent with the bucket loader (getTimes), which stores fileCreatedAt as UTC
   // components. The timeline sorts assets within a day by fileCreatedAt, so a mismatched
   // representation here would place re-inserted assets (e.g. undo archive) in the wrong spot.
@@ -155,6 +156,7 @@ export const toTimelineAsset = (unknownAsset: AssetResponseDto | TimelineAsset):
     thumbhash: assetResponse.thumbhash,
     localDateTime,
     createdAt,
+    deletedAt,
     fileCreatedAt,
     isFavorite: assetResponse.isFavorite,
     visibility: assetResponse.visibility,
@@ -219,4 +221,8 @@ export function setDifference<T>(setA: Set<T>, setB: Set<T>): SvelteSet<T> {
 }
 
 export const getOrderingDate = (asset: TimelineAsset, order: AssetOrderBy) =>
-  order === AssetOrderBy.CreatedAt ? asset.createdAt : asset.localDateTime;
+  order === AssetOrderBy.CreatedAt
+    ? asset.createdAt
+    : order === AssetOrderBy.DeletedAt
+      ? asset.deletedAt ?? asset.localDateTime
+      : asset.localDateTime;

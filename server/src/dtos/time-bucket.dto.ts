@@ -24,7 +24,7 @@ const TimeBucketQueryBaseSchema = z
       'Sort order for assets within time buckets (ASC for oldest first, DESC for newest first)',
     ),
     orderBy: AssetOrderBySchema.optional().describe(
-      'Date to group and order assets by (takenAt for date taken, createdAt for date added to Immich)',
+      'Date to group and order assets by (takenAt for date taken, createdAt for date added, deletedAt for date deleted)',
     ),
     visibility: AssetVisibilitySchema.optional().describe(
       'Filter by asset visibility status (ARCHIVE, TIMELINE, HIDDEN, LOCKED)',
@@ -92,6 +92,7 @@ export class TimeBucketAssetResponseDto extends createZodDto({
     .array(AssetVisibilitySchema)
     .describe('Array of visibility statuses for each asset (e.g., ARCHIVE, TIMELINE, HIDDEN, LOCKED)'),
   isTrashed: z.array(z.boolean()).describe('Array indicating whether each asset is in the trash'),
+  deletedAt: z.array(z.string().nullable()).optional().describe('Array of deletion timestamps for each asset'),
   isImage: z.array(z.boolean()).describe('Array indicating whether each asset is an image (false for videos)'),
   thumbhash: z
     .array(z.string().nullable())

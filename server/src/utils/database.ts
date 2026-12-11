@@ -366,7 +366,13 @@ export function withTags(eb: ExpressionBuilder<DB, 'asset'>) {
 }
 
 export function truncatedDate<O>(order: AssetOrderBy = AssetOrderBy.TakenAt, size: 'DAY' | 'MONTH' = 'MONTH') {
-  return sql<O>`date_trunc(${sql.lit(size)}, ${sql.ref(order === AssetOrderBy.CreatedAt ? 'asset.createdAt' : 'localDateTime')} AT TIME ZONE 'UTC') AT TIME ZONE 'UTC'`;
+  const column =
+    order === AssetOrderBy.CreatedAt
+      ? 'asset.createdAt'
+      : order === AssetOrderBy.DeletedAt
+        ? 'asset.deletedAt'
+        : 'localDateTime';
+  return sql<O>`date_trunc(${sql.lit(size)}, ${sql.ref(column)} AT TIME ZONE 'UTC') AT TIME ZONE 'UTC'`;
 }
 
 export function withTagId<O>(qb: SelectQueryBuilder<DB, 'asset', O>, tagId: string) {
