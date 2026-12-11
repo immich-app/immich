@@ -65,6 +65,7 @@ export interface VideoStreamInfo {
   frameCount: number;
   frameRate: number | null;
   timeBase: number | null;
+  timeBaseNum: number | null;
   bitrate: number;
   pixelFormat: string;
   colorPrimaries: ColorPrimaries;
@@ -143,6 +144,7 @@ export interface HlsCommandOptions {
   startSegment: number;
   target: TranscodeTarget;
   timeBase: number;
+  timeBaseNum: number;
   totalDuration: number;
 }
 

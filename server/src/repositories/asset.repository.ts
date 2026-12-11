@@ -216,6 +216,7 @@ export class AssetRepository {
               bitrate: ref('excluded.bitrate'),
               frameCount: ref('excluded.frameCount'),
               timeBase: ref('excluded.timeBase'),
+              timeBaseNum: ref('excluded.timeBaseNum'),
               index: ref('excluded.index'),
               profile: ref('excluded.profile'),
               level: ref('excluded.level'),
