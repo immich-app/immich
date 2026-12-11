@@ -29,4 +29,4 @@ The spec, `open-api/immich-openapi-specs.json`, is generated from the server's c
 mise //:open-api
 ```
 
-This builds the server, writes the spec, and generates the TypeScript SDK (with [oazapfts](https://github.com/oazapfts/oazapfts)) and the Dart client (with [openapi-generator](https://openapi-generator.tech)). The tools are installed by mise.
+This builds the server, writes the spec, and generates the TypeScript SDK (with [`oazapfts`](https://github.com/oazapfts/oazapfts)) and the Dart client (with [`openapi-generator`](https://openapi-generator.tech)). The tools are installed by mise.

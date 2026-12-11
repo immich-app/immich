@@ -112,3 +112,4 @@ WebP
 WhatsApp
 Windows
 WireGuard
+Zod
