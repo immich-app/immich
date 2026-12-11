@@ -183,6 +183,7 @@ void main() {
 
   Future<void> releaseResume() async {
     serverVersion.complete();
+    await untilCalled(() => backgroundSync.cancelResumeSyncs());
     await Future<void>.delayed(Duration.zero);
   }
 
@@ -195,6 +196,16 @@ void main() {
     expect(serverVersionCount, 1);
     expect(websocket.disconnectCount, 2);
     expect(websocket.connectCount, 0);
+  });
+
+  test('local sync does not wait for the server', () async {
+    await startResume();
+    await untilCalled(() => backgroundSync.syncLocal(full: false));
+
+    await lifeCycle.handleAppPause();
+    await releaseResume();
+
+    verifyNever(() => backgroundSync.syncRemote());
   });
 
   test('inactive resume retries when the app resumes again', () async {
@@ -289,6 +300,34 @@ void main() {
     await lifeCycle.handleAppPause();
     await releaseResume();
 
+    await lifeCycle.handleAppResume();
+
+    verify(() => backgroundSync.syncLocal(full: true)).called(1);
+  });
+
+  test('full sync runs again after a pause during resume', () async {
+    lifeCycle.requestFullResume();
+    await startResume();
+    await untilCalled(() => backgroundSync.syncLocal(full: true));
+    await lifeCycle.handleAppPause();
+    await releaseResume();
+
+    await lifeCycle.handleAppResume();
+
+    verify(() => backgroundSync.syncLocal(full: true)).called(2);
+  });
+
+  test('skipped local sync keeps the full sync pending', () async {
+    lifeCycle.requestFullResume();
+    websocket.throwOnConnect = false;
+    await startResume();
+    lifeCycle.handleAppInactivity();
+    await untilCalled(() => backgroundSync.cancelResumeSyncs());
+    final resume = lifeCycle.handleAppResume();
+    await releaseResume();
+    await resume;
+
+    await lifeCycle.handleAppPause();
     await lifeCycle.handleAppResume();
 
     verify(() => backgroundSync.syncLocal(full: true)).called(1);
