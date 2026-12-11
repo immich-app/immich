@@ -14,6 +14,7 @@ import path from 'node:path';
 import { CLIP_MODEL_INFO, JOBS_ASSET_PAGINATION_SIZE, endpointTags, serverVersion } from 'src/constants.js';
 import { extraModels } from 'src/decorators.js';
 import { SystemConfig } from 'src/dtos/config.dto.js';
+import { ValidationErrorResponseDto } from 'src/dtos/validation-error.dto.js';
 import { ApiCustomExtension, ImmichCookie, ImmichHeader, MetadataKey } from 'src/enum.js';
 import { LoggingRepository } from 'src/repositories/logging.repository.js';
 
@@ -348,6 +349,15 @@ export const useSwagger = (app: INestApplication, { write }: { write: boolean })
   specification.components = {
     ...specification.components,
     schemas: { ...specification.components?.schemas, ...toOpenApiComponents(extraModels) },
+    responses: {
+      ...specification.components?.responses,
+      ValidationError: {
+        description: 'Validation failed',
+        content: {
+          'application/json': { schema: { $ref: `#/components/schemas/${ValidationErrorResponseDto.name}` } },
+        },
+      },
+    },
   };
 
   const customOptions: SwaggerCustomOptions = {

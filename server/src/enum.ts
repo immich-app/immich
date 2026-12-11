@@ -1379,3 +1379,27 @@ export const ServerFeatureLevelSchema = z
     id: 'ServerFeatureLevel',
     ...asIntegerEnum(ServerFeatureLevel),
   });
+
+const validationIssueCodes: Record<z.core.$ZodIssueCode, true> = {
+  invalid_type: true,
+  invalid_value: true,
+  invalid_union: true,
+  invalid_element: true,
+  invalid_key: true,
+  invalid_format: true,
+  too_small: true,
+  too_big: true,
+  not_multiple_of: true,
+  unrecognized_keys: true,
+  custom: true,
+};
+
+export const ValidationIssueCodeSchema = z
+  .enum(Object.keys(validationIssueCodes) as z.core.$ZodIssueCode[])
+  .describe('Zod issue code')
+  .meta({ id: 'ValidationIssueCode' });
+
+export const ValidationFormatSchema = z
+  .enum(['email', 'url', 'uuid', 'date', 'datetime', 'regex'] as const satisfies z.core.$ZodStringFormats[])
+  .describe('Format that failed, for invalid_format')
+  .meta({ id: 'ValidationFormat' });

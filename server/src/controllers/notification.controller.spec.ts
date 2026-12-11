@@ -64,7 +64,7 @@ describe(NotificationController.name, () => {
           .send({ ids: [true] });
         expect(status).toBe(400);
         expect(body).toEqual(
-          errorDto.validationError([{ path: ['ids', 0], message: 'Invalid input: expected string, received boolean' }]),
+          errorDto.validationError([{ path: ['ids', '0'], message: 'Invalid input: expected string, received boolean' }]),
         );
       });
 
