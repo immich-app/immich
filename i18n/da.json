@@ -381,6 +381,8 @@
     "server_public_users_description": "Når du tilføjer nogen til et delt album, viser listen alle brugeres navne og email-adresser. Hvis funktionen er slået fra, kan kun administratorer se listen.",
     "server_settings": "Serverindstillinger",
     "server_settings_description": "Administrer serverindstillinger",
+    "server_shared_link_domain_settings": "Delt link domæne",
+    "server_shared_link_domain_settings_description": "Domæne brugt til delte links",
     "server_stats_page_description": "Administrationsside for serverstatistik",
     "server_welcome_message": "Velkomstbesked",
     "server_welcome_message_description": "En besked, der vises på loginsiden.",
