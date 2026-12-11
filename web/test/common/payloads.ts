@@ -166,6 +166,7 @@ const versionHistory = (): ResponseOf<'getVersionHistory'> => [
 
 const adminConfig = (overrides: Partial<ResponseOf<'getAdminConfig'>> = {}): ResponseOf<'getAdminConfig'> => ({
   backup: { database: { enabled: true, cronExpression: '0 02 * * *', keepLastAmount: 14 } },
+  upload: { maxSize: null, minSize: 1, maxAppendSize: null, minAppendSize: null, maxAge: 259_200 },
   ffmpeg: {
     crf: 23,
     threads: 0,
@@ -281,6 +282,7 @@ const adminConfig = (overrides: Partial<ResponseOf<'getAdminConfig'>> = {}): Res
     syncQuotaUsage: true,
     missingThumbnails: true,
     clusterNewFaces: true,
+    removeStaleUploads: true,
   },
   trash: { enabled: true, days: 30 },
   theme: { customCss: '' },

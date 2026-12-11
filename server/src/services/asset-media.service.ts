@@ -1,7 +1,7 @@
 import { BadRequestException, Injectable, InternalServerErrorException, NotFoundException } from '@nestjs/common';
 import sanitize from 'sanitize-filename';
 import { StorageCore } from 'src/cores/storage.core.js';
-import { Asset, AuthSharedLink } from 'src/database.js';
+import { Asset } from 'src/database.js';
 import {
   AssetBulkUploadCheckResponseDto,
   AssetMediaResponseDto,
@@ -30,7 +30,7 @@ import {
 import { AuthRequest } from 'src/middleware/auth.guard.js';
 import { BaseService } from 'src/services/base.service.js';
 import type { UploadFile, UploadRequest } from 'src/types.js';
-import { requireUploadAccess } from 'src/utils/access.js';
+import { requireLivePhotoAccess, requireQuota, requireUploadAccess } from 'src/utils/access.js';
 import { asUploadRequest, onBeforeLink } from 'src/utils/asset.util.js';
 import { isAssetChecksumConstraint } from 'src/utils/database.js';
 import {
@@ -144,22 +144,10 @@ export class AssetMediaService extends BaseService {
         ids: [auth.user.id],
       });
 
-      this.requireQuota(auth, file.size);
+      requireQuota(auth, file.size);
 
       if (dto.livePhotoVideoId) {
-        if (auth.sharedLink) {
-          const ids = new Set([dto.livePhotoVideoId]);
-          const [assetIds1, assetIds2] = await Promise.all([
-            this.accessRepository.asset.checkSharedLinkAccess(auth.sharedLink.id, ids),
-            this.accessRepository.asset.checkOwnerAccess(auth.user.id, ids, false),
-          ]);
-
-          if (!assetIds1.intersection(assetIds2).has(dto.livePhotoVideoId)) {
-            throw new BadRequestException(`Not found or no ${Permission.AssetUpdate} permission`);
-          }
-        } else {
-          await this.requireAccess({ auth, permission: Permission.AssetUpdate, ids: [dto.livePhotoVideoId] });
-        }
+        await requireLivePhotoAccess(this.accessRepository, auth, dto.livePhotoVideoId);
         await onBeforeLink(
           { asset: this.assetRepository, event: this.eventRepository },
           { userId: auth.user.id, livePhotoVideoId: dto.livePhotoVideoId },
@@ -345,31 +333,5 @@ export class AssetMediaService extends BaseService {
         };
       }),
     };
-  }
-
-  private async addToSharedLink(sharedLink: AuthSharedLink, assetId: string) {
-    if (!sharedLink.albumId) {
-      await this.sharedLinkRepository.addAssets(sharedLink.id, [assetId]);
-      return;
-    }
-
-    const album = await this.albumRepository.getById(sharedLink.albumId);
-    if (!album) {
-      return;
-    }
-
-    await this.albumRepository.addAssetIds(album.id, [assetId]);
-    const userIds = album.albumUsers.map(({ user }) => user.id);
-    await this.eventRepository.emit('AlbumUpdate', {
-      id: album.id,
-      userIds,
-      recipientIds: userIds,
-    });
-  }
-
-  private requireQuota(auth: AuthDto, size: number) {
-    if (auth.user.quotaSizeInBytes !== null && auth.user.quotaSizeInBytes < auth.user.quotaUsageInBytes + size) {
-      throw new BadRequestException('Quota has been exceeded!');
-    }
   }
 }

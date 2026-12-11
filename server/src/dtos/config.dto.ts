@@ -186,6 +186,21 @@ const AdminConfigSchemaWithVisibility = z
           .meta({ id: 'AdminConfigDatabaseBackupDto' }),
       })
       .meta({ id: 'AdminConfigBackupsDto' }),
+    upload: z
+      .object({
+        maxSize: z.int().min(1).nullable().describe('Maximum upload size in bytes'),
+        minSize: z.int().min(1).describe('Minimum size in bytes of an upload that is not sent in one request'),
+        maxAppendSize: z.int().min(1).nullable().describe('Maximum content size of a single upload request in bytes'),
+        minAppendSize: z.int().min(0).nullable().describe('Minimum content size of a single upload request in bytes'),
+        maxAge: z.int().min(1).describe('Lifetime of an incomplete upload in seconds'),
+      })
+      .refine(
+        ({ maxSize, minSize, maxAppendSize, minAppendSize }) =>
+          minSize <= (maxSize ?? Infinity) &&
+          (minAppendSize ?? 0) <= Math.min(maxAppendSize ?? Infinity, maxSize ?? Infinity),
+        'Minimum upload sizes must not exceed the maximum sizes',
+      )
+      .meta({ id: 'AdminConfigUploadDto' }),
     ffmpeg: AdminConfigFFmpegSchema,
     integrityChecks: z
       .object({
@@ -415,6 +430,7 @@ const AdminConfigSchemaWithVisibility = z
         clusterNewFaces: configBool.describe('Cluster new faces'),
         generateMemories: configBool.describe('Generate memories'),
         syncQuotaUsage: configBool.describe('Sync quota usage'),
+        removeStaleUploads: configBool.describe('Remove stale uploads'),
       })
       .meta({ id: 'AdminConfigNightlyTasksDto' }),
     trash: z
@@ -680,6 +696,13 @@ export const defaults = Object.freeze<SystemConfig>({
       keepLastAmount: 14,
     },
   },
+  upload: {
+    maxSize: null,
+    minSize: 1,
+    maxAppendSize: null,
+    minAppendSize: null,
+    maxAge: 259_200,
+  },
   ffmpeg: {
     crf: 23,
     threads: 0,
@@ -862,6 +885,7 @@ export const defaults = Object.freeze<SystemConfig>({
     syncQuotaUsage: true,
     missingThumbnails: true,
     clusterNewFaces: true,
+    removeStaleUploads: true,
   },
   trash: {
     enabled: true,
