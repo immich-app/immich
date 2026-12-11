@@ -21343,7 +21343,7 @@
           },
           "tag": {
             "description": "Tag to notify in that configuration",
-            "pattern": "^((?!all$)[\\da-z][\\w-]*)?$",
+            "pattern": "^([\\dA-Za-z][\\w-]*)?$",
             "type": "string"
           },
           "urls": {
@@ -24395,7 +24395,6 @@
           "email": {
             "description": "User email",
             "example": "testuser@email.com",
-            "format": "email",
             "pattern": "^[\\p{L}\\p{M}\\p{N}.!#$%&'*+/=?^_`{|}~-]+@[\\p{L}\\p{N}](?:[\\p{L}\\p{M}\\p{N}-]{0,61}[\\p{L}\\p{M}\\p{N}])?(?:\\.[\\p{L}\\p{N}](?:[\\p{L}\\p{M}\\p{N}-]{0,61}[\\p{L}\\p{M}\\p{N}])?)*$",
             "type": "string"
           },
@@ -24460,7 +24459,6 @@
           },
           "userEmail": {
             "description": "User email",
-            "format": "email",
             "pattern": "^[\\p{L}\\p{M}\\p{N}.!#$%&'*+/=?^_`{|}~-]+@[\\p{L}\\p{N}](?:[\\p{L}\\p{M}\\p{N}-]{0,61}[\\p{L}\\p{M}\\p{N}])?(?:\\.[\\p{L}\\p{N}](?:[\\p{L}\\p{M}\\p{N}-]{0,61}[\\p{L}\\p{M}\\p{N}])?)*$",
             "type": "string"
           },
@@ -26347,7 +26345,6 @@
           },
           "email": {
             "description": "User email",
-            "format": "email",
             "pattern": "^[\\p{L}\\p{M}\\p{N}.!#$%&'*+/=?^_`{|}~-]+@[\\p{L}\\p{N}](?:[\\p{L}\\p{M}\\p{N}-]{0,61}[\\p{L}\\p{M}\\p{N}])?(?:\\.[\\p{L}\\p{N}](?:[\\p{L}\\p{M}\\p{N}-]{0,61}[\\p{L}\\p{M}\\p{N}])?)*$",
             "type": "string"
           },
@@ -26758,7 +26755,6 @@
           },
           "email": {
             "description": "User email",
-            "format": "email",
             "pattern": "^[\\p{L}\\p{M}\\p{N}.!#$%&'*+/=?^_`{|}~-]+@[\\p{L}\\p{N}](?:[\\p{L}\\p{M}\\p{N}-]{0,61}[\\p{L}\\p{M}\\p{N}])?(?:\\.[\\p{L}\\p{N}](?:[\\p{L}\\p{M}\\p{N}-]{0,61}[\\p{L}\\p{M}\\p{N}])?)*$",
             "type": "string"
           },
@@ -27431,7 +27427,8 @@
       "PinCodeChangeDto": {
         "properties": {
           "newPinCode": {
-            "description": "New PIN code (4-6 digits)",
+            "description": "New PIN code (6 digits)",
+            "example": "123456",
             "pattern": "^\\d{6}$",
             "type": "string"
           },
@@ -27442,7 +27439,7 @@
             "type": "string"
           },
           "pinCode": {
-            "description": "New PIN code (4-6 digits)",
+            "description": "New PIN code (6 digits)",
             "example": "123456",
             "pattern": "^\\d{6}$",
             "type": "string"
@@ -27462,7 +27459,7 @@
             "type": "string"
           },
           "pinCode": {
-            "description": "New PIN code (4-6 digits)",
+            "description": "New PIN code (6 digits)",
             "example": "123456",
             "pattern": "^\\d{6}$",
             "type": "string"
@@ -30108,7 +30105,7 @@
             "type": "string"
           },
           "pinCode": {
-            "description": "New PIN code (4-6 digits)",
+            "description": "New PIN code (6 digits)",
             "example": "123456",
             "pattern": "^\\d{6}$",
             "type": "string"
@@ -30432,7 +30429,6 @@
           "email": {
             "description": "User email",
             "example": "testuser@email.com",
-            "format": "email",
             "pattern": "^[\\p{L}\\p{M}\\p{N}.!#$%&'*+/=?^_`{|}~-]+@[\\p{L}\\p{N}](?:[\\p{L}\\p{M}\\p{N}-]{0,61}[\\p{L}\\p{M}\\p{N}])?(?:\\.[\\p{L}\\p{N}](?:[\\p{L}\\p{M}\\p{N}-]{0,61}[\\p{L}\\p{M}\\p{N}])?)*$",
             "type": "string"
           },
@@ -35204,7 +35200,6 @@
           },
           "email": {
             "description": "User email",
-            "format": "email",
             "pattern": "^[\\p{L}\\p{M}\\p{N}.!#$%&'*+/=?^_`{|}~-]+@[\\p{L}\\p{N}](?:[\\p{L}\\p{M}\\p{N}-]{0,61}[\\p{L}\\p{M}\\p{N}])?(?:\\.[\\p{L}\\p{N}](?:[\\p{L}\\p{M}\\p{N}-]{0,61}[\\p{L}\\p{M}\\p{N}])?)*$",
             "type": "string"
           },
@@ -35316,7 +35311,6 @@
           },
           "email": {
             "description": "User email",
-            "format": "email",
             "pattern": "^[\\p{L}\\p{M}\\p{N}.!#$%&'*+/=?^_`{|}~-]+@[\\p{L}\\p{N}](?:[\\p{L}\\p{M}\\p{N}-]{0,61}[\\p{L}\\p{M}\\p{N}])?(?:\\.[\\p{L}\\p{N}](?:[\\p{L}\\p{M}\\p{N}-]{0,61}[\\p{L}\\p{M}\\p{N}])?)*$",
             "type": "string"
           },
@@ -35463,7 +35457,6 @@
           },
           "email": {
             "description": "User email",
-            "format": "email",
             "pattern": "^[\\p{L}\\p{M}\\p{N}.!#$%&'*+/=?^_`{|}~-]+@[\\p{L}\\p{N}](?:[\\p{L}\\p{M}\\p{N}-]{0,61}[\\p{L}\\p{M}\\p{N}])?(?:\\.[\\p{L}\\p{N}](?:[\\p{L}\\p{M}\\p{N}-]{0,61}[\\p{L}\\p{M}\\p{N}])?)*$",
             "type": "string"
           },
@@ -36090,7 +36083,6 @@
           },
           "email": {
             "description": "User email",
-            "format": "email",
             "pattern": "^[\\p{L}\\p{M}\\p{N}.!#$%&'*+/=?^_`{|}~-]+@[\\p{L}\\p{N}](?:[\\p{L}\\p{M}\\p{N}-]{0,61}[\\p{L}\\p{M}\\p{N}])?(?:\\.[\\p{L}\\p{N}](?:[\\p{L}\\p{M}\\p{N}-]{0,61}[\\p{L}\\p{M}\\p{N}])?)*$",
             "type": "string"
           },
@@ -36167,7 +36159,6 @@
           },
           "email": {
             "description": "User email",
-            "format": "email",
             "pattern": "^[\\p{L}\\p{M}\\p{N}.!#$%&'*+/=?^_`{|}~-]+@[\\p{L}\\p{N}](?:[\\p{L}\\p{M}\\p{N}-]{0,61}[\\p{L}\\p{M}\\p{N}])?(?:\\.[\\p{L}\\p{N}](?:[\\p{L}\\p{M}\\p{N}-]{0,61}[\\p{L}\\p{M}\\p{N}])?)*$",
             "type": "string"
           },
@@ -36644,7 +36635,6 @@
       },
       "bearer": {
         "bearerFormat": "JWT",
-        "in": "header",
         "scheme": "Bearer",
         "type": "http"
       },
