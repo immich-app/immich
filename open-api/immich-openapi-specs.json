@@ -19394,6 +19394,18 @@
     }
   ],
   "components": {
+    "responses": {
+      "ValidationError": {
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/ValidationErrorResponseDto"
+            }
+          }
+        },
+        "description": "Validation failed"
+      }
+    },
     "schemas": {
       "ActivityCreateDto": {
         "description": "Activity create",
@@ -36243,6 +36255,100 @@
             "type": "array"
           }
         },
+        "type": "object"
+      },
+      "ValidationErrorResponseDto": {
+        "properties": {
+          "errors": {
+            "description": "Validation issues",
+            "items": {
+              "$ref": "#/components/schemas/ValidationIssueDto"
+            },
+            "type": "array"
+          },
+          "message": {
+            "description": "Error message",
+            "type": "string"
+          }
+        },
+        "required": [
+          "errors",
+          "message"
+        ],
+        "type": "object"
+      },
+      "ValidationFormat": {
+        "description": "Format that failed, for invalid_format",
+        "enum": [
+          "email",
+          "url",
+          "uuid",
+          "date",
+          "datetime",
+          "regex"
+        ],
+        "type": "string"
+      },
+      "ValidationIssueCode": {
+        "description": "Zod issue code",
+        "enum": [
+          "invalid_type",
+          "invalid_value",
+          "invalid_union",
+          "invalid_element",
+          "invalid_key",
+          "invalid_format",
+          "too_small",
+          "too_big",
+          "not_multiple_of",
+          "unrecognized_keys",
+          "custom"
+        ],
+        "type": "string"
+      },
+      "ValidationIssueDto": {
+        "properties": {
+          "code": {
+            "$ref": "#/components/schemas/ValidationIssueCode"
+          },
+          "exact": {
+            "description": "Whether the value must equal the minimum/maximum (fixed length)",
+            "type": "boolean"
+          },
+          "format": {
+            "$ref": "#/components/schemas/ValidationFormat"
+          },
+          "inclusive": {
+            "description": "Whether the minimum or maximum is allowed itself",
+            "type": "boolean"
+          },
+          "maximum": {
+            "description": "Maximum, for too_big",
+            "format": "double",
+            "type": "number"
+          },
+          "message": {
+            "description": "English error message",
+            "type": "string"
+          },
+          "minimum": {
+            "description": "Minimum, for too_small",
+            "format": "double",
+            "type": "number"
+          },
+          "path": {
+            "description": "Path to the failed field, array indices as strings",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "code",
+          "message",
+          "path"
+        ],
         "type": "object"
       },
       "VersionCheckStateResponseDto": {

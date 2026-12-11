@@ -37,7 +37,7 @@ describe(TrashController.name, () => {
         .send({ ids: ['invalid'] });
 
       expect(status).toBe(400);
-      expect(body).toEqual(factory.responses.validationError([{ path: ['ids', 0], message: 'Invalid UUID' }]));
+      expect(body).toEqual(factory.responses.validationError([{ path: ['ids', '0'], message: 'Invalid UUID' }]));
       expect(service.restoreAssets).not.toHaveBeenCalled();
     });
   });

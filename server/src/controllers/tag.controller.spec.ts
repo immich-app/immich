@@ -67,7 +67,7 @@ describe(TagController.name, () => {
         .post('/tags/assets/search')
         .send({ assetIds: ['badid1', 'badid2'] });
       expect(status).toBe(400);
-      expect(body).toEqual(errorDto.validationError([{ path: ['assetIds', 1], message: 'Invalid UUID' }]));
+      expect(body).toEqual(errorDto.validationError([{ path: ['assetIds', '1'], message: 'Invalid UUID' }]));
     });
     it('should require at least one asset uuid', async () => {
       const { status, body } = await request(ctx.getHttpServer()).post('/tags/assets/search').send({ assetIds: [] });

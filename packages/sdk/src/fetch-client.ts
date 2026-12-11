@@ -4079,6 +4079,28 @@ export type SyncUserV1 = {
     /** User profile changed at */
     profileChangedAt: string;
 };
+export type ValidationIssueDto = {
+    code: ValidationIssueCode;
+    /** Whether the value must equal the minimum/maximum (fixed length) */
+    exact?: boolean;
+    format?: ValidationFormat;
+    /** Whether the minimum or maximum is allowed itself */
+    inclusive?: boolean;
+    /** Maximum, for too_big */
+    maximum?: number;
+    /** English error message */
+    message: string;
+    /** Minimum, for too_small */
+    minimum?: number;
+    /** Path to the failed field, array indices as strings */
+    path: string[];
+};
+export type ValidationErrorResponseDto = {
+    /** Validation issues */
+    errors: ValidationIssueDto[];
+    /** Error message */
+    message: string;
+};
 /**
  * List all activities
  */
@@ -9115,4 +9137,25 @@ export enum UserMetadataKey {
     Preferences = "preferences",
     License = "license",
     Onboarding = "onboarding"
+}
+export enum ValidationIssueCode {
+    InvalidType = "invalid_type",
+    InvalidValue = "invalid_value",
+    InvalidUnion = "invalid_union",
+    InvalidElement = "invalid_element",
+    InvalidKey = "invalid_key",
+    InvalidFormat = "invalid_format",
+    TooSmall = "too_small",
+    TooBig = "too_big",
+    NotMultipleOf = "not_multiple_of",
+    UnrecognizedKeys = "unrecognized_keys",
+    Custom = "custom"
+}
+export enum ValidationFormat {
+    Email = "email",
+    Url = "url",
+    Uuid = "uuid",
+    Date = "date",
+    Datetime = "datetime",
+    Regex = "regex"
 }
