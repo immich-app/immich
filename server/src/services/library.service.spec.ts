@@ -654,71 +654,97 @@ describe(LibraryService.name, () => {
         expect(mocks.storage.watch).not.toHaveBeenCalled();
       });
 
-      it('should handle a new file event', async () => {
-        const library = factory.library({ importPaths: ['/foo', '/bar'] });
+      describe.each(['add', 'change'] as const)('on a file %s event', (event) => {
+        const watchEvent = () => makeMockWatcher({ items: [{ event, value: '/foo/photo.jpg' }] });
 
-        mocks.library.get.mockResolvedValue(library);
-        mocks.library.getAll.mockResolvedValue([library]);
-        mocks.asset.getByLibraryIdAndOriginalPath.mockResolvedValue(AssetFactory.create());
-        mocks.storage.watch.mockImplementation(makeMockWatcher({ items: [{ event: 'add', value: '/foo/photo.jpg' }] }));
-
-        await sut.watchAll();
-
-        expect(mocks.job.queue).toHaveBeenCalledWith({
-          name: JobName.LibrarySyncFiles,
-          data: {
-            libraryId: library.id,
-            paths: ['/foo/photo.jpg'],
-          },
+        beforeEach(() => {
+          mocks.storage.stat.mockResolvedValue({ mtime: new Date() } as Stats);
         });
-      });
 
-      it('should refresh an existing asset on a file change event', async () => {
-        const library = factory.library({ importPaths: ['/foo', '/bar'] });
-        const asset = AssetFactory.create();
+        it('should import a file that is not yet an asset', async () => {
+          const library = factory.library({ importPaths: ['/foo', '/bar'] });
 
-        mocks.library.get.mockResolvedValue(library);
-        mocks.library.getAll.mockResolvedValue([library]);
-        mocks.asset.getByLibraryIdAndOriginalPath.mockResolvedValue(asset);
-        mocks.storage.watch.mockImplementation(
-          makeMockWatcher({ items: [{ event: 'change', value: '/foo/photo.jpg' }] }),
-        );
+          mocks.library.get.mockResolvedValue(library);
+          mocks.library.getAll.mockResolvedValue([library]);
+          mocks.asset.getByLibraryIdAndOriginalPath.mockResolvedValue(void 0);
+          mocks.storage.watch.mockImplementation(watchEvent());
 
-        await sut.watchAll();
+          await sut.watchAll();
 
-        expect(mocks.job.queue).toHaveBeenCalledWith({
-          name: JobName.LibrarySyncAssets,
-          data: {
-            libraryId: library.id,
-            importPaths: library.importPaths,
-            exclusionPatterns: library.exclusionPatterns,
-            assetIds: [asset.id],
-            progressCounter: 1,
-            totalAssets: 1,
-          },
+          expect(mocks.job.queue).toHaveBeenCalledWith({
+            name: JobName.LibrarySyncFiles,
+            data: {
+              libraryId: library.id,
+              paths: ['/foo/photo.jpg'],
+            },
+          });
         });
-        expect(mocks.asset.getByLibraryIdAndOriginalPath).toHaveBeenCalledWith(library.id, '/foo/photo.jpg');
-        expect(mocks.job.queue).not.toHaveBeenCalledWith(expect.objectContaining({ name: JobName.LibrarySyncFiles }));
-      });
 
-      it('should import a changed file that is not yet an asset', async () => {
-        const library = factory.library({ importPaths: ['/foo', '/bar'] });
+        it('should refresh an existing asset', async () => {
+          const library = factory.library({ importPaths: ['/foo', '/bar'] });
+          const asset = AssetFactory.create();
 
-        mocks.library.get.mockResolvedValue(library);
-        mocks.library.getAll.mockResolvedValue([library]);
-        mocks.asset.getByLibraryIdAndOriginalPath.mockResolvedValue(void 0);
-        mocks.storage.watch.mockImplementation(
-          makeMockWatcher({ items: [{ event: 'change', value: '/foo/photo.jpg' }] }),
-        );
+          mocks.library.get.mockResolvedValue(library);
+          mocks.library.getAll.mockResolvedValue([library]);
+          mocks.asset.getByLibraryIdAndOriginalPath.mockResolvedValue(asset);
+          mocks.storage.watch.mockImplementation(watchEvent());
 
-        await sut.watchAll();
+          await sut.watchAll();
 
-        expect(mocks.job.queue).toHaveBeenCalledWith({
-          name: JobName.LibrarySyncFiles,
-          data: {
-            libraryId: library.id,
-            paths: ['/foo/photo.jpg'],
-          },
+          expect(mocks.job.queueAll).toHaveBeenCalledWith([
+            { name: JobName.SidecarCheck, data: { id: asset.id, source: 'upload' } },
+          ]);
+          expect(mocks.asset.getByLibraryIdAndOriginalPath).toHaveBeenCalledWith(library.id, '/foo/photo.jpg');
+          expect(mocks.job.queue).not.toHaveBeenCalled();
+        });
+
+        it('should leave an existing asset alone when its file is unchanged', async () => {
+          const library = factory.library({ importPaths: ['/foo', '/bar'] });
+          const asset = AssetFactory.create();
+
+          mocks.library.get.mockResolvedValue(library);
+          mocks.library.getAll.mockResolvedValue([library]);
+          mocks.asset.getByLibraryIdAndOriginalPath.mockResolvedValue(asset);
+          mocks.storage.stat.mockResolvedValue({ mtime: asset.fileModifiedAt } as Stats);
+          mocks.storage.watch.mockImplementation(watchEvent());
+
+          await sut.watchAll();
+
+          expect(mocks.job.queue).not.toHaveBeenCalled();
+          expect(mocks.job.queueAll).not.toHaveBeenCalled();
+        });
+
+        it('should bring an offline asset back online', async () => {
+          const library = factory.library({ importPaths: ['/foo', '/bar'] });
+          const asset = AssetFactory.create({ isOffline: true });
+
+          mocks.library.get.mockResolvedValue(library);
+          mocks.library.getAll.mockResolvedValue([library]);
+          mocks.asset.getByLibraryIdAndOriginalPath.mockResolvedValue(asset);
+          mocks.asset.setOnline.mockResolvedValue([]);
+          mocks.storage.watch.mockImplementation(watchEvent());
+
+          await sut.watchAll();
+
+          expect(mocks.asset.setOnline).toHaveBeenCalledWith([asset.id]);
+          expect(mocks.job.queue).not.toHaveBeenCalled();
+          expect(mocks.job.queueAll).not.toHaveBeenCalled();
+        });
+
+        it('should leave an offline asset that is being deleted alone', async () => {
+          const library = factory.library({ importPaths: ['/foo', '/bar'] });
+          const asset = AssetFactory.create({ isOffline: true, status: AssetStatus.Deleted });
+
+          mocks.library.get.mockResolvedValue(library);
+          mocks.library.getAll.mockResolvedValue([library]);
+          mocks.asset.getByLibraryIdAndOriginalPath.mockResolvedValue(asset);
+          mocks.storage.watch.mockImplementation(watchEvent());
+
+          await sut.watchAll();
+
+          expect(mocks.asset.setOnline).not.toHaveBeenCalled();
+          expect(mocks.job.queue).not.toHaveBeenCalled();
+          expect(mocks.job.queueAll).not.toHaveBeenCalled();
         });
       });
 

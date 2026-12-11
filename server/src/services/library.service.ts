@@ -208,44 +208,19 @@ export class LibraryService extends BaseService {
     let _resolve: () => void;
     const ready$ = new Promise<void>((resolve) => (_resolve = resolve));
 
-    const queueImport = (path: string) =>
-      this.jobRepository.queue({
-        name: JobName.LibrarySyncFiles,
-        data: { libraryId: library.id, paths: [path] },
-      });
-
-    const queueSync = (assetId: string) =>
-      this.jobRepository.queue({
-        name: JobName.LibrarySyncAssets,
-        data: {
-          libraryId: library.id,
-          importPaths: library.importPaths,
-          exclusionPatterns: library.exclusionPatterns,
-          assetIds: [assetId],
-          progressCounter: 1,
-          totalAssets: 1,
-        },
-      });
-
-    const creationHandler = async (path: string) => {
+    const fileHandler = async (event: 'add' | 'change', path: string) => {
       if (!matcher.includes(path)) {
-        this.logger.verbose(`Ignoring file add event for ${path} in library ${library.id}`);
+        this.logger.verbose(`Ignoring file ${event} event for ${path} in library ${library.id}`);
         return;
       }
 
-      this.logger.debug(`File add event received for ${path} in library ${library.id}`);
-      await queueImport(path);
-    };
-
-    const modificationHandler = async (path: string) => {
-      if (!matcher.includes(path)) {
-        this.logger.verbose(`Ignoring file change event for ${path} in library ${library.id}`);
-        return;
-      }
-
-      this.logger.debug(`File change event received for ${path} in library ${library.id}`);
+      this.logger.debug(`File ${event} event received for ${path} in library ${library.id}`);
       const asset = await this.assetRepository.getByLibraryIdAndOriginalPath(library.id, path);
-      await (asset ? queueSync(asset.id) : queueImport(path));
+      const { mtime } = await this.storageRepository.stat(path);
+      const change = asset ? changeOnDisk(asset, mtime.valueOf()) : LibraryChange.Import;
+      if (change) {
+        await this.applyLibraryChange(library.id, change, [asset?.id ?? path]);
+      }
     };
 
     const deletionHandler = async (path: string) => {
@@ -270,10 +245,10 @@ export class LibraryService extends BaseService {
       {
         onReady: () => _resolve(),
         onAdd: (path) => {
-          return handlePromiseError(creationHandler(path), this.logger);
+          return handlePromiseError(fileHandler('add', path), this.logger);
         },
         onChange: (path) => {
-          return handlePromiseError(modificationHandler(path), this.logger);
+          return handlePromiseError(fileHandler('change', path), this.logger);
         },
         onUnlink: (path) => {
           return handlePromiseError(deletionHandler(path), this.logger);
@@ -646,27 +621,7 @@ export class LibraryService extends BaseService {
 
     for await (const [change, items] of diffLibrary(files, assets)) {
       counts[change] += items.length;
-      switch (change) {
-        case LibraryChange.Import: {
-          await this.jobRepository.queue({
-            name: JobName.LibrarySyncFiles,
-            data: { libraryId: library.id, paths: items },
-          });
-          break;
-        }
-        case LibraryChange.Offline: {
-          await this.assetRepository.setOffline(items, startedAt);
-          break;
-        }
-        case LibraryChange.Online: {
-          await this.assetRepository.setOnline(items);
-          break;
-        }
-        case LibraryChange.Refresh: {
-          await this.queuePostSyncJobs(items);
-          break;
-        }
-      }
+      await this.applyLibraryChange(library.id, change, items, startedAt);
     }
 
     this.logger.log(
@@ -676,6 +631,30 @@ export class LibraryService extends BaseService {
     await this.libraryRepository.update(job.id, { refreshedAt: new Date() });
 
     return JobStatus.Success;
+  }
+
+  private async applyLibraryChange(libraryId: string, change: LibraryChange, items: string[], offlinedAt = new Date()) {
+    switch (change) {
+      case LibraryChange.Import: {
+        await this.jobRepository.queue({
+          name: JobName.LibrarySyncFiles,
+          data: { libraryId, paths: items },
+        });
+        break;
+      }
+      case LibraryChange.Offline: {
+        await this.assetRepository.setOffline(items, offlinedAt);
+        break;
+      }
+      case LibraryChange.Online: {
+        await this.assetRepository.setOnline(items);
+        break;
+      }
+      case LibraryChange.Refresh: {
+        await this.queuePostSyncJobs(items);
+        break;
+      }
+    }
   }
 
   @OnJob({ name: JobName.LibraryRemoveAsset, queue: QueueName.Library })
