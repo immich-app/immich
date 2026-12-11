@@ -25,6 +25,8 @@ abstract class LocalImageApi {
 
   void cancelRequest(int requestId);
 
+  void releaseHeldImage();
+
   @async
   Map<String, int> getThumbhash(String thumbhash);
 }

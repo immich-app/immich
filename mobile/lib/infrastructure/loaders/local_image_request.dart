@@ -28,10 +28,16 @@ class LocalImageRequest extends ImageRequest {
       return null;
     }
 
-    final frame = await _firstFrame(
-      await _codecFromDecodedPlatformImage(info["pointer"]!, info["width"]!, info["height"]!, info["rowBytes"]!),
-    );
-    return frame == null ? null : ImageInfo(image: frame.image, scale: scale);
+    try {
+      final frame = await _firstFrame(
+        await _codecFromDecodedPlatformImage(info["pointer"]!, info["width"]!, info["height"]!, info["rowBytes"]!),
+      );
+      return frame == null ? null : ImageInfo(image: frame.image, scale: scale);
+    } finally {
+      if (info['held'] == 1) {
+        unawaited(localImageApi.releaseHeldImage());
+      }
+    }
   }
 
   @override
