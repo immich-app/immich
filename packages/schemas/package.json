@@ -1,0 +1,20 @@
+{
+  "name": "@immich/schemas",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Zod schemas generated from the Immich OpenAPI spec",
+  "type": "module",
+  "exports": {
+    ".": "./build/index.ts"
+  },
+  "scripts": {
+    "build": "orval --config orval.config.ts"
+  },
+  "license": "GNU Affero General Public License version 3",
+  "dependencies": {
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "orval": "^8.52.0"
+  }
+}
