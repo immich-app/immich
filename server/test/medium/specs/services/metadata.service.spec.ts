@@ -108,6 +108,41 @@ describe(MetadataService.name, () => {
     });
   });
 
+  describe('handleSidecarWrite', () => {
+    it('should keep tags locked when they change while the sidecar is written', async () => {
+      await using tempDir = await mkdtempDisposable(join(tmpdir(), 'immich-sidecar-'));
+      const { sut, ctx } = setup(undefined, { realStorage: true });
+      const originalPath = join(tempDir.path, 'photo.png');
+      await writeFile(originalPath, newRandomImage());
+      const { user } = await ctx.newUser();
+      const { asset } = await ctx.newAsset({ originalPath, ownerId: user.id });
+      await ctx.newExif({ assetId: asset.id, tags: ['tag-a'], lockedProperties: ['tags'] });
+      const metadata = ctx.get(MetadataRepository);
+      const writeTags = metadata.writeTags.bind(metadata);
+      vi.spyOn(metadata, 'writeTags').mockImplementationOnce(async (path, tags) => {
+        await ctx.database
+          .updateTable('asset_exif')
+          .set({ tags: ['tag-a', 'tag-b'] })
+          .where('assetId', '=', asset.id)
+          .execute();
+        await writeTags(path, tags);
+      });
+      const getLockedProperties = () =>
+        ctx.database
+          .selectFrom('asset_exif')
+          .select('lockedProperties')
+          .where('assetId', '=', asset.id)
+          .executeTakeFirstOrThrow();
+
+      await sut.handleSidecarWrite({ id: asset.id });
+      await expect(getLockedProperties()).resolves.toEqual({ lockedProperties: ['tags'] });
+
+      await sut.handleSidecarWrite({ id: asset.id });
+      await expect(getLockedProperties()).resolves.toEqual({ lockedProperties: null });
+      await expect(metadata.readTags(`${originalPath}.xmp`)).resolves.toMatchObject({ TagsList: ['tag-a', 'tag-b'] });
+    });
+  });
+
   describe('handleMetadataExtraction', () => {
     const timeZoneTests: TimeZoneTest[] = [
       {

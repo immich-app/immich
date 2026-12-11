@@ -344,13 +344,24 @@ export class AssetRepository {
       .execute();
   }
 
-  @GenerateSql({ params: [DummyValue.UUID, ['description']] })
-  unlockProperties(assetId: string, properties: LockableProperty[]) {
-    return this.db
+  @GenerateSql({ params: [DummyValue.UUID, { description: DummyValue.STRING }] })
+  async unlockProperties(
+    assetId: string,
+    values: Partial<ShallowDehydrateObject<Pick<Selectable<AssetExifTable>, LockableProperty>>>,
+  ) {
+    const unchanged = Object.entries(values).map(
+      ([property, value]) =>
+        sql`(property = ${property} and ${sql.ref(`asset_exif.${property}`)} is not distinct from ${value})`,
+    );
+    if (unchanged.length === 0) {
+      return;
+    }
+
+    await this.db
       .updateTable('asset_exif')
       .where('assetId', '=', assetId)
       .set((eb) => ({
-        lockedProperties: sql`nullif(array(select distinct property from unnest(${eb.ref('asset_exif.lockedProperties')}) property where not property = any(${properties})), '{}')`,
+        lockedProperties: sql`nullif(array(select distinct property from unnest(${eb.ref('asset_exif.lockedProperties')}) property where not (${sql.join(unchanged, sql` or `)})), '{}')`,
       }))
       .execute();
   }
