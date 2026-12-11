@@ -357,7 +357,8 @@ export class MediaService extends BaseService {
         progressive: !!image.fullsize.progressive,
         effort: image.fullsize.effort,
         decodingTier: 0,
-        ...(fullsizeFormat === ImageFormat.Webp && { size: 16_383, fit: 'inside' as const }),
+        size: fullsizeFormat === ImageFormat.Webp ? 16_383 : undefined,
+        fit: 'inside' as const,
       };
       promises.push(this.mediaRepository.generateThumbnail(bitmap, fullsizeOptions, fullsizeFile.path));
     } else if (generateFullsize && extracted && extracted.format === RawExtractedFormat.Jpeg) {
