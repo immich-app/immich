@@ -26,7 +26,7 @@ describe(AssetController.name, () => {
         .send({ ids: ['123'] });
 
       expect(status).toBe(400);
-      expect(body).toEqual(factory.responses.validationError([{ path: ['ids', 0], message: 'Invalid UUID' }]));
+      expect(body).toEqual(factory.responses.validationError([{ path: ['ids', '0'], message: 'Invalid UUID' }]));
     });
 
     it('should require duplicateId to be a string', async () => {
@@ -69,7 +69,7 @@ describe(AssetController.name, () => {
         .send({ ids: ['123'] });
 
       expect(status).toBe(400);
-      expect(body).toEqual(factory.responses.validationError([{ path: ['ids', 0], message: 'Invalid UUID' }]));
+      expect(body).toEqual(factory.responses.validationError([{ path: ['ids', '0'], message: 'Invalid UUID' }]));
     });
   });
 
@@ -108,7 +108,7 @@ describe(AssetController.name, () => {
         .send({ items: [{ assetId: '123', key: 'test', value: {} }] });
       expect(status).toBe(400);
       expect(body).toEqual(
-        factory.responses.validationError([{ path: ['items', 0, 'assetId'], message: 'Invalid UUID' }]),
+        factory.responses.validationError([{ path: ['items', '0', 'assetId'], message: 'Invalid UUID' }]),
       );
     });
 
@@ -119,7 +119,7 @@ describe(AssetController.name, () => {
       expect(status).toBe(400);
       expect(body).toEqual(
         factory.responses.validationError([
-          { path: ['items', 0, 'key'], message: 'Invalid input: expected string, received undefined' },
+          { path: ['items', '0', 'key'], message: 'Invalid input: expected string, received undefined' },
         ]),
       );
     });
@@ -139,7 +139,7 @@ describe(AssetController.name, () => {
         .send({ items: [{ assetId: '123', key: 'test' }] });
       expect(status).toBe(400);
       expect(body).toEqual(
-        factory.responses.validationError([{ path: ['items', 0, 'assetId'], message: 'Invalid UUID' }]),
+        factory.responses.validationError([{ path: ['items', '0', 'assetId'], message: 'Invalid UUID' }]),
       );
     });
 
@@ -150,7 +150,7 @@ describe(AssetController.name, () => {
       expect(status).toBe(400);
       expect(body).toEqual(
         factory.responses.validationError([
-          { path: ['items', 0, 'key'], message: 'Invalid input: expected string, received undefined' },
+          { path: ['items', '0', 'key'], message: 'Invalid input: expected string, received undefined' },
         ]),
       );
     });
@@ -270,7 +270,7 @@ describe(AssetController.name, () => {
       expect(status).toBe(400);
       expect(body).toEqual(
         factory.responses.validationError([
-          { path: ['items', 0, 'key'], message: 'Invalid input: expected string, received undefined' },
+          { path: ['items', '0', 'key'], message: 'Invalid input: expected string, received undefined' },
         ]),
       );
     });
@@ -282,7 +282,7 @@ describe(AssetController.name, () => {
       expect(status).toBe(400);
       expect(body).toEqual(
         factory.responses.validationError([
-          { path: ['items', 0, 'value'], message: 'Invalid input: expected record, received null' },
+          { path: ['items', '0', 'value'], message: 'Invalid input: expected record, received null' },
         ]),
       );
     });
@@ -385,7 +385,7 @@ describe(AssetController.name, () => {
       expect(body).toEqual(
         factory.responses.validationError([
           {
-            path: ['edits', 0, 'parameters'],
+            path: ['edits', '0', 'parameters'],
             message: expect.stringContaining("Invalid parameters for action 'rotate', expecting keys: angle"),
           },
         ]),
