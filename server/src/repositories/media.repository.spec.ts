@@ -268,6 +268,20 @@ describe(MediaRepository.name, () => {
 
       expect(format.isFragmented).toBe(testCase.isFragmented);
     });
+
+    it('should keep the numerator and denominator of the video time base', async () => {
+      const data = {
+        format: { format_name: 'avi', format_long_name: 'AVI (Audio Video Interleaved)' },
+        streams: [{ index: 0, codec_type: 'video', codec_name: 'mjpeg', time_base: '33333/1000000' }],
+      } as FfprobeData;
+      vi.spyOn(ffmpeg, 'ffprobe').mockImplementation((...args: unknown[]) =>
+        (args.at(-1) as (error: null, data: FfprobeData) => void)(null, data),
+      );
+
+      const { videoStreams } = await sut.probe('/path/to/video');
+
+      expect(videoStreams[0]).toMatchObject({ timeBase: 1_000_000, timeBaseNum: 33_333 });
+    });
   });
 
   describe('generateThumbnail', () => {
