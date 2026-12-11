@@ -1,6 +1,6 @@
 [tools]
 terragrunt = "1.2.3"
-opentofu = "1.13.10"
+opentofu = "1.13.11"
 
 [tasks."tg:fmt"]
 run = "terragrunt hclfmt"
