@@ -994,3 +994,19 @@ from
   "asset"
 where
   "asset"."deletedAt" is null
+
+-- AssetJobRepository.getForAssetUploadCleanupJob
+select
+  "path"
+from
+  "asset_upload"
+where
+  "id" = $1
+
+-- AssetJobRepository.streamForAssetUploadCleanupJob
+select
+  "id"
+from
+  "asset_upload"
+where
+  "createdAt" < $1
