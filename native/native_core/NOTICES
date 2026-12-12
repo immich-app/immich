@@ -1,57 +1,98 @@
+addr2line
+adler2
 ahash
+allocator-api2
 arc-swap
 array-init
 assert_matches
 atomig
 av-data
+backtrace
 bigdecimal
 bitflags
 bitreader
+bitstream-io
 block-buffer
 byte-slice-cast
+bytemuck
 byteorder
+byteorder-lite
 bytes
 cfg-if
+chrono
 combine
 const-oid
 cpufeatures
+crc32fast
 crossbeam-deque
 crossbeam-epoch
 crossbeam-utils
 crypto-common
+dary_heap
 dav1d-rs
 digest
+dirs
+dirs-sys
 either
+enumn
 equivalent
 fallible_collections
 fst
+getrandom
+gimli
+half
 hashbrown
 hex
 hybrid-array
+iana-time-zone
+image
+indexmap
+itertools
 jni
 jni-sys
+lazy_static
 levenshtein_automata
 libc
+libflate
+libflate_lz77
 libm
 lock_api
 log
+md5
 memchr
 memmap2
+miniz_oxide
+multiversion
+multiversion-macros
+no_std_io2
+num
 num-bigint
+num-complex
 num-derive
 num-integer
+num-iter
 num-rational
 num-traits
+num_enum
+num_enum_derive
+object
 once_cell
 parking_lot
 parking_lot_core
+proc-macro-crate
 quick_cache
 raw-cpuid
 rayon
 rayon-core
+rle-decode-fast
 rs-vips
+rustc-demangle
 rustversion
 scopeguard
+serde
+serde_core
+serde_derive
+serde_spanned
 sha2
 simd_cesu8
 simdutf8
@@ -60,9 +101,20 @@ static_assertions
 strum
 thiserror
 tinyvec
+toml
+toml_datetime
+toml_edit
+toml_parser
+toml_write
 typenum
 unicode-normalization (also subject to the Unicode License v3 below)
+uuid
+weezl
+winnow
 zerocopy
+zerocopy-derive
+zune-core
+zune-jpeg
 
 Copyright (c) 2018 Carl Lerche
 Copyright (c) 2019-2025 OLX
@@ -95,6 +147,34 @@ Copyright (c) 2019 Peter Glotfelty
 Copyright (c) 2017 Luca Barbato
 Copyright (c) 2018 Luca Barbato
 Copyright (c) 2017 Sebastian Dröge
+Copyright (c) 2016-2018 The gimli Developers
+Copyright (c) 2017 Brian Langenberger
+Copyright (c) 2019 Daniel "Lokathor" Gee.
+Copyright (c) 2014, Kang Seonghoon.
+Copyright (c) 2018 Sam Rijs, Alex Crichton and contributors
+Copyright (c) 2018-2019 dirs-rs contributors
+Copyright (c) 2018-2026 The rust-random Project Developers
+Copyright (c) 2015 The Rust Project Developers
+Copyright (c) 2013-2014 The Rust Project Developers.
+Copyright (c) 2015-2020 The rust-hex Developers
+Copyright (c) 2020 Andrew D. Straw
+Copyright (c) 2016--2017
+Copyright (c) 2016 Takeru Ohta <phjgt308@gmail.com>
+Copyright 2015–2026 The md5 Developers
+Copyright (c) 2020 Yevhenii Reizner
+Copyright (c) 2015 Dan Burkert
+Copyright 2013-2014 RAD Game Tools and Valve Software
+Copyright 2010-2014 Rich Geldreich and Tenacious Software LLC
+Copyright (c) 2017 Frommi
+Copyright (c) 2017-2024 oyvindln
+Copyright 2019 Caleb Zulawski
+Copyright (c) 2020-2021  Brendan Molloy <brendan@bbqsrc.net>
+Copyright (c) 2015 The Gimli Developers
+Copyright 2019 Moritz "WanzenBug" Wanzenböck
+Copyright (c) Individual contributors
+Copyright (c) 2018 Ashley Mannix, Christopher Armstrong, Dylan DPC, Hunar Roop Kahlon
+Copyright (c) HeroicKatora 2020
+Copyright (c) zune-image developers
 Copyright (c) 2017 arc-swap developers
 Copyright (c) 2023 The BigDecimal-rs Contributors
 Copyright (c) 2018-2025 The RustCrypto Project Developers
@@ -103,8 +183,6 @@ Copyright (c) 2021-2026 RustCrypto Developers
 Copyright (c) 2017-2025 RustCrypto Developers
 Copyright (c) 2016 Artyom Pavlov
 Copyright (c) 2017 Artyom Pavlov
-Copyright (c) 2013-2014 The Rust Project Developers.
-Copyright (c) 2015-2020 The rust-hex Developers
 Copyright (c) 2022-2026 The RustCrypto Project Developers
 Copyright (c) 2018 Paul Masurel
 Copyright (c) 2018 Jorge Aparicio
@@ -115,13 +193,10 @@ Copyright © 2003-2009 Steven G. Kargl
 Copyright © 2003-2009 Bruce D. Evans
 Copyright © 2008 Stephen L. Moshier
 Copyright © 2017-2018 Arm Limited
-Copyright (c) 2020 Yevhenii Reizner
-Copyright (c) 2015 Dan Burkert
 Copyright (c) 2016-2026 The RustCrypto Project Developers
 Copyright (c) 2009-2013 Mozilla Foundation
 Copyright (c) 2006-2009 Graydon Hoare
 Copyright (c) 2014 Paho Lurie-Gregg
-Copyright (c) 2015 The Rust Project Developers
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal
@@ -208,11 +283,48 @@ ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 --------------------------------------------------------------------------------
+adler32
+foldhash
+
+(C) 2016 Remi Rampin and adler32-rs contributors
+(C) 1995-2017 Jean-loup Gailly and Mark Adler
+Copyright (c) 2024 Orson Peters
+
+This software is provided 'as-is', without any express or implied warranty. In
+no event will the authors be held liable for any damages arising from the use of
+this software.
+
+Permission is granted to anyone to use this software for any purpose, including
+commercial applications, and to alter it and redistribute it freely, subject to
+the following restrictions:
+
+1. The origin of this software must not be misrepresented; you must not claim
+   that you wrote the original software. If you use this software in a product,
+   an acknowledgment in the product documentation would be appreciated but is
+   not required.
+
+2. Altered source versions must be plainly marked as such, and must not be
+   misrepresented as being the original software.
+
+3. This notice may not be removed or altered from any source distribution.
+
+--------------------------------------------------------------------------------
 mp4parse
+option-ext
 
 This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0.
-You can obtain a copy of the license at https://mozilla.org/MPL/2.0/ and the source at
-https://github.com/mozilla/mp4parse-rust.
+You can obtain a copy of the license at https://mozilla.org/MPL/2.0/ and the sources at
+https://github.com/mozilla/mp4parse-rust and https://github.com/soc/option-ext.
+
+--------------------------------------------------------------------------------
+rawler
+
+Copyright (c) Daniel Vogelbacher and Pedro Côrte-Real
+
+This library is free software; you can redistribute it and/or modify it under the terms of
+the GNU Lesser General Public License, version 2.1. You can obtain a copy of the license at
+https://www.gnu.org/licenses/old-licenses/lgpl-2.1.html and the source at
+https://github.com/dnglab/dnglab.
 
 --------------------------------------------------------------------------------
 to_method
