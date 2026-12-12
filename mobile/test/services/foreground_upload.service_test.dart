@@ -31,7 +31,6 @@ void main() {
   late MockConnectivityApi mockConnectivityApi;
   late MockAssetMediaRepository mockAssetMediaRepository;
   late MockAssetService mockAssetService;
-  late MockLocalAssetRepository mockLocalAssetRepository;
   late Drift db;
 
   setUpAll(() async {
@@ -57,8 +56,6 @@ void main() {
     mockConnectivityApi = MockConnectivityApi();
     mockAssetMediaRepository = MockAssetMediaRepository();
     mockAssetService = MockAssetService();
-    mockLocalAssetRepository = MockLocalAssetRepository();
-    when(() => mockLocalAssetRepository.updateHashes(any())).thenAnswer((_) async {});
     when(() => mockAssetService.getLocalAsset(any())).thenAnswer((_) async => null);
     when(() => mockAssetService.stackEditedUpload(any(), any(), any())).thenAnswer((_) async {});
     when(() => mockBackupRepository.markIfUnsupported(any(), any())).thenAnswer((_) async => false);
@@ -70,7 +67,6 @@ void main() {
       mockConnectivityApi,
       mockAssetMediaRepository,
       mockAssetService,
-      mockLocalAssetRepository,
     );
   });
 
@@ -226,63 +222,6 @@ void main() {
       verify(() => mockAssetService.getLocalAsset(asset.id)).called(1);
       verify(() => mockAssetService.stackEditedUpload(asset.localId!, 'remote-1', 'sha')).called(1);
       verifyNoMoreInteractions(mockAssetService);
-    });
-
-    test('stores the checksum of an uploaded photo that was never hashed', () async {
-      final asset = LocalAssetStub.image1;
-      final mockEntity = MockAssetEntity();
-      final tempDir = await Directory.systemTemp.createTemp('upload_test');
-      addTearDown(() => tempDir.delete(recursive: true));
-      final file = File('${tempDir.path}/photo.jpg')..writeAsStringSync('abc');
-
-      when(() => mockEntity.isLivePhoto).thenReturn(false);
-      when(() => mockStorageRepository.getAssetEntityForAsset(asset)).thenAnswer((_) async => mockEntity);
-      when(() => mockStorageRepository.isAssetAvailableLocally(asset.id)).thenAnswer((_) async => true);
-      when(() => mockStorageRepository.getFileForAsset(asset.id)).thenAnswer((_) async => file);
-      when(() => mockAssetMediaRepository.getOriginalFilename(asset.id)).thenAnswer((_) async => 'photo.jpg');
-      captureFields();
-
-      await sut.uploadSingleAsset(asset, null, callbacks: const UploadCallbacks());
-
-      verify(() => mockLocalAssetRepository.updateHashes({asset.id: 'qZk+NkcGgWq6PiVxeFDCbJzQ2J0='})).called(1);
-    });
-
-    test('does not hash an uploaded photo that already has a checksum', () async {
-      final asset = LocalAssetStub.image1.copyWith(checksum: 'sha');
-      final mockEntity = MockAssetEntity();
-
-      when(() => mockEntity.isLivePhoto).thenReturn(false);
-      when(() => mockStorageRepository.getAssetEntityForAsset(asset)).thenAnswer((_) async => mockEntity);
-      when(() => mockStorageRepository.isAssetAvailableLocally(asset.id)).thenAnswer((_) async => true);
-      when(() => mockStorageRepository.getFileForAsset(asset.id)).thenAnswer((_) async => File('/path/to/photo.jpg'));
-      when(() => mockAssetMediaRepository.getOriginalFilename(asset.id)).thenAnswer((_) async => 'photo.jpg');
-      captureFields();
-
-      await sut.uploadSingleAsset(asset, null, callbacks: const UploadCallbacks());
-
-      verifyNever(() => mockLocalAssetRepository.updateHashes(any()));
-    });
-
-    test('still reports success when hashing the uploaded photo fails', () async {
-      final asset = LocalAssetStub.image1;
-      final mockEntity = MockAssetEntity();
-      final succeeded = <String>[];
-
-      when(() => mockEntity.isLivePhoto).thenReturn(false);
-      when(() => mockStorageRepository.getAssetEntityForAsset(asset)).thenAnswer((_) async => mockEntity);
-      when(() => mockStorageRepository.isAssetAvailableLocally(asset.id)).thenAnswer((_) async => true);
-      when(() => mockStorageRepository.getFileForAsset(asset.id)).thenAnswer((_) async => File('/path/to/photo.jpg'));
-      when(() => mockAssetMediaRepository.getOriginalFilename(asset.id)).thenAnswer((_) async => 'photo.jpg');
-      captureFields();
-
-      await sut.uploadSingleAsset(
-        asset,
-        null,
-        callbacks: UploadCallbacks(onSuccess: (localId, remoteId) => succeeded.add(remoteId)),
-      );
-
-      expect(succeeded, ['remote-1']);
-      verifyNever(() => mockLocalAssetRepository.updateHashes(any()));
     });
 
     test('stacks the still of a live photo, not its video', () async {
