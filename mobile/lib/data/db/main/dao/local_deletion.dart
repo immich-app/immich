@@ -85,7 +85,7 @@ class LocalDeletionRepository extends DatabaseAccessor<Drift> with $LocalDeletio
     bool includeIosSharedAlbums = false,
     Iterable<String> smartAlbumIds = const [],
   }) async {
-    // Each asset is listed under its smallest album, or under its largest smart album if it is in no other
+    // Each asset is listed under its smallest album, a backup album first, or under its largest smart album
     const sql = '''
       WITH ios_shared AS (
         SELECT laa.asset_id
@@ -107,6 +107,7 @@ class LocalDeletionRepository extends DatabaseAccessor<Drift> with $LocalDeletio
         SELECT laa.asset_id, laa.album_id, la.name AS album_name, ROW_NUMBER() OVER (
           PARTITION BY laa.asset_id
           ORDER BY smart.value IS NOT NULL,
+            la.backup_selection <> ?7,
             CASE WHEN smart.value IS NULL THEN album_size.c ELSE -album_size.c END,
             laa.album_id
         ) AS pos

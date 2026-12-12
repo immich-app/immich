@@ -53,19 +53,23 @@ void main() {
       expect(backedUp.map((asset) => asset.localId), ['backed-up']);
     });
 
-    test('lists an asset under its smallest album, or under its largest smart album if it is in no other', () async {
+    test('lists an asset under its smallest album, a backup album first, or under its largest smart album', () async {
       final albums = {
-        'recents': ['a1', 'a2', 'a3', 'a4'],
+        'recents': ['a1', 'a2', 'a3', 'a4', 'a5'],
         'selfies': ['a1', 'a3'],
         'trip': ['a1', 'a2', 'a4'],
         'day': ['a4'],
+        'not-backed-up': ['a2', 'a5'],
       };
       for (final id in albums['recents']!) {
         await ctx.newRemoteAsset(ownerId: userId, checksum: 'checksum-$id');
         await ctx.newLocalAsset(id: id, checksum: 'checksum-$id');
       }
       for (final MapEntry(key: albumId, value: assetIds) in albums.entries) {
-        await ctx.newLocalAlbum(id: albumId, backupSelection: BackupSelection.selected);
+        await ctx.newLocalAlbum(
+          id: albumId,
+          backupSelection: albumId == 'not-backed-up' ? BackupSelection.none : BackupSelection.selected,
+        );
         for (final assetId in assetIds) {
           await ctx.newLocalAlbumAsset(albumId: albumId, assetId: assetId);
         }
@@ -75,7 +79,7 @@ void main() {
 
       expect(
         {for (final asset in backedUp) asset.localId: asset.albumId},
-        {'a1': 'trip', 'a2': 'trip', 'a3': 'recents', 'a4': 'day'},
+        {'a1': 'trip', 'a2': 'trip', 'a3': 'recents', 'a4': 'day', 'a5': 'not-backed-up'},
       );
     });
   });
