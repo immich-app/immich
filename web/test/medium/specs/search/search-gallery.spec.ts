@@ -5,7 +5,7 @@ import { expect, test } from '#test/medium/fixtures.ts';
 import type { MockNetwork } from '#test/medium/mocks/api.ts';
 import { AssetEditAction, AssetVisibility } from '@immich/sdk';
 
-const query = encodeURIComponent(JSON.stringify({ originalFileName: 'test' }));
+const query = encodeURIComponent(JSON.stringify({ filter: { originalFileName: { like: 'test' } } }));
 const searchAssetUrl = (asset: { id: string }) => `/search/photos/${asset.id}?query=${query}`;
 
 const setup = () =>
@@ -30,7 +30,7 @@ test.describe('search gallery viewer', () => {
     await page.goto(searchAssetUrl(assets[0]));
     await app.viewer.waitForAsset(assets[0]);
     expect(api.searchAssets).toHaveBeenCalledWith({
-      body: expect.objectContaining({ originalFileName: 'test' }),
+      body: expect.objectContaining({ filter: expect.objectContaining({ originalFileName: { like: 'test' } }) }),
     });
 
     await app.viewer.deleteButton.click();
@@ -111,7 +111,7 @@ test.describe('search gallery viewer', () => {
   test('trashing the only result closes the viewer on the search page', async ({ page, data, api, app }) => {
     const [asset] = setup();
     data.addAssets(asset);
-    const searchUrl = Route.search({ originalFileName: 'test' });
+    const searchUrl = Route.search({ filter: { originalFileName: { like: 'test' } } });
     await page.goto(searchUrl);
     await app.timeline.thumbnail(asset).click();
     await app.viewer.waitForAsset(asset);
@@ -120,21 +120,25 @@ test.describe('search gallery viewer', () => {
 
     await expect(page).toHaveURL(searchUrl);
     await expect(app.viewer.root).toHaveCount(0);
-    expect(api.searchAssets).toHaveBeenCalledWith({ body: expect.objectContaining({ originalFileName: 'test' }) });
+    expect(api.searchAssets).toHaveBeenCalledWith({
+      body: expect.objectContaining({ filter: expect.objectContaining({ originalFileName: { like: 'test' } }) }),
+    });
     expect(api.deleteAssets).toHaveBeenCalledWith({ body: { ids: [asset.id], force: false } });
   });
 
   test('delete key trashes the selected results', async ({ page, data, api, app }) => {
     const [asset, other] = setup();
     data.addAssets([asset, other]);
-    await page.goto(Route.search({ originalFileName: 'test' }));
+    await page.goto(Route.search({ filter: { originalFileName: { like: 'test' } } }));
     await app.timeline.select(asset);
 
     await page.keyboard.press('Delete');
 
     await expect(app.timeline.thumbnail(asset)).toHaveCount(0);
     await expect(app.timeline.thumbnail(other)).toBeVisible();
-    expect(api.searchAssets).toHaveBeenCalledWith({ body: expect.objectContaining({ originalFileName: 'test' }) });
+    expect(api.searchAssets).toHaveBeenCalledWith({
+      body: expect.objectContaining({ filter: expect.objectContaining({ originalFileName: { like: 'test' } }) }),
+    });
     expect(api.deleteAssets).toHaveBeenCalledWith({ body: { ids: [asset.id], force: false } });
   });
 
@@ -159,7 +163,7 @@ test.describe('search gallery viewer', () => {
   test('archiving the only result closes the viewer on the search page', async ({ page, data, api, app }) => {
     const [asset] = setup();
     data.addAssets(asset);
-    const searchUrl = Route.search({ originalFileName: 'test' });
+    const searchUrl = Route.search({ filter: { originalFileName: { like: 'test' } } });
     await page.goto(searchUrl);
     await app.timeline.thumbnail(asset).click();
     await app.viewer.waitForAsset(asset);
@@ -168,7 +172,9 @@ test.describe('search gallery viewer', () => {
 
     await expect(page).toHaveURL(searchUrl);
     await expect(app.viewer.root).toHaveCount(0);
-    expect(api.searchAssets).toHaveBeenCalledWith({ body: expect.objectContaining({ originalFileName: 'test' }) });
+    expect(api.searchAssets).toHaveBeenCalledWith({
+      body: expect.objectContaining({ filter: expect.objectContaining({ originalFileName: { like: 'test' } }) }),
+    });
     expect(api.updateAsset).toHaveBeenCalledWith({
       params: { id: asset.id },
       body: { visibility: AssetVisibility.Archive },

@@ -139,7 +139,6 @@ export const QueryKeys = {
   // search
   searchCities: () => ['search', 'cities'],
   searchExplore: () => ['search', 'explore'],
-  searchLargeAssets: () => ['search', 'large-assets'],
   searchMetadata: (dto: MetadataSearchDto) => ['search', 'metadata', dto],
   searchPerson: (...params: [Parameters<typeof searchPerson>[0]?]) => ['search', 'person', ...params],
   searchPlaces: (params: Parameters<typeof searchPlaces>[0]) => ['search', 'places', params],

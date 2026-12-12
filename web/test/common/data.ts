@@ -13,6 +13,7 @@ import {
   QueueCommand,
   ReactionLevel,
   ReactionType,
+  SearchOrderField,
   SearchSuggestionType,
   SharingDirection,
   type ActivityCreateDto,
@@ -182,6 +183,7 @@ export class MockData {
   readonly backups = payload.backups();
   readonly storageTemplateOptions = payload.storageTemplateOptions();
   isOnboarded = true;
+  searchPageSize = 250;
 
   private preferences = factory.preferences();
   private serverLicense: LicenseResponseDto | null = null;
@@ -1574,18 +1576,23 @@ export class MockData {
     return updated;
   }
 
-  searchAssets(dto: Pick<MetadataSearchDto, 'visibility' | 'isFavorite' | 'page' | 'size'>): SearchResponseDto {
-    const { page = 1, size = 250 } = dto;
-    const matches = this.timelineAssets({ visibility: dto.visibility, isFavorite: dto.isFavorite ?? undefined });
-    const items = matches.slice((page - 1) * size, page * size);
-    const nextPage = matches.length > page * size ? String(page + 1) : null;
+  searchAssets({
+    filter,
+    orderBy,
+    cursor,
+    size = this.searchPageSize,
+  }: Pick<MetadataSearchDto, 'filter' | 'orderBy' | 'cursor' | 'size'>): SearchResponseDto {
+    const offset = Number(cursor ?? 0);
+    const assets = this.timelineAssets({ visibility: filter?.visibility?.eq, isFavorite: filter?.isFavorite?.eq });
+    const matches =
+      orderBy?.field === SearchOrderField.FileSizeInBytes
+        ? assets.sort((a, b) => (b.exifInfo?.fileSizeInByte ?? 0) - (a.exifInfo?.fileSizeInByte ?? 0))
+        : assets;
+    const items = matches.slice(offset, offset + size);
+    const nextCursor = matches.length > offset + size ? String(offset + size) : null;
     return {
-      assets: { count: items.length, items, nextPage, nextCursor: null },
+      assets: { count: items.length, items, nextPage: null, nextCursor },
     };
-  }
-
-  searchLargeAssets() {
-    return this.timelineAssets().sort((a, b) => (b.exifInfo?.fileSizeInByte ?? 0) - (a.exifInfo?.fileSizeInByte ?? 0));
   }
 
   searchSuggestions({ $type, country, state, make, model, includeNull }: SuggestionFilter) {
