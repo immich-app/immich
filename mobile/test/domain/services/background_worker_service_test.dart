@@ -16,6 +16,7 @@ import 'package:immich_mobile/domain/services/local_sync.service.dart';
 import 'package:immich_mobile/domain/services/sync_linked_album.service.dart';
 import 'package:immich_mobile/domain/services/sync_stream.service.dart';
 import 'package:immich_mobile/infrastructure/repositories/settings.repository.dart';
+import 'package:immich_mobile/platform/background_worker_api.g.dart';
 import 'package:immich_mobile/providers/infrastructure/sync.provider.dart';
 import 'package:immich_mobile/providers/user.provider.dart';
 import 'package:immich_mobile/services/background_upload.service.dart';
@@ -35,6 +36,8 @@ class MockHashService extends Mock implements HashService {}
 
 class MockSyncLinkedAlbumService extends Mock implements SyncLinkedAlbumService {}
 
+class MockBackgroundWorkerFgHostApi extends Mock implements BackgroundWorkerFgHostApi {}
+
 void main() {
   late BackgroundWorkerBgService sut;
   late MockSyncStreamService mockRemoteSyncService;
@@ -49,6 +52,7 @@ void main() {
     debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
     registerFallbackValue(Completer<void>());
     registerFallbackValue(const UploadCallbacks());
+    registerFallbackValue(BackgroundWorkerSettings(requiresCharging: false, minimumDelaySeconds: 0));
 
     db = Drift(drift.DatabaseConnection(NativeDatabase.memory(), closeStreamsSynchronously: true));
     await SettingsRepository.ensureInitialized(db);
@@ -256,6 +260,37 @@ void main() {
       remoteSync.complete(true);
       await upload;
       expect(albumSteps, 1);
+    });
+  });
+
+  group('enable', () {
+    late MockBackgroundWorkerFgHostApi hostApi;
+
+    setUp(() {
+      hostApi = MockBackgroundWorkerFgHostApi();
+      when(hostApi.enable).thenAnswer((_) async {});
+      when(() => hostApi.configure(any())).thenAnswer((_) async {});
+    });
+
+    test('calls only native configure with the saved settings on Android', () async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.android;
+      addTearDown(() => debugDefaultTargetPlatformOverride = TargetPlatform.iOS);
+      await SettingsRepository.instance.write(SettingsKey.backupTriggerDelay, 600);
+      await SettingsRepository.instance.write(SettingsKey.backupRequireCharging, true);
+
+      await BackgroundWorkerFgService(hostApi).enable();
+
+      verify(
+        () => hostApi.configure(BackgroundWorkerSettings(requiresCharging: true, minimumDelaySeconds: 600)),
+      ).called(1);
+      verifyNoMoreInteractions(hostApi);
+    });
+
+    test('calls only native enable on iOS', () async {
+      await BackgroundWorkerFgService(hostApi).enable();
+
+      verify(hostApi.enable).called(1);
+      verifyNoMoreInteractions(hostApi);
     });
   });
 }
