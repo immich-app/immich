@@ -6,9 +6,7 @@ import 'package:drift/native.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:immich_mobile/data/db/main/database.dart';
-import 'package:immich_mobile/domain/models/asset/base_asset.model.dart';
 import 'package:immich_mobile/domain/models/store.model.dart';
-import 'package:immich_mobile/domain/services/hash.service.dart';
 import 'package:immich_mobile/domain/services/store.service.dart';
 import 'package:immich_mobile/entities/store.entity.dart';
 import 'package:immich_mobile/infrastructure/repositories/settings.repository.dart';
@@ -25,8 +23,6 @@ import '../mocks/asset_entity.mock.dart';
 import '../repository.mocks.dart';
 import '../service.mocks.dart';
 
-class MockHashService extends Mock implements HashService {}
-
 void main() {
   late ForegroundUploadService sut;
   late MockUploadRepository mockUploadRepository;
@@ -35,7 +31,7 @@ void main() {
   late MockConnectivityApi mockConnectivityApi;
   late MockAssetMediaRepository mockAssetMediaRepository;
   late MockAssetService mockAssetService;
-  late MockHashService mockHashService;
+  late MockLocalAssetRepository mockLocalAssetRepository;
   late Drift db;
 
   setUpAll(() async {
@@ -52,7 +48,6 @@ void main() {
 
     registerFallbackValue(File('file'));
     registerFallbackValue(<String, String>{});
-    registerFallbackValue(<LocalAsset>[]);
   });
 
   setUp(() {
@@ -62,8 +57,8 @@ void main() {
     mockConnectivityApi = MockConnectivityApi();
     mockAssetMediaRepository = MockAssetMediaRepository();
     mockAssetService = MockAssetService();
-    mockHashService = MockHashService();
-    when(() => mockHashService.hashLocalAssets(any())).thenAnswer((_) async {});
+    mockLocalAssetRepository = MockLocalAssetRepository();
+    when(() => mockLocalAssetRepository.updateHashes(any())).thenAnswer((_) async {});
     when(() => mockAssetService.getLocalAsset(any())).thenAnswer((_) async => null);
     when(() => mockAssetService.stackEditedUpload(any(), any(), any())).thenAnswer((_) async {});
     when(() => mockBackupRepository.markIfUnsupported(any(), any())).thenAnswer((_) async => false);
@@ -75,7 +70,7 @@ void main() {
       mockConnectivityApi,
       mockAssetMediaRepository,
       mockAssetService,
-      mockHashService,
+      mockLocalAssetRepository,
     );
   });
 
@@ -236,17 +231,20 @@ void main() {
     test('stores the checksum of an uploaded photo that was never hashed', () async {
       final asset = LocalAssetStub.image1;
       final mockEntity = MockAssetEntity();
+      final tempDir = await Directory.systemTemp.createTemp('upload_test');
+      addTearDown(() => tempDir.delete(recursive: true));
+      final file = File('${tempDir.path}/photo.jpg')..writeAsStringSync('abc');
 
       when(() => mockEntity.isLivePhoto).thenReturn(false);
       when(() => mockStorageRepository.getAssetEntityForAsset(asset)).thenAnswer((_) async => mockEntity);
       when(() => mockStorageRepository.isAssetAvailableLocally(asset.id)).thenAnswer((_) async => true);
-      when(() => mockStorageRepository.getFileForAsset(asset.id)).thenAnswer((_) async => File('/path/to/photo.jpg'));
+      when(() => mockStorageRepository.getFileForAsset(asset.id)).thenAnswer((_) async => file);
       when(() => mockAssetMediaRepository.getOriginalFilename(asset.id)).thenAnswer((_) async => 'photo.jpg');
       captureFields();
 
       await sut.uploadSingleAsset(asset, null, callbacks: const UploadCallbacks());
 
-      verify(() => mockHashService.hashLocalAssets([asset])).called(1);
+      verify(() => mockLocalAssetRepository.updateHashes({asset.id: 'qZk+NkcGgWq6PiVxeFDCbJzQ2J0='})).called(1);
     });
 
     test('does not hash an uploaded photo that already has a checksum', () async {
@@ -262,14 +260,13 @@ void main() {
 
       await sut.uploadSingleAsset(asset, null, callbacks: const UploadCallbacks());
 
-      verifyNever(() => mockHashService.hashLocalAssets(any()));
+      verifyNever(() => mockLocalAssetRepository.updateHashes(any()));
     });
 
     test('still reports success when hashing the uploaded photo fails', () async {
       final asset = LocalAssetStub.image1;
       final mockEntity = MockAssetEntity();
       final succeeded = <String>[];
-      when(() => mockHashService.hashLocalAssets(any())).thenThrow(PlatformException(code: 'HASH_CANCELLED'));
 
       when(() => mockEntity.isLivePhoto).thenReturn(false);
       when(() => mockStorageRepository.getAssetEntityForAsset(asset)).thenAnswer((_) async => mockEntity);
@@ -285,6 +282,7 @@ void main() {
       );
 
       expect(succeeded, ['remote-1']);
+      verifyNever(() => mockLocalAssetRepository.updateHashes(any()));
     });
 
     test('stacks the still of a live photo, not its video', () async {

@@ -2,16 +2,17 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:immich_mobile/domain/models/asset/asset_metadata.model.dart';
 import 'package:immich_mobile/domain/models/asset/base_asset.model.dart' hide AssetVisibility;
 import 'package:immich_mobile/domain/services/asset.service.dart';
-import 'package:immich_mobile/domain/services/hash.service.dart';
 import 'package:immich_mobile/extensions/network_capability_extensions.dart';
 import 'package:immich_mobile/extensions/platform_extensions.dart';
 import 'package:immich_mobile/generated/translations.g.dart';
 import 'package:immich_mobile/infrastructure/repositories/backup.repository.dart';
+import 'package:immich_mobile/infrastructure/repositories/local_asset.repository.dart';
 import 'package:immich_mobile/infrastructure/repositories/settings.repository.dart';
 import 'package:immich_mobile/infrastructure/repositories/storage.repository.dart';
 import 'package:immich_mobile/platform/connectivity_api.g.dart';
@@ -19,7 +20,6 @@ import 'package:immich_mobile/providers/infrastructure/asset.provider.dart';
 import 'package:immich_mobile/providers/infrastructure/db.provider.dart';
 import 'package:immich_mobile/providers/infrastructure/platform.provider.dart';
 import 'package:immich_mobile/providers/infrastructure/storage.provider.dart';
-import 'package:immich_mobile/providers/infrastructure/sync.provider.dart';
 import 'package:immich_mobile/repositories/asset_media.repository.dart';
 import 'package:immich_mobile/repositories/upload.repository.dart';
 import 'package:logging/logging.dart';
@@ -46,7 +46,7 @@ final foregroundUploadServiceProvider = Provider((ref) {
     ref.watch(connectivityApiProvider),
     ref.watch(assetMediaRepositoryProvider),
     ref.watch(assetServiceProvider),
-    ref.watch(hashServiceProvider),
+    ref.watch(driftProvider).localAssetRepository,
   );
 });
 
@@ -63,7 +63,7 @@ class ForegroundUploadService {
     this._connectivityApi,
     this._assetMediaRepository,
     this._assetService,
-    this._hashService,
+    this._localAssetRepository,
   );
 
   final UploadRepository _uploadRepository;
@@ -72,7 +72,7 @@ class ForegroundUploadService {
   final ConnectivityApi _connectivityApi;
   final AssetMediaRepository _assetMediaRepository;
   final AssetService _assetService;
-  final HashService _hashService;
+  final LocalAssetRepository _localAssetRepository;
   final Logger _logger = Logger('ForegroundUploadService');
 
   bool shouldAbortUpload = false;
@@ -394,7 +394,7 @@ class ForegroundUploadService {
       );
 
       if (result.isSuccess && result.remoteAssetId != null) {
-        await _handleUploadSuccess(asset, result.remoteAssetId!, callbacks);
+        await _handleUploadSuccess(asset, result.remoteAssetId!, callbacks, file: file);
       } else if (result.isCancelled) {
         shouldAbortUpload = true;
       } else if (result.errorMessage != null) {
@@ -425,20 +425,23 @@ class ForegroundUploadService {
     }
   }
 
-  Future<void> _storeChecksumIfMissing(LocalAsset asset) async {
+  Future<void> _storeChecksumIfMissing(LocalAsset asset, File file) async {
     if (asset.checksum != null) {
       return;
     }
 
     try {
-      await _hashService.hashLocalAssets([asset]);
+      final digest = await sha1.bind(file.openRead()).first;
+      await _localAssetRepository.updateHashes({asset.id: base64.encode(digest.bytes)});
     } catch (error, stackTrace) {
       _logger.warning("Failed to store checksum of uploaded asset ${asset.id}", error, stackTrace);
     }
   }
 
-  Future<void> _handleUploadSuccess(LocalAsset asset, String remoteId, UploadCallbacks callbacks) async {
-    await _storeChecksumIfMissing(asset);
+  Future<void> _handleUploadSuccess(LocalAsset asset, String remoteId, UploadCallbacks callbacks, {File? file}) async {
+    if (file != null) {
+      await _storeChecksumIfMissing(asset, file);
+    }
     callbacks.onSuccess?.call(asset.localId!, remoteId);
     try {
       await _assetService.stackEditedUpload(asset.localId!, remoteId, asset.checksum);
