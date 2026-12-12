@@ -169,6 +169,8 @@ export class MockData {
   readonly publicConfig = payload.publicConfig();
   readonly userConfig = payload.userConfig();
   readonly serverFeatures = payload.serverFeatures();
+  readonly futoBackupsIntegrations = payload.futoBackupsIntegrations();
+  readonly futoBackupsStatus = payload.futoBackupsStatus();
   readonly aboutInfo = payload.aboutInfo();
   readonly storage = payload.storage();
   readonly versionHistory = payload.versionHistory();
@@ -1589,8 +1591,7 @@ export class MockData {
     const items = matches.slice(offset, offset + size);
     const nextCursor = matches.length > offset + size ? String(offset + size) : null;
     return {
-      albums: { total: 0, count: 0, items: [], facets: [] },
-      assets: { count: items.length, items, facets: [], nextPage: null, nextCursor },
+      assets: { count: items.length, items, nextPage: null, nextCursor },
     };
   }
 

@@ -6,6 +6,7 @@ import { expect, type BrowserContext, type Request, type Route, type WebSocketRo
 
 const apiPattern = /^https?:\/\/[^/]+\/api\//;
 const socketPattern = /\/api\/socket\.io\//;
+const futoBackupsSocketPattern = /\/api\/futo-backups\/socket\.io\//;
 const customCssPattern = /^https?:\/\/[^/]+\/custom\.css$/;
 const mapStylePattern = /^https:\/\/tiles\.immich\.cloud\//;
 const pagePattern = /^https?:\/\/[^/]+\/(?!api\/|_app\/)/;
@@ -21,14 +22,19 @@ const mockWebSocket = async (context: BrowserContext) => {
   socketMockedContexts.add(context);
   await context.routeWebSocket(socketPattern, (socket) => {
     sockets.set(context, socket);
-    socket.send('0{"sid":"mock","upgrades":[],"pingInterval":25000,"pingTimeout":20000,"maxPayload":1000000}');
-    socket.onMessage((message) => {
-      if (message === '2') {
-        socket.send('3');
-      } else if (typeof message === 'string' && message.startsWith('40')) {
-        socket.send('40{"sid":"mock"}');
-      }
-    });
+    acceptSocketIo(socket);
+  });
+  await context.routeWebSocket(futoBackupsSocketPattern, acceptSocketIo);
+};
+
+const acceptSocketIo = (socket: WebSocketRoute) => {
+  socket.send('0{"sid":"mock","upgrades":[],"pingInterval":25000,"pingTimeout":20000,"maxPayload":1000000}');
+  socket.onMessage((message) => {
+    if (message === '2') {
+      socket.send('3');
+    } else if (typeof message === 'string' && message.startsWith('40')) {
+      socket.send('40{"sid":"mock"}');
+    }
   });
 };
 

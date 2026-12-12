@@ -38,6 +38,7 @@ import {
   DatabaseExtension,
   ExifOrientation,
   SearchOrderField,
+  VectorIndex,
 } from 'src/enum.js';
 import {
   AssetSearchBuilderOptions,
@@ -161,6 +162,7 @@ export function withVideoStream(eb: ExpressionBuilder<DB, 'asset_exif' | 'asset_
         'asset_video.frameCount',
         'asset_exif.fps as frameRate',
         'asset_video.timeBase',
+        'asset_video.timeBaseNum',
         eb
           .case()
           .when('asset_exif.orientation', '=', sql.lit(ExifOrientation.Rotate90CW.toString()))
@@ -180,7 +182,7 @@ export function withVideoStream(eb: ExpressionBuilder<DB, 'asset_exif' | 'asset_
         'asset_video.dvBlSignalCompatibilityId',
       ])
       .where('asset_video.assetId', 'is not', sql.lit(null)),
-  ).$castTo<(VideoStreamInfo & { timeBase: number }) | null>();
+  ).$castTo<(VideoStreamInfo & { timeBase: number; timeBaseNum: number }) | null>();
 }
 
 export function withVideoFormat(eb: ExpressionBuilder<DB, 'asset' | 'asset_video'>) {
@@ -1156,8 +1158,9 @@ export function vectorIndexQuery({ vectorExtension, table, indexName, lists = 1 
   switch (vectorExtension) {
     case DatabaseExtension.VectorChord: {
       return `
-        CREATE INDEX IF NOT EXISTS ${indexName} ON ${table} USING vchordrq (embedding vector_cosine_ops) WITH (options = $$
-        residual_quantization = false
+        CREATE INDEX IF NOT EXISTS ${indexName} ON ${table} USING vchordrq (embedding halfvec_cosine_ops) WITH (options = $$
+        rerank_in_table = true
+        residual_quantization = ${indexName === VectorIndex.Clip}
         [build.internal]
         lists = [${lists}]
         spherical_centroids = true
@@ -1168,7 +1171,7 @@ export function vectorIndexQuery({ vectorExtension, table, indexName, lists = 1 
     case DatabaseExtension.Vector: {
       return `
         CREATE INDEX IF NOT EXISTS ${indexName} ON ${table}
-        USING hnsw (embedding vector_cosine_ops)
+        USING hnsw (embedding halfvec_cosine_ops)
         WITH (ef_construction = 300, m = 16)`;
     }
     default: {

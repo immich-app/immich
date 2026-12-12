@@ -236,8 +236,7 @@ where
   and "asset"."isFavorite" = $4
   and "asset"."deletedAt" is null
 order by
-  smart_search.embedding <=> $5,
-  "asset"."id" asc
+  smart_search.embedding <=> $5
 limit
   $6
 offset

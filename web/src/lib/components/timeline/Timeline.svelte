@@ -78,7 +78,7 @@
     isSelectionMode = false,
     singleSelect = false,
     enableRouting,
-    timelineManager = $bindable(),
+    timelineManager: boundTimelineManager = $bindable(),
     options,
     assetInteraction,
     withStacked = false,
@@ -95,7 +95,8 @@
     onThumbnailClick,
   }: Props = $props();
 
-  timelineManager = new TimelineManager();
+  const timelineManager = new TimelineManager();
+  boundTimelineManager = timelineManager;
   onDestroy(() => timelineManager.destroy());
   $effect(() => options && void timelineManager.updateOptions(options));
 

@@ -33,6 +33,9 @@ export class AssetVideoTable {
   @Column({ type: 'integer' })
   timeBase!: number;
 
+  @Column({ type: 'integer' })
+  timeBaseNum!: number;
+
   @Column({ type: 'smallint' })
   index!: number;
 

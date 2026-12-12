@@ -5,6 +5,7 @@ import { mapAsset } from 'src/dtos/asset-response.dto.js';
 import { AuthDto } from 'src/dtos/auth.dto.js';
 import { SystemConfigSmtpDto } from 'src/dtos/config.dto.js';
 import {
+  AppriseTagsResponseDto,
   NotificationDeleteAllDto,
   NotificationDto,
   NotificationSearchDto,
@@ -25,7 +26,7 @@ import { EmailTemplate } from 'src/repositories/email.repository.js';
 import type { ArgOf } from 'src/repositories/event.repository.js';
 import { Resource } from 'src/resource-paths.js';
 import { BaseService } from 'src/services/base.service.js';
-import type { EmailImageAttachment, JobOf } from 'src/types.js';
+import type { EmailImageAttachment, JobOf, UserMetadataItem } from 'src/types.js';
 import { getFilenameExtension } from 'src/utils/file.js';
 import { getExternalDomain } from 'src/utils/misc.js';
 import { isEqualObject } from 'src/utils/object.js';
@@ -79,6 +80,22 @@ export class NotificationService extends BaseService {
     await this.requireAccess({ auth, ids: [id], permission: Permission.NotificationDelete });
     await this.notificationRepository.delete(id);
     this.resourceRepository.send({ userIds: [auth.user.id], deleted: [Resource.notification({ id })] });
+  }
+
+  async getAppriseTags(): Promise<AppriseTagsResponseDto> {
+    const {
+      notifications: { apprise },
+    } = await this.getConfig({ withCache: false });
+    if (!apprise.enabled || !apprise.configId) {
+      return { enabled: false, tags: [] };
+    }
+
+    try {
+      return { enabled: true, tags: await this.appriseRepository.getTags(apprise) };
+    } catch (error) {
+      this.logger.warn(`Unable to load Apprise tags: ${error}`);
+      return { enabled: true, tags: [] };
+    }
   }
 
   @OnJob({ name: JobName.NotificationsCleanup, queue: QueueName.BackgroundTask })
@@ -158,6 +175,16 @@ export class NotificationService extends BaseService {
     } catch (error: Error | any) {
       this.logger.error(`Failed to validate SMTP configuration: ${error}`, error?.stack);
       throw new Error('Invalid SMTP configuration', { cause: error });
+    }
+
+    try {
+      const { apprise } = newConfig.notifications;
+      if (apprise.enabled && !isEqualObject(oldConfig.notifications.apprise, apprise)) {
+        await this.appriseRepository.verify(apprise);
+      }
+    } catch (error: Error | any) {
+      this.logger.error(`Failed to validate Apprise configuration: ${error}`);
+      throw new Error(`Apprise check failed: ${error?.message ?? error}`, { cause: error });
     }
   }
 
@@ -358,6 +385,7 @@ export class NotificationService extends BaseService {
     }
 
     await this.sendAlbumLocalNotification(album, recipientId, NotificationType.AlbumInvite, senderName);
+    await this.queueAlbumApprise(album, recipient, NotificationType.AlbumInvite, senderName);
 
     const { emailNotifications } = getPreferences(recipient.metadata);
 
@@ -409,6 +437,7 @@ export class NotificationService extends BaseService {
     }
 
     await this.sendAlbumLocalNotification(album, recipientId, NotificationType.AlbumUpdate);
+    await this.queueAlbumApprise(album, recipient, NotificationType.AlbumUpdate);
 
     const attachment = await this.getAlbumThumbnailAttachment(album);
 
@@ -475,6 +504,37 @@ export class NotificationService extends BaseService {
     return JobStatus.Success;
   }
 
+  @OnJob({ name: JobName.SendApprise, queue: QueueName.Notification })
+  async handleSendApprise({ recipientId, ...notification }: JobOf<JobName.SendApprise>): Promise<JobStatus> {
+    const {
+      notifications: { apprise },
+    } = await this.getConfig({ withCache: false });
+    if (!apprise.enabled || !apprise.url) {
+      return JobStatus.Skipped;
+    }
+
+    const recipient = await this.userRepository.get(recipientId, { withDeleted: false });
+    if (!recipient) {
+      return JobStatus.Skipped;
+    }
+
+    const { appriseNotifications: preferences } = getPreferences(recipient.metadata);
+    const useServerConfig = preferences.useServerConfig && !!apprise.configId;
+    if (!preferences.enabled || (useServerConfig ? !preferences.tag : preferences.urls.length === 0)) {
+      return JobStatus.Skipped;
+    }
+
+    if (useServerConfig) {
+      await this.appriseRepository.notifyTag(apprise, { ...notification, tag: preferences.tag });
+    } else {
+      await this.appriseRepository.notify(apprise, { ...notification, urls: preferences.urls });
+    }
+
+    this.logger.log('Sent Apprise notification');
+
+    return JobStatus.Success;
+  }
+
   private async getAlbumThumbnailAttachment(album: {
     albumThumbnailAssetId: string | null;
   }): Promise<EmailImageAttachment | undefined> {
@@ -517,5 +577,38 @@ export class NotificationService extends BaseService {
     });
 
     this.websocketRepository.clientSend('on_notification', userId, mapNotification(item));
+  }
+
+  private async queueAlbumApprise(
+    album: MapAlbumDto,
+    recipient: { id: string; metadata: UserMetadataItem[] },
+    type: NotificationType.AlbumInvite | NotificationType.AlbumUpdate,
+    senderName?: string,
+  ) {
+    const { notifications, server } = await this.getConfig({ withCache: false });
+    const { appriseNotifications: preferences } = getPreferences(recipient.metadata);
+    const isInvite = type === NotificationType.AlbumInvite;
+    const useServerConfig = preferences.useServerConfig && !!notifications.apprise.configId;
+    if (
+      !notifications.apprise.enabled ||
+      !preferences.enabled ||
+      (useServerConfig ? !preferences.tag : preferences.urls.length === 0) ||
+      !(isInvite ? preferences.albumInvite : preferences.albumUpdate)
+    ) {
+      return;
+    }
+
+    const description = isInvite
+      ? `${senderName} shared an album (${album.albumName}) with you`
+      : `New media has been added to the album (${album.albumName})`;
+
+    await this.jobRepository.queue({
+      name: JobName.SendApprise,
+      data: {
+        recipientId: recipient.id,
+        title: isInvite ? 'Shared Album Invitation' : 'Shared Album Update',
+        body: `${description}\n${getExternalDomain(server)}/albums/${album.id}`,
+      },
+    });
   }
 }
