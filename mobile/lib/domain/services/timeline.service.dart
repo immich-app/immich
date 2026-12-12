@@ -52,6 +52,9 @@ class TimelineFactory {
 
   TimelineService main(List<String> timelineUsers) => TimelineService(_timelineRepository.main(timelineUsers, groupBy));
 
+  TimelineService assetSelection(List<String> timelineUsers) =>
+      TimelineService(_timelineRepository.assetSelection(timelineUsers, groupBy));
+
   TimelineService localAlbum({required String albumId}) =>
       TimelineService(_timelineRepository.localAlbum(albumId, groupBy));
 

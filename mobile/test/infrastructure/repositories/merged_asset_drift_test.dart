@@ -1,5 +1,6 @@
 import 'package:drift/drift.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:immich_mobile/domain/models/album/local_album.model.dart';
 import 'package:immich_mobile/domain/models/timeline.model.dart';
 
 import '../../medium/repository_context.dart';
@@ -21,10 +22,33 @@ void main() {
     await ctx.newRemoteAsset(id: id, ownerId: userId, createdAt: createdAt, localDateTime: localDateTime);
   }
 
+  Future<({List<String> ids, int count})> visibleAssets({required bool includeAllLocal}) async {
+    final assets = await ctx.db.mergedAssetDrift
+        .mergedAsset(userIds: [userId], includeAllLocal: includeAllLocal, limit: (_) => Limit(1000, 0))
+        .get();
+    final buckets = await ctx.db.mergedAssetDrift
+        .mergedBucket(groupBy: GroupAssetsBy.day.index, userIds: [userId], includeAllLocal: includeAllLocal)
+        .get();
+    return (
+      ids: assets.map((a) => (a.remoteId ?? a.localId)!).toList(),
+      count: buckets.fold<int>(0, (sum, b) => sum + b.assetCount),
+    );
+  }
+
+  Future<void> addDeviceAsset(String id, {required BackupSelection selection, String? checksum}) async {
+    await ctx.newLocalAlbum(id: 'album-$id', backupSelection: selection);
+    await ctx.newLocalAsset(id: id, checksum: checksum, createdAt: DateTime(2024, 4, 26, 14));
+    await ctx.newLocalAlbumAsset(albumId: 'album-$id', assetId: id);
+  }
+
   // the timeline pairs headers to assets by running offset into one flat list
   Future<List<(String, String)>> headerForEachAsset(GroupAssetsBy groupBy) async {
-    final buckets = await ctx.db.mergedAssetDrift.mergedBucket(groupBy: groupBy.index, userIds: [userId]).get();
-    final assets = await ctx.db.mergedAssetDrift.mergedAsset(userIds: [userId], limit: (_) => Limit(1000, 0)).get();
+    final buckets = await ctx.db.mergedAssetDrift
+        .mergedBucket(groupBy: groupBy.index, userIds: [userId], includeAllLocal: false)
+        .get();
+    final assets = await ctx.db.mergedAssetDrift
+        .mergedAsset(userIds: [userId], includeAllLocal: false, limit: (_) => Limit(1000, 0))
+        .get();
 
     final pairs = <(String, String)>[];
     var offset = 0;
@@ -50,7 +74,7 @@ void main() {
 
     await ctx.db.remoteAssetEntity.deleteWhere((row) => row.id.equals('ghost'));
     final buckets = await ctx.db.mergedAssetDrift
-        .mergedBucket(groupBy: GroupAssetsBy.day.index, userIds: [userId])
+        .mergedBucket(groupBy: GroupAssetsBy.day.index, userIds: [userId], includeAllLocal: false)
         .get();
     expect(buckets.map((b) => b.bucketDate), ['2026-04-26']);
     expect(buckets.single.assetCount, 2);
@@ -93,5 +117,36 @@ void main() {
     await addRemote('april', createdAt: DateTime.utc(2024, 5, 1, 1), localDateTime: DateTime.utc(2024, 4, 30, 20));
 
     expect(await headerForEachAsset(GroupAssetsBy.month), [('may', '2024-05'), ('april', '2024-04')]);
+  });
+
+  test('device asset in an album without backup selection shows only when all local assets are included', () async {
+    await addDeviceAsset('device', selection: .none);
+
+    final excluded = await visibleAssets(includeAllLocal: false);
+    expect(excluded.ids, <String>[]);
+    expect(excluded.count, 0);
+    final included = await visibleAssets(includeAllLocal: true);
+    expect(included.ids, ['device']);
+    expect(included.count, 1);
+  });
+
+  test('device asset in an excluded album shows only when all local assets are included', () async {
+    await addDeviceAsset('device', selection: .excluded);
+
+    final excluded = await visibleAssets(includeAllLocal: false);
+    expect(excluded.ids, <String>[]);
+    expect(excluded.count, 0);
+    final included = await visibleAssets(includeAllLocal: true);
+    expect(included.ids, ['device']);
+    expect(included.count, 1);
+  });
+
+  test('device asset already on the server appears once as the remote asset', () async {
+    await ctx.newRemoteAsset(id: 'remote', ownerId: userId, checksum: 'same', createdAt: DateTime(2024, 4, 26, 14));
+    await addDeviceAsset('device', selection: .none, checksum: 'same');
+
+    final included = await visibleAssets(includeAllLocal: true);
+    expect(included.ids, ['remote']);
+    expect(included.count, 1);
   });
 }
