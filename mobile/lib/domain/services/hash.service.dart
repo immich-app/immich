@@ -80,6 +80,11 @@ class HashService {
     _log.info("Hashing took - ${stopwatch.elapsedMilliseconds}ms");
   }
 
+  Future<void> hashLocalAssets(List<LocalAsset> assets) {
+    final album = LocalAlbum(id: '-uploaded', name: 'Uploaded', updatedAt: DateTime.now());
+    return _processBatch(album, {for (final asset in assets) asset.id: asset}, false);
+  }
+
   /// Processes a list of [LocalAsset]s, storing their hash and updating the assets in the DB
   /// with hash for those that were successfully hashed. Hashes are looked up in a table
   /// [LocalAssetHashEntity] by local id. Only missing entries are newly hashed and added to the DB.
