@@ -31,6 +31,9 @@ import {
   SystemMetadataKey,
   TranscodeTarget,
   UserMetadataKey,
+  type GeocoderPhase,
+  type GeocoderPlaceSearch,
+  type GeocoderPreset,
 } from 'src/enum.js';
 
 export type DeepPartial<T> = T extends Date
@@ -180,10 +183,14 @@ export type ConcurrentQueueName = Exclude<
   | QueueName.FacialRecognition
   | QueueName.DuplicateDetection
   | QueueName.BackupDatabase
+  | QueueName.GeocoderDataset
 >;
 
 export type Jobs = { [K in JobItem['name']]: (JobItem & { name: K })['data'] };
 export type JobOf<T extends JobName> = Jobs[T];
+
+export type GeocodingTarget = { preset: string; selection: string };
+export type GeocodingRequest = { requestId: string; target: GeocodingTarget; force?: boolean; legacyOnly?: boolean };
 
 export interface IBaseJob {
   force?: boolean;
@@ -319,6 +326,10 @@ export type JobItem =
   // Transcoding
   | { name: JobName.AssetEncodeVideoQueueAll; data: IBaseJob }
   | { name: JobName.AssetEncodeVideo; data: IEntityJob }
+  | { name: JobName.GeocoderInstall; data?: { repair?: string; selectionKey?: string } }
+  | { name: JobName.GeocoderUpdate; data?: INightlyJob }
+  | { name: JobName.GeocoderCleanup; data?: IBaseJob }
+  | { name: JobName.GeocoderSeedSearch; data?: IBaseJob }
 
   // Thumbnails
   | { name: JobName.AssetGenerateThumbnailsQueueAll; data: IBaseJob }
@@ -339,6 +350,8 @@ export type JobItem =
   | { name: JobName.PersonFileMigration; data: IPersonJob }
 
   // Metadata Extraction
+  | { name: JobName.AssetGeocodeQueueAll; data: GeocodingRequest }
+  | { name: JobName.AssetGeocode; data: GeocodingRequest & { ids: string[] } }
   | { name: JobName.AssetExtractMetadataQueueAll; data: IBaseJob }
   | { name: JobName.AssetExtractMetadata; data: IEntityJob }
 
@@ -514,13 +527,42 @@ export type MemoriesState = {
 export type MediaLocation = { location: string };
 
 export interface SystemMetadata extends Record<SystemMetadataKey, Record<string, any>> {
+  [SystemMetadataKey.GeocoderState]: {
+    phase?: GeocoderPhase;
+    heartbeatAt?: number;
+    lastCheck?: string;
+    lastAudit?: string;
+    badGeneration?: string;
+    error?: string;
+    download?: {
+      preset: GeocoderPreset;
+      custom?: boolean;
+      downloadedBytes?: number;
+      totalBytes?: number;
+      remainingSeconds?: number;
+      percent: number;
+    };
+    requiredBytes?: number;
+    shortfall?: number;
+    /** Whether the last check failed because the mirror publishes no dataset for the saved combination of options. */
+    selectionUnpublished?: boolean;
+    /** The bundled generation whose place search index the last seed search job built, or failed to build. */
+    seedSearch?: { name: string; state: GeocoderPlaceSearch; error?: string; shortfall?: number };
+    /** The free space the next update of the serving dataset needs, null where the fresh install figure stands. */
+    servingUpdate?: { key: string; bytes: number | null };
+  };
+  [SystemMetadataKey.GeocodeRequest]: {
+    requestId: string;
+    preset: GeocoderPreset;
+    customize: SystemConfig['reverseGeocoding']['geocoder']['customize'];
+    requestedAt: string;
+  };
   [SystemMetadataKey.AdminOnboarding]: { isOnboarded: boolean };
   [SystemMetadataKey.FacialRecognitionState]: { lastRun?: string };
   [SystemMetadataKey.License]: { licenseKey: string; activationKey: string; activatedAt: Date };
   [SystemMetadataKey.MaintenanceMode]: MaintenanceModeState;
   [SystemMetadataKey.MediaLocation]: MediaLocation;
   [SystemMetadataKey.Setup]: { isComplete: true };
-  [SystemMetadataKey.ReverseGeocodingState]: { lastUpdate?: string; lastImportFileName?: string };
   [SystemMetadataKey.SystemConfig]: DeepPartial<SystemConfig>;
   [SystemMetadataKey.SystemFlags]: DeepPartial<SystemFlags>;
   [SystemMetadataKey.VersionCheckState]: VersionCheckMetadata;
@@ -596,6 +638,7 @@ export interface UserMetadata extends Record<UserMetadataKey, Record<string, any
   [UserMetadataKey.Preferences]: DeepPartial<UserPreferences>;
   [UserMetadataKey.License]: { licenseKey: string; activationKey: string; activatedAt: string };
   [UserMetadataKey.Onboarding]: { isOnboarded: boolean };
+  [UserMetadataKey.AdminOnboarding]: Partial<Record<string, true>>;
 }
 
 export type MaybeDehydrated<T> = T | ShallowDehydrateObject<T>;

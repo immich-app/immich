@@ -1,3 +1,4 @@
+# TODO(release): use the published base image pin of the geodata-free server images
 FROM ghcr.io/immich-app/base-server-dev:202612070947@sha256:1b2038a667a298c943d8d9b9966029a73319a3b6b08b808edf5573b0b5e04a34
 ENV COREPACK_ENABLE_DOWNLOAD_PROMPT=0 \
   CI=1 \

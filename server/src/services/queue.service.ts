@@ -30,6 +30,7 @@ import type { ArgOf } from 'src/repositories/event.repository.js';
 import { Resource } from 'src/resource-paths.js';
 import { BaseService } from 'src/services/base.service.js';
 import type { ConcurrentQueueName, JobItem } from 'src/types.js';
+import { geocodingTarget } from 'src/utils/geocode.js';
 import { handlePromiseError } from 'src/utils/misc.js';
 
 const asNightlyTasksCron = (config: SystemConfig) => {
@@ -209,59 +210,75 @@ export class QueueService extends BaseService {
       throw new BadRequestException(`Job is already running`);
     }
 
+    const job = await this.getStartJob(name, force);
     await this.eventRepository.emit('QueueStart', { name });
+    await this.jobRepository.queue(job);
+  }
 
+  private async getStartJob(name: QueueName, force?: boolean): Promise<JobItem> {
     switch (name) {
       case QueueName.VideoConversion: {
-        return this.jobRepository.queue({ name: JobName.AssetEncodeVideoQueueAll, data: { force } });
+        return { name: JobName.AssetEncodeVideoQueueAll, data: { force } };
       }
 
       case QueueName.StorageTemplateMigration: {
-        return this.jobRepository.queue({ name: JobName.StorageTemplateMigration });
+        return { name: JobName.StorageTemplateMigration };
       }
 
       case QueueName.Migration: {
-        return this.jobRepository.queue({ name: JobName.FileMigrationQueueAll });
+        return { name: JobName.FileMigrationQueueAll };
       }
 
       case QueueName.SmartSearch: {
-        return this.jobRepository.queue({ name: JobName.SmartSearchQueueAll, data: { force } });
+        return { name: JobName.SmartSearchQueueAll, data: { force } };
       }
 
       case QueueName.DuplicateDetection: {
-        return this.jobRepository.queue({ name: JobName.AssetDetectDuplicatesQueueAll, data: { force } });
+        return { name: JobName.AssetDetectDuplicatesQueueAll, data: { force } };
+      }
+
+      case QueueName.Geocoding: {
+        const { reverseGeocoding } = await this.getConfig({ withCache: false });
+        const { target } = await geocodingTarget(this.geocoderRepository, this.configRepository, reverseGeocoding);
+        if (!target) {
+          throw new BadRequestException('Enable reverse geocoding and wait for the selected dataset to be ready');
+        }
+        return {
+          name: JobName.AssetGeocodeQueueAll,
+          data: { force, target, requestId: this.cryptoRepository.randomUUID() },
+        };
       }
 
       case QueueName.MetadataExtraction: {
-        return this.jobRepository.queue({ name: JobName.AssetExtractMetadataQueueAll, data: { force } });
+        return { name: JobName.AssetExtractMetadataQueueAll, data: { force } };
       }
 
       case QueueName.Sidecar: {
-        return this.jobRepository.queue({ name: JobName.SidecarQueueAll, data: { force } });
+        return { name: JobName.SidecarQueueAll, data: { force } };
       }
 
       case QueueName.ThumbnailGeneration: {
-        return this.jobRepository.queue({ name: JobName.AssetGenerateThumbnailsQueueAll, data: { force } });
+        return { name: JobName.AssetGenerateThumbnailsQueueAll, data: { force } };
       }
 
       case QueueName.FaceDetection: {
-        return this.jobRepository.queue({ name: JobName.AssetDetectFacesQueueAll, data: { force } });
+        return { name: JobName.AssetDetectFacesQueueAll, data: { force } };
       }
 
       case QueueName.FacialRecognition: {
-        return this.jobRepository.queue({ name: JobName.FacialRecognitionQueueAll, data: { force } });
+        return { name: JobName.FacialRecognitionQueueAll, data: { force } };
       }
 
       case QueueName.Library: {
-        return this.jobRepository.queue({ name: JobName.LibraryScanQueueAll, data: { force } });
+        return { name: JobName.LibraryScanQueueAll, data: { force } };
       }
 
       case QueueName.BackupDatabase: {
-        return this.jobRepository.queue({ name: JobName.DatabaseBackup, data: { force } });
+        return { name: JobName.DatabaseBackup, data: { force } };
       }
 
       case QueueName.Ocr: {
-        return this.jobRepository.queue({ name: JobName.OcrQueueAll, data: { force } });
+        return { name: JobName.OcrQueueAll, data: { force } };
       }
 
       default: {
@@ -276,12 +293,21 @@ export class QueueService extends BaseService {
       QueueName.StorageTemplateMigration,
       QueueName.DuplicateDetection,
       QueueName.BackupDatabase,
+      QueueName.GeocoderDataset,
     ].includes(name);
   }
 
   async handleNightlyJobs() {
     const config = await this.getConfig({ withCache: false });
     const jobs: JobItem[] = [];
+
+    if (
+      config.reverseGeocoding.enabled &&
+      config.reverseGeocoding.geocoder.updates === 'mirror' &&
+      config.nightlyTasks.geocoderUpdate
+    ) {
+      jobs.push({ name: JobName.GeocoderUpdate, data: { nightly: true } });
+    }
 
     if (config.nightlyTasks.databaseCleanup) {
       jobs.push(

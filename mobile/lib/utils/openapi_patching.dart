@@ -14,6 +14,11 @@ class _CurrentTimestamp implements _Dynamic {
 
 const _now = _CurrentTimestamp();
 
+const _idleQueue = {
+  'queueStatus': {'isActive': false, 'isPaused': false},
+  'jobCounts': {'active': 0, 'completed': 0, 'failed': 0, 'delayed': 0, 'waiting': 0, 'paused': 0},
+};
+
 @visibleForTesting
 final Map<String, Map<String, Object?>> openApiPatches = {
   'UserPreferencesResponseDto': {
@@ -65,6 +70,25 @@ final Map<String, Map<String, Object?>> openApiPatches = {
   'PersonResponseDto': {'otherPeople': const [], 'sharedBy': const [], 'sharedWith': const []},
   'ServerVersionResponseDto': {'featureLevel': 0},
   'WorkflowResponseDto': {'logging': false},
+  'AdminConfigNightlyTasksDto': {'geocoderUpdate': true},
+  'AdminConfigGeocoderDto': {
+    'updates': 'off',
+    'customize': {'region': null, 'mode': null, 'quality': null, 'poiTier': null, 'water': null, 'names': null},
+  },
+  'GeocoderSelectionDto': {'poiTier': 'none'},
+  'GeocoderStatusResponseDto': {'credits': const []},
+  'AdminConfigJobDto': {
+    'geocoding': {'concurrency': 1},
+  },
+  'QueuesResponseLegacyDto': {'geocoding': _idleQueue, 'geocoderDataset': _idleQueue},
+  'AdminConfigReverseGeocodingDto': {
+    'geocoder': {
+      'updates': 'off',
+      'preset': 'cities',
+      'mirrorUrl': 'https://geoshenanigans-reverse-geocoding.t3.tigrisfiles.io/geocoder',
+      'customize': {'region': null, 'mode': null, 'quality': null, 'poiTier': null, 'water': null, 'names': null},
+    },
+  },
   'AdminConfigDto': {
     'passkey': {'enabled': false, 'domain': null, 'additionalDomains': const []},
   },
@@ -89,6 +113,12 @@ final Map<String, Map<String, Object?>> openApiPatches = {
 void upgradeDto(dynamic value, String targetType) {
   if (value is! Map) {
     return;
+  }
+  if (targetType == 'GeocoderSelectionDto' && value.containsKey('poi_tier')) {
+    value['poiTier'] ??= value['poi_tier'];
+  }
+  if (targetType == 'AdminConfigGeocoderDto' && value.containsKey('customise')) {
+    value['customize'] ??= value['customise'];
   }
   final fields = openApiPatches[targetType];
   if (fields == null) {

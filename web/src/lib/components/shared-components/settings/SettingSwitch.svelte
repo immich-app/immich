@@ -1,7 +1,8 @@
 <script lang="ts">
   import SettingSourceHint from '#lib/components/shared-components/settings/SettingSourceHint.svelte';
+  import ReservedText from '#lib/elements/ReservedText.svelte';
   import { createAdminConfigField, type AdminConfigKey } from '#lib/queries/config-admin.query.ts';
-  import { Switch } from '@immich/ui';
+  import { Field, Switch } from '@immich/ui';
   import type { Snippet } from 'svelte';
   import { t } from 'svelte-i18n';
   import { quintOut } from 'svelte/easing';
@@ -10,6 +11,7 @@
   type Props = {
     title: string;
     subtitle?: string;
+    subtitlePlaceholder?: string;
     checked?: boolean;
     disabled?: boolean;
     isEdited?: boolean;
@@ -21,6 +23,7 @@
   let {
     title,
     subtitle = '',
+    subtitlePlaceholder,
     checked = $bindable(false),
     disabled = false,
     isEdited = false,
@@ -54,11 +57,17 @@
     </div>
 
     {#if subtitle}
-      <p id={subtitleId} class="text-sm dark:text-immich-dark-fg">{subtitle}</p>
+      <p id={subtitleId} class="text-sm dark:text-immich-dark-fg" class:grid={!!subtitlePlaceholder}>
+        {#if subtitlePlaceholder}<ReservedText text={subtitlePlaceholder} />{/if}
+        <span class="col-start-1 row-start-1">{subtitle}</span>
+      </p>
     {/if}
     {@render children?.()}
   </div>
 
-  <Switch {id} bind:checked disabled={isDisabled} onCheckedChange={onToggle} aria-describedby={subtitleId} />
+  <!-- The switch takes its disabled look from a field, as Immich's other disabled switches do. -->
+  <Field disabled={isDisabled} class="w-auto">
+    <Switch {id} bind:checked onCheckedChange={onToggle} aria-describedby={subtitleId} />
+  </Field>
 </div>
 <SettingSourceHint field={configField.field} />

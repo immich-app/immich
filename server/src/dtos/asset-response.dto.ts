@@ -1,7 +1,7 @@
 import { createZodDto } from '@immich/nestjs-standard-schema/zod';
 import { Selectable, ShallowDehydrateObject } from 'kysely';
 import z from 'zod';
-import { AssetFace, AssetFile, Exif, Stack, Tag, User } from 'src/database.js';
+import { AssetFace, AssetFile, Exif, ExifLocation, Stack, Tag, User } from 'src/database.js';
 import { HistoryBuilder } from 'src/decorators.js';
 import { AuthDto, isMetadataHidden } from 'src/dtos/auth.dto.js';
 import { AssetEditActionItem } from 'src/dtos/editing.dto.js';
@@ -125,7 +125,7 @@ export type MapAsset = {
   duplicateId: string | null;
   duration: number | null;
   edits?: ShallowDehydrateObject<AssetEditActionItem>[];
-  exifInfo?: ShallowDehydrateObject<Selectable<Exif>> | null;
+  exifInfo?: ShallowDehydrateObject<Selectable<Exif> & Partial<ExifLocation>> | null;
   faces?: ShallowDehydrateObject<AssetFace>[];
   fileCreatedAt: Date;
   fileModifiedAt: Date;

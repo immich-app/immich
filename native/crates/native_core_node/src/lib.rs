@@ -1,3 +1,4 @@
+pub use geocoder_node;
 use napi::bindgen_prelude::{
     AsyncTask, Buffer, Either, Env, Error, Result, Task, ToNapiValue, TypeName,
 };

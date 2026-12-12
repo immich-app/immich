@@ -43,6 +43,8 @@ import { DatabaseRepository } from 'src/repositories/database.repository.js';
 import { DuplicateRepository } from 'src/repositories/duplicate.repository.js';
 import { EmailRepository } from 'src/repositories/email.repository.js';
 import { EventRepository } from 'src/repositories/event.repository.js';
+import { GeocoderMirrorRepository } from 'src/repositories/geocoder-mirror.repository.js';
+import { GeocoderRepository } from 'src/repositories/geocoder.repository.js';
 import { IntegrityRepository } from 'src/repositories/integrity.repository.js';
 import { JobRepository } from 'src/repositories/job.repository.js';
 import { LibraryRepository } from 'src/repositories/library.repository.js';
@@ -59,6 +61,7 @@ import { PasskeyRepository } from 'src/repositories/passkey.repository.js';
 import { PersonUserRepository } from 'src/repositories/person-user.repository.js';
 import { PersonRepository } from 'src/repositories/person.repository.js';
 import { PluginRepository } from 'src/repositories/plugin.repository.js';
+import { ProcessRepository } from 'src/repositories/process.repository.js';
 import { ResourceRepository } from 'src/repositories/resource.repository.js';
 import { SearchRepository } from 'src/repositories/search.repository.js';
 import { SessionRepository } from 'src/repositories/session.repository.js';
@@ -483,12 +486,12 @@ export class ExifTestContext extends MediumTestContext<typeof MetadataService> {
         SystemMetadataRepository,
         TagRepository,
       ],
-      mock: [ConfigRepository, EventRepository, LoggingRepository, MapRepository, StorageRepository],
+      mock: [ConfigRepository, EventRepository, GeocoderRepository, LoggingRepository, StorageRepository],
     });
 
     this.getMock(ConfigRepository).getEnv.mockReturnValue(mockEnvData({}));
     this.getMock(EventRepository).emit.mockResolvedValue();
-    this.getMock(MapRepository).reverseGeocode.mockResolvedValue({ country: null, state: null, city: null });
+    this.getMock(GeocoderRepository).reverse.mockResolvedValue(null);
     this.getMock(StorageRepository).stat.mockResolvedValue(mockStats as Stats);
   }
 
@@ -563,7 +566,14 @@ export class MetadataTestContext extends MediumTestContext<typeof MetadataServic
         TagRepository,
         UserRepository,
       ],
-      mock: [ConfigRepository, EventRepository, JobRepository, LoggingRepository, MapRepository, StorageRepository],
+      mock: [
+        ConfigRepository,
+        EventRepository,
+        GeocoderRepository,
+        JobRepository,
+        LoggingRepository,
+        StorageRepository,
+      ],
     });
 
     this.fixturesByPath = new Map(fixtures.map((fixture) => [fixture.path, fixture]));
@@ -571,7 +581,7 @@ export class MetadataTestContext extends MediumTestContext<typeof MetadataServic
 
     this.getMock(ConfigRepository).getEnv.mockReturnValue(mockEnvData({}));
     this.getMock(EventRepository).emit.mockResolvedValue();
-    this.getMock(MapRepository).reverseGeocode.mockResolvedValue({ country: null, state: null, city: null });
+    this.getMock(GeocoderRepository).reverse.mockResolvedValue(null);
 
     const storage = this.getMock(StorageRepository);
     storage.stat.mockImplementation((path) =>
@@ -710,12 +720,17 @@ const newRealRepository = <T extends BaseServiceDeps[number]>(key: T, db: Kysely
 
     case ConfigRepository:
     case CryptoRepository:
+    case GeocoderMirrorRepository:
     case WebAuthnRepository: {
       return new key() as InstanceType<T>;
     }
 
     case DatabaseRepository: {
       return new key(db, LoggingRepository.create(), new ConfigRepository()) as InstanceType<T>;
+    }
+
+    case GeocoderRepository: {
+      return new key(new ProcessRepository(), LoggingRepository.create()) as InstanceType<T>;
     }
 
     case AppriseRepository:
@@ -759,6 +774,7 @@ const newMockRepository = <T>(key: ClassConstructor<T>) => {
     case AuthChallengeRepository:
     case ConfigRepository:
     case CryptoRepository:
+    case GeocoderMirrorRepository:
     case LibraryRepository:
     case MemoryRepository:
     case IntegrityRepository:
@@ -778,8 +794,12 @@ const newMockRepository = <T>(key: ClassConstructor<T>) => {
       return automock(key);
     }
 
+    case GeocoderRepository: {
+      return automock(GeocoderRepository, { args: [undefined, { setContext: () => {} }] });
+    }
+
     case MapRepository: {
-      return automock(MapRepository, { args: [undefined, undefined, { setContext: () => {} }] });
+      return automock(MapRepository);
     }
 
     case TelemetryRepository: {

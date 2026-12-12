@@ -9,6 +9,7 @@ import {
   mapPublicConfig,
   mapUserConfig,
 } from 'src/dtos/config.dto.js';
+import { GeocoderUpdates } from 'src/enum.js';
 import { getKeysDeep } from 'src/utils/misc.js';
 
 const PUBLIC_PROPERTIES = [
@@ -134,4 +135,11 @@ describe('passkey config', () => {
       }),
     ).toEqual(['The passkey domain is always allowed and must not be listed as an additional domain']);
   });
+});
+
+it('checks the FUTO dataset mirror by default', () => {
+  expect(defaults.reverseGeocoding.geocoder.updates).toBe(GeocoderUpdates.Mirror);
+  expect(defaults.reverseGeocoding.geocoder.mirrorUrl).toBe(
+    'https://geoshenanigans-reverse-geocoding.t3.tigrisfiles.io/geocoder',
+  );
 });

@@ -1,8 +1,11 @@
+import { ServiceUnavailableException } from '@nestjs/common';
+import { defaults } from 'src/dtos/config.dto.js';
 import { MapService } from 'src/services/map.service.js';
 import { AlbumFactory } from 'test/factories/album.factory.js';
 import { AssetFactory } from 'test/factories/asset.factory.js';
 import { AuthFactory } from 'test/factories/auth.factory.js';
 import { PartnerFactory } from 'test/factories/partner.factory.js';
+import { geocoderStamp } from 'test/fixtures/geocoder.stub.js';
 import { userStub } from 'test/fixtures/user.stub.js';
 import { getForPartner } from 'test/mappers.js';
 import { ServiceMocks, newTestService } from 'test/utils.js';
@@ -28,6 +31,7 @@ describe(MapService.name, () => {
         city: asset.exifInfo.city,
         state: asset.exifInfo.state,
         country: asset.exifInfo.country,
+        landmark: null,
       };
       mocks.partner.getAll.mockResolvedValue([]);
       mocks.map.getMapMarkers.mockResolvedValue([marker]);
@@ -35,7 +39,28 @@ describe(MapService.name, () => {
       const markers = await sut.getMapMarkers(auth, {});
 
       expect(markers).toHaveLength(1);
-      expect(markers[0]).toEqual(marker);
+      expect(markers[0]).toEqual({ ...marker, landmark: undefined });
+      expect(markers[0]).not.toHaveProperty('landmark');
+    });
+
+    it('should name the landmark of a marker', async () => {
+      const auth = AuthFactory.create();
+      const asset = AssetFactory.from()
+        .exif({ latitude: 48.8584, longitude: 2.2945, city: 'Paris', state: 'Île-de-France', country: 'France' })
+        .build();
+      const marker = {
+        id: asset.id,
+        lat: asset.exifInfo.latitude!,
+        lon: asset.exifInfo.longitude!,
+        city: asset.exifInfo.city,
+        state: asset.exifInfo.state,
+        country: asset.exifInfo.country,
+        landmark: 'Eiffel Tower',
+      };
+      mocks.partner.getAll.mockResolvedValue([]);
+      mocks.map.getMapMarkers.mockResolvedValue([marker]);
+
+      await expect(sut.getMapMarkers(auth, {})).resolves.toEqual([marker]);
     });
 
     it('should include partner assets', async () => {
@@ -52,6 +77,7 @@ describe(MapService.name, () => {
         city: asset.exifInfo.city,
         state: asset.exifInfo.state,
         country: asset.exifInfo.country,
+        landmark: null,
       };
       mocks.partner.getAll.mockResolvedValue([getForPartner(partner)]);
       mocks.map.getMapMarkers.mockResolvedValue([marker]);
@@ -65,7 +91,7 @@ describe(MapService.name, () => {
         { withPartners: true },
       );
       expect(markers).toHaveLength(1);
-      expect(markers[0]).toEqual(marker);
+      expect(markers[0]).toEqual({ ...marker, landmark: undefined });
     });
 
     it('should include assets from shared albums', async () => {
@@ -80,6 +106,7 @@ describe(MapService.name, () => {
         city: asset.exifInfo.city,
         state: asset.exifInfo.state,
         country: asset.exifInfo.country,
+        landmark: null,
       };
       mocks.partner.getAll.mockResolvedValue([]);
       mocks.map.getMapMarkers.mockResolvedValue([marker]);
@@ -90,20 +117,57 @@ describe(MapService.name, () => {
       const markers = await sut.getMapMarkers(auth, { withSharedAlbums: true });
 
       expect(markers).toHaveLength(1);
-      expect(markers[0]).toEqual(marker);
+      expect(markers[0]).toEqual({ ...marker, landmark: undefined });
       expect(mocks.album.getAllIds).toHaveBeenCalledWith(auth.user.id);
     });
   });
 
   describe('reverseGeocode', () => {
-    it('should reverse geocode a location', async () => {
-      mocks.map.reverseGeocode.mockResolvedValue({ city: 'foo', state: 'bar', country: 'baz' });
+    beforeEach(() => {
+      vi.spyOn(sut, 'getConfig').mockResolvedValue(defaults);
+    });
 
-      await expect(sut.reverseGeocode({ lat: 42, lon: 69 })).resolves.toEqual([
-        { city: 'foo', state: 'bar', country: 'baz' },
+    it('returns the location line, display name and landmark of the serving dataset', async () => {
+      mocks.geocoder.reverse.mockResolvedValue({
+        answer: {
+          licence: 'ODbL',
+          address: { village: 'Fixture Crossing', state: 'Colorado', country: 'United States', country_code: 'us' },
+          display_name: 'Fixture Crossing, Colorado, United States',
+        },
+        stamp: geocoderStamp,
+      });
+
+      await expect(sut.reverseGeocode({ lat: 39, lon: -108 })).resolves.toEqual([
+        {
+          city: 'Fixture Crossing',
+          state: 'Colorado',
+          country: 'United States',
+          displayName: 'Fixture Crossing, Colorado, United States',
+          landmark: null,
+        },
       ]);
+      expect(mocks.geocoder.reverse).toHaveBeenCalledWith(39, -108);
+    });
 
-      expect(mocks.map.reverseGeocode).toHaveBeenCalledWith({ latitude: 42, longitude: 69 });
+    it('returns no place for an empty answer', async () => {
+      mocks.geocoder.reverse.mockResolvedValue({ answer: {}, stamp: geocoderStamp });
+
+      await expect(sut.reverseGeocode({ lat: 0, lon: 0 })).resolves.toEqual([]);
+    });
+
+    it('returns no place while reverse geocoding is off', async () => {
+      const config = structuredClone(defaults);
+      config.reverseGeocoding.enabled = false;
+      vi.spyOn(sut, 'getConfig').mockResolvedValue(config);
+
+      await expect(sut.reverseGeocode({ lat: 39, lon: -108 })).resolves.toEqual([]);
+      expect(mocks.geocoder.reverse).not.toHaveBeenCalled();
+    });
+
+    it('reports the place dataset as unavailable while no dataset is open', async () => {
+      mocks.geocoder.reverse.mockResolvedValue(null);
+
+      await expect(sut.reverseGeocode({ lat: 39, lon: -108 })).rejects.toBeInstanceOf(ServiceUnavailableException);
     });
   });
 });

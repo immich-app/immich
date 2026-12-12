@@ -18,6 +18,7 @@ import {
   mdiFolderMove,
   mdiImageSearch,
   mdiLibraryShelves,
+  mdiMapMarkerRadius,
   mdiOcr,
   mdiPause,
   mdiPencil,
@@ -121,6 +122,11 @@ export const asQueueItem = ($t: MessageFormatter, queue: { name: QueueName }): Q
       title: $t('admin.thumbnail_generation_job'),
       subtitle: $t('admin.thumbnail_generation_job_description'),
     },
+    [QueueName.Geocoding]: {
+      icon: mdiMapMarkerRadius,
+      title: $t('admin.geocoding_job'),
+      subtitle: $t('admin.geocoding_job_description'),
+    },
     [QueueName.MetadataExtraction]: {
       icon: mdiTable,
       title: $t('admin.metadata_extraction_job'),
@@ -190,6 +196,10 @@ export const asQueueItem = ($t: MessageFormatter, queue: { name: QueueName }): Q
     [QueueName.BackupDatabase]: {
       icon: mdiDatabaseOutline,
       title: $t('admin.backup_database'),
+    },
+    [QueueName.GeocoderDataset]: {
+      icon: mdiDatabaseOutline,
+      title: $t('admin.map_reverse_geocoding'),
     },
     [QueueName.Workflow]: {
       icon: mdiStateMachine,

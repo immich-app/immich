@@ -40,6 +40,9 @@ export const Resource = {
 
   faces: () => '/faces',
 
+  geocoderPresets: () => '/admin/geocoder/presets',
+  geocoderStatus: () => '/admin/geocoder/status',
+
   jobs: () => '/jobs',
 
   libraries: () => '/libraries',
@@ -67,6 +70,7 @@ export const Resource = {
   searchPerson: () => '/search/person',
 
   serverAbout: () => '/server/about',
+  serverConfig: () => '/server/config',
   serverLicense: () => '/server/license',
 
   sessions: () => '/sessions',
@@ -86,6 +90,7 @@ export const Resource = {
   myPreferences: () => '/users/me/preferences',
   myLicense: () => '/users/me/license',
   myOnboarding: () => '/users/me/onboarding',
+  myAdminOnboarding: () => '/users/me/admin-onboarding',
   user: ({ id }: IdParams) => `/users/${id}`,
 
   view: () => '/view',

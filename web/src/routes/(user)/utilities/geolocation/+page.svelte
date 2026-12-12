@@ -2,6 +2,7 @@
   import { isDefined } from '#lib';
   import UserPageLayout from '#lib/components/layouts/UserPageLayout.svelte';
   import EmptyPlaceholder from '#lib/components/shared-components/EmptyPlaceholder.svelte';
+  import OpenStreetMapCredit from '#lib/components/shared-components/OpenStreetMapCredit.svelte';
   import Timeline from '#lib/components/timeline/Timeline.svelte';
   import { assetMultiSelectManager } from '#lib/managers/asset-multi-select-manager.svelte.ts';
   import { authManager } from '#lib/managers/auth-manager.svelte.ts';
@@ -16,6 +17,7 @@
   import { reverseGeocodeQuery } from '#lib/queries/map.query.ts';
   import { keyboardManager } from '#lib/stores/keyboard-manager.svelte.ts';
   import type { LatLng } from '#lib/types.ts';
+  import { formatLocationLine } from '#lib/utils/location-utils.ts';
   import { setQueryValue } from '#lib/utils/navigation.ts';
   import { toTimelineAsset } from '#lib/utils/timeline-util.ts';
   import { AssetVisibility } from '@immich/sdk';
@@ -45,9 +47,9 @@
     hasCoordinates: showOnlyWithoutGps ? false : undefined,
   });
 
-  type Place = { city?: string | null; country?: string | null };
+  type Place = { landmark?: string | null; city?: string | null; country?: string | null };
 
-  const formatPlace = ({ city, country }: Place) => [city, country].filter(Boolean).join(', ');
+  const formatPlace = ({ landmark, city, country }: Place) => formatLocationLine({ landmark, city, country });
   const formatPoint = ({ lat, lng }: LatLng) => `${lat.toFixed(3)}, ${lng.toFixed(3)}`;
 
   const placeQuery = createQuery(() => ({
@@ -57,6 +59,7 @@
 
   const selectedPlace = $derived(assetPlace ?? placeQuery.data?.[0]);
   const selectedPlaceName = $derived(selectedPlace ? formatPlace(selectedPlace) : '');
+  const isGeocoderPlace = $derived(!assetPlace && !!placeQuery.data?.[0]);
 
   const isOwnAsset = (asset: TimelineAsset) => asset.ownerId === authManager.user.id;
 
@@ -197,6 +200,9 @@
             {$t('none')}
           {/if}
         </Text>
+        {#if point && selectedPlaceName && isGeocoderPlace}
+          <OpenStreetMapCredit class="me-2" />
+        {/if}
       </div>
 
       <Button size="small" color="secondary" variant="ghost" leadingIcon={mdiPencilOutline} onclick={handlePickPoint}>

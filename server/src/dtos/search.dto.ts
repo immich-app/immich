@@ -1,6 +1,5 @@
 import { createZodDto } from '@immich/nestjs-standard-schema/zod';
 import z from 'zod';
-import { Place } from 'src/database.js';
 import { HistoryBuilder } from 'src/decorators.js';
 import { AssetResponseSchema } from 'src/dtos/asset-response.dto.js';
 import {
@@ -8,12 +7,23 @@ import {
   AssetOrderSchema,
   AssetTypeSchema,
   AssetVisibilitySchema,
+  GeoSummaryGroupSchema,
   SearchOrderField,
   SearchOrderFieldSchema,
 } from 'src/enum.js';
-import { isoDatetimeToDate, nonEmptyPartial, stringToBool } from 'src/validation.js';
+import type { GeocoderPlace } from 'src/repositories/geocoder.repository.js';
+import {
+  isoDatetimeToDate,
+  latitudeSchema,
+  longitudeSchema,
+  nonEmptyPartial,
+  queryParamArray,
+  stringToBool,
+} from 'src/validation.js';
 
 const ADDED_V3_2 = new HistoryBuilder().added('v3.2.0').getExtensions();
+// TODO(release): settle the release version of the geocoder endpoints and fields, here and in every v3.5.0 history entry
+const ADDED_V3_5 = new HistoryBuilder().added('v3.5.0').getExtensions();
 
 // fields deprecated in favor of the structured filter tree
 const DEPRECATED_FLAT_FIELD = {
@@ -370,9 +380,45 @@ export class StatisticsSearchDto extends createZodDto(StatisticsSearchSchema) {}
 
 export class SmartSearchDto extends createZodDto(SmartSearchSchema) {}
 
-export class SearchPlacesDto extends createZodDto({
-  name: z.string().describe('Place name to search for'),
-}) {}
+const placeSearchLanguage = /^[a-z_-]+(?:;\s*q\s*=\s*[01](?:\.\d+)?)?$/i;
+
+const placeSearchNumber = z.preprocess(
+  (value) => (typeof value === 'string' && value.trim() !== '' ? Number(value) : value),
+  z.number(),
+);
+
+const SearchPlacesSchema = z
+  .object({
+    name: z.string().describe('Place name to search for'),
+    lang: z
+      .string()
+      .refine((value) => value.split(',').every((part) => !part.trim() || placeSearchLanguage.test(part.trim())), {
+        message: 'Invalid language preference',
+      })
+      .optional()
+      .describe('Accept-Language preferences, used when the serving search engine supports them')
+      .meta(ADDED_V3_5),
+    lat: placeSearchNumber
+      .pipe(latitudeSchema)
+      .optional()
+      .describe('Bias latitude, used together with lon')
+      .meta(ADDED_V3_5),
+    lon: placeSearchNumber
+      .pipe(longitudeSchema)
+      .optional()
+      .describe('Bias longitude, used together with lat')
+      .meta(ADDED_V3_5),
+    zoom: placeSearchNumber
+      .pipe(z.int().min(0).max(18))
+      .optional()
+      .describe('Bias zoom, used with lat and lon')
+      .meta(ADDED_V3_5),
+  })
+  .refine(({ lat, lon, zoom }) => (lat === undefined ? lon === undefined && zoom === undefined : lon !== undefined), {
+    message: 'Location bias requires both lat and lon',
+  });
+
+export class SearchPlacesDto extends createZodDto(SearchPlacesSchema) {}
 
 export class SearchPeopleDto extends createZodDto({
   name: z.string().describe('Person name to search for'),
@@ -385,6 +431,9 @@ export class PlacesResponseDto extends createZodDto({
   longitude: z.number().meta({ format: 'double' }).describe('Longitude coordinate'),
   admin1name: z.string().optional().describe('Administrative level 1 name (state/province)'),
   admin2name: z.string().optional().describe('Administrative level 2 name (county/district)'),
+  country: z.string().optional().describe('Country name').meta(ADDED_V3_5),
+  countryCode: z.string().optional().describe('ISO alpha-2 country code').meta(ADDED_V3_5),
+  type: z.string().optional().describe('Place type').meta(ADDED_V3_5),
 }) {}
 
 export class SearchSuggestionRequestDto extends createZodDto({
@@ -400,13 +449,16 @@ export class SearchSuggestionRequestDto extends createZodDto({
     .meta(new HistoryBuilder().added('v1.111.0').stable('v2').getExtensions()),
 }) {}
 
-export function mapPlaces(place: Place): PlacesResponseDto {
+export function mapGeocoderPlace(place: GeocoderPlace): PlacesResponseDto {
   return {
     name: place.name,
     latitude: place.latitude,
     longitude: place.longitude,
-    admin1name: place.admin1Name ?? undefined,
-    admin2name: place.admin2Name ?? undefined,
+    admin1name: place.admin1name || undefined,
+    admin2name: place.admin2name || undefined,
+    country: place.country || undefined,
+    countryCode: /^[a-z]{2}$/i.test(place.country_code) ? place.country_code : undefined,
+    type: place.type || undefined,
   };
 }
 
@@ -438,3 +490,90 @@ export class SearchExploreResponseDto extends createZodDto({
   fieldName: z.string().describe('Explore field name'),
   items: z.array(SearchExploreItemSchema),
 }) {}
+
+export class SearchGeoSummaryDto extends createZodDto({
+  groups: queryParamArray(GeoSummaryGroupSchema).describe('Lists to fill; the others come back empty'),
+  limit: z.coerce.number().int().min(1).optional().describe('Maximum number of entries in each list'),
+}) {}
+
+const geoSummaryGroupShape = {
+  assetCount: z.int().min(1).describe('Number of assets in the group'),
+  coverAssetId: z.uuidv4().describe('ID of an image in the group'),
+};
+
+const GeoSummaryCountrySchema = z
+  .object({
+    country: z.string().describe('Country name'),
+    ...geoSummaryGroupShape,
+  })
+  .describe('Assets in one country')
+  .meta({ id: 'GeoSummaryCountryDto' });
+
+const GeoSummaryCitySchema = z
+  .object({
+    country: z.string().nullable().describe('Country name'),
+    state: z.string().nullable().describe('State/Province name'),
+    city: z.string().describe('City name'),
+    ...geoSummaryGroupShape,
+  })
+  .describe('Assets in one city of one state and country')
+  .meta({ id: 'GeoSummaryCityDto' });
+
+const GeoSummaryLandmarkSchema = z
+  .object({
+    countryCode: z.string().nullable().describe('Display country code (ISO 3166-1 alpha-2)'),
+    state: z.string().nullable().describe('State/Province name'),
+    city: z.string().nullable().describe('City name'),
+    landmark: z.string().describe('Landmark name'),
+    ...geoSummaryGroupShape,
+  })
+  .describe('Assets at one landmark of one city')
+  .meta({ id: 'GeoSummaryLandmarkDto' });
+
+export class SearchGeoSummaryResponseDto extends createZodDto({
+  geocoded: z.boolean().describe('Whether any summarized asset has a geocoder answer'),
+  countries: z
+    .array(GeoSummaryCountrySchema)
+    .describe('Countries with images, most assets first; empty while the geocoder is off'),
+  cities: z.array(GeoSummaryCitySchema).describe('Cities with images, in name order'),
+  landmarks: z
+    .array(GeoSummaryLandmarkSchema)
+    .describe('Landmarks with images, most assets first; empty while the geocoder is off'),
+}) {}
+
+export class SearchLandmarksDto extends createZodDto({
+  query: z
+    .string()
+    .trim()
+    .optional()
+    .describe('Text to find in the landmark, city or state, ignoring case and accents'),
+  size: z.coerce.number().int().min(1).max(1000).default(250).describe('Number of results to return'),
+  cursor: z.string().min(1).optional().describe('Cursor for the next page of results'),
+}) {}
+
+export class SearchLandmarksResponseDto extends createZodDto({
+  items: z
+    .array(GeoSummaryLandmarkSchema)
+    .describe('Landmarks with images, most assets first; empty while the geocoder is off'),
+  total: z.int().min(0).describe('Number of landmarks that match the query'),
+  nextCursor: z.string().nullable().describe('Cursor for the next page of results'),
+}) {}
+
+type Geocoded = { geocoded: boolean };
+
+const withoutGeocoded = <T extends Geocoded>(rows: T[]) => rows.map(({ geocoded: _, ...group }) => group);
+
+export const mapGeoSummary = <C extends Geocoded, T extends Geocoded, L extends Geocoded>({
+  countries,
+  cities,
+  landmarks,
+}: {
+  countries: C[];
+  cities: T[];
+  landmarks: L[];
+}) => ({
+  geocoded: [...countries, ...cities, ...landmarks].some(({ geocoded }) => geocoded),
+  countries: withoutGeocoded(countries),
+  cities: withoutGeocoded(cities),
+  landmarks: withoutGeocoded(landmarks),
+});

@@ -1,9 +1,11 @@
 import { Kysely } from 'kysely';
-import { AssetFileType } from 'src/enum.js';
+import { AssetFileType, AssetType } from 'src/enum.js';
 import { AssetJobRepository } from 'src/repositories/asset-job.repository.js';
 import { LoggingRepository } from 'src/repositories/logging.repository.js';
 import { DB } from 'src/schema/index.js';
 import { BaseService } from 'src/services/base.service.js';
+import { mapGeocode, selectionFingerprint } from 'src/utils/geocode.js';
+import { geocoderStamp, reverseAnswer } from 'test/fixtures/geocoder.stub.js';
 import { newMediumService } from 'test/medium.factory.js';
 import { getKyselyDB } from 'test/utils.js';
 
@@ -110,6 +112,73 @@ describe(AssetJobRepository.name, () => {
       await expect(consume(stream)).resolves.not.toEqual(
         expect.arrayContaining([expect.objectContaining({ id: asset.id })]),
       );
+    });
+  });
+
+  it('counts photos with coordinates and legacy place names', async () => {
+    const { sut, ctx } = setup();
+    const { user } = await ctx.newUser();
+    const before = await sut.countLegacyGeocodedPhotos();
+    for (const fields of [
+      { latitude: 0, longitude: 0, city: 'Toronto' },
+      { latitude: 0, longitude: 0, city: null },
+      { latitude: null, longitude: 0, city: 'Toronto' },
+      { latitude: 0, longitude: 0, city: 'Toronto', geocodeDatasetBuild: geocoderStamp.buildDate },
+    ]) {
+      const { asset } = await ctx.newAsset({ ownerId: user.id });
+      await ctx.newExif({ assetId: asset.id, ...fields });
+    }
+    const { asset: video } = await ctx.newAsset({ ownerId: user.id, type: AssetType.Video });
+    await ctx.newExif({ assetId: video.id, latitude: 0, longitude: 0, state: 'Ontario' });
+    const legacy = await consume(sut.streamForGeocoding({ preset: 'cities', selection: 'test' }, true, true));
+    expect(legacy).toHaveLength(before.count + 2);
+    expect(legacy).toContainEqual({ id: video.id });
+    expect(await sut.countLegacyGeocodedPhotos()).toEqual({ count: legacy.length });
+  });
+
+  describe('streamForGeocoding', () => {
+    it('should treat answers from another selection as missing', async () => {
+      const { ctx, sut } = setup();
+      const { user } = await ctx.newUser();
+      const target = { preset: geocoderStamp.preset, selection: selectionFingerprint(geocoderStamp.selection) };
+      const add = async (stamp: typeof geocoderStamp | null, gps = true) => {
+        const { asset } = await ctx.newAsset({ ownerId: user.id });
+        const point = gps ? { latitude: 39, longitude: -108 } : { latitude: null, longitude: null };
+        await ctx.newExif({ assetId: asset.id, ...point, ...mapGeocode({}, stamp) });
+        return asset.id;
+      };
+      const current = await add(geocoderStamp);
+      const otherRegion = await add({ ...geocoderStamp, selection: { ...geocoderStamp.selection, region: 'seed' } });
+      const otherPreset = await add({ ...geocoderStamp, preset: 'standard' });
+      const unanswered = await add(null);
+      const noGps = await add(null, false);
+      const created = new Set([current, otherRegion, otherPreset, unanswered, noGps]);
+      const scan = async (force: boolean) => {
+        const rows = await consume(sut.streamForGeocoding(target, force));
+        return rows.map(({ id }) => id).filter((id) => created.has(id));
+      };
+
+      expect(await scan(false)).toEqual([otherRegion, otherPreset, unanswered].toSorted());
+      expect(await scan(true)).toEqual([current, otherRegion, otherPreset, unanswered].toSorted());
+    });
+  });
+
+  describe('getForGenerateThumbnailJob', () => {
+    it('should leave geocoder answers out of the exif it loads', async () => {
+      const { ctx, sut } = setup();
+      const { user } = await ctx.newUser();
+      const { asset } = await ctx.newAsset({ ownerId: user.id });
+      await ctx.newExif({
+        assetId: asset.id,
+        latitude: 39,
+        longitude: -108,
+        ...mapGeocode(reverseAnswer, geocoderStamp),
+      });
+
+      const job = await sut.getForGenerateThumbnailJob(asset.id);
+      const { exifInfo } = job!;
+      expect(exifInfo).toMatchObject({ latitude: 39, longitude: -108 });
+      expect(Object.keys(exifInfo).filter((key) => key.startsWith('geocode'))).toEqual([]);
     });
   });
 

@@ -28,6 +28,9 @@ export const serverEvents = [
   'HlsSessionRequest',
   'HlsSessionResult',
   'HlsSessionEnd',
+  'GeocoderDownloadCancel',
+  'GeocoderDatasetSwapped',
+  'GeocoderSearchReady',
 ] as const;
 export type ServerEvents = (typeof serverEvents)[number];
 

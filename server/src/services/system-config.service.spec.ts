@@ -6,6 +6,8 @@ import {
   CQMode,
   Colorspace,
   ConfigSource,
+  GeocoderPreset,
+  GeocoderUpdates,
   HlsVideoResolution,
   ImageEffort,
   ImageFormat,
@@ -38,6 +40,7 @@ const updatedConfig = Object.freeze<SystemConfig>({
   job: {
     [QueueName.BackgroundTask]: { concurrency: 5 },
     [QueueName.SmartSearch]: { concurrency: 2 },
+    [QueueName.Geocoding]: { concurrency: 1 },
     [QueueName.MetadataExtraction]: { concurrency: 5 },
     [QueueName.FaceDetection]: { concurrency: 2 },
     [QueueName.Search]: { concurrency: 5 },
@@ -151,6 +154,7 @@ const updatedConfig = Object.freeze<SystemConfig>({
   nightlyTasks: {
     startTime: '00:00',
     databaseCleanup: true,
+    geocoderUpdate: true,
     clusterNewFaces: true,
     missingThumbnails: true,
     generateMemories: true,
@@ -158,6 +162,12 @@ const updatedConfig = Object.freeze<SystemConfig>({
   },
   reverseGeocoding: {
     enabled: true,
+    geocoder: {
+      preset: GeocoderPreset.Cities,
+      updates: GeocoderUpdates.Mirror,
+      mirrorUrl: 'https://geoshenanigans-reverse-geocoding.t3.tigrisfiles.io/geocoder',
+      customize: { region: null, mode: null, quality: null, poiTier: null, water: null, names: null },
+    },
   },
   oauth: {
     accountManagementUrl: '',
@@ -700,6 +710,32 @@ describe(SystemConfigService.name, () => {
   });
 
   describe('updateConfig', () => {
+    it('persists turning dataset updates off independently of the default mirror URL', async () => {
+      const config = structuredClone(defaults);
+      config.reverseGeocoding.geocoder.updates = GeocoderUpdates.Off;
+      await sut.updateAdminConfig(config);
+      expect(mocks.systemMetadata.set).toHaveBeenCalledWith(SystemMetadataKey.SystemConfig, {
+        reverseGeocoding: { geocoder: { updates: GeocoderUpdates.Off } },
+      });
+    });
+
+    it('locks the configured geocoder axis independently of the preset', async () => {
+      mocks.config.getEnv.mockReturnValue(
+        mockEnvData({ configOverrides: { IMMICH_CONFIG_REVERSE_GEOCODING_GEOCODER_CUSTOMIZE_REGION: 'test' } }),
+      );
+      const fields = await sut.getAdminConfigFields();
+      expect(fields).toContainEqual(
+        expect.objectContaining({
+          key: 'reverseGeocoding.geocoder.customize.region',
+          value: 'test',
+          isEditable: false,
+        }),
+      );
+      expect(fields).toContainEqual(
+        expect.objectContaining({ key: 'reverseGeocoding.geocoder.preset', isEditable: true }),
+      );
+    });
+
     it('should update the config and emit an event', async () => {
       mocks.systemMetadata.get.mockResolvedValue(partialConfig);
       await expect(sut.updateAdminConfig(updatedConfig)).resolves.toEqual(updatedConfig);
@@ -709,13 +745,16 @@ describe(SystemConfigService.name, () => {
       );
     });
 
-    it('should tell every admin', async () => {
+    it('should tell every admin about the config and the onboarding steps it decides', async () => {
       const adminIds = mockAdmins(mocks.user);
       mocks.systemMetadata.get.mockResolvedValue(partialConfig);
 
       await sut.updateAdminConfig(updatedConfig);
 
-      expectResourceEvents(mocks, { userIds: adminIds, changed: [Resource.adminConfig()] });
+      expectResourceEvents(mocks, {
+        userIds: adminIds,
+        changed: [Resource.adminConfig(), Resource.myAdminOnboarding()],
+      });
     });
 
     it('rejects a change to a property set by the config file', async () => {

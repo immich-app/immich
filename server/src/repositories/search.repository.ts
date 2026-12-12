@@ -3,10 +3,12 @@ import {
   expressionBuilder,
   sql,
   type Kysely,
+  type NotNull,
   type OrderByDirection,
   type Selectable,
   type ShallowDehydrateObject,
 } from 'kysely';
+import { jsonArrayFrom } from 'kysely/helpers/postgres';
 import { InjectKysely } from 'nestjs-kysely';
 import { columns } from 'src/database.js';
 import { DummyValue, GenerateSql } from 'src/decorators.js';
@@ -27,7 +29,7 @@ import {
   searchStatisticsV3Examples,
   withExifInner,
 } from 'src/utils/database.js';
-import { paginationHelper, type CursorPaginationOptions } from 'src/utils/pagination.js';
+import { paginationHelper, type CursorPaginationOptions, type PaginationOptions } from 'src/utils/pagination.js';
 import { MetadataCursor, SmartCursor } from 'src/utils/search-cursor.js';
 
 export interface SearchAssetIdOptions {
@@ -199,6 +201,18 @@ export interface GetStatesOptions {
 export interface GetCitiesOptions extends GetStatesOptions {
   state?: string;
 }
+
+export interface GeoSummaryOptions {
+  limit?: number;
+}
+
+export interface LandmarkPageOptions {
+  query?: string;
+}
+
+const anyGeocoded = sql<boolean>`bool_or(bool_or("asset_exif"."geocodeDatasetBuild" is not null)) over ()`.as(
+  'geocoded',
+);
 
 export interface GetCameraModelsOptions {
   make?: string;
@@ -404,33 +418,6 @@ export class SearchRepository {
     });
   }
 
-  @GenerateSql({ params: [DummyValue.STRING] })
-  searchPlaces(placeName: string) {
-    return this.db
-      .selectFrom('geodata_places')
-      .selectAll()
-      .where(
-        () =>
-          // kysely doesn't support trigram %>> or <->>> operators
-          sql`
-            f_unaccent(name) %>> f_unaccent(${placeName}) or
-            f_unaccent("admin2Name") %>> f_unaccent(${placeName}) or
-            f_unaccent("admin1Name") %>> f_unaccent(${placeName}) or
-            f_unaccent("alternateNames") %>> f_unaccent(${placeName})
-          `,
-      )
-      .orderBy(
-        sql`
-          coalesce(f_unaccent(name) <->>> f_unaccent(${placeName}), 0.1) +
-          coalesce(f_unaccent("admin2Name") <->>> f_unaccent(${placeName}), 0.1) +
-          coalesce(f_unaccent("admin1Name") <->>> f_unaccent(${placeName}), 0.1) +
-          coalesce(f_unaccent("alternateNames") <->>> f_unaccent(${placeName}), 0.1)
-        `,
-      )
-      .limit(20)
-      .execute();
-  }
-
   @GenerateSql({ params: [[DummyValue.UUID]] })
   getAssetsByCity(userIds: string[]) {
     return this.db
@@ -480,6 +467,114 @@ export class SearchRepository {
       )
       .orderBy('asset_exif.city')
       .execute();
+  }
+
+  @GenerateSql({ params: [[DummyValue.UUID], { limit: 12 }] })
+  getCountrySummary(userIds: string[], options: GeoSummaryOptions = {}) {
+    return this.getGeoGroups(userIds, 'asset_exif.country', options)
+      .select(anyGeocoded)
+      .select('asset_exif.country')
+      .groupBy('asset_exif.country')
+      .orderBy('assetCount', 'desc')
+      .orderBy('asset_exif.country')
+      .$narrowType<{ country: NotNull }>()
+      .execute();
+  }
+
+  @GenerateSql({ params: [[DummyValue.UUID]] })
+  getCitySummary(userIds: string[], options: GeoSummaryOptions = {}) {
+    return this.getGeoGroups(userIds, 'asset_exif.city', options)
+      .select(anyGeocoded)
+      .select(['asset_exif.country', 'asset_exif.state', 'asset_exif.city'])
+      .groupBy(['asset_exif.country', 'asset_exif.state', 'asset_exif.city'])
+      .orderBy('asset_exif.city')
+      .orderBy('asset_exif.state')
+      .orderBy('asset_exif.country')
+      .$narrowType<{ city: NotNull }>()
+      .execute();
+  }
+
+  @GenerateSql({ params: [[DummyValue.UUID], { limit: 12 }] })
+  getLandmarkSummary(userIds: string[], options: GeoSummaryOptions = {}) {
+    return this.getLandmarkGroups(userIds, options)
+      .select(anyGeocoded)
+      .orderBy('assetCount', 'desc')
+      .orderBy('asset_exif.geocodeLandmark')
+      .orderBy('asset_exif.city')
+      .orderBy('asset_exif.state')
+      .orderBy('asset_exif.geocodeCountryCode')
+      .execute();
+  }
+
+  @GenerateSql(
+    { params: [[DummyValue.UUID], { take: 200, skip: 200 }] },
+    { name: 'query', params: [[DummyValue.UUID], { take: 200 }, { query: DummyValue.STRING }] },
+  )
+  async getLandmarkPage(userIds: string[], pagination: PaginationOptions, { query }: LandmarkPageOptions = {}) {
+    const { items, total } = await this.db
+      .with('landmarks', () =>
+        this.getLandmarkGroups(userIds, {}).$if(!!query, (qb) =>
+          qb.where(
+            sql`f_unaccent(concat_ws(', ', "asset_exif"."geocodeLandmark", "asset_exif"."city", "asset_exif"."state"))`,
+            'ilike',
+            sql`'%' || f_unaccent(${query}) || '%'`,
+          ),
+        ),
+      )
+      .selectFrom('landmarks')
+      .select(sql<number>`count(*)::int`.as('total'))
+      // json_agg follows the order of a sorted subquery, but a CTE read without an ORDER BY promises none.
+      .select((eb) =>
+        jsonArrayFrom(
+          eb
+            .selectFrom('landmarks')
+            .selectAll()
+            .orderBy('assetCount', 'desc')
+            .orderBy('landmark')
+            .orderBy('city')
+            .orderBy('state')
+            .orderBy('countryCode')
+            .offset(pagination.skip ?? 0)
+            .limit(pagination.take + 1),
+        ).as('items'),
+      )
+      .executeTakeFirstOrThrow();
+
+    return { ...paginationHelper(items, pagination.take), total };
+  }
+
+  private getLandmarkGroups(userIds: string[], options: GeoSummaryOptions) {
+    return this.getGeoGroups(userIds, 'asset_exif.geocodeLandmark', options)
+      .select([
+        'asset_exif.geocodeCountryCode as countryCode',
+        'asset_exif.state',
+        'asset_exif.city',
+        'asset_exif.geocodeLandmark as landmark',
+      ])
+      .groupBy(['asset_exif.geocodeCountryCode', 'asset_exif.state', 'asset_exif.city', 'asset_exif.geocodeLandmark'])
+      .$narrowType<{ landmark: NotNull }>();
+  }
+
+  private getGeoGroups(
+    userIds: string[],
+    name: 'asset_exif.country' | 'asset_exif.city' | 'asset_exif.geocodeLandmark',
+    { limit }: GeoSummaryOptions,
+  ) {
+    const images = sql`count(*) filter (where "asset"."type" = ${AssetType.Image})`;
+    return this.db
+      .selectFrom('asset')
+      .innerJoin('asset_exif', 'asset.id', 'asset_exif.assetId')
+      .select([
+        sql<number>`count(*)::int`.as('assetCount'),
+        sql<string>`max("asset"."id"::text) filter (where "asset"."type" = ${AssetType.Image})`.as('coverAssetId'),
+      ])
+      .where('asset.ownerId', '=', anyUuid(userIds))
+      .where('asset.visibility', '=', AssetVisibility.Timeline)
+      .where('asset.deletedAt', 'is', null)
+      .where(name, 'is not', null)
+      .where(name, '!=', '')
+      .having(images, '>', 0)
+      .$if(limit !== undefined, (qb) => qb.limit(limit!));
   }
 
   async upsert(assetId: string, embedding: string): Promise<void> {

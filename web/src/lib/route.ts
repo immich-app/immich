@@ -40,7 +40,7 @@ export const Route = {
   logout: (params?: { continue?: string }) => '/auth/logout' + asQueryString(params),
   register: () => '/auth/register',
   changePassword: () => '/auth/change-password',
-  onboarding: (params?: { step?: string }) => '/auth/onboarding' + asQueryString(params),
+  onboarding: (params?: { step?: string; continue?: string }) => '/auth/onboarding' + asQueryString(params),
   pinPrompt: (params?: { continue?: string }) => '/auth/pin-prompt' + asQueryString({ continue: params?.continue }),
 
   // albums
@@ -55,6 +55,7 @@ export const Route = {
   // explore
   explore: () => '/explore',
   places: () => '/places',
+  landmarks: () => '/landmarks',
 
   // folders
   folders: (params?: { path?: string }) => '/folders' + asQueryString(params),
@@ -155,13 +156,12 @@ export const Route = {
 
   // continue helper for ensuring same-origin URLs
   continue: (url: string | null, fallback: string): string | URL => {
-    const resolved = new URL(url ?? fallback, document.baseURI);
-
-    if (resolved.origin !== location.origin) {
+    try {
+      const resolved = new URL(url ?? fallback, document.baseURI);
+      return resolved.origin === location.origin ? resolved : fallback;
+    } catch {
       return fallback;
     }
-
-    return resolved;
   },
 };
 

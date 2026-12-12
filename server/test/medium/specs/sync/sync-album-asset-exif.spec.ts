@@ -3,6 +3,8 @@ import { AlbumUserRole, SyncEntityType, SyncRequestType } from 'src/enum.js';
 import { AssetRepository } from 'src/repositories/asset.repository.js';
 import { DB } from 'src/schema/index.js';
 import { updateLockedColumns } from 'src/utils/database.js';
+import { emptyLocation, mapGeocode } from 'src/utils/geocode.js';
+import { geocoderStamp, reverseAnswer } from 'test/fixtures/geocoder.stub.js';
 import { SyncTestContext } from 'test/medium.factory.js';
 import { factory } from 'test/small.factory.js';
 import { getKyselyDB, wait } from 'test/utils.js';
@@ -48,6 +50,7 @@ describe(SyncRequestType.AlbumAssetExifsV1, () => {
       {
         ack: expect.any(String),
         data: {
+          ...emptyLocation,
           assetId: asset.id,
           city: null,
           country: null,
@@ -309,6 +312,63 @@ describe(SyncRequestType.AlbumAssetExifsV1, () => {
       },
       expect.objectContaining({ type: SyncEntityType.SyncCompleteV1 }),
     ]);
+  });
+
+  it('should sync stored geocoder answers through album creates, updates and backfills', async () => {
+    const { auth, ctx } = await setup();
+    const { user: user2 } = await ctx.newUser();
+    const location = mapGeocode(reverseAnswer, geocoderStamp);
+    const { album: album1 } = await ctx.newAlbum({ ownerId: user2.id });
+    const { album: album2 } = await ctx.newAlbum({ ownerId: user2.id });
+    const { asset: backfilled } = await ctx.newAsset({ ownerId: user2.id });
+    await ctx.newExif({ assetId: backfilled.id, latitude: 39, longitude: -108, ...location });
+    await ctx.newAlbumAsset({ albumId: album2.id, assetId: backfilled.id });
+    await wait(2);
+    const { asset: created } = await ctx.newAsset({ ownerId: user2.id });
+    await ctx.newExif({ assetId: created.id, latitude: 39, longitude: -108, ...location });
+    await ctx.newAlbumAsset({ albumId: album1.id, assetId: created.id });
+    await ctx.newAlbumUser({ albumId: album1.id, userId: auth.user.id, role: AlbumUserRole.Editor });
+
+    const response = await ctx.syncStream(auth, [SyncRequestType.AlbumAssetExifsV1]);
+    expect(response).toEqual([
+      updateSyncAck,
+      {
+        ack: expect.any(String),
+        data: expect.objectContaining({ ...location, assetId: created.id }),
+        type: SyncEntityType.AlbumAssetExifCreateV1,
+      },
+      expect.objectContaining({ type: SyncEntityType.SyncCompleteV1 }),
+    ]);
+    await ctx.syncAckAll(auth, response);
+
+    const relocated = mapGeocode(
+      { ...reverseAnswer, places: [{ name: 'C', category: 'museum', distance_m: 7 }] },
+      { ...geocoderStamp, buildDate: '2026-12-03' },
+    );
+    await ctx
+      .get(AssetRepository)
+      .updateGeocodeLocations([{ assetId: created.id, latitude: 39, longitude: -108, ...relocated }]);
+    await ctx.newAlbumUser({ albumId: album2.id, userId: auth.user.id, role: AlbumUserRole.Editor });
+
+    const newResponse = await ctx.syncStream(auth, [SyncRequestType.AlbumAssetExifsV1]);
+    expect(newResponse).toEqual([
+      {
+        ack: expect.any(String),
+        data: expect.objectContaining({ ...location, assetId: backfilled.id }),
+        type: SyncEntityType.AlbumAssetExifBackfillV1,
+      },
+      backfillSyncAck,
+      {
+        ack: expect.any(String),
+        data: expect.objectContaining({ ...relocated, assetId: created.id }),
+        type: SyncEntityType.AlbumAssetExifUpdateV1,
+      },
+      expect.objectContaining({ type: SyncEntityType.SyncCompleteV1 }),
+    ]);
+    expect(newResponse[2].data).toMatchObject({ geocodePlaceNames: ['C'], geocodePlaceDistancesM: [7] });
+
+    await ctx.syncAckAll(auth, newResponse);
+    await ctx.assertSyncIsComplete(auth, [SyncRequestType.AlbumAssetExifsV1]);
   });
 
   it('should sync delayed asset exif creates for an album shared with you', async () => {

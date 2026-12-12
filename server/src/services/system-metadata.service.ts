@@ -22,13 +22,13 @@ export class SystemMetadataService extends BaseService {
     });
     this.resourceRepository.send({
       userIds: await this.userRepository.getAdminIds(),
-      changed: [Resource.adminOnboarding()],
+      changed: [Resource.adminOnboarding(), Resource.myAdminOnboarding(), Resource.serverConfig()],
     });
   }
 
-  async getReverseGeocodingState(): Promise<ReverseGeocodingStateResponseDto> {
-    const value = await this.systemMetadataRepository.get(SystemMetadataKey.ReverseGeocodingState);
-    return { lastUpdate: null, lastImportFileName: null, ...value };
+  getReverseGeocodingState(): ReverseGeocodingStateResponseDto {
+    const serving = this.geocoderRepository.serving();
+    return { lastUpdate: serving?.stamp.buildDate ?? null, lastImportFileName: serving?.name ?? null };
   }
 
   async getVersionCheckState(): Promise<VersionCheckStateResponseDto> {

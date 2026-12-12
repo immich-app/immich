@@ -9,7 +9,7 @@ import { CLS_ID, ClsModuleOptions } from 'nestjs-cls';
 import { OpenTelemetryModuleOptions } from 'nestjs-otel/lib/interfaces/index.js';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { CONFIG_ENV_PREFIX, CONFIG_FILE_ENV, DEPRECATED_CONFIG_VARIABLES, IWorker, citiesFile } from 'src/constants.js';
+import { CONFIG_ENV_PREFIX, CONFIG_FILE_ENV, DEPRECATED_CONFIG_VARIABLES, IWorker } from 'src/constants.js';
 import { Telemetry } from 'src/decorators.js';
 import { EnvSchema } from 'src/dtos/env.dto.js';
 import {
@@ -29,6 +29,7 @@ export interface EnvData {
   host?: string;
   port: number;
   environment: ImmichEnvironment;
+  testNewAdminOnboardingStep?: string;
   configFile?: string;
   configOverrides: Record<string, string>;
   deprecatedConfigVariables: { name: string; replacement: string }[];
@@ -86,15 +87,8 @@ export interface EnvData {
   otel: OpenTelemetryModuleOptions;
 
   resourcePaths: {
+    geocoderSeed: string;
     lockFile: string;
-    geodata: {
-      dateFile: string;
-      admin1: string;
-      admin2: string;
-      cities500: string;
-      countryInfo: string;
-      naturalEarthCountriesPath: string;
-    };
     web: {
       root: string;
       indexHtml: string;
@@ -116,6 +110,7 @@ export interface EnvData {
 
   storage: {
     ignoreMountCheckErrors: boolean;
+    geocoderLocation?: string;
     mediaLocation?: string;
   };
 
@@ -221,7 +216,6 @@ const getEnv = (): EnvData => {
   const isProd = environment === ImmichEnvironment.Production;
   const buildFolder = dto.IMMICH_BUILD_DATA || '/build';
   const folders = {
-    geodata: join(buildFolder, 'geodata'),
     web: join(buildFolder, 'www'),
   };
 
@@ -286,6 +280,8 @@ const getEnv = (): EnvData => {
     host: dto.IMMICH_HOST,
     port: dto.IMMICH_PORT || 2283,
     environment,
+    testNewAdminOnboardingStep:
+      environment === ImmichEnvironment.Testing ? dto.IMMICH_TEST_NEW_ADMIN_ONBOARDING_STEP : undefined,
     configFile: dto.IMMICH_CONFIG_FILE,
     configOverrides,
     deprecatedConfigVariables,
@@ -364,15 +360,8 @@ const getEnv = (): EnvData => {
     redis: redisConfig,
 
     resourcePaths: {
+      geocoderSeed: join(buildFolder, 'geocoder', 'cities'),
       lockFile: join(buildFolder, 'build-lock.json'),
-      geodata: {
-        dateFile: join(folders.geodata, 'geodata-date.txt'),
-        admin1: join(folders.geodata, 'admin1CodesASCII.txt'),
-        admin2: join(folders.geodata, 'admin2Codes.txt'),
-        cities500: join(folders.geodata, citiesFile),
-        countryInfo: join(folders.geodata, 'countryInfo.txt'),
-        naturalEarthCountriesPath: join(folders.geodata, 'ne_10m_admin_0_countries.geojson'),
-      },
       web: {
         root: folders.web,
         indexHtml: join(folders.web, 'index.html'),
@@ -386,6 +375,7 @@ const getEnv = (): EnvData => {
 
     storage: {
       ignoreMountCheckErrors: !!dto.IMMICH_IGNORE_MOUNT_CHECK_ERRORS,
+      geocoderLocation: dto.IMMICH_GEOCODER_LOCATION,
       mediaLocation: dto.IMMICH_MEDIA_LOCATION,
     },
 

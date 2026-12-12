@@ -1,4 +1,5 @@
 <script lang="ts">
+  import GeocoderCredits from '#lib/components/GeocoderCredits.svelte';
   import ServerAboutItem from '#lib/components/ServerAboutItem.svelte';
   import { locale } from '#lib/stores/preferences.store.ts';
   import { type ServerAboutResponseDto, type ServerVersionHistoryResponseDto } from '@immich/sdk';
@@ -68,6 +69,13 @@
           version={info.buildImage}
           versionHref={info.buildImageUrl}
         />
+      {/if}
+
+      {#if info.geocoderCredits?.length}
+        <div class="col-span-full">
+          <Label size="small" color="primary" for="place-data">{$t('place_data')}</Label>
+          <GeocoderCredits id="place-data" credits={info.geocoderCredits} label={$t('place_data')} showNotices />
+        </div>
       {/if}
 
       <div class="col-span-full">

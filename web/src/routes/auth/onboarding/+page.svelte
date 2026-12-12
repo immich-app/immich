@@ -1,24 +1,34 @@
 <script lang="ts">
-  import { authManager } from '#lib/managers/auth-manager.svelte.ts';
-  import { createPreloadedQuery, executeMutation } from '#lib/queries/client.ts';
+  import { geocoderAdminOnboardingStepId } from '#lib/constants.ts';
+  import { createMutation, createPreloadedQuery, createQuery, withoutErrorToast } from '#lib/queries/client.ts';
   import { getServerConfigQuery } from '#lib/queries/server-info.query.ts';
   import { updateAdminOnboardingMutation } from '#lib/queries/system-metadata.query.ts';
-  import { setUserOnboardingMutation } from '#lib/queries/user.query.ts';
-  import { Route } from '#lib/route.ts';
-  import { OnboardingRole } from '#lib/types.ts';
+  import {
+    getMyAdminOnboardingQuery,
+    getUserOnboardingQuery,
+    setUserOnboardingMutation,
+    updateMyAdminOnboardingMutation,
+  } from '#lib/queries/user.query.ts';
+  import { getOnboardingSteps, getPendingAdminSteps, onboardingRoute } from '#lib/utils/onboarding.ts';
   import {
     mdiCellphoneArrowDownVariant,
     mdiCloudCheckOutline,
     mdiHarddisk,
     mdiIncognito,
+    mdiMapMarkerOutline,
     mdiThemeLightDark,
     mdiTranslate,
   } from '@mdi/js';
-  import { t } from 'svelte-i18n';
+  import type { MutationMeta } from '@tanstack/svelte-query';
+  import type { Component, Snippet } from 'svelte';
+  import { t, type Translations } from 'svelte-i18n';
   import { goto } from '$app/navigation';
   import { page } from '$app/state';
+  import type { PageData } from './$types';
+  import GeocoderDownloadChip from './GeocoderDownloadChip.svelte';
   import OnboardingBackup from './OnboardingBackup.svelte';
   import OnboardingCard from './OnboardingCard.svelte';
+  import OnboardingGeocoder from './OnboardingGeocoder.svelte';
   import OnboardingHello from './OnboardingHello.svelte';
   import OnboardingLanguage from './OnboardingLanguage.svelte';
   import OnboardingMobileApp from './OnboardingMobileApp.svelte';
@@ -27,151 +37,164 @@
   import OnboardingTheme from './OnboardingTheme.svelte';
   import OnboardingUserPrivacy from './OnboardingUserPrivacy.svelte';
 
-  const query = createPreloadedQuery(getServerConfigQuery);
-  const serverConfig = $derived(query.data);
+  let { data }: { data: PageData } = $props();
 
-  interface OnboardingStep {
-    name: string;
-    component:
-      | typeof OnboardingHello
-      | typeof OnboardingTheme
-      | typeof OnboardingStorageTemplate
-      | typeof OnboardingServerPrivacy
-      | typeof OnboardingUserPrivacy
-      | typeof OnboardingMobileApp
-      | typeof OnboardingLanguage;
-    role: OnboardingRole;
-    title?: string;
+  type StepActions = {
+    canSubmit?: () => boolean;
+    notice?: () => Snippet | undefined;
+    save?: () => Promise<unknown>;
+    submit?: () => Promise<unknown>;
+  };
+  type Step = {
+    component: Component<Record<string, never>, StepActions>;
+    title?: Translations;
     icon?: string;
-  }
+  };
 
-  const onboardingSteps: OnboardingStep[] = $derived([
-    { name: 'hello', component: OnboardingHello, role: OnboardingRole.USER },
-    {
-      name: 'theme',
-      component: OnboardingTheme,
-      role: OnboardingRole.USER,
-      title: $t('theme'),
-      icon: mdiThemeLightDark,
-    },
-    {
-      name: 'language',
-      component: OnboardingLanguage,
-      role: OnboardingRole.USER,
-      title: $t('language'),
-      icon: mdiTranslate,
-    },
-    {
-      name: 'server_privacy',
-      component: OnboardingServerPrivacy,
-      role: OnboardingRole.SERVER,
-      title: $t('server_privacy'),
-      icon: mdiIncognito,
-    },
-    {
-      name: 'user_privacy',
-      component: OnboardingUserPrivacy,
-      role: OnboardingRole.USER,
-      title: $t('user_privacy'),
-      icon: mdiIncognito,
-    },
-    {
-      name: 'storage_template',
+  const stepDetails: Record<string, Step> = {
+    hello: { component: OnboardingHello },
+    theme: { component: OnboardingTheme, title: 'theme', icon: mdiThemeLightDark },
+    language: { component: OnboardingLanguage, title: 'language', icon: mdiTranslate },
+    server_privacy: { component: OnboardingServerPrivacy, title: 'server_privacy', icon: mdiIncognito },
+    user_privacy: { component: OnboardingUserPrivacy, title: 'user_privacy', icon: mdiIncognito },
+    storage_template: {
       component: OnboardingStorageTemplate,
-      role: OnboardingRole.SERVER,
-      title: $t('admin.storage_template_settings'),
+      title: 'admin.storage_template_settings',
       icon: mdiHarddisk,
     },
-    {
-      name: 'backup',
-      component: OnboardingBackup,
-      role: OnboardingRole.SERVER,
-      title: $t('admin.backup_onboarding_title'),
-      icon: mdiCloudCheckOutline,
+    backup: { component: OnboardingBackup, title: 'admin.backup_onboarding_title', icon: mdiCloudCheckOutline },
+    mobile_app: { component: OnboardingMobileApp, title: 'mobile_app', icon: mdiCellphoneArrowDownVariant },
+    [geocoderAdminOnboardingStepId]: {
+      component: OnboardingGeocoder,
+      title: 'admin.geocoder_onboarding_title',
+      icon: mdiMapMarkerOutline,
     },
-    {
-      name: 'mobile_app',
-      component: OnboardingMobileApp,
-      role: OnboardingRole.USER,
-      title: $t('mobile_app'),
-      icon: mdiCellphoneArrowDownVariant,
-    },
-  ]);
-
-  const index = $derived.by(() => {
-    const stepState = page.url.searchParams.get('step');
-    const temporaryIndex = onboardingSteps.findIndex((step) => step.name === stepState);
-    return temporaryIndex === -1 ? 0 : temporaryIndex;
-  });
-  let userRole = $derived(
-    authManager.user.isAdmin && !serverConfig.isOnboarded ? OnboardingRole.SERVER : OnboardingRole.USER,
-  );
-
-  let onboardingStepCount = $derived(onboardingSteps.filter((step) => shouldRunStep(step.role)).length);
-  let onboardingProgress = $derived(
-    onboardingSteps.filter((step, i) => shouldRunStep(step.role) && i <= index).length - 1,
-  );
-
-  const shouldRunStep = (stepRole: OnboardingRole) => {
-    return (
-      stepRole === OnboardingRole.USER ||
-      (stepRole === OnboardingRole.SERVER && userRole === OnboardingRole.SERVER && !serverConfig.isOnboarded)
-    );
   };
 
-  const previousStepIndex = $derived(onboardingSteps.findLastIndex((step, i) => shouldRunStep(step.role) && i < index));
+  const server = createPreloadedQuery(getServerConfigQuery);
+  const user = createPreloadedQuery(getUserOnboardingQuery);
+  const progress = createQuery(() => ({ ...getMyAdminOnboardingQuery(), enabled: data.isAdmin }));
 
-  const nextStepIndex = $derived(onboardingSteps.findIndex((step, i) => shouldRunStep(step.role) && i > index));
+  let saving = $state(false);
+  let saveFailed = $state(false);
+  let stepActions = $state<StepActions>();
+  const pendingAdminSteps = $derived(
+    data.isAdmin ? getPendingAdminSteps(progress.data ?? null, server.data.isOnboarded) : [],
+  );
+  const steps = $derived(getOnboardingSteps(user.data.isOnboarded, pendingAdminSteps, data.newServerGeocoding));
+  const index = $derived(
+    Math.max(
+      0,
+      steps.findIndex((id) => id === page.url.searchParams.get('step')),
+    ),
+  );
+  const stepId = $derived(steps[index]);
+  const step = $derived(stepId ? stepDetails[stepId] : undefined);
+  const placeNames = $derived(stepId === geocoderAdminOnboardingStepId);
+  // The place names step reports a failure beside its buttons, so a toast would say it twice.
+  const reported = <T extends { meta?: MutationMeta }>(options: T) =>
+    placeNames ? withoutErrorToast(options) : options;
+  const updateProgress = createMutation(() => reported(updateMyAdminOnboardingMutation()));
+  const finishServer = createMutation(() => reported(updateAdminOnboardingMutation()));
+  const finishUser = createMutation(() => reported(setUserOnboardingMutation()));
+  const upgrade = $derived(placeNames && server.data.isOnboarded);
+  const StepComponent = $derived(step?.component);
+  const previousStep = $derived(steps[index - 1]);
+  const nextStep = $derived(steps[index + 1] ?? pendingAdminSteps.find((id) => id !== stepId));
+  const needsServerSetup = $derived(data.isAdmin && !server.data.isOnboarded);
+  const isAdminStep = $derived(stepId !== undefined && pendingAdminSteps.includes(stepId));
 
-  const finishUserOnboarding = () =>
-    executeMutation(setUserOnboardingMutation, [{ onboardingDto: { isOnboarded: true } }], {
-      onSuccess: () => void goto(Route.photos()),
-    });
+  const stepTitle = (id: string | undefined) => {
+    const title = id && stepDetails[id]?.title;
+    return title ? $t(title) : undefined;
+  };
 
-  const handleNextClicked = async () => {
-    if (nextStepIndex === -1) {
-      if (authManager.user.isAdmin) {
-        await executeMutation(updateAdminOnboardingMutation, [{ adminOnboardingUpdateDto: { isOnboarded: true } }], {
-          onSuccess: () => void finishUserOnboarding(),
-        });
+  $effect(() => {
+    if (!saving && !stepId && !needsServerSetup && user.data.isOnboarded) {
+      void goto(data.continueUrl, { replaceState: true });
+    }
+  });
+
+  const navigate = async (action: 'previous' | 'next' | 'skip') => {
+    const currentStep = stepId;
+    const next = nextStep;
+    const previous = previousStep;
+    saving = true;
+    saveFailed = false;
+    try {
+      if (action !== 'skip') {
+        await stepActions?.save?.();
+      }
+      if (action === 'previous') {
+        await goto(onboardingRoute(data.continueUrl, previous));
         return;
       }
-
-      await finishUserOnboarding();
-    } else {
-      await goto(Route.onboarding({ step: onboardingSteps[nextStepIndex].name }));
+      if (action === 'next') {
+        await stepActions?.submit?.();
+      }
+      if (currentStep && pendingAdminSteps.includes(currentStep) && progress.data) {
+        await updateProgress.mutateAsync([{ adminOnboardingProgressUpdateDto: { stepId: currentStep } }]);
+      }
+      if (!next && needsServerSetup) {
+        await finishServer.mutateAsync([{ adminOnboardingUpdateDto: { isOnboarded: true } }]);
+      }
+      if (!user.data.isOnboarded && (currentStep === 'mobile_app' || !next)) {
+        await finishUser.mutateAsync([{ onboardingDto: { isOnboarded: true } }]);
+      }
+      await goto(next ? onboardingRoute(data.continueUrl, next) : data.continueUrl, { replaceState: !next });
+    } catch {
+      saveFailed = true;
+    } finally {
+      saving = false;
     }
   };
-
-  const handlePrevious = async () => {
-    if (previousStepIndex === -1) {
-      return;
-    }
-
-    await goto(Route.onboarding({ step: onboardingSteps[previousStepIndex].name }));
-  };
-
-  const OnboardingStep = $derived(onboardingSteps[index].component);
 </script>
 
-<section id="onboarding-page" class="flex min-h-dvh min-w-dvw p-4">
+<section id="onboarding-page" class="flex min-w-0 p-4 {placeNames ? 'h-dvh' : 'min-h-dvh'}">
   <div class="flex w-full flex-col">
-    <div class="h-2 rounded-md bg-gray-300 dark:bg-gray-600">
+    {#if steps.length > 1 && !upgrade}
       <div
-        class="progress-bar h-2 rounded-md bg-primary transition-all duration-200 ease-out"
-        style="width: {(onboardingProgress / onboardingStepCount) * 100}%"
-      ></div>
-    </div>
-    <div class="m-auto flex w-[min(100%,800px)] place-content-center place-items-center py-8">
-      <OnboardingCard
-        title={onboardingSteps[index].title}
-        icon={onboardingSteps[index].icon}
-        onNext={handleNextClicked}
-        onPrevious={handlePrevious}
-        previousTitle={onboardingSteps[previousStepIndex]?.title}
-        nextTitle={onboardingSteps[nextStepIndex]?.title}
+        class="h-2 shrink-0 rounded-md bg-gray-300 dark:bg-gray-600"
+        role="progressbar"
+        aria-label={$t('setup_progress', { values: { step: index + 1, total: steps.length } })}
+        aria-valuemin={1}
+        aria-valuenow={index + 1}
+        aria-valuemax={steps.length}
       >
-        <OnboardingStep />
+        <div
+          class="progress-bar h-2 rounded-md bg-primary transition-all duration-200 ease-out"
+          style="width: {(index / steps.length) * 100}%"
+        ></div>
+      </div>
+    {/if}
+    {#if stepId === 'mobile_app' && data.isAdmin}<GeocoderDownloadChip />{/if}
+    <div
+      class="m-auto flex place-content-center place-items-center {placeNames
+        ? 'min-h-0 w-full max-w-[1100px] grow py-2'
+        : 'w-[min(100%,800px)] py-8'}"
+    >
+      <OnboardingCard
+        title={upgrade ? $t('admin.geocoder_upgrade_title') : stepTitle(stepId)}
+        {upgrade}
+        icon={step?.icon}
+        {placeNames}
+        saveFailed={placeNames && saveFailed}
+        notice={placeNames ? stepActions?.notice?.() : undefined}
+        disabled={saving}
+        nextDisabled={upgrade && !stepActions?.canSubmit?.()}
+        onNext={() => navigate('next')}
+        onSkip={!placeNames && isAdminStep && stepActions?.save ? () => navigate('skip') : undefined}
+        onPrevious={() => navigate('previous')}
+        previousTitle={upgrade ? undefined : stepTitle(previousStep)}
+        nextTitle={upgrade ? undefined : stepTitle(nextStep)}
+      >
+        {#if StepComponent}
+          {#key stepId}
+            {#if placeNames}<OnboardingGeocoder bind:this={stepActions} disabled={saving} />{:else}<StepComponent
+                bind:this={stepActions}
+              />{/if}
+          {/key}
+        {/if}
       </OnboardingCard>
     </div>
   </div>

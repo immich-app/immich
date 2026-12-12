@@ -10,6 +10,7 @@ concurrency:
 permissions: {}
 env:
   MISE_ENV: ci
+# TODO(release): replace the local geocoder-cities base image tags with the published <timestamp>@sha256 pins
 jobs:
   pre-job:
     runs-on: ubuntu-latest
@@ -95,7 +96,7 @@ jobs:
     if: ${{ fromJSON(needs.pre-job.outputs.should_run).native == true }}
     runs-on: ubuntu-latest
     container:
-      image: ghcr.io/immich-app/base-server-dev:202612070947@sha256:1b2038a667a298c943d8d9b9966029a73319a3b6b08b808edf5573b0b5e04a34
+      image: ghcr.io/immich-app/base-server-dev:geocoder-cities-20261204
     permissions:
       contents: read
     steps:
@@ -142,6 +143,9 @@ jobs:
 
       - name: Run tests
         run: mise //native:test
+
+      - name: Test the release Node addon
+        run: mise //native:node:test
 
       - name: Save Rust Cache
         id: cache-rust-save
@@ -192,7 +196,7 @@ jobs:
     if: ${{ fromJSON(needs.pre-job.outputs.should_run).server == true }}
     runs-on: ubuntu-latest
     container:
-      image: ghcr.io/immich-app/base-server-dev:202612070947@sha256:1b2038a667a298c943d8d9b9966029a73319a3b6b08b808edf5573b0b5e04a34
+      image: ghcr.io/immich-app/base-server-dev:geocoder-cities-20261204
     permissions:
       contents: read
     steps:
@@ -493,7 +497,7 @@ jobs:
     if: ${{ fromJSON(needs.pre-job.outputs.should_run).server == true }}
     runs-on: ubuntu-latest
     container:
-      image: ghcr.io/immich-app/base-server-dev:202612070947@sha256:1b2038a667a298c943d8d9b9966029a73319a3b6b08b808edf5573b0b5e04a34
+      image: ghcr.io/immich-app/base-server-dev:geocoder-cities-20261204
     permissions:
       contents: read
     defaults:
@@ -581,6 +585,16 @@ jobs:
           registry: ghcr.io
           username: ${{ github.repository_owner }}
           password: ${{ steps.token.outputs.token }}
+
+      - name: Fetch the geocoder fixture
+        env:
+          IMMICH_GEOCODER_FIXTURE_URL: ${{ vars.IMMICH_GEOCODER_FIXTURE_URL }}
+        run: |
+          if [ -z "$IMMICH_GEOCODER_FIXTURE_URL" ]; then
+            echo '::error::Set IMMICH_GEOCODER_FIXTURE_URL to the release download base URL of the geocoder fixture'
+            exit 1
+          fi
+          python3 -B geocoder/fixture.py geocoder/fixture
 
       - name: Start Docker Compose
         id: docker
@@ -676,6 +690,16 @@ jobs:
           registry: ghcr.io
           username: ${{ github.repository_owner }}
           password: ${{ steps.token.outputs.token }}
+
+      - name: Fetch the geocoder fixture
+        env:
+          IMMICH_GEOCODER_FIXTURE_URL: ${{ vars.IMMICH_GEOCODER_FIXTURE_URL }}
+        run: |
+          if [ -z "$IMMICH_GEOCODER_FIXTURE_URL" ]; then
+            echo '::error::Set IMMICH_GEOCODER_FIXTURE_URL to the release download base URL of the geocoder fixture'
+            exit 1
+          fi
+          python3 -B geocoder/fixture.py geocoder/fixture
 
       - name: Docker build
         id: docker
@@ -980,7 +1004,7 @@ jobs:
     name: OpenAPI Clients
     runs-on: ubuntu-latest
     container:
-      image: ghcr.io/immich-app/base-server-dev:202612070947@sha256:1b2038a667a298c943d8d9b9966029a73319a3b6b08b808edf5573b0b5e04a34
+      image: ghcr.io/immich-app/base-server-dev:geocoder-cities-20261204
     permissions:
       contents: read
     steps:
@@ -1033,7 +1057,7 @@ jobs:
     name: SQL Schema Checks
     runs-on: ubuntu-latest
     container:
-      image: ghcr.io/immich-app/base-server-dev:202612070947@sha256:1b2038a667a298c943d8d9b9966029a73319a3b6b08b808edf5573b0b5e04a34
+      image: ghcr.io/immich-app/base-server-dev:geocoder-cities-20261204
     permissions:
       contents: read
       packages: read

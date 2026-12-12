@@ -26,12 +26,12 @@ describe('/search', () => {
   let assetNotocactus: AssetMediaResponseDto;
   let assetSilver: AssetMediaResponseDto;
   let assetDensity: AssetMediaResponseDto;
-  // let assetPhiladelphia: AssetMediaResponseDto;
+  let assetPhiladelphia: AssetMediaResponseDto;
   // let assetOrychophragmus: AssetMediaResponseDto;
-  // let assetRidge: AssetMediaResponseDto;
+  let assetRidge: AssetMediaResponseDto;
   // let assetPolemonium: AssetMediaResponseDto;
   // let assetWood: AssetMediaResponseDto;
-  // let assetGlarus: AssetMediaResponseDto;
+  let assetGlarus: AssetMediaResponseDto;
   let assetHeic: AssetMediaResponseDto;
   let assetRocks: AssetMediaResponseDto;
   let assetOneJpg6: AssetMediaResponseDto;
@@ -129,10 +129,11 @@ describe('/search', () => {
       assetOneJpg5,
       assetSprings,
       assetDensity,
-      // assetGlarus,
-      // assetPhiladelphia,
+      assetGlarus,
+      assetPhiladelphia,
+      ,
       // assetOrychophragmus,
-      // assetRidge,
+      assetRidge,
       // assetPolemonium,
       // assetWood,
     ] = assets;
@@ -268,7 +269,7 @@ describe('/search', () => {
             visibility: AssetVisibility.Timeline,
             includeNull: true,
           },
-          assets: [assetLast],
+          assets: [assetLast, assetRidge, assetRocks, assetDenali],
         }),
       },
       {
@@ -289,7 +290,7 @@ describe('/search', () => {
             visibility: AssetVisibility.Timeline,
             includeNull: true,
           },
-          assets: [assetLast, assetNotocactus],
+          assets: [assetLast, assetRidge, assetPhiladelphia, assetDenali, assetGlarus],
         }),
       },
       {
@@ -480,11 +481,14 @@ describe('/search', () => {
 
       expect(status).toBe(200);
       expect(Array.isArray(body)).toBe(true);
-      if (Array.isArray(body)) {
-        expect(body.length).toBeGreaterThan(10);
-        expect(body[0].name).toEqual(expect.stringContaining(name));
-        expect(body[0].admin2name).toEqual(name);
-      }
+      expect(body[0]).toEqual({
+        name,
+        latitude: expect.closeTo(48.8535, 3),
+        longitude: expect.closeTo(2.3484, 3),
+        country: 'France',
+        countryCode: 'FR',
+        type: 'city',
+      });
     });
   });
 
@@ -557,20 +561,17 @@ describe('/search', () => {
         .get('/search/suggestions?type=state&includeNull=true')
         .set('Authorization', `Bearer ${admin.accessToken}`);
       expect(body).toEqual([
+        'Accra',
         'Andalusia',
-        'Glarus',
-        'Greater Accra',
+        'Berlin',
         'Havana',
-        'Île-de-France',
-        'Marrakesh-Safi',
-        'Mississippi',
+        'Marrakesh',
         'New York',
+        'Paris',
+        'Saint Petersburg',
         'Shanghai',
-        'State of Berlin',
-        'St. Petersburg',
+        'Singapore',
         'Tbilisi',
-        'Tokyo',
-        'Virginia',
         null,
       ]);
       expect(status).toBe(200);
@@ -581,20 +582,17 @@ describe('/search', () => {
         .get('/search/suggestions?type=state')
         .set('Authorization', `Bearer ${admin.accessToken}`);
       expect(body).toEqual([
+        'Accra',
         'Andalusia',
-        'Glarus',
-        'Greater Accra',
+        'Berlin',
         'Havana',
-        'Île-de-France',
-        'Marrakesh-Safi',
-        'Mississippi',
+        'Marrakesh',
         'New York',
+        'Paris',
+        'Saint Petersburg',
         'Shanghai',
-        'State of Berlin',
-        'St. Petersburg',
+        'Singapore',
         'Tbilisi',
-        'Tokyo',
-        'Virginia',
       ]);
       expect(status).toBe(200);
     });
@@ -609,16 +607,13 @@ describe('/search', () => {
         'Glarus',
         'Havana',
         'Marrakesh',
-        'Montalbán de Córdoba',
-        'New York City',
-        'Novena',
+        'New York',
         'Paris',
         'Philadelphia',
         'Saint Petersburg',
         'Shanghai',
-        'Stanley',
+        'Singapore',
         'Tbilisi',
-        'Tokyo',
         null,
       ]);
       expect(status).toBe(200);
@@ -634,16 +629,13 @@ describe('/search', () => {
         'Glarus',
         'Havana',
         'Marrakesh',
-        'Montalbán de Córdoba',
-        'New York City',
-        'Novena',
+        'New York',
         'Paris',
         'Philadelphia',
         'Saint Petersburg',
         'Shanghai',
-        'Stanley',
+        'Singapore',
         'Tbilisi',
-        'Tokyo',
       ]);
       expect(status).toBe(200);
     });

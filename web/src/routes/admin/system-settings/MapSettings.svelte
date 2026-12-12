@@ -1,4 +1,5 @@
 <script lang="ts">
+  import GeocoderSettings from '#lib/components/admin-settings/GeocoderSettings.svelte';
   import SettingAccordion from '#lib/components/shared-components/settings/SettingAccordion.svelte';
   import SettingInputField from '#lib/components/shared-components/settings/SettingInputField.svelte';
   import SettingSwitch from '#lib/components/shared-components/settings/SettingSwitch.svelte';
@@ -15,6 +16,8 @@
   const query = createPreloadedQuery(getAdminConfigQuery);
   const config = $derived(query.data);
 
+  let saveDisabled = $state(false);
+  let saving = $state(false);
   let configToEdit = $state(cloneDeep(config));
 </script>
 
@@ -54,7 +57,7 @@
           </div>
         </SettingAccordion>
 
-        <SettingAccordion key="reverse-geocoding" title={$t('admin.map_reverse_geocoding_settings')}>
+        <SettingAccordion compactOnMobile key="reverse-geocoding" title={$t('admin.map_reverse_geocoding_settings')}>
           {#snippet subtitleSnippet()}
             <p class="text-sm dark:text-immich-dark-fg">
               <FormatMessage key="admin.map_manage_reverse_geocoding_settings">
@@ -64,16 +67,27 @@
               </FormatMessage>
             </p>
           {/snippet}
-          <div class="ms-4 mt-4 flex flex-col gap-4">
+          <div class="mt-4 flex flex-col gap-4 sm:ms-4">
             <SettingSwitch
               title={$t('admin.map_reverse_geocoding_enable_description')}
               key="reverseGeocoding.enabled"
               bind:checked={configToEdit.reverseGeocoding.enabled}
             />
+
+            <hr />
+
+            <GeocoderSettings
+              bind:saveDisabled
+              disabled={saving}
+              bind:geocoder={configToEdit.reverseGeocoding.geocoder}
+              saved={config.reverseGeocoding.geocoder}
+              enabled={configToEdit.reverseGeocoding.enabled}
+              savedEnabled={config.reverseGeocoding.enabled}
+            />
           </div>
         </SettingAccordion>
 
-        <SystemConfigButtonRow bind:configToEdit keys={['map', 'reverseGeocoding']} />
+        <SystemConfigButtonRow {saveDisabled} bind:saving bind:configToEdit keys={['map', 'reverseGeocoding']} />
       </div>
     </form>
   </div>

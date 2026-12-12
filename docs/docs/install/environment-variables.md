@@ -117,6 +117,37 @@ Information on the current workers can be found [here](/administration/jobs-work
 | `IMMICH_HOST` | Listening host |                 `0.0.0.0`                  | server, machine learning |
 | `IMMICH_PORT` | Listening port | `2283` (server), `3003` (machine learning) | server, machine learning |
 
+## Reverse geocoding
+
+| Variable                   | Description                                                                                                                    |      Default       | Containers | Workers            |
+| :------------------------- | :----------------------------------------------------------------------------------------------------------------------------- | :----------------: | :--------- | :----------------- |
+| `IMMICH_GEOCODER_LOCATION` | Writable folder for the downloaded place dataset, its updates and scratch files. Use a local disk<sup>\*1</sup>                | `<media>/geocoder` | server     | api, microservices |
+| `NODE_USE_ENV_PROXY`       | Set to `1` to send the server's HTTP requests, such as dataset downloads, through `HTTP_PROXY` and `HTTPS_PROXY`<sup>\*2</sup> |                    | server     | api, microservices |
+| `NODE_EXTRA_CA_CERTS`      | Path to a PEM file with extra certificate authorities to trust for HTTPS requests                                              |                    | server     | api, microservices |
+
+\*1: See [network filesystems](/features/reverse-geocoding.md#network-filesystems) and [disk space](/features/reverse-geocoding.md#disk-space).
+
+\*2: List local services such as the machine learning container in `NO_PROXY`. See [proxies and private certificate authorities](/features/reverse-geocoding.md#proxies-and-private-certificate-authorities).
+
+These [config properties](#system-config) control reverse geocoding:
+
+| Property                                      | Variable                                                      |                                Default                                |
+| :-------------------------------------------- | :------------------------------------------------------------ | :-------------------------------------------------------------------: |
+| `reverseGeocoding.enabled`                    | `IMMICH_CONFIG_REVERSE_GEOCODING_ENABLED`                     |                                `true`                                 |
+| `reverseGeocoding.geocoder.preset`            | `IMMICH_CONFIG_REVERSE_GEOCODING_GEOCODER_PRESET`             |                               `cities`                                |
+| `reverseGeocoding.geocoder.updates`           | `IMMICH_CONFIG_REVERSE_GEOCODING_GEOCODER_UPDATES`            |                               `mirror`                                |
+| `reverseGeocoding.geocoder.mirrorUrl`         | `IMMICH_CONFIG_REVERSE_GEOCODING_GEOCODER_MIRROR_URL`         | `https://geoshenanigans-reverse-geocoding.t3.tigrisfiles.io/geocoder` |
+| `reverseGeocoding.geocoder.customize.region`  | `IMMICH_CONFIG_REVERSE_GEOCODING_GEOCODER_CUSTOMIZE_REGION`   |                                `null`                                 |
+| `reverseGeocoding.geocoder.customize.mode`    | `IMMICH_CONFIG_REVERSE_GEOCODING_GEOCODER_CUSTOMIZE_MODE`     |                                `null`                                 |
+| `reverseGeocoding.geocoder.customize.quality` | `IMMICH_CONFIG_REVERSE_GEOCODING_GEOCODER_CUSTOMIZE_QUALITY`  |                                `null`                                 |
+| `reverseGeocoding.geocoder.customize.poiTier` | `IMMICH_CONFIG_REVERSE_GEOCODING_GEOCODER_CUSTOMIZE_POI_TIER` |                                `null`                                 |
+| `reverseGeocoding.geocoder.customize.water`   | `IMMICH_CONFIG_REVERSE_GEOCODING_GEOCODER_CUSTOMIZE_WATER`    |                                `null`                                 |
+| `reverseGeocoding.geocoder.customize.names`   | `IMMICH_CONFIG_REVERSE_GEOCODING_GEOCODER_CUSTOMIZE_NAMES`    |                                `null`                                 |
+| `nightlyTasks.geocoderUpdate`                 | `IMMICH_CONFIG_NIGHTLY_TASKS_GEOCODER_UPDATE`                 |                                `true`                                 |
+| `job.geocoding.concurrency`                   | `IMMICH_CONFIG_JOB_GEOCODING_CONCURRENCY`                     |                                  `1`                                  |
+
+The presets are `cities`, `standard` (Places and landmarks), `streets` and `max` (Maximum quality). Set `updates` to `off` to stop dataset downloads. A `customize` property left at `null` follows the preset. The [reverse geocoding](/features/reverse-geocoding.md#datasets) page lists their values.
+
 ## Database
 
 | Variable                            | Description                                                                            |  Default   | Containers                     |

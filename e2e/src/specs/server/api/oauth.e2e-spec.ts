@@ -73,7 +73,10 @@ const loginWithOAuth = async (sub: OAuthUser | string, redirectUri?: string) => 
 
 const setupOAuth = async (token: string, dto: Partial<AdminConfigOAuthDto>) => {
   const options = { headers: asBearerAuth(token) };
-  const [defaults, { machineLearning }] = await Promise.all([getConfigDefaults(options), getConfig(options)]);
+  const [defaults, { machineLearning, reverseGeocoding }] = await Promise.all([
+    getConfigDefaults(options),
+    getConfig(options),
+  ]);
   const merged = {
     ...defaults.oauth,
     buttonText: 'Login with Immich',
@@ -85,6 +88,10 @@ const setupOAuth = async (token: string, dto: Partial<AdminConfigOAuthDto>) => {
   const adminConfigDto = {
     ...defaults,
     machineLearning: { ...defaults.machineLearning, enabled: machineLearning.enabled },
+    reverseGeocoding: {
+      ...defaults.reverseGeocoding,
+      geocoder: { ...defaults.reverseGeocoding.geocoder, updates: reverseGeocoding.geocoder.updates },
+    },
     oauth: merged,
   };
   await updateConfig({ adminConfigDto }, options);

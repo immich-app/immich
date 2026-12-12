@@ -8,6 +8,7 @@
     title: string;
     subtitle?: string;
     key: string;
+    compactOnMobile?: boolean;
     isOpen?: boolean;
     autoScrollTo?: boolean;
     icon?: string;
@@ -19,6 +20,7 @@
     title,
     subtitle = '',
     key,
+    compactOnMobile = false,
     isOpen = $bindable(false),
     autoScrollTo = false,
     icon = '',
@@ -55,9 +57,9 @@
 </script>
 
 <div
-  class="mt-4 rounded-2xl border-2 border-primary/20 px-6 py-4 transition-all {isOpen
-    ? 'border-primary/60 shadow-md'
-    : ''}"
+  class="mt-4 rounded-2xl border-2 border-primary/20 py-4 transition-all {compactOnMobile
+    ? 'px-3.5 sm:px-6'
+    : 'px-6'} {isOpen ? 'border-primary/60 shadow-md' : ''}"
   bind:this={accordionElement}
 >
   <button
@@ -101,7 +103,7 @@
   </button>
 
   {#if isOpen}
-    <ul transition:slide={{ duration: 150 }} class="ms-4 mb-2">
+    <ul transition:slide={{ duration: 150 }} class="mb-2 {compactOnMobile ? 'sm:ms-4' : 'ms-4'}">
       {@render children?.()}
     </ul>
   {/if}

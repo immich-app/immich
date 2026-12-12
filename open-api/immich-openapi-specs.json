@@ -872,6 +872,340 @@
         "x-immich-state": "Alpha"
       }
     },
+    "/admin/geocoder/download/cancel": {
+      "post": {
+        "operationId": "cancelGeocoderDownload",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GeocoderDownloadCancelDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          },
+          {
+            "api_key": []
+          }
+        ],
+        "summary": "Cancel the active geocoder download",
+        "tags": [
+          "System metadata"
+        ],
+        "x-immich-admin-only": true,
+        "x-immich-history": [
+          {
+            "state": "Added",
+            "version": "v3.5.0"
+          },
+          {
+            "state": "Alpha",
+            "version": "v3.5.0"
+          }
+        ],
+        "x-immich-permission": "job.create",
+        "x-immich-state": "Alpha"
+      }
+    },
+    "/admin/geocoder/geocode-requests": {
+      "post": {
+        "description": "Re-geocode GPS assets that still have GeoNames place names against the saved dataset selection, now or once that selection is installed.",
+        "operationId": "createGeocodeRequest",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GeocodeRequestCreateDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GeocodeRequestResponseDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          },
+          {
+            "api_key": []
+          }
+        ],
+        "summary": "Request re-geocoding of assets with legacy place names",
+        "tags": [
+          "System metadata"
+        ],
+        "x-immich-admin-only": true,
+        "x-immich-history": [
+          {
+            "state": "Added",
+            "version": "v3.5.0"
+          },
+          {
+            "state": "Alpha",
+            "version": "v3.5.0"
+          }
+        ],
+        "x-immich-permission": "job.create",
+        "x-immich-state": "Alpha"
+      }
+    },
+    "/admin/geocoder/legacy-count": {
+      "get": {
+        "operationId": "getGeocoderLegacyCount",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GeocoderLegacyCountResponseDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          },
+          {
+            "api_key": []
+          }
+        ],
+        "summary": "Count assets with GPS and place names from GeoNames",
+        "tags": [
+          "System metadata"
+        ],
+        "x-immich-admin-only": true,
+        "x-immich-history": [
+          {
+            "state": "Added",
+            "version": "v3.5.0"
+          },
+          {
+            "state": "Alpha",
+            "version": "v3.5.0"
+          }
+        ],
+        "x-immich-permission": "systemMetadata.read",
+        "x-immich-state": "Alpha"
+      }
+    },
+    "/admin/geocoder/presets": {
+      "get": {
+        "description": "List the dataset presets with their sizes for the given Customise overrides, from the mirror or the bundled dataset.",
+        "operationId": "getGeocoderPresets",
+        "parameters": [
+          {
+            "description": "Include recent nightly download sizes (default true)",
+            "in": "query",
+            "name": "includeNightly",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "Coverage override",
+            "in": "query",
+            "name": "mode",
+            "required": false,
+            "schema": {
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          {
+            "description": "Names override",
+            "in": "query",
+            "name": "names",
+            "required": false,
+            "schema": {
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          {
+            "description": "POI tier override",
+            "in": "query",
+            "name": "poiTier",
+            "required": false,
+            "schema": {
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          {
+            "description": "Precision override",
+            "in": "query",
+            "name": "quality",
+            "required": false,
+            "schema": {
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          {
+            "description": "Retry missing nightly download sizes immediately",
+            "in": "query",
+            "name": "refreshNightly",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "Region override",
+            "in": "query",
+            "name": "region",
+            "required": false,
+            "schema": {
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          {
+            "description": "Preview the dataset catalog with this update setting",
+            "in": "query",
+            "name": "updates",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/GeocoderUpdates"
+            }
+          },
+          {
+            "description": "Water override",
+            "in": "query",
+            "name": "water",
+            "required": false,
+            "schema": {
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GeocoderPresetsResponseDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          },
+          {
+            "api_key": []
+          }
+        ],
+        "summary": "Get geocoder presets",
+        "tags": [
+          "System metadata"
+        ],
+        "x-immich-admin-only": true,
+        "x-immich-history": [
+          {
+            "state": "Added",
+            "version": "v3.5.0"
+          },
+          {
+            "state": "Alpha",
+            "version": "v3.5.0"
+          }
+        ],
+        "x-immich-permission": "systemMetadata.read",
+        "x-immich-state": "Alpha"
+      }
+    },
+    "/admin/geocoder/status": {
+      "get": {
+        "description": "Read the serving dataset and the last dataset update status.",
+        "operationId": "getGeocoderStatus",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GeocoderStatusResponseDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          },
+          {
+            "api_key": []
+          }
+        ],
+        "summary": "Get geocoder status",
+        "tags": [
+          "System metadata"
+        ],
+        "x-immich-admin-only": true,
+        "x-immich-history": [
+          {
+            "state": "Added",
+            "version": "v3.5.0"
+          },
+          {
+            "state": "Alpha",
+            "version": "v3.5.0"
+          }
+        ],
+        "x-immich-permission": "systemMetadata.read",
+        "x-immich-state": "Alpha"
+      }
+    },
     "/admin/integrity/report": {
       "get": {
         "description": "Get all flagged items by integrity report type",
@@ -12374,6 +12708,154 @@
         "x-immich-state": "Stable"
       }
     },
+    "/search/geo-summary": {
+      "get": {
+        "description": "Retrieve asset counts and a cover image for the requested countries, cities and landmarks the user has images in. This endpoint is used by the explore and places pages.",
+        "operationId": "getGeoSummary",
+        "parameters": [
+          {
+            "description": "Lists to fill; the others come back empty",
+            "in": "query",
+            "name": "groups",
+            "required": true,
+            "schema": {
+              "items": {
+                "$ref": "#/components/schemas/GeoSummaryGroup"
+              },
+              "type": "array"
+            }
+          },
+          {
+            "description": "Maximum number of entries in each list",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "maximum": 9007199254740991,
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SearchGeoSummaryResponseDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          },
+          {
+            "api_key": []
+          }
+        ],
+        "summary": "Retrieve geo summary",
+        "tags": [
+          "Search"
+        ],
+        "x-immich-history": [
+          {
+            "state": "Added",
+            "version": "v3.5.0"
+          },
+          {
+            "state": "Alpha",
+            "version": "v3.5.0"
+          }
+        ],
+        "x-immich-permission": "asset.read",
+        "x-immich-state": "Alpha"
+      }
+    },
+    "/search/landmarks": {
+      "get": {
+        "description": "Retrieve a page of the landmarks the user has images at, most assets first, each with an asset count and a cover image. This endpoint is used by the landmarks page.",
+        "operationId": "getLandmarks",
+        "parameters": [
+          {
+            "description": "Cursor for the next page of results",
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          {
+            "description": "Text to find in the landmark, city or state, ignoring case and accents",
+            "in": "query",
+            "name": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Number of results to return",
+            "in": "query",
+            "name": "size",
+            "required": false,
+            "schema": {
+              "default": 250,
+              "maximum": 1000,
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SearchLandmarksResponseDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          },
+          {
+            "api_key": []
+          }
+        ],
+        "summary": "Retrieve landmarks",
+        "tags": [
+          "Search"
+        ],
+        "x-immich-history": [
+          {
+            "state": "Added",
+            "version": "v3.5.0"
+          },
+          {
+            "state": "Alpha",
+            "version": "v3.5.0"
+          }
+        ],
+        "x-immich-permission": "asset.read",
+        "x-immich-state": "Alpha"
+      }
+    },
     "/search/large-assets": {
       "post": {
         "deprecated": true,
@@ -13400,6 +13882,51 @@
         "operationId": "searchPlaces",
         "parameters": [
           {
+            "description": "Accept-Language preferences, used when the serving search engine supports them",
+            "in": "query",
+            "name": "lang",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "x-immich-history": [
+              {
+                "state": "Added",
+                "version": "v3.5.0"
+              }
+            ]
+          },
+          {
+            "description": "Bias latitude, used together with lon",
+            "in": "query",
+            "name": "lat",
+            "required": false,
+            "schema": {
+              "type": "number"
+            },
+            "x-immich-history": [
+              {
+                "state": "Added",
+                "version": "v3.5.0"
+              }
+            ]
+          },
+          {
+            "description": "Bias longitude, used together with lat",
+            "in": "query",
+            "name": "lon",
+            "required": false,
+            "schema": {
+              "type": "number"
+            },
+            "x-immich-history": [
+              {
+                "state": "Added",
+                "version": "v3.5.0"
+              }
+            ]
+          },
+          {
             "description": "Place name to search for",
             "in": "query",
             "name": "name",
@@ -13407,6 +13934,21 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "description": "Bias zoom, used with lat and lon",
+            "in": "query",
+            "name": "zoom",
+            "required": false,
+            "schema": {
+              "type": "number"
+            },
+            "x-immich-history": [
+              {
+                "state": "Added",
+                "version": "v3.5.0"
+              }
+            ]
           }
         ],
         "responses": {
@@ -16346,7 +16888,8 @@
     },
     "/system-metadata/reverse-geocoding-state": {
       "get": {
-        "description": "Retrieve the current state of the reverse geocoding import.",
+        "deprecated": true,
+        "description": "Retrieve the build date and name of the place dataset this worker serves.",
         "operationId": "getReverseGeocodingState",
         "parameters": [],
         "responses": {
@@ -16374,7 +16917,8 @@
         ],
         "summary": "Retrieve reverse geocoding state",
         "tags": [
-          "System metadata"
+          "System metadata",
+          "Deprecated"
         ],
         "x-immich-admin-only": true,
         "x-immich-history": [
@@ -16389,10 +16933,15 @@
           {
             "state": "Stable",
             "version": "v2"
+          },
+          {
+            "replacementId": "getGeocoderStatus",
+            "state": "Deprecated",
+            "version": "v3.5.0"
           }
         ],
         "x-immich-permission": "systemMetadata.read",
-        "x-immich-state": "Stable"
+        "x-immich-state": "Deprecated"
       }
     },
     "/system-metadata/version-check-state": {
@@ -17867,6 +18416,101 @@
         ],
         "x-immich-permission": "user.update",
         "x-immich-state": "Stable"
+      }
+    },
+    "/users/me/admin-onboarding": {
+      "get": {
+        "description": "Retrieve pending onboarding steps for the current administrator.",
+        "operationId": "getMyAdminOnboarding",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminOnboardingProgressResponseDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          },
+          {
+            "api_key": []
+          }
+        ],
+        "summary": "Get my admin onboarding progress",
+        "tags": [
+          "Users"
+        ],
+        "x-immich-admin-only": true,
+        "x-immich-history": [
+          {
+            "state": "Added",
+            "version": "v3.4.0"
+          },
+          {
+            "state": "Beta",
+            "version": "v3.4.0"
+          }
+        ],
+        "x-immich-permission": "userOnboarding.read",
+        "x-immich-state": "Beta"
+      },
+      "patch": {
+        "description": "Mark an onboarding step as seen by the current administrator.",
+        "operationId": "updateMyAdminOnboarding",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdminOnboardingProgressUpdateDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          },
+          {
+            "api_key": []
+          }
+        ],
+        "summary": "Update my admin onboarding progress",
+        "tags": [
+          "Users"
+        ],
+        "x-immich-admin-only": true,
+        "x-immich-history": [
+          {
+            "state": "Added",
+            "version": "v3.4.0"
+          },
+          {
+            "state": "Beta",
+            "version": "v3.4.0"
+          }
+        ],
+        "x-immich-permission": "userOnboarding.update",
+        "x-immich-state": "Beta"
       }
     },
     "/users/me/calendar-heatmap": {
@@ -20043,6 +20687,92 @@
         ],
         "type": "object"
       },
+      "AdminConfigGeocoderCustomizeDto": {
+        "properties": {
+          "mode": {
+            "description": "Coverage override",
+            "minLength": 1,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "names": {
+            "description": "Names override",
+            "minLength": 1,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "poiTier": {
+            "description": "POI tier override",
+            "minLength": 1,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "quality": {
+            "description": "Precision override",
+            "minLength": 1,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "region": {
+            "description": "Region override",
+            "minLength": 1,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "water": {
+            "description": "Water override",
+            "minLength": 1,
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "mode",
+          "names",
+          "poiTier",
+          "quality",
+          "region",
+          "water"
+        ],
+        "type": "object"
+      },
+      "AdminConfigGeocoderDto": {
+        "properties": {
+          "customize": {
+            "$ref": "#/components/schemas/AdminConfigGeocoderCustomizeDto"
+          },
+          "mirrorUrl": {
+            "description": "Trusted dataset mirror base URL",
+            "format": "uri",
+            "type": "string"
+          },
+          "preset": {
+            "$ref": "#/components/schemas/GeocoderPreset"
+          },
+          "updates": {
+            "$ref": "#/components/schemas/GeocoderUpdates"
+          }
+        },
+        "required": [
+          "customize",
+          "mirrorUrl",
+          "preset",
+          "updates"
+        ],
+        "type": "object"
+      },
       "AdminConfigImageDto": {
         "properties": {
           "colorspace": {
@@ -20153,6 +20883,9 @@
           "faceDetection": {
             "$ref": "#/components/schemas/AdminConfigJobSettingsDto"
           },
+          "geocoding": {
+            "$ref": "#/components/schemas/AdminConfigJobSettingsDto"
+          },
           "integrityCheck": {
             "$ref": "#/components/schemas/AdminConfigJobSettingsDto"
           },
@@ -20194,6 +20927,7 @@
           "backgroundTask",
           "editor",
           "faceDetection",
+          "geocoding",
           "integrityCheck",
           "library",
           "metadataExtraction",
@@ -20413,6 +21147,10 @@
             "description": "Generate memories",
             "type": "boolean"
           },
+          "geocoderUpdate": {
+            "description": "Check the geocoder dataset for updates",
+            "type": "boolean"
+          },
           "missingThumbnails": {
             "description": "Missing thumbnails",
             "type": "boolean"
@@ -20431,6 +21169,7 @@
           "clusterNewFaces",
           "databaseCleanup",
           "generateMemories",
+          "geocoderUpdate",
           "missingThumbnails",
           "startTime",
           "syncQuotaUsage"
@@ -20662,10 +21401,14 @@
           "enabled": {
             "description": "Enabled",
             "type": "boolean"
+          },
+          "geocoder": {
+            "$ref": "#/components/schemas/AdminConfigGeocoderDto"
           }
         },
         "required": [
-          "enabled"
+          "enabled",
+          "geocoder"
         ],
         "type": "object"
       },
@@ -20853,6 +21596,34 @@
         },
         "required": [
           "deleteDelay"
+        ],
+        "type": "object"
+      },
+      "AdminOnboardingProgressResponseDto": {
+        "properties": {
+          "pendingSteps": {
+            "description": "Pending admin onboarding step IDs in display order",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "pendingSteps"
+        ],
+        "type": "object"
+      },
+      "AdminOnboardingProgressUpdateDto": {
+        "properties": {
+          "stepId": {
+            "description": "ID of the completed or skipped admin onboarding step",
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "stepId"
         ],
         "type": "object"
       },
@@ -22063,6 +22834,71 @@
         "required": [
           "assetIds",
           "name"
+        ],
+        "type": "object"
+      },
+      "AssetLocationDto": {
+        "description": "Geocoder answer for the stored coordinates",
+        "properties": {
+          "answer": {
+            "$ref": "#/components/schemas/GeocodeAnswerDto"
+          },
+          "countryCode": {
+            "description": "Display country code (ISO 3166-1 alpha-2)",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "datasetBuild": {
+            "description": "Publication date of the answering dataset",
+            "format": "date",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
+            "type": "string"
+          },
+          "datasetVersion": {
+            "description": "Build version of the answering dataset",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "landmark": {
+            "description": "Landmark on the location line",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "landmarkSource": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/GeocodeLandmarkSource"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "preset": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/GeocoderPreset"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Preset of the answering dataset, or null for an unknown preset"
+          }
+        },
+        "required": [
+          "answer",
+          "countryCode",
+          "datasetBuild",
+          "datasetVersion",
+          "landmark",
+          "landmarkSource",
+          "preset"
         ],
         "type": "object"
       },
@@ -23871,6 +24707,21 @@
               "null"
             ]
           },
+          "location": {
+            "$ref": "#/components/schemas/AssetLocationDto",
+            "description": "Geocoder answer for the stored coordinates, when a lookup was recorded",
+            "x-immich-history": [
+              {
+                "state": "Added",
+                "version": "v3.5.0"
+              },
+              {
+                "state": "Alpha",
+                "version": "v3.5.0"
+              }
+            ],
+            "x-immich-state": "Alpha"
+          },
           "longitude": {
             "default": null,
             "description": "GPS longitude",
@@ -23993,6 +24844,1108 @@
           }
         },
         "type": "object"
+      },
+      "GeoSummaryCityDto": {
+        "description": "Assets in one city of one state and country",
+        "properties": {
+          "assetCount": {
+            "description": "Number of assets in the group",
+            "maximum": 9007199254740991,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "city": {
+            "description": "City name",
+            "type": "string"
+          },
+          "country": {
+            "description": "Country name",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "coverAssetId": {
+            "description": "ID of an image in the group",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
+            "type": "string"
+          },
+          "state": {
+            "description": "State/Province name",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "assetCount",
+          "city",
+          "country",
+          "coverAssetId",
+          "state"
+        ],
+        "type": "object"
+      },
+      "GeoSummaryCountryDto": {
+        "description": "Assets in one country",
+        "properties": {
+          "assetCount": {
+            "description": "Number of assets in the group",
+            "maximum": 9007199254740991,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "country": {
+            "description": "Country name",
+            "type": "string"
+          },
+          "coverAssetId": {
+            "description": "ID of an image in the group",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "assetCount",
+          "country",
+          "coverAssetId"
+        ],
+        "type": "object"
+      },
+      "GeoSummaryGroup": {
+        "description": "List of the geo summary",
+        "enum": [
+          "countries",
+          "cities",
+          "landmarks"
+        ],
+        "type": "string"
+      },
+      "GeoSummaryLandmarkDto": {
+        "description": "Assets at one landmark of one city",
+        "properties": {
+          "assetCount": {
+            "description": "Number of assets in the group",
+            "maximum": 9007199254740991,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "city": {
+            "description": "City name",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "countryCode": {
+            "description": "Display country code (ISO 3166-1 alpha-2)",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "coverAssetId": {
+            "description": "ID of an image in the group",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
+            "type": "string"
+          },
+          "landmark": {
+            "description": "Landmark name",
+            "type": "string"
+          },
+          "state": {
+            "description": "State/Province name",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "assetCount",
+          "city",
+          "countryCode",
+          "coverAssetId",
+          "landmark",
+          "state"
+        ],
+        "type": "object"
+      },
+      "GeocodeAddressDto": {
+        "description": "Address parts of the geocoder answer",
+        "properties": {
+          "borough": {
+            "description": "Borough",
+            "type": "string"
+          },
+          "city": {
+            "description": "City",
+            "type": "string"
+          },
+          "cityBlock": {
+            "description": "City block",
+            "type": "string"
+          },
+          "cityDistrict": {
+            "description": "City district",
+            "type": "string"
+          },
+          "country": {
+            "description": "Country name as answered",
+            "type": "string"
+          },
+          "countryCode": {
+            "description": "Country code as answered",
+            "type": "string"
+          },
+          "county": {
+            "description": "County",
+            "type": "string"
+          },
+          "district": {
+            "description": "District",
+            "type": "string"
+          },
+          "farm": {
+            "description": "Farm",
+            "type": "string"
+          },
+          "hamlet": {
+            "description": "Hamlet",
+            "type": "string"
+          },
+          "houseNumber": {
+            "description": "House number",
+            "type": "string"
+          },
+          "isolatedDwelling": {
+            "description": "Isolated dwelling",
+            "type": "string"
+          },
+          "landmark": {
+            "description": "Landmark",
+            "type": "string"
+          },
+          "locality": {
+            "description": "Locality",
+            "type": "string"
+          },
+          "municipality": {
+            "description": "Municipality",
+            "type": "string"
+          },
+          "neighbourhood": {
+            "description": "Neighbourhood",
+            "type": "string"
+          },
+          "postalCity": {
+            "description": "Postal city",
+            "type": "string"
+          },
+          "postcode": {
+            "description": "Postcode",
+            "type": "string"
+          },
+          "province": {
+            "description": "Province",
+            "type": "string"
+          },
+          "quarter": {
+            "description": "Quarter",
+            "type": "string"
+          },
+          "region": {
+            "description": "Region",
+            "type": "string"
+          },
+          "road": {
+            "description": "Road",
+            "type": "string"
+          },
+          "square": {
+            "description": "Square",
+            "type": "string"
+          },
+          "state": {
+            "description": "State",
+            "type": "string"
+          },
+          "stateDistrict": {
+            "description": "State district",
+            "type": "string"
+          },
+          "suburb": {
+            "description": "Suburb",
+            "type": "string"
+          },
+          "town": {
+            "description": "Town",
+            "type": "string"
+          },
+          "village": {
+            "description": "Village",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "GeocodeAnswerDto": {
+        "description": "Stored geocoder answer",
+        "properties": {
+          "address": {
+            "$ref": "#/components/schemas/GeocodeAddressDto"
+          },
+          "displayName": {
+            "description": "Full display address",
+            "type": "string"
+          },
+          "island": {
+            "$ref": "#/components/schemas/GeocodeFeatureDto"
+          },
+          "licence": {
+            "description": "Data licence, present whenever the answer has an address",
+            "type": "string"
+          },
+          "places": {
+            "description": "Places of interest near the point, in answer order",
+            "items": {
+              "$ref": "#/components/schemas/GeocodePlaceDto"
+            },
+            "type": "array"
+          },
+          "water": {
+            "$ref": "#/components/schemas/GeocodeFeatureDto"
+          }
+        },
+        "type": "object"
+      },
+      "GeocodeFeatureDto": {
+        "description": "Water or island feature containing the point",
+        "properties": {
+          "class": {
+            "description": "OpenStreetMap key of the feature",
+            "type": "string"
+          },
+          "landmark": {
+            "description": "Whether the feature can name the location",
+            "type": "boolean"
+          },
+          "name": {
+            "description": "Feature name",
+            "type": "string"
+          },
+          "type": {
+            "description": "OpenStreetMap value of the feature",
+            "type": "string"
+          }
+        },
+        "required": [
+          "class",
+          "name",
+          "type"
+        ],
+        "type": "object"
+      },
+      "GeocodeLandmarkSource": {
+        "description": "Answer field that supplied the landmark",
+        "enum": [
+          "poi",
+          "water",
+          "island"
+        ],
+        "type": "string"
+      },
+      "GeocodePlaceDto": {
+        "description": "Place of interest near the point",
+        "properties": {
+          "category": {
+            "description": "Place category",
+            "type": "string"
+          },
+          "distanceM": {
+            "description": "Distance from the point in metres",
+            "format": "double",
+            "type": "number"
+          },
+          "name": {
+            "description": "Place name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "category",
+          "distanceM",
+          "name"
+        ],
+        "type": "object"
+      },
+      "GeocodeRequestCreateDto": {
+        "properties": {
+          "customize": {
+            "$ref": "#/components/schemas/AdminConfigGeocoderCustomizeDto"
+          },
+          "preset": {
+            "$ref": "#/components/schemas/GeocoderPreset"
+          },
+          "requestId": {
+            "description": "Request ID that deduplicates repeated submissions",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "customize",
+          "preset",
+          "requestId"
+        ],
+        "type": "object"
+      },
+      "GeocodeRequestDto": {
+        "description": "Re-geocode request that waits for its dataset",
+        "properties": {
+          "preset": {
+            "$ref": "#/components/schemas/GeocoderPreset"
+          },
+          "requestId": {
+            "description": "Request ID that deduplicates repeated submissions",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
+            "type": "string"
+          },
+          "requestedAt": {
+            "description": "When the request was recorded",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "preset",
+          "requestId",
+          "requestedAt"
+        ],
+        "type": "object"
+      },
+      "GeocodeRequestResponseDto": {
+        "properties": {
+          "queued": {
+            "description": "Whether the run started, or waits for the selected dataset to be ready",
+            "type": "boolean"
+          },
+          "requestId": {
+            "description": "Request ID",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "queued",
+          "requestId"
+        ],
+        "type": "object"
+      },
+      "GeocoderAxesDto": {
+        "description": "Customise values the catalog offers",
+        "properties": {
+          "mode": {
+            "description": "Values offered for this axis",
+            "items": {
+              "$ref": "#/components/schemas/GeocoderAxisValueDto"
+            },
+            "type": "array"
+          },
+          "names": {
+            "description": "Values offered for this axis",
+            "items": {
+              "$ref": "#/components/schemas/GeocoderAxisValueDto"
+            },
+            "type": "array"
+          },
+          "poiTier": {
+            "description": "Values offered for this axis",
+            "items": {
+              "$ref": "#/components/schemas/GeocoderAxisValueDto"
+            },
+            "type": "array"
+          },
+          "quality": {
+            "description": "Values offered for this axis",
+            "items": {
+              "$ref": "#/components/schemas/GeocoderAxisValueDto"
+            },
+            "type": "array"
+          },
+          "region": {
+            "description": "Values offered for this axis",
+            "items": {
+              "$ref": "#/components/schemas/GeocoderAxisValueDto"
+            },
+            "type": "array"
+          },
+          "water": {
+            "description": "Values offered for this axis",
+            "items": {
+              "$ref": "#/components/schemas/GeocoderAxisValueDto"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "mode",
+          "names",
+          "poiTier",
+          "quality",
+          "region",
+          "water"
+        ],
+        "type": "object"
+      },
+      "GeocoderAxisValueDto": {
+        "properties": {
+          "count": {
+            "description": "Number of features published for this axis value",
+            "maximum": 9007199254740991,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "countByRegion": {
+            "additionalProperties": {
+              "maximum": 9007199254740991,
+              "minimum": 0,
+              "type": "integer"
+            },
+            "description": "Number of features published for this axis value in each region",
+            "propertyNames": {
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "label": {
+            "description": "Label from the dataset catalog",
+            "type": "string"
+          },
+          "precisionMeters": {
+            "description": "Boundary precision in meters",
+            "format": "double",
+            "minimum": 0,
+            "type": "number"
+          },
+          "value": {
+            "description": "Axis value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "label",
+          "value"
+        ],
+        "type": "object"
+      },
+      "GeocoderConstraintDto": {
+        "properties": {
+          "requires": {
+            "$ref": "#/components/schemas/GeocoderSelectionPartDto",
+            "description": "Options the rule then requires"
+          },
+          "when": {
+            "$ref": "#/components/schemas/GeocoderSelectionPartDto",
+            "description": "Options that bring the rule in"
+          }
+        },
+        "required": [
+          "requires",
+          "when"
+        ],
+        "type": "object"
+      },
+      "GeocoderCreditDto": {
+        "description": "Data source credit",
+        "properties": {
+          "id": {
+            "description": "Source identifier",
+            "type": "string"
+          },
+          "licence": {
+            "description": "Licence name",
+            "type": "string"
+          },
+          "licenceUrl": {
+            "description": "Licence URL",
+            "type": "string"
+          },
+          "notices": {
+            "description": "Notices the licence requires",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "text": {
+            "description": "Attribution text",
+            "type": "string"
+          },
+          "url": {
+            "description": "Source URL",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "licence",
+          "notices",
+          "text",
+          "url"
+        ],
+        "type": "object"
+      },
+      "GeocoderDownloadCancelDto": {
+        "properties": {
+          "lastCheck": {
+            "description": "Start of the check whose download should stop",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "lastCheck"
+        ],
+        "type": "object"
+      },
+      "GeocoderGenerationDto": {
+        "properties": {
+          "buildDate": {
+            "description": "Dataset publication date",
+            "format": "date",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
+            "type": "string"
+          },
+          "bytes": {
+            "description": "Uncompressed dataset size in bytes",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "custom": {
+            "description": "Whether the serving selection differs from its preset defaults",
+            "type": "boolean"
+          },
+          "name": {
+            "description": "Serving generation identifier",
+            "type": "string"
+          },
+          "preset": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/GeocoderPreset"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Serving preset, or null for an unrecognized publisher preset"
+          },
+          "selection": {
+            "$ref": "#/components/schemas/GeocoderSelectionDto"
+          },
+          "source": {
+            "$ref": "#/components/schemas/GeocoderSource"
+          }
+        },
+        "required": [
+          "buildDate",
+          "bytes",
+          "custom",
+          "name",
+          "preset",
+          "selection",
+          "source"
+        ],
+        "type": "object"
+      },
+      "GeocoderLegacyCountResponseDto": {
+        "properties": {
+          "count": {
+            "description": "Assets with GPS and place names from GeoNames",
+            "maximum": 9007199254740991,
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "count"
+        ],
+        "type": "object"
+      },
+      "GeocoderPhase": {
+        "description": "Dataset job phase",
+        "enum": [
+          "checking",
+          "downloading",
+          "patching",
+          "verifying",
+          "ready",
+          "error"
+        ],
+        "type": "string"
+      },
+      "GeocoderPlaceSearch": {
+        "description": "Place search state of this worker",
+        "enum": [
+          "ready",
+          "building",
+          "error",
+          "unavailable"
+        ],
+        "type": "string"
+      },
+      "GeocoderPreset": {
+        "description": "Geocoder dataset preset",
+        "enum": [
+          "cities",
+          "standard",
+          "streets",
+          "max"
+        ],
+        "type": "string"
+      },
+      "GeocoderPresetDto": {
+        "properties": {
+          "available": {
+            "description": "Whether the dataset catalog offers this preset",
+            "type": "boolean"
+          },
+          "bundled": {
+            "description": "Whether the bundled dataset holds this selection",
+            "type": "boolean"
+          },
+          "custom": {
+            "description": "Whether picking this preset is a Custom selection, because the config file sets an option",
+            "type": "boolean"
+          },
+          "diskBytes": {
+            "description": "Bytes the installed dataset uses, including search",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "downloadBytes": {
+            "description": "Bytes a full install downloads",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "error": {
+            "description": "Why this selection cannot be installed",
+            "type": "string"
+          },
+          "nightlyBytes": {
+            "description": "Download for the most recent single patch update",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "preset": {
+            "$ref": "#/components/schemas/GeocoderPreset"
+          },
+          "recommendedMemoryBytes": {
+            "description": "Free memory recommended by the publisher for this selection",
+            "maximum": 9007199254740991,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "selection": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/GeocoderSelectionDto"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Selection with the overrides applied"
+          },
+          "updateBytes": {
+            "description": "Free bytes a full install needs while the current data serves",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "updateBytesPending": {
+            "description": "Whether the free bytes the next update of the serving dataset needs are still being sized",
+            "type": "boolean"
+          },
+          "updateSeconds": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/GeocoderUpdateSecondsDto"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Measured update times for this preset"
+          }
+        },
+        "required": [
+          "available",
+          "bundled",
+          "custom",
+          "diskBytes",
+          "downloadBytes",
+          "nightlyBytes",
+          "preset",
+          "selection",
+          "updateBytes",
+          "updateBytesPending",
+          "updateSeconds"
+        ],
+        "type": "object"
+      },
+      "GeocoderPresetsResponseDto": {
+        "properties": {
+          "axes": {
+            "$ref": "#/components/schemas/GeocoderAxesDto"
+          },
+          "catalogDate": {
+            "description": "Build date of the dataset catalog",
+            "format": "date",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "constraints": {
+            "description": "Rules of the dataset catalog on which options go together",
+            "items": {
+              "$ref": "#/components/schemas/GeocoderConstraintDto"
+            },
+            "type": "array"
+          },
+          "freeBytes": {
+            "description": "Estimated free space on the dataset volume",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "presets": {
+            "items": {
+              "$ref": "#/components/schemas/GeocoderPresetDto"
+            },
+            "type": "array"
+          },
+          "seedDate": {
+            "description": "Build date of the bundled dataset",
+            "format": "date",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "seedDiskBytes": {
+            "description": "Disk space occupied by bundled Cities and its search index",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "axes",
+          "catalogDate",
+          "constraints",
+          "freeBytes",
+          "presets",
+          "seedDate"
+        ],
+        "type": "object"
+      },
+      "GeocoderSelectionDto": {
+        "description": "Resolved dataset selection",
+        "properties": {
+          "mode": {
+            "description": "Coverage mode",
+            "type": "string"
+          },
+          "names": {
+            "description": "Place name coverage",
+            "type": "string"
+          },
+          "poiTier": {
+            "description": "Point of interest tier",
+            "type": "string"
+          },
+          "quality": {
+            "description": "Geometry precision",
+            "type": "string"
+          },
+          "region": {
+            "description": "Region identifier",
+            "type": "string"
+          },
+          "water": {
+            "description": "Water coverage",
+            "type": "string"
+          }
+        },
+        "required": [
+          "mode",
+          "names",
+          "poiTier",
+          "quality",
+          "region",
+          "water"
+        ],
+        "type": "object"
+      },
+      "GeocoderSelectionPartDto": {
+        "description": "Options of a dataset selection",
+        "properties": {
+          "mode": {
+            "description": "Coverage mode",
+            "type": "string"
+          },
+          "names": {
+            "description": "Place name coverage",
+            "type": "string"
+          },
+          "poiTier": {
+            "description": "Point of interest tier",
+            "type": "string"
+          },
+          "quality": {
+            "description": "Geometry precision",
+            "type": "string"
+          },
+          "region": {
+            "description": "Region identifier",
+            "type": "string"
+          },
+          "water": {
+            "description": "Water coverage",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "GeocoderSource": {
+        "description": "Origin of the serving generation",
+        "enum": [
+          "bundled",
+          "live"
+        ],
+        "type": "string"
+      },
+      "GeocoderStatusResponseDto": {
+        "properties": {
+          "badGeneration": {
+            "description": "Generation quarantined after an integrity failure",
+            "type": "string"
+          },
+          "credits": {
+            "description": "Credits for the serving dataset",
+            "items": {
+              "$ref": "#/components/schemas/GeocoderCreditDto"
+            },
+            "type": "array"
+          },
+          "desiredPreset": {
+            "$ref": "#/components/schemas/GeocoderPreset"
+          },
+          "desiredSelection": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/GeocoderSelectionDto"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Requested selection, when it can be resolved"
+          },
+          "download": {
+            "description": "Current dataset download",
+            "properties": {
+              "custom": {
+                "description": "Whether this download uses customized dataset options",
+                "type": "boolean"
+              },
+              "downloadedBytes": {
+                "description": "Compressed bytes received",
+                "maximum": 9007199254740991,
+                "minimum": 0,
+                "type": "integer"
+              },
+              "percent": {
+                "description": "Percentage of compressed dataset bytes received",
+                "maximum": 100,
+                "minimum": 0,
+                "type": "integer"
+              },
+              "preset": {
+                "$ref": "#/components/schemas/GeocoderPreset"
+              },
+              "remainingSeconds": {
+                "description": "Estimated seconds remaining at the observed transfer rate",
+                "maximum": 9007199254740991,
+                "minimum": 0,
+                "type": "integer"
+              },
+              "totalBytes": {
+                "description": "Compressed bytes in the download",
+                "maximum": 9007199254740991,
+                "minimum": 0,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "percent",
+              "preset"
+            ],
+            "type": "object"
+          },
+          "enabled": {
+            "description": "Whether this worker serves geocoder data",
+            "type": "boolean"
+          },
+          "error": {
+            "description": "Dataset error or filesystem warning",
+            "type": "string"
+          },
+          "geocodeRequest": {
+            "$ref": "#/components/schemas/GeocodeRequestDto",
+            "description": "Re-geocode request waiting for the selected dataset"
+          },
+          "installQueued": {
+            "description": "Whether the configured dataset has an outstanding install job",
+            "type": "boolean"
+          },
+          "lastAudit": {
+            "description": "Start of the latest completed integrity audit",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
+            "type": "string"
+          },
+          "lastCheck": {
+            "description": "Start of the latest update check",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
+            "type": "string"
+          },
+          "networkFilesystem": {
+            "description": "Whether the dataset is on a network filesystem",
+            "type": "boolean"
+          },
+          "phase": {
+            "$ref": "#/components/schemas/GeocoderPhase",
+            "description": "Latest dataset job phase"
+          },
+          "placeSearch": {
+            "$ref": "#/components/schemas/GeocoderPlaceSearch",
+            "description": "Whether place search answers on this worker"
+          },
+          "requiredBytes": {
+            "description": "Bytes required to stage the update",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "selectionUnpublished": {
+            "description": "Whether the latest check failed because the mirror publishes no dataset for the configured options",
+            "type": "boolean"
+          },
+          "serving": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/GeocoderGenerationDto"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Generation currently open on this worker"
+          },
+          "shortfall": {
+            "description": "Additional free bytes required to stage the update",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "credits",
+          "desiredPreset",
+          "desiredSelection",
+          "enabled",
+          "networkFilesystem",
+          "placeSearch",
+          "serving"
+        ],
+        "type": "object"
+      },
+      "GeocoderUpdateSecondsDto": {
+        "properties": {
+          "hdd": {
+            "description": "Low and high update times in seconds",
+            "items": {
+              "maximum": 9007199254740991,
+              "minimum": 0,
+              "type": "integer"
+            },
+            "maxItems": 2,
+            "minItems": 2,
+            "type": "array"
+          },
+          "ssd": {
+            "description": "Low and high update times in seconds",
+            "items": {
+              "maximum": 9007199254740991,
+              "minimum": 0,
+              "type": "integer"
+            },
+            "maxItems": 2,
+            "minItems": 2,
+            "type": "array"
+          }
+        },
+        "required": [
+          "hdd",
+          "ssd"
+        ],
+        "type": "object"
+      },
+      "GeocoderUpdates": {
+        "description": "Source of dataset updates",
+        "enum": [
+          "off",
+          "mirror"
+        ],
+        "type": "string"
       },
       "HlsVideoResolution": {
         "description": "HLS video resolution",
@@ -24187,6 +26140,8 @@
           "AssetEncodeVideoQueueAll",
           "AssetEncodeVideo",
           "AssetEmptyTrash",
+          "AssetGeocode",
+          "AssetGeocodeQueueAll",
           "AssetExtractMetadataQueueAll",
           "AssetExtractMetadata",
           "AssetFileMigration",
@@ -24242,7 +26197,11 @@
           "IntegrityChecksumFiles",
           "IntegrityChecksumFilesRefresh",
           "IntegrityDeleteReportType",
-          "IntegrityDeleteReports"
+          "IntegrityDeleteReports",
+          "GeocoderInstall",
+          "GeocoderUpdate",
+          "GeocoderCleanup",
+          "GeocoderSeedSearch"
         ],
         "type": "string"
       },
@@ -24619,7 +26578,8 @@
           "integrity-checksum-mismatch-refresh",
           "integrity-missing-files-delete-all",
           "integrity-untracked-files-delete-all",
-          "integrity-checksum-mismatch-delete-all"
+          "integrity-checksum-mismatch-delete-all",
+          "geocoder-update"
         ],
         "type": "string"
       },
@@ -24644,6 +26604,21 @@
             "format": "uuid",
             "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
             "type": "string"
+          },
+          "landmark": {
+            "description": "Landmark on the location line, when the geocoder named one",
+            "type": "string",
+            "x-immich-history": [
+              {
+                "state": "Added",
+                "version": "v3.5.0"
+              },
+              {
+                "state": "Alpha",
+                "version": "v3.5.0"
+              }
+            ],
+            "x-immich-state": "Alpha"
           },
           "lat": {
             "description": "Latitude",
@@ -24688,6 +26663,42 @@
               "string",
               "null"
             ]
+          },
+          "displayName": {
+            "description": "Full display address",
+            "type": [
+              "string",
+              "null"
+            ],
+            "x-immich-history": [
+              {
+                "state": "Added",
+                "version": "v3.5.0"
+              },
+              {
+                "state": "Alpha",
+                "version": "v3.5.0"
+              }
+            ],
+            "x-immich-state": "Alpha"
+          },
+          "landmark": {
+            "description": "Landmark on the location line",
+            "type": [
+              "string",
+              "null"
+            ],
+            "x-immich-history": [
+              {
+                "state": "Added",
+                "version": "v3.5.0"
+              },
+              {
+                "state": "Alpha",
+                "version": "v3.5.0"
+              }
+            ],
+            "x-immich-state": "Alpha"
           },
           "state": {
             "description": "State/Province name",
@@ -27491,6 +29502,26 @@
             "description": "Administrative level 2 name (county/district)",
             "type": "string"
           },
+          "country": {
+            "description": "Country name",
+            "type": "string",
+            "x-immich-history": [
+              {
+                "state": "Added",
+                "version": "v3.5.0"
+              }
+            ]
+          },
+          "countryCode": {
+            "description": "ISO alpha-2 country code",
+            "type": "string",
+            "x-immich-history": [
+              {
+                "state": "Added",
+                "version": "v3.5.0"
+              }
+            ]
+          },
           "latitude": {
             "description": "Latitude coordinate",
             "format": "double",
@@ -27504,6 +29535,16 @@
           "name": {
             "description": "Place name",
             "type": "string"
+          },
+          "type": {
+            "description": "Place type",
+            "type": "string",
+            "x-immich-history": [
+              {
+                "state": "Added",
+                "version": "v3.5.0"
+              }
+            ]
           }
         },
         "required": [
@@ -27972,7 +30013,9 @@
           "ocr",
           "workflow",
           "integrityCheck",
-          "editor"
+          "editor",
+          "geocoderDataset",
+          "geocoding"
         ],
         "type": "string"
       },
@@ -28122,6 +30165,12 @@
           "facialRecognition": {
             "$ref": "#/components/schemas/QueueResponseLegacyDto"
           },
+          "geocoderDataset": {
+            "$ref": "#/components/schemas/QueueResponseLegacyDto"
+          },
+          "geocoding": {
+            "$ref": "#/components/schemas/QueueResponseLegacyDto"
+          },
           "integrityCheck": {
             "$ref": "#/components/schemas/QueueResponseLegacyDto"
           },
@@ -28169,6 +30218,8 @@
           "editor",
           "faceDetection",
           "facialRecognition",
+          "geocoderDataset",
+          "geocoding",
           "integrityCheck",
           "library",
           "metadataExtraction",
@@ -28974,14 +31025,14 @@
       "ReverseGeocodingStateResponseDto": {
         "properties": {
           "lastImportFileName": {
-            "description": "Last import file name",
+            "description": "Name of the served place dataset",
             "type": [
               "string",
               "null"
             ]
           },
           "lastUpdate": {
-            "description": "Last update timestamp",
+            "description": "Build date of the served place dataset",
             "type": [
               "string",
               "null"
@@ -29313,6 +31364,72 @@
         },
         "type": "object"
       },
+      "SearchGeoSummaryResponseDto": {
+        "properties": {
+          "cities": {
+            "description": "Cities with images, in name order",
+            "items": {
+              "$ref": "#/components/schemas/GeoSummaryCityDto"
+            },
+            "type": "array"
+          },
+          "countries": {
+            "description": "Countries with images, most assets first; empty while the geocoder is off",
+            "items": {
+              "$ref": "#/components/schemas/GeoSummaryCountryDto"
+            },
+            "type": "array"
+          },
+          "geocoded": {
+            "description": "Whether any summarized asset has a geocoder answer",
+            "type": "boolean"
+          },
+          "landmarks": {
+            "description": "Landmarks with images, most assets first; empty while the geocoder is off",
+            "items": {
+              "$ref": "#/components/schemas/GeoSummaryLandmarkDto"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "cities",
+          "countries",
+          "geocoded",
+          "landmarks"
+        ],
+        "type": "object"
+      },
+      "SearchLandmarksResponseDto": {
+        "properties": {
+          "items": {
+            "description": "Landmarks with images, most assets first; empty while the geocoder is off",
+            "items": {
+              "$ref": "#/components/schemas/GeoSummaryLandmarkDto"
+            },
+            "type": "array"
+          },
+          "nextCursor": {
+            "description": "Cursor for the next page of results",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "total": {
+            "description": "Number of landmarks that match the query",
+            "maximum": 9007199254740991,
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "nextCursor",
+          "total"
+        ],
+        "type": "object"
+      },
       "SearchOrder": {
         "properties": {
           "direction": {
@@ -29397,6 +31514,24 @@
           "ffmpeg": {
             "description": "FFmpeg version",
             "type": "string"
+          },
+          "geocoderCredits": {
+            "description": "Sources of the place names, when a geocoder dataset is serving",
+            "items": {
+              "$ref": "#/components/schemas/GeocoderCreditDto"
+            },
+            "type": "array",
+            "x-immich-history": [
+              {
+                "state": "Added",
+                "version": "v3.5.0"
+              },
+              {
+                "state": "Alpha",
+                "version": "v3.5.0"
+              }
+            ],
+            "x-immich-state": "Alpha"
           },
           "imagemagick": {
             "description": "ImageMagick version",
@@ -29577,14 +31712,16 @@
           1,
           2,
           3,
-          4
+          4,
+          5
         ],
         "type": "integer",
         "x-enum-varnames": [
           "FeatureLevel",
           "Passkeys",
           "SyncPendingReset",
-          "AlbumPinning"
+          "AlbumPinning",
+          "SyncAssetExifGeocode"
         ]
       },
       "ServerFeaturesDto": {
@@ -32625,6 +34762,356 @@
             "format": "double",
             "type": [
               "number",
+              "null"
+            ]
+          },
+          "geocodeAddressBorough": {
+            "description": "Geocoder address borough",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "geocodeAddressCity": {
+            "description": "Geocoder address city",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "geocodeAddressCityBlock": {
+            "description": "Geocoder address city block",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "geocodeAddressCityDistrict": {
+            "description": "Geocoder address city district",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "geocodeAddressCountry": {
+            "description": "Geocoder address country as answered",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "geocodeAddressCountryCode": {
+            "description": "Geocoder address country code as answered",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "geocodeAddressCounty": {
+            "description": "Geocoder address county",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "geocodeAddressDistrict": {
+            "description": "Geocoder address district",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "geocodeAddressFarm": {
+            "description": "Geocoder address farm",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "geocodeAddressHamlet": {
+            "description": "Geocoder address hamlet",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "geocodeAddressHouseNumber": {
+            "description": "Geocoder address house number",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "geocodeAddressIsolatedDwelling": {
+            "description": "Geocoder address isolated dwelling",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "geocodeAddressLandmark": {
+            "description": "Geocoder address landmark",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "geocodeAddressLocality": {
+            "description": "Geocoder address locality",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "geocodeAddressMunicipality": {
+            "description": "Geocoder address municipality",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "geocodeAddressNeighbourhood": {
+            "description": "Geocoder address neighbourhood",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "geocodeAddressPostalCity": {
+            "description": "Geocoder address postal city",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "geocodeAddressPostcode": {
+            "description": "Geocoder address postcode",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "geocodeAddressProvince": {
+            "description": "Geocoder address province",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "geocodeAddressQuarter": {
+            "description": "Geocoder address quarter",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "geocodeAddressRegion": {
+            "description": "Geocoder address region",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "geocodeAddressRoad": {
+            "description": "Geocoder address road",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "geocodeAddressSquare": {
+            "description": "Geocoder address square",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "geocodeAddressState": {
+            "description": "Geocoder address state",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "geocodeAddressStateDistrict": {
+            "description": "Geocoder address state district",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "geocodeAddressSuburb": {
+            "description": "Geocoder address suburb",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "geocodeAddressTown": {
+            "description": "Geocoder address town",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "geocodeAddressVillage": {
+            "description": "Geocoder address village",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "geocodeCountryCode": {
+            "description": "Display country code (ISO 3166-1 alpha-2)",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "geocodeDatasetBuild": {
+            "description": "Publication date of the answering dataset",
+            "format": "date",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "geocodeDatasetVersion": {
+            "description": "Build version of the answering dataset",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "geocodeDisplayName": {
+            "description": "Geocoder full display address",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "geocodeIslandClass": {
+            "description": "OpenStreetMap key of the island",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "geocodeIslandLandmark": {
+            "description": "Whether the island can name the location",
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "geocodeIslandName": {
+            "description": "Name of the island containing the point",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "geocodeIslandType": {
+            "description": "OpenStreetMap value of the island",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "geocodeLandmark": {
+            "description": "Landmark on the location line",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "geocodeLandmarkSource": {
+            "description": "Source of the landmark: poi, water or island",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "geocodeLicence": {
+            "description": "Geocoder answer licence",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "geocodePlaceCategories": {
+            "description": "Categories of nearby places, in answer order",
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "geocodePlaceDistancesM": {
+            "description": "Distances of nearby places in metres, in answer order",
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "geocodePlaceNames": {
+            "description": "Names of nearby places, in answer order",
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "geocodePreset": {
+            "description": "Preset of the answering dataset",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "geocodeSelection": {
+            "description": "Fingerprint of the answering dataset selection",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "geocodeWaterClass": {
+            "description": "OpenStreetMap key of the water feature",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "geocodeWaterLandmark": {
+            "description": "Whether the water feature can name the location",
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "geocodeWaterName": {
+            "description": "Name of the water feature containing the point",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "geocodeWaterType": {
+            "description": "OpenStreetMap value of the water feature",
+            "type": [
+              "string",
               "null"
             ]
           },

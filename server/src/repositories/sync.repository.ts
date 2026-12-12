@@ -3,7 +3,7 @@ import { sql, type Kysely } from 'kysely';
 import { InjectKysely } from 'nestjs-kysely';
 import { TransactionHandle, columns } from 'src/database.js';
 import { DummyValue, GenerateSql } from 'src/decorators.js';
-import { MemoryType } from 'src/enum.js';
+import { MemoryType, UserMetadataKeySchema } from 'src/enum.js';
 import { DB } from 'src/schema/index.js';
 import type { SyncAck } from 'src/types.js';
 
@@ -806,6 +806,8 @@ class UserMetadataSync extends BaseSync {
     return this.auditQuery('user_metadata_audit', options)
       .select(['id', 'userId', 'key'])
       .where('userId', '=', options.userId)
+      .where('key', 'in', UserMetadataKeySchema.options)
+      .$narrowType<{ key: (typeof UserMetadataKeySchema.options)[number] }>()
       .stream();
   }
 
@@ -818,6 +820,8 @@ class UserMetadataSync extends BaseSync {
     return this.upsertQuery('user_metadata', options)
       .select(['userId', 'key', 'value', 'updateId'])
       .where('userId', '=', options.userId)
+      .where('key', 'in', UserMetadataKeySchema.options)
+      .$narrowType<{ key: (typeof UserMetadataKeySchema.options)[number] }>()
       .stream();
   }
 }

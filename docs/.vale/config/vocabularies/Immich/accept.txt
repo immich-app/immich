@@ -9,7 +9,7 @@
 (?i)env
 (?i)favorit(ed|ing)
 (?i)filesize
-(?i)geocod(e|ed|ing)
+(?i)geocod(e|ed|er|ing)
 (?i)gitignored
 (?i)healthcheck
 (?i)immich(?:[-_.][a-z0-9]+)+
@@ -53,6 +53,7 @@ DTOs
 Elkhart
 English
 FFmpeg
+GeoNames
 Git
 GitHub
 Gmail
@@ -110,5 +111,6 @@ Vultr
 Weblate
 WebP
 WhatsApp
+Wikidata
 Windows
 WireGuard

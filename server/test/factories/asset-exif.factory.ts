@@ -1,5 +1,6 @@
 import { Selectable } from 'kysely';
 import { AssetExifTable } from 'src/schema/tables/asset-exif.table.js';
+import { emptyLocation } from 'src/utils/geocode.js';
 import { AssetExifLike } from 'test/factories/types.js';
 import { factory } from 'test/small.factory.js';
 
@@ -12,6 +13,8 @@ export class AssetExifFactory {
 
   static from(dto: AssetExifLike = {}) {
     return new AssetExifFactory({
+      ...emptyLocation,
+      geocodeDatasetBuild: null,
       updatedAt: factory.date(),
       updateId: factory.uuid(),
       assetId: factory.uuid(),

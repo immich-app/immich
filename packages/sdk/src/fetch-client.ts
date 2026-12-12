@@ -169,6 +169,7 @@ export type AdminConfigJobDto = {
     backgroundTask: AdminConfigJobSettingsDto;
     editor: AdminConfigJobSettingsDto;
     faceDetection: AdminConfigJobSettingsDto;
+    geocoding: AdminConfigJobSettingsDto;
     integrityCheck: AdminConfigJobSettingsDto;
     library: AdminConfigJobSettingsDto;
     metadataExtraction: AdminConfigJobSettingsDto;
@@ -281,6 +282,8 @@ export type AdminConfigNightlyTasksDto = {
     databaseCleanup: boolean;
     /** Generate memories */
     generateMemories: boolean;
+    /** Check the geocoder dataset for updates */
+    geocoderUpdate: boolean;
     /** Missing thumbnails */
     missingThumbnails: boolean;
     /** Start time (HH:MM) */
@@ -386,9 +389,31 @@ export type AdminConfigPasswordLoginDto = {
     /** Enabled */
     enabled: boolean;
 };
+export type AdminConfigGeocoderCustomizeDto = {
+    /** Coverage override */
+    mode: string | null;
+    /** Names override */
+    names: string | null;
+    /** POI tier override */
+    poiTier: string | null;
+    /** Precision override */
+    quality: string | null;
+    /** Region override */
+    region: string | null;
+    /** Water override */
+    water: string | null;
+};
+export type AdminConfigGeocoderDto = {
+    customize: AdminConfigGeocoderCustomizeDto;
+    /** Trusted dataset mirror base URL */
+    mirrorUrl: string;
+    preset: GeocoderPreset;
+    updates: GeocoderUpdates;
+};
 export type AdminConfigReverseGeocodingDto = {
     /** Enabled */
     enabled: boolean;
+    geocoder: AdminConfigGeocoderDto;
 };
 export type AdminConfigServerDto = {
     /** External domain */
@@ -524,6 +549,219 @@ export type DatabaseBackupListResponseDto = {
 export type DatabaseBackupUploadDto = {
     /** Database backup file */
     file?: Blob;
+};
+export type GeocoderDownloadCancelDto = {
+    /** Start of the check whose download should stop */
+    lastCheck: string;
+};
+export type GeocodeRequestCreateDto = {
+    customize: AdminConfigGeocoderCustomizeDto;
+    preset: GeocoderPreset;
+    /** Request ID that deduplicates repeated submissions */
+    requestId: string;
+};
+export type GeocodeRequestResponseDto = {
+    /** Whether the run started, or waits for the selected dataset to be ready */
+    queued: boolean;
+    /** Request ID */
+    requestId: string;
+};
+export type GeocoderLegacyCountResponseDto = {
+    /** Assets with GPS and place names from GeoNames */
+    count: number;
+};
+export type GeocoderAxisValueDto = {
+    /** Number of features published for this axis value */
+    count?: number;
+    /** Number of features published for this axis value in each region */
+    countByRegion?: {
+        [key: string]: number;
+    };
+    /** Label from the dataset catalog */
+    label: string;
+    /** Boundary precision in meters */
+    precisionMeters?: number;
+    /** Axis value */
+    value: string;
+};
+export type GeocoderAxesDto = {
+    /** Values offered for this axis */
+    mode: GeocoderAxisValueDto[];
+    /** Values offered for this axis */
+    names: GeocoderAxisValueDto[];
+    /** Values offered for this axis */
+    poiTier: GeocoderAxisValueDto[];
+    /** Values offered for this axis */
+    quality: GeocoderAxisValueDto[];
+    /** Values offered for this axis */
+    region: GeocoderAxisValueDto[];
+    /** Values offered for this axis */
+    water: GeocoderAxisValueDto[];
+};
+export type GeocoderSelectionPartDto = {
+    /** Coverage mode */
+    mode?: string;
+    /** Place name coverage */
+    names?: string;
+    /** Point of interest tier */
+    poiTier?: string;
+    /** Geometry precision */
+    quality?: string;
+    /** Region identifier */
+    region?: string;
+    /** Water coverage */
+    water?: string;
+};
+export type GeocoderConstraintDto = {
+    /** Options the rule then requires */
+    requires: GeocoderSelectionPartDto;
+    /** Options that bring the rule in */
+    when: GeocoderSelectionPartDto;
+};
+export type GeocoderSelectionDto = {
+    /** Coverage mode */
+    mode: string;
+    /** Place name coverage */
+    names: string;
+    /** Point of interest tier */
+    poiTier: string;
+    /** Geometry precision */
+    quality: string;
+    /** Region identifier */
+    region: string;
+    /** Water coverage */
+    water: string;
+};
+export type GeocoderUpdateSecondsDto = {
+    /** Low and high update times in seconds */
+    hdd: number[];
+    /** Low and high update times in seconds */
+    ssd: number[];
+};
+export type GeocoderPresetDto = {
+    /** Whether the dataset catalog offers this preset */
+    available: boolean;
+    /** Whether the bundled dataset holds this selection */
+    bundled: boolean;
+    /** Whether picking this preset is a Custom selection, because the config file sets an option */
+    custom: boolean;
+    /** Bytes the installed dataset uses, including search */
+    diskBytes: number | null;
+    /** Bytes a full install downloads */
+    downloadBytes: number | null;
+    /** Why this selection cannot be installed */
+    error?: string;
+    /** Download for the most recent single patch update */
+    nightlyBytes: number | null;
+    preset: GeocoderPreset;
+    /** Free memory recommended by the publisher for this selection */
+    recommendedMemoryBytes?: number;
+    /** Selection with the overrides applied */
+    selection: GeocoderSelectionDto | null;
+    /** Free bytes a full install needs while the current data serves */
+    updateBytes: number | null;
+    /** Whether the free bytes the next update of the serving dataset needs are still being sized */
+    updateBytesPending: boolean;
+    /** Measured update times for this preset */
+    updateSeconds: GeocoderUpdateSecondsDto | null;
+};
+export type GeocoderPresetsResponseDto = {
+    axes: GeocoderAxesDto;
+    /** Build date of the dataset catalog */
+    catalogDate: string | null;
+    /** Rules of the dataset catalog on which options go together */
+    constraints: GeocoderConstraintDto[];
+    /** Estimated free space on the dataset volume */
+    freeBytes: number | null;
+    presets: GeocoderPresetDto[];
+    /** Build date of the bundled dataset */
+    seedDate: string | null;
+    /** Disk space occupied by bundled Cities and its search index */
+    seedDiskBytes?: number | null;
+};
+export type GeocoderCreditDto = {
+    /** Source identifier */
+    id: string;
+    /** Licence name */
+    licence: string;
+    /** Licence URL */
+    licenceUrl?: string;
+    /** Notices the licence requires */
+    notices: string[];
+    /** Attribution text */
+    text: string;
+    /** Source URL */
+    url: string;
+};
+export type GeocodeRequestDto = {
+    preset: GeocoderPreset;
+    /** Request ID that deduplicates repeated submissions */
+    requestId: string;
+    /** When the request was recorded */
+    requestedAt: string;
+};
+export type GeocoderGenerationDto = {
+    /** Dataset publication date */
+    buildDate: string;
+    /** Uncompressed dataset size in bytes */
+    bytes: number;
+    /** Whether the serving selection differs from its preset defaults */
+    custom: boolean;
+    /** Serving generation identifier */
+    name: string;
+    /** Serving preset, or null for an unrecognized publisher preset */
+    preset: GeocoderPreset | null;
+    selection: GeocoderSelectionDto;
+    source: GeocoderSource;
+};
+export type GeocoderStatusResponseDto = {
+    /** Generation quarantined after an integrity failure */
+    badGeneration?: string;
+    /** Credits for the serving dataset */
+    credits: GeocoderCreditDto[];
+    desiredPreset: GeocoderPreset;
+    /** Requested selection, when it can be resolved */
+    desiredSelection: GeocoderSelectionDto | null;
+    /** Current dataset download */
+    download?: {
+        /** Whether this download uses customized dataset options */
+        custom?: boolean;
+        /** Compressed bytes received */
+        downloadedBytes?: number;
+        /** Percentage of compressed dataset bytes received */
+        percent: number;
+        preset: GeocoderPreset;
+        /** Estimated seconds remaining at the observed transfer rate */
+        remainingSeconds?: number;
+        /** Compressed bytes in the download */
+        totalBytes?: number;
+    };
+    /** Whether this worker serves geocoder data */
+    enabled: boolean;
+    /** Dataset error or filesystem warning */
+    error?: string;
+    /** Re-geocode request waiting for the selected dataset */
+    geocodeRequest?: GeocodeRequestDto;
+    /** Whether the configured dataset has an outstanding install job */
+    installQueued?: boolean;
+    /** Start of the latest completed integrity audit */
+    lastAudit?: string;
+    /** Start of the latest update check */
+    lastCheck?: string;
+    /** Whether the dataset is on a network filesystem */
+    networkFilesystem: boolean;
+    /** Latest dataset job phase */
+    phase?: GeocoderPhase;
+    /** Whether place search answers on this worker */
+    placeSearch: GeocoderPlaceSearch;
+    /** Bytes required to stage the update */
+    requiredBytes?: number;
+    /** Whether the latest check failed because the mirror publishes no dataset for the configured options */
+    selectionUnpublished?: boolean;
+    /** Generation currently open on this worker */
+    serving: GeocoderGenerationDto | null;
+    /** Additional free bytes required to stage the update */
+    shortfall?: number;
 };
 export type IntegrityReportResponseDto = {
     items: {
@@ -1067,6 +1305,8 @@ export type MapMarkerResponseDto = {
     country: string | null;
     /** Asset ID */
     id: string;
+    /** Landmark on the location line, when the geocoder named one */
+    landmark?: string;
     /** Latitude */
     lat: number;
     /** Longitude */
@@ -1287,6 +1527,107 @@ export type AssetMetadataBulkResponseDto = {
         [key: string]: any;
     };
 };
+export type GeocodeAddressDto = {
+    /** Borough */
+    borough?: string;
+    /** City */
+    city?: string;
+    /** City block */
+    cityBlock?: string;
+    /** City district */
+    cityDistrict?: string;
+    /** Country name as answered */
+    country?: string;
+    /** Country code as answered */
+    countryCode?: string;
+    /** County */
+    county?: string;
+    /** District */
+    district?: string;
+    /** Farm */
+    farm?: string;
+    /** Hamlet */
+    hamlet?: string;
+    /** House number */
+    houseNumber?: string;
+    /** Isolated dwelling */
+    isolatedDwelling?: string;
+    /** Landmark */
+    landmark?: string;
+    /** Locality */
+    locality?: string;
+    /** Municipality */
+    municipality?: string;
+    /** Neighbourhood */
+    neighbourhood?: string;
+    /** Postal city */
+    postalCity?: string;
+    /** Postcode */
+    postcode?: string;
+    /** Province */
+    province?: string;
+    /** Quarter */
+    quarter?: string;
+    /** Region */
+    region?: string;
+    /** Road */
+    road?: string;
+    /** Square */
+    square?: string;
+    /** State */
+    state?: string;
+    /** State district */
+    stateDistrict?: string;
+    /** Suburb */
+    suburb?: string;
+    /** Town */
+    town?: string;
+    /** Village */
+    village?: string;
+};
+export type GeocodeFeatureDto = {
+    /** OpenStreetMap key of the feature */
+    "class": string;
+    /** Whether the feature can name the location */
+    landmark?: boolean;
+    /** Feature name */
+    name: string;
+    /** OpenStreetMap value of the feature */
+    "type": string;
+};
+export type GeocodePlaceDto = {
+    /** Place category */
+    category: string;
+    /** Distance from the point in metres */
+    distanceM: number;
+    /** Place name */
+    name: string;
+};
+export type GeocodeAnswerDto = {
+    address?: GeocodeAddressDto;
+    /** Full display address */
+    displayName?: string;
+    island?: GeocodeFeatureDto;
+    /** Data licence, present whenever the answer has an address */
+    licence?: string;
+    /** Places of interest near the point, in answer order */
+    places?: GeocodePlaceDto[];
+    water?: GeocodeFeatureDto;
+};
+export type AssetLocationDto = {
+    answer: GeocodeAnswerDto;
+    /** Display country code (ISO 3166-1 alpha-2) */
+    countryCode: string | null;
+    /** Publication date of the answering dataset */
+    datasetBuild: string;
+    /** Build version of the answering dataset */
+    datasetVersion: number;
+    /** Landmark on the location line */
+    landmark: string | null;
+    landmarkSource: GeocodeLandmarkSource | null;
+    /** Preset of the answering dataset, or null for an unknown preset */
+    preset: GeocoderPreset | null;
+};
 export type ExifResponseDto = {
     /** City name */
     city?: string | null;
@@ -1314,6 +1655,8 @@ export type ExifResponseDto = {
     latitude?: number | null;
     /** Lens model */
     lensModel?: string | null;
+    /** Geocoder answer for the stored coordinates, when a lookup was recorded */
+    location?: AssetLocationDto;
     /** GPS longitude */
     longitude?: number | null;
     /** Camera make */
@@ -1918,6 +2261,8 @@ export type QueuesResponseLegacyDto = {
     editor: QueueResponseLegacyDto;
     faceDetection: QueueResponseLegacyDto;
     facialRecognition: QueueResponseLegacyDto;
+    geocoderDataset: QueueResponseLegacyDto;
+    geocoding: QueueResponseLegacyDto;
     integrityCheck: QueueResponseLegacyDto;
     library: QueueResponseLegacyDto;
     metadataExtraction: QueueResponseLegacyDto;
@@ -2011,6 +2356,10 @@ export type MapReverseGeocodeResponseDto = {
     city: string | null;
     /** Country name */
     country: string | null;
+    /** Full display address */
+    displayName?: string | null;
+    /** Landmark on the location line */
+    landmark?: string | null;
     /** State/Province name */
     state: string | null;
 };
@@ -2439,6 +2788,58 @@ export type SearchExploreResponseDto = {
     fieldName: string;
     items: SearchExploreItem[];
 };
+export type GeoSummaryCityDto = {
+    /** Number of assets in the group */
+    assetCount: number;
+    /** City name */
+    city: string;
+    /** Country name */
+    country: string | null;
+    /** ID of an image in the group */
+    coverAssetId: string;
+    /** State/Province name */
+    state: string | null;
+};
+export type GeoSummaryCountryDto = {
+    /** Number of assets in the group */
+    assetCount: number;
+    /** Country name */
+    country: string;
+    /** ID of an image in the group */
+    coverAssetId: string;
+};
+export type GeoSummaryLandmarkDto = {
+    /** Number of assets in the group */
+    assetCount: number;
+    /** City name */
+    city: string | null;
+    /** Display country code (ISO 3166-1 alpha-2) */
+    countryCode: string | null;
+    /** ID of an image in the group */
+    coverAssetId: string;
+    /** Landmark name */
+    landmark: string;
+    /** State/Province name */
+    state: string | null;
+};
+export type SearchGeoSummaryResponseDto = {
+    /** Cities with images, in name order */
+    cities: GeoSummaryCityDto[];
+    /** Countries with images, most assets first; empty while the geocoder is off */
+    countries: GeoSummaryCountryDto[];
+    /** Whether any summarized asset has a geocoder answer */
+    geocoded: boolean;
+    /** Landmarks with images, most assets first; empty while the geocoder is off */
+    landmarks: GeoSummaryLandmarkDto[];
+};
+export type SearchLandmarksResponseDto = {
+    /** Landmarks with images, most assets first; empty while the geocoder is off */
+    items: GeoSummaryLandmarkDto[];
+    /** Cursor for the next page of results */
+    nextCursor: string | null;
+    /** Number of landmarks that match the query */
+    total: number;
+};
 export type IdsFilter = {
     all?: string[];
     "any"?: string[];
@@ -2706,12 +3107,18 @@ export type PlacesResponseDto = {
     admin1name?: string;
     /** Administrative level 2 name (county/district) */
     admin2name?: string;
+    /** Country name */
+    country?: string;
+    /** ISO alpha-2 country code */
+    countryCode?: string;
     /** Latitude coordinate */
     latitude: number;
     /** Longitude coordinate */
     longitude: number;
     /** Place name */
     name: string;
+    /** Place type */
+    "type"?: string;
 };
 export type RandomSearchDto = {
     /** Filter by album IDs */
@@ -2923,6 +3330,8 @@ export type ServerAboutResponseDto = {
     exiftool?: string;
     /** FFmpeg version */
     ffmpeg?: string;
+    /** Sources of the place names, when a geocoder dataset is serving */
+    geocoderCredits?: GeocoderCreditDto[];
     /** ImageMagick version */
     imagemagick?: string;
     /** libvips version */
@@ -3287,9 +3696,9 @@ export type AdminOnboardingUpdateDto = {
     isOnboarded: boolean;
 };
 export type ReverseGeocodingStateResponseDto = {
-    /** Last import file name */
+    /** Name of the served place dataset */
     lastImportFileName: string | null;
-    /** Last update timestamp */
+    /** Build date of the served place dataset */
     lastUpdate: string | null;
 };
 export type TagCreateDto = {
@@ -3386,6 +3795,14 @@ export type UserUpdateMeDto = {
     email?: string;
     /** User name */
     name?: string | null;
+};
+export type AdminOnboardingProgressResponseDto = {
+    /** Pending admin onboarding step IDs in display order */
+    pendingSteps: string[];
+};
+export type AdminOnboardingProgressUpdateDto = {
+    /** ID of the completed or skipped admin onboarding step */
+    stepId: string;
 };
 export type OnboardingResponseDto = {
     /** Is user onboarded */
@@ -3647,6 +4064,102 @@ export type SyncAssetExifV1 = {
     focalLength: number | null;
     /** FPS */
     fps: number | null;
+    /** Geocoder address borough */
+    geocodeAddressBorough?: string | null;
+    /** Geocoder address city */
+    geocodeAddressCity?: string | null;
+    /** Geocoder address city block */
+    geocodeAddressCityBlock?: string | null;
+    /** Geocoder address city district */
+    geocodeAddressCityDistrict?: string | null;
+    /** Geocoder address country as answered */
+    geocodeAddressCountry?: string | null;
+    /** Geocoder address country code as answered */
+    geocodeAddressCountryCode?: string | null;
+    /** Geocoder address county */
+    geocodeAddressCounty?: string | null;
+    /** Geocoder address district */
+    geocodeAddressDistrict?: string | null;
+    /** Geocoder address farm */
+    geocodeAddressFarm?: string | null;
+    /** Geocoder address hamlet */
+    geocodeAddressHamlet?: string | null;
+    /** Geocoder address house number */
+    geocodeAddressHouseNumber?: string | null;
+    /** Geocoder address isolated dwelling */
+    geocodeAddressIsolatedDwelling?: string | null;
+    /** Geocoder address landmark */
+    geocodeAddressLandmark?: string | null;
+    /** Geocoder address locality */
+    geocodeAddressLocality?: string | null;
+    /** Geocoder address municipality */
+    geocodeAddressMunicipality?: string | null;
+    /** Geocoder address neighbourhood */
+    geocodeAddressNeighbourhood?: string | null;
+    /** Geocoder address postal city */
+    geocodeAddressPostalCity?: string | null;
+    /** Geocoder address postcode */
+    geocodeAddressPostcode?: string | null;
+    /** Geocoder address province */
+    geocodeAddressProvince?: string | null;
+    /** Geocoder address quarter */
+    geocodeAddressQuarter?: string | null;
+    /** Geocoder address region */
+    geocodeAddressRegion?: string | null;
+    /** Geocoder address road */
+    geocodeAddressRoad?: string | null;
+    /** Geocoder address square */
+    geocodeAddressSquare?: string | null;
+    /** Geocoder address state */
+    geocodeAddressState?: string | null;
+    /** Geocoder address state district */
+    geocodeAddressStateDistrict?: string | null;
+    /** Geocoder address suburb */
+    geocodeAddressSuburb?: string | null;
+    /** Geocoder address town */
+    geocodeAddressTown?: string | null;
+    /** Geocoder address village */
+    geocodeAddressVillage?: string | null;
+    /** Display country code (ISO 3166-1 alpha-2) */
+    geocodeCountryCode?: string | null;
+    /** Publication date of the answering dataset */
+    geocodeDatasetBuild?: string | null;
+    /** Build version of the answering dataset */
+    geocodeDatasetVersion?: number | null;
+    /** Geocoder full display address */
+    geocodeDisplayName?: string | null;
+    /** OpenStreetMap key of the island */
+    geocodeIslandClass?: string | null;
+    /** Whether the island can name the location */
+    geocodeIslandLandmark?: boolean | null;
+    /** Name of the island containing the point */
+    geocodeIslandName?: string | null;
+    /** OpenStreetMap value of the island */
+    geocodeIslandType?: string | null;
+    /** Landmark on the location line */
+    geocodeLandmark?: string | null;
+    /** Source of the landmark: poi, water or island */
+    geocodeLandmarkSource?: string | null;
+    /** Geocoder answer licence */
+    geocodeLicence?: string | null;
+    /** Categories of nearby places, in answer order */
+    geocodePlaceCategories?: string[] | null;
+    /** Distances of nearby places in metres, in answer order */
+    geocodePlaceDistancesM?: number[] | null;
+    /** Names of nearby places, in answer order */
+    geocodePlaceNames?: string[] | null;
+    /** Preset of the answering dataset */
+    geocodePreset?: string | null;
+    /** Fingerprint of the answering dataset selection */
+    geocodeSelection?: string | null;
+    /** OpenStreetMap key of the water feature */
+    geocodeWaterClass?: string | null;
+    /** Whether the water feature can name the location */
+    geocodeWaterLandmark?: boolean | null;
+    /** Name of the water feature containing the point */
+    geocodeWaterName?: string | null;
+    /** OpenStreetMap value of the water feature */
+    geocodeWaterType?: string | null;
     /** ISO */
     iso: number | null;
     /** Latitude */
@@ -4282,6 +4795,86 @@ export function downloadDatabaseBackup({ filename }: {
         status: 200;
         data: Blob;
     }>(`/admin/database-backups/${encodeURIComponent(filename)}`, {
+        ...opts
+    }));
+}
+/**
+ * Cancel the active geocoder download
+ */
+export function cancelGeocoderDownload({ geocoderDownloadCancelDto }: {
+    geocoderDownloadCancelDto: GeocoderDownloadCancelDto;
+}, opts?: Oazapfts.RequestOpts) {
+    return oazapfts.ok(oazapfts.fetchText("/admin/geocoder/download/cancel", oazapfts.json({
+        ...opts,
+        method: "POST",
+        body: geocoderDownloadCancelDto
+    })));
+}
+/**
+ * Request re-geocoding of assets with legacy place names
+ */
+export function createGeocodeRequest({ geocodeRequestCreateDto }: {
+    geocodeRequestCreateDto: GeocodeRequestCreateDto;
+}, opts?: Oazapfts.RequestOpts) {
+    return oazapfts.ok(oazapfts.fetchJson<{
+        status: 201;
+        data: GeocodeRequestResponseDto;
+    }>("/admin/geocoder/geocode-requests", oazapfts.json({
+        ...opts,
+        method: "POST",
+        body: geocodeRequestCreateDto
+    })));
+}
+/**
+ * Count assets with GPS and place names from GeoNames
+ */
+export function getGeocoderLegacyCount(opts?: Oazapfts.RequestOpts) {
+    return oazapfts.ok(oazapfts.fetchJson<{
+        status: 200;
+        data: GeocoderLegacyCountResponseDto;
+    }>("/admin/geocoder/legacy-count", {
+        ...opts
+    }));
+}
+/**
+ * Get geocoder presets
+ */
+export function getGeocoderPresets({ includeNightly, mode, names, poiTier, quality, refreshNightly, region, updates, water }: {
+    includeNightly?: boolean;
+    mode?: string;
+    names?: string;
+    poiTier?: string;
+    quality?: string;
+    refreshNightly?: boolean;
+    region?: string;
+    updates?: GeocoderUpdates;
+    water?: string;
+}, opts?: Oazapfts.RequestOpts) {
+    return oazapfts.ok(oazapfts.fetchJson<{
+        status: 200;
+        data: GeocoderPresetsResponseDto;
+    }>(`/admin/geocoder/presets${QS.query(QS.explode({
+        includeNightly,
+        mode,
+        names,
+        poiTier,
+        quality,
+        refreshNightly,
+        region,
+        updates,
+        water
+    }))}`, {
+        ...opts
+    }));
+}
+/**
+ * Get geocoder status
+ */
+export function getGeocoderStatus(opts?: Oazapfts.RequestOpts) {
+    return oazapfts.ok(oazapfts.fetchJson<{
+        status: 200;
+        data: GeocoderStatusResponseDto;
+    }>("/admin/geocoder/status", {
         ...opts
     }));
 }
@@ -6956,6 +7549,42 @@ export function getExploreData(opts?: Oazapfts.RequestOpts) {
     }));
 }
 /**
+ * Retrieve geo summary
+ */
+export function getGeoSummary({ groups, limit }: {
+    groups: GeoSummaryGroup[];
+    limit?: number;
+}, opts?: Oazapfts.RequestOpts) {
+    return oazapfts.ok(oazapfts.fetchJson<{
+        status: 200;
+        data: SearchGeoSummaryResponseDto;
+    }>(`/search/geo-summary${QS.query(QS.explode({
+        groups,
+        limit
+    }))}`, {
+        ...opts
+    }));
+}
+/**
+ * Retrieve landmarks
+ */
+export function getLandmarks({ cursor, query, size }: {
+    cursor?: string;
+    query?: string;
+    size?: number;
+}, opts?: Oazapfts.RequestOpts) {
+    return oazapfts.ok(oazapfts.fetchJson<{
+        status: 200;
+        data: SearchLandmarksResponseDto;
+    }>(`/search/landmarks${QS.query(QS.explode({
+        cursor,
+        query,
+        size
+    }))}`, {
+        ...opts
+    }));
+}
+/**
  * Search large assets
  */
 export function searchLargeAssets({ albumIds, city, country, createdAfter, createdBefore, isEncoded, isFavorite, isMotion, isNotInAlbum, isOffline, lensModel, libraryId, make, minFileSize, model, ocr, personIds, rating, size, state, tagIds, takenAfter, takenBefore, trashedAfter, trashedBefore, $type, updatedAfter, updatedBefore, visibility, withDeleted, withExif }: {
@@ -7071,14 +7700,22 @@ export function searchPerson({ name, withHidden }: {
 /**
  * Search places
  */
-export function searchPlaces({ name }: {
+export function searchPlaces({ lang, lat, lon, name, zoom }: {
+    lang?: string;
+    lat?: number;
+    lon?: number;
     name: string;
+    zoom?: number;
 }, opts?: Oazapfts.RequestOpts) {
     return oazapfts.ok(oazapfts.fetchJson<{
         status: 200;
         data: PlacesResponseDto[];
     }>(`/search/places${QS.query(QS.explode({
-        name
+        lang,
+        lat,
+        lon,
+        name,
+        zoom
     }))}`, {
         ...opts
     }));
@@ -8088,6 +8725,29 @@ export function updateMyUser({ userUpdateMeDto }: {
     })));
 }
 /**
+ * Get my admin onboarding progress
+ */
+export function getMyAdminOnboarding(opts?: Oazapfts.RequestOpts) {
+    return oazapfts.ok(oazapfts.fetchJson<{
+        status: 200;
+        data: AdminOnboardingProgressResponseDto;
+    }>("/users/me/admin-onboarding", {
+        ...opts
+    }));
+}
+/**
+ * Update my admin onboarding progress
+ */
+export function updateMyAdminOnboarding({ adminOnboardingProgressUpdateDto }: {
+    adminOnboardingProgressUpdateDto: AdminOnboardingProgressUpdateDto;
+}, opts?: Oazapfts.RequestOpts) {
+    return oazapfts.ok(oazapfts.fetchText("/users/me/admin-onboarding", oazapfts.json({
+        ...opts,
+        method: "PATCH",
+        body: adminOnboardingProgressUpdateDto
+    })));
+}
+/**
  * Retrieve calendar heatmap activity
  */
 export function getMyCalendarHeatmap({ $from, to, $type }: {
@@ -8503,11 +9163,39 @@ export enum OAuthTokenEndpointAuthMethod {
     ClientSecretPost = "client_secret_post",
     ClientSecretBasic = "client_secret_basic"
 }
+export enum GeocoderPreset {
+    Cities = "cities",
+    Standard = "standard",
+    Streets = "streets",
+    Max = "max"
+}
+export enum GeocoderUpdates {
+    Off = "off",
+    Mirror = "mirror"
+}
 export enum ConfigSource {
     Default = "default",
     Database = "database",
     File = "file",
     Env = "env"
+}
+export enum GeocoderPhase {
+    Checking = "checking",
+    Downloading = "downloading",
+    Patching = "patching",
+    Verifying = "verifying",
+    Ready = "ready",
+    Error = "error"
+}
+export enum GeocoderPlaceSearch {
+    Ready = "ready",
+    Building = "building",
+    Error = "error",
+    Unavailable = "unavailable"
+}
+export enum GeocoderSource {
+    Bundled = "bundled",
+    Live = "live"
 }
 export enum IntegrityReport {
     UntrackedFile = "untracked_file",
@@ -8785,6 +9473,11 @@ export enum AssetJobName {
     RegenerateThumbnail = "regenerate-thumbnail",
     TranscodeVideo = "transcode-video"
 }
+export enum GeocodeLandmarkSource {
+    Poi = "poi",
+    Water = "water",
+    Island = "island"
+}
 export enum PersonUserRole {
     Read = "read",
     Write = "write",
@@ -8830,7 +9523,8 @@ export enum ManualJobName {
     IntegrityChecksumMismatchRefresh = "integrity-checksum-mismatch-refresh",
     IntegrityMissingFilesDeleteAll = "integrity-missing-files-delete-all",
     IntegrityUntrackedFilesDeleteAll = "integrity-untracked-files-delete-all",
-    IntegrityChecksumMismatchDeleteAll = "integrity-checksum-mismatch-delete-all"
+    IntegrityChecksumMismatchDeleteAll = "integrity-checksum-mismatch-delete-all",
+    GeocoderUpdate = "geocoder-update"
 }
 export enum QueueName {
     ThumbnailGeneration = "thumbnailGeneration",
@@ -8851,7 +9545,9 @@ export enum QueueName {
     Ocr = "ocr",
     Workflow = "workflow",
     IntegrityCheck = "integrityCheck",
-    Editor = "editor"
+    Editor = "editor",
+    GeocoderDataset = "geocoderDataset",
+    Geocoding = "geocoding"
 }
 export enum QueueCommand {
     Start = "start",
@@ -8907,6 +9603,8 @@ export enum JobName {
     AssetEncodeVideoQueueAll = "AssetEncodeVideoQueueAll",
     AssetEncodeVideo = "AssetEncodeVideo",
     AssetEmptyTrash = "AssetEmptyTrash",
+    AssetGeocode = "AssetGeocode",
+    AssetGeocodeQueueAll = "AssetGeocodeQueueAll",
     AssetExtractMetadataQueueAll = "AssetExtractMetadataQueueAll",
     AssetExtractMetadata = "AssetExtractMetadata",
     AssetFileMigration = "AssetFileMigration",
@@ -8962,7 +9660,16 @@ export enum JobName {
     IntegrityChecksumFiles = "IntegrityChecksumFiles",
     IntegrityChecksumFilesRefresh = "IntegrityChecksumFilesRefresh",
     IntegrityDeleteReportType = "IntegrityDeleteReportType",
-    IntegrityDeleteReports = "IntegrityDeleteReports"
+    IntegrityDeleteReports = "IntegrityDeleteReports",
+    GeocoderInstall = "GeocoderInstall",
+    GeocoderUpdate = "GeocoderUpdate",
+    GeocoderCleanup = "GeocoderCleanup",
+    GeocoderSeedSearch = "GeocoderSeedSearch"
+}
+export enum GeoSummaryGroup {
+    Countries = "countries",
+    Cities = "cities",
+    Landmarks = "landmarks"
 }
 export enum SearchOrderField {
     FileCreatedAt = "fileCreatedAt",
@@ -9109,7 +9816,8 @@ export enum ServerFeatureLevel {
     FeatureLevel = 1,
     Passkeys = 2,
     SyncPendingReset = 3,
-    AlbumPinning = 4
+    AlbumPinning = 4,
+    SyncAssetExifGeocode = 5
 }
 export enum UserMetadataKey {
     Preferences = "preferences",

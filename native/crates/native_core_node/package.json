@@ -23,7 +23,8 @@
     ]
   },
   "scripts": {
-    "build": "napi build --platform --release --esm --no-const-enum -o dist"
+    "build": "napi build --platform --release --esm --no-const-enum -o dist",
+    "test": "node --test"
   },
   "license": "GNU Affero General Public License version 3",
   "devDependencies": {

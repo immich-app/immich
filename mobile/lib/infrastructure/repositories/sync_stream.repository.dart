@@ -353,6 +353,56 @@ class SyncStreamRepository extends DatabaseAccessor<Drift> with $SyncStreamRepos
             lens: Value(exif.lensModel),
             width: Value(exif.exifImageWidth),
             height: Value(exif.exifImageHeight),
+            geocodeLicence: exif.geocodeLicence.toValue(),
+            geocodeDisplayName: exif.geocodeDisplayName.toValue(),
+            geocodeAddressLandmark: exif.geocodeAddressLandmark.toValue(),
+            geocodeAddressHouseNumber: exif.geocodeAddressHouseNumber.toValue(),
+            geocodeAddressRoad: exif.geocodeAddressRoad.toValue(),
+            geocodeAddressCity: exif.geocodeAddressCity.toValue(),
+            geocodeAddressTown: exif.geocodeAddressTown.toValue(),
+            geocodeAddressVillage: exif.geocodeAddressVillage.toValue(),
+            geocodeAddressHamlet: exif.geocodeAddressHamlet.toValue(),
+            geocodeAddressMunicipality: exif.geocodeAddressMunicipality.toValue(),
+            geocodeAddressState: exif.geocodeAddressState.toValue(),
+            geocodeAddressProvince: exif.geocodeAddressProvince.toValue(),
+            geocodeAddressRegion: exif.geocodeAddressRegion.toValue(),
+            geocodeAddressStateDistrict: exif.geocodeAddressStateDistrict.toValue(),
+            geocodeAddressCounty: exif.geocodeAddressCounty.toValue(),
+            geocodeAddressDistrict: exif.geocodeAddressDistrict.toValue(),
+            geocodeAddressBorough: exif.geocodeAddressBorough.toValue(),
+            geocodeAddressSuburb: exif.geocodeAddressSuburb.toValue(),
+            geocodeAddressQuarter: exif.geocodeAddressQuarter.toValue(),
+            geocodeAddressCityDistrict: exif.geocodeAddressCityDistrict.toValue(),
+            geocodeAddressNeighbourhood: exif.geocodeAddressNeighbourhood.toValue(),
+            geocodeAddressCityBlock: exif.geocodeAddressCityBlock.toValue(),
+            geocodeAddressLocality: exif.geocodeAddressLocality.toValue(),
+            geocodeAddressIsolatedDwelling: exif.geocodeAddressIsolatedDwelling.toValue(),
+            geocodeAddressFarm: exif.geocodeAddressFarm.toValue(),
+            geocodeAddressSquare: exif.geocodeAddressSquare.toValue(),
+            geocodeAddressPostcode: exif.geocodeAddressPostcode.toValue(),
+            geocodeAddressPostalCity: exif.geocodeAddressPostalCity.toValue(),
+            geocodeAddressCountry: exif.geocodeAddressCountry.toValue(),
+            geocodeAddressCountryCode: exif.geocodeAddressCountryCode.toValue(),
+            geocodePlaceNames: exif.geocodePlaceNames.toValue(),
+            geocodePlaceCategories: exif.geocodePlaceCategories.toValue(),
+            geocodePlaceDistancesM: exif.geocodePlaceDistancesM.toValue(),
+            geocodeWaterName: exif.geocodeWaterName.toValue(),
+            geocodeWaterClass: exif.geocodeWaterClass.toValue(),
+            geocodeWaterType: exif.geocodeWaterType.toValue(),
+            geocodeWaterLandmark: exif.geocodeWaterLandmark.toValue(),
+            geocodeIslandName: exif.geocodeIslandName.toValue(),
+            geocodeIslandClass: exif.geocodeIslandClass.toValue(),
+            geocodeIslandType: exif.geocodeIslandType.toValue(),
+            geocodeIslandLandmark: exif.geocodeIslandLandmark.toValue(),
+            geocodeCountryCode: exif.geocodeCountryCode.toValue(),
+            geocodeLandmark: exif.geocodeLandmark.toValue(),
+            geocodeLandmarkSource: exif.geocodeLandmarkSource.toValue(),
+            geocodePreset: exif.geocodePreset.toValue(),
+            geocodeSelection: exif.geocodeSelection.toValue(),
+            geocodeDatasetBuild: exif.geocodeDatasetBuild
+                .map((build) => build?.toIso8601String().split('T').first)
+                .toValue(),
+            geocodeDatasetVersion: exif.geocodeDatasetVersion.toValue(),
           );
 
           batch.insert(
@@ -1008,6 +1058,10 @@ extension on api.UserMetadataKey {
     api.UserMetadataKey.preferences => UserMetadataKey.preferences,
     api.UserMetadataKey.license => UserMetadataKey.license,
   };
+}
+
+extension<T> on Optional<T> {
+  Value<T> toValue() => isPresent ? Value(value) : Value<T>.absent();
 }
 
 extension on UserAvatarColor {

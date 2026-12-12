@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable, ServiceUnavailableException } from '@nestjs/common';
 import { LRUMap } from 'mnemonist';
 import { AssetMapOptions, AssetResponseDto, MapAsset, mapAsset } from 'src/dtos/asset-response.dto.js';
 import { AuthDto } from 'src/dtos/auth.dto.js';
@@ -11,6 +11,10 @@ import {
   PlacesResponseDto,
   RandomSearchDto,
   SearchFilter,
+  SearchGeoSummaryDto,
+  SearchGeoSummaryResponseDto,
+  SearchLandmarksDto,
+  SearchLandmarksResponseDto,
   SearchPeopleDto,
   SearchPlacesDto,
   SearchResponseDto,
@@ -21,9 +25,10 @@ import {
   StatisticsSearchDto,
   isFullyAlbumConfined,
   isNewShapeRequest,
-  mapPlaces,
+  mapGeoSummary,
+  mapGeocoderPlace,
 } from 'src/dtos/search.dto.js';
-import { AssetOrder, AssetVisibility, Permission } from 'src/enum.js';
+import { AssetOrder, AssetVisibility, GeoSummaryGroup, Permission } from 'src/enum.js';
 import { AssetSearchScope } from 'src/repositories/search.repository.js';
 import { BaseService } from 'src/services/base.service.js';
 import { requireElevatedPermission } from 'src/utils/access.js';
@@ -31,8 +36,10 @@ import { getMyPartnerIds } from 'src/utils/asset.util.js';
 import { isSmartSearchEnabled } from 'src/utils/misc.js';
 import {
   decodeMetadataCursor,
+  decodeOffsetCursor,
   decodeSmartCursor,
   encodeMetadataCursor,
+  encodeOffsetCursor,
   encodeSmartCursor,
 } from 'src/utils/search-cursor.js';
 import { applyLockedVisibilityPolicy, collectFilterIds } from 'src/utils/search-filter.js';
@@ -46,9 +53,18 @@ export class SearchService extends BaseService {
     return people.map((person) => mapPerson(person));
   }
 
-  async searchPlaces(dto: SearchPlacesDto): Promise<PlacesResponseDto[]> {
-    const places = await this.searchRepository.searchPlaces(dto.name);
-    return places.map((place) => mapPlaces(place));
+  async searchPlaces({ name, ...options }: SearchPlacesDto): Promise<PlacesResponseDto[]> {
+    const { reverseGeocoding } = await this.getConfig({ withCache: true });
+    if (!reverseGeocoding.enabled) {
+      return [];
+    }
+
+    const places = await this.geocoderRepository.searchPlaces(name, options);
+    if (!places) {
+      throw new ServiceUnavailableException('Place dataset not available');
+    }
+
+    return places.map((place) => mapGeocoderPlace(place));
   }
 
   async getExploreData(auth: AuthDto) {
@@ -207,6 +223,42 @@ export class SearchService extends BaseService {
     const userIds = await this.getUserIdsToSearch(auth);
     const assets = await this.searchRepository.getAssetsByCity(userIds);
     return assets.map((asset) => mapAsset(asset));
+  }
+
+  async getGeoSummary(auth: AuthDto, { groups, limit }: SearchGeoSummaryDto): Promise<SearchGeoSummaryResponseDto> {
+    const userIds = await this.getUserIdsToSearch(auth);
+    const requested = new Set(groups);
+    const { reverseGeocoding } = await this.getConfig({ withCache: true });
+    if (!reverseGeocoding.enabled) {
+      // Explore shows countries and landmarks only for geocoder answers, so skip both full scans while reverse geocoding is off.
+      requested.delete(GeoSummaryGroup.Countries);
+      requested.delete(GeoSummaryGroup.Landmarks);
+    }
+    const options = { limit };
+    const [countries, cities, landmarks] = await Promise.all([
+      requested.has(GeoSummaryGroup.Countries) ? this.searchRepository.getCountrySummary(userIds, options) : [],
+      requested.has(GeoSummaryGroup.Cities) ? this.searchRepository.getCitySummary(userIds, options) : [],
+      requested.has(GeoSummaryGroup.Landmarks) ? this.searchRepository.getLandmarkSummary(userIds, options) : [],
+    ]);
+
+    return mapGeoSummary({ countries, cities, landmarks });
+  }
+
+  async getLandmarks(auth: AuthDto, { query, size, cursor }: SearchLandmarksDto): Promise<SearchLandmarksResponseDto> {
+    const { offset } = decodeOffsetCursor(cursor);
+    const { reverseGeocoding } = await this.getConfig({ withCache: true });
+    if (!reverseGeocoding.enabled) {
+      return { items: [], total: 0, nextCursor: null };
+    }
+
+    const userIds = await this.getUserIdsToSearch(auth);
+    const { items, total, hasNextPage } = await this.searchRepository.getLandmarkPage(
+      userIds,
+      { take: size, skip: offset },
+      { query },
+    );
+
+    return { items, total, nextCursor: hasNextPage ? encodeOffsetCursor(offset + size) : null };
   }
 
   async getSearchSuggestions(auth: AuthDto, dto: SearchSuggestionRequestDto) {

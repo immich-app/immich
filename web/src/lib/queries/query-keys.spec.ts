@@ -34,6 +34,11 @@ import { getUserConfigQuery } from '#lib/queries/config-user.query.ts';
 import { getDatabaseBackupsQuery } from '#lib/queries/database-backup.query.ts';
 import { getAssetDuplicatesQuery } from '#lib/queries/duplicate.query.ts';
 import { getFacesQuery } from '#lib/queries/face.query.ts';
+import {
+  getGeocoderLegacyCountQuery,
+  getGeocoderPresetsQuery,
+  getGeocoderStatusQuery,
+} from '#lib/queries/geocoder.query.ts';
 import { getIntegrityReportQuery, getIntegrityReportSummaryQuery } from '#lib/queries/integrity-admin.query.ts';
 import { getAllLibrariesQuery, getLibraryQuery, getLibraryStatisticsQuery } from '#lib/queries/library.query.ts';
 import { detectPriorInstallQuery, getMaintenanceStatusQuery } from '#lib/queries/maintenance.query.ts';
@@ -58,8 +63,11 @@ import {
   getQueuesQuery,
 } from '#lib/queries/queue.query.ts';
 import {
-  getAssetsByCityQuery,
+  getCitySummaryQuery,
   getExploreDataQuery,
+  getExploreGeoSummaryQuery,
+  getGeoSummaryQuery,
+  getLandmarksQuery,
   getSearchSuggestionsQuery,
   searchAssetsQuery,
   searchLargeAssetsQuery,
@@ -92,9 +100,11 @@ import {
   searchUsersAdminQuery,
 } from '#lib/queries/user-admin.query.ts';
 import {
+  getMyAdminOnboardingQuery,
   getMyCalendarHeatmapQuery,
   getMyPreferencesQuery,
   getMyUserQuery,
+  getUserOnboardingQuery,
   getUserQuery,
   searchUsersQuery,
 } from '#lib/queries/user.query.ts';
@@ -112,6 +122,7 @@ import {
 } from '#lib/queries/workflow.query.ts';
 import {
   CalendarHeatmapType,
+  GeoSummaryGroup,
   IntegrityReport,
   PartnerDirection,
   QueueName,
@@ -157,6 +168,9 @@ const queries: Record<string, QueryFactory> = {
   getDatabaseBackupsQuery: () => getDatabaseBackupsQuery(),
   getAssetDuplicatesQuery: () => getAssetDuplicatesQuery(),
   getFacesQuery: () => getFacesQuery('asset-id'),
+  getGeocoderLegacyCountQuery: () => getGeocoderLegacyCountQuery(),
+  getGeocoderStatusQuery: () => getGeocoderStatusQuery(),
+  getGeocoderPresetsQuery: () => getGeocoderPresetsQuery({ region: 'europe' }),
   getIntegrityReportSummaryQuery: () => getIntegrityReportSummaryQuery(),
   getIntegrityReportQuery: () => getIntegrityReportQuery(IntegrityReport.MissingFile),
   getAllLibrariesQuery: () => getAllLibrariesQuery(),
@@ -187,7 +201,10 @@ const queries: Record<string, QueryFactory> = {
   searchSmartQuery: () => searchSmartQuery({ query: 'beach' }),
   searchLargeAssetsQuery: () => searchLargeAssetsQuery(),
   getExploreDataQuery: () => getExploreDataQuery(),
-  getAssetsByCityQuery: () => getAssetsByCityQuery(),
+  getGeoSummaryQuery: () => getGeoSummaryQuery({ groups: [GeoSummaryGroup.Cities], limit: 5 }),
+  getCitySummaryQuery: () => getCitySummaryQuery(),
+  getLandmarksQuery: () => getLandmarksQuery('paris'),
+  getExploreGeoSummaryQuery: () => getExploreGeoSummaryQuery(),
   getAboutInfoQuery: () => getAboutInfoQuery(),
   getVersionHistoryQuery: () => getVersionHistoryQuery(),
   getStorageQuery: () => getStorageQuery(),
@@ -214,6 +231,8 @@ const queries: Record<string, QueryFactory> = {
   getUserSessionsAdminQuery: () => getUserSessionsAdminQuery(id),
   getUserCalendarHeatmapAdminQuery: () => getUserCalendarHeatmapAdminQuery(id),
   getMyUserQuery: () => getMyUserQuery(),
+  getMyAdminOnboardingQuery: () => getMyAdminOnboardingQuery(),
+  getUserOnboardingQuery: () => getUserOnboardingQuery(),
   getMyPreferencesQuery: () => getMyPreferencesQuery(),
   getMyCalendarHeatmapQuery: () => getMyCalendarHeatmapQuery(CalendarHeatmapType.Upload),
   searchUsersQuery: () => searchUsersQuery(),

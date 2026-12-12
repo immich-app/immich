@@ -10,8 +10,8 @@ export class AdminOnboardingResponseDto extends createZodDto({
 }) {}
 
 export class ReverseGeocodingStateResponseDto extends createZodDto({
-  lastUpdate: z.string().nullable().describe('Last update timestamp'),
-  lastImportFileName: z.string().nullable().describe('Last import file name'),
+  lastUpdate: z.string().nullable().describe('Build date of the served place dataset'),
+  lastImportFileName: z.string().nullable().describe('Name of the served place dataset'),
 }) {}
 
 export class VersionCheckStateResponseDto extends createZodDto({

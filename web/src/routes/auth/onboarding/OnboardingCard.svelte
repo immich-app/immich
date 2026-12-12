@@ -1,6 +1,6 @@
 <script lang="ts">
   import { languageManager } from '#lib/managers/language-manager.svelte.ts';
-  import { Button, Icon } from '@immich/ui';
+  import { Badge, Button, Icon } from '@immich/ui';
   import { mdiArrowLeft, mdiArrowRight, mdiCheck } from '@mdi/js';
   import type { Snippet } from 'svelte';
   import { t } from 'svelte-i18n';
@@ -14,7 +14,13 @@
     nextTitle?: string | undefined;
     onNext?: () => void;
     onPrevious?: () => void;
-    onLeave?: () => void;
+    onSkip?: () => void;
+    disabled: boolean;
+    nextDisabled?: boolean;
+    placeNames?: boolean;
+    upgrade?: boolean;
+    saveFailed?: boolean;
+    notice?: Snippet;
   }
 
   let {
@@ -23,7 +29,13 @@
     children,
     previousTitle,
     nextTitle,
-    onLeave,
+    onSkip,
+    disabled,
+    nextDisabled = false,
+    placeNames = false,
+    upgrade = false,
+    saveFailed = false,
+    notice,
     onNext,
     onPrevious,
   }: Props = $props();
@@ -31,48 +43,78 @@
 
 <div
   id="onboarding-card"
-  class="flex w-full max-w-4xl flex-col gap-4 rounded-3xl border-2 border-gray-500 bg-gray-50 p-8 text-black dark:border-gray-700 dark:bg-immich-dark-gray dark:text-immich-dark-fg"
+  class="flex w-full flex-col rounded-3xl border-2 border-gray-500 bg-gray-50 text-black dark:border-gray-700 dark:bg-immich-dark-gray dark:text-immich-dark-fg {placeNames
+    ? 'max-h-full gap-3.5 overflow-auto px-6'
+    : 'max-w-4xl gap-4 p-8'}"
+  class:py-5={placeNames && !upgrade}
+  class:py-3={upgrade}
   in:fade={{ duration: 250 }}
 >
   {#if title || icon}
-    <div class="flex w-fit items-center justify-center gap-2">
+    <div class="flex w-fit items-center justify-center gap-2 {placeNames ? '-mb-2.5' : ''}">
       {#if icon}
         <Icon {icon} size="30" class="text-primary" />
       {/if}
       {#if title}
-        <p class="text-xl font-medium text-primary">
+        <h1 class="text-xl font-medium text-primary">
           {title}
-        </p>
+        </h1>
+        {#if upgrade}<Badge size="tiny" class="px-1.5 py-0 text-[11px]/[15px]" shape="round">
+            {$t('admin.geocoder_new_badge')}
+          </Badge>{/if}
       {/if}
     </div>
   {/if}
   {@render children?.()}
 
-  <div class="flex pt-4">
+  <div
+    class="flex items-center gap-x-3"
+    class:pt-4={!placeNames}
+    class:flex-wrap={placeNames}
+    class:gap-y-2={placeNames}
+  >
+    {#if placeNames && disabled}<span class="text-sm" role="status">{$t('admin.geocoder_saving')}</span>{/if}
     {#if previousTitle}
-      <div class="flex w-full place-content-start">
+      <div class="flex">
         <Button
           shape="round"
           leadingIcon={languageManager.rtl ? mdiArrowRight : mdiArrowLeft}
           class="flex place-content-center gap-2"
-          onclick={() => {
-            onLeave?.();
-            onPrevious?.();
-          }}
+          {disabled}
+          onclick={onPrevious}
         >
           <p>{previousTitle}</p>
         </Button>
       </div>
     {/if}
+    <!-- Between the buttons and no taller than them, so a failed save or the step's notice leaves the card its height;
+         above them where they leave it no room. A failed save covers the notice. -->
+    {#if saveFailed || notice}
+      <div class="grid min-w-0 flex-1 max-[759px]:order-first max-[759px]:basis-full">
+        {#if notice}
+          <div class="col-start-1 row-start-1 grid" class:invisible={saveFailed} aria-hidden={saveFailed}>
+            {@render notice()}
+          </div>
+        {/if}
+        {#if saveFailed}
+          <p role="alert" class="col-start-1 row-start-1 rounded-xl bg-danger-50 px-3 py-1 text-[13px]/4">
+            <strong>{$t('admin.geocoder_save_failed')}</strong>
+            {$t('admin.geocoder_save_retry')}
+          </p>
+        {/if}
+      </div>
+    {/if}
 
-    <div class="flex w-full place-content-end">
+    <!-- The buttons keep their own width, so a narrow row breaks a line between them rather than in a label. -->
+    <div class="ms-auto flex gap-2">
+      {#if onSkip}
+        <Button shape="round" color="secondary" {disabled} onclick={onSkip}>{$t('skip')}</Button>
+      {/if}
       <Button
         shape="round"
         trailingIcon={nextTitle ? (languageManager.rtl ? mdiArrowLeft : mdiArrowRight) : mdiCheck}
-        onclick={() => {
-          onLeave?.();
-          onNext?.();
-        }}
+        disabled={disabled || nextDisabled}
+        onclick={onNext}
       >
         <span class="flex place-content-center place-items-center gap-2">
           {nextTitle ?? $t('done')}

@@ -1,8 +1,11 @@
+import { exploreGeoSummaryLimit, landmarkPageSize } from '#lib/constants.ts';
 import { queryClient } from '#lib/queries/client.ts';
 import { QueryKeys } from '#lib/queries/query-keys.ts';
 import {
-  getAssetsByCity,
+  GeoSummaryGroup,
   getExploreData,
+  getGeoSummary,
+  getLandmarks,
   getSearchSuggestions,
   searchAssets,
   searchLargeAssets,
@@ -11,6 +14,7 @@ import {
   searchSmart,
   type AssetResponseDto,
   type MetadataSearchDto,
+  type PlacesResponseDto,
   type SearchResponseDto,
   type SmartSearchDto,
 } from '@immich/sdk';
@@ -19,6 +23,7 @@ import { infiniteQueryOptions, queryOptions, type InfiniteData, type QueryKey } 
 type SearchSuggestionsParams = Parameters<typeof getSearchSuggestions>[0];
 type SearchPersonParams = Parameters<typeof searchPerson>[0];
 type SearchPlacesParams = Parameters<typeof searchPlaces>[0];
+type GeoSummaryParams = Parameters<typeof getGeoSummary>[0];
 
 export const getSearchSuggestionsQuery = (params: SearchSuggestionsParams) =>
   queryOptions({
@@ -41,16 +46,38 @@ export const searchPlacesQuery = (params: SearchPlacesParams) =>
     staleTime: 0,
   });
 
+export const formatPlaceLabel = ({ name, admin1name, admin2name, country }: PlacesResponseDto) =>
+  [...new Set([name, admin2name, admin1name, country].filter(Boolean))].join(', ');
+
 export const getExploreDataQuery = () =>
   queryOptions({
     queryKey: QueryKeys.searchExplore(),
     queryFn: ({ signal }) => getExploreData({ signal }),
   });
 
-export const getAssetsByCityQuery = () =>
+export const getGeoSummaryQuery = (params: GeoSummaryParams) =>
   queryOptions({
-    queryKey: QueryKeys.searchCities(),
-    queryFn: ({ signal }) => getAssetsByCity({ signal }),
+    queryKey: QueryKeys.searchGeoSummary(params),
+    queryFn: ({ signal }) => getGeoSummary(params, { signal }),
+  });
+
+export const getCitySummaryQuery = () => getGeoSummaryQuery({ groups: [GeoSummaryGroup.Cities] });
+
+export const getLandmarksQuery = (query: string) =>
+  infiniteQueryOptions({
+    queryKey: QueryKeys.searchLandmarks({ query }),
+    queryFn: ({ pageParam, signal }) =>
+      getLandmarks({ query: query || undefined, size: landmarkPageSize, cursor: pageParam }, { signal }),
+    initialPageParam: undefined as string | undefined,
+    getNextPageParam: ({ nextCursor }) => nextCursor ?? undefined,
+    // Only the full list is reloaded when the page opens, so a search drops its pages once nothing shows them.
+    ...(query && { gcTime: 0 }),
+  });
+
+export const getExploreGeoSummaryQuery = () =>
+  getGeoSummaryQuery({
+    groups: [GeoSummaryGroup.Countries, GeoSummaryGroup.Landmarks],
+    limit: exploreGeoSummaryLimit,
   });
 
 const searchResultsOptions = {

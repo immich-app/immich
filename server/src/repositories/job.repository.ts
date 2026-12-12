@@ -3,7 +3,12 @@ import { Injectable } from '@nestjs/common';
 import { ModuleRef, Reflector } from '@nestjs/core';
 import { JobsOptions, Queue, Worker } from 'bullmq';
 import { setTimeout } from 'node:timers/promises';
-import { JOBS_CLEAN_BATCH_SIZE } from 'src/constants.js';
+import {
+  GeocoderCleanupDelay,
+  GeocodingRequestHistorySize,
+  GeocodingRetry,
+  JOBS_CLEAN_BATCH_SIZE,
+} from 'src/constants.js';
 import { JobConfig } from 'src/decorators.js';
 import { QueueJobResponseDto, QueueJobSearchDto } from 'src/dtos/queue.dto.js';
 import { ImmichWorker, JobName, JobStatus, MetadataKey, QueueCleanType, QueueJobStatus, QueueName } from 'src/enum.js';
@@ -19,6 +24,8 @@ type JobMapItem = {
   handler: (job: JobOf<any>) => Promise<JobStatus>;
   label: string;
 };
+
+const geocoderInstallId = (key: string) => 'geocoder-install-' + key;
 
 const WORKER_WATCH_INTERVAL_MS = 30_000;
 
@@ -189,6 +196,17 @@ export class JobRepository {
     return total;
   }
 
+  async isGeocoderInstallPending(selectionKey: string) {
+    const queue = this.getQueue(QueueName.GeocoderDataset);
+    const jobId = await queue.getDeduplicationJobId(geocoderInstallId(selectionKey));
+    if (!jobId) {
+      return false;
+    }
+
+    const state = await queue.getJobState(jobId);
+    return state === 'waiting' || state === 'active';
+  }
+
   getJobCounts(name: QueueName): Promise<JobCounts> {
     return this.getQueue(name).getJobCounts(
       'active',
@@ -264,6 +282,45 @@ export class JobRepository {
 
   private getJobOptions(item: JobItem): JobsOptions | null {
     switch (item.name) {
+      case JobName.GeocoderUpdate: {
+        // A save that keeps the served selection aborts a run for the old settings, so its check must still run after.
+        return {
+          deduplication: { id: 'geocoder-update', keepLastIfActive: true },
+          removeOnComplete: true,
+          removeOnFail: true,
+        };
+      }
+      case JobName.AssetGeocodeQueueAll: {
+        return {
+          jobId: `geocode-${item.data.requestId}`,
+          ...GeocodingRetry,
+          removeOnComplete: { count: GeocodingRequestHistorySize },
+          removeOnFail: true,
+        };
+      }
+      case JobName.AssetGeocode: {
+        return { deduplication: { id: `geocode-${item.data.requestId}-${item.data.ids[0]}` }, ...GeocodingRetry };
+      }
+      case JobName.GeocoderInstall: {
+        // Saving a selection again while its run is active (maybe already aborted) queues one more run.
+        return {
+          deduplication: {
+            id: geocoderInstallId(item.data?.repair ?? item.data?.selectionKey ?? 'configured'),
+            keepLastIfActive: true,
+          },
+          removeOnComplete: true,
+          removeOnFail: true,
+        };
+      }
+      case JobName.GeocoderSeedSearch: {
+        return { jobId: 'geocoder-seed-search', removeOnComplete: true, removeOnFail: true };
+      }
+      case JobName.GeocoderCleanup: {
+        return {
+          delay: GeocoderCleanupDelay,
+          deduplication: { id: JobName.GeocoderCleanup, ttl: GeocoderCleanupDelay },
+        };
+      }
       case JobName.NotifyAlbumUpdate: {
         return {
           jobId: `${item.data.id}/${item.data.recipientId}`,

@@ -5,7 +5,7 @@ import { DateTime } from 'luxon';
 import { InjectKysely } from 'nestjs-kysely';
 import { columns } from 'src/database.js';
 import { DummyValue, GenerateSql } from 'src/decorators.js';
-import { AssetType, AssetVisibility, UserStatus } from 'src/enum.js';
+import { AssetType, AssetVisibility, UserMetadataKey, UserStatus } from 'src/enum.js';
 import { DB } from 'src/schema/index.js';
 import { UserTable } from 'src/schema/tables/user.table.js';
 import type { UserMetadata, UserMetadataItem } from 'src/types.js';
@@ -228,6 +228,22 @@ export class UserRepository {
         }),
       )
       .execute();
+  }
+
+  @GenerateSql({ params: [DummyValue.UUID, 'server_privacy'] })
+  async markAdminOnboardingStepSeen(userId: string, stepId: string): Promise<boolean> {
+    const result = await this.db
+      .insertInto('user_metadata')
+      .values({ userId, key: UserMetadataKey.AdminOnboarding, value: { [stepId]: true } })
+      .onConflict((oc) =>
+        oc
+          .columns(['userId', 'key'])
+          .doUpdateSet(({ ref }) => ({ value: sql`${ref('user_metadata.value')} || ${ref('excluded.value')}` }))
+          .where(({ not, ref }) => not(sql<boolean>`${ref('user_metadata.value')} @> ${ref('excluded.value')}`)),
+      )
+      .executeTakeFirst();
+
+    return result.numInsertedOrUpdatedRows === 1n;
   }
 
   async deleteMetadata<T extends keyof UserMetadata>(id: string, key: T) {

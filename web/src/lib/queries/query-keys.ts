@@ -8,6 +8,9 @@ import type {
   WorkflowTrigger,
   getAllPeople,
   getAssetStatistics,
+  getGeoSummary,
+  getGeocoderPresets,
+  getLandmarks,
   getMapMarkers,
   getMySharedLink,
   getSearchSuggestions,
@@ -93,6 +96,16 @@ export const QueryKeys = {
   // faces
   faces: (...params: [IdParams?]) => ['faces', ...params],
 
+  // geocoder
+  geocoder: () => ['admin', 'geocoder'],
+  geocoderLegacyCount: () => [...QueryKeys.geocoder(), 'legacy-count'],
+  geocoderStatus: () => [...QueryKeys.geocoder(), 'status'],
+  geocoderPresets: (...params: [Parameters<typeof getGeocoderPresets>[0]?]) => [
+    ...QueryKeys.geocoder(),
+    'presets',
+    ...params,
+  ],
+
   // jobs
   jobs: () => ['jobs'],
 
@@ -137,8 +150,13 @@ export const QueryKeys = {
   queues: () => ['queues'],
 
   // search
-  searchCities: () => ['search', 'cities'],
   searchExplore: () => ['search', 'explore'],
+  searchGeoSummary: (params: Parameters<typeof getGeoSummary>[0]) => ['search', 'geo-summary', params],
+  searchLandmarks: (params: Pick<NonNullable<Parameters<typeof getLandmarks>[0]>, 'query'>) => [
+    'search',
+    'landmarks',
+    params,
+  ],
   searchLargeAssets: () => ['search', 'large-assets'],
   searchMetadata: (dto: MetadataSearchDto) => ['search', 'metadata', dto],
   searchPerson: (...params: [Parameters<typeof searchPerson>[0]?]) => ['search', 'person', ...params],
@@ -181,6 +199,8 @@ export const QueryKeys = {
   myUser: () => [...QueryKeys.users(), 'me'],
   myCalendarHeatmap: (params: { type: CalendarHeatmapType }) => [...QueryKeys.myUser(), 'calendar-heatmap', params],
   myPreferences: () => [...QueryKeys.myUser(), 'preferences'],
+  myOnboarding: () => [...QueryKeys.myUser(), 'onboarding'],
+  myAdminOnboarding: () => [...QueryKeys.myUser(), 'admin-onboarding'],
   user: ({ id }: IdParams) => [...QueryKeys.users(), id],
 
   // folders

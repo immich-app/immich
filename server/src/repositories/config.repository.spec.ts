@@ -11,15 +11,18 @@ const resetEnv = () => {
   for (const env of [
     'IMMICH_ALLOW_EXTERNAL_PLUGINS',
     'IMMICH_ALLOW_SETUP',
+    'IMMICH_BUILD_DATA',
     'IMMICH_ENV',
     'IMMICH_WORKERS_INCLUDE',
     'IMMICH_WORKERS_EXCLUDE',
     'IMMICH_TRUSTED_PROXIES',
     'IMMICH_API_METRICS_PORT',
     'IMMICH_MEDIA_LOCATION',
+    'IMMICH_GEOCODER_LOCATION',
     'IMMICH_MICROSERVICES_METRICS_PORT',
     'IMMICH_TELEMETRY_INCLUDE',
     'IMMICH_TELEMETRY_EXCLUDE',
+    'IMMICH_TEST_NEW_ADMIN_ONBOARDING_STEP',
     'IMMICH_CONFIG_FILE',
     'IMMICH_HELMET_FILE',
     'IMMICH_CONFIG_FFMPEG_CRF',
@@ -89,7 +92,24 @@ describe('getEnv', () => {
 
     expect(config.plugins.external).toEqual({ allow: false });
     expect(config.setup).toEqual({ allow: true });
+    expect(config.resourcePaths.geocoderSeed).toBe('/build/geocoder/cities');
   });
+
+  it('resolves the Cities seed under the build data override', () => {
+    process.env.IMMICH_BUILD_DATA = '/custom/build';
+
+    expect(getEnv().resourcePaths.geocoderSeed).toBe('/custom/build/geocoder/cities');
+  });
+
+  it.each(['production', 'testing'])(
+    'only applies the onboarding registry fixture in the testing environment (%s)',
+    (environment) => {
+      process.env.IMMICH_ENV = environment;
+      process.env.IMMICH_TEST_NEW_ADMIN_ONBOARDING_STEP = 'backup';
+
+      expect(getEnv().testNewAdminOnboardingStep).toBe(environment === 'testing' ? 'backup' : undefined);
+    },
+  );
 
   describe('configOverrides', () => {
     it('collects IMMICH_CONFIG_ variables', () => {
@@ -167,6 +187,14 @@ describe('getEnv', () => {
 
       expect(deprecatedConfigVariables).toEqual([]);
     });
+  });
+
+  it('takes an absolute geocoder root and locates the seed in build data', () => {
+    process.env.IMMICH_GEOCODER_LOCATION = '/volume/dataset';
+    expect(getEnv().storage.geocoderLocation).toBe('/volume/dataset');
+    expect(getEnv().resourcePaths.geocoderSeed).toBe('/build/geocoder/cities');
+    process.env.IMMICH_GEOCODER_LOCATION = 'relative';
+    expect(() => getEnv()).toThrow('Must be an absolute path');
   });
 
   describe('IMMICH_MEDIA_LOCATION', () => {

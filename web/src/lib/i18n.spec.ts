@@ -1,4 +1,4 @@
-import { getClosestAvailableLocale, langs } from '#lib/utils/i18n.ts';
+import { getClosestAvailableLocale, getPlaceSearchLanguage, langs } from '#lib/utils/i18n.ts';
 
 describe('i18n', () => {
   describe('loaders', () => {
@@ -64,6 +64,44 @@ describe('i18n', () => {
       expect(getClosestAvailableLocale(['zh-MO'], allLocales)).toBe('zh-Hant');
       expect(getClosestAvailableLocale(['zh-SG'], allLocales)).toBe('zh-Hans');
       expect(getClosestAvailableLocale(['zh-TW'], allLocales)).toBe('zh-Hant');
+    });
+  });
+
+  describe('getPlaceSearchLanguage', () => {
+    it.each([
+      { code: 'ja', expected: 'ja,en' },
+      { code: 'en', expected: 'en' },
+      { code: 'en-GB', expected: 'en-GB,en' },
+      { code: 'pt-BR', expected: 'pt-BR,pt,en' },
+      { code: 'pt_BR', expected: 'pt-BR,pt,en' },
+      { code: 'zh-Hans', expected: 'zh-Hans,zh,en' },
+      { code: 'zh-Hant', expected: 'zh-Hant,zh,en' },
+      { code: 'zh-Hant-TW', expected: 'zh-Hant-TW,zh-Hant,zh,en' },
+      { code: 'zh-CN', expected: 'zh-Hans,zh,en' },
+      { code: 'zh-TW', expected: 'zh-Hant,zh,en' },
+      { code: 'yue-Hant', expected: 'yue-Hant,yue,zh-Hant,zh,en' },
+      { code: 'yue-Hant-HK', expected: 'yue-Hant-HK,yue-Hant,yue,zh-Hant,zh,en' },
+      { code: 'sr-Latn-RS', expected: 'sr-Latn-RS,sr-Latn,en,sr' },
+      { code: 'sr-Cyrl', expected: 'sr-Cyrl,sr,en' },
+      { code: 'sr-Cyrl-RS', expected: 'sr-Cyrl-RS,sr-Cyrl,sr,en' },
+      { code: 'nb-NO', expected: 'nb-NO,nb,no,en' },
+      { code: 'nn', expected: 'nn,no,en' },
+      { code: 'fil', expected: 'fil,tl,en' },
+      { code: 'kmr', expected: 'kmr,ku,en' },
+      { code: 'gsw', expected: 'gsw,als,de,en' },
+      { code: 'swg', expected: 'swg,de,en' },
+      { code: 'lmo', expected: 'lmo,it,en' },
+      { code: 'mfa', expected: 'mfa,ms,en' },
+      { code: 'es-419', expected: 'es,en' },
+      { code: 'dev', expected: undefined },
+      { code: '419', expected: undefined },
+      { code: '', expected: undefined },
+    ])('maps $code to $expected', ({ code, expected }) => {
+      expect(getPlaceSearchLanguage(code)).toBe(expected);
+    });
+
+    it('should put Cyrillic sr after English for sr-Latn, so a place named only in name:sr shows Cyrillic', () => {
+      expect(getPlaceSearchLanguage('sr-Latn')).toBe('sr-Latn,en,sr');
     });
   });
 });

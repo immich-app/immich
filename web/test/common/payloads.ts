@@ -5,6 +5,9 @@ import {
   AudioCodec,
   CQMode,
   Colorspace,
+  GeocoderPlaceSearch,
+  GeocoderPreset,
+  GeocoderUpdates,
   ImageEffort,
   ImageFormat,
   LogLevel,
@@ -115,6 +118,62 @@ const storageTemplateOptions = (): ResponseOf<'getAdminStorageTemplateOptions'> 
   ],
 });
 
+const geocoderSelection = {
+  region: 'planet',
+  mode: 'admin-minimal',
+  quality: 'simplified',
+  poiTier: 'none',
+  water: 'none',
+  names: 'en',
+};
+
+const geocoderStatus = (): ResponseOf<'getGeocoderStatus'> => ({
+  enabled: false,
+  desiredPreset: GeocoderPreset.Cities,
+  desiredSelection: null,
+  serving: null,
+  networkFilesystem: false,
+  placeSearch: GeocoderPlaceSearch.Unavailable,
+  credits: [],
+});
+
+const geocoderPresets = (): ResponseOf<'getGeocoderPresets'> => ({
+  catalogDate: null,
+  seedDate: '2026-12-02',
+  freeBytes: null,
+  presets: Object.values(GeocoderPreset).map((preset) =>
+    preset === GeocoderPreset.Cities
+      ? {
+          preset,
+          available: true,
+          bundled: true,
+          selection: geocoderSelection,
+          downloadBytes: null,
+          diskBytes: 201 * 1024 ** 2,
+          updateBytes: null,
+          updateBytesPending: false,
+          updateSeconds: null,
+          nightlyBytes: null,
+          custom: false,
+        }
+      : {
+          preset,
+          available: false,
+          bundled: false,
+          selection: null,
+          downloadBytes: null,
+          diskBytes: null,
+          updateBytes: null,
+          updateBytesPending: false,
+          updateSeconds: null,
+          nightlyBytes: null,
+          custom: false,
+        },
+  ),
+  axes: { region: [], mode: [], quality: [], poiTier: [], water: [], names: [] },
+  constraints: [],
+});
+
 const aboutInfo = (overrides: Partial<ResponseOf<'getAboutInfo'>> = {}): ResponseOf<'getAboutInfo'> => ({
   version: 'v2.2.3',
   versionUrl: 'https://github.com/immich-app/immich/releases/tag/v2.2.3',
@@ -197,6 +256,7 @@ const adminConfig = (overrides: Partial<ResponseOf<'getAdminConfig'>> = {}): Res
   },
   job: {
     thumbnailGeneration: { concurrency: 3 },
+    geocoding: { concurrency: 1 },
     metadataExtraction: { concurrency: 5 },
     videoConversion: { concurrency: 1 },
     faceDetection: { concurrency: 2 },
@@ -233,7 +293,15 @@ const adminConfig = (overrides: Partial<ResponseOf<'getAdminConfig'>> = {}): Res
     lightStyle: 'https://tiles.immich.cloud/v1/style/light.json',
     darkStyle: 'https://tiles.immich.cloud/v1/style/dark.json',
   },
-  reverseGeocoding: { enabled: true },
+  reverseGeocoding: {
+    enabled: true,
+    geocoder: {
+      preset: GeocoderPreset.Cities,
+      updates: GeocoderUpdates.Mirror,
+      mirrorUrl: 'https://geoshenanigans-reverse-geocoding.t3.tigrisfiles.io/geocoder',
+      customize: { region: null, mode: null, quality: null, poiTier: null, water: null, names: null },
+    },
+  },
   metadata: { faces: { import: false } },
   oauth: {
     autoLaunch: false,
@@ -280,6 +348,7 @@ const adminConfig = (overrides: Partial<ResponseOf<'getAdminConfig'>> = {}): Res
     generateMemories: true,
     syncQuotaUsage: true,
     missingThumbnails: true,
+    geocoderUpdate: true,
     clusterNewFaces: true,
   },
   trash: { enabled: true, days: 30 },
@@ -311,6 +380,8 @@ const serverVersion = (): ResponseOf<'getServerVersion'> => ({
 const queues = (): ResponseOf<'getQueuesLegacy'> => ({
   backgroundTask: idleQueue(),
   backupDatabase: idleQueue(),
+  geocoding: idleQueue(),
+  geocoderDataset: idleQueue(),
   duplicateDetection: idleQueue(),
   editor: idleQueue(),
   faceDetection: idleQueue(),
@@ -346,6 +417,8 @@ const futoBackupsIntegrations = (): IntegrationsResponseDto => ({});
 const futoBackupsStatus = (): ImmichBackupStatusDto => ({ resticAvailable: true });
 
 export const payload = {
+  geocoderPresets,
+  geocoderStatus,
   serverConfig,
   publicConfig,
   userConfig,

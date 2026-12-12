@@ -323,6 +323,17 @@ where
 order by
   "createdAt" desc
 
+-- UserRepository.markAdminOnboardingStepSeen
+insert into
+  "user_metadata" ("userId", "key", "value")
+values
+  ($1, $2, $3)
+on conflict ("userId", "key") do update
+set
+  "value" = "user_metadata"."value" || "excluded"."value"
+where
+  not "user_metadata"."value" @> "excluded"."value"
+
 -- UserRepository.getUserStats
 select
   "user"."id" as "userId",

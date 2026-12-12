@@ -3,15 +3,18 @@
   import { clickOutside } from '#lib/actions/click-outside.ts';
   import { listNavigation } from '#lib/actions/list-navigation.ts';
   import CoordinatesInput from '#lib/components/shared-components/CoordinatesInput.svelte';
+  import OpenStreetMapCredit from '#lib/components/shared-components/OpenStreetMapCredit.svelte';
   import type Map from '#lib/components/shared-components/map/Map.svelte';
   import { timeDebounceOnSearch, timeToLoadTheMap } from '#lib/constants.ts';
   import SearchBar from '#lib/elements/SearchBar.svelte';
   import { geolocationManager } from '#lib/managers/geolocation.manager.svelte.ts';
   import { queryClient } from '#lib/queries/client.ts';
-  import { searchPlacesQuery } from '#lib/queries/search.query.ts';
+  import { formatPlaceLabel, searchPlacesQuery } from '#lib/queries/search.query.ts';
+  import { lang } from '#lib/stores/preferences.store.ts';
   import type { LatLng } from '#lib/types.ts';
   import { delay } from '#lib/utils/asset-utils.ts';
   import { handleError } from '#lib/utils/handle-error.ts';
+  import { getPlaceSearchLanguage } from '#lib/utils/i18n.ts';
   import { type AssetResponseDto, type PlacesResponseDto } from '@immich/sdk';
   import { ConfirmModal, LoadingSpinner } from '@immich/ui';
   import { mdiMapMarkerMultipleOutline } from '@mdi/js';
@@ -66,10 +69,6 @@
     }
   };
 
-  const getLocation = (name: string, admin1Name?: string, admin2Name?: string): string => {
-    return [name, admin1Name, admin2Name].filter(Boolean).join(', ');
-  };
-
   const handleSearchPlaces = () => {
     if (latestSearchTimeout) {
       clearTimeout(latestSearchTimeout);
@@ -106,7 +105,7 @@
       }
 
       queryClient
-        .query(searchPlacesQuery({ name: searchWord }))
+        .query(searchPlacesQuery({ name: searchWord, lang: getPlaceSearchLanguage($lang) }))
         .then((searchResult) => {
           // skip result when a newer search is happening
           if (latestSearchTimeout !== searchTimeout) {
@@ -167,23 +166,26 @@
           </div>
         {/if}
 
-        <div
-          class="absolute w-full rounded-b-lg bg-gray-200 dark:bg-gray-700"
-          id="suggestion"
-          bind:this={suggestionContainer}
-        >
-          {#if !hideSuggestion}
-            {#each suggestedPlaces as place (place.latitude + place.longitude)}
-              <button
-                type="button"
-                class="flex h-12 w-full place-items-center border-t border-gray-400 px-5 last:rounded-b-lg last:border-b hover:bg-gray-300 focus:bg-gray-300 dark:border-immich-dark-gray hover:dark:bg-[#232932] focus:dark:bg-[#232932]"
-                onclick={() => handleUseSuggested(place.latitude, place.longitude)}
-              >
-                <p class="truncate text-sm text-gray-700 dark:text-gray-100">
-                  {getLocation(place.name, place.admin1name, place.admin2name)}
-                </p>
-              </button>
-            {/each}
+        <div class="absolute w-full rounded-b-lg bg-gray-200 dark:bg-gray-700">
+          <div id="suggestion" bind:this={suggestionContainer}>
+            {#if !hideSuggestion}
+              {#each suggestedPlaces as place (place)}
+                <button
+                  type="button"
+                  class="flex h-12 w-full place-items-center border-t border-gray-400 px-5 last:rounded-b-lg last:border-b hover:bg-gray-300 focus:bg-gray-300 dark:border-immich-dark-gray hover:dark:bg-[#232932] focus:dark:bg-[#232932]"
+                  onclick={() => handleUseSuggested(place.latitude, place.longitude)}
+                >
+                  <p class="truncate text-sm text-gray-700 dark:text-gray-100">
+                    {formatPlaceLabel(place)}
+                  </p>
+                </button>
+              {/each}
+            {/if}
+          </div>
+          {#if !hideSuggestion && suggestedPlaces.length > 0}
+            <div class="flex justify-end px-5 py-1 text-gray-700 dark:text-gray-100">
+              <OpenStreetMapCredit />
+            </div>
           {/if}
         </div>
       </div>

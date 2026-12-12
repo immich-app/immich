@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:drift/drift.dart' as drift;
 import 'package:drift/native.dart';
@@ -676,6 +677,138 @@ void main() {
       await sut.sync();
 
       verifyNever(() => mockSyncMigrationRepo.v20260128CopyExifWidthHeightToAsset());
+    });
+  });
+
+  group('SyncStreamService - Geocoded exif replay', () {
+    const replayTask = SyncMigrationTask.v20261203_ResetExifV1Geocode;
+    const exifTypes = [
+      SyncEntityType.assetExifV1,
+      SyncEntityType.partnerAssetExifV1,
+      SyncEntityType.partnerAssetExifBackfillV1,
+      SyncEntityType.albumAssetExifCreateV1,
+      SyncEntityType.albumAssetExifUpdateV1,
+      SyncEntityType.albumAssetExifBackfillV1,
+    ];
+    final earlierTasks = SyncMigrationTask.values.where((task) => task != replayTask).map((task) => task.name);
+    final withGeocode = ServerFeatureLevel.SyncAssetExifGeocode.toJson();
+    final withoutGeocode = ServerFeatureLevel.SyncPendingReset.toJson();
+
+    Future<void> storeTasks(Iterable<String> tasks) async {
+      await Store.put(StoreKey.syncMigrationStatus, jsonEncode(tasks.toList()));
+      await pumpEventQueue();
+    }
+
+    List<String> storedTasks() => (jsonDecode(Store.get(StoreKey.syncMigrationStatus, '[]')) as List).cast<String>();
+
+    Future<void> syncWith(int featureLevel) async {
+      when(() => mockServerApi.getServerVersion()).thenAnswer(
+        (_) async =>
+            ServerVersionResponseDto(major: 3, minor: 5, patch_: 0, prerelease: null, featureLevel: featureLevel),
+      );
+      try {
+        await sut.sync();
+      } finally {
+        await pumpEventQueue();
+      }
+    }
+
+    setUp(() => storeTasks(earlierTasks));
+
+    test('replays every exif checkpoint once the server sends geocoder answers', () async {
+      await syncWith(withGeocode);
+      await syncWith(withGeocode);
+
+      verify(() => mockSyncApiRepo.deleteSyncAck(exifTypes)).called(1);
+      expect(storedTasks(), contains(replayTask.name));
+    });
+
+    test('waits for a server that sends geocoder answers', () async {
+      await syncWith(withoutGeocode);
+
+      verifyNever(() => mockSyncApiRepo.deleteSyncAck(any()));
+      expect(storedTasks(), isNot(contains(replayTask.name)));
+
+      await syncWith(withGeocode);
+
+      verify(() => mockSyncApiRepo.deleteSyncAck(exifTypes)).called(1);
+    });
+
+    test('replays again after a session syncs with a server without geocoder answers', () async {
+      await storeTasks([...earlierTasks, replayTask.name]);
+
+      await syncWith(withoutGeocode);
+
+      expect(storedTasks(), isNot(contains(replayTask.name)));
+      verifyNever(() => mockSyncApiRepo.deleteSyncAck(any()));
+
+      await syncWith(withGeocode);
+
+      verify(() => mockSyncApiRepo.deleteSyncAck(exifTypes)).called(1);
+      expect(storedTasks(), contains(replayTask.name));
+    });
+
+    test('saves a task that ran while the replay marker was cleared', () async {
+      const assetTask = SyncMigrationTask.v20260597_ResetAssetV1AssetV2;
+      await storeTasks([...earlierTasks.where((task) => task != assetTask.name), replayTask.name]);
+
+      await syncWith(withoutGeocode);
+      await syncWith(withoutGeocode);
+
+      expect(storedTasks(), contains(assetTask.name));
+      expect(storedTasks(), isNot(contains(replayTask.name)));
+      verify(() => mockSyncApiRepo.deleteSyncAck([SyncEntityType.assetV1, SyncEntityType.assetV2])).called(1);
+    });
+
+    test('keeps a completed reset when the replayed stream is interrupted', () async {
+      var streams = 0;
+      when(
+        () => mockSyncApiRepo.streamChanges(
+          any(),
+          onReset: any(named: 'onReset'),
+          serverVersion: any(named: 'serverVersion'),
+          abortSignal: any(named: 'abortSignal'),
+        ),
+      ).thenAnswer((_) async {
+        streams++;
+        if (streams == 1) {
+          throw Exception('connection lost');
+        }
+      });
+
+      await expectLater(syncWith(withGeocode), throwsException);
+      await syncWith(withGeocode);
+
+      expect(streams, 2);
+      verify(() => mockSyncApiRepo.deleteSyncAck(exifTypes)).called(1);
+      expect(storedTasks(), contains(replayTask.name));
+    });
+
+    test('retries the replay when resetting the checkpoints fails', () async {
+      var attempts = 0;
+      when(() => mockSyncApiRepo.deleteSyncAck(exifTypes)).thenAnswer((_) async {
+        attempts++;
+        if (attempts == 1) {
+          throw Exception('offline');
+        }
+      });
+
+      await expectLater(syncWith(withGeocode), throwsException);
+
+      expect(storedTasks(), isNot(contains(replayTask.name)));
+      verifyNever(
+        () => mockSyncApiRepo.streamChanges(
+          any(),
+          serverVersion: any(named: 'serverVersion'),
+          onReset: any(named: 'onReset'),
+          abortSignal: any(named: 'abortSignal'),
+        ),
+      );
+
+      await syncWith(withGeocode);
+
+      expect(attempts, 2);
+      expect(storedTasks(), contains(replayTask.name));
     });
   });
 }

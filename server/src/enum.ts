@@ -396,7 +396,6 @@ export const ConfigSourceSchema = z
 
 export enum SystemMetadataKey {
   MediaLocation = 'MediaLocation',
-  ReverseGeocodingState = 'reverse-geocoding-state',
   FacialRecognitionState = 'facial-recognition-state',
   MemoriesState = 'memories-state',
   AdminOnboarding = 'admin-onboarding',
@@ -407,16 +406,19 @@ export enum SystemMetadataKey {
   VersionCheckState = 'version-check-state',
   License = 'license',
   IntegrityChecksumCheckpoint = 'integrity-checksum-checkpoint',
+  GeocoderState = 'geocoder-state',
+  GeocodeRequest = 'geocode-request',
 }
 
 export enum UserMetadataKey {
   Preferences = 'preferences',
   License = 'license',
   Onboarding = 'onboarding',
+  AdminOnboarding = 'admin-onboarding',
 }
 
 export const UserMetadataKeySchema = z
-  .enum(UserMetadataKey)
+  .enum([UserMetadataKey.Preferences, UserMetadataKey.License, UserMetadataKey.Onboarding])
   .describe('User metadata key')
   .meta({ id: 'UserMetadataKey' });
 
@@ -508,6 +510,7 @@ export enum ManualJobName {
   IntegrityMissingFilesDeleteAll = `integrity-missing-files-delete-all`,
   IntegrityUntrackedFilesDeleteAll = `integrity-untracked-files-delete-all`,
   IntegrityChecksumFilesDeleteAll = `integrity-checksum-mismatch-delete-all`,
+  GeocoderUpdate = 'geocoder-update',
 }
 
 export const ManualJobNameSchema = z.enum(ManualJobName).describe('Manual job name').meta({ id: 'ManualJobName' });
@@ -871,6 +874,8 @@ export enum BootstrapEventPriority {
   DatabaseService = -200,
   // Detect and configure the media location before jobs are queued which may use it
   StorageService = -195,
+  // Hold metadata extraction before the job workers start, until the geocoder opens its dataset on ConfigInit
+  GeocoderService = -191,
   // Other services may need to queue jobs on bootstrap.
   JobService = -190,
   // Initialize config after other bootstrap services, stop other services from using config on bootstrap
@@ -900,6 +905,8 @@ export enum QueueName {
   Workflow = 'workflow',
   IntegrityCheck = 'integrityCheck',
   Editor = 'editor',
+  GeocoderDataset = 'geocoderDataset',
+  Geocoding = 'geocoding',
 }
 
 export const QueueNameSchema = z.enum(QueueName).describe('Queue name').meta({ id: 'QueueName' });
@@ -925,6 +932,8 @@ export enum JobName {
   AssetEncodeVideoQueueAll = 'AssetEncodeVideoQueueAll',
   AssetEncodeVideo = 'AssetEncodeVideo',
   AssetEmptyTrash = 'AssetEmptyTrash',
+  AssetGeocode = 'AssetGeocode',
+  AssetGeocodeQueueAll = 'AssetGeocodeQueueAll',
   AssetExtractMetadataQueueAll = 'AssetExtractMetadataQueueAll',
   AssetExtractMetadata = 'AssetExtractMetadata',
   AssetFileMigration = 'AssetFileMigration',
@@ -1006,6 +1015,10 @@ export enum JobName {
   IntegrityChecksumFilesRefresh = 'IntegrityChecksumFilesRefresh',
   IntegrityDeleteReportType = 'IntegrityDeleteReportType',
   IntegrityDeleteReports = 'IntegrityDeleteReports',
+  GeocoderInstall = 'GeocoderInstall',
+  GeocoderUpdate = 'GeocoderUpdate',
+  GeocoderCleanup = 'GeocoderCleanup',
+  GeocoderSeedSearch = 'GeocoderSeedSearch',
 }
 
 export const JobNameSchema = z.enum(JobName).describe('Job name').meta({ id: 'JobName' });
@@ -1043,7 +1056,6 @@ export enum VectorIndex {
 }
 
 export enum DatabaseLock {
-  GeodataImport = 100,
   Migrations = 200,
   SystemFileMounts = 300,
   StorageTemplateMigration = 420,
@@ -1062,6 +1074,7 @@ export enum DatabaseLock {
   HlsSessionCleanup = 850,
   FacialRecognition = 900,
   DuplicateDetection = 1000,
+  GeocoderDataset = 950,
 }
 
 export enum MaintenanceAction {
@@ -1365,11 +1378,23 @@ export enum SearchOrderField {
 
 export const SearchOrderFieldSchema = z.enum(SearchOrderField).meta({ id: 'SearchOrderField' });
 
+export enum GeoSummaryGroup {
+  Countries = 'countries',
+  Cities = 'cities',
+  Landmarks = 'landmarks',
+}
+
+export const GeoSummaryGroupSchema = z
+  .enum(GeoSummaryGroup)
+  .describe('List of the geo summary')
+  .meta({ id: 'GeoSummaryGroup' });
+
 export enum ServerFeatureLevel {
   FeatureLevel = 1,
   Passkeys = 2,
   SyncPendingReset = 3,
   AlbumPinning = 4,
+  SyncAssetExifGeocode = 5,
 }
 
 export const ServerFeatureLevelSchema = z
@@ -1379,3 +1404,59 @@ export const ServerFeatureLevelSchema = z
     id: 'ServerFeatureLevel',
     ...asIntegerEnum(ServerFeatureLevel),
   });
+
+export enum GeocoderPreset {
+  Cities = 'cities',
+  Standard = 'standard',
+  Streets = 'streets',
+  Max = 'max',
+}
+
+export const GeocoderPresetSchema = z
+  .enum(GeocoderPreset)
+  .describe('Geocoder dataset preset')
+  .meta({ id: 'GeocoderPreset' });
+
+export enum GeocodeLandmarkSource {
+  Poi = 'poi',
+  Water = 'water',
+  Island = 'island',
+}
+
+export const GeocodeLandmarkSourceSchema = z
+  .enum(GeocodeLandmarkSource)
+  .describe('Answer field that supplied the landmark')
+  .meta({ id: 'GeocodeLandmarkSource' });
+
+export enum GeocoderUpdates {
+  Off = 'off',
+  Mirror = 'mirror',
+}
+
+export const GeocoderUpdatesSchema = z
+  .enum(GeocoderUpdates)
+  .describe('Source of dataset updates')
+  .meta({ id: 'GeocoderUpdates' });
+
+export enum GeocoderPhase {
+  Checking = 'checking',
+  Downloading = 'downloading',
+  Patching = 'patching',
+  Verifying = 'verifying',
+  Ready = 'ready',
+  Error = 'error',
+}
+
+export const GeocoderPhaseSchema = z.enum(GeocoderPhase).describe('Dataset job phase').meta({ id: 'GeocoderPhase' });
+
+export enum GeocoderPlaceSearch {
+  Ready = 'ready',
+  Building = 'building',
+  Error = 'error',
+  Unavailable = 'unavailable',
+}
+
+export const GeocoderPlaceSearchSchema = z
+  .enum(GeocoderPlaceSearch)
+  .describe('Place search state of this worker')
+  .meta({ id: 'GeocoderPlaceSearch' });

@@ -2,6 +2,26 @@ export const UUID_REGEX = /^[\dA-Fa-f]{8}(?:\b-[\dA-Fa-f]{4}){3}\b-[\dA-Fa-f]{12
 
 export type SharedLinkTab = 'all' | 'album' | 'individual';
 
+export const geocoderAdminOnboardingStepId = 'geocoder';
+
+export const initialOnboardingSteps: readonly { id: string; admin?: true }[] = [
+  { id: 'hello' },
+  { id: 'theme' },
+  { id: 'language' },
+  { id: 'server_privacy', admin: true },
+  { id: 'user_privacy' },
+  { id: 'storage_template', admin: true },
+  { id: 'backup', admin: true },
+  { id: geocoderAdminOnboardingStepId, admin: true },
+  { id: 'mobile_app' },
+];
+
+export const legacyAdminOnboardingStepIds = initialOnboardingSteps
+  .filter(({ admin, id }) => admin && id !== geocoderAdminOnboardingStepId)
+  .map(({ id }) => id);
+
+export const openStreetMapCopyrightUrl = 'https://www.openstreetmap.org/copyright';
+
 export enum ProjectionType {
   EQUIRECTANGULAR = 'EQUIRECTANGULAR',
   CUBEMAP = 'CUBEMAP',
@@ -75,9 +95,16 @@ export const timeBeforeShowLoadingSpinner: number = 100;
 
 export const timeDebounceOnSearch: number = 300;
 export const resourceUpdateBatchDelay = 500;
+
+export const geocoderStatusPollInterval = 5000;
+export const geocoderStatusPreloadLimit = 2000;
+// The server waits up to 1.5 s for a figure it is still sizing, so the step asks again soon after.
+export const geocoderSizesPollInterval = 2000;
 export const correlationIdHeader = 'X-Correlation-ID';
 export const workflowLogsPageSize = 50;
 export const tagChangeConfirmationThreshold = 40;
+export const exploreGeoSummaryLimit = 20;
+export const landmarkPageSize = 200;
 
 export const fallbackLocale = {
   code: 'en-US',

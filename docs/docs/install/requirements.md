@@ -27,6 +27,7 @@ Hardware and software requirements for Immich:
     Note that this release is no longer supported, and you must run a matching `immich-server` version.
 - **Storage**: Recommended Unix-compatible filesystem (EXT4, ZFS, APFS, etc.) with support for user/group ownership and permissions.
   - The generation of thumbnails and transcoded video can increase the size of the photo library by 10-20% on average.
+  - The server image includes the Cities place dataset, about 119.5 MiB. It ships without its place search index, which the server builds in the dataset folder, `UPLOAD_LOCATION/geocoder` or `IMMICH_GEOCODER_LOCATION` if set. With dataset updates on, the default, the server also keeps an updated copy of Cities in the dataset folder. With its index it uses about 172.6 MiB there, and its updates need about 328.4 MiB of free space beside it. Larger [reverse geocoding](/features/reverse-geocoding#disk-space) datasets take from about 715.1 MiB (Places and landmarks) to 12.3 GiB (Maximum quality) in the dataset folder, need from about 1.1 GiB to 17 GiB of free space beside that for their updates, and work best on an SSD.
 
 :::note RAM requirements
 For a smooth experience, especially during asset upload, Immich requires at least 6GB of RAM.

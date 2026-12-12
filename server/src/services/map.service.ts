@@ -1,8 +1,15 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, ServiceUnavailableException } from '@nestjs/common';
 import { AuthDto } from 'src/dtos/auth.dto.js';
-import { MapMarkerDto, MapMarkerResponseDto, MapReverseGeocodeDto } from 'src/dtos/map.dto.js';
+import {
+  MapMarkerDto,
+  MapMarkerResponseDto,
+  MapReverseGeocodeDto,
+  MapReverseGeocodeResponseDto,
+  mapMarker,
+} from 'src/dtos/map.dto.js';
 import { BaseService } from 'src/services/base.service.js';
 import { getMyPartnerIds } from 'src/utils/asset.util.js';
+import { resolveLocation } from 'src/utils/geocode.js';
 
 @Injectable()
 export class MapService extends BaseService {
@@ -15,13 +22,28 @@ export class MapService extends BaseService {
 
     const albumIds = options.withSharedAlbums ? await this.albumRepository.getAllIds(auth.user.id) : [];
 
-    return this.mapRepository.getMapMarkers(auth.user.id, userIds, albumIds, options);
+    const markers = await this.mapRepository.getMapMarkers(auth.user.id, userIds, albumIds, options);
+    return markers.map((marker) => mapMarker(marker));
   }
 
-  async reverseGeocode(dto: MapReverseGeocodeDto) {
-    const { lat: latitude, lon: longitude } = dto;
-    // eventually this should probably return an array of results
-    const result = await this.mapRepository.reverseGeocode({ latitude, longitude });
-    return result ? [result] : [];
+  async reverseGeocode({
+    lat: latitude,
+    lon: longitude,
+  }: MapReverseGeocodeDto): Promise<MapReverseGeocodeResponseDto[]> {
+    const { reverseGeocoding } = await this.getConfig({ withCache: true });
+    if (!reverseGeocoding.enabled) {
+      return [];
+    }
+
+    const location = await resolveLocation(this.geocoderRepository, { latitude, longitude });
+    if (!location) {
+      throw new ServiceUnavailableException('Place dataset not available');
+    }
+
+    const { city, state, country, geocodeDisplayName: displayName, geocodeLandmark: landmark } = location;
+    if (!(city || state || country || landmark || displayName)) {
+      return [];
+    }
+    return [{ city, state, country, displayName, landmark }];
   }
 }

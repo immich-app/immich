@@ -25,6 +25,9 @@ abstract class ExifInfo with _$ExifInfo {
     String? city,
     String? state,
     String? country,
+    String? landmark,
+    String? address,
+    @Default(false) bool isGeocoded,
 
     // Camera related
     String? make,
@@ -37,6 +40,10 @@ abstract class ExifInfo with _$ExifInfo {
   }) = _ExifInfo;
 
   bool get hasCoordinates => latitude != null && longitude != null && latitude != 0 && longitude != 0;
+
+  String? get locationName => city != null && state != null ? "$city, $state" : null;
+
+  bool get hasGeocodedPlace => isGeocoded && (landmark != null || address != null || locationName != null);
 
   String get exposureTime {
     if (exposureSeconds == null || exposureSeconds! <= 0 || exposureSeconds!.isNaN) {

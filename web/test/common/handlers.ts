@@ -1,3 +1,4 @@
+import { legacyAdminOnboardingStepIds } from '#lib/constants.ts';
 import type { MockData } from '#test/common/data.ts';
 import { factory } from '#test/common/factories.ts';
 import { fromBase64, minimalMp4, opaquePng, placeholderImage } from '#test/common/helpers.ts';
@@ -30,6 +31,11 @@ export const createHandlers = (data: MockData): Handlers => {
     getAdminConfigFields: () => ({ json: data.adminConfigFields }),
     updateAdminConfig: ({ body }) => ({ json: data.updateAdminConfig(body) }),
     getAdminStorageTemplateOptions: () => ({ json: data.storageTemplateOptions }),
+    cancelGeocoderDownload: () => ({ status: 204 }),
+    getGeocoderStatus: () => ({ json: data.geocoderStatus }),
+    getGeocoderLegacyCount: () => ({ json: { count: data.legacyPhotoCount } }),
+    getGeocoderPresets: () => ({ json: data.geocoderPresets }),
+    createGeocodeRequest: ({ body }) => ({ status: 201, json: { requestId: body.requestId, queued: false } }),
     previewStorageTemplate: ({ body }) => ({ json: { preview: data.previewStorageTemplate(body.template) } }),
     sendTestEmailAdmin: () => ({ json: { messageId: 'test-message-id' } }),
     sendTestAppriseAdmin: () => ({ status: 204 }),
@@ -97,9 +103,27 @@ export const createHandlers = (data: MockData): Handlers => {
       return partner ? { json: partner } : notFound;
     },
     getNotifications: () => ({ json: data.notifications }),
-    setUserOnboarding: ({ body }) => ({ json: body }),
-    updateAdminOnboarding: () => {
-      data.isOnboarded = true;
+    getUserOnboarding: () => ({ json: { isOnboarded: data.isOnboarded } }),
+    setUserOnboarding: ({ body }) => {
+      data.isOnboarded = body.isOnboarded;
+      return { json: body };
+    },
+    getMyAdminOnboarding: () => {
+      const legacySteps = data.serverConfig.isOnboarded ? [] : legacyAdminOnboardingStepIds;
+      return {
+        json: {
+          pendingSteps: [...legacySteps, ...data.adminOnboardingSteps].filter(
+            (step) => !data.seenAdminOnboardingSteps.has(step),
+          ),
+        },
+      };
+    },
+    updateMyAdminOnboarding: ({ body }) => {
+      data.seenAdminOnboardingSteps.add(body.stepId);
+      return { status: 204 };
+    },
+    updateAdminOnboarding: ({ body }) => {
+      data.serverConfig.isOnboarded = body.isOnboarded;
       return { status: 204 };
     },
     deleteProfileImage: () => {
@@ -413,7 +437,8 @@ export const createHandlers = (data: MockData): Handlers => {
     searchSmart: ({ body }) => ({ json: data.searchAssets(body) }),
     searchLargeAssets: () => ({ json: data.searchLargeAssets() }),
     getExploreData: () => ({ json: data.exploreData() }),
-    getAssetsByCity: () => ({ json: data.assetsByCity() }),
+    getGeoSummary: ({ params }) => ({ json: data.geoSummary(params) }),
+    getLandmarks: ({ params = {} }) => ({ json: data.landmarks(params) }),
     getUniqueOriginalPaths: () => ({ json: data.uniqueOriginalPaths() }),
     getAssetsByOriginalPath: ({ params }) => ({ json: data.assetsByOriginalPath(params.path) }),
 

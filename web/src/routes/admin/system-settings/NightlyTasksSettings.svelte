@@ -58,6 +58,12 @@
           key="nightlyTasks.syncQuotaUsage"
           bind:checked={configToEdit.nightlyTasks.syncQuotaUsage}
         />
+        <SettingSwitch
+          title={$t('admin.nightly_tasks_geocoder_update_setting')}
+          subtitle={$t('admin.nightly_tasks_geocoder_update_setting_description')}
+          key="nightlyTasks.geocoderUpdate"
+          bind:checked={configToEdit.nightlyTasks.geocoderUpdate}
+        />
       </div>
 
       <SystemConfigButtonRow bind:configToEdit keys={['nightlyTasks']} />

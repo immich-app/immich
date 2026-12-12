@@ -37,6 +37,8 @@ export class QueuesResponseLegacyDto extends createZodDto({
   [QueueName.BackupDatabase]: QueueResponseLegacySchema,
   [QueueName.Ocr]: QueueResponseLegacySchema,
   [QueueName.Workflow]: QueueResponseLegacySchema,
+  [QueueName.Geocoding]: QueueResponseLegacySchema,
+  [QueueName.GeocoderDataset]: QueueResponseLegacySchema,
   [QueueName.Editor]: QueueResponseLegacySchema,
   [QueueName.IntegrityCheck]: QueueResponseLegacySchema,
 }) {}

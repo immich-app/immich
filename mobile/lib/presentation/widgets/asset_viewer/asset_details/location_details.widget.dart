@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:immich_mobile/constants/constants.dart';
 import 'package:immich_mobile/domain/models/asset/base_asset.model.dart';
 import 'package:immich_mobile/domain/models/exif.model.dart';
 import 'package:immich_mobile/extensions/build_context_extensions.dart';
@@ -11,6 +12,7 @@ import 'package:immich_mobile/presentation/actions/edit_location.action.dart';
 import 'package:immich_mobile/presentation/widgets/asset_viewer/sheet_tile.widget.dart';
 import 'package:immich_mobile/widgets/asset_viewer/detail_panel/exif_map.dart';
 import 'package:maplibre_gl/maplibre_gl.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 class LocationDetails extends ConsumerStatefulWidget {
   final BaseAsset asset;
@@ -24,20 +26,6 @@ class LocationDetails extends ConsumerStatefulWidget {
 
 class _LocationDetailsState extends ConsumerState<LocationDetails> {
   MapLibreMapController? _mapController;
-
-  String? _getLocationName(ExifInfo? exifInfo) {
-    if (exifInfo == null) {
-      return null;
-    }
-
-    final cityName = exifInfo.city;
-    final stateName = exifInfo.state;
-
-    if (cityName != null && stateName != null) {
-      return "$cityName, $stateName";
-    }
-    return null;
-  }
 
   void _onMapCreated(MapLibreMapController controller) {
     _mapController = controller;
@@ -66,8 +54,6 @@ class _LocationDetailsState extends ConsumerState<LocationDetails> {
     }
 
     final editLocation = const EditLocationAction(source: .viewer).create(context, ref);
-    final locationName = _getLocationName(exifInfo);
-    final coordinates = "${exifInfo?.latitude?.toStringAsFixed(4)}, ${exifInfo?.longitude?.toStringAsFixed(4)}";
 
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
@@ -93,15 +79,7 @@ class _LocationDetailsState extends ConsumerState<LocationDetails> {
                     onMapCreated: _onMapCreated,
                   ),
                   const SizedBox(height: 16),
-                  if (locationName != null)
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 4.0),
-                      child: Text(locationName, style: context.textTheme.labelLarge),
-                    ),
-                  Text(
-                    coordinates,
-                    style: context.textTheme.bodySmall?.copyWith(color: context.colorScheme.onSurfaceSecondary),
-                  ),
+                  LocationPlace(exifInfo: exifInfo),
                 ],
               ),
             ),
@@ -116,6 +94,63 @@ class _LocationDetailsState extends ConsumerState<LocationDetails> {
               onTap: editLocation?.onAction,
             ),
         ],
+      ),
+    );
+  }
+}
+
+class LocationPlace extends StatelessWidget {
+  final ExifInfo exifInfo;
+
+  const LocationPlace({super.key, required this.exifInfo});
+
+  @override
+  Widget build(BuildContext context) {
+    final landmark = exifInfo.landmark;
+    final locationName = exifInfo.locationName;
+    final address = exifInfo.address;
+    final coordinates = "${exifInfo.latitude?.toStringAsFixed(4)}, ${exifInfo.longitude?.toStringAsFixed(4)}";
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (landmark != null)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 4.0),
+            child: Text(landmark, style: context.textTheme.titleSmall),
+          ),
+        if (locationName != null)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 4.0),
+            child: Text(locationName, style: context.textTheme.labelLarge),
+          ),
+        if (address != null)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 4.0),
+            child: Text(address, style: context.textTheme.bodyMedium),
+          ),
+        Text(coordinates, style: context.textTheme.bodySmall?.copyWith(color: context.colorScheme.onSurfaceSecondary)),
+        if (exifInfo.hasGeocodedPlace) const _OpenStreetMapCredit(),
+      ],
+    );
+  }
+}
+
+class _OpenStreetMapCredit extends StatelessWidget {
+  const _OpenStreetMapCredit();
+
+  @override
+  Widget build(BuildContext context) {
+    return Align(
+      alignment: Alignment.centerLeft,
+      child: TextButton(
+        onPressed: () => unawaited(launchUrl(Uri.parse(kOpenStreetMapCopyright), mode: LaunchMode.externalApplication)),
+        style: TextButton.styleFrom(
+          padding: EdgeInsets.zero,
+          minimumSize: const Size(0, 32),
+          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        ),
+        child: Text(context.t.openstreetmap_contributors, style: context.textTheme.bodySmall),
       ),
     );
   }

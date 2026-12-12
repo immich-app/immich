@@ -16,7 +16,10 @@ import {
   type CreateMutationOptions,
   type DefaultError,
   type DefinedCreateQueryResult,
+  type FetchInfiniteQueryOptions,
+  type InfiniteData,
   type MutateOptions,
+  type MutationMeta,
   type NonUndefinedGuard,
   type QueryKey,
   type UndefinedInitialDataOptions,
@@ -120,6 +123,12 @@ export const createInfiniteQuery = ((options: Parameters<typeof tanstackCreateIn
 export const createMutation = ((options: Parameters<typeof tanstackCreateMutation>[0]) =>
   tanstackCreateMutation(options, () => queryClient)) as typeof tanstackCreateMutation;
 
+/** A mutation whose failure the page reports itself, so it shows no toast for it. */
+export const withoutErrorToast = <T extends { meta?: MutationMeta }>(options: T): T => ({
+  ...options,
+  meta: { ...options.meta, error: { ...options.meta?.error, toast: false } },
+});
+
 export const asMutation = <TArgs extends unknown[], TData, TError = DefaultError, TOnMutateResult = unknown>(
   fn: (...args: TArgs) => Promise<TData>,
   options?: Omit<CreateMutationOptions<TData, TError, TArgs, TOnMutateResult>, 'mutationFn'>,
@@ -150,6 +159,17 @@ export const createPreloadedQuery = <TQueryFnData, TError, TData, TQueryKey exte
     const options = optionsFn();
     return { ...options, initialData: getPreloadedData<TQueryFnData>(options.queryKey) };
   });
+
+// Refetching a cached infinite query reloads every page it holds, so start again from its first page.
+export const fetchFirstPage = <TQueryFnData, TQueryKey extends QueryKey, TPageParam>(
+  options: FetchInfiniteQueryOptions<TQueryFnData, DefaultError, TQueryFnData, TQueryKey, TPageParam>,
+) => {
+  queryClient.setQueryData<InfiniteData<TQueryFnData, TPageParam>>(
+    options.queryKey,
+    (data) => data && { pages: data.pages.slice(0, 1), pageParams: data.pageParams.slice(0, 1) },
+  );
+  return queryClient.fetchInfiniteQuery({ ...options, staleTime: 0 });
+};
 
 export type ConfirmOptions = Parameters<typeof modalManager.showDialog>[0];
 

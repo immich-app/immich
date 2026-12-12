@@ -1,8 +1,9 @@
-import { executeMutation, queryClient } from '#lib/queries/client.ts';
+import { executeMutation, fetchFirstPage, queryClient } from '#lib/queries/client.ts';
 import { getAdminConfigQuery } from '#lib/queries/config-admin.query.ts';
 import { getPublicConfigQuery } from '#lib/queries/config-public.query.ts';
 import { getUserConfigQuery } from '#lib/queries/config-user.query.ts';
 import { getDatabaseBackupsQuery } from '#lib/queries/database-backup.query.ts';
+import { getAllPeoplePagesQuery } from '#lib/queries/person.query.ts';
 import { getServerConfigQuery } from '#lib/queries/server-info.query.ts';
 import { deleteTagMutation } from '#lib/queries/tag.query.ts';
 import { factory } from '#test/unit/factories.ts';
@@ -52,6 +53,24 @@ describe('queryClient', () => {
     test('server config', async ({ data }) => {
       await expect(preloadThenIdle(getServerConfigQuery())).resolves.toEqual(data.serverConfig);
     });
+  });
+});
+
+describe('fetchFirstPage', () => {
+  afterEach(() => {
+    queryClient.clear();
+  });
+
+  test('refetches only the first of the cached pages', async ({ api }) => {
+    const options = getAllPeoplePagesQuery({ withHidden: true });
+    const page = { people: [], total: 0, hidden: 0, hasNextPage: true };
+    queryClient.setQueryData(options.queryKey, { pages: [page, page], pageParams: [undefined, 2] });
+
+    const { pages } = await fetchFirstPage(options);
+
+    expect(pages).toHaveLength(1);
+    expect(api.getAllPeople.calls).toHaveLength(1);
+    expect(api.getAllPeople).not.toHaveBeenCalledWith({ params: expect.objectContaining({ page: 2 }) });
   });
 });
 

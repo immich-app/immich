@@ -1,17 +1,26 @@
-import { BadRequestException, UnauthorizedException } from '@nestjs/common';
+import { BadRequestException, ServiceUnavailableException, UnauthorizedException } from '@nestjs/common';
 import { beforeEach, vitest } from 'vitest';
 import { mapAsset } from 'src/dtos/asset-response.dto.js';
+import { defaults } from 'src/dtos/config.dto.js';
 import { SearchSuggestionType } from 'src/dtos/search.dto.js';
-import { AssetOrder, AssetVisibility, SearchOrderField } from 'src/enum.js';
+import { AssetOrder, AssetVisibility, GeoSummaryGroup, SearchOrderField } from 'src/enum.js';
 import { SearchService } from 'src/services/search.service.js';
 import { AssetFactory } from 'test/factories/asset.factory.js';
 import { AuthFactory } from 'test/factories/auth.factory.js';
+import { PartnerFactory } from 'test/factories/partner.factory.js';
+import { UserFactory } from 'test/factories/user.factory.js';
 import { authStub } from 'test/fixtures/auth.stub.js';
-import { getForAsset } from 'test/mappers.js';
+import { getForAsset, getForPartner } from 'test/mappers.js';
 import { newUuid } from 'test/small.factory.js';
 import { ServiceMocks, newTestService } from 'test/utils.js';
 
 vitest.useFakeTimers();
+
+const setReverseGeocodingEnabled = (sut: SearchService, enabled: boolean) => {
+  const config = structuredClone(defaults);
+  config.reverseGeocoding.enabled = enabled;
+  vi.spyOn(sut, 'getConfig').mockResolvedValue(config);
+};
 
 describe(SearchService.name, () => {
   let sut: SearchService;
@@ -44,25 +53,66 @@ describe(SearchService.name, () => {
   });
 
   describe('searchPlaces', () => {
-    it('should search places', async () => {
-      mocks.search.searchPlaces.mockResolvedValue([
+    const name = 'place';
+    const options = { lang: 'en-GB', lat: 0, lon: -108, zoom: 0 };
+
+    it('returns no places without searching while reverse geocoding is off', async () => {
+      setReverseGeocodingEnabled(sut, false);
+
+      await expect(sut.searchPlaces({ name, ...options })).resolves.toEqual([]);
+      expect(mocks.geocoder.searchPlaces).not.toHaveBeenCalled();
+    });
+
+    it('reports place search as unavailable while no dataset is open', async () => {
+      setReverseGeocodingEnabled(sut, true);
+      mocks.geocoder.searchPlaces.mockResolvedValue(null);
+
+      await expect(sut.searchPlaces({ name, ...options })).rejects.toBeInstanceOf(ServiceUnavailableException);
+    });
+
+    it('returns the eight place fields from the geocoder', async () => {
+      const config = structuredClone(defaults);
+      vi.spyOn(sut, 'getConfig').mockResolvedValue(config);
+      const place = {
+        name: 'Fixture Crossing',
+        latitude: 39,
+        longitude: -108,
+        admin1name: 'Colorado',
+        admin2name: 'Mesa County',
+        country: 'United States',
+        country_code: 'US',
+        type: 'town',
+      };
+      mocks.geocoder.searchPlaces.mockResolvedValue([{ ...place, osm_id: 1, importance: 0.5 } as typeof place]);
+      const { country_code: countryCode, ...fields } = place;
+      await expect(sut.searchPlaces({ name, ...options })).resolves.toEqual([{ ...fields, countryCode }]);
+      expect(mocks.geocoder.searchPlaces).toHaveBeenCalledWith(name, options);
+    });
+
+    it('omits empty place fields and an unknown country code from the geocoder', async () => {
+      const config = structuredClone(defaults);
+      vi.spyOn(sut, 'getConfig').mockResolvedValue(config);
+      mocks.geocoder.searchPlaces.mockResolvedValue([
         {
-          id: 42,
-          name: 'my place',
-          latitude: 420,
-          longitude: 69,
-          admin1Code: null,
-          admin1Name: null,
-          admin2Code: null,
-          admin2Name: null,
-          alternateNames: null,
-          countryCode: 'US',
-          modificationDate: new Date(),
+          name: 'Island',
+          latitude: 0,
+          longitude: 0,
+          admin1name: '',
+          admin2name: '',
+          country: '',
+          country_code: '\0\0',
+          type: '',
         },
       ]);
+      await expect(sut.searchPlaces({ name })).resolves.toEqual([{ name: 'Island', latitude: 0, longitude: 0 }]);
+    });
 
-      await sut.searchPlaces({ name: 'place' });
-      expect(mocks.search.searchPlaces).toHaveBeenCalledWith('place');
+    it('preserves an empty result from the serving generation', async () => {
+      const config = structuredClone(defaults);
+      vi.spyOn(sut, 'getConfig').mockResolvedValue(config);
+      mocks.geocoder.searchPlaces.mockResolvedValue([]);
+
+      await expect(sut.searchPlaces({ name })).resolves.toEqual([]);
     });
   });
 
@@ -92,6 +142,143 @@ describe(SearchService.name, () => {
       const result = await sut.getExploreData(auth);
 
       expect(result).toEqual(expectedResponse);
+    });
+  });
+
+  describe('getGeoSummary', () => {
+    const country = { country: 'United States', assetCount: 2, coverAssetId: newUuid() };
+    const city = {
+      country: 'United States',
+      state: 'Illinois',
+      city: 'Springfield',
+      assetCount: 2,
+      coverAssetId: newUuid(),
+    };
+
+    beforeEach(() => setReverseGeocodingEnabled(sut, true));
+
+    it('summarizes the assets of the user and of partners shown in the timeline', async () => {
+      const auth = AuthFactory.create();
+      const inTimeline = UserFactory.create();
+      const notInTimeline = UserFactory.create();
+      mocks.partner.getAll.mockResolvedValue([
+        getForPartner(PartnerFactory.from({ inTimeline: true }).sharedBy(inTimeline).sharedWith(auth.user).build()),
+        getForPartner(PartnerFactory.from({ inTimeline: false }).sharedBy(notInTimeline).sharedWith(auth.user).build()),
+      ]);
+      mocks.search.getCitySummary.mockResolvedValue([{ ...city, geocoded: false }]);
+
+      await sut.getGeoSummary(auth, { groups: [GeoSummaryGroup.Cities] });
+
+      expect(mocks.search.getCitySummary).toHaveBeenCalledWith([auth.user.id, inTimeline.id], { limit: undefined });
+    });
+
+    it('queries only the requested groups, each with the limit', async () => {
+      const auth = AuthFactory.create();
+      mocks.partner.getAll.mockResolvedValue([]);
+      mocks.search.getCountrySummary.mockResolvedValue([{ ...country, geocoded: true }]);
+      mocks.search.getLandmarkSummary.mockResolvedValue([]);
+
+      await expect(
+        sut.getGeoSummary(auth, { groups: [GeoSummaryGroup.Countries, GeoSummaryGroup.Landmarks], limit: 12 }),
+      ).resolves.toEqual({ geocoded: true, countries: [country], cities: [], landmarks: [] });
+
+      expect(mocks.search.getCountrySummary).toHaveBeenCalledWith([auth.user.id], { limit: 12 });
+      expect(mocks.search.getLandmarkSummary).toHaveBeenCalledWith([auth.user.id], { limit: 12 });
+      expect(mocks.search.getCitySummary).not.toHaveBeenCalled();
+    });
+
+    it('skips the countries and landmarks while reverse geocoding is off', async () => {
+      const auth = AuthFactory.create();
+      setReverseGeocodingEnabled(sut, false);
+      mocks.partner.getAll.mockResolvedValue([]);
+      mocks.search.getCitySummary.mockResolvedValue([{ ...city, geocoded: false }]);
+
+      await expect(
+        sut.getGeoSummary(auth, {
+          groups: [GeoSummaryGroup.Countries, GeoSummaryGroup.Cities, GeoSummaryGroup.Landmarks],
+        }),
+      ).resolves.toEqual({ geocoded: false, countries: [], cities: [city], landmarks: [] });
+
+      expect(mocks.search.getCountrySummary).not.toHaveBeenCalled();
+      expect(mocks.search.getLandmarkSummary).not.toHaveBeenCalled();
+    });
+
+    it('reports no geocoder answers when no group has one', async () => {
+      const auth = AuthFactory.create();
+      mocks.partner.getAll.mockResolvedValue([]);
+      mocks.search.getCitySummary.mockResolvedValue([{ ...city, geocoded: false }]);
+
+      await expect(sut.getGeoSummary(auth, { groups: [GeoSummaryGroup.Cities] })).resolves.toEqual({
+        geocoded: false,
+        countries: [],
+        cities: [city],
+        landmarks: [],
+      });
+    });
+  });
+
+  describe('getLandmarks', () => {
+    const landmark = {
+      countryCode: 'FR',
+      state: 'Île-de-France',
+      city: 'Paris',
+      landmark: 'Eiffel Tower',
+      assetCount: 3,
+      coverAssetId: newUuid(),
+    };
+
+    beforeEach(() => setReverseGeocodingEnabled(sut, true));
+
+    it('reads the first page of the landmarks matching the query', async () => {
+      const auth = AuthFactory.create();
+      mocks.search.getLandmarkPage.mockResolvedValue({ items: [landmark], total: 1, hasNextPage: false });
+
+      await expect(sut.getLandmarks(auth, { query: 'paris', size: 2 })).resolves.toEqual({
+        items: [landmark],
+        total: 1,
+        nextCursor: null,
+      });
+
+      expect(mocks.search.getLandmarkPage).toHaveBeenCalledWith(
+        [auth.user.id],
+        { take: 2, skip: 0 },
+        { query: 'paris' },
+      );
+    });
+
+    it('continues from the cursor of the previous page', async () => {
+      const auth = AuthFactory.create();
+      mocks.search.getLandmarkPage.mockResolvedValue({ items: [landmark], total: 5, hasNextPage: true });
+
+      const first = await sut.getLandmarks(auth, { size: 2 });
+      await sut.getLandmarks(auth, { size: 2, cursor: first.nextCursor! });
+
+      expect(first.nextCursor).toEqual(expect.any(String));
+      expect(mocks.search.getLandmarkPage).toHaveBeenLastCalledWith(
+        [auth.user.id],
+        { take: 2, skip: 2 },
+        { query: undefined },
+      );
+    });
+
+    it('rejects an invalid cursor', async () => {
+      await expect(sut.getLandmarks(AuthFactory.create(), { size: 2, cursor: 'invalid' })).rejects.toBeInstanceOf(
+        BadRequestException,
+      );
+
+      expect(mocks.search.getLandmarkPage).not.toHaveBeenCalled();
+    });
+
+    it('returns an empty page while reverse geocoding is off', async () => {
+      setReverseGeocodingEnabled(sut, false);
+
+      await expect(sut.getLandmarks(AuthFactory.create(), { size: 2 })).resolves.toEqual({
+        items: [],
+        total: 0,
+        nextCursor: null,
+      });
+
+      expect(mocks.search.getLandmarkPage).not.toHaveBeenCalled();
     });
   });
 

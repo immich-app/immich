@@ -9,6 +9,7 @@ export const newSystemMetadataRepositoryMock = (): Mocked<RepositoryInterface<Sy
     get: vitest.fn() as any,
     set: vitest.fn(),
     delete: vitest.fn(),
+    deleteMatching: vitest.fn(),
     readFile: vitest.fn(),
   };
 };

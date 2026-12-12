@@ -393,20 +393,23 @@ describe('/asset', () => {
       expect(status).toEqual(200);
     });
 
-    it.skip('should geocode country from gps data in the middle of nowhere', async () => {
+    it('should geocode the country of a point outside any city', async () => {
       const { status } = await request(app)
         .put(`/assets/${user1Assets[0].id}`)
         .set('Authorization', `Bearer ${user1.accessToken}`)
-        .send({ latitude: 42, longitude: 69 });
+        .send({ latitude: 38.5237354, longitude: -78.4886194 });
       expect(status).toEqual(200);
 
-      await utils.waitForQueueFinish(admin.accessToken, 'metadataExtraction');
-
-      const asset = await getAssetInfo({ id: user1Assets[0].id }, { headers: asBearerAuth(user1.accessToken) });
-      expect(asset).toMatchObject({
-        id: user1Assets[0].id,
-        exifInfo: expect.objectContaining({ city: null, country: 'Kazakhstan' }),
-      });
+      const getExifInfo = async () => {
+        const { exifInfo } = await getAssetInfo(
+          { id: user1Assets[0].id },
+          { headers: asBearerAuth(user1.accessToken) },
+        );
+        return exifInfo;
+      };
+      await expect
+        .poll(getExifInfo, { timeout: 15_000 })
+        .toEqual(expect.objectContaining({ city: null, state: null, country: 'United States' }));
     });
 
     it('should set the description', async () => {

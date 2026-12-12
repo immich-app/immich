@@ -33,6 +33,32 @@ test('lists the queues with their counts and paused state', async ({ data, rende
   await expect.element(app.admin.queues.resumeButton(metadata), beforeNextRefresh).toBeVisible();
 });
 
+test.for([
+  ['missing', false],
+  ['all', true],
+] as const)('starts the geocoding card with %s', async ([label, force], { data, render, settle, api, app }) => {
+  data.addQueues(factory.queue({ name: QueueName.Geocoding }));
+  await render(Page, load);
+  await settle();
+  await app.admin.queues.card('Admin.geocoding_job').getByRole('button', { name: label, exact: true }).click();
+  await settle();
+  expect(api.runQueueCommandLegacy).toHaveBeenCalledWith({
+    params: { name: QueueName.Geocoding },
+    body: { command: 'start', force },
+  });
+});
+
+test('disables the geocoding card while reverse geocoding is off', async ({ data, render, settle, api, app }) => {
+  data.addQueues(factory.queue({ name: QueueName.Geocoding }));
+  data.adminConfig.reverseGeocoding.enabled = false;
+  await render(Page, load);
+  await settle();
+  const card = app.admin.queues.card('Admin.geocoding_job');
+  await expect.element(card.getByRole('button', { name: 'disabled' })).toBeDisabled();
+  await expect.element(card.getByRole('button', { name: 'missing', exact: true })).not.toBeInTheDocument();
+  expect(api.runQueueCommandLegacy).not.toHaveBeenCalled();
+});
+
 test('pausing a queue from its card shows it paused', async ({ data, render, settle, api, app }) => {
   data.addQueues(factory.queue({ name: QueueName.ThumbnailGeneration, statistics: { active: 1, waiting: 2 } }));
   await render(Page, load);

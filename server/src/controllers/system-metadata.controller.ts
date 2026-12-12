@@ -42,10 +42,14 @@ export class SystemMetadataController {
   @Authenticated({ permission: Permission.SystemMetadataRead, admin: true })
   @Endpoint({
     summary: 'Retrieve reverse geocoding state',
-    description: 'Retrieve the current state of the reverse geocoding import.',
-    history: new HistoryBuilder().added('v1').beta('v1').stable('v2'),
+    description: 'Retrieve the build date and name of the place dataset this worker serves.',
+    history: new HistoryBuilder()
+      .added('v1')
+      .beta('v1')
+      .stable('v2')
+      .deprecated('v3.5.0', { replacementId: 'getGeocoderStatus' }),
   })
-  getReverseGeocodingState(): Promise<ReverseGeocodingStateResponseDto> {
+  getReverseGeocodingState(): ReverseGeocodingStateResponseDto {
     return this.service.getReverseGeocodingState();
   }
 

@@ -12,3 +12,9 @@ where
 delete from "system_metadata"
 where
   "key" = $1
+
+-- SystemMetadataRepository.deleteMatching
+delete from "system_metadata"
+where
+  "key" = $1
+  and "value" @> $2::text::jsonb

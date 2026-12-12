@@ -50,6 +50,9 @@ import { AssetExifTable } from 'src/schema/tables/asset-exif.table.js';
 import type { AudioStreamInfo, VectorExtension, VideoFormat, VideoPacketInfo, VideoStreamInfo } from 'src/types.js';
 import { fromChecksum } from 'src/utils/request.js';
 
+export const hasLegacyPlaceNames = (alias: 'asset_exif' | 'stored') =>
+  sql<boolean>`${sql.ref(alias + '.geocodeDatasetBuild')} is null and coalesce(${sql.ref(alias + '.city')}, ${sql.ref(alias + '.state')}, ${sql.ref(alias + '.country')}) is not null`;
+
 export const getKyselyConfig = (connection: DatabaseConnectionParams): KyselyConfig => {
   return {
     dialect: new PostgresJSDialect({

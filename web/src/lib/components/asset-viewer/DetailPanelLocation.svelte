@@ -1,10 +1,15 @@
 <script lang="ts">
+  import OpenStreetMapCredit from '#lib/components/shared-components/OpenStreetMapCredit.svelte';
+  import { authManager } from '#lib/managers/auth-manager.svelte.ts';
   import GeolocationPointPickerModal from '#lib/modals/GeolocationPointPickerModal.svelte';
   import { updateAssetMutation } from '#lib/queries/asset.query.ts';
   import { executeMutation } from '#lib/queries/client.ts';
-  import type { AssetResponseDto } from '@immich/sdk';
-  import { Icon, modalManager } from '@immich/ui';
-  import { mdiMapMarkerOutline, mdiPencil } from '@mdi/js';
+  import { Route } from '#lib/route.ts';
+  import { copyToClipboard } from '#lib/utils.ts';
+  import { getFullAddress, getPlaceSearch } from '#lib/utils/location-utils.ts';
+  import type { AssetResponseDto, MetadataSearchDto } from '@immich/sdk';
+  import { Icon, IconButton, Link, modalManager } from '@immich/ui';
+  import { mdiContentCopy, mdiMapMarkerOutline, mdiPencil } from '@mdi/js';
   import { t } from 'svelte-i18n';
 
   type Props = {
@@ -13,6 +18,14 @@
   };
 
   let { isOwner, asset = $bindable() }: Props = $props();
+
+  const location = $derived(asset.exifInfo?.location);
+  const landmark = $derived(location?.landmark);
+  const fullAddress = $derived(location && getFullAddress(location));
+  const city = $derived(asset.exifInfo?.city);
+  const state = $derived(asset.exifInfo?.state);
+  const country = $derived(asset.exifInfo?.country);
+  const isGeocoded = $derived(!!location && !!(landmark || fullAddress || city || state || country));
 
   const onAction = async () => {
     const point = await modalManager.show(GeolocationPointPickerModal, { asset });
@@ -28,7 +41,67 @@
   };
 </script>
 
-{#if asset.exifInfo?.country}
+{#snippet placeName(name: string, search: MetadataSearchDto)}
+  {#if authManager.isSharedLink}
+    <p>{name}</p>
+  {:else}
+    <Link href={Route.search(search)} underline={false} class="block w-fit hover:text-primary hover:underline">
+      {name}
+    </Link>
+  {/if}
+{/snippet}
+
+{#if isGeocoded}
+  <div class="flex w-full place-items-start justify-between gap-4 py-4 text-start">
+    <div class="flex min-w-0 gap-4">
+      <div><Icon icon={mdiMapMarkerOutline} size="24" /></div>
+
+      <div class="flex min-w-0 flex-col">
+        {#if landmark}
+          <p class="font-medium">{landmark}</p>
+        {/if}
+        {#if city}
+          <div class={landmark ? 'text-sm' : ''}>
+            {@render placeName(city, getPlaceSearch({ country, state, city }))}
+          </div>
+        {/if}
+        {#if state}
+          <div class="text-sm">{@render placeName(state, getPlaceSearch({ country, state }))}</div>
+        {/if}
+        {#if country}
+          <div class="text-sm">{@render placeName(country, getPlaceSearch({ country }))}</div>
+        {/if}
+        {#if fullAddress}
+          <div class="mt-2 flex items-start gap-1">
+            <p class="text-sm wrap-break-word text-gray-600 dark:text-gray-300">{fullAddress}</p>
+            <IconButton
+              shape="round"
+              variant="ghost"
+              color="secondary"
+              size="small"
+              icon={mdiContentCopy}
+              aria-label={$t('copy_to_clipboard')}
+              onclick={() => copyToClipboard(fullAddress)}
+            />
+          </div>
+        {/if}
+        <OpenStreetMapCredit class="mt-1" />
+      </div>
+    </div>
+
+    {#if isOwner}
+      <IconButton
+        shape="round"
+        variant="ghost"
+        color="secondary"
+        icon={mdiPencil}
+        aria-label={$t('edit_location')}
+        title={$t('edit_location')}
+        onclick={onAction}
+      />
+    {/if}
+  </div>
+{:else if asset.exifInfo?.country}
   <button
     type="button"
     class="flex w-full place-items-start justify-between gap-4 py-4 text-start"

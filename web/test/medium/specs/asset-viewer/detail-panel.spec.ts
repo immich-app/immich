@@ -126,6 +126,31 @@ test.describe('detail panel', () => {
     await expect(app.viewer.detailPanel).toHaveCount(0);
   });
 
+  test('a public shared link shows the geocoded place with its credit', async ({ page, context, data, app }) => {
+    const asset = factory.asset({
+      exifInfo: {
+        latitude: 48.8584,
+        longitude: 2.2945,
+        city: 'Paris',
+        state: 'Île-de-France',
+        country: 'France',
+        location: factory.location(),
+      },
+    });
+    const link = factory.sharedLink({ type: SharedLinkType.Individual, assets: [asset, factory.asset()] });
+    data.addSharedLinks(link);
+    await context.clearCookies();
+    await page.goto(`${Route.viewSharedLink({ key: link.key })}/photos/${asset.id}`);
+    await app.viewer.waitForAsset(asset);
+
+    await app.viewer.openDetailPanel();
+
+    await expect(app.viewer.detailPanel.getByText('Eiffel Tower', { exact: true })).toBeVisible();
+    await expect(app.viewer.detailPanel.getByText('Paris', { exact: true })).toBeVisible();
+    await expect(app.viewer.detailPanel.getByRole('link', { name: 'Paris', exact: true })).toHaveCount(0);
+    await expect(app.viewer.detailPanel.getByRole('link', { name: 'openstreetmap_contributors' })).toBeVisible();
+  });
+
   test('people are looked up once when opening an asset', async ({ page, data, api, app }) => {
     const asset = factory.asset();
     const alice = factory.person({ name: 'Alice Johnson' });

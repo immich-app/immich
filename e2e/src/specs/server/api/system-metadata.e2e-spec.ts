@@ -28,16 +28,13 @@ describe('/server-info', () => {
   });
 
   describe('GET /system-metadata/reverse-geocoding-state', () => {
-    it('should get the reverse geocoding state', async () => {
+    it('should describe the bundled place dataset', async () => {
       const { status, body } = await request(app)
         .get('/system-metadata/reverse-geocoding-state')
         .set('Authorization', `Bearer ${admin.accessToken}`);
 
       expect(status).toBe(200);
-      expect(body).toEqual({
-        lastUpdate: expect.any(String),
-        lastImportFileName: 'cities500.txt',
-      });
+      expect(body).toEqual({ lastUpdate: '2026-12-02', lastImportFileName: 'bundled-2026-12-02' });
     });
   });
 });

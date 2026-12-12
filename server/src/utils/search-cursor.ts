@@ -17,6 +17,8 @@ const MetadataCursorSchema = z.discriminatedUnion('field', [
 
 const SmartCursorSchema = z.strictObject({ distance: z.number() });
 
+const OffsetCursorSchema = z.strictObject({ offset: z.int().min(0) });
+
 export type MetadataCursor = z.infer<typeof MetadataCursorSchema>;
 export type SmartCursor = z.infer<typeof SmartCursorSchema>;
 
@@ -80,3 +82,8 @@ export const decodeMetadataCursor = (order: SearchOrder, cursor?: string): Metad
 export const encodeSmartCursor = ({ distance }: SmartCursor): string => encode({ distance });
 
 export const decodeSmartCursor = (cursor?: string): SmartCursor | undefined => decode(SmartCursorSchema, cursor);
+
+export const encodeOffsetCursor = (offset: number): string => encode({ offset });
+
+export const decodeOffsetCursor = (cursor?: string): { offset: number } =>
+  decode(OffsetCursorSchema, cursor) ?? { offset: 0 };

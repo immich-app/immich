@@ -9,12 +9,12 @@ import { join, parse } from 'node:path';
 import { StorageCore } from 'src/cores/storage.core.js';
 import { Asset, AssetFile } from 'src/database.js';
 import { OnEvent, OnJob } from 'src/decorators.js';
+import { SystemConfig } from 'src/dtos/config.dto.js';
 import {
   AssetFileType,
   AssetType,
   AssetVisibility,
   ChecksumAlgorithm,
-  DatabaseLock,
   ExifOrientation,
   ImmichWorker,
   JobName,
@@ -22,8 +22,8 @@ import {
   QueueName,
   SourceType,
 } from 'src/enum.js';
+import { UpsertExifOptions } from 'src/repositories/asset.repository.js';
 import type { ArgOf } from 'src/repositories/event.repository.js';
-import { ReverseGeocodeResult } from 'src/repositories/map.repository.js';
 import { ImmichTags } from 'src/repositories/metadata.repository.js';
 import { AssetExifTable } from 'src/schema/tables/asset-exif.table.js';
 import { AssetFaceTable } from 'src/schema/tables/asset-face.table.js';
@@ -31,7 +31,14 @@ import { BaseService } from 'src/services/base.service.js';
 import type { JobOf } from 'src/types.js';
 import { getAssetFiles } from 'src/utils/asset.util.js';
 import { isAssetChecksumConstraint } from 'src/utils/database.js';
-import { mergeTimeZone } from 'src/utils/date.js';
+import { asDateString, mergeTimeZone } from 'src/utils/date.js';
+import {
+  emptyLocation,
+  geocodingTarget,
+  isSameGeocodingTarget,
+  resolveLocation,
+  type LocationColumns,
+} from 'src/utils/geocode.js';
 import { mimeTypes } from 'src/utils/mime-types.js';
 import { batched, isFaceImportEnabled } from 'src/utils/misc.js';
 import { upsertTags } from 'src/utils/tag.js';
@@ -136,12 +143,6 @@ type Dates = {
 
 @Injectable()
 export class MetadataService extends BaseService {
-  @OnEvent({ name: 'AppBootstrap', workers: [ImmichWorker.Microservices] })
-  async onBootstrap() {
-    this.logger.log('Bootstrapping metadata service');
-    await this.init();
-  }
-
   @OnEvent({ name: 'AppShutdown' })
   async onShutdown() {
     await this.metadataRepository.teardown();
@@ -155,21 +156,6 @@ export class MetadataService extends BaseService {
   @OnEvent({ name: 'ConfigUpdate', workers: [ImmichWorker.Microservices], server: true })
   onConfigUpdate({ newConfig }: ArgOf<'ConfigUpdate'>) {
     this.metadataRepository.setMaxConcurrency(newConfig.job.metadataExtraction.concurrency);
-  }
-
-  private async init() {
-    this.logger.log('Initializing metadata service');
-
-    try {
-      await this.jobRepository.pause(QueueName.MetadataExtraction);
-      await this.databaseRepository.withLock(DatabaseLock.GeodataImport, () => this.mapRepository.init());
-      await this.jobRepository.resume(QueueName.MetadataExtraction);
-
-      this.logger.log(`Initialized local reverse geocoder`);
-    } catch (error: Error | any) {
-      this.logger.error(`Unable to initialize reverse geocoding: ${error}`, error?.stack);
-      throw new Error('Metadata service init failed', { cause: error });
-    }
   }
 
   private async linkLivePhotos(
@@ -249,17 +235,9 @@ export class MetadataService extends BaseService {
     const dates = this.getDates(asset, exifTags, stats);
 
     const { width, height } = dimensions ?? { width: exifTags.ImageWidth, height: exifTags.ImageHeight };
-    let geo: ReverseGeocodeResult = { country: null, state: null, city: null },
-      latitude: number | null = null,
-      longitude: number | null = null;
-    if (this.hasGeo(exifTags)) {
-      latitude = Number(exifTags.GPSLatitude);
-      longitude = Number(exifTags.GPSLongitude);
-      if (reverseGeocoding.enabled) {
-        geo = await this.mapRepository.reverseGeocode({ latitude, longitude });
-      }
-    }
-
+    const gps = this.hasGeo(exifTags);
+    const latitude = gps ? Number(exifTags.GPSLatitude) : null;
+    const longitude = gps ? Number(exifTags.GPSLongitude) : null;
     const tags = this.getTagList(exifTags);
 
     const exifData: Insertable<AssetExifTable> = {
@@ -273,9 +251,6 @@ export class MetadataService extends BaseService {
       // gps
       latitude,
       longitude,
-      country: geo.country,
-      state: geo.state,
-      city: geo.city,
 
       // image/file
       fileSizeInByte: stats.size,
@@ -388,7 +363,7 @@ export class MetadataService extends BaseService {
           height: !asset.isEdited || asset.height === null ? assetHeight : undefined,
         }),
       async () => {
-        await this.assetRepository.upsertExif({
+        await this.saveExtractedExif(reverseGeocoding, {
           exif: exifData,
           audio: audioData,
           video: videoData,
@@ -420,6 +395,63 @@ export class MetadataService extends BaseService {
       userId: asset.ownerId,
       source: data.source,
     });
+  }
+
+  private async isGeocodingTarget(
+    config: SystemConfig['reverseGeocoding'],
+    { geocodePreset: preset, geocodeSelection: selection }: LocationColumns,
+  ) {
+    const { target } = await geocodingTarget(this.geocoderRepository, this.configRepository, config);
+    return !!target && isSameGeocodingTarget(target, { preset, selection });
+  }
+
+  private async saveExtractedExif(config: SystemConfig['reverseGeocoding'], options: UpsertExifOptions) {
+    const { exif } = options;
+    for (;;) {
+      const [stored] = await this.assetRepository.getExifLocations([exif.assetId]);
+      const latitude = stored?.lockedProperties?.includes('latitude') ? stored.latitude : (exif.latitude ?? null);
+      const longitude = stored?.lockedProperties?.includes('longitude') ? stored.longitude : (exif.longitude ?? null);
+      let location = emptyLocation;
+      let answered = true;
+      let lookupError: unknown;
+      if (config.enabled && latitude !== null && longitude !== null) {
+        try {
+          const resolved = await resolveLocation(this.geocoderRepository, { latitude, longitude });
+          answered = !!resolved;
+          location = resolved ?? emptyLocation;
+        } catch (error) {
+          lookupError = error;
+        }
+      }
+      const previousBuild = asDateString(stored?.geocodeDatasetBuild ?? null);
+      const samePoint = stored && latitude === stored.latitude && longitude === stored.longitude;
+      let retain = samePoint && (!answered || !!lookupError);
+      if (samePoint && previousBuild && config.enabled) {
+        const sameSelection =
+          stored.geocodePreset === location.geocodePreset && stored.geocodeSelection === location.geocodeSelection;
+        retain =
+          !location.geocodeDatasetBuild ||
+          (sameSelection
+            ? previousBuild > location.geocodeDatasetBuild
+            : !(await this.isGeocodingTarget(config, location)));
+      }
+      const saved = await this.assetRepository.upsertExif({
+        ...options,
+        exif: { ...exif, ...(!retain && location) },
+        expectedUpdateId: stored?.updateId ?? null,
+      });
+      if (saved) {
+        if (lookupError) {
+          throw lookupError;
+        }
+        if (!answered && !retain) {
+          this.logger.warn(
+            `Saved asset ${exif.assetId} without place names because no geocoder dataset is open. Run the Missing geocoding job once it opens.`,
+          );
+        }
+        return;
+      }
+    }
   }
 
   @OnJob({ name: JobName.SidecarQueueAll, queue: QueueName.Sidecar })

@@ -2,6 +2,7 @@ import request from 'supertest';
 import { SearchController } from 'src/controllers/search.controller.js';
 import { SearchService } from 'src/services/search.service.js';
 import { errorDto } from 'test/medium/responses.js';
+import { factory } from 'test/small.factory.js';
 import { ControllerContext, controllerSetup, mockBaseService } from 'test/utils.js';
 
 describe(SearchController.name, () => {
@@ -16,6 +17,107 @@ describe(SearchController.name, () => {
   beforeEach(() => {
     service.resetAllMocks();
     ctx.reset();
+  });
+
+  describe('GET /search/places', () => {
+    it('accepts language and numeric location bias options', async () => {
+      service.searchPlaces.mockResolvedValue([]);
+      await request(ctx.getHttpServer())
+        .get('/search/places')
+        .query({ name: 'Fixture', lang: 'en-GB,fr;q=0.8', lat: 0, lon: -108, zoom: 0 })
+        .expect(200, []);
+      expect(service.searchPlaces).toHaveBeenCalledWith({
+        name: 'Fixture',
+        lang: 'en-GB,fr;q=0.8',
+        lat: 0,
+        lon: -108,
+        zoom: 0,
+      });
+    });
+
+    it.each([
+      { lat: 0 },
+      { lon: 0 },
+      { zoom: 0 },
+      { lat: '', lon: '' },
+      { lat: ' ', lon: 0 },
+      { lat: 0, lon: 0, zoom: '' },
+      { lat: 91, lon: 0 },
+      { lat: 0, lon: 181 },
+      { lat: 0, lon: 0, zoom: 19 },
+    ])('rejects an invalid location bias %j', async (bias) => {
+      await request(ctx.getHttpServer())
+        .get('/search/places')
+        .query({ name: 'Fixture', ...bias })
+        .expect(400);
+      expect(service.searchPlaces).not.toHaveBeenCalled();
+    });
+
+    it.each(['en;q=bad', 'en ;q=0.5'])('rejects an invalid language preference %j', async (lang) => {
+      await request(ctx.getHttpServer()).get('/search/places').query({ name: 'Fixture', lang }).expect(400);
+      expect(service.searchPlaces).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('GET /search/geo-summary', () => {
+    it('passes the requested groups and limit to the service', async () => {
+      const auth = factory.auth();
+      const summary = { geocoded: false, countries: [], cities: [], landmarks: [] };
+      ctx.authenticate.mockResolvedValue(auth);
+      service.getGeoSummary.mockResolvedValue(summary);
+
+      await request(ctx.getHttpServer())
+        .get('/search/geo-summary')
+        .query({ groups: 'countries,landmarks', limit: 12 })
+        .expect(200, summary);
+
+      expect(service.getGeoSummary).toHaveBeenCalledWith(auth, { groups: ['countries', 'landmarks'], limit: 12 });
+    });
+
+    it.each([
+      { name: 'without groups', query: {} },
+      { name: 'with an unknown group', query: { groups: 'streets' } },
+      { name: 'with a limit below one', query: { groups: 'cities', limit: 0 } },
+    ])('rejects a request $name', async ({ query }) => {
+      await request(ctx.getHttpServer()).get('/search/geo-summary').query(query).expect(400);
+
+      expect(service.getGeoSummary).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('GET /search/landmarks', () => {
+    it('passes the trimmed query, page size and cursor to the service', async () => {
+      const auth = factory.auth();
+      const page = { items: [], total: 0, nextCursor: null };
+      ctx.authenticate.mockResolvedValue(auth);
+      service.getLandmarks.mockResolvedValue(page);
+
+      await request(ctx.getHttpServer())
+        .get('/search/landmarks')
+        .query({ query: ' Paris ', size: 200, cursor: 'next' })
+        .expect(200, page);
+
+      expect(service.getLandmarks).toHaveBeenCalledWith(auth, { query: 'Paris', size: 200, cursor: 'next' });
+    });
+
+    it('defaults the page size', async () => {
+      ctx.authenticate.mockResolvedValue(factory.auth());
+      service.getLandmarks.mockResolvedValue({ items: [], total: 0, nextCursor: null });
+
+      await request(ctx.getHttpServer()).get('/search/landmarks').expect(200);
+
+      expect(service.getLandmarks).toHaveBeenCalledWith(expect.anything(), { size: 250 });
+    });
+
+    it.each([
+      { name: 'with a page size below one', query: { size: 0 } },
+      { name: 'with a page size above 1000', query: { size: 1001 } },
+      { name: 'with an empty cursor', query: { cursor: '' } },
+    ])('rejects a request $name', async ({ query }) => {
+      await request(ctx.getHttpServer()).get('/search/landmarks').query(query).expect(400);
+
+      expect(service.getLandmarks).not.toHaveBeenCalled();
+    });
   });
 
   describe('POST /search/metadata', () => {

@@ -2,6 +2,7 @@ import { createZodDto } from '@immich/nestjs-standard-schema/zod';
 import { CronExpression } from '@nestjs/schedule';
 import { validateCronExpression } from 'cron';
 import z from 'zod';
+import { GeocoderHostOnlyPoiTier } from 'src/constants.js';
 import {
   AudioCodec,
   AudioCodecSchema,
@@ -11,6 +12,10 @@ import {
   ColorspaceSchema,
   ConfigSourceSchema,
   ConfigVisibility,
+  GeocoderPreset,
+  GeocoderPresetSchema,
+  GeocoderUpdates,
+  GeocoderUpdatesSchema,
   HlsVideoResolution,
   HlsVideoResolutionSchema,
   ImageEffort,
@@ -46,6 +51,25 @@ const configBool = z
 
   .nonoptional()
   .meta({ type: 'boolean' });
+
+const geocoderAxis = z
+  .string()
+  .min(1)
+  .refine((value) => value !== 'null', 'Use null to inherit the preset')
+  .nullable();
+
+export const GeocoderCustomizeSchema = z
+  .object({
+    region: geocoderAxis.describe('Region override'),
+    mode: geocoderAxis.describe('Coverage override'),
+    quality: geocoderAxis.describe('Precision override'),
+    poiTier: geocoderAxis
+      .refine((value) => value !== GeocoderHostOnlyPoiTier, 'This POI tier is only built for hosted search')
+      .describe('POI tier override'),
+    water: geocoderAxis.describe('Water override'),
+    names: geocoderAxis.describe('Names override'),
+  })
+  .meta({ id: 'AdminConfigGeocoderCustomizeDto' });
 
 const cronExpressionSchema = z
   .string()
@@ -208,6 +232,7 @@ const AdminConfigSchemaWithVisibility = z
     job: z
       .object({
         thumbnailGeneration: AdminConfigJobSettingsSchema,
+        geocoding: AdminConfigJobSettingsSchema,
         metadataExtraction: AdminConfigJobSettingsSchema,
         videoConversion: AdminConfigJobSettingsSchema,
         faceDetection: AdminConfigJobSettingsSchema,
@@ -294,7 +319,23 @@ const AdminConfigSchemaWithVisibility = z
       })
       .meta({ id: 'AdminConfigMapDto' }),
     reverseGeocoding: z
-      .object({ enabled: configBool.describe('Enabled').meta({ visibility: User }) })
+      .object({
+        enabled: configBool.describe('Enabled').meta({ visibility: User }),
+        geocoder: z
+          .object({
+            preset: GeocoderPresetSchema,
+            updates: GeocoderUpdatesSchema,
+            mirrorUrl: z
+              .url({ protocol: /^(https?|file)$/ })
+              .refine((value) => {
+                const url = URL.parse(value);
+                return !!url && !url.username && !url.password && !/[?#]/.test(value);
+              }, 'A dataset mirror URL cannot contain credentials, a query or a fragment')
+              .describe('Trusted dataset mirror base URL'),
+            customize: GeocoderCustomizeSchema,
+          })
+          .meta({ id: 'AdminConfigGeocoderDto' }),
+      })
       .meta({ id: 'AdminConfigReverseGeocodingDto' }),
     metadata: z
       .object({
@@ -410,6 +451,7 @@ const AdminConfigSchemaWithVisibility = z
             error: (iss) => `Invalid input: expected string in HH:MM format, received ${typeof iss.input}`,
           })
           .describe('Start time (HH:MM)'),
+        geocoderUpdate: configBool.describe('Check the geocoder dataset for updates'),
         databaseCleanup: configBool.describe('Database cleanup'),
         missingThumbnails: configBool.describe('Missing thumbnails'),
         clusterNewFaces: configBool.describe('Cluster new faces'),
@@ -726,6 +768,7 @@ export const defaults = Object.freeze<SystemConfig>({
   },
   job: {
     thumbnailGeneration: { concurrency: 3 },
+    geocoding: { concurrency: 1 },
     metadataExtraction: { concurrency: 5 },
     videoConversion: { concurrency: 1 },
     faceDetection: { concurrency: 2 },
@@ -783,6 +826,12 @@ export const defaults = Object.freeze<SystemConfig>({
   },
   reverseGeocoding: {
     enabled: true,
+    geocoder: {
+      preset: GeocoderPreset.Cities,
+      updates: GeocoderUpdates.Mirror,
+      mirrorUrl: 'https://geoshenanigans-reverse-geocoding.t3.tigrisfiles.io/geocoder',
+      customize: { region: null, mode: null, quality: null, poiTier: null, water: null, names: null },
+    },
   },
   metadata: {
     faces: {
@@ -861,6 +910,7 @@ export const defaults = Object.freeze<SystemConfig>({
     generateMemories: true,
     syncQuotaUsage: true,
     missingThumbnails: true,
+    geocoderUpdate: true,
     clusterNewFaces: true,
   },
   trash: {

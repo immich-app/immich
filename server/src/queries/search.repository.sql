@@ -288,30 +288,6 @@ where
   "cte"."distance" <= $4
 rollback
 
--- SearchRepository.searchPlaces
-select
-  *
-from
-  "geodata_places"
-where
-  f_unaccent (name) %>> f_unaccent ($1)
-  or f_unaccent ("admin2Name") %>> f_unaccent ($2)
-  or f_unaccent ("admin1Name") %>> f_unaccent ($3)
-  or f_unaccent ("alternateNames") %>> f_unaccent ($4)
-order by
-  coalesce(f_unaccent (name) <->>> f_unaccent ($5), 0.1) + coalesce(
-    f_unaccent ("admin2Name") <->>> f_unaccent ($6),
-    0.1
-  ) + coalesce(
-    f_unaccent ("admin1Name") <->>> f_unaccent ($7),
-    0.1
-  ) + coalesce(
-    f_unaccent ("alternateNames") <->>> f_unaccent ($8),
-    0.1
-  )
-limit
-  $9
-
 -- SearchRepository.getAssetsByCity
 with recursive
   "cte" as (
@@ -395,6 +371,243 @@ from
   inner join "cte" on "asset"."id" = "cte"."assetId"
 order by
   "asset_exif"."city"
+
+-- SearchRepository.getCountrySummary
+select
+  count(*)::int as "assetCount",
+  max("asset"."id"::text) filter (
+    where
+      "asset"."type" = $1
+  ) as "coverAssetId",
+  bool_or(
+    bool_or("asset_exif"."geocodeDatasetBuild" is not null)
+  ) over () as "geocoded",
+  "asset_exif"."country"
+from
+  "asset"
+  inner join "asset_exif" on "asset"."id" = "asset_exif"."assetId"
+where
+  "asset"."ownerId" = any ($2::uuid[])
+  and "asset"."visibility" = $3
+  and "asset"."deletedAt" is null
+  and "asset_exif"."country" is not null
+  and "asset_exif"."country" != $4
+group by
+  "asset_exif"."country"
+having
+  count(*) filter (
+    where
+      "asset"."type" = $5
+  ) > $6
+order by
+  "assetCount" desc,
+  "asset_exif"."country"
+limit
+  $7
+
+-- SearchRepository.getCitySummary
+select
+  count(*)::int as "assetCount",
+  max("asset"."id"::text) filter (
+    where
+      "asset"."type" = $1
+  ) as "coverAssetId",
+  bool_or(
+    bool_or("asset_exif"."geocodeDatasetBuild" is not null)
+  ) over () as "geocoded",
+  "asset_exif"."country",
+  "asset_exif"."state",
+  "asset_exif"."city"
+from
+  "asset"
+  inner join "asset_exif" on "asset"."id" = "asset_exif"."assetId"
+where
+  "asset"."ownerId" = any ($2::uuid[])
+  and "asset"."visibility" = $3
+  and "asset"."deletedAt" is null
+  and "asset_exif"."city" is not null
+  and "asset_exif"."city" != $4
+group by
+  "asset_exif"."country",
+  "asset_exif"."state",
+  "asset_exif"."city"
+having
+  count(*) filter (
+    where
+      "asset"."type" = $5
+  ) > $6
+order by
+  "asset_exif"."city",
+  "asset_exif"."state",
+  "asset_exif"."country"
+
+-- SearchRepository.getLandmarkSummary
+select
+  count(*)::int as "assetCount",
+  max("asset"."id"::text) filter (
+    where
+      "asset"."type" = $1
+  ) as "coverAssetId",
+  "asset_exif"."geocodeCountryCode" as "countryCode",
+  "asset_exif"."state",
+  "asset_exif"."city",
+  "asset_exif"."geocodeLandmark" as "landmark",
+  bool_or(
+    bool_or("asset_exif"."geocodeDatasetBuild" is not null)
+  ) over () as "geocoded"
+from
+  "asset"
+  inner join "asset_exif" on "asset"."id" = "asset_exif"."assetId"
+where
+  "asset"."ownerId" = any ($2::uuid[])
+  and "asset"."visibility" = $3
+  and "asset"."deletedAt" is null
+  and "asset_exif"."geocodeLandmark" is not null
+  and "asset_exif"."geocodeLandmark" != $4
+group by
+  "asset_exif"."geocodeCountryCode",
+  "asset_exif"."state",
+  "asset_exif"."city",
+  "asset_exif"."geocodeLandmark"
+having
+  count(*) filter (
+    where
+      "asset"."type" = $5
+  ) > $6
+order by
+  "assetCount" desc,
+  "asset_exif"."geocodeLandmark",
+  "asset_exif"."city",
+  "asset_exif"."state",
+  "asset_exif"."geocodeCountryCode"
+limit
+  $7
+
+-- SearchRepository.getLandmarkPage
+with
+  "landmarks" as (
+    select
+      count(*)::int as "assetCount",
+      max("asset"."id"::text) filter (
+        where
+          "asset"."type" = $1
+      ) as "coverAssetId",
+      "asset_exif"."geocodeCountryCode" as "countryCode",
+      "asset_exif"."state",
+      "asset_exif"."city",
+      "asset_exif"."geocodeLandmark" as "landmark"
+    from
+      "asset"
+      inner join "asset_exif" on "asset"."id" = "asset_exif"."assetId"
+    where
+      "asset"."ownerId" = any ($2::uuid[])
+      and "asset"."visibility" = $3
+      and "asset"."deletedAt" is null
+      and "asset_exif"."geocodeLandmark" is not null
+      and "asset_exif"."geocodeLandmark" != $4
+    group by
+      "asset_exif"."geocodeCountryCode",
+      "asset_exif"."state",
+      "asset_exif"."city",
+      "asset_exif"."geocodeLandmark"
+    having
+      count(*) filter (
+        where
+          "asset"."type" = $5
+      ) > $6
+  )
+select
+  count(*)::int as "total",
+  (
+    select
+      coalesce(json_agg(agg), '[]')
+    from
+      (
+        select
+          *
+        from
+          "landmarks"
+        order by
+          "assetCount" desc,
+          "landmark",
+          "city",
+          "state",
+          "countryCode"
+        limit
+          $7
+        offset
+          $8
+      ) as agg
+  ) as "items"
+from
+  "landmarks"
+
+-- SearchRepository.getLandmarkPage (query)
+with
+  "landmarks" as (
+    select
+      count(*)::int as "assetCount",
+      max("asset"."id"::text) filter (
+        where
+          "asset"."type" = $1
+      ) as "coverAssetId",
+      "asset_exif"."geocodeCountryCode" as "countryCode",
+      "asset_exif"."state",
+      "asset_exif"."city",
+      "asset_exif"."geocodeLandmark" as "landmark"
+    from
+      "asset"
+      inner join "asset_exif" on "asset"."id" = "asset_exif"."assetId"
+    where
+      "asset"."ownerId" = any ($2::uuid[])
+      and "asset"."visibility" = $3
+      and "asset"."deletedAt" is null
+      and "asset_exif"."geocodeLandmark" is not null
+      and "asset_exif"."geocodeLandmark" != $4
+      and f_unaccent (
+        concat_ws(
+          ', ',
+          "asset_exif"."geocodeLandmark",
+          "asset_exif"."city",
+          "asset_exif"."state"
+        )
+      ) ilike '%' || f_unaccent ($5) || '%'
+    group by
+      "asset_exif"."geocodeCountryCode",
+      "asset_exif"."state",
+      "asset_exif"."city",
+      "asset_exif"."geocodeLandmark"
+    having
+      count(*) filter (
+        where
+          "asset"."type" = $6
+      ) > $7
+  )
+select
+  count(*)::int as "total",
+  (
+    select
+      coalesce(json_agg(agg), '[]')
+    from
+      (
+        select
+          *
+        from
+          "landmarks"
+        order by
+          "assetCount" desc,
+          "landmark",
+          "city",
+          "state",
+          "countryCode"
+        limit
+          $8
+        offset
+          $9
+      ) as agg
+  ) as "items"
+from
+  "landmarks"
 
 -- SearchRepository.getStates
 select distinct

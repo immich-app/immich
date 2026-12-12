@@ -1,6 +1,9 @@
 import { Kysely } from 'kysely';
 import { SyncEntityType, SyncRequestType } from 'src/enum.js';
+import { AssetRepository } from 'src/repositories/asset.repository.js';
 import { DB } from 'src/schema/index.js';
+import { emptyLocation, mapGeocode } from 'src/utils/geocode.js';
+import { geocoderStamp, reverseAnswer } from 'test/fixtures/geocoder.stub.js';
 import { SyncTestContext } from 'test/medium.factory.js';
 import { factory } from 'test/small.factory.js';
 import { getKyselyDB } from 'test/utils.js';
@@ -29,6 +32,7 @@ describe(SyncRequestType.AssetExifsV1, () => {
       {
         ack: expect.any(String),
         data: {
+          ...emptyLocation,
           assetId: asset.id,
           city: null,
           country: null,
@@ -62,6 +66,67 @@ describe(SyncRequestType.AssetExifsV1, () => {
 
     await ctx.syncAckAll(auth, response);
     await ctx.assertSyncIsComplete(auth, [SyncRequestType.AssetExifsV1]);
+  });
+
+  it('should sync a stored geocoder answer', async () => {
+    const { auth, ctx } = await setup();
+    const { asset } = await ctx.newAsset({ ownerId: auth.user.id });
+    const location = mapGeocode(reverseAnswer, geocoderStamp);
+    await ctx.newExif({ assetId: asset.id, latitude: 39, longitude: -108, ...location });
+
+    const response = await ctx.syncStream(auth, [SyncRequestType.AssetExifsV1]);
+    expect(response).toEqual([
+      {
+        ack: expect.any(String),
+        data: expect.objectContaining({ ...location, assetId: asset.id, latitude: 39, longitude: -108 }),
+        type: SyncEntityType.AssetExifV1,
+      },
+      expect.objectContaining({ type: SyncEntityType.SyncCompleteV1 }),
+    ]);
+    expect(response[0].data).toMatchObject({
+      geocodeDatasetBuild: '2026-12-02',
+      geocodePlaceDistancesM: [1.25, 3],
+      geocodeWaterLandmark: true,
+      geocodeIslandLandmark: false,
+    });
+
+    await ctx.syncAckAll(auth, response);
+    await ctx.assertSyncIsComplete(auth, [SyncRequestType.AssetExifsV1]);
+  });
+
+  it('should sync a cleared geocoder answer as explicit nulls', async () => {
+    const { auth, ctx } = await setup();
+    const { asset } = await ctx.newAsset({ ownerId: auth.user.id });
+    await ctx.newExif({
+      assetId: asset.id,
+      latitude: 39,
+      longitude: -108,
+      ...mapGeocode(reverseAnswer, geocoderStamp),
+    });
+    await ctx.syncAckAll(auth, await ctx.syncStream(auth, [SyncRequestType.AssetExifsV1]));
+
+    const cleared = mapGeocode({}, { ...geocoderStamp, buildDate: '2026-12-03' });
+    await ctx
+      .get(AssetRepository)
+      .updateGeocodeLocations([{ assetId: asset.id, latitude: 39, longitude: -108, ...cleared }]);
+
+    const response = await ctx.syncStream(auth, [SyncRequestType.AssetExifsV1]);
+    expect(response).toEqual([
+      {
+        ack: expect.any(String),
+        data: expect.objectContaining({ ...cleared, assetId: asset.id }),
+        type: SyncEntityType.AssetExifV1,
+      },
+      expect.objectContaining({ type: SyncEntityType.SyncCompleteV1 }),
+    ]);
+    expect(response[0].data).toMatchObject({
+      geocodeLicence: null,
+      geocodeLandmark: null,
+      geocodePlaceNames: null,
+      geocodePlaceDistancesM: null,
+      geocodeWaterName: null,
+      geocodeDatasetBuild: '2026-12-03',
+    });
   });
 
   it('should only sync asset exif for own user', async () => {
