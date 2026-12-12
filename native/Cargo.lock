@@ -96,7 +96,7 @@ checksum = "fca67ba5d317924c02180c576157afd54babe48a76ebc66ce6d34bb8ba08308e"
 dependencies = [
  "byte-slice-cast",
  "bytes",
- "num-derive",
+ "num-derive 0.4.2",
  "num-rational",
  "num-traits",
 ]
@@ -227,7 +227,7 @@ dependencies = [
 name = "codecs"
 version = "0.1.0"
 dependencies = [
- "jxl",
+ "jxl 0.8.0 (git+https://github.com/libjxl/jxl-rs?rev=479612ada2248d0dc4058c812980abdd84e2af64)",
  "libc",
  "moxcms 0.9.2",
  "mp4parse",
@@ -720,16 +720,41 @@ dependencies = [
 [[package]]
 name = "jxl"
 version = "0.8.0"
+source = "git+https://github.com/libjxl/jxl-rs?rev=479612ada2248d0dc4058c812980abdd84e2af64#479612ada2248d0dc4058c812980abdd84e2af64"
+dependencies = [
+ "array-init",
+ "byteorder",
+ "jxl_macros 0.8.0 (git+https://github.com/libjxl/jxl-rs?rev=479612ada2248d0dc4058c812980abdd84e2af64)",
+ "jxl_simd 0.8.0 (git+https://github.com/libjxl/jxl-rs?rev=479612ada2248d0dc4058c812980abdd84e2af64)",
+ "jxl_transforms 0.8.0 (git+https://github.com/libjxl/jxl-rs?rev=479612ada2248d0dc4058c812980abdd84e2af64)",
+ "num-derive 0.5.1",
+ "num-traits",
+ "thiserror",
+]
+
+[[package]]
+name = "jxl"
+version = "0.8.0"
 source = "git+https://github.com/libjxl/jxl-rs?rev=ec28da9a904112d1838a0a838a054c61e8d9cea2#ec28da9a904112d1838a0a838a054c61e8d9cea2"
 dependencies = [
  "array-init",
  "byteorder",
- "jxl_macros",
- "jxl_simd",
- "jxl_transforms",
- "num-derive",
+ "jxl_macros 0.8.0 (git+https://github.com/libjxl/jxl-rs?rev=ec28da9a904112d1838a0a838a054c61e8d9cea2)",
+ "jxl_simd 0.8.0 (git+https://github.com/libjxl/jxl-rs?rev=ec28da9a904112d1838a0a838a054c61e8d9cea2)",
+ "jxl_transforms 0.8.0 (git+https://github.com/libjxl/jxl-rs?rev=ec28da9a904112d1838a0a838a054c61e8d9cea2)",
+ "num-derive 0.4.2",
  "num-traits",
  "thiserror",
+]
+
+[[package]]
+name = "jxl_macros"
+version = "0.8.0"
+source = "git+https://github.com/libjxl/jxl-rs?rev=479612ada2248d0dc4058c812980abdd84e2af64#479612ada2248d0dc4058c812980abdd84e2af64"
+dependencies = [
+ "proc-macro2",
+ "quote",
+ "syn 3.0.4",
 ]
 
 [[package]]
@@ -745,14 +770,27 @@ dependencies = [
 [[package]]
 name = "jxl_simd"
 version = "0.8.0"
+source = "git+https://github.com/libjxl/jxl-rs?rev=479612ada2248d0dc4058c812980abdd84e2af64#479612ada2248d0dc4058c812980abdd84e2af64"
+
+[[package]]
+name = "jxl_simd"
+version = "0.8.0"
 source = "git+https://github.com/libjxl/jxl-rs?rev=ec28da9a904112d1838a0a838a054c61e8d9cea2#ec28da9a904112d1838a0a838a054c61e8d9cea2"
+
+[[package]]
+name = "jxl_transforms"
+version = "0.8.0"
+source = "git+https://github.com/libjxl/jxl-rs?rev=479612ada2248d0dc4058c812980abdd84e2af64#479612ada2248d0dc4058c812980abdd84e2af64"
+dependencies = [
+ "jxl_simd 0.8.0 (git+https://github.com/libjxl/jxl-rs?rev=479612ada2248d0dc4058c812980abdd84e2af64)",
+]
 
 [[package]]
 name = "jxl_transforms"
 version = "0.8.0"
 source = "git+https://github.com/libjxl/jxl-rs?rev=ec28da9a904112d1838a0a838a054c61e8d9cea2#ec28da9a904112d1838a0a838a054c61e8d9cea2"
 dependencies = [
- "jxl_simd",
+ "jxl_simd 0.8.0 (git+https://github.com/libjxl/jxl-rs?rev=ec28da9a904112d1838a0a838a054c61e8d9cea2)",
 ]
 
 [[package]]
@@ -997,7 +1035,7 @@ name = "native_core"
 version = "0.1.0"
 dependencies = [
  "codecs",
- "jxl",
+ "jxl 0.8.0 (git+https://github.com/libjxl/jxl-rs?rev=479612ada2248d0dc4058c812980abdd84e2af64)",
  "moxcms 0.9.2",
  "napi",
  "napi-derive",
@@ -1082,6 +1120,17 @@ dependencies = [
  "proc-macro2",
  "quote",
  "syn 2.0.119",
+]
+
+[[package]]
+name = "num-derive"
+version = "0.5.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "e4e98dc3b890f6c23a0f9d3d491a2823d0dea0fa656302a13dd225fa924112a8"
+dependencies = [
+ "proc-macro2",
+ "quote",
+ "syn 3.0.4",
 ]
 
 [[package]]
@@ -1313,7 +1362,7 @@ dependencies = [
  "hex",
  "image",
  "itertools",
- "jxl",
+ "jxl 0.8.0 (git+https://github.com/libjxl/jxl-rs?rev=ec28da9a904112d1838a0a838a054c61e8d9cea2)",
  "lazy_static",
  "libflate",
  "libloading 0.8.9",
@@ -1384,7 +1433,7 @@ name = "rs-vips"
 version = "0.7.0"
 source = "git+https://github.com/mertalev/rs-vips?rev=9bfc47697b704957fce3514e49acdfa60e312cd2#9bfc47697b704957fce3514e49acdfa60e312cd2"
 dependencies = [
- "num-derive",
+ "num-derive 0.4.2",
  "num-traits",
  "pkg-config",
 ]
