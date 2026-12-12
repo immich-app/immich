@@ -69,9 +69,11 @@ class LocalAlbumRepository extends DatabaseAccessor<Drift> with $LocalAlbumRepos
   Future<void> deleteAlbum(String albumId) => transaction(() async {
     // Remove all assets that are only in this particular album
     // We cannot remove all assets in the album because they might be in other albums in iOS
-    // That is not the case on Android since asset <-> album has one:one mapping
-    final assetsToDelete = CurrentPlatform.isIOS ? await _getUniqueAssetsInAlbum(albumId) : await getAssetIds(albumId);
-    await _deleteAssets(assetsToDelete);
+    // On Android a moved asset is linked to its new album as well until the sync reaches the old one
+    await _deleteAssets(await _getUniqueAssetsInAlbum(albumId));
+    if (CurrentPlatform.isAndroid) {
+      await _db.localAlbumAssetEntity.deleteWhere((row) => row.albumId.equals(albumId));
+    }
 
     await _db.managers.localAlbumEntity
         .filter((a) => a.id.equals(albumId) & a.backupSelection.equals(BackupSelection.none))
@@ -376,10 +378,6 @@ class LocalAlbumRepository extends DatabaseAccessor<Drift> with $LocalAlbumRepos
   Future<void> _removeAssets(String albumId, Iterable<String> assetIds) async {
     if (assetIds.isEmpty) {
       return Future.value();
-    }
-
-    if (CurrentPlatform.isAndroid) {
-      return _deleteAssets(assetIds);
     }
 
     final List<String> assetsToDelete = [];

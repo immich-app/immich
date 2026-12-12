@@ -122,6 +122,33 @@ void main() {
     });
   });
 
+  group('asset moved to another album', () {
+    final source = LocalAlbum(
+      id: 'source',
+      name: 'Source',
+      updatedAt: DateTime(2024),
+      backupSelection: BackupSelection.selected,
+    );
+    final target = LocalAlbum(id: 'target', name: 'Target', updatedAt: DateTime(2024));
+
+    for (final (removal, removeFromSource) in [
+      ('its old album drops it', () => sut.upsert(source, toDelete: ['moved', 'deleted'])),
+      ('its old album is gone', () => sut.deleteAlbum(source.id)),
+    ]) {
+      test('android: stays when $removal', () async {
+        debugDefaultTargetPlatformOverride = TargetPlatform.android;
+        await sut.upsert(source, toUpsert: [_localAsset('moved'), _localAsset('deleted')]);
+        await sut.upsert(target, toUpsert: [_localAsset('moved')]);
+
+        await removeFromSource();
+
+        expect(await sut.getAssetIds(source.id), isEmpty);
+        expect(await sut.getAssetIds(target.id), ['moved']);
+        expect((await ctx.db.managers.localAssetEntity.get()).map((row) => row.id), ['moved']);
+      });
+    }
+  });
+
   group('processDelta', () {
     test('clears the unsupported mark of a reported asset even when its updatedAt is the same', () async {
       debugDefaultTargetPlatformOverride = TargetPlatform.android;
