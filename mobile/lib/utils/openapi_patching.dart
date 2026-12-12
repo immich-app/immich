@@ -80,10 +80,7 @@ final Map<String, Map<String, Object?>> openApiPatches = {
   'AdminConfigJobDto': {
     'geocoding': {'concurrency': 1},
   },
-  'QueuesResponseLegacyDto': {
-    'geocoding': _idleQueue,
-    'geocoderDataset': _idleQueue,
-  },
+  'QueuesResponseLegacyDto': {'geocoding': _idleQueue, 'geocoderDataset': _idleQueue},
   'AdminConfigReverseGeocodingDto': {
     'geocoder': {
       'updates': 'off',
