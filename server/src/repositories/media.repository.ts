@@ -197,6 +197,7 @@ export class MediaRepository {
         .map((stream) => {
           const height = this.parseInt(stream.height);
           const dar = this.getDar(stream.display_aspect_ratio);
+          const timeBase = this.parseRational(stream.time_base);
           return {
             index: stream.index,
             height,
@@ -206,7 +207,8 @@ export class MediaRepository {
             level: this.parseOptionalInt(stream.level),
             frameCount: this.parseInt(options?.countFrames ? stream.nb_read_packets : stream.nb_frames),
             frameRate: this.parseFrameRate(stream.avg_frame_rate ?? stream.r_frame_rate),
-            timeBase: this.parseRational(stream.time_base)?.den ?? null,
+            timeBase: timeBase?.den ?? null,
+            timeBaseNum: timeBase?.num ?? null,
             rotation: this.parseInt(stream.rotation),
             bitrate: this.parseInt(stream.bit_rate),
             pixelFormat: stream.pix_fmt || 'yuv420p',

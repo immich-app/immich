@@ -17,7 +17,7 @@ env:
   MISE_ENV: ci
 
 jobs:
-  check-openapi:
+  check-breaking-changes:
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -28,12 +28,28 @@ jobs:
           persist-credentials: false
 
       - name: Check for breaking API changes
-        uses: oasdiff/oasdiff-action/breaking@533dbf3adf9462a3f4fe58bd61231c977d837342 # v0.2.3
+        uses: oasdiff/oasdiff-action/breaking@4f50425ca28af94d3ece0bd23d5a59bc321eacd8 # v0.2.4
         with:
           base: https://raw.githubusercontent.com/${{ github.repository }}/main/open-api/immich-openapi-specs.json
           revision: open-api/immich-openapi-specs.json
           fail-on: ERR
           review: false
+
+  validate-openapi:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Validate the OpenAPI spec
+        uses: oasdiff/oasdiff-action/validate@533dbf3adf9462a3f4fe58bd61231c977d837342 # v0.2.3
+        with:
+          spec: open-api/immich-openapi-specs.json
+          fail-on: ERR
 
   check-mobile-patches:
     runs-on: ubuntu-latest

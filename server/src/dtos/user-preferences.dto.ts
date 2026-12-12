@@ -77,7 +77,7 @@ const EmailNotificationsUpdateSchema = z
   .optional()
   .meta({ id: 'EmailNotificationsUpdate' });
 
-const appriseTagRegex = /^((?!all$)[\da-z][\w-]*)?$/i;
+const appriseTagRegex = /^([\dA-Za-z][\w-]*)?$/;
 
 const AppriseNotificationsUpdateSchema = z
   .object({
@@ -89,7 +89,12 @@ const AppriseNotificationsUpdateSchema = z
       .boolean()
       .optional()
       .describe('Whether to notify through the Apprise configuration set by the administrator instead of the URLs'),
-    tag: z.string().regex(appriseTagRegex).optional().describe('Tag to notify in that configuration'),
+    tag: z
+      .string()
+      .regex(appriseTagRegex)
+      .refine((tag) => tag.toLowerCase() !== 'all', { error: 'Tag cannot be "all"' })
+      .optional()
+      .describe('Tag to notify in that configuration'),
   })
   .optional()
   .meta({ id: 'AppriseNotificationsUpdate' });

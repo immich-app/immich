@@ -14,7 +14,10 @@ import { PendingEvents } from 'src/utils/event.js';
 import { ImmichFileResponse } from 'src/utils/file.js';
 import { getCodecString, getOutputSize } from 'src/utils/media.js';
 
-type AssetWithStreamInfo = { videoStream: VideoStreamInfo & { timeBase: number }; packets: VideoPacketInfo };
+type AssetWithStreamInfo = {
+  videoStream: VideoStreamInfo & { timeBase: number; timeBaseNum: number };
+  packets: VideoPacketInfo;
+};
 type Segmentation = { fps: number; framesPerSegment: number; segmentCount: number; segmentDuration: number };
 type ApiSession = { lastRequestedSegment: number | null; lastVariantIndex: number | null };
 
@@ -127,7 +130,9 @@ export class HlsService extends BaseService {
   }
 
   private generateMainPlaylist(sessionId: string, ffmpeg: ConfigFFmpegDto, asset: AssetWithStreamInfo) {
-    const fps = (asset.packets.packetCount * asset.videoStream.timeBase) / asset.packets.totalDuration;
+    const fps =
+      (asset.packets.packetCount * asset.videoStream.timeBase) /
+      (asset.packets.totalDuration * asset.videoStream.timeBaseNum);
     const roundedFps = fps.toFixed(3);
     const sourceResolution = Math.min(asset.videoStream.height, asset.videoStream.width);
     const targetResolution = Math.max(sourceResolution, HLS_VARIANTS[0].resolution);
@@ -155,7 +160,7 @@ export class HlsService extends BaseService {
   }
 
   private getSegmentation({ videoStream, packets }: AssetWithStreamInfo): Segmentation {
-    const fps = (packets.packetCount * videoStream.timeBase) / packets.totalDuration;
+    const fps = (packets.packetCount * videoStream.timeBase) / (packets.totalDuration * videoStream.timeBaseNum);
     const framesPerSegment = Math.ceil(HLS_SEGMENT_DURATION * fps);
     const segmentCount = Math.ceil(packets.outputFrames / framesPerSegment);
     return { fps, framesPerSegment, segmentCount, segmentDuration: framesPerSegment / fps };
