@@ -33,6 +33,7 @@ import { AppriseRepository } from 'src/repositories/apprise.repository.js';
 import { AssetEditRepository } from 'src/repositories/asset-edit.repository.js';
 import { AssetFileRepository } from 'src/repositories/asset-file.repository.js';
 import { AssetJobRepository } from 'src/repositories/asset-job.repository.js';
+import { AssetUploadRepository } from 'src/repositories/asset-upload.repository.js';
 import { AssetRepository } from 'src/repositories/asset.repository.js';
 import { AuthChallengeRepository } from 'src/repositories/auth-challenge.repository.js';
 import { ClusterGroupRepository } from 'src/repositories/cluster-group.repository.js';
@@ -84,6 +85,7 @@ import { AssetFileTable } from 'src/schema/tables/asset-file.table.js';
 import { AssetJobStatusTable } from 'src/schema/tables/asset-job-status.table.js';
 import { AssetMetadataTable } from 'src/schema/tables/asset-metadata.table.js';
 import { AssetOcrTable } from 'src/schema/tables/asset-ocr.table.js';
+import { AssetUploadTable } from 'src/schema/tables/asset-upload.table.js';
 import { AssetTable } from 'src/schema/tables/asset.table.js';
 import { FaceSearchTable } from 'src/schema/tables/face-search.table.js';
 import { MemoryTable } from 'src/schema/tables/memory.table.js';
@@ -218,6 +220,22 @@ export class MediumTestContext<S extends ClassConstructor<typeof BaseService> = 
     const asset = mediumFactory.assetInsert(dto);
     const result = await this.get(AssetRepository).create(asset);
     return { asset, result };
+  }
+
+  async newUpload(dto: Partial<Insertable<AssetUploadTable>> & { ownerId: string }) {
+    const id = newUuid();
+    const upload = {
+      id,
+      checksum: randomBytes(20),
+      path: `/data/upload/${id}.jpg`,
+      size: 1,
+      originalFileName: `${id}.jpg`,
+      fileCreatedAt: new Date(),
+      fileModifiedAt: new Date(),
+      ...dto,
+    };
+    await this.get(AssetUploadRepository).create(upload);
+    return { upload };
   }
 
   async newMetadata(dto: Insertable<AssetMetadataTable>) {
@@ -681,6 +699,7 @@ const newRealRepository = <T extends BaseServiceDeps[number]>(key: T, db: Kysely
     case AssetEditRepository:
     case AssetFileRepository:
     case AssetJobRepository:
+    case AssetUploadRepository:
     case ClusterGroupRepository:
     case DuplicateRepository:
     case IntegrityRepository:
@@ -756,6 +775,7 @@ const newMockRepository = <T>(key: ClassConstructor<T>) => {
     case AlbumRepository:
     case AssetRepository:
     case AssetJobRepository:
+    case AssetUploadRepository:
     case AuthChallengeRepository:
     case ConfigRepository:
     case CryptoRepository:
