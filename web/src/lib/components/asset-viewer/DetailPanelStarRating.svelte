@@ -28,6 +28,7 @@
   };
 
   const handleChangeRating = (assetId: string, ratingOnClick: Rating, savedRating: Rating) => {
+    rating = ratingOnClick;
     clearTimeout(timeoutId);
     timeoutId = setTimeout(() => void saveRating(assetId, ratingOnClick, savedRating), 300);
   };
@@ -35,12 +36,11 @@
 
 {#if !authManager.isSharedLink && authManager.authenticated && authManager.preferences.ratings.enabled}
   <section class="px-4 pt-4">
-    {#key asset.id}
-      <StarRating
-        {rating}
-        readOnly={!isOwner}
-        onRating={(ratingOnClick) => handleChangeRating(asset.id, ratingOnClick, rating)}
-      />
-    {/key}
+    <StarRating
+      {rating}
+      readOnly={!isOwner}
+      onRating={(ratingOnClick) =>
+        handleChangeRating(asset.id, ratingOnClick, (asset.exifInfo?.rating ?? null) as Rating)}
+    />
   </section>
 {/if}
