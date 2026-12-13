@@ -4094,6 +4094,21 @@ export type SyncUserV1 = {
     /** User profile changed at */
     profileChangedAt: string;
 };
+export type UploadAssetData = {
+    /** File creation date */
+    "file-created-at": string;
+    /** File modification date */
+    "file-modified-at": string;
+    /** iCloud identifier for assets from iOS devices */
+    "i-cloud-id"?: string;
+    /** Favorite status */
+    "is-favorite"?: boolean;
+    /** Live photo ID for assets from iOS devices */
+    "live-photo-video-id"?: string;
+    /** Original filename; non-ASCII names must be sent as a display string */
+    "original-file-name": string;
+    visibility?: AssetVisibility;
+};
 /**
  * List all activities
  */

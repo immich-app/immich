@@ -27,11 +27,11 @@ const makeAssetData = ({
   visibility,
 }: { filename?: string; livePhotoVideoId?: string; visibility?: string } = {}) =>
   [
-    `filename="${filename}"`,
+    `original-file-name="${filename}"`,
     'file-created-at="2025-01-02T00:00:00.000Z"',
     'file-modified-at="2025-01-01T00:00:00.000Z"',
     'is-favorite',
-    'icloud-id="example-icloud-id"',
+    'i-cloud-id="example-icloud-id"',
     ...(livePhotoVideoId ? [`live-photo-video-id="${livePhotoVideoId}"`] : []),
     ...(visibility ? [`visibility=${visibility}`] : []),
   ].join(', ');

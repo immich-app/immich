@@ -17787,12 +17787,15 @@
             }
           },
           {
-            "description": "RFC 9651 structured dictionary containing asset metadata with the following keys:\n- file-created-at (string, required): ISO 8601 date string\n- file-modified-at (string, required): ISO 8601 date string\n- filename (string or display string, required): Original filename; non-ASCII names must be sent as a display string\n- is-favorite (boolean, optional): Favorite status\n- visibility (token, optional): timeline, archive, hidden or locked\n- live-photo-video-id (string, optional): Live photo ID for assets from iOS devices\n- icloud-id (string, optional): iCloud identifier for assets from iOS devices",
+            "description": "RFC 9651 structured dictionary with the keys of UploadAssetData",
             "in": "header",
             "name": "x-immich-asset-data",
             "required": true,
             "schema": {
-              "example": "filename=\"photo.jpg\", file-created-at=\"2024-01-01T00:00:00Z\", file-modified-at=\"2024-01-01T00:00:00Z\"",
+              "contentSchema": {
+                "$ref": "#/components/schemas/UploadAssetData"
+              },
+              "example": "original-file-name=\"photo.jpg\", file-created-at=\"2024-01-01T00:00:00Z\", file-modified-at=\"2024-01-01T00:00:00Z\"",
               "type": "string"
             }
           }
@@ -35649,6 +35652,53 @@
             "type": "string"
           }
         },
+        "type": "object"
+      },
+      "UploadAssetData": {
+        "properties": {
+          "file-created-at": {
+            "description": "File creation date",
+            "example": "2024-01-01T00:00:00.000Z",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+            "type": "string"
+          },
+          "file-modified-at": {
+            "description": "File modification date",
+            "example": "2024-01-01T00:00:00.000Z",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+            "type": "string"
+          },
+          "i-cloud-id": {
+            "description": "iCloud identifier for assets from iOS devices",
+            "minLength": 1,
+            "type": "string"
+          },
+          "is-favorite": {
+            "description": "Favorite status",
+            "type": "boolean"
+          },
+          "live-photo-video-id": {
+            "description": "Live photo ID for assets from iOS devices",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
+            "type": "string"
+          },
+          "original-file-name": {
+            "description": "Original filename; non-ASCII names must be sent as a display string",
+            "minLength": 1,
+            "type": "string"
+          },
+          "visibility": {
+            "$ref": "#/components/schemas/AssetVisibility"
+          }
+        },
+        "required": [
+          "file-created-at",
+          "file-modified-at",
+          "original-file-name"
+        ],
         "type": "object"
       },
       "UsageByUserDto": {

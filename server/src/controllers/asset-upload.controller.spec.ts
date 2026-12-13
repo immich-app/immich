@@ -7,7 +7,7 @@ import { ControllerContext, controllerSetup, mockBaseService } from 'test/utils.
 
 const body = Buffer.from('test');
 const assetData =
-  'filename="test-image.jpg", file-created-at="2025-01-02T00:00:00.000Z", file-modified-at="2025-01-01T00:00:00.000Z"';
+  'original-file-name="test-image.jpg", file-created-at="2025-01-02T00:00:00.000Z", file-modified-at="2025-01-01T00:00:00.000Z"';
 
 const validPost: Record<string, string> = {
   'x-immich-asset-data': assetData,
@@ -73,7 +73,7 @@ describe(AssetUploadController.name, () => {
       [
         {
           'x-immich-asset-data':
-            'filename=%"%c3%a9t%c3%a9.jpg", file-created-at="2025-01-02T00:00:00.000Z", file-modified-at="2025-01-01T00:00:00.000Z"',
+            'original-file-name=%"%c3%a9t%c3%a9.jpg", file-created-at="2025-01-02T00:00:00.000Z", file-modified-at="2025-01-01T00:00:00.000Z"',
         },
         { assetData: { originalFileName: 'été.jpg' } },
       ],
