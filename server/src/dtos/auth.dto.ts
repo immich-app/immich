@@ -88,7 +88,7 @@ export type OAuthProfile = z.infer<typeof OAuthProfileSchema>;
 const LoginCredentialSchema = z
   .object({
     email: toEmail.describe('User email').meta({ example: 'testuser@email.com' }),
-    password: z.string().describe('User password').meta({ example: 'password' }),
+    password: z.string().min(1).describe('User password').meta({ example: 'password' }),
   })
   .meta({ id: 'LoginCredentialDto' });
 
@@ -117,9 +117,10 @@ const SignUpSchema = LoginCredentialSchema.extend({
 }).meta({ id: 'SignUpDto' });
 
 const PinCodeResetSchema = z.object({
-  pinCode: z.string().regex(pinCodeRegex).optional().describe('New PIN code (4-6 digits)').meta({ example: '123456' }),
+  pinCode: z.string().regex(pinCodeRegex).optional().describe('New PIN code (6 digits)').meta({ example: '123456' }),
   password: z
     .string()
+    .min(1)
     .optional()
     .describe('User password (required if PIN code is not provided)')
     .meta({ example: 'password' }),
@@ -128,7 +129,7 @@ const PinCodeResetSchema = z.object({
 const SessionUnlockSchema = PinCodeResetSchema.meta({ id: 'SessionUnlockDto' });
 
 const PinCodeChangeSchema = PinCodeResetSchema.extend({
-  newPinCode: z.string().regex(pinCodeRegex).describe('New PIN code (4-6 digits)'),
+  newPinCode: z.string().regex(pinCodeRegex).describe('New PIN code (6 digits)').meta({ example: '123456' }),
 }).meta({ id: 'PinCodeChangeDto' });
 
 export class LoginCredentialDto extends createZodDto(LoginCredentialSchema) {}
@@ -156,13 +157,13 @@ export class LogoutResponseDto extends createZodDto({
 export class SignUpDto extends createZodDto(SignUpSchema) {}
 
 export class ChangePasswordDto extends createZodDto({
-  password: z.string().describe('Current password').meta({ example: 'password' }),
+  password: z.string().min(1).describe('Current password').meta({ example: 'password' }),
   newPassword: z.string().min(8).describe('New password (min 8 characters)').meta({ example: 'password' }),
   invalidateSessions: z.boolean().default(false).optional().describe('Invalidate all other sessions'),
 }) {}
 
 export class PinCodeSetupDto extends createZodDto({
-  pinCode: z.string().regex(pinCodeRegex).describe('PIN code (4-6 digits)').meta({ example: '123456' }),
+  pinCode: z.string().regex(pinCodeRegex).describe('PIN code (6 digits)').meta({ example: '123456' }),
 }) {}
 
 export class PinCodeResetDto extends createZodDto(PinCodeResetSchema) {}

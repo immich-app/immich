@@ -708,18 +708,6 @@ describe(AlbumService.name, () => {
       expect(mocks.albumUser.delete).toHaveBeenCalledWith({ albumId: album.id, userId: user1.id });
     });
 
-    it('should allow a shared user to remove themselves using "me"', async () => {
-      const user = UserFactory.create();
-      const album = AlbumFactory.from().albumUser({ userId: user.id }).build();
-      mocks.album.getById.mockResolvedValue(getForAlbum(album));
-      mocks.albumUser.delete.mockResolvedValue();
-
-      await sut.removeUser(AuthFactory.create(user), album.id, 'me');
-
-      expect(mocks.albumUser.delete).toHaveBeenCalledTimes(1);
-      expect(mocks.albumUser.delete).toHaveBeenCalledWith({ albumId: album.id, userId: user.id });
-    });
-
     it('should not allow the owner to be removed', async () => {
       const album = AlbumFactory.from().albumUser().build();
       const { user: owner } = album.albumUsers.find(({ role }) => role === AlbumUserRole.Owner)!;

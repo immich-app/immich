@@ -50,6 +50,20 @@ pub fn cicp(image: &Image) -> Result<Option<(CicpColorPrimaries, TransferCharact
     })
 }
 
+pub(crate) fn pq(scrgb: &Image, primaries: CicpColorPrimaries) -> Result<Image> {
+    vips::operation(
+        "scRGB2CICP",
+        VOption::new()
+            .set("in", scrgb)
+            .set("colour_primaries", primaries as i32)
+            .set(
+                "transfer_characteristics",
+                TransferCharacteristics::Smpte2084 as i32,
+            )
+            .set("depth", 16),
+    )
+}
+
 pub(crate) fn bands(image: &Image, first: i32, count: i32) -> Result<Image> {
     Ok(image.extract_band_with_opts(first, VOption::new().set("n", count))?)
 }
@@ -216,18 +230,8 @@ impl Colour {
     pub fn encode(self, linear: &Linear) -> Result<Image> {
         match self {
             Self::Pq => {
-                let mut pq = vips::operation(
-                    "scRGB2CICP",
-                    VOption::new()
-                        .set("in", &linear.to(&ColorProfile::new_srgb())?)
-                        .set("colour_primaries", CicpColorPrimaries::Bt2020 as i32)
-                        .set(
-                            "transfer_characteristics",
-                            TransferCharacteristics::Smpte2084 as i32,
-                        )
-                        .set("depth", 16),
-                )?
-                .copy()?;
+                let srgb = linear.to(&ColorProfile::new_srgb())?;
+                let mut pq = pq(&srgb, CicpColorPrimaries::Bt2020)?.copy()?;
                 // Whatever profile came with the source describes something else.
                 pq.remove("icc-profile-data")?;
                 Ok(pq)

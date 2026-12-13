@@ -67,6 +67,7 @@ select
           "asset_video"."frameCount",
           "asset_exif"."fps" as "frameRate",
           "asset_video"."timeBase",
+          "asset_video"."timeBaseNum",
           case
             when "asset_exif"."orientation" = '6' then -90
             when "asset_exif"."orientation" = '8' then 90
@@ -136,6 +137,7 @@ select
           "asset_video"."frameCount",
           "asset_exif"."fps" as "frameRate",
           "asset_video"."timeBase",
+          "asset_video"."timeBaseNum",
           case
             when "asset_exif"."orientation" = '6' then -90
             when "asset_exif"."orientation" = '8' then 90
@@ -228,6 +230,7 @@ select
           "asset_video"."frameCount",
           "asset_exif"."fps" as "frameRate",
           "asset_video"."timeBase",
+          "asset_video"."timeBaseNum",
           case
             when "asset_exif"."orientation" = '6' then -90
             when "asset_exif"."orientation" = '8' then 90

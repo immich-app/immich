@@ -59,6 +59,7 @@ const videoRow = (assetId: string, n: number) => ({
   bitrate: 200_000 + n,
   frameCount: 300 + n,
   timeBase: 600 + n,
+  timeBaseNum: 1 + n,
   index: n,
   profile: n,
   level: n,

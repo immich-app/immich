@@ -79,8 +79,10 @@
     );
   };
 
+  const canSend = $derived(message.trim() !== '');
+
   const handleSendComment = async () => {
-    if (!message) {
+    if (!canSend) {
       return;
     }
     const timeout = setTimeout(() => (isSendingMessage = true), timeBeforeShowLoadingSpinner);
@@ -246,7 +248,7 @@
                 <LoadingSpinner size="large" />
               </div>
             </div>
-          {:else if message}
+          {:else if canSend}
             <div class="light ms-0 flex w-fit items-center">
               <IconButton
                 shape="round"

@@ -190,7 +190,7 @@ export class BaseConfig implements VideoCodecSWConfig {
       ...this.getEncoderOptions(),
       '-copyts',
       '-r',
-      `${options.packetCount * options.timeBase}/${options.totalDuration}`,
+      `${options.packetCount * options.timeBase}/${options.totalDuration * options.timeBaseNum}`,
       '-avoid_negative_ts',
       'disabled',
       '-f',

@@ -213,7 +213,7 @@ export class DatabaseBackupService {
       }
     }
 
-    if (!databaseMajorVersion || !databaseSemver || !satisfies(databaseSemver, '>=14.0.0 <19.0.0')) {
+    if (!databaseMajorVersion || !databaseSemver || !satisfies(databaseSemver, '>=14.0.0 <20.0.0')) {
       this.logger.error(`Database Restore Failure: Unsupported PostgreSQL version: ${databaseVersion}`);
       throw new UnsupportedPostgresError(databaseVersion);
     }

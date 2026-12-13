@@ -155,12 +155,11 @@ const asSet = <T>(value: string | undefined, defaults: T[]) => {
 };
 
 const resolveHelmetFile = (helmetFile: 'true' | 'false' | string | undefined, webRoot: string) => {
-  // default is off
-  if (!helmetFile || helmetFile === 'false') {
+  if (helmetFile === 'false') {
     return;
   }
 
-  helmetFile = helmetFile === 'true' ? join(import.meta.dirname, '..', '..', 'helmet.json') : helmetFile;
+  helmetFile = !helmetFile || helmetFile === 'true' ? join(import.meta.dirname, '..', '..', 'helmet.json') : helmetFile;
 
   let config: HelmetOptions;
   try {

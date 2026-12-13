@@ -32,6 +32,7 @@ export const createHandlers = (data: MockData): Handlers => {
     getAdminStorageTemplateOptions: () => ({ json: data.storageTemplateOptions }),
     previewStorageTemplate: ({ body }) => ({ json: { preview: data.previewStorageTemplate(body.template) } }),
     sendTestEmailAdmin: () => ({ json: { messageId: 'test-message-id' } }),
+    sendTestAppriseAdmin: () => ({ status: 204 }),
     getServerFeatures: () => ({ json: data.serverFeatures }),
     getAboutInfo: () => ({ json: data.aboutInfo }),
     getStorage: () => ({ json: data.storage }),

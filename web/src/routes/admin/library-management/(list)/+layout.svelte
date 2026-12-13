@@ -10,7 +10,6 @@
   import type { Snippet } from 'svelte';
   import { t } from 'svelte-i18n';
   import { fade } from 'svelte/transition';
-  import { goto } from '$app/navigation';
   import type { LayoutData } from './$types';
   import LibraryTableRow from './LibraryTableRow.svelte';
 
@@ -49,12 +48,7 @@
           </TableBody>
         </Table>
       {:else}
-        <EmptyPlaceholder
-          fullWidth
-          text={$t('no_libraries_message')}
-          onClick={() => goto(Route.newLibrary())}
-          class="mx-auto mt-10"
-        />
+        <EmptyPlaceholder fullWidth text={$t('no_libraries_message')} href={Route.newLibrary()} class="mx-auto mt-10" />
       {/if}
 
       {@render children?.()}

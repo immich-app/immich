@@ -27,6 +27,14 @@ final Map<String, Map<String, Object?>> openApiPatches = {
     'cast': CastResponse(gCastEnabled: false).toJson(),
     'albums': {'defaultAssetOrder': 'desc'},
     'recentlyAdded': RecentlyAddedResponse(sidebarWeb: false).toJson(),
+    'appriseNotifications': AppriseNotificationsResponse(
+      enabled: false,
+      albumInvite: true,
+      albumUpdate: true,
+      urls: const [],
+      useServerConfig: false,
+      tag: '',
+    ).toJson(),
   },
   'PublicConfigDto': {
     'map': PublicConfigMapDto(
@@ -44,11 +52,13 @@ final Map<String, Map<String, Object?>> openApiPatches = {
   },
   'UserResponseDto': {'profileChangedAt': _now},
   'AssetResponseDto': {'visibility': 'timeline', 'createdAt': _now, 'isEdited': false},
+  'AlbumResponseDto': {'isPinned': false},
   'UserAdminResponseDto': {'profileChangedAt': _now, 'clusterGroupId': ''},
   'LoginResponseDto': {'isOnboarded': false},
   'SyncUserV1': {'profileChangedAt': _now, 'hasProfileImage': false},
   'SyncAssetV1': {'isEdited': false},
-  'ServerFeaturesDto': {'ocr': false, 'realtimeTranscoding': false, 'backups': false, 'oauthAutoRegister': false},
+  'SyncAlbumV3': {'isPinned': false},
+  'ServerFeaturesDto': {'ocr': false, 'realtimeTranscoding': false, 'oauthAutoRegister': false},
   'SearchAssetResponseDto': {'nextCursor': null},
   'MemoriesResponse': {'duration': 5, 'sidebarWeb': false},
   'PeopleResponse': {'updateStrategy': 'everyone'},
@@ -57,12 +67,23 @@ final Map<String, Map<String, Object?>> openApiPatches = {
   'WorkflowResponseDto': {'logging': false},
   'AdminConfigDto': {
     'passkey': {'enabled': false, 'domain': null, 'additionalDomains': const []},
+    'upload': {'maxSize': null, 'minSize': 1, 'maxAppendSize': null, 'minAppendSize': null, 'maxAge': 259200},
   },
   'AdminConfigGeneratedImageDto': {'effort': 'medium'},
   'AdminConfigGeneratedFullsizeImageDto': {'effort': 'medium'},
+  'AdminConfigNotificationsDto': {
+    'apprise': {'enabled': false, 'url': '', 'configId': '', 'username': '', 'password': '', 'timeout': 20},
+  },
+  'AdminConfigNightlyTasksDto': {'removeStaleUploads': true},
   'UserConfigDto': {
-    'notifications': UserConfigNotificationsDto(smtp: UserConfigSmtpDto(enabled: false)).toJson(),
+    'notifications': UserConfigNotificationsDto(
+      smtp: UserConfigSmtpDto(enabled: false),
+      apprise: UserConfigAppriseDto(enabled: false),
+    ).toJson(),
     'passkey': {'enabled': false},
+  },
+  'UserConfigNotificationsDto': {
+    'apprise': {'enabled': false},
   },
 };
 

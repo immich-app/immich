@@ -158,4 +158,32 @@ describe(MediaRepository.name, () => {
       });
     });
   });
+
+  describe('decodeImage', () => {
+    it('develops camera RAW', { timeout: 30_000 }, async () => {
+      const input = resolve(testAssetsDir, 'formats/raw/Nikon/D700/philadelphia.nef');
+      using developed = await sut.decodeImage(input, { profile: Colorspace.P3, strict: true, size: 720 });
+      expect(Math.min(developed.width, developed.height)).toBe(720);
+
+      const dir = mkdtempDisposableSync(join(tmpdir(), 'media-repository-'));
+      for (const format of [ImageFormat.Jxl, ImageFormat.Webp]) {
+        const file = join(dir.path, `test.${format}`);
+        await sut.generateThumbnail(
+          developed,
+          { quality: 80, effort: ImageEffort.Medium, format, progressive: false, decodingTier: 0, size: 360 },
+          file,
+        );
+        await expect(sut.getImageMetadata(file)).resolves.toEqual(expect.objectContaining({ height: 360 }));
+      }
+      await expect(sut.generateThumbhash(developed, {})).resolves.toHaveLength(21);
+    });
+
+    it('keeps a rotated camera RAW upright at any size', { timeout: 30_000 }, async () => {
+      const input = resolve(testAssetsDir, 'formats/raw/Canon/EOS_30D.CR2');
+      for (const size of [720, undefined]) {
+        using developed = await sut.decodeImage(input, { profile: Colorspace.P3, strict: true, size });
+        expect(developed.height).toBeGreaterThan(developed.width);
+      }
+    });
+  });
 });

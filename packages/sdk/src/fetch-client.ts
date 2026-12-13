@@ -1,6 +1,6 @@
 /**
  * Immich
- * 3.4.0-rc.0
+ * 4.0.0-rc.0
  * DO NOT MODIFY - This file has been generated using oazapfts.
  * See https://www.npmjs.com/package/oazapfts
  */
@@ -63,8 +63,6 @@ export type AdminConfigDatabaseBackupDto = {
     keepLastAmount: number;
 };
 export type AdminConfigBackupsDto = {
-    /** Whether the backups feature is enabled */
-    beta?: boolean;
     database: AdminConfigDatabaseBackupDto;
 };
 export type AdminConfigFFmpegRealtimeDto = {
@@ -285,10 +283,26 @@ export type AdminConfigNightlyTasksDto = {
     generateMemories: boolean;
     /** Missing thumbnails */
     missingThumbnails: boolean;
+    /** Remove stale uploads */
+    removeStaleUploads: boolean;
     /** Start time (HH:MM) */
     startTime: string;
     /** Sync quota usage */
     syncQuotaUsage: boolean;
+};
+export type AdminConfigAppriseDto = {
+    /** Apprise configuration ID the username and password belong to */
+    configId: string;
+    /** Whether Apprise notifications are enabled */
+    enabled: boolean;
+    /** Apprise API password */
+    password: string;
+    /** Request timeout in seconds */
+    timeout: number;
+    /** Apprise API server URL */
+    url: string;
+    /** Apprise API username */
+    username: string;
 };
 export type AdminConfigSmtpTransportDto = {
     /** SMTP server hostname */
@@ -314,6 +328,7 @@ export type AdminConfigSmtpDto = {
     transport: AdminConfigSmtpTransportDto;
 };
 export type AdminConfigNotificationsDto = {
+    apprise: AdminConfigAppriseDto;
     smtp: AdminConfigSmtpDto;
 };
 export type AdminConfigOAuthDto = {
@@ -414,6 +429,18 @@ export type AdminConfigTrashDto = {
     /** Enabled */
     enabled: boolean;
 };
+export type AdminConfigUploadDto = {
+    /** Lifetime of an incomplete upload in seconds */
+    maxAge: number;
+    /** Maximum content size of a single upload request in bytes */
+    maxAppendSize: number | null;
+    /** Maximum upload size in bytes */
+    maxSize: number | null;
+    /** Minimum content size of a single upload request in bytes */
+    minAppendSize: number | null;
+    /** Minimum size in bytes of an upload that is not sent in one request */
+    minSize: number;
+};
 export type AdminConfigUserDto = {
     /** Delete delay */
     deleteDelay: number;
@@ -441,6 +468,7 @@ export type AdminConfigDto = {
     templates: AdminConfigTemplatesDto;
     theme: AdminConfigThemeDto;
     trash: AdminConfigTrashDto;
+    upload: AdminConfigUploadDto;
     user: AdminConfigUserDto;
 };
 export type AdminConfigFieldSourceDto = {
@@ -666,8 +694,8 @@ export type UserAdminCreateDto = {
     name: string | null;
     /** Send notification email */
     notify?: boolean;
-    /** User password */
-    password: string;
+    /** User password (required unless OAuth is enabled) */
+    password?: string;
     /** PIN code */
     pinCode?: string | null;
     /** Storage quota in bytes */
@@ -722,6 +750,20 @@ export type OAuthReLinkTokenResponseDto = {
 };
 export type AlbumsResponse = {
     defaultAssetOrder: AssetOrder;
+};
+export type AppriseNotificationsResponse = {
+    /** Whether to receive Apprise notifications for album invites */
+    albumInvite: boolean;
+    /** Whether to receive Apprise notifications for album updates */
+    albumUpdate: boolean;
+    /** Whether Apprise notifications are enabled */
+    enabled: boolean;
+    /** Tag to notify in that configuration */
+    tag: string;
+    /** Apprise URLs to notify */
+    urls: string[];
+    /** Whether to notify through the Apprise configuration set by the administrator instead of the URLs */
+    useServerConfig: boolean;
 };
 export type CastResponse = {
     /** Whether Google Cast is enabled */
@@ -792,6 +834,7 @@ export type TagsResponse = {
 };
 export type UserPreferencesResponseDto = {
     albums: AlbumsResponse;
+    appriseNotifications: AppriseNotificationsResponse;
     cast: CastResponse;
     download: DownloadResponse;
     emailNotifications: EmailNotificationsResponse;
@@ -806,6 +849,20 @@ export type UserPreferencesResponseDto = {
 };
 export type AlbumsUpdate = {
     defaultAssetOrder?: AssetOrder;
+};
+export type AppriseNotificationsUpdate = {
+    /** Whether to receive Apprise notifications for album invites */
+    albumInvite?: boolean;
+    /** Whether to receive Apprise notifications for album updates */
+    albumUpdate?: boolean;
+    /** Whether Apprise notifications are enabled */
+    enabled?: boolean;
+    /** Tag to notify in that configuration */
+    tag?: string;
+    /** Apprise URLs to notify */
+    urls?: string[];
+    /** Whether to notify through the Apprise configuration set by the administrator instead of the URLs */
+    useServerConfig?: boolean;
 };
 export type AvatarUpdate = {
     color?: UserAvatarColor;
@@ -879,6 +936,7 @@ export type TagsUpdate = {
 };
 export type UserPreferencesUpdateDto = {
     albums?: AlbumsUpdate;
+    appriseNotifications?: AppriseNotificationsUpdate;
     avatar?: AvatarUpdate;
     cast?: CastUpdate;
     download?: DownloadUpdate;
@@ -952,6 +1010,8 @@ export type AlbumResponseDto = {
     id: string;
     /** Activity feed enabled */
     isActivityEnabled: boolean;
+    /** Is album pinned */
+    isPinned: boolean;
     /** Last modified asset timestamp */
     lastModifiedAssetTimestamp?: string;
     order?: AssetOrder;
@@ -1005,6 +1065,8 @@ export type UpdateAlbumDto = {
     description?: string | null;
     /** Enable activity feed */
     isActivityEnabled?: boolean;
+    /** Is album pinned */
+    isPinned?: boolean;
     order?: AssetOrder;
 };
 export type BulkIdsDto = {
@@ -1108,6 +1170,29 @@ export type AssetBulkDeleteDto = {
     /** IDs to process */
     ids: string[];
 };
+export type AssetBulkUpdateDto = {
+    /** Original date and time */
+    dateTimeOriginal?: string;
+    /** Relative time offset in minutes */
+    dateTimeRelative?: number;
+    /** Asset description */
+    description?: string | null;
+    /** Duplicate ID */
+    duplicateId?: string | null;
+    /** Asset IDs to update */
+    ids: string[];
+    /** Mark as favorite */
+    isFavorite?: boolean;
+    /** Latitude coordinate */
+    latitude?: number;
+    /** Longitude coordinate */
+    longitude?: number;
+    /** Rating in range [1-5] (starred), -1 (rejected), or null (unrated) */
+    rating?: number | null;
+    /** Time zone (IANA timezone) */
+    timeZone?: string;
+    visibility?: AssetVisibility;
+};
 export type AssetMetadataUpsertItemDto = {
     /** Metadata key */
     key: string;
@@ -1141,29 +1226,6 @@ export type AssetMediaResponseDto = {
     /** Asset media ID */
     id: string;
     status: AssetMediaStatus;
-};
-export type AssetBulkUpdateDto = {
-    /** Original date and time */
-    dateTimeOriginal?: string;
-    /** Relative time offset in minutes */
-    dateTimeRelative?: number;
-    /** Asset description */
-    description?: string | null;
-    /** Duplicate ID */
-    duplicateId?: string | null;
-    /** Asset IDs to update */
-    ids: string[];
-    /** Mark as favorite */
-    isFavorite?: boolean;
-    /** Latitude coordinate */
-    latitude?: number;
-    /** Longitude coordinate */
-    longitude?: number;
-    /** Rating in range [1-5] (starred), -1 (rejected), or null (unrated) */
-    rating?: number | null;
-    /** Time zone (IANA timezone) */
-    timeZone?: string;
-    visibility?: AssetVisibility;
 };
 export type AssetBulkUploadCheckItem = {
     /** Base64 or hex encoded SHA1 hash */
@@ -1576,25 +1638,25 @@ export type LogoutResponseDto = {
 export type PinCodeResetDto = {
     /** User password (required if PIN code is not provided) */
     password?: string;
-    /** New PIN code (4-6 digits) */
+    /** New PIN code (6 digits) */
     pinCode?: string;
 };
 export type PinCodeSetupDto = {
-    /** PIN code (4-6 digits) */
+    /** PIN code (6 digits) */
     pinCode: string;
 };
 export type PinCodeChangeDto = {
-    /** New PIN code (4-6 digits) */
+    /** New PIN code (6 digits) */
     newPinCode: string;
     /** User password (required if PIN code is not provided) */
     password?: string;
-    /** New PIN code (4-6 digits) */
+    /** New PIN code (6 digits) */
     pinCode?: string;
 };
 export type SessionUnlockDto = {
     /** User password (required if PIN code is not provided) */
     password?: string;
-    /** New PIN code (4-6 digits) */
+    /** New PIN code (6 digits) */
     pinCode?: string;
 };
 export type AuthStatusResponseDto = {
@@ -1685,11 +1747,16 @@ export type UserConfigMapDto = {
     /** Light map style URL */
     lightStyle: string;
 };
+export type UserConfigAppriseDto = {
+    /** Whether Apprise notifications are enabled */
+    enabled: boolean;
+};
 export type UserConfigSmtpDto = {
     /** Whether SMTP email notifications are enabled */
     enabled: boolean;
 };
 export type UserConfigNotificationsDto = {
+    apprise: UserConfigAppriseDto;
     smtp: UserConfigSmtpDto;
 };
 export type UserConfigOAuthDto = {
@@ -2038,6 +2105,12 @@ export type NotificationUpdateAllDto = {
     ids: string[];
     /** Date when notifications were read */
     readAt?: string | null;
+};
+export type AppriseTagsResponseDto = {
+    /** Whether the Apprise configuration set by the administrator can be used */
+    enabled: boolean;
+    /** Tags in that configuration */
+    tags: string[];
 };
 export type NotificationUpdateDto = {
     /** Date when notification was read */
@@ -2641,29 +2714,9 @@ export type MetadataSearchDto = {
     /** Include stacked assets */
     withStacked?: boolean;
 };
-export type SearchFacetCountResponseDto = {
-    /** Number of assets with this facet value */
-    count: number;
-    /** Facet value */
-    value: string;
-};
-export type SearchFacetResponseDto = {
-    counts: SearchFacetCountResponseDto[];
-    /** Facet field name */
-    fieldName: string;
-};
-export type SearchAlbumResponseDto = {
-    /** Number of albums in this page */
-    count: number;
-    facets: SearchFacetResponseDto[];
-    items: AlbumResponseDto[];
-    /** Total number of matching albums */
-    total: number;
-};
 export type SearchAssetResponseDto = {
     /** Number of assets in this page */
     count: number;
-    facets: SearchFacetResponseDto[];
     items: AssetResponseDto[];
     /** Cursor for the next page of results */
     nextCursor: string | null;
@@ -2671,7 +2724,6 @@ export type SearchAssetResponseDto = {
     nextPage: string | null;
 };
 export type SearchResponseDto = {
-    albums: SearchAlbumResponseDto;
     assets: SearchAssetResponseDto;
 };
 export type PlacesResponseDto = {
@@ -2762,6 +2814,8 @@ export type SmartSearchDto = {
     createdAfter?: string;
     /** Filter by creation date (before) */
     createdBefore?: string;
+    /** Cursor for the next page of results */
+    cursor?: string;
     filter?: SearchFilter;
     /** Filter by encoded status */
     isEncoded?: boolean;
@@ -2964,8 +3018,6 @@ export type ServerConfigDto = {
     userDeleteDelay: number;
 };
 export type ServerFeaturesDto = {
-    /** Whether the backups feature is enabled */
-    backups: boolean;
     /** Whether config file is available */
     configFile: boolean;
     /** Whether duplicate detection is enabled */
@@ -3549,6 +3601,25 @@ export type SyncAlbumV2 = {
     id: string;
     /** Is activity enabled */
     isActivityEnabled: boolean;
+    /** Album name */
+    name: string;
+    order: AssetOrder;
+    /** Thumbnail asset ID */
+    thumbnailAssetId: string | null;
+    /** Updated at */
+    updatedAt: string;
+};
+export type SyncAlbumV3 = {
+    /** Created at */
+    createdAt: string;
+    /** Album description */
+    description: string;
+    /** Album ID */
+    id: string;
+    /** Is activity enabled */
+    isActivityEnabled: boolean;
+    /** Is album pinned */
+    isPinned: boolean;
     /** Album name */
     name: string;
     order: AssetOrder;
@@ -4402,6 +4473,18 @@ export function previewNotificationTemplateAdmin({ name, templateDto }: {
     })));
 }
 /**
+ * Test Apprise connection
+ */
+export function sendTestAppriseAdmin({ adminConfigAppriseDto }: {
+    adminConfigAppriseDto: AdminConfigAppriseDto;
+}, opts?: Oazapfts.RequestOpts) {
+    return oazapfts.ok(oazapfts.fetchText("/admin/notifications/test-apprise", oazapfts.json({
+        ...opts,
+        method: "POST",
+        body: adminConfigAppriseDto
+    })));
+}
+/**
  * Send test email
  */
 export function sendTestEmailAdmin({ adminConfigSmtpDto }: {
@@ -4489,7 +4572,7 @@ export function updateUserAdmin({ id, userAdminUpdateDto }: {
         data: UserAdminResponseDto;
     }>(`/admin/users/${encodeURIComponent(id)}`, oazapfts.json({
         ...opts,
-        method: "PUT",
+        method: "PATCH",
         body: userAdminUpdateDto
     })));
 }
@@ -4552,7 +4635,7 @@ export function updateUserPreferencesAdmin({ id, userPreferencesUpdateDto }: {
         data: UserPreferencesResponseDto;
     }>(`/admin/users/${encodeURIComponent(id)}/preferences`, oazapfts.json({
         ...opts,
-        method: "PUT",
+        method: "PATCH",
         body: userPreferencesUpdateDto
     })));
 }
@@ -4877,7 +4960,7 @@ export function updateApiKey({ id, apiKeyUpdateDto }: {
         data: ApiKeyResponseDto;
     }>(`/api-keys/${encodeURIComponent(id)}`, oazapfts.json({
         ...opts,
-        method: "PUT",
+        method: "PATCH",
         body: apiKeyUpdateDto
     })));
 }
@@ -4968,6 +5051,18 @@ export function deleteAssets({ assetBulkDeleteDto }: {
     })));
 }
 /**
+ * Update assets
+ */
+export function updateAssets({ assetBulkUpdateDto }: {
+    assetBulkUpdateDto: AssetBulkUpdateDto;
+}, opts?: Oazapfts.RequestOpts) {
+    return oazapfts.ok(oazapfts.fetchText("/assets", oazapfts.json({
+        ...opts,
+        method: "PATCH",
+        body: assetBulkUpdateDto
+    })));
+}
+/**
  * Upload asset
  */
 export function uploadAsset({ key, slug, xImmichChecksum, assetMediaCreateDto }: {
@@ -4992,18 +5087,6 @@ export function uploadAsset({ key, slug, xImmichChecksum, assetMediaCreateDto }:
         headers: oazapfts.mergeHeaders(opts?.headers, {
             "x-immich-checksum": xImmichChecksum
         })
-    })));
-}
-/**
- * Update assets
- */
-export function updateAssets({ assetBulkUpdateDto }: {
-    assetBulkUpdateDto: AssetBulkUpdateDto;
-}, opts?: Oazapfts.RequestOpts) {
-    return oazapfts.ok(oazapfts.fetchText("/assets", oazapfts.json({
-        ...opts,
-        method: "PUT",
-        body: assetBulkUpdateDto
     })));
 }
 /**
@@ -5121,7 +5204,7 @@ export function updateAsset({ id, updateAssetDto }: {
         data: AssetResponseDto;
     }>(`/assets/${encodeURIComponent(id)}`, oazapfts.json({
         ...opts,
-        method: "PUT",
+        method: "PATCH",
         body: updateAssetDto
     })));
 }
@@ -5921,7 +6004,7 @@ export function updateLibrary({ id, updateLibraryDto }: {
         data: LibraryResponseDto;
     }>(`/libraries/${encodeURIComponent(id)}`, oazapfts.json({
         ...opts,
-        method: "PUT",
+        method: "PATCH",
         body: updateLibraryDto
     })));
 }
@@ -6120,7 +6203,7 @@ export function updateMemory({ id, memoryUpdateDto }: {
         data: MemoryResponseDto;
     }>(`/memories/${encodeURIComponent(id)}`, oazapfts.json({
         ...opts,
-        method: "PUT",
+        method: "PATCH",
         body: memoryUpdateDto
     })));
 }
@@ -6200,6 +6283,17 @@ export function updateNotifications({ notificationUpdateAllDto }: {
         method: "PUT",
         body: notificationUpdateAllDto
     })));
+}
+/**
+ * Retrieve Apprise tags
+ */
+export function getAppriseTags(opts?: Oazapfts.RequestOpts) {
+    return oazapfts.ok(oazapfts.fetchJson<{
+        status: 200;
+        data: AppriseTagsResponseDto;
+    }>("/notifications/apprise/tags", {
+        ...opts
+    }));
 }
 /**
  * Delete a notification
@@ -6656,7 +6750,7 @@ export function updatePerson({ id, personUpdateDto }: {
         data: PersonResponseDto;
     }>(`/people/${encodeURIComponent(id)}`, oazapfts.json({
         ...opts,
-        method: "PUT",
+        method: "PATCH",
         body: personUpdateDto
     })));
 }
@@ -7327,7 +7421,7 @@ export function updateSession({ id, sessionUpdateDto }: {
         data: SessionResponseDto;
     }>(`/sessions/${encodeURIComponent(id)}`, oazapfts.json({
         ...opts,
-        method: "PUT",
+        method: "PATCH",
         body: sessionUpdateDto
     })));
 }
@@ -7561,7 +7655,7 @@ export function updateStack({ id, stackUpdateDto }: {
         data: StackResponseDto;
     }>(`/stacks/${encodeURIComponent(id)}`, oazapfts.json({
         ...opts,
-        method: "PUT",
+        method: "PATCH",
         body: stackUpdateDto
     })));
 }
@@ -7839,7 +7933,7 @@ export function updateTag({ id, tagUpdateDto }: {
         data: TagResponseDto;
     }>(`/tags/${encodeURIComponent(id)}`, oazapfts.json({
         ...opts,
-        method: "PUT",
+        method: "PATCH",
         body: tagUpdateDto
     })));
 }
@@ -8007,6 +8101,123 @@ export function restoreAssets({ bulkIdsDto }: {
     })));
 }
 /**
+ * Get upload options
+ */
+export function getUploadOptions(opts?: Oazapfts.RequestOpts) {
+    return oazapfts.ok(oazapfts.fetchText("/uploads", {
+        ...opts,
+        method: "OPTIONS"
+    }));
+}
+/**
+ * Start an upload
+ */
+export function startUpload({ key, reprDigest, slug, uploadComplete, uploadDraftInteropVersion, uploadLength, xImmichAssetData }: {
+    key?: string;
+    reprDigest: string;
+    slug?: string;
+    uploadComplete?: "?0" | "?1";
+    uploadDraftInteropVersion?: number;
+    uploadLength?: number;
+    xImmichAssetData: string;
+}, opts?: Oazapfts.RequestOpts) {
+    return oazapfts.ok(oazapfts.fetchJson<{
+        status: 200;
+        data: AssetMediaResponseDto;
+    }>(`/uploads${QS.query(QS.explode({
+        key,
+        slug
+    }))}`, {
+        ...opts,
+        method: "POST",
+        headers: oazapfts.mergeHeaders(opts?.headers, {
+            "repr-digest": reprDigest,
+            "upload-complete": uploadComplete,
+            "upload-draft-interop-version": uploadDraftInteropVersion,
+            "upload-length": uploadLength,
+            "x-immich-asset-data": xImmichAssetData
+        })
+    }));
+}
+/**
+ * Cancel an upload
+ */
+export function cancelUpload({ id, key, slug }: {
+    id: string;
+    key?: string;
+    slug?: string;
+}, opts?: Oazapfts.RequestOpts) {
+    return oazapfts.ok(oazapfts.fetchText(`/uploads/${encodeURIComponent(id)}${QS.query(QS.explode({
+        key,
+        slug
+    }))}`, {
+        ...opts,
+        method: "DELETE"
+    }));
+}
+/**
+ * Get upload status
+ */
+export function getUploadStatus({ id, key, slug }: {
+    id: string;
+    key?: string;
+    slug?: string;
+}, opts?: Oazapfts.RequestOpts) {
+    return oazapfts.ok(oazapfts.fetchText(`/uploads/${encodeURIComponent(id)}${QS.query(QS.explode({
+        key,
+        slug
+    }))}`, {
+        ...opts
+    }));
+}
+/**
+ * Resume an upload
+ */
+export function resumeUpload({ id, key, slug, uploadComplete, uploadLength, uploadOffset, body }: {
+    id: string;
+    key?: string;
+    slug?: string;
+    uploadComplete: "?0" | "?1";
+    uploadLength?: number;
+    uploadOffset: number;
+    body?: Blob;
+}, opts?: Oazapfts.RequestOpts) {
+    return oazapfts.ok(oazapfts.fetchJson<{
+        status: 200;
+        data: AssetMediaResponseDto;
+    }>(`/uploads/${encodeURIComponent(id)}${QS.query(QS.explode({
+        key,
+        slug
+    }))}`, {
+        ...opts,
+        method: "PATCH",
+        body,
+        headers: oazapfts.mergeHeaders(opts?.headers, {
+            "upload-complete": uploadComplete,
+            "upload-length": uploadLength,
+            "upload-offset": uploadOffset
+        })
+    }));
+}
+/**
+ * Upload a sidecar
+ */
+export function uploadSidecar({ id, key, slug, body }: {
+    id: string;
+    key?: string;
+    slug?: string;
+    body: Blob;
+}, opts?: Oazapfts.RequestOpts) {
+    return oazapfts.ok(oazapfts.fetchText(`/uploads/${encodeURIComponent(id)}/sidecar${QS.query(QS.explode({
+        key,
+        slug
+    }))}`, {
+        ...opts,
+        method: "PUT",
+        body
+    }));
+}
+/**
  * Get all users
  */
 export function searchUsers(opts?: Oazapfts.RequestOpts) {
@@ -8039,7 +8250,7 @@ export function updateMyUser({ userUpdateMeDto }: {
         data: UserAdminResponseDto;
     }>("/users/me", oazapfts.json({
         ...opts,
-        method: "PUT",
+        method: "PATCH",
         body: userUpdateMeDto
     })));
 }
@@ -8154,7 +8365,7 @@ export function updateMyPreferences({ userPreferencesUpdateDto }: {
         data: UserPreferencesResponseDto;
     }>("/users/me/preferences", oazapfts.json({
         ...opts,
-        method: "PUT",
+        method: "PATCH",
         body: userPreferencesUpdateDto
     })));
 }
@@ -8321,7 +8532,7 @@ export function updateWorkflow({ id, workflowUpdateDto }: {
         data: WorkflowResponseDto;
     }>(`/workflows/${encodeURIComponent(id)}`, oazapfts.json({
         ...opts,
-        method: "PUT",
+        method: "PATCH",
         body: workflowUpdateDto
     })));
 }
@@ -8868,6 +9079,8 @@ export enum JobName {
     AssetFileMigration = "AssetFileMigration",
     AssetGenerateThumbnailsQueueAll = "AssetGenerateThumbnailsQueueAll",
     AssetGenerateThumbnails = "AssetGenerateThumbnails",
+    AssetUploadCleanup = "AssetUploadCleanup",
+    AssetUploadCleanupQueueAll = "AssetUploadCleanupQueueAll",
     AuditTableCleanup = "AuditTableCleanup",
     AuthChallengeCleanup = "AuthChallengeCleanup",
     DatabaseBackup = "DatabaseBackup",
@@ -8896,6 +9109,7 @@ export enum JobName {
     PersonGenerateThumbnail = "PersonGenerateThumbnail",
     SessionCleanup = "SessionCleanup",
     SendMail = "SendMail",
+    SendApprise = "SendApprise",
     SidecarQueueAll = "SidecarQueueAll",
     SidecarCheck = "SidecarCheck",
     SidecarWrite = "SidecarWrite",
@@ -8971,6 +9185,7 @@ export enum SyncEntityType {
     PartnerStackV1 = "PartnerStackV1",
     AlbumV1 = "AlbumV1",
     AlbumV2 = "AlbumV2",
+    AlbumV3 = "AlbumV3",
     AlbumDeleteV1 = "AlbumDeleteV1",
     AlbumUserV1 = "AlbumUserV1",
     AlbumUserBackfillV1 = "AlbumUserBackfillV1",
@@ -9010,6 +9225,7 @@ export enum SyncEntityType {
 }
 export enum SyncRequestType {
     AlbumsV2 = "AlbumsV2",
+    AlbumsV3 = "AlbumsV3",
     AlbumUsersV1 = "AlbumUsersV1",
     AlbumToAssetsV1 = "AlbumToAssetsV1",
     AlbumAssetsV2 = "AlbumAssetsV2",
@@ -9061,7 +9277,9 @@ export enum ReleaseType {
 export enum ServerFeatureLevel {
     FeatureLevel = 1,
     Passkeys = 2,
-    SyncPendingReset = 3
+    SyncPendingReset = 3,
+    AlbumPinning = 4,
+    ResumableUploads = 5
 }
 export enum UserMetadataKey {
     Preferences = "preferences",

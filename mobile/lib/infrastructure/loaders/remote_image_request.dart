@@ -21,8 +21,14 @@ class RemoteImageRequest extends ImageRequest {
       width: decodeSize?.width.ceil(),
       height: decodeSize?.height.ceil(),
     );
-    final frame = await _firstFrame(await _codecFromResponse(info, decodeSize: decodeSize));
-    return frame == null ? null : ImageInfo(image: frame.image, scale: scale);
+    try {
+      final frame = await _firstFrame(await _codecFromResponse(info, decodeSize: decodeSize));
+      return frame == null ? null : ImageInfo(image: frame.image, scale: scale);
+    } finally {
+      if (info?['held'] == 1) {
+        unawaited(remoteImageApi.releaseHeldImage());
+      }
+    }
   }
 
   @override

@@ -18,11 +18,12 @@ test('clearing the description and password saves null', async ({ data, router, 
 
   await app.sharedLinkForm.descriptionInput.fill('');
   await app.sharedLinkForm.passwordInput.fill('');
+  await app.sharedLinkForm.slugInput.fill('');
   await app.dialogButton('confirm').click();
   await settle();
 
   expect(api.updateSharedLink).toHaveBeenCalledWith({
     params: { id: sharedLink.id },
-    body: expect.objectContaining({ description: null, password: null }),
+    body: expect.objectContaining({ description: null, password: null, slug: null }),
   });
 });

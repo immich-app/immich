@@ -772,7 +772,7 @@ describe(MetadataService.name, () => {
 
       expect(mocks.asset.upsertExif).toHaveBeenCalledWith(
         expect.objectContaining({
-          video: expect.objectContaining({ timeBase: 600 }),
+          video: expect.objectContaining({ timeBase: 600, timeBaseNum: 1 }),
           keyframes: expect.objectContaining({
             totalDuration: 12_080,
             packetCount: 1148,
@@ -1902,6 +1902,30 @@ describe(MetadataService.name, () => {
           height: 1000,
         }),
       );
+    });
+
+    it('should take the dimensions of a raw image from the decoder', async () => {
+      const asset = AssetFactory.create({ originalPath: '/data/library/DSC00379.arw' });
+      mocks.assetJob.getForMetadataExtraction.mockResolvedValue(getForMetadataExtraction(asset));
+      mocks.media.getImageMetadata.mockResolvedValue({ width: 7028, height: 4688 });
+      mockReadTags({ ImageWidth: 7168, ImageHeight: 5120, Orientation: 6 });
+
+      await sut.handleMetadataExtraction({ id: asset.id });
+      expect(mocks.media.getImageMetadata).toHaveBeenCalledWith('/data/library/DSC00379.arw');
+      expect(mocks.asset.upsertExif).toHaveBeenCalledWith(
+        expect.objectContaining({ exif: expect.objectContaining({ exifImageWidth: 7028, exifImageHeight: 4688 }) }),
+      );
+      expect(mocks.asset.update).toHaveBeenCalledWith(expect.objectContaining({ width: 4688, height: 7028 }));
+    });
+
+    it('should fall back to the tags when the decoder cannot read a raw image', async () => {
+      const asset = AssetFactory.create({ originalPath: '/data/library/DSC00379.arw' });
+      mocks.assetJob.getForMetadataExtraction.mockResolvedValue(getForMetadataExtraction(asset));
+      mocks.media.getImageMetadata.mockRejectedValue(new Error('unsupported'));
+      mockReadTags({ ImageWidth: 7168, ImageHeight: 5120 });
+
+      await sut.handleMetadataExtraction({ id: asset.id });
+      expect(mocks.asset.update).toHaveBeenCalledWith(expect.objectContaining({ width: 7168, height: 5120 }));
     });
 
     it('should overwrite existing width/height for unedited assets', async () => {

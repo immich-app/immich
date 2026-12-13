@@ -349,7 +349,7 @@ describe(DatabaseBackupService.name, () => {
     it.each`
       postgresVersion
       ${'13.99.99'}
-      ${'19.0.0'}
+      ${'20.0.0'}
     `(`should fail if postgres version $postgresVersion is not supported`, async ({ postgresVersion }) => {
       mocks.database.getPostgresVersion.mockResolvedValue(postgresVersion);
       const result = await sut.handleBackupDatabase();

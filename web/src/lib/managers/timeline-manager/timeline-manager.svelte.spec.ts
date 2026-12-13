@@ -1,5 +1,6 @@
 import { eventManager } from '#lib/managers/event-manager.svelte.ts';
 import { getTimelineMonthByDate } from '#lib/managers/timeline-manager/internal/search-support.svelte.ts';
+import { websocketEvents } from '#lib/stores/websocket.ts';
 import { fromISODateTimeUTCToObject, fromTimelinePlainDateTime } from '#lib/utils/timeline-util.ts';
 import { factory } from '#test/unit/factories.ts';
 import { test } from '#test/unit/fixtures.ts';
@@ -523,6 +524,30 @@ describe('TimelineManager', () => {
 
       timelineManager.upsertAssets([{ ...fixture, isTrashed: true }]);
       expect(timelineManager.assetCount).toEqual(1);
+    });
+  });
+
+  describe('destroy', () => {
+    test('does not subscribe to live events when destroyed while the timeline is still loading', async ({ api }) => {
+      const requested = Promise.withResolvers<void>();
+      const response = Promise.withResolvers<{ json: TimeBucketsResponseDto[] }>();
+      api.on({
+        getTimeBuckets: () => {
+          requested.resolve();
+          return response.promise;
+        },
+      });
+      const subscribe = vi.spyOn(websocketEvents, 'on');
+      const sut = new TimelineManager();
+      const loading = sut.updateOptions({});
+      await requested.promise;
+
+      sut.destroy();
+
+      response.resolve({ json: [] });
+      await loading;
+      expect(subscribe).not.toHaveBeenCalled();
+      expect(sut.isInitialized).toBe(false);
     });
   });
 

@@ -129,6 +129,14 @@ describe(AuthController.name, () => {
       );
     });
 
+    it('should not allow an empty password', async () => {
+      const { status } = await request(ctx.getHttpServer())
+        .post('/auth/login')
+        .send({ email: 'admin@immich.cloud', password: '' });
+      expect(status).toBe(400);
+      expect(service.login).not.toHaveBeenCalled();
+    });
+
     it('should reject an invalid email', async () => {
       service.login.mockResolvedValue({ accessToken: 'access-token' } as LoginResponseDto);
 

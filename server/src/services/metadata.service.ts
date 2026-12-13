@@ -236,16 +236,19 @@ export class MetadataService extends BaseService {
       return;
     }
 
-    const [exifResult, stats] = await Promise.all([
+    const isRaw = asset.type === AssetType.Image && mimeTypes.isRaw(asset.originalPath);
+    const [exifResult, stats, dimensions] = await Promise.all([
       this.getExifTags(asset),
       this.storageRepository.stat(asset.originalPath),
+      // The EXIF dimensions of RAW files are unreliable as they can hold the size of a preview or padding
+      isRaw ? this.mediaRepository.getImageMetadata(asset.originalPath).catch(() => null) : null,
     ]);
     const { tags: exifTags, audio, video, packets, format } = exifResult;
     this.logger.verbose('Exif Tags', exifTags);
 
     const dates = this.getDates(asset, exifTags, stats);
 
-    const { width, height } = this.getImageDimensions(exifTags);
+    const { width, height } = dimensions ?? { width: exifTags.ImageWidth, height: exifTags.ImageHeight };
     let geo: ReverseGeocodeResult = { country: null, state: null, city: null },
       latitude: number | null = null,
       longitude: number | null = null;
@@ -328,12 +331,13 @@ export class MetadataService extends BaseService {
         : undefined;
 
     const videoData =
-      format?.formatName && format.formatLongName && video?.codecName && video?.timeBase
+      format?.formatName && format.formatLongName && video?.codecName && video?.timeBase && video.timeBaseNum
         ? {
             assetId: asset.id,
             bitrate: video.bitrate,
             frameCount: video.frameCount,
             timeBase: video.timeBase,
+            timeBaseNum: video.timeBaseNum,
             index: video.index,
             profile: video.profile,
             level: video.level,
@@ -552,22 +556,6 @@ export class MetadataService extends BaseService {
     );
 
     return candidates;
-  }
-
-  private getImageDimensions(exifTags: ImmichTags): { width?: number; height?: number } {
-    /*
-     * The "true" values for width and height are a bit hidden, depending on the camera model and file format.
-     * For RAW images in the CR2 or RAF format, the "ImageSize" value seems to be correct,
-     * but ImageWidth and ImageHeight are not correct (they contain the dimensions of the preview image).
-     */
-    let [width, height] =
-      exifTags.ImageSize?.toString()
-        ?.split('x')
-        ?.map((dim) => Number.parseInt(dim) || undefined) ?? [];
-    if (!width || !height) {
-      [width, height] = [exifTags.ImageWidth, exifTags.ImageHeight];
-    }
-    return { width, height };
   }
 
   private async getExifTags(asset: { originalPath: string; files: AssetFile[]; type: AssetType }) {

@@ -110,6 +110,7 @@ export const QueryKeys = {
 
   // notifications
   notifications: (params: { unread: boolean }) => ['notifications', params],
+  appriseTags: () => ['notifications', 'apprise', 'tags'],
 
   // partners
   partners: (...params: [{ direction: PartnerDirection }?]) => ['partners', ...params],

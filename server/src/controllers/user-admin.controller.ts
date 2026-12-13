@@ -57,12 +57,12 @@ export class UserAdminController {
     return this.service.get(auth, id);
   }
 
-  @Put(':id')
+  @Patch(':id')
   @Authenticated({ permission: Permission.AdminUserUpdate, admin: true })
   @Endpoint({
     summary: 'Update a user',
     description: 'Update an existing user.',
-    history: new HistoryBuilder().added('v1').beta('v1').stable('v2').patchMigration('v3.0.0'),
+    history: new HistoryBuilder().added('v1').beta('v1').stable('v2').patchMigration('v3.0.0').patchDefault('v4.0.0'),
   })
   updateUserAdmin(
     @Auth() auth: AuthDto,
@@ -72,10 +72,11 @@ export class UserAdminController {
     return this.service.update(auth, id, dto);
   }
 
-  @Patch(':id')
+  // TODO(v5): remove in favor of PATCH
+  @Put(':id')
   @ApiExcludeEndpoint()
   @Authenticated({ permission: Permission.AdminUserUpdate, admin: true })
-  updateUserAdminV3(
+  updateUserAdminPut(
     @Auth() auth: AuthDto,
     @Param() { id }: UUIDParamDto,
     @Body() dto: UserAdminUpdateDto,
@@ -150,12 +151,12 @@ export class UserAdminController {
     return this.service.getPreferences(auth, id);
   }
 
-  @Put(':id/preferences')
+  @Patch(':id/preferences')
   @Authenticated({ permission: Permission.AdminUserUpdate, admin: true })
   @Endpoint({
     summary: 'Update user preferences',
     description: 'Update the preferences of a specific user.',
-    history: new HistoryBuilder().added('v1').beta('v1').stable('v2').patchMigration('v3.0.0'),
+    history: new HistoryBuilder().added('v1').beta('v1').stable('v2').patchMigration('v3.0.0').patchDefault('v4.0.0'),
   })
   updateUserPreferencesAdmin(
     @Auth() auth: AuthDto,
@@ -165,10 +166,11 @@ export class UserAdminController {
     return this.service.updatePreferences(auth, id, dto);
   }
 
-  @Patch(':id/preferences')
+  // TODO(v5): remove in favor of PATCH
+  @Put(':id/preferences')
   @ApiExcludeEndpoint()
   @Authenticated({ permission: Permission.AdminUserUpdate, admin: true })
-  updateUserPreferencesAdminV3(
+  updateUserPreferencesAdminPut(
     @Auth() auth: AuthDto,
     @Param() { id }: UUIDParamDto,
     @Body() dto: UserPreferencesUpdateDto,

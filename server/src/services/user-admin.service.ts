@@ -5,7 +5,11 @@ import { AssetStatsDto, AssetStatsResponseDto, mapStats } from 'src/dtos/asset.d
 import { AuthDto } from 'src/dtos/auth.dto.js';
 import { CalendarHeatmapDto, CalendarHeatmapResponseDto } from 'src/dtos/calendar-heatmap.dto.js';
 import { SessionResponseDto, mapSession } from 'src/dtos/session.dto.js';
-import { UserPreferencesResponseDto, UserPreferencesUpdateDto, mapPreferences } from 'src/dtos/user-preferences.dto.js';
+import {
+  UserPreferencesResponseDto,
+  UserPreferencesUpdateDto,
+  mapAdminPreferences,
+} from 'src/dtos/user-preferences.dto.js';
 import {
   OAuthReLinkTokenResponseDto,
   UserAdminCreateDto,
@@ -161,7 +165,7 @@ export class UserAdminService extends BaseService {
   async getPreferences(auth: AuthDto, id: string): Promise<UserPreferencesResponseDto> {
     await this.findOrFail(id, { withDeleted: true });
     const metadata = await this.userRepository.getMetadata(id);
-    return mapPreferences(getPreferences(metadata));
+    return mapAdminPreferences(getPreferences(metadata));
   }
 
   async createOAuthReLinkToken(auth: AuthDto, id: string): Promise<OAuthReLinkTokenResponseDto> {
@@ -187,7 +191,10 @@ export class UserAdminService extends BaseService {
   async updatePreferences(auth: AuthDto, id: string, dto: UserPreferencesUpdateDto) {
     await this.findOrFail(id, { withDeleted: false });
     const metadata = await this.userRepository.getMetadata(id);
+    const { urls } = getPreferences(metadata).appriseNotifications;
     const newPreferences = mergePreferences(getPreferences(metadata), dto);
+    // Admins never see a user's Apprise URLs, so they can't change them either
+    newPreferences.appriseNotifications.urls = urls;
 
     await this.userRepository.upsertMetadata(id, {
       key: UserMetadataKey.Preferences,
@@ -195,7 +202,7 @@ export class UserAdminService extends BaseService {
     });
     await this.sendUserUpdate(id, Resource.adminUserPreferences({ id }), Resource.myPreferences());
 
-    return mapPreferences(newPreferences);
+    return mapAdminPreferences(newPreferences);
   }
 
   private async sendUserUpdate(id: string, adminPath = Resource.adminUser({ id }), userPath = Resource.myUser()) {

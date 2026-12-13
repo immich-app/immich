@@ -630,14 +630,6 @@ packages:
     description: flutter
     source: sdk
     version: "0.0.0"
-  flutter_udid:
-    dependency: "direct main"
-    description:
-      name: flutter_udid
-      sha256: f23555e9d34d5a7dc70fdfa3ab8915b401786879d278568b3c0e801af9a14d2e
-      url: "https://pub.dev"
-    source: hosted
-    version: "4.1.6"
   flutter_web_auth_2:
     dependency: "direct main"
     description:

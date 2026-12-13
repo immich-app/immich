@@ -115,7 +115,6 @@ export const IMMICH_TAGS = [
   'ImageDescription',
   'ImageHeight',
   'ImagePixelDepth',
-  'ImageSize',
   'ImageWidth',
   'ISO',
   'Keywords',

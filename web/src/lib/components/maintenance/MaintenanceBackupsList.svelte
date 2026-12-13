@@ -91,7 +91,7 @@
       {:else}
         <HStack gap={8}>
           <Text class="grow">{$t('asset_uploading')}</Text>
-          <ProgressBar progress={uploadProgress} size="tiny" />
+          <ProgressBar progress={uploadProgress} size="tiny" stop={false} />
         </HStack>
       {/if}
     </CardBody>

@@ -58,14 +58,17 @@ fn tempdir(name: &str) -> String {
     directory.to_str().unwrap().to_owned()
 }
 
-fn decode(path: &str, profile: Profile) -> Bitmap {
-    let options = Decode {
+fn options(profile: Profile) -> Decode {
+    Decode {
         profile,
         strict: true,
         orientation: None,
         size: Some(512),
-    };
-    Bitmap::decode(Source::File(path), &options).unwrap()
+    }
+}
+
+fn decode(path: &str, profile: Profile) -> Bitmap {
+    Bitmap::decode(Source::File(path), &options(profile)).unwrap()
 }
 
 fn encode(format: Format) -> Encode {
@@ -415,4 +418,52 @@ fn keeps_the_light_of_ultra_hdr_images() {
         }
     }
     std::fs::remove_dir_all(directory).unwrap();
+}
+
+const RAW: [&str; 3] = [
+    "formats/raw/Canon/EOS_30D.CR2",
+    "formats/raw/Nikon/D700/philadelphia.nef",
+    "formats/raw/Ricoh/GR3/Ricoh_GR3-450.DNG",
+];
+
+#[test]
+fn develops_camera_raw_as_hdr() {
+    let directory = tempdir("assets-raw");
+    let out = format!("{directory}/out.jxl");
+    let whole = Transform {
+        crop: None,
+        steps: vec![],
+        size: None,
+        fit: Fit::Inside,
+    };
+    for name in RAW {
+        let path = asset(name);
+        let developed = decode(&path, Profile::P3);
+        developed.save(&whole, encode(Format::Jxl), &out).unwrap();
+        let written = Image::new_from_file(&out).unwrap();
+        assert_eq!(
+            written.get_int("cicp-transfer-characteristics").unwrap(),
+            16
+        );
+        let peak = pq(&written, &BT2020)
+            .extract_band(1)
+            .unwrap()
+            .max()
+            .unwrap();
+        assert!(peak > 1.5 * WHITE, "{name}: {peak:.0} nits");
+    }
+    std::fs::remove_dir_all(directory).unwrap();
+}
+
+#[test]
+fn keeps_camera_raw_upright_at_any_size() {
+    let path = asset(RAW[0]);
+    for size in [Some(512), None] {
+        let options = Decode {
+            size,
+            ..options(Profile::P3)
+        };
+        let bitmap = Bitmap::decode(Source::File(&path), &options).unwrap();
+        assert!(bitmap.height() > bitmap.width(), "{size:?}");
+    }
 }

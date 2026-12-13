@@ -53,12 +53,18 @@ const updatedConfig = Object.freeze<SystemConfig>({
     [QueueName.Editor]: { concurrency: 2 },
   },
   backup: {
-    beta: false,
     database: {
       enabled: true,
       cronExpression: '0 02 * * *',
       keepLastAmount: 14,
     },
+  },
+  upload: {
+    maxSize: null,
+    minSize: 1,
+    maxAppendSize: null,
+    minAppendSize: null,
+    maxAge: 259_200,
   },
   ffmpeg: {
     crf: 30,
@@ -123,7 +129,7 @@ const updatedConfig = Object.freeze<SystemConfig>({
     },
     clip: {
       enabled: true,
-      modelName: 'ViT-B-32__openai',
+      modelName: 'ViT-B-16-SigLIP2__webli',
     },
     duplicateDetection: {
       enabled: true,
@@ -156,6 +162,7 @@ const updatedConfig = Object.freeze<SystemConfig>({
     missingThumbnails: true,
     generateMemories: true,
     syncQuotaUsage: true,
+    removeStaleUploads: true,
   },
   reverseGeocoding: {
     enabled: true,
@@ -257,6 +264,14 @@ const updatedConfig = Object.freeze<SystemConfig>({
         password: '',
         ignoreCert: false,
       },
+    },
+    apprise: {
+      enabled: false,
+      url: '',
+      configId: '',
+      username: '',
+      password: '',
+      timeout: 20,
     },
   },
   templates: {

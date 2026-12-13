@@ -21,6 +21,7 @@ const resetEnv = () => {
     'IMMICH_TELEMETRY_INCLUDE',
     'IMMICH_TELEMETRY_EXCLUDE',
     'IMMICH_CONFIG_FILE',
+    'IMMICH_HELMET_FILE',
     'IMMICH_CONFIG_FFMPEG_CRF',
     'IMMICH_CONFIG_LOGGING_ENABLED',
     'IMMICH_CONFIG_LOGGING_LEVEL',
@@ -409,6 +410,31 @@ describe('getEnv', () => {
       const { telemetry } = getEnv();
       expect(telemetry.metrics).toEqual(new Set([ImmichTelemetry.Api, ImmichTelemetry.Host, ImmichTelemetry.Io]));
     });
+  });
+});
+
+describe('helmet', () => {
+  beforeEach(() => {
+    resetEnv();
+  });
+
+  it('should use the bundled helmet file by default', () => {
+    const { helmet } = getEnv();
+    expect(helmet.config).toEqual(
+      expect.objectContaining({ contentSecurityPolicy: expect.objectContaining({ directives: expect.any(Object) }) }),
+    );
+  });
+
+  it('should use the bundled helmet file for true', () => {
+    process.env.IMMICH_HELMET_FILE = 'true';
+    const { helmet } = getEnv();
+    expect(helmet.config).toBeDefined();
+  });
+
+  it('should disable helmet for false', () => {
+    process.env.IMMICH_HELMET_FILE = 'false';
+    const { helmet } = getEnv();
+    expect(helmet.config).toBeUndefined();
   });
 });
 

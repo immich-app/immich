@@ -25,6 +25,8 @@ abstract class RemoteImageApi {
 
   void cancelRequest(int requestId);
 
+  void releaseHeldImage();
+
   @async
   int clearCache();
 }

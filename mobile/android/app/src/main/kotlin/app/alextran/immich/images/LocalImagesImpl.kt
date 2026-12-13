@@ -192,6 +192,8 @@ class LocalImagesImpl(context: Context) : LocalImageApi {
     }
   }
 
+  override fun releaseHeldImage() {}
+
   private fun getEncodedImageInternal(
     assetId: String,
     callback: (Result<Map<String, Long>?>) -> Unit,

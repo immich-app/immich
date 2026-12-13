@@ -313,6 +313,15 @@ export class HistoryBuilder {
     });
   }
 
+  patchDefault(rawVersion: string) {
+    const version = new SemVer(rawVersion);
+    return this.push({
+      version: `v${version}`,
+      state: 'Updated',
+      description: `PATCH is now the default method for this endpoint. PUT is still supported but will be dropped in v${version.inc('major').major}. Please migrate accordingly.`,
+    });
+  }
+
   noMoreMrEmptyString() {
     return this.updated(
       'v4.0.0',

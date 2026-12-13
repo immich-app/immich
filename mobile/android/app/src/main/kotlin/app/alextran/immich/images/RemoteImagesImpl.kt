@@ -225,6 +225,8 @@ class RemoteImagesImpl(context: Context) : RemoteImageApi {
     requestMap.remove(requestId)?.cancellationSignal?.cancel()
   }
 
+  override fun releaseHeldImage() {}
+
   override fun clearCache(callback: (Result<Long>) -> Unit) {
     CoroutineScope(Dispatchers.IO).launch {
       try {

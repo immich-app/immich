@@ -38,6 +38,7 @@ export enum ImmichHeader {
   CorrelationId = 'X-Correlation-ID',
   HlsInitSegment = 'x-immich-hls-msn',
   HlsPosition = 'x-immich-hls-pos',
+  AssetData = 'x-immich-asset-data',
 }
 
 export enum ImmichQuery {
@@ -404,6 +405,7 @@ export enum SystemMetadataKey {
   MemoriesState = 'memories-state',
   AdminOnboarding = 'admin-onboarding',
   MaintenanceMode = 'maintenance-mode',
+  Setup = 'setup',
   SystemConfig = 'system-config',
   SystemFlags = 'system-flags',
   VersionCheckState = 'version-check-state',
@@ -932,6 +934,8 @@ export enum JobName {
   AssetFileMigration = 'AssetFileMigration',
   AssetGenerateThumbnailsQueueAll = 'AssetGenerateThumbnailsQueueAll',
   AssetGenerateThumbnails = 'AssetGenerateThumbnails',
+  AssetUploadCleanup = 'AssetUploadCleanup',
+  AssetUploadCleanupQueueAll = 'AssetUploadCleanupQueueAll',
 
   AuditTableCleanup = 'AuditTableCleanup',
 
@@ -974,6 +978,7 @@ export enum JobName {
   SessionCleanup = 'SessionCleanup',
 
   SendMail = 'SendMail',
+  SendApprise = 'SendApprise',
 
   SidecarQueueAll = 'SidecarQueueAll',
   SidecarCheck = 'SidecarCheck',
@@ -1084,6 +1089,7 @@ export enum ExitCode {
 
 export enum SyncRequestType {
   AlbumsV2 = 'AlbumsV2',
+  AlbumsV3 = 'AlbumsV3',
   AlbumUsersV1 = 'AlbumUsersV1',
   AlbumToAssetsV1 = 'AlbumToAssetsV1',
   AlbumAssetsV2 = 'AlbumAssetsV2',
@@ -1155,6 +1161,7 @@ export enum SyncEntityType {
 
   AlbumV1 = 'AlbumV1',
   AlbumV2 = 'AlbumV2',
+  AlbumV3 = 'AlbumV3',
   AlbumDeleteV1 = 'AlbumDeleteV1',
 
   AlbumUserV1 = 'AlbumUserV1',
@@ -1321,6 +1328,7 @@ export enum ApiTag {
   Tags = 'Tags',
   Timeline = 'Timeline',
   Trash = 'Trash',
+  Upload = 'Upload',
   UsersAdmin = 'Users (admin)',
   Users = 'Users',
   Views = 'Views',
@@ -1368,6 +1376,8 @@ export enum ServerFeatureLevel {
   FeatureLevel = 1,
   Passkeys = 2,
   SyncPendingReset = 3,
+  AlbumPinning = 4,
+  ResumableUploads = 5,
 }
 
 export const ServerFeatureLevelSchema = z

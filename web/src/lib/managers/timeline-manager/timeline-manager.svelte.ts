@@ -357,6 +357,7 @@ export class TimelineManager extends VirtualScrollManager {
   }
 
   public override destroy() {
+    this.initTask.cancel();
     this.disconnect();
     this.isInitialized = false;
 
