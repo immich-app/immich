@@ -316,10 +316,10 @@ class MainWidget extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return EasyLocalization(
-      supportedLocales: locales.values.toList(),
+      supportedLocales: supportedLocales,
       path: translationsPath,
       useFallbackTranslations: true,
-      fallbackLocale: locales.values.first,
+      fallbackLocale: defaultLocale,
       assetLoader: const CodegenLoader(),
       child: const ImmichApp(),
     );

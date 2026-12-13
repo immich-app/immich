@@ -63,6 +63,22 @@ const Map<String, Locale> locales = {
   'Vietnamese (vi)': Locale('vi'),
 };
 
+/// The language to use when the phone's language isn't available.
+const Locale defaultLocale = Locale('en');
+
+/// Same languages as [locales], but with versions like en_GB placed before
+/// their main language (en).
+///
+/// easy_localization picks the first language in the list that matches the
+/// saved one, and en matches en_GB. So with en first, English (UK) turned
+/// back into English after every restart.
+final List<Locale> supportedLocales = [
+  ...locales.values.where(_isVariant),
+  ...locales.values.where((locale) => !_isVariant(locale)),
+];
+
+bool _isVariant(Locale locale) => (locale.countryCode?.isNotEmpty ?? false) || locale.scriptCode != null;
+
 const String translationsPath = 'assets/i18n';
 
 const List<Locale> localesNotSupportedByAppFont = [Locale('el', 'GR'), Locale('sr', 'Cyrl')];
