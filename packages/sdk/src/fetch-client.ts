@@ -4094,6 +4094,21 @@ export type SyncUserV1 = {
     /** User profile changed at */
     profileChangedAt: string;
 };
+export type UploadAssetData = {
+    /** File creation date */
+    "file-created-at": string;
+    /** File modification date */
+    "file-modified-at": string;
+    /** iCloud identifier for assets from iOS devices */
+    "i-cloud-id"?: string;
+    /** Favorite status */
+    "is-favorite"?: boolean;
+    /** Live photo ID for assets from iOS devices */
+    "live-photo-video-id"?: string;
+    /** Original filename; non-ASCII names must be sent as a display string */
+    "original-file-name": string;
+    visibility?: AssetVisibility;
+};
 /**
  * List all activities
  */
@@ -8077,7 +8092,7 @@ export function getUploadOptions(opts?: Oazapfts.RequestOpts) {
 /**
  * Start an upload
  */
-export function startUpload({ key, reprDigest, slug, uploadComplete, uploadDraftInteropVersion, uploadLength, xImmichAssetData }: {
+export function startUpload({ key, reprDigest, slug, uploadComplete, uploadDraftInteropVersion, uploadLength, xImmichAssetData, body }: {
     key?: string;
     reprDigest: string;
     slug?: string;
@@ -8085,16 +8100,22 @@ export function startUpload({ key, reprDigest, slug, uploadComplete, uploadDraft
     uploadDraftInteropVersion?: number;
     uploadLength?: number;
     xImmichAssetData: string;
+    body?: Blob;
 }, opts?: Oazapfts.RequestOpts) {
     return oazapfts.ok(oazapfts.fetchJson<{
+        status: 104;
+    } | {
         status: 200;
         data: AssetMediaResponseDto;
+    } | {
+        status: 201;
     }>(`/uploads${QS.query(QS.explode({
         key,
         slug
     }))}`, {
         ...opts,
         method: "POST",
+        body,
         headers: oazapfts.mergeHeaders(opts?.headers, {
             "repr-digest": reprDigest,
             "upload-complete": uploadComplete,
@@ -8150,6 +8171,10 @@ export function resumeUpload({ id, key, slug, uploadComplete, uploadLength, uplo
     return oazapfts.ok(oazapfts.fetchJson<{
         status: 200;
         data: AssetMediaResponseDto;
+    } | {
+        status: 204;
+    } | {
+        status: 409;
     }>(`/uploads/${encodeURIComponent(id)}${QS.query(QS.explode({
         key,
         slug
