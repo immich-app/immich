@@ -8103,8 +8103,12 @@ export function startUpload({ key, reprDigest, slug, uploadComplete, uploadDraft
     body?: Blob;
 }, opts?: Oazapfts.RequestOpts) {
     return oazapfts.ok(oazapfts.fetchJson<{
+        status: 104;
+    } | {
         status: 200;
         data: AssetMediaResponseDto;
+    } | {
+        status: 201;
     }>(`/uploads${QS.query(QS.explode({
         key,
         slug
@@ -8167,6 +8171,10 @@ export function resumeUpload({ id, key, slug, uploadComplete, uploadLength, uplo
     return oazapfts.ok(oazapfts.fetchJson<{
         status: 200;
         data: AssetMediaResponseDto;
+    } | {
+        status: 204;
+    } | {
+        status: 409;
     }>(`/uploads/${encodeURIComponent(id)}${QS.query(QS.explode({
         key,
         slug
