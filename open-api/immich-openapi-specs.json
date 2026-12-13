@@ -17714,7 +17714,7 @@
                 }
               },
               "Upload-Limit": {
-                "description": "RFC 9651 structured dictionary of upload limits as defined by RUFH (draft-ietf-httpbis-resumable-upload, section 5): max-size, min-size, max-append-size and min-append-size in bytes, and max-age as the remaining lifetime in seconds. Unset limits are omitted.",
+                "description": "RFC 9651 structured dictionary of upload limits: max-size, min-size, max-append-size and min-append-size in bytes, and max-age as the remaining lifetime in seconds. Unset limits are omitted.",
                 "schema": {
                   "type": "string"
                 }
@@ -17836,7 +17836,7 @@
                 }
               },
               "Upload-Limit": {
-                "description": "RFC 9651 structured dictionary of upload limits as defined by RUFH (draft-ietf-httpbis-resumable-upload, section 5): max-size, min-size, max-append-size and min-append-size in bytes, and max-age as the remaining lifetime in seconds. Unset limits are omitted.",
+                "description": "RFC 9651 structured dictionary of upload limits: max-size, min-size, max-append-size and min-append-size in bytes, and max-age as the remaining lifetime in seconds. Unset limits are omitted.",
                 "schema": {
                   "type": "string"
                 }
@@ -17864,7 +17864,7 @@
                 }
               },
               "Upload-Limit": {
-                "description": "RFC 9651 structured dictionary of upload limits as defined by RUFH (draft-ietf-httpbis-resumable-upload, section 5): max-size, min-size, max-append-size and min-append-size in bytes, and max-age as the remaining lifetime in seconds. Unset limits are omitted.",
+                "description": "RFC 9651 structured dictionary of upload limits: max-size, min-size, max-append-size and min-append-size in bytes, and max-age as the remaining lifetime in seconds. Unset limits are omitted.",
                 "schema": {
                   "type": "string"
                 }
@@ -17891,7 +17891,7 @@
                 }
               },
               "Upload-Limit": {
-                "description": "RFC 9651 structured dictionary of upload limits as defined by RUFH (draft-ietf-httpbis-resumable-upload, section 5): max-size, min-size, max-append-size and min-append-size in bytes, and max-age as the remaining lifetime in seconds. Unset limits are omitted.",
+                "description": "RFC 9651 structured dictionary of upload limits: max-size, min-size, max-append-size and min-append-size in bytes, and max-age as the remaining lifetime in seconds. Unset limits are omitted.",
                 "schema": {
                   "type": "string"
                 }
@@ -18045,7 +18045,7 @@
                 }
               },
               "Upload-Limit": {
-                "description": "RFC 9651 structured dictionary of upload limits as defined by RUFH (draft-ietf-httpbis-resumable-upload, section 5): max-size, min-size, max-append-size and min-append-size in bytes, and max-age as the remaining lifetime in seconds. Unset limits are omitted.",
+                "description": "RFC 9651 structured dictionary of upload limits: max-size, min-size, max-append-size and min-append-size in bytes, and max-age as the remaining lifetime in seconds. Unset limits are omitted.",
                 "schema": {
                   "type": "string"
                 }
