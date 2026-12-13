@@ -8092,7 +8092,7 @@ export function getUploadOptions(opts?: Oazapfts.RequestOpts) {
 /**
  * Start an upload
  */
-export function startUpload({ key, reprDigest, slug, uploadComplete, uploadDraftInteropVersion, uploadLength, xImmichAssetData }: {
+export function startUpload({ key, reprDigest, slug, uploadComplete, uploadDraftInteropVersion, uploadLength, xImmichAssetData, body }: {
     key?: string;
     reprDigest: string;
     slug?: string;
@@ -8100,6 +8100,7 @@ export function startUpload({ key, reprDigest, slug, uploadComplete, uploadDraft
     uploadDraftInteropVersion?: number;
     uploadLength?: number;
     xImmichAssetData: string;
+    body?: Blob;
 }, opts?: Oazapfts.RequestOpts) {
     return oazapfts.ok(oazapfts.fetchJson<{
         status: 200;
@@ -8110,6 +8111,7 @@ export function startUpload({ key, reprDigest, slug, uploadComplete, uploadDraft
     }))}`, {
         ...opts,
         method: "POST",
+        body,
         headers: oazapfts.mergeHeaders(opts?.headers, {
             "repr-digest": reprDigest,
             "upload-complete": uploadComplete,

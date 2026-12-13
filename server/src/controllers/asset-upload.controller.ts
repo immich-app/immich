@@ -22,6 +22,8 @@ export class AssetUploadController {
     description: 'Starts a resumable upload of an asset. The request can carry the whole file or only its first part.',
     history: new HistoryBuilder().added('v4').alpha('v4'),
   })
+  @ApiConsumes('application/octet-stream')
+  @ApiBody({ required: false, schema: { type: 'string', format: 'binary' } })
   @ApiOkResponse({ type: AssetMediaResponseDto })
   startUpload(
     @Auth() auth: AuthDto,
