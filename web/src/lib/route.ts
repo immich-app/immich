@@ -155,13 +155,19 @@ export const Route = {
 
   // continue helper for ensuring same-origin URLs
   continue: (url: string | null, fallback: string): string | URL => {
-    const resolved = new URL(url ?? fallback, document.baseURI);
+    const target = url?.trim() || fallback;
 
-    if (resolved.origin !== location.origin) {
+    try {
+      const resolved = new URL(target, document.baseURI);
+
+      if (resolved.origin !== location.origin) {
+        return fallback;
+      }
+
+      return resolved;
+    } catch {
       return fallback;
     }
-
-    return resolved;
   },
 };
 

@@ -82,6 +82,15 @@ describe('Route', () => {
       expect(Route.continue(null, '/fallback')).property('href', `${location.origin}/fallback`);
     });
 
+    it('should return fallback for empty or whitespace URLs', () => {
+      expect(Route.continue('', '/fallback')).property('href', `${location.origin}/fallback`);
+      expect(Route.continue(' '.repeat(3), '/fallback')).property('href', `${location.origin}/fallback`);
+    });
+
+    it('should return fallback for malformed URLs', () => {
+      expect(Route.continue('http://[', '/fallback')).toBe('/fallback');
+    });
+
     it('should block javascript: URLs', () => {
       expect(Route.continue('javascript:alert(1)', '/fallback')).toBe('/fallback');
     });
