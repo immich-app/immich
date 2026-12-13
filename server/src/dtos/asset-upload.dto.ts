@@ -1,7 +1,8 @@
 import { createZodDto } from '@immich/nestjs-standard-schema/zod';
 import { HttpException, HttpStatus, UnsupportedMediaTypeException } from '@nestjs/common';
-import { DisplayString, parseDictionary, type Dictionary } from 'structured-headers';
+import { DisplayString, Token, parseDictionary } from 'structured-headers';
 import z from 'zod';
+import { ExtraModel } from 'src/decorators.js';
 import { AssetVisibilitySchema, ImmichHeader } from 'src/enum.js';
 import { isoDatetimeToDate } from 'src/validation.js';
 
@@ -19,48 +20,54 @@ enum Header {
   UploadOffset = 'upload-offset',
 }
 
+const toWireKey = (name: string) => name.replaceAll(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`);
+const fromWireKey = (key: string) => key.replaceAll(/-([a-z])/g, (_, letter: string) => letter.toUpperCase());
+
 const UploadAssetDataSchema = z.object({
-  fileCreatedAt: isoDatetimeToDate,
-  fileModifiedAt: isoDatetimeToDate,
-  originalFileName: z.string().min(1),
-  isFavorite: z.boolean().optional(),
+  fileCreatedAt: isoDatetimeToDate.describe('File creation date'),
+  fileModifiedAt: isoDatetimeToDate.describe('File modification date'),
+  originalFileName: z.string().min(1).describe('Original filename; non-ASCII names must be sent as a display string'),
+  isFavorite: z.boolean().optional().describe('Favorite status'),
   visibility: AssetVisibilitySchema.optional(),
-  livePhotoVideoId: z.uuidv4().optional(),
-  iCloudId: z.string().min(1).optional(),
+  livePhotoVideoId: z.uuidv4().optional().describe('Live photo ID for assets from iOS devices'),
+  iCloudId: z.string().min(1).optional().describe('iCloud identifier for assets from iOS devices'),
 });
+
+ExtraModel()(
+  class UploadAssetDataDto extends createZodDto(
+    z
+      .object(
+        Object.fromEntries(
+          Object.entries(UploadAssetDataSchema.shape).map(([name, schema]) => [toWireKey(name), schema]),
+        ),
+      )
+      .meta({ id: 'UploadAssetData' }),
+  ) {},
+);
+
+const toPlainValue = (value: unknown) =>
+  value instanceof DisplayString || value instanceof Token ? value.toString() : value;
 
 const structuredDictionary = z.string().transform((value, ctx) => {
   try {
-    return parseDictionary(value);
+    return Object.fromEntries(
+      [...parseDictionary(value)].map(([key, [item]]) => [fromWireKey(key), toPlainValue(item)]),
+    );
   } catch {
     ctx.addIssue({ code: 'custom', message: 'must be a valid structured dictionary' });
     return z.NEVER;
   }
 });
 
-const assetData = structuredDictionary.pipe(
-  z.preprocess((dict: Dictionary) => {
-    const filename = dict.get('filename')?.[0];
-    return {
-      originalFileName: filename instanceof DisplayString ? filename.toString() : filename,
-      fileCreatedAt: dict.get('file-created-at')?.[0],
-      fileModifiedAt: dict.get('file-modified-at')?.[0],
-      isFavorite: dict.get('is-favorite')?.[0],
-      visibility: dict.get('visibility')?.[0]?.toString(),
-      livePhotoVideoId: dict.get('live-photo-video-id')?.[0],
-      iCloudId: dict.get('icloud-id')?.[0],
-    };
-  }, UploadAssetDataSchema),
-);
+const assetData = structuredDictionary.pipe(UploadAssetDataSchema);
 
-const checksum = structuredDictionary.transform((dict, ctx) => {
-  const value = dict.get('sha')?.[0];
-  if (value instanceof ArrayBuffer && value.byteLength === 20) {
-    return Buffer.from(value);
-  }
-  ctx.addIssue({ code: 'custom', message: `Invalid ${Header.ReprDigest} header` });
-  return z.NEVER;
-});
+const checksum = structuredDictionary
+  .pipe(
+    z.object({
+      sha: z.instanceof(ArrayBuffer).refine((value) => value.byteLength === 20, `Invalid ${Header.ReprDigest} header`),
+    }),
+  )
+  .transform(({ sha }) => Buffer.from(sha));
 
 const sfItem = <T>(pattern: RegExp, parse: (value: string) => T) =>
   z.string().transform((field) => {
@@ -95,15 +102,10 @@ const StartUploadSchema = z
   .looseObject({
     [Header.InteropVersion]: interopVersion.optional(),
     [ImmichHeader.AssetData]: assetData.meta({
-      description: `RFC 9651 structured dictionary containing asset metadata with the following keys:
-- file-created-at (string, required): ISO 8601 date string
-- file-modified-at (string, required): ISO 8601 date string
-- filename (string or display string, required): Original filename; non-ASCII names must be sent as a display string
-- is-favorite (boolean, optional): Favorite status
-- visibility (token, optional): timeline, archive, hidden or locked
-- live-photo-video-id (string, optional): Live photo ID for assets from iOS devices
-- icloud-id (string, optional): iCloud identifier for assets from iOS devices`,
-      example: 'filename="photo.jpg", file-created-at="2024-01-01T00:00:00Z", file-modified-at="2024-01-01T00:00:00Z"',
+      description: 'RFC 9651 structured dictionary with the keys of UploadAssetData',
+      contentSchema: { $ref: '#/components/schemas/UploadAssetData' },
+      example:
+        'original-file-name="photo.jpg", file-created-at="2024-01-01T00:00:00Z", file-modified-at="2024-01-01T00:00:00Z"',
     }),
     [Header.ReprDigest]: checksum.describe(
       'RFC 9651 structured dictionary containing an `sha` (bytesequence) checksum used to detect duplicate files and validate data integrity.',

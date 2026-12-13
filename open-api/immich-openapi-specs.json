@@ -17705,7 +17705,21 @@
         "parameters": [],
         "responses": {
           "200": {
-            "description": ""
+            "description": "The upload limits",
+            "headers": {
+              "Accept-Patch": {
+                "description": "Media type accepted when appending to an upload",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Upload-Limit": {
+                "description": "RFC 9651 structured dictionary of upload limits: max-size, min-size, max-append-size and min-append-size in bytes, and max-age as the remaining lifetime in seconds. Unset limits are omitted.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
           }
         },
         "summary": "Get upload options",
@@ -17787,17 +17801,48 @@
             }
           },
           {
-            "description": "RFC 9651 structured dictionary containing asset metadata with the following keys:\n- file-created-at (string, required): ISO 8601 date string\n- file-modified-at (string, required): ISO 8601 date string\n- filename (string or display string, required): Original filename; non-ASCII names must be sent as a display string\n- is-favorite (boolean, optional): Favorite status\n- visibility (token, optional): timeline, archive, hidden or locked\n- live-photo-video-id (string, optional): Live photo ID for assets from iOS devices\n- icloud-id (string, optional): iCloud identifier for assets from iOS devices",
+            "description": "RFC 9651 structured dictionary with the keys of UploadAssetData",
             "in": "header",
             "name": "x-immich-asset-data",
             "required": true,
             "schema": {
-              "example": "filename=\"photo.jpg\", file-created-at=\"2024-01-01T00:00:00Z\", file-modified-at=\"2024-01-01T00:00:00Z\"",
+              "contentSchema": {
+                "$ref": "#/components/schemas/UploadAssetData"
+              },
+              "example": "original-file-name=\"photo.jpg\", file-created-at=\"2024-01-01T00:00:00Z\", file-modified-at=\"2024-01-01T00:00:00Z\"",
               "type": "string"
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/octet-stream": {
+              "schema": {
+                "format": "binary",
+                "type": "string"
+              }
+            }
+          },
+          "required": false
+        },
         "responses": {
+          "104": {
+            "description": "Sent while the request body is received, when the request opts into resumption",
+            "headers": {
+              "Location": {
+                "description": "Path of the upload resource, used to resume the upload",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Upload-Limit": {
+                "description": "RFC 9651 structured dictionary of upload limits: max-size, min-size, max-append-size and min-append-size in bytes, and max-age as the remaining lifetime in seconds. Unset limits are omitted.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
           "200": {
             "content": {
               "application/json": {
@@ -17806,7 +17851,52 @@
                 }
               }
             },
-            "description": ""
+            "description": "The upload is complete, or the file is a duplicate",
+            "headers": {
+              "Upload-Complete": {
+                "description": "Structured boolean indicating whether the upload is complete",
+                "schema": {
+                  "enum": [
+                    "?0",
+                    "?1"
+                  ],
+                  "type": "string"
+                }
+              },
+              "Upload-Limit": {
+                "description": "RFC 9651 structured dictionary of upload limits: max-size, min-size, max-append-size and min-append-size in bytes, and max-age as the remaining lifetime in seconds. Unset limits are omitted.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "The upload was created and is incomplete",
+            "headers": {
+              "Location": {
+                "description": "Path of the upload resource, used to resume the upload",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Upload-Complete": {
+                "description": "Structured boolean indicating whether the upload is complete",
+                "schema": {
+                  "enum": [
+                    "?0",
+                    "?1"
+                  ],
+                  "type": "string"
+                }
+              },
+              "Upload-Limit": {
+                "description": "RFC 9651 structured dictionary of upload limits: max-size, min-size, max-append-size and min-append-size in bytes, and max-age as the remaining lifetime in seconds. Unset limits are omitted.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -17871,8 +17961,8 @@
           }
         ],
         "responses": {
-          "200": {
-            "description": ""
+          "204": {
+            "description": "The upload was cancelled"
           }
         },
         "security": [
@@ -17904,7 +17994,7 @@
         "x-immich-state": "Alpha"
       },
       "get": {
-        "description": "Returns the offset of a resumable upload in the Upload-Offset header.",
+        "description": "Returns the offset of a resumable upload in the Upload-Offset header. HEAD returns the same headers.",
         "operationId": "getUploadStatus",
         "parameters": [
           {
@@ -17935,8 +18025,38 @@
           }
         ],
         "responses": {
-          "200": {
-            "description": ""
+          "204": {
+            "description": "The state of the upload",
+            "headers": {
+              "Upload-Complete": {
+                "description": "Structured boolean indicating whether the upload is complete",
+                "schema": {
+                  "enum": [
+                    "?0",
+                    "?1"
+                  ],
+                  "type": "string"
+                }
+              },
+              "Upload-Length": {
+                "description": "Length of the whole file in bytes",
+                "schema": {
+                  "type": "integer"
+                }
+              },
+              "Upload-Limit": {
+                "description": "RFC 9651 structured dictionary of upload limits: max-size, min-size, max-append-size and min-append-size in bytes, and max-age as the remaining lifetime in seconds. Unset limits are omitted.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Upload-Offset": {
+                "description": "Number of bytes the server has stored",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -18050,7 +18170,51 @@
                 }
               }
             },
-            "description": ""
+            "description": "The upload is complete, or was already complete",
+            "headers": {
+              "Upload-Complete": {
+                "description": "Structured boolean indicating whether the upload is complete",
+                "schema": {
+                  "enum": [
+                    "?0",
+                    "?1"
+                  ],
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "The data was appended",
+            "headers": {
+              "Upload-Complete": {
+                "description": "Structured boolean indicating whether the upload is complete",
+                "schema": {
+                  "enum": [
+                    "?0",
+                    "?1"
+                  ],
+                  "type": "string"
+                }
+              },
+              "Upload-Offset": {
+                "description": "Number of bytes the server has stored",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Upload-Offset does not match the offset of the upload",
+            "headers": {
+              "Upload-Offset": {
+                "description": "Number of bytes the server has stored",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -18126,8 +18290,8 @@
           "required": true
         },
         "responses": {
-          "200": {
-            "description": ""
+          "204": {
+            "description": "The sidecar was stored"
           }
         },
         "security": [
@@ -35649,6 +35813,53 @@
             "type": "string"
           }
         },
+        "type": "object"
+      },
+      "UploadAssetData": {
+        "properties": {
+          "file-created-at": {
+            "description": "File creation date",
+            "example": "2024-01-01T00:00:00.000Z",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+            "type": "string"
+          },
+          "file-modified-at": {
+            "description": "File modification date",
+            "example": "2024-01-01T00:00:00.000Z",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+            "type": "string"
+          },
+          "i-cloud-id": {
+            "description": "iCloud identifier for assets from iOS devices",
+            "minLength": 1,
+            "type": "string"
+          },
+          "is-favorite": {
+            "description": "Favorite status",
+            "type": "boolean"
+          },
+          "live-photo-video-id": {
+            "description": "Live photo ID for assets from iOS devices",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
+            "type": "string"
+          },
+          "original-file-name": {
+            "description": "Original filename; non-ASCII names must be sent as a display string",
+            "minLength": 1,
+            "type": "string"
+          },
+          "visibility": {
+            "$ref": "#/components/schemas/AssetVisibility"
+          }
+        },
+        "required": [
+          "file-created-at",
+          "file-modified-at",
+          "original-file-name"
+        ],
         "type": "object"
       },
       "UsageByUserDto": {
