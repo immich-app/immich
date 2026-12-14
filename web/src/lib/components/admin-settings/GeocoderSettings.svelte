@@ -1,7 +1,7 @@
 <script lang="ts">
   import GeocoderCredits from '#lib/components/GeocoderCredits.svelte';
-  import GeocoderDatasetPicker from '#lib/components/admin-settings/GeocoderDatasetPicker.svelte';
   import GeocoderPrivacy from '#lib/components/admin-settings/GeocoderPrivacy.svelte';
+  import GeocoderSettingsPicker from '#lib/components/admin-settings/GeocoderSettingsPicker.svelte';
   import GeocoderStatus from '#lib/components/admin-settings/GeocoderStatus.svelte';
   import SettingAccordion from '#lib/components/shared-components/settings/SettingAccordion.svelte';
   import SettingInputField from '#lib/components/shared-components/settings/SettingInputField.svelte';
@@ -168,20 +168,16 @@
         desiredChoice={savedChoice}
         updatesEnabled={saved.updates === GeocoderUpdates.Mirror}
       />{/if}
-    <GeocoderDatasetPicker
-      settings
+    <GeocoderSettingsPicker
       {disabled}
       edited={choice !== savedChoice ||
         (choice === 'custom' && (geocoder.preset !== saved.preset || !isEqual(selection, savedSelection)))}
       savedBase={saved.preset}
       {savedSelection}
       servingName={statusQuery.data?.serving?.custom ? 'custom' : (statusQuery.data?.serving?.preset ?? undefined)}
-      {customUnavailable}
-      onRetryCustom={() => preview.retry()}
       {choice}
       {catalog}
       checking={catalogQuery.isLoading}
-      locked={false}
       {canPick}
       {axisLocked}
       baseLocked={locked('preset')}
@@ -196,9 +192,7 @@
       {updates}
       base={geocoder.preset}
       {selection}
-      customCard={preview.card}
-      customFreeBytes={preview.freeBytes}
-      checkingCustom={preview.checking}
+      {preview}
       onPick={pick}
       onBase={startFrom}
       onAxis={(axis, value) => {
@@ -209,7 +203,7 @@
       {#snippet lockNote(key)}
         <SettingSourceHint field={lockedFields.find((field) => field.key === 'reverseGeocoding.geocoder.' + key)} />
       {/snippet}
-    </GeocoderDatasetPicker>
+    </GeocoderSettingsPicker>
     <SettingSwitch
       key="reverseGeocoding.geocoder.updates"
       title={$t('admin.geocoder_nightly')}

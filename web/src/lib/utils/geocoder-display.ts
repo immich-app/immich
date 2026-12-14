@@ -211,6 +211,27 @@ export const hasShortfall = (requiredBytes: number, freeBytes: number) => shownG
 export const formatShortfall = (requiredBytes: number, freeBytes: number, locale: string) =>
   formatSize(inReadableUnit(shownGap(requiredBytes, freeBytes), requirement), locale);
 
+export const shortfallText = (
+  requiredBytes: number | null | undefined,
+  freeBytes: number | null | undefined,
+  locale: string,
+) =>
+  typeof requiredBytes === 'number' && typeof freeBytes === 'number' && hasShortfall(requiredBytes, freeBytes)
+    ? formatShortfall(requiredBytes, freeBytes, locale)
+    : undefined;
+
+export const pendingText = (loading: boolean, checkingText: string) => (loading ? checkingText : '—');
+
+export const sizeText = (
+  value: number | null | undefined,
+  loading: boolean,
+  format: (bytes: number) => string,
+  checkingText: string,
+) => (!loading && typeof value === 'number' ? format(value) : pendingText(loading, checkingText));
+
+export const figureText = (value: number | null | undefined, loading: boolean, format: (bytes: number) => string) =>
+  loading ? undefined : typeof value === 'number' ? format(value) : '—';
+
 const regionCount = ({ count, countByRegion }: GeocoderAxisValueDto, region = 'planet') =>
   region === 'planet' ? count : countByRegion?.[region];
 
@@ -221,6 +242,44 @@ export const poiTierCount = (
 ) => {
   const option = catalog?.axes.poiTier.find(({ value }) => value === tier);
   return option && regionCount(option, region);
+};
+
+export const widestPlaceCount = 88_800_000;
+
+export const datasetDescriptionCounts = (
+  catalog: Pick<GeocoderPresetsResponseDto, 'axes' | 'presets'> | undefined,
+): Partial<Record<GeocoderPreset, number>> => {
+  const cities = catalog?.presets.find((card) => card.preset === GeocoderPreset.Cities)?.selection;
+  return {
+    cities: cities?.poiTier === 'landmarks' ? poiTierCount(catalog, cities.poiTier, cities.region) : undefined,
+    max: poiTierCount(catalog, 'all'),
+  };
+};
+
+type DatasetCatalogState = { catalog?: GeocoderPresetsResponseDto; checking: boolean; updates: boolean };
+
+export const datasetReason = (
+  row: DatasetChoice,
+  { catalog, checking, updates }: DatasetCatalogState,
+  t: Translate,
+) => {
+  if (row === GeocoderPreset.Cities) {
+    return;
+  }
+  if (!updates) {
+    return t('admin.geocoder_enable_nightly');
+  }
+  if (checking) {
+    return;
+  }
+  if (!catalog?.catalogDate) {
+    return t('admin.geocoder_preset_sizes_unknown');
+  }
+  const offered =
+    row === 'custom'
+      ? catalog.presets.some((item) => item.available && item.selection)
+      : catalog.presets.find((card) => card.preset === row)?.available;
+  return offered ? undefined : t('admin.geocoder_preset_unavailable');
 };
 
 export type AxisValue = GeocoderAxisValueDto & { shortKey?: Translations };

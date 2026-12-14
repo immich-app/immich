@@ -1,5 +1,4 @@
 <script lang="ts">
-  import GeocoderDatasetPicker from '#lib/components/admin-settings/GeocoderDatasetPicker.svelte';
   import GeocoderPrivacy from '#lib/components/admin-settings/GeocoderPrivacy.svelte';
   import SettingSwitch from '#lib/components/shared-components/settings/SettingSwitch.svelte';
   import ReservedText from '#lib/elements/ReservedText.svelte';
@@ -34,6 +33,7 @@
   import { Checkbox } from '@immich/ui';
   import { isEqual } from 'lodash-es';
   import { t } from 'svelte-i18n';
+  import OnboardingGeocoderPicker from './OnboardingGeocoderPicker.svelte';
 
   type Props = {
     disabled?: boolean;
@@ -178,19 +178,15 @@
 {/snippet}
 
 <p class="text-sm/5">{$t(upgrade ? 'admin.geocoder_upgrade_intro' : 'admin.geocoder_new_intro')}</p>
-<GeocoderDatasetPicker
+<OnboardingGeocoderPicker
   {choice}
   {catalog}
   {locked}
   {disabled}
-  customUnavailable={preview.hasOverrides && preview.unavailable}
-  onRetryCustom={() => preview.retry()}
   {updates}
   {base}
   {selection}
-  customCard={preview.card}
-  customFreeBytes={preview.freeBytes}
-  checkingCustom={preview.checking}
+  {preview}
   checking={catalogQuery.isLoading}
   onPick={(value) => (picked = value)}
   onBase={(value) => {
@@ -198,7 +194,6 @@
     edits = {};
   }}
   onAxis={(axis, value) => (edits = { ...custom, [axis]: value })}
-  onRetry={() => void catalogQuery.refetch()}
 >
   {#snippet belowList()}
     {#if upgrade}
@@ -238,7 +233,7 @@
       </div>
     {/if}
   {/snippet}
-</GeocoderDatasetPicker>
+</OnboardingGeocoderPicker>
 <div class="grid gap-2 border-t border-primary/10 pt-2.5">
   <SettingSwitch
     title={$t('admin.geocoder_nightly')}
