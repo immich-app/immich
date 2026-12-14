@@ -340,7 +340,6 @@ export const GEOCODING_RETRY = {
   backoff: { type: 'exponential', delay: Duration.fromObject({ seconds: 10 }).as('milliseconds') },
 } as const;
 export const GEOCODER_CLEANUP_DELAY = Duration.fromObject({ hours: 1 }).as('milliseconds');
-// A link probe lasts milliseconds, so one this old was left by a process that stopped mid-probe.
 export const GEOCODER_LINK_PROBE_STALE_AGE = Duration.fromObject({ minutes: 10 }).as('milliseconds');
 export const GEOCODER_SEED_SEARCH_DIR = 'seed-search';
 export const GEOCODER_WEEKLY_AUDIT_BYTES = 1024 ** 3;

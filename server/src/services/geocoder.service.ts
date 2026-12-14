@@ -96,7 +96,6 @@ const isSameChoice = (a: SelectionChoice, b: SelectionChoice) =>
 const isCustomized = (customize: GeocoderConfig['customize']) =>
   Object.values(customize).some((value) => value !== null);
 type Axis = keyof typeof axes;
-/** Custom: an option the admin set, or an option the config file sets to a value other than the base preset's. */
 const isCustomChoice = (
   customize: GeocoderConfig['customize'],
   base: Partial<Record<Axis, string>> | null,
@@ -106,6 +105,8 @@ const isCustomChoice = (
     (axis) => customize[axis] !== null && (!locked.has(axis) || customize[axis] !== base?.[axis]),
   );
 const errorMessage = (error: unknown) => (error instanceof Error ? error.message : String(error));
+const breaksConstraint = (manifest: geocoder.Manifest, error: unknown) =>
+  manifest.constraints?.some(({ id }) => errorMessage(error).startsWith(`${id}: `));
 
 @Injectable()
 export class GeocoderService extends BaseService {
@@ -116,7 +117,6 @@ export class GeocoderService extends BaseService {
     retryAfter: number;
     pending?: Promise<NightlyFigures>;
   };
-  /** The free space for updates of the serving dataset, for one serving stamp and latest build. */
   private servingUpdate?: {
     key: string;
     bytes?: number | null;
@@ -193,15 +193,11 @@ export class GeocoderService extends BaseService {
     return { latest, manifest, wanted: this.resolveSelection(manifest, config) };
   }
 
-  /** The catalog names the rule a selection breaks by its id, which is for the catalog's authors rather than the admin. */
   private resolveSelection(manifest: geocoder.Manifest, config: SelectionChoice) {
     try {
       return this.geocoderRepository.resolveSelection(manifest, config);
     } catch (error) {
-      const message = errorMessage(error);
-      throw manifest.constraints?.some(({ id }) => message.startsWith(`${id}: `))
-        ? new Error(GEOCODER_SELECTION_UNPUBLISHED)
-        : error;
+      throw breaksConstraint(manifest, error) ? new Error(GEOCODER_SELECTION_UNPUBLISHED) : error;
     }
   }
 
@@ -219,7 +215,6 @@ export class GeocoderService extends BaseService {
     return selection ? { config, selection } : undefined;
   }
 
-  /** Chosen afresh for each reader reload, because a check can re-cache the catalog the choice depends on. */
   private async preferredSeed(config: GeocoderConfig, manifest?: geocoder.Manifest) {
     try {
       return await this.chooseSeed(config, manifest ?? (await this.cachedManifest(config)));
@@ -240,7 +235,6 @@ export class GeocoderService extends BaseService {
 
   private presetDefaults(manifest: geocoder.Manifest | null, preset: GeocoderPreset, seed: geocoder.Stamp | null) {
     if (!manifest) {
-      // Without a catalog, the bundled seed is the only record of a preset's own options.
       return seed?.preset === preset ? mapSelection(seed.selection) : null;
     }
     try {
@@ -281,14 +275,12 @@ export class GeocoderService extends BaseService {
       return;
     }
 
-    // The saving process queues the install, so a run may already reconcile the saved selection when this arrives.
     if (!isEqual(this.active?.config, config)) {
       this.active?.cancel.abort();
     }
     await this.configure(config);
   }
 
-  /** Runs only in the saving process, so the install is queued before the save returns and the first status poll sees it. */
   @OnEvent({ name: 'ConfigUpdate' })
   async onSelectionSaved({ oldConfig, newConfig }: ArgOf<'ConfigUpdate'>) {
     const config = asGeocoderConfig(newConfig.reverseGeocoding);
@@ -327,7 +319,6 @@ export class GeocoderService extends BaseService {
       }
       return;
     }
-    // With updates on, the next check reports a bad catalog or seed and clears it once it succeeds.
     if (config.updates === 'off') {
       try {
         const manifest = await this.cachedManifest(config);
@@ -384,7 +375,6 @@ export class GeocoderService extends BaseService {
     await this.readerLock.acquire('reader', () => this.geocoderRepository.close());
   }
 
-  /** retrySeedSearch also queues a seed search build that failed for this bundled dataset before (at start-up). */
   @OnEvent({ name: 'GeocoderDatasetSwapped', server: true })
   async reload(retrySeedSearch = false) {
     if (!this.enabled) {
@@ -394,7 +384,6 @@ export class GeocoderService extends BaseService {
     if (this.enabled && this.configured) {
       const opened = this.geocoderRepository.serving()?.name;
       await this.openServing(state?.badGeneration, await this.preferredSeed(this.configured));
-      // The status and the preset figures describe the dataset the API worker serves.
       if (this.worker === ImmichWorker.Api && this.geocoderRepository.serving()?.name !== opened) {
         this.resourceRepository.send({
           userIds: await this.userRepository.getAdminIds(),
@@ -474,7 +463,6 @@ export class GeocoderService extends BaseService {
     });
   }
 
-  /** A published search size describes one build's index, so only the catalog of the seed's own build sizes it. */
   private async seedSearchBudget(config: GeocoderConfig, stamp: geocoder.Stamp) {
     const cached = await this.cachedManifest(config);
     if (cached?.build.date === stamp.buildDate) {
@@ -695,8 +683,8 @@ export class GeocoderService extends BaseService {
         ),
       );
     let presets = await cards();
-    // A listed preset that fails to resolve means a malformed catalog: offer the seed and the mirror retry.
-    if (!customized && presets.some((card) => card.error && !card.selection)) {
+    const malformedCatalog = !customized && presets.some((card) => card.error && !card.selection);
+    if (malformedCatalog) {
       manifest = null;
       presets = await cards();
     }
@@ -708,7 +696,6 @@ export class GeocoderService extends BaseService {
     const fileSet = Object.fromEntries(
       Object.keys(axes).map((axis) => [axis, locked.has(axis) ? config.customize[axis as Axis] : null]),
     ) as GeocoderConfig['customize'];
-    // Without a usable live catalog, judge against the cached one, as the status does, so both name a selection alike.
     const base = manifest ?? (await this.cachedManifest(config));
     for (const card of presets) {
       card.nightlyBytes = figures?.[card.preset] ?? null;
@@ -867,7 +854,6 @@ export class GeocoderService extends BaseService {
       const budget = datasets.searchBudget(manifest, wanted);
       const serving = datasets.serving();
       let downloadBytes: number;
-      // The serving generation and the seed report what they measure on disk; the mirror only estimates.
       let diskBytes =
         serving?.source === 'live' && datasets.matchesStamp(config, serving.stamp, manifest)
           ? serving.bytes
@@ -888,7 +874,6 @@ export class GeocoderService extends BaseService {
         if (plan.kind !== 'fresh') throw new Error(`Unexpected ${plan.kind} plan for a fresh install`);
         downloadBytes = plan.bytes;
         diskBytes ??= plan.disk.staging;
-        // The serving selection's updates are patches, which the update check sizes from what is serving.
         const updating = latest && serving && datasets.matchesStamp(config, serving.stamp, manifest);
         const servingUpdate = updating ? await this.servingUpdateBytes(config.mirrorUrl, serving, request) : undefined;
         updateBytes = servingUpdate
@@ -926,11 +911,6 @@ export class GeocoderService extends BaseService {
     }
   }
 
-  /**
-  The request that sizes the next update of the serving dataset with the inputs the update check gives it, and the key
-  its figure is kept under: a patch from the serving stamp, after a copy of its files where they can't be hard-linked.
-  A dataset at the latest build is planned one build behind it, as its next update patches the way the latest build did.
-  */
   private async servingUpdateRequest(
     mirror: string,
     serving: ServingGeneration,
@@ -943,6 +923,7 @@ export class GeocoderService extends BaseService {
     const request: geocoder.PlanRequest = {
       ...fresh,
       builds: { [date]: { ...fresh.builds[date] } },
+      // at the latest build, size the next update like the last one by planning from the build before
       local: local && local.buildDate >= date && previous ? { ...local, buildDate: previous } : local,
       baseCopyBytes,
     };
@@ -960,13 +941,6 @@ export class GeocoderService extends BaseService {
     return { request, key };
   }
 
-  /**
-  The free space the next update of the serving dataset needs. The update check keeps the figure for its serving stamp
-  and latest build; otherwise the patch chain comes from the mirror once for them, and a request waits for it as long
-  as for the nightly figures. Past that it gets no figure and a pending flag, to ask again; a chain the mirror fails to
-  give leaves no figure, as does an input of the plan that can't be read. Without an update plan (no build before the
-  latest) the fresh install figure stands, so this gives none.
-  */
   private async servingUpdateBytes(
     mirror: string,
     serving: ServingGeneration,
@@ -1018,7 +992,6 @@ export class GeocoderService extends BaseService {
     return { bytes: cache.bytes ?? null, pending: !!cache.pending };
   }
 
-  /** Null without an update plan, where the fresh install figure stands. */
   private async sizeServingUpdate(mirror: string, request: geocoder.PlanRequest, signal: AbortSignal) {
     await this.loadGeocoderChain(mirror, request, signal);
     const plan = this.geocoderRepository.planUpdate(request);
@@ -1183,10 +1156,9 @@ export class GeocoderService extends BaseService {
       this.geocoderRepository.withWriter(root, () => this.sweepRetired(root)),
     );
     if (freed) {
-      // An update that failed for space may fit now; its run replaces the shortfall the status shows.
       const state = await this.systemMetadataRepository.get(stateKey);
-      const retry = updates === 'mirror' && !!state?.shortfall;
-      if (retry) {
+      const retryShortfall = updates === 'mirror' && !!state?.shortfall;
+      if (retryShortfall) {
         await this.jobRepository.queue(
           await geocoderCheckJob(
             this.geocoderRepository,
@@ -1196,10 +1168,9 @@ export class GeocoderService extends BaseService {
           ),
         );
       }
-      // The preset figures quote the free space a removed copy gave back.
       this.resourceRepository.send({
         userIds: await this.userRepository.getAdminIds(),
-        changed: [Resource.geocoderPresets(), ...(retry ? [Resource.geocoderStatus()] : [])],
+        changed: [Resource.geocoderPresets(), ...(retryShortfall ? [Resource.geocoderStatus()] : [])],
       });
     }
     if (pending) {
@@ -1239,10 +1210,6 @@ export class GeocoderService extends BaseService {
     return { pending, freed };
   }
 
-  /**
-  Removes the bundled dataset's place search index once the live generation has served past the clean-up delay,
-  on a local filesystem. A later fallback to the bundled dataset builds it again. Pending means check again later.
-  */
   private async sweepSeedSearch(root: string, current: string) {
     const datasets = this.geocoderRepository;
     const index = join(root, GEOCODER_SEED_SEARCH_DIR);
@@ -1327,7 +1294,6 @@ export class GeocoderService extends BaseService {
             );
             return JobStatus.Skipped;
           }
-          // A shortfall and an unpublished selection have their own alerts, which the status gives in the admin's language.
           const selectionUnpublished = errorMessage(error) === GEOCODER_SELECTION_UNPUBLISHED || undefined;
           await save({
             phase: GeocoderPhase.Error,
@@ -1361,11 +1327,9 @@ export class GeocoderService extends BaseService {
     const { manifest, latest, wanted } = await this.target(config, signal);
     await this.geocoderRepository.cacheManifest(root, config.mirrorUrl, manifest);
     const opened = this.geocoderRepository.serving()?.name;
-    // The cached catalog may have been one the binding rejected, which hid the bundled seed's match.
     await this.openServing(state.badGeneration, await this.preferredSeed(config, manifest));
     const serving = this.geocoderRepository.serving();
     if (serving?.name !== opened) {
-      // The other workers chose their dataset from the catalog this check replaced.
       await this.eventRepository.emit('GeocoderDatasetSwapped');
     }
     const budget = this.geocoderRepository.searchBudget(manifest, wanted);
@@ -1376,7 +1340,6 @@ export class GeocoderService extends BaseService {
       wanted,
       builds: { [latest.latest]: { manifest } },
       ...(await this.servingPlanInputs(serving, bad)),
-      // The plan kind doesn't depend on the search figures, which only size the staging.
       ...(budget ?? { searchBytes: 0, searchScratch: 0 }),
       availableBytes,
     };
@@ -1516,10 +1479,6 @@ export class GeocoderService extends BaseService {
     }
   }
 
-  /**
-  Sizes the next update of the dataset this check leaves serving, from the chain the check loaded, and keeps the figure
-  for the presets, so they rarely ask the mirror themselves. A failure leaves the presets to size it.
-  */
   private async keepServingUpdate(
     config: GeocoderConfig,
     manifest: geocoder.Manifest,
@@ -1547,7 +1506,6 @@ export class GeocoderService extends BaseService {
     }
   }
 
-  /** Whether the dataset an integrity audit marked bad is still the one the pointer, or the bundled seed, serves. */
   private async isBadGeneration(state: State | null) {
     if (!state?.badGeneration) {
       return false;
@@ -1557,10 +1515,6 @@ export class GeocoderService extends BaseService {
     return pointer ? pointer === state.badGeneration : state.badGeneration.startsWith('bundled-');
   }
 
-  /**
-  What an update plans from: the serving stamp, unless the serving dataset is bad or failed to open, and the copy of its
-  files a filesystem without hard links needs.
-  */
   private async servingPlanInputs(serving: ServingGeneration | null, bad: boolean) {
     const { root } = this.paths;
     return {

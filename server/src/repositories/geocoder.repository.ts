@@ -53,13 +53,12 @@ type Reader = ServingGeneration & {
   handle: geocoder.Geocoder;
   searchEngine?: geocoder.DatasetInfo['searchEngine'];
   lease?: FileHandle;
-  /** Where the place search index lives when not inside the dataset: the bundled seed's, which is never written. */
   indexDir?: string;
 };
 type CachedManifest = { mirror: string; manifest: DatasetManifest };
 type GeocoderSelectionConfig = Pick<GeocoderConfig, 'preset' | 'customize'>;
 const isMissing = (error: unknown) => (error as NodeJS.ErrnoException).code === 'ENOENT';
-// A probe carries its start in its name, from this server's clock: a file server's mtime can run behind.
+// a file server's mtime can lag this server's clock, so a probe carries its start in its name
 const linkProbeName = () => `.link-probe-${Date.now()}-${randomUUID()}`;
 const linkProbeStart = (name: string) => Number(/^\.link-probe-(\d+)-/.exec(name)?.[1] ?? NaN);
 const sweepLinkProbes = async (dir: string) => {
@@ -246,7 +245,7 @@ export class GeocoderRepository {
       await mkdir(join(root, dir), { recursive: true });
     }
     await sweepLinkProbes(root);
-    // A probe for a dataset folder that didn't exist yet went into the nearest folder that did.
+    // canLink probes the nearest existing folder while the dataset folder is missing
     for (let dir = dirname(root); ; dir = dirname(dir)) {
       await sweepLinkProbes(dir).catch(() => {});
       if (dirname(dir) === dir) {
@@ -387,10 +386,6 @@ export class GeocoderRepository {
     void this.measureReader(reader);
   }
 
-  /**
-  Builds the serving bundled dataset's place search index at background priority, unless it already searches.
-  Returns false when no bundled dataset is serving.
-  */
   async buildSeedSearch() {
     const reader = this.reader;
     if (reader?.source !== 'bundled') {
@@ -405,7 +400,6 @@ export class GeocoderRepository {
     return true;
   }
 
-  /** Opens the bundled dataset's place search index once another worker has built it. */
   async reopenSeedSearch() {
     const reader = this.reader;
     if (reader?.source === 'bundled' && reader.indexDir && !reader.searchEngine) {
@@ -480,7 +474,6 @@ export class GeocoderRepository {
     }
   }
 
-  /** A dataset folder that doesn't exist yet links as its nearest existing parent does; init sweeps both. */
   async canLink(root: string, source?: string) {
     const probe = join(source ? root : await nearestFolder(root).catch(() => root), linkProbeName());
     const local = probe + '.source';

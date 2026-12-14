@@ -523,7 +523,6 @@ export class SearchRepository {
       )
       .selectFrom('landmarks')
       .select(sql<number>`count(*)::int`.as('total'))
-      // json_agg follows the order of a sorted subquery, but a CTE read without an ORDER BY promises none.
       .select((eb) =>
         jsonArrayFrom(
           eb

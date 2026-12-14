@@ -254,7 +254,6 @@ export function mapSelection({ poi_tier: poiTier, region, mode, quality, names, 
   return { region, mode, quality, poiTier, water, names };
 }
 
-/** Some options of a selection by the names Immich uses, leaving out those it doesn't name. */
 export const mapSelectionPart = (part: Partial<geocoder.Selection> = {}) =>
   Object.fromEntries(
     Object.entries(mapSelection(part as geocoder.Selection)).filter(([, value]) => value !== undefined),

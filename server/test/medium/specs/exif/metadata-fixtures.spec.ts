@@ -33,7 +33,6 @@ beforeAll(async () => {
 describe('metadata fixtures', () => {
   it('should extract metadata the same way as before', async () => {
     const ctx = new MetadataTestContext(database, await getMetadataFixtures());
-    // The fixtures cover EXIF extraction, so no place dataset is opened.
     const config = await ctx.getConfig();
     await ctx.updateConfig({ ...config, reverseGeocoding: { ...config.reverseGeocoding, enabled: false } });
     clearConfigCache();

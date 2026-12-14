@@ -283,7 +283,6 @@ export class JobRepository {
   private getJobOptions(item: JobItem): JobsOptions | null {
     switch (item.name) {
       case JobName.GeocoderUpdate: {
-        // A save that keeps the served selection aborts a run for the old settings, so its check must still run after.
         return {
           deduplication: { id: 'geocoder-update', keepLastIfActive: true },
           removeOnComplete: true,
@@ -302,7 +301,6 @@ export class JobRepository {
         return { deduplication: { id: `geocode-${item.data.requestId}-${item.data.ids[0]}` }, ...GEOCODING_RETRY };
       }
       case JobName.GeocoderInstall: {
-        // Saving a selection again while its run is active (maybe already aborted) queues one more run.
         return {
           deduplication: {
             id: geocoderInstallId(item.data?.repair ?? item.data?.selectionKey ?? 'configured'),

@@ -332,7 +332,6 @@ describe('the seed place search index', () => {
     stamp: { ...geocoderStamp, buildDate: '2026-12-03' },
   };
 
-  /** One device: the seed index on its disk, the current pointer, and each worker's reader. */
   const newDevice = (seed: ServingGeneration) => {
     const disk = { seedIndex: null as string | null, current: null as string | null, builds: 0, seed };
     const config = structuredClone(defaults);
@@ -427,7 +426,6 @@ describe('the seed place search index', () => {
       workers.push(handle);
       return handle;
     };
-    /** The event bus: a server event reaches every worker. */
     const broadcast = async (event: 'GeocoderSearchReady' | 'GeocoderDatasetSwapped') => {
       for (const { sut } of workers) {
         await (event === 'GeocoderSearchReady' ? sut.reopenSeedSearch() : sut.reload());

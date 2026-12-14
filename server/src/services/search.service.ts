@@ -230,7 +230,6 @@ export class SearchService extends BaseService {
     const requested = new Set(groups);
     const { reverseGeocoding } = await this.getConfig({ withCache: true });
     if (!reverseGeocoding.enabled) {
-      // Explore shows countries and landmarks only for geocoder answers, so skip both full scans while reverse geocoding is off.
       requested.delete(GeoSummaryGroup.Countries);
       requested.delete(GeoSummaryGroup.Landmarks);
     }
