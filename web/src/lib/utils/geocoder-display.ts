@@ -12,11 +12,13 @@ import {
 import type { Translations } from 'svelte-i18n';
 
 type Translate = Awaited<ReturnType<typeof getFormatter>>;
+
 export const formatDatasetDate = (date: string, locale: string) =>
   new Intl.DateTimeFormat(locale, { ...dateFormats.settings, timeZone: 'UTC' }).format(new Date(date));
 
 export type DatasetChoice = GeocoderPreset | 'custom';
 export const datasetChoices = [...Object.values(GeocoderPreset), 'custom'] as const;
+
 export const datasetNames: Record<DatasetChoice, Translations> = {
   cities: 'admin.geocoder_preset_cities',
   standard: 'admin.geocoder_preset_standard',
@@ -24,18 +26,21 @@ export const datasetNames: Record<DatasetChoice, Translations> = {
   max: 'admin.geocoder_preset_max',
   custom: 'admin.geocoder_custom',
 };
+
 export const exampleKeys: Record<GeocoderPreset, Translations> = {
   cities: 'admin.geocoder_example_cities',
   standard: 'admin.geocoder_example_standard',
   streets: 'admin.geocoder_example_streets',
   max: 'admin.geocoder_example_max',
 };
+
 export const exampleModes: Record<string, GeocoderPreset> = {
   'admin-minimal': GeocoderPreset.Cities,
   admin: GeocoderPreset.Standard,
   'no-addresses': GeocoderPreset.Streets,
   full: GeocoderPreset.Max,
 };
+
 export const fields = [
   ['region', 'admin.geocoder_region'],
   ['mode', 'admin.geocoder_level'],
@@ -44,6 +49,7 @@ export const fields = [
   ['quality', 'admin.geocoder_precision'],
   ['names', 'admin.geocoder_search_names'],
 ] as const;
+
 const axisLabels: Record<keyof GeocoderAxesDto, Record<string, Translations>> = {
   region: {
     planet: 'admin.geocoder_world',
