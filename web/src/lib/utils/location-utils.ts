@@ -3,8 +3,7 @@ import { omitBy } from 'lodash-es';
 import { t } from 'svelte-i18n';
 import { derived } from 'svelte/store';
 
-// A postcode or a county-level district alone only repeats the place line with one more unit, so neither opens the line.
-const addressDetailKeys = [
+const subCityAddressKeys = [
   'houseNumber',
   'road',
   'square',
@@ -27,7 +26,7 @@ type LocationLine = {
 };
 
 export const getFullAddress = ({ answer }: AssetLocationDto) =>
-  answer.displayName && addressDetailKeys.some((key) => answer.address?.[key]) ? answer.displayName : undefined;
+  answer.displayName && subCityAddressKeys.some((key) => answer.address?.[key]) ? answer.displayName : undefined;
 
 export const formatLocationLine = ({ landmark, city, state, country }: LocationLine) =>
   [landmark, city, state, country].filter(Boolean).join(', ');

@@ -29,14 +29,16 @@ const shouldPoll = (status?: GeocoderStatusResponseDto) =>
 const isChangingDataset = (status?: GeocoderStatusResponseDto) =>
   !!status && (!!status.installQueued || isGeocoderUpdating(status) || isGeocoderInstalling(status));
 
+const hasFinishedChangingDataset = (previous?: GeocoderStatusResponseDto, current?: GeocoderStatusResponseDto) =>
+  isChangingDataset(previous) && !isChangingDataset(current);
+
 export const getGeocoderStatusQuery = () =>
   queryOptions({
     queryKey: QueryKeys.geocoderStatus(),
     queryFn: async ({ signal }) => {
       const previous = queryClient.getQueryData<GeocoderStatusResponseDto>(QueryKeys.geocoderStatus());
       const status = await getGeocoderStatus({ signal });
-      // A finished install or update changes the free space and the serving footprint the presets report.
-      if (isChangingDataset(previous) && !isChangingDataset(status)) {
+      if (hasFinishedChangingDataset(previous, status)) {
         void queryClient.invalidateQueries({ queryKey: QueryKeys.geocoderPresets() });
       }
       return status;
@@ -80,7 +82,7 @@ export const cancelGeocoderDownloadMutation = () =>
 const refreshNightlySizes = async (params: PresetParams) => {
   const { queryKey } = getGeocoderPresetsQuery(params);
   if (queryClient.getQueryData(queryKey) === undefined) {
-    // Cancelling a first load leaves no catalog and nothing loading, which reads as an unreachable mirror.
+    // cancelling a first load leaves no data and nothing loading, which reads as an unreachable mirror
     await queryClient.refetchQueries({ queryKey, exact: true }, { cancelRefetch: false });
   }
   await queryClient.cancelQueries({ queryKey, exact: true });

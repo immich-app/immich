@@ -98,7 +98,6 @@ export const resourceUpdateBatchDelay = 500;
 
 export const geocoderStatusPollInterval = 5000;
 export const geocoderStatusPreloadLimit = 2000;
-// The server waits up to 1.5 s for a figure it is still sizing, so the step asks again soon after.
 export const geocoderSizesPollInterval = 2000;
 export const correlationIdHeader = 'X-Correlation-ID';
 export const workflowLogsPageSize = 50;

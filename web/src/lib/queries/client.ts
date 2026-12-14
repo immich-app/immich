@@ -123,7 +123,6 @@ export const createInfiniteQuery = ((options: Parameters<typeof tanstackCreateIn
 export const createMutation = ((options: Parameters<typeof tanstackCreateMutation>[0]) =>
   tanstackCreateMutation(options, () => queryClient)) as typeof tanstackCreateMutation;
 
-/** A mutation whose failure the page reports itself, so it shows no toast for it. */
 export const withoutErrorToast = <T extends { meta?: MutationMeta }>(options: T): T => ({
   ...options,
   meta: { ...options.meta, error: { ...options.meta?.error, toast: false } },
@@ -160,7 +159,6 @@ export const createPreloadedQuery = <TQueryFnData, TError, TData, TQueryKey exte
     return { ...options, initialData: getPreloadedData<TQueryFnData>(options.queryKey) };
   });
 
-// Refetching a cached infinite query reloads every page it holds, so start again from its first page.
 export const fetchFirstPage = <TQueryFnData, TQueryKey extends QueryKey, TPageParam>(
   options: FetchInfiniteQueryOptions<TQueryFnData, DefaultError, TQueryFnData, TQueryKey, TPageParam>,
 ) => {

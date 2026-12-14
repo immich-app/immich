@@ -41,7 +41,6 @@ export const getGeocoderOverrides = ({ customize }: Pick<AdminConfigGeocoderDto,
 
 type GeocoderAxis = keyof AdminConfigGeocoderDto['customize'];
 
-/** An option the admin set makes a dataset Custom; whether an option the config file sets does is the server's call. */
 export const isCustomDataset = (
   { preset, customize }: Pick<AdminConfigGeocoderDto, 'preset' | 'customize'>,
   catalog: { presets: Pick<GeocoderPresetDto, 'preset' | 'custom'>[] } | undefined,

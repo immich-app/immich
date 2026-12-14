@@ -31,8 +31,7 @@ export const convertBCP47 = (code: string) => code.replaceAll('_', '-');
 
 export const langCodes = fileCodes.map((code) => convertBCP47(code));
 
-// Place names are OSM name:<language> tags. These languages are mostly tagged under another key, or their readers
-// fall back to a written standard.
+// OSM tags these languages' names mostly under another language's key
 const placeNameFallbacks: Record<string, string[]> = {
   fil: ['tl'],
   gsw: ['als', 'de'],
@@ -45,9 +44,7 @@ const placeNameFallbacks: Record<string, string[]> = {
   yue: ['zh-Hant'],
 };
 
-// OSM name:sr is Cyrillic, so a reader of the Latin script variant takes the English name before it. The language
-// still ends the list, or the geocoder would add it straight after the tag. The cost: a place with neither name:sr-Latn
-// nor name:en shows its Cyrillic name:sr even where its local name is Latin (name=Novi Grad, name:sr=Нови Град).
+// OSM name:sr is Cyrillic, so sr-Latn readers take English first and Serbian last
 const placeNameOtherScriptVariants = new Set(['sr-Latn']);
 
 const placeSearchLanguagePattern = /^[a-z]+(?:-[a-z]+)*$/i;
@@ -69,9 +66,7 @@ export const getPlaceSearchLanguage = (code: string) => {
     return;
   }
 
-  // The geocoder adds only a tag's primary language, right after the tag and only when the list leaves it out, so
-  // every sublocale is listed in the order to try. Datasets store English names first, so a place without a name in
-  // the interface language keeps that name.
+  // the geocoder inserts a missing primary language right after its tag, so every sublocale is listed in order
   const fallbacks = (placeNameFallbacks[language] ?? []).flatMap((fallback) => getSubLocales(fallback));
   const afterDefault = subLocales.some((subLocale) => placeNameOtherScriptVariants.has(subLocale)) ? [language] : [];
   const preferred = [...subLocales, ...fallbacks].filter((subLocale) => !afterDefault.includes(subLocale));
