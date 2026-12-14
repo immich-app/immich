@@ -7,11 +7,12 @@
   import SettingInputField from '#lib/components/shared-components/settings/SettingInputField.svelte';
   import SettingSourceHint from '#lib/components/shared-components/settings/SettingSourceHint.svelte';
   import SettingSwitch from '#lib/components/shared-components/settings/SettingSwitch.svelte';
-  import { SettingInputFieldType, timeDebounceOnGeocoderPreview } from '#lib/constants.ts';
+  import { SettingInputFieldType } from '#lib/constants.ts';
   import { createQuery } from '#lib/queries/client.ts';
   import { getAdminConfigFieldsQuery } from '#lib/queries/config-admin.query.ts';
   import { getGeocoderPresetsQuery, getGeocoderStatusQuery } from '#lib/queries/geocoder.query.ts';
   import { locale } from '#lib/stores/preferences.store.ts';
+  import { GeocoderCustomPreview } from '#lib/utils/geocoder-custom-preview.svelte.ts';
   import {
     nightlyUpperBound,
     offeredSelection,
@@ -81,28 +82,14 @@
   const savedChoice = $derived(datasetChoice(saved));
   const choice = $derived(datasetChoice(geocoder));
   const customReady = $derived(!!catalog?.catalogDate && !!offered?.some((card) => card.preset === geocoder.preset));
-  let planned = $state<typeof custom>({});
-  $effect(() => {
-    const overrides = custom;
-    const timer = setTimeout(() => (planned = overrides), timeDebounceOnGeocoderPreview);
-    return () => clearTimeout(timer);
-  });
-  const preview = createQuery(() => ({
-    ...getGeocoderPresetsQuery({ ...planned, updates: geocoder.updates, includeNightly: false }),
-    enabled: enabled && updates && choice === 'custom' && Object.keys(planned).length > 0,
-    placeholderData: undefined,
+  const preview = new GeocoderCustomPreview(() => ({
+    overrides: custom,
+    base: geocoder.preset,
+    updates: geocoder.updates,
+    catalog,
+    enabled: enabled && updates && choice === 'custom',
   }));
-  const checkingCustom = $derived(!isEqual(custom, planned) || preview.isLoading);
-  const customCard = $derived.by(() => {
-    if (choice !== 'custom' || checkingCustom) {
-      return;
-    }
-    const estimates = Object.keys(custom).length > 0 ? preview.data : catalog;
-    return estimates?.presets.find((card) => card.preset === geocoder.preset);
-  });
-  const customUnavailable = $derived(
-    choice === 'custom' && !checkingCustom && (preview.isError || !customCard?.available || !!customCard.error),
-  );
+  const customUnavailable = $derived(choice === 'custom' && preview.unavailable);
   $effect(() => {
     saveDisabled =
       enabled &&
@@ -190,7 +177,7 @@
       {savedSelection}
       servingName={statusQuery.data?.serving?.custom ? 'custom' : (statusQuery.data?.serving?.preset ?? undefined)}
       {customUnavailable}
-      onRetryCustom={() => void preview.refetch()}
+      onRetryCustom={() => preview.retry()}
       {choice}
       {catalog}
       checking={catalogQuery.isLoading}
@@ -209,9 +196,9 @@
       {updates}
       base={geocoder.preset}
       {selection}
-      {customCard}
-      customFreeBytes={Object.keys(custom).length > 0 ? preview.data?.freeBytes : undefined}
-      {checkingCustom}
+      customCard={preview.card}
+      customFreeBytes={preview.freeBytes}
+      checkingCustom={preview.checking}
       onPick={pick}
       onBase={startFrom}
       onAxis={(axis, value) => {

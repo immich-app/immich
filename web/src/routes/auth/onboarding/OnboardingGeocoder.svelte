@@ -2,7 +2,6 @@
   import GeocoderDatasetPicker from '#lib/components/admin-settings/GeocoderDatasetPicker.svelte';
   import GeocoderPrivacy from '#lib/components/admin-settings/GeocoderPrivacy.svelte';
   import SettingSwitch from '#lib/components/shared-components/settings/SettingSwitch.svelte';
-  import { timeDebounceOnGeocoderPreview } from '#lib/constants.ts';
   import ReservedText from '#lib/elements/ReservedText.svelte';
   import {
     createMutation,
@@ -23,6 +22,7 @@
   } from '#lib/queries/geocoder.query.ts';
   import { getServerConfigQuery } from '#lib/queries/server-info.query.ts';
   import { locale } from '#lib/stores/preferences.store.ts';
+  import { GeocoderCustomPreview } from '#lib/utils/geocoder-custom-preview.svelte.ts';
   import { formatAbout, nightlyUpperBound, widestFigure, type DatasetChoice } from '#lib/utils/geocoder-display.ts';
   import { emptyGeocoderCustomize, getGeocoderOverrides, isCustomDataset, newRequestId } from '#lib/utils/geocoder.ts';
   import {
@@ -88,22 +88,13 @@
   const baseCard = $derived(catalog?.presets.find((card) => card.preset === base));
   const custom = $derived(edits ?? (wasCustom ? overrides : {}));
   const selection = $derived({ ...baseCard?.selection, ...custom });
-  let planned = $state<Partial<GeocoderSelectionDto>>({});
-  $effect(() => {
-    const next = custom;
-    const timer = setTimeout(() => (planned = next), timeDebounceOnGeocoderPreview);
-    return () => clearTimeout(timer);
-  });
-  const hasOverrides = $derived(Object.keys(custom).length > 0);
-  const preview = createQuery(() => ({
-    ...getGeocoderPresetsQuery({ ...planned, updates: updateMode, includeNightly: false }),
-    enabled: updates && choice === 'custom' && Object.keys(planned).length > 0,
-    placeholderData: undefined,
+  const preview = new GeocoderCustomPreview(() => ({
+    overrides: custom,
+    base,
+    updates: updateMode,
+    catalog,
+    enabled: updates && choice === 'custom',
   }));
-  const checkingCustom = $derived(hasOverrides && (!isEqual(custom, planned) || preview.isLoading));
-  const customCard = $derived(
-    hasOverrides ? (checkingCustom ? undefined : preview.data?.presets.find((card) => card.preset === base)) : baseCard,
-  );
   const nightly = (preset: GeocoderPreset) => catalog?.presets.find((card) => card.preset === preset)?.nightlyBytes;
   const cities = $derived(nightly(GeocoderPreset.Cities));
   const largest = $derived(nightly(GeocoderPreset.Max));
@@ -192,16 +183,14 @@
   {catalog}
   {locked}
   {disabled}
-  customUnavailable={hasOverrides &&
-    !checkingCustom &&
-    (preview.isError || !preview.data?.catalogDate || !customCard?.available || !!customCard.error)}
-  onRetryCustom={() => void preview.refetch()}
+  customUnavailable={preview.hasOverrides && preview.unavailable}
+  onRetryCustom={() => preview.retry()}
   {updates}
   {base}
   {selection}
-  {customCard}
-  customFreeBytes={hasOverrides ? preview.data?.freeBytes : undefined}
-  {checkingCustom}
+  customCard={preview.card}
+  customFreeBytes={preview.freeBytes}
+  checkingCustom={preview.checking}
   checking={catalogQuery.isLoading}
   onPick={(value) => (picked = value)}
   onBase={(value) => {
