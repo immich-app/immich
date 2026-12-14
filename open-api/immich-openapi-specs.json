@@ -25834,7 +25834,7 @@
             "type": "boolean"
           },
           "error": {
-            "description": "Dataset error or filesystem warning",
+            "description": "Dataset error",
             "type": "string"
           },
           "geocodeRequest": {
@@ -25869,6 +25869,10 @@
             "$ref": "#/components/schemas/GeocoderPlaceSearch",
             "description": "Whether place search answers on this worker"
           },
+          "placeSearchError": {
+            "description": "Why the place search index of the bundled dataset failed to build",
+            "type": "string"
+          },
           "requiredBytes": {
             "description": "Bytes required to stage the update",
             "maximum": 9007199254740991,
@@ -25895,6 +25899,10 @@
             "maximum": 9007199254740991,
             "minimum": -9007199254740991,
             "type": "integer"
+          },
+          "unsafeLocks": {
+            "description": "Whether the dataset is on a network filesystem whose file locks other hosts cannot see",
+            "type": "boolean"
           }
         },
         "required": [
@@ -25904,7 +25912,8 @@
           "enabled",
           "networkFilesystem",
           "placeSearch",
-          "serving"
+          "serving",
+          "unsafeLocks"
         ],
         "type": "object"
       },

@@ -32,6 +32,7 @@ describe(GeocoderAdminController.name, () => {
         desiredSelection: null,
         serving: null,
         networkFilesystem: false,
+        unsafeLocks: false,
         placeSearch: GeocoderPlaceSearch.Unavailable,
         credits: [],
       });

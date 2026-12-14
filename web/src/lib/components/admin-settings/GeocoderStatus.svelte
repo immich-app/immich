@@ -16,7 +16,7 @@
     type DatasetChoice,
   } from '#lib/utils/geocoder-display.ts';
   import { geocoderPhaseText, isGeocoderInstalling, isGeocoderUpdating } from '#lib/utils/geocoder.ts';
-  import { GeocoderPhase, type GeocoderPreset } from '@immich/sdk';
+  import { GeocoderPhase, GeocoderPlaceSearch, type GeocoderPreset } from '@immich/sdk';
   import { Alert, Badge, Button, Icon, Text } from '@immich/ui';
   import { mdiCheckCircleOutline, mdiRefresh, mdiTrayArrowDown } from '@mdi/js';
   import { DateTime } from 'luxon';
@@ -39,6 +39,14 @@
   const serving = $derived(status?.serving);
   const queued = $derived(status?.installQueued);
   const mirrorUnreachable = $derived(updatesEnabled && !!status && !status.desiredSelection);
+  const placeSearchWarning = $derived.by(() => {
+    if (!status?.serving || status.placeSearch === GeocoderPlaceSearch.Ready) {
+      return;
+    }
+    return status.placeSearch === GeocoderPlaceSearch.Building
+      ? 'admin.geocoder_place_search_building'
+      : 'admin.geocoder_place_search_unavailable';
+  });
   const pendingInstall = $derived(
     status && (queued || !status.desiredSelection || !serving || isGeocoderInstalling(status)),
   );
@@ -47,6 +55,8 @@
       !pendingInstall &&
       (status?.phase === GeocoderPhase.Ready || !status?.phase) &&
       !status?.error &&
+      !status?.unsafeLocks &&
+      !placeSearchWarning &&
       !status?.selectionUnpublished,
   );
   const servingName = $derived(
@@ -210,10 +220,13 @@
         })}
       </Alert>
     {/if}
-    {#if status.selectionUnpublished || status.error}
+    {#if status.selectionUnpublished || status.error || status.unsafeLocks || placeSearchWarning}
       <Alert size="small" color="danger" title={$t('admin.geocoder_error')}>
         {#if status.selectionUnpublished}<Text size="small">{$t('admin.geocoder_selection_unpublished')}</Text>{/if}
         {#if status.error}<Text size="small">{status.error}</Text>{/if}
+        {#if status.unsafeLocks}<Text size="small">{$t('admin.geocoder_unsafe_locks')}</Text>{/if}
+        {#if placeSearchWarning}<Text size="small">{$t(placeSearchWarning)}</Text>{/if}
+        {#if placeSearchWarning && status.placeSearchError}<Text size="small">{status.placeSearchError}</Text>{/if}
       </Alert>
     {/if}
     {#if status.networkFilesystem}

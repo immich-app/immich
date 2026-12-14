@@ -738,7 +738,7 @@ export type GeocoderStatusResponseDto = {
     };
     /** Whether this worker serves geocoder data */
     enabled: boolean;
-    /** Dataset error or filesystem warning */
+    /** Dataset error */
     error?: string;
     /** Re-geocode request waiting for the selected dataset */
     geocodeRequest?: GeocodeRequestDto;
@@ -754,6 +754,8 @@ export type GeocoderStatusResponseDto = {
     phase?: GeocoderPhase;
     /** Whether place search answers on this worker */
     placeSearch: GeocoderPlaceSearch;
+    /** Why the place search index of the bundled dataset failed to build */
+    placeSearchError?: string;
     /** Bytes required to stage the update */
     requiredBytes?: number;
     /** Whether the latest check failed because the mirror publishes no dataset for the configured options */
@@ -762,6 +764,8 @@ export type GeocoderStatusResponseDto = {
     serving: GeocoderGenerationDto | null;
     /** Additional free bytes required to stage the update */
     shortfall?: number;
+    /** Whether the dataset is on a network filesystem whose file locks other hosts cannot see */
+    unsafeLocks: boolean;
 };
 export type IntegrityReportResponseDto = {
     items: {

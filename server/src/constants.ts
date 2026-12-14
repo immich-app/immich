@@ -361,10 +361,6 @@ export const GEOCODER_SMOKE_CITIES: Record<string, [number, number, string]> = {
 };
 
 export const GEOCODER_NETWORK_FILESYSTEMS = new Set([0x69_69, 0xff_53_4d_42, 0xfe_53_4d_42]);
-export const GEOCODER_PLACE_SEARCH_WARNING =
-  'The serving dataset has no usable place search index, so place search finds no places.';
-export const GEOCODER_PLACE_SEARCH_BUILDING_WARNING =
-  'The place search index of the bundled dataset is being built. Place search finds no places until it is ready.';
 export const GEOCODER_SEARCH_SIZES_MISSING = 'The mirror has no search index sizes for this selection';
 export const GEOCODER_SELECTION_UNPUBLISHED = 'The mirror does not publish this combination of options';
 export const GEOCODER_LOCK_WARNING =

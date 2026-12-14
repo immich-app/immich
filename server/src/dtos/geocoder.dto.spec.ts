@@ -43,12 +43,17 @@ describe(mapGeocoderStatus.name, () => {
     const seedSearch = { name: 'bundled-2026-12-02', state: GeocoderPlaceSearch.Building };
     const state = { private: true, phase: GeocoderPhase.Downloading, seedSearch };
     const result = mapGeocoderStatus(
-      { enabled: true, desiredPreset: GeocoderPreset.Cities, credits: [] },
+      {
+        enabled: true,
+        desiredPreset: GeocoderPreset.Cities,
+        credits: [],
+        networkFilesystem: false,
+        unsafeLocks: false,
+        placeSearch: GeocoderPlaceSearch.Building,
+      },
       selection,
       null,
       state,
-      false,
-      GeocoderPlaceSearch.Building,
     );
     expect(result.desiredSelection).toMatchObject({ poiTier: 'major' });
     expect(result.desiredSelection).not.toHaveProperty('poi_tier');
@@ -69,7 +74,14 @@ describe(mapGeocoderStatus.name, () => {
   it('should report a serving generation with a retired publisher preset', () => {
     const selection = { region: 'test', mode: 'admin', poi_tier: 'none', water: 'none', quality: 'full', names: 'en' };
     const result = mapGeocoderStatus(
-      { enabled: true, desiredPreset: GeocoderPreset.Cities, credits: [] },
+      {
+        enabled: true,
+        desiredPreset: GeocoderPreset.Cities,
+        credits: [],
+        networkFilesystem: false,
+        unsafeLocks: false,
+        placeSearch: GeocoderPlaceSearch.Ready,
+      },
       selection,
       {
         name: 'old',
@@ -81,8 +93,6 @@ describe(mapGeocoderStatus.name, () => {
         stamp: { preset: 'smallest', buildDate: '2026-12-02', buildVersion: 26, patchVersion: 1, selection },
       },
       null,
-      false,
-      GeocoderPlaceSearch.Ready,
     );
     expect(result.serving?.preset).toBeNull();
     expect(GeocoderStatusResponseDto.schema.safeParse(result).success).toBe(true);

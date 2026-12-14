@@ -10,8 +10,6 @@ import {
   GEOCODER_LOCK_WARNING,
   GEOCODER_NIGHTLY_METADATA_TIMEOUT,
   GEOCODER_NIGHTLY_RETRY_INTERVAL,
-  GEOCODER_PLACE_SEARCH_BUILDING_WARNING,
-  GEOCODER_PLACE_SEARCH_WARNING,
   GEOCODER_PROGRESS_INTERVAL,
   GEOCODER_RECONCILE_CRON,
   GEOCODER_SEARCH_SIZES_MISSING,
@@ -580,15 +578,13 @@ export class GeocoderService extends BaseService {
     let servingCustom = false;
     let installQueued = false;
     let networkFilesystem = false;
-    let mountWarning: string | undefined;
+    let unsafeLocks = false;
     let error = this.openError ?? this.selectionError ?? state?.error;
     if (config.enabled) {
       try {
-        const { network, unsafeLocks } = await this.geocoderRepository.disk(this.paths.root);
-        networkFilesystem = network;
-        if (unsafeLocks) {
-          mountWarning = GEOCODER_LOCK_WARNING;
-        }
+        const volume = await this.geocoderRepository.disk(this.paths.root);
+        networkFilesystem = volume.network;
+        unsafeLocks = !!volume.unsafeLocks;
         const manifest = await this.cachedManifest(config);
         desiredSelection = await this.knownSelection(config, manifest);
         if (serving) {
@@ -613,7 +609,6 @@ export class GeocoderService extends BaseService {
       }
     }
     const request = await this.systemMetadataRepository.get(requestKey);
-    const placeSearch = this.placeSearch(serving, state);
     return mapGeocoderStatus(
       {
         enabled: config.enabled,
@@ -623,34 +618,32 @@ export class GeocoderService extends BaseService {
         geocodeRequest: request
           ? { requestId: request.requestId, preset: request.preset, requestedAt: request.requestedAt }
           : undefined,
+        networkFilesystem,
+        unsafeLocks,
+        ...this.placeSearch(serving, state),
+        error,
       },
       desiredSelection,
       serving && { ...serving, custom: servingCustom },
       state,
-      networkFilesystem,
-      placeSearch.state,
-      [error, mountWarning, placeSearch.warning].filter(Boolean).join(' ') || undefined,
     );
   }
 
   private placeSearch(serving: ServingGeneration | null, state: State | null) {
     if (this.geocoderRepository.hasPlaceSearch()) {
-      return { state: GeocoderPlaceSearch.Ready };
-    }
-    if (!serving) {
-      return { state: GeocoderPlaceSearch.Unavailable };
+      return { placeSearch: GeocoderPlaceSearch.Ready };
     }
     const seedSearch =
-      serving.source === 'bundled' && state?.seedSearch?.name === serving.name ? state.seedSearch : null;
+      serving?.source === 'bundled' && state?.seedSearch?.name === serving.name ? state.seedSearch : null;
     switch (seedSearch?.state) {
       case GeocoderPlaceSearch.Building: {
-        return { state: GeocoderPlaceSearch.Building, warning: GEOCODER_PLACE_SEARCH_BUILDING_WARNING };
+        return { placeSearch: GeocoderPlaceSearch.Building };
       }
       case GeocoderPlaceSearch.Error: {
-        return { state: GeocoderPlaceSearch.Error, warning: `${GEOCODER_PLACE_SEARCH_WARNING} ${seedSearch.error}` };
+        return { placeSearch: GeocoderPlaceSearch.Error, placeSearchError: seedSearch.error };
       }
       default: {
-        return { state: GeocoderPlaceSearch.Unavailable, warning: GEOCODER_PLACE_SEARCH_WARNING };
+        return { placeSearch: GeocoderPlaceSearch.Unavailable };
       }
     }
   }

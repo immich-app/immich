@@ -150,6 +150,7 @@ export const mirrorStatus = (): GeocoderStatusResponseDto => ({
     custom: false,
   },
   networkFilesystem: false,
+  unsafeLocks: false,
   placeSearch: GeocoderPlaceSearch.Ready,
   phase: GeocoderPhase.Ready,
   lastCheck: '2026-12-10T14:58:10.237Z',

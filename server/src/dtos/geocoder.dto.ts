@@ -10,7 +10,6 @@ import {
   GeocoderPresetSchema,
   GeocoderUpdatesSchema,
   SystemMetadataKey,
-  type GeocoderPlaceSearch,
 } from 'src/enum.js';
 import type { ServingGeneration } from 'src/repositories/geocoder.repository.js';
 import type { SystemMetadata } from 'src/types.js';
@@ -85,7 +84,11 @@ export class GeocoderStatusResponseDto extends createZodDto({
     .nullable()
     .describe('Generation currently open on this worker'),
   networkFilesystem: z.boolean().describe('Whether the dataset is on a network filesystem'),
+  unsafeLocks: z
+    .boolean()
+    .describe('Whether the dataset is on a network filesystem whose file locks other hosts cannot see'),
   placeSearch: GeocoderPlaceSearchSchema.describe('Whether place search answers on this worker'),
+  placeSearchError: z.string().optional().describe('Why the place search index of the bundled dataset failed to build'),
   download: z
     .object({
       preset: GeocoderPresetSchema,
@@ -111,7 +114,7 @@ export class GeocoderStatusResponseDto extends createZodDto({
     .boolean()
     .optional()
     .describe('Whether the latest check failed because the mirror publishes no dataset for the configured options'),
-  error: z.string().optional().describe('Dataset error or filesystem warning'),
+  error: z.string().optional().describe('Dataset error'),
   credits: z.array(GeocoderCreditSchema).describe('Credits for the serving dataset'),
   geocodeRequest: GeocodeRequestSchema.optional().describe('Re-geocode request waiting for the selected dataset'),
 }) {}
@@ -242,20 +245,29 @@ export const mapSelectionPart = (part: Partial<geocoder.Selection> = {}) =>
   ) as Partial<ReturnType<typeof mapSelection>>;
 
 export function mapGeocoderStatus(
-  config: Pick<GeocoderStatusResponseDto, 'enabled' | 'desiredPreset' | 'credits' | 'geocodeRequest' | 'installQueued'>,
+  checks: Pick<
+    GeocoderStatusResponseDto,
+    | 'enabled'
+    | 'desiredPreset'
+    | 'credits'
+    | 'geocodeRequest'
+    | 'installQueued'
+    | 'networkFilesystem'
+    | 'unsafeLocks'
+    | 'placeSearch'
+    | 'placeSearchError'
+    | 'error'
+  >,
   desired: geocoder.Selection | null,
   serving: (ServingGeneration & { custom: boolean }) | null,
   state: SystemMetadata[SystemMetadataKey.GeocoderState] | null,
-  networkFilesystem: boolean,
-  placeSearch: GeocoderPlaceSearch,
-  error?: string,
 ): GeocoderStatusResponseDto {
   const stale =
     state?.phase === GeocoderPhase.Downloading &&
     (!state.heartbeatAt || Date.now() - state.heartbeatAt > GEOCODER_PROGRESS_EXPIRY);
   const phase = stale ? undefined : state?.phase;
   return {
-    ...config,
+    ...checks,
     desiredSelection: desired && mapSelection(desired),
     serving: serving && {
       name: serving.name,
@@ -266,9 +278,6 @@ export function mapGeocoderStatus(
       selection: mapSelection(serving.stamp.selection),
       custom: serving.custom,
     },
-    networkFilesystem,
-    placeSearch,
-    error,
     phase,
     download: phase === GeocoderPhase.Downloading ? state?.download : undefined,
     lastAudit: state?.lastAudit,

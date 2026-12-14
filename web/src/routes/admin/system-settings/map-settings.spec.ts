@@ -59,6 +59,7 @@ const enableGeocoder = (data: MockData, updates = GeocoderUpdates.Mirror) => {
       bytes: 201 * 1024 ** 2,
     },
     networkFilesystem: false,
+    unsafeLocks: false,
     placeSearch: GeocoderPlaceSearch.Ready,
     phase: GeocoderPhase.Ready,
     credits: [credit],
@@ -129,6 +130,32 @@ describe('reverse geocoding settings', () => {
     await expect.element(page.getByText('admin.geocoder_network_filesystem', { exact: true })).toBeVisible();
     await expect.element(page.getByRole('link', { name: credit.text })).toHaveAttribute('href', credit.url);
     await expect.element(page.getByText(credit.notices[0])).toBeVisible();
+  });
+
+  test('shows each status warning in the interface language', async ({ data, render, app }) => {
+    enableGeocoder(data);
+    Object.assign(data.geocoderStatus, {
+      unsafeLocks: true,
+      placeSearch: GeocoderPlaceSearch.Error,
+      placeSearchError: 'sort failed',
+    });
+    await render(Page, load);
+    await open(app);
+
+    await expect.element(page.getByText('admin.geocoder_unsafe_locks', { exact: true })).toBeVisible();
+    await expect.element(page.getByText('admin.geocoder_place_search_unavailable', { exact: true })).toBeVisible();
+    await expect.element(page.getByText('sort failed', { exact: true })).toBeVisible();
+    await expect.element(page.getByText('admin.geocoder_ready', { exact: true })).not.toBeInTheDocument();
+  });
+
+  test('shows a place search index that is still building', async ({ data, render, app }) => {
+    enableGeocoder(data);
+    data.geocoderStatus.placeSearch = GeocoderPlaceSearch.Building;
+    await render(Page, load);
+    await open(app);
+
+    await expect.element(page.getByText('admin.geocoder_place_search_building', { exact: true })).toBeVisible();
+    await expect.element(page.getByText('admin.geocoder_unsafe_locks', { exact: true })).not.toBeInTheDocument();
   });
 
   test('shows the planner sizes on every preset once the catalog arrives', async ({ data, render, app, api }) => {

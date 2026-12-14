@@ -3,8 +3,7 @@ import { BadRequestException } from '@nestjs/common';
 import assert from 'node:assert/strict';
 import {
   GEOCODER_CLEANUP_DELAY,
-  GEOCODER_PLACE_SEARCH_BUILDING_WARNING,
-  GEOCODER_PLACE_SEARCH_WARNING,
+  GEOCODER_LOCK_WARNING,
   GEOCODER_SEARCH_SIZES_MISSING,
   GEOCODER_SELECTION_UNPUBLISHED,
 } from 'src/constants.js';
@@ -390,13 +389,11 @@ describe(GeocoderService.name, () => {
   it('should report a serving dataset without place search in the status', async () => {
     const { sut, mocks } = setup();
     mocks.geocoder.hasPlaceSearch.mockReturnValue(false);
-    expect(await sut.getStatus()).toMatchObject({
-      serving: { name: serving.name },
-      error: GEOCODER_PLACE_SEARCH_WARNING,
-    });
-    mocks.geocoder.serving.mockReturnValue(null);
     const status = await sut.getStatus();
+    expect(status).toMatchObject({ serving: { name: serving.name }, placeSearch: GeocoderPlaceSearch.Unavailable });
     expect(status.error).toBeUndefined();
+    mocks.geocoder.serving.mockReturnValue(null);
+    expect(await sut.getStatus()).toMatchObject({ serving: null, placeSearch: GeocoderPlaceSearch.Unavailable });
   });
 
   it('should validate a new online selection with the mirror', async () => {
@@ -613,7 +610,16 @@ describe(GeocoderService.name, () => {
     mocks.geocoder.resolve.mockReturnValue({ files: { data: { size: 10, source: 'data', sha256: '' } }, objects: [] });
     await expect(sut.update({})).rejects.toThrow('7 more bytes');
     expect(mocks.geocoderMirror.download).not.toHaveBeenCalled();
-    expect(await sut.getStatus()).toMatchObject({ networkFilesystem: true });
+    expect(await sut.getStatus()).toMatchObject({ networkFilesystem: true, unsafeLocks: false });
+  });
+
+  it('should report a network filesystem without shared locks apart from the dataset error', async () => {
+    const { sut, mocks } = setup();
+    mocks.geocoder.disk.mockResolvedValue({ availableBytes: 1000, network: true, unsafeLocks: true });
+    const status = await sut.getStatus();
+    expect(status).toMatchObject({ networkFilesystem: true, unsafeLocks: true });
+    expect(status.error).toBeUndefined();
+    expect(JSON.stringify(status)).not.toContain(GEOCODER_LOCK_WARNING);
   });
 
   it('should budget only the copied files for a patch without hard links', async () => {
@@ -1692,24 +1698,17 @@ describe(GeocoderService.name, () => {
 
     it('should report the seed index state in the status', async () => {
       const { sut, mocks } = seedSetup();
-      expect(await sut.getStatus()).toMatchObject({
-        placeSearch: GeocoderPlaceSearch.Unavailable,
-        error: GEOCODER_PLACE_SEARCH_WARNING,
-      });
+      expect(await sut.getStatus()).toMatchObject({ placeSearch: GeocoderPlaceSearch.Unavailable });
       mocks.systemMetadata.get.mockResolvedValue({
         seedSearch: { name: serving.name, state: GeocoderPlaceSearch.Building },
       });
-      expect(await sut.getStatus()).toMatchObject({
-        placeSearch: GeocoderPlaceSearch.Building,
-        error: GEOCODER_PLACE_SEARCH_BUILDING_WARNING,
-      });
+      expect(await sut.getStatus()).toMatchObject({ placeSearch: GeocoderPlaceSearch.Building });
       mocks.systemMetadata.get.mockResolvedValue({
         seedSearch: { name: serving.name, state: GeocoderPlaceSearch.Error, error: 'sort failed' },
       });
-      expect(await sut.getStatus()).toMatchObject({
-        placeSearch: GeocoderPlaceSearch.Error,
-        error: `${GEOCODER_PLACE_SEARCH_WARNING} sort failed`,
-      });
+      const failed = await sut.getStatus();
+      expect(failed).toMatchObject({ placeSearch: GeocoderPlaceSearch.Error, placeSearchError: 'sort failed' });
+      expect(failed.error).toBeUndefined();
       mocks.systemMetadata.get.mockResolvedValue({
         seedSearch: { name: 'bundled-2026-11-01', state: GeocoderPlaceSearch.Building },
       });
