@@ -26,12 +26,12 @@ describe('geocoded EXIF', () => {
     expect(mapStoredLocation(row)?.answer).toStrictEqual(dto);
     expect(row.geocodeDatasetBuild).toBe(stamp.buildDate);
   });
-  it('maps every address field into the response schema', () => {
+  it('should map every address field into the response schema', () => {
     const address = mapStoredLocation(mapGeocode(full, stamp))?.answer.address;
     expect(GeocodeAddressSchema.strict().parse(address)).toStrictEqual(fullDto.address);
     expect(Object.keys(GeocodeAddressSchema.shape)).toHaveLength(Object.keys(full.address!).length);
   });
-  it('returns the provenance without the selection fingerprint', () => {
+  it('should return the provenance without the selection fingerprint', () => {
     const location = mapStoredLocation(mapGeocode({ water: feature }, stamp));
     expect(location).toStrictEqual({
       answer: { water: feature },
@@ -44,11 +44,11 @@ describe('geocoded EXIF', () => {
     });
     expect(AssetLocationSchema.strict().parse(location)).toStrictEqual(location);
   });
-  it('drops an unknown landmark source and preset', () => {
+  it('should drop an unknown landmark source and preset', () => {
     const row = { ...mapGeocode({}, stamp), geocodeLandmarkSource: 'other', geocodePreset: 'everything' };
     expect(mapStoredLocation(row)).toMatchObject({ landmarkSource: null, preset: null });
   });
-  it('maps the address columns individually and keeps parallel places in native order', () => {
+  it('should map each address column and keep places in answer order', () => {
     expect(mapGeocode(full, stamp)).toMatchObject({
       geocodeAddressLandmark: 'landmark',
       geocodeAddressHouseNumber: 'house_number',
@@ -88,10 +88,10 @@ describe('geocoded EXIF', () => {
     [{ water: { ...feature, landmark: false }, address: { landmark: 'Castle' }, island: feature }, 'Castle', 'poi'],
     [{ island: feature }, 'Bay', 'island'],
     [{}, null, null],
-  ] as const)('uses the native landmark precedence', (answer, landmark, source) => {
+  ] as const)('should use the native landmark precedence', (answer, landmark, source) => {
     expect(mapGeocode(answer, stamp)).toMatchObject({ geocodeLandmark: landmark, geocodeLandmarkSource: source });
   });
-  it('keeps the territory code and the original sovereign', () => {
+  it('should keep the territory code and the original sovereign', () => {
     expect(
       mapGeocode({ address: { town: 'San Juan', state: 'Puerto Rico', country_code: 'us', country: 'USA' } }, stamp),
     ).toMatchObject({
@@ -103,7 +103,7 @@ describe('geocoded EXIF', () => {
     });
     expect(mapGeocode({ address: { country_code: 'aq', country: 'Antarctica' } }, stamp).geocodeCountryCode).toBe('AQ');
   });
-  it('fingerprints the effective axes independently of property order', () => {
+  it('should fingerprint the effective axes independently of property order', () => {
     expect(selectionFingerprint({ ...stamp.selection, region: 'elsewhere' })).not.toBe(
       selectionFingerprint(stamp.selection),
     );

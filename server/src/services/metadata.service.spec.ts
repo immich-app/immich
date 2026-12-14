@@ -423,7 +423,7 @@ describe(MetadataService.name, () => {
       });
     });
 
-    it('resolves the winning locked point after a concurrent GPS edit', async () => {
+    it('should resolve the winning locked point after a concurrent GPS edit', async () => {
       const { asset, stored } = setupGeocoding();
       mocks.asset.getExifLocations.mockResolvedValueOnce([stored]).mockResolvedValueOnce([
         {
@@ -450,7 +450,7 @@ describe(MetadataService.name, () => {
     });
 
     it.each(['older generation', 'reader unavailable', 'lookup failure'] as const)(
-      'retains the answer for the same point on %s',
+      'should retain the answer for the same point on %s',
       async (failure) => {
         const { asset, stored } = setupGeocoding();
         mocks.asset.getExifLocations.mockResolvedValue([stored]);
@@ -477,7 +477,7 @@ describe(MetadataService.name, () => {
     );
 
     it.each([true, false])(
-      'applies an older build from a different preset only when selected (%s)',
+      'should apply an older build from a different preset only when selected (%s)',
       async (selected) => {
         const { asset, stored } = setupGeocoding();
         const stamp = { ...geocoderStamp, preset: 'standard', buildDate: '2026-12-01' };
@@ -498,7 +498,7 @@ describe(MetadataService.name, () => {
       },
     );
 
-    it('keeps the place names of an unchanged point while no dataset is open', async () => {
+    it('should keep the place names of an unchanged point while no dataset is open', async () => {
       const { asset, stored } = setupGeocoding();
       mocks.asset.getExifLocations.mockResolvedValue([{ ...stored, geocodeDatasetBuild: null }]);
       mocks.geocoder.reverse.mockResolvedValue(null);
@@ -511,7 +511,7 @@ describe(MetadataService.name, () => {
       expect(mocks.logger.warn).not.toHaveBeenCalled();
     });
 
-    it('clears the place names of a moved point while no dataset is open', async () => {
+    it('should clear the place names of a moved point while no dataset is open', async () => {
       const { asset, stored } = setupGeocoding();
       mocks.asset.getExifLocations.mockResolvedValue([{ ...stored, latitude: 40, longitude: -109 }]);
       mocks.geocoder.reverse.mockResolvedValue(null);
@@ -528,7 +528,7 @@ describe(MetadataService.name, () => {
       );
     });
 
-    it('warns when a new asset is extracted while no dataset is open', async () => {
+    it('should warn when a new asset is extracted while no dataset is open', async () => {
       const { asset } = setupGeocoding();
       mocks.geocoder.reverse.mockResolvedValue(null);
 
@@ -547,7 +547,7 @@ describe(MetadataService.name, () => {
       );
     });
 
-    it('does not warn about place names while reverse geocoding is disabled', async () => {
+    it('should not warn about place names while reverse geocoding is disabled', async () => {
       const { asset } = setupGeocoding();
       const config = structuredClone(defaults);
       config.reverseGeocoding.enabled = false;

@@ -61,13 +61,13 @@ afterEach(async () => {
 });
 
 describe('RemoveGeodataTables', () => {
-  it('leaves a new database without the GeoNames tables, index overrides or import state', async () => {
+  it('should leave a new database without the GeoNames tables', async () => {
     await expect(geodataTables()).resolves.toEqual([]);
     await expect(geodataOverrides()).resolves.toEqual([]);
     await expect(importState()).resolves.toEqual([]);
   });
 
-  it('restores empty GeoNames tables for an older server to import into', async () => {
+  it('should restore empty GeoNames tables for an older server to import into', async () => {
     await down(database);
 
     await expect(geodataTables()).resolves.toEqual(['geodata_places', 'naturalearth_countries']);
@@ -96,7 +96,7 @@ describe('RemoveGeodataTables', () => {
     expect(rows).toEqual([{ name: 'Paris' }]);
   });
 
-  it('drops the imported GeoNames data, interrupted imports and the import state on upgrade', async () => {
+  it('should drop the GeoNames tables and import state on upgrade', async () => {
     await down(database);
     await importGeoNames();
 

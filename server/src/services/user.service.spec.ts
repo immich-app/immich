@@ -45,7 +45,7 @@ describe(UserService.name, () => {
     );
 
   describe('getAdminOnboardingProgress', () => {
-    it('lists all steps in order on a new server', async () => {
+    it('should list all steps in order on a new server', async () => {
       mocks.systemMetadata.get.mockResolvedValue(null);
       mocks.user.getMetadata.mockResolvedValue([]);
 
@@ -56,7 +56,7 @@ describe(UserService.name, () => {
       expect(mocks.user.getMetadata).toHaveBeenCalledWith(authStub.admin.user.id);
     });
 
-    it('resumes an interrupted setup with just the unfinished steps', async () => {
+    it('should resume an interrupted setup with just the unfinished steps', async () => {
       mocks.systemMetadata.get.mockResolvedValue({ isOnboarded: false });
       mocks.user.getMetadata.mockResolvedValue([
         { key: UserMetadataKey.AdminOnboarding, value: { server_privacy: true, retired_step: true } },
@@ -68,7 +68,7 @@ describe(UserService.name, () => {
     });
 
     it.each([true, false])(
-      'shows only newly shipped steps on a configured server when personal onboarding is %s',
+      'should show only new steps on a configured server (personal onboarding %s)',
       async (isOnboarded) => {
         mocks.systemMetadata.get.mockResolvedValue({ isOnboarded: true });
         mocks.user.getMetadata.mockResolvedValue(
@@ -81,7 +81,7 @@ describe(UserService.name, () => {
       },
     );
 
-    it('keeps newly shipped steps hidden after acknowledgement', async () => {
+    it('should keep newly shipped steps hidden after acknowledgement', async () => {
       mocks.systemMetadata.get.mockResolvedValue({ isOnboarded: true });
       mocks.user.getMetadata.mockResolvedValue([
         { key: UserMetadataKey.AdminOnboarding, value: { geocoder: true, synthetic_step: true } },
@@ -90,7 +90,7 @@ describe(UserService.name, () => {
       await expect(sut.getAdminOnboardingProgress(authStub.admin)).resolves.toEqual({ pendingSteps: [] });
     });
 
-    it('treats the configured test step as newly shipped', async () => {
+    it('should treat the configured test step as newly shipped', async () => {
       mocks.config.getEnv.mockReturnValue(mockEnvData({ testNewAdminOnboardingStep: 'backup' }));
       mocks.systemMetadata.get.mockResolvedValue({ isOnboarded: true });
       mocks.user.getMetadata.mockResolvedValue([]);
@@ -101,7 +101,7 @@ describe(UserService.name, () => {
     });
 
     describe('geocoder step', () => {
-      it('shows the step once to an onboarded admin while reverse geocoding is on', async () => {
+      it('should show the step once to an onboarded admin while reverse geocoding is on', async () => {
         mockSettings({ isOnboarded: true }, {});
         mocks.user.getMetadata.mockResolvedValue([{ key: UserMetadataKey.Onboarding, value: { isOnboarded: true } }]);
 
@@ -110,7 +110,7 @@ describe(UserService.name, () => {
         });
       });
 
-      it('places the step after the original setup on a new server', async () => {
+      it('should place the step after the original setup on a new server', async () => {
         mockSettings(null, {});
         mocks.user.getMetadata.mockResolvedValue([]);
 
@@ -119,7 +119,7 @@ describe(UserService.name, () => {
         });
       });
 
-      it('hides the step after acknowledgement', async () => {
+      it('should hide the step after acknowledgement', async () => {
         mockSettings({ isOnboarded: true }, {});
         mocks.user.getMetadata.mockResolvedValue([{ key: UserMetadataKey.AdminOnboarding, value: { geocoder: true } }]);
 
@@ -128,7 +128,7 @@ describe(UserService.name, () => {
         });
       });
 
-      it('keeps the step pending but hidden while reverse geocoding is off', async () => {
+      it('should keep the step pending but hidden while reverse geocoding is off', async () => {
         mockSettings({ isOnboarded: true }, { enabled: false });
         mocks.user.getMetadata.mockResolvedValue([]);
 
@@ -141,14 +141,14 @@ describe(UserService.name, () => {
   });
 
   describe('updateAdminOnboardingProgress', () => {
-    it('rejects an unregistered step', async () => {
+    it('should reject an unregistered step', async () => {
       await expect(sut.updateAdminOnboardingProgress(authStub.admin, { stepId: 'unknown' })).rejects.toThrow(
         BadRequestException,
       );
       expect(mocks.user.markAdminOnboardingStepSeen).not.toHaveBeenCalled();
     });
 
-    it('records the geocoder step', async () => {
+    it('should record the geocoder step', async () => {
       mocks.user.markAdminOnboardingStepSeen.mockResolvedValue(true);
 
       await sut.updateAdminOnboardingProgress(authStub.admin, { stepId: 'geocoder' });
@@ -156,7 +156,7 @@ describe(UserService.name, () => {
       expect(mocks.user.markAdminOnboardingStepSeen).toHaveBeenCalledWith(authStub.admin.user.id, 'geocoder');
     });
 
-    it('records the step for the current admin and invalidates their progress', async () => {
+    it('should record the step for the current admin and invalidate their progress', async () => {
       mocks.user.markAdminOnboardingStepSeen.mockResolvedValue(true);
 
       await sut.updateAdminOnboardingProgress(authStub.admin, { stepId: 'synthetic_step' });
@@ -166,7 +166,7 @@ describe(UserService.name, () => {
       expectResourceEvents(mocks, { userIds: [id], changed: [Resource.myAdminOnboarding()] });
     });
 
-    it('accepts duplicate acknowledgements without notifying other tabs again', async () => {
+    it('should accept duplicate acknowledgements without notifying other tabs again', async () => {
       mocks.user.markAdminOnboardingStepSeen.mockResolvedValue(false);
 
       await sut.updateAdminOnboardingProgress(authStub.admin, { stepId: 'synthetic_step' });

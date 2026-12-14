@@ -58,7 +58,7 @@ describe(GeocoderRepository.name, () => {
     await rm(root, { recursive: true, force: true });
   });
 
-  it('judges a link probe by the local time in its name, not by a file server clock that runs behind', async () => {
+  it('should age a link probe by the time in its name, not its mtime', async () => {
     const now = Date.now();
     const old = now - GEOCODER_LINK_PROBE_STALE_AGE - 1000;
     const [stale, staleSource, running] = [
@@ -75,7 +75,7 @@ describe(GeocoderRepository.name, () => {
     expect(await probes(root)).toEqual([running]);
   });
 
-  it('names each link probe after the local time it starts', async () => {
+  it('should name each link probe after the local time it starts', async () => {
     vi.mocked(writeFile).mockClear();
     const before = Date.now();
     await expect(datasets.canLink(root)).resolves.toBe(true);
@@ -85,7 +85,7 @@ describe(GeocoderRepository.name, () => {
     expect(started).toBeLessThanOrEqual(Date.now());
   });
 
-  it('still links a probe when the dataset folder is swept between its two steps', async () => {
+  it('should link a probe swept between its two steps', async () => {
     const original = vi.mocked(writeFile).getMockImplementation()!;
     vi.mocked(writeFile).mockImplementationOnce(async (...args) => {
       await original(...args);
@@ -95,7 +95,7 @@ describe(GeocoderRepository.name, () => {
     expect(await probes(root)).toEqual([]);
   });
 
-  it('answers for a dataset folder that does not exist yet as for an empty one, without creating it', async () => {
+  it('should treat a missing dataset folder as empty without creating it', async () => {
     const empty = join(root, 'empty');
     await mkdir(empty);
     const missing = join(root, 'volume', 'datasets');
@@ -112,7 +112,7 @@ describe(GeocoderRepository.name, () => {
     expect(await probes(root)).toEqual([]);
   });
 
-  it('sweeps stale link probes from the parent folders once the dataset folder exists', async () => {
+  it('should sweep stale link probes from the parent folders', async () => {
     const volume = join(root, 'volume', 'datasets');
     const stale = `.link-probe-${Date.now() - GEOCODER_LINK_PROBE_STALE_AGE - 1000}-a.source`;
     const running = `.link-probe-${Date.now()}-b.source`;
@@ -143,7 +143,7 @@ describe(GeocoderRepository.name, () => {
     );
   };
 
-  it.each(['v2', 'v3'] as const)('passes supported options to the %s search engine', async (engine) => {
+  it.each(['v2', 'v3'] as const)('should pass supported options to the %s search engine', async (engine) => {
     await writeSeed();
     const handle = placeReader(engine);
     await datasets.openSeed(paths());
@@ -158,7 +158,7 @@ describe(GeocoderRepository.name, () => {
     );
   });
 
-  it('reads the seed stamp and its disk size from one stamp file', async () => {
+  it('should read the seed stamp and its disk size from one stamp file', async () => {
     await mkdir(seed());
     const stamp = { buildDate: '2026-12-02', buildVersion: 1, patchVersion: 1, preset: 'cities', selection: {} };
     const files = { 'admin_cells.bin': { size: 200 }, 'search/core.ent': { size: 1 } };
@@ -169,7 +169,7 @@ describe(GeocoderRepository.name, () => {
   });
 
   it.each(['bundled', 'live'])(
-    'answers reverse lookups while the %s search footprint is being measured',
+    'should answer reverse lookups while the %s search footprint is being measured',
     async (source) => {
       await writeSeed();
       await datasets.init(root);
@@ -195,7 +195,7 @@ describe(GeocoderRepository.name, () => {
     },
   );
 
-  it('serves reverse lookups and stamped seed figures when the external index cannot be measured', async () => {
+  it('should use stamped seed figures when the index cannot be measured', async () => {
     await writeSeed();
     const file = join(seed(), '.generation.json');
     const stamp = JSON.parse(await readFile(file, 'utf8'));
@@ -216,7 +216,7 @@ describe(GeocoderRepository.name, () => {
   });
 
   it.each([true, false])(
-    'reports the same full footprint for the seed and its serving reader (shipped index %s)',
+    'should report one footprint for the seed and its reader (shipped index %s)',
     async (shipped) => {
       await writeSeed();
       const stampPath = join(seed(), '.generation.json');
@@ -234,7 +234,7 @@ describe(GeocoderRepository.name, () => {
     },
   );
 
-  it('uses the writable index if the shipped index cannot open', async () => {
+  it('should use the writable index if the shipped index cannot open', async () => {
     await writeSeed();
     await mkdir(join(seed(), 'search'));
     await mkdir(seedSearch());
@@ -248,7 +248,7 @@ describe(GeocoderRepository.name, () => {
     expect(info?.bytes).toBe(56);
   });
 
-  it('uses published search file sizes before the seed index is built', async () => {
+  it('should use published search file sizes before the seed index is built', async () => {
     await writeSeed();
     const manifest = { search_index: { dir: 'search', files: ['places.fst'] } } as DatasetManifest;
     vi.spyOn(datasets, 'resolve').mockReturnValue({
@@ -259,7 +259,7 @@ describe(GeocoderRepository.name, () => {
     expect(info?.bytes).toBe(56);
   });
 
-  it('lists the credits of the serving dataset', async () => {
+  it('should list the credits of the serving dataset', async () => {
     await writeSeed();
     const handle = placeReader('v2');
     const credits = [
@@ -273,7 +273,7 @@ describe(GeocoderRepository.name, () => {
     expect(datasets.credits()).toEqual(credits);
   });
 
-  it('reports unavailable search before a reader is ready', async () => {
+  it('should report unavailable search before a reader is ready', async () => {
     await expect(datasets.searchPlaces('Fixture', placeSearchOptions)).resolves.toBeNull();
     expect(datasets.hasPlaceSearch()).toBe(false);
   });
@@ -281,7 +281,7 @@ describe(GeocoderRepository.name, () => {
   it.each([
     { engine: 'v2', reason: 'search: No such file or directory (os error 2)' },
     { engine: 'mixed', reason: 'The installed regions ship different place search engines' },
-  ] as const)('finds no places if opening the $engine index fails', async ({ engine, reason }) => {
+  ] as const)('should find no places if opening the $engine index fails', async ({ engine, reason }) => {
     await writeSeed();
     await datasets.init(root);
     await mkdir(join(root, 'generations', 'latest'));
@@ -301,7 +301,7 @@ describe(GeocoderRepository.name, () => {
     expect(warn).toHaveBeenCalledExactlyOnceWith(expect.stringContaining(reason));
   });
 
-  it('serves the seed before its place search index opens, and logs a missing index at debug level', async () => {
+  it('should serve the seed and log a missing index at debug level', async () => {
     await writeSeed();
     const handle = placeReader('v3');
     const search = Promise.withResolvers<string>();
@@ -319,7 +319,7 @@ describe(GeocoderRepository.name, () => {
     expect(warn).not.toHaveBeenCalled();
   });
 
-  it('builds the seed index at background priority into the seed-search directory', async () => {
+  it('should build the seed index in the background into seed-search', async () => {
     await writeSeed();
     const handle = placeReader('v3');
     handle.openPlaceSearch.mockRejectedValueOnce(new Error('missing search index'));
@@ -339,7 +339,7 @@ describe(GeocoderRepository.name, () => {
     expect(handle.openPlaceSearch).toHaveBeenCalledTimes(2);
   });
 
-  it('leaves a reader that replaced the seed during its index build alone', async () => {
+  it('should leave a reader that replaced the seed during its index build alone', async () => {
     await writeSeed();
     const bundled = placeReader('v3');
     bundled.openPlaceSearch.mockRejectedValueOnce(new Error('missing search index'));
@@ -366,7 +366,7 @@ describe(GeocoderRepository.name, () => {
     expect(datasets.hasPlaceSearch()).toBe(false);
   });
 
-  it('builds no seed index for a live generation', async () => {
+  it('should build no seed index for a live generation', async () => {
     await writeSeed();
     await datasets.init(root);
     await mkdir(join(root, 'generations', 'latest'));
@@ -383,7 +383,7 @@ describe(GeocoderRepository.name, () => {
     expect(live.openPlaceSearch).toHaveBeenCalledOnce();
   });
 
-  it('reopens the seed index after another worker built it, without waiting on a running build', async () => {
+  it('should reopen a seed index another worker built without waiting', async () => {
     await writeSeed();
     const handle = placeReader('v3');
     vi.spyOn(logger, 'debug').mockImplementation(() => {});
@@ -400,7 +400,7 @@ describe(GeocoderRepository.name, () => {
     expect(handle.openPlaceSearch).toHaveBeenCalledTimes(3);
   });
 
-  it('sizes an index directory and reads when the current generation was published', async () => {
+  it('should size an index and read when the current generation was published', async () => {
     await expect(datasets.indexBytes(seedSearch())).resolves.toBeNull();
     await mkdir(join(seedSearch(), 'planet'), { recursive: true });
     await writeFile(join(seedSearch(), 'search_meta.json'), '{}');
@@ -411,7 +411,7 @@ describe(GeocoderRepository.name, () => {
     await expect(datasets.currentSince(root)).resolves.toBe(1_000_000);
   });
 
-  it('searches the new reader while the previous reader closes', async () => {
+  it('should search the new reader while the previous reader closes', async () => {
     await writeSeed();
     const bundled = placeReader('v2');
     const closed = Promise.withResolvers<void>();
@@ -443,7 +443,7 @@ describe(GeocoderRepository.name, () => {
     }
   });
 
-  it('prefers live, can serve the selected seed offline and reopens the pointer when the mirror returns', async () => {
+  it('should prefer live, serve the seed offline and reopen the pointer', async () => {
     const live = join(root, 'generations', 'latest');
     const seed = join(root, 'seed');
     const selection = {
@@ -504,7 +504,7 @@ describe(GeocoderRepository.name, () => {
     expect(datasets.serving()?.name).toBe('repaired');
   });
 
-  it('preserves an unleased generation after the pointer is lost, even past the grace period', async () => {
+  it('should keep an unleased generation once the pointer is lost', async () => {
     await datasets.init(root);
     await mkdir(join(root, 'generations', 'restored'));
     const marker = join(root, 'retired', 'restored');
@@ -514,7 +514,7 @@ describe(GeocoderRepository.name, () => {
     await expect(readFile(marker, 'utf8')).resolves.toBe('recoverable');
   });
 
-  it('bounds generations between publications on an unsafe mount', async () => {
+  it('should bound generations between publications on an unsafe mount', async () => {
     await datasets.init(root);
     vi.spyOn(datasets, 'disk').mockResolvedValue({ availableBytes: 1000, network: true, unsafeLocks: true });
     const dir = join(root, 'generations');
@@ -529,7 +529,7 @@ describe(GeocoderRepository.name, () => {
     expect(remaining.sort()).toEqual(['four', 'three']);
   });
 
-  it('defers publication on an unsafe mount when a reader still uses the previous generation', async () => {
+  it('should defer publishing on an unsafe mount while the old generation is in use', async () => {
     await datasets.init(root);
     for (const name of ['old', 'current']) {
       await mkdir(join(root, 'generations', name));
@@ -547,7 +547,7 @@ describe(GeocoderRepository.name, () => {
     expect(await datasets.generations(root)).toEqual(['current']);
   });
 
-  it('keeps the actual predecessor when an older generation has no retirement marker', async () => {
+  it('should keep the predecessor when an older generation has no retired marker', async () => {
     await datasets.init(root);
     vi.spyOn(datasets, 'disk').mockResolvedValue({ availableBytes: 0, network: true, unsafeLocks: true });
     for (const name of ['old', 'previous', 'current']) {
@@ -562,13 +562,13 @@ describe(GeocoderRepository.name, () => {
     expect(remaining.sort()).toEqual(['current', 'previous']);
   });
 
-  it('treats a truncated manifest cache as a miss', async () => {
+  it('should treat a truncated manifest cache as a miss', async () => {
     await datasets.init(root);
     await writeFile(join(root, 'mirror-cache', 'manifest.json'), '{');
     expect(await datasets.cachedManifest(root)).toBeNull();
   });
 
-  it('parses the cached manifest once per written version', async () => {
+  it('should parse the cached manifest once per written version', async () => {
     await datasets.init(root);
     const manifest = { build: { date: '2026-12-02' }, components: {}, files: {} } as DatasetManifest;
     await datasets.cacheManifest(root, 'https://mirror', manifest);
@@ -580,7 +580,7 @@ describe(GeocoderRepository.name, () => {
     expect(await datasets.cachedManifest(root)).toEqual({ mirror: 'https://mirror', manifest: next });
   });
 
-  it('kills and reaps an aborted patch child before releasing the dataset lock', async () => {
+  it('should kill and reap an aborted patch child before releasing the dataset lock', async () => {
     const scratch = join(root, 'scratch');
     const script = join(root, 'patch.cjs');
     await writeFile(script, "process.send(process.env.TMPDIR); process.on('message', () => {});");
@@ -604,7 +604,7 @@ describe(GeocoderRepository.name, () => {
     expect(await nextWriter).toBe('SIGKILL');
   });
 
-  it('keeps current and recently retired data and sweeps abandoned work', async () => {
+  it('should keep current and recently retired data and sweep abandoned work', async () => {
     await datasets.withWriter(root, async () => {
       for (const name of ['current', 'recent', 'old']) {
         await mkdir(join(root, 'generations', name));

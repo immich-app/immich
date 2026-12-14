@@ -137,7 +137,7 @@ describe('passkey config', () => {
   });
 });
 
-it('checks the FUTO dataset mirror by default', () => {
+it('should check the FUTO dataset mirror by default', () => {
   expect(defaults.reverseGeocoding.geocoder.updates).toBe(GeocoderUpdates.Mirror);
   expect(defaults.reverseGeocoding.geocoder.mirrorUrl).toBe(
     'https://geoshenanigans-reverse-geocoding.t3.tigrisfiles.io/geocoder',

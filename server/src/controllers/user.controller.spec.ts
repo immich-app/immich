@@ -25,7 +25,7 @@ describe(UserController.name, () => {
   });
 
   describe('/users/me/admin-onboarding', () => {
-    it('requires admin read access and returns pending steps', async () => {
+    it('should require admin read access and return pending steps', async () => {
       ctx.authenticate.mockResolvedValue(authStub.admin);
       service.getAdminOnboardingProgress.mockResolvedValue({ pendingSteps: ['backup'] });
 
@@ -41,7 +41,7 @@ describe(UserController.name, () => {
       expect(service.getAdminOnboardingProgress).toHaveBeenCalledWith(authStub.admin);
     });
 
-    it('requires admin write access and acknowledges the supplied step', async () => {
+    it('should require admin write access and acknowledge the supplied step', async () => {
       ctx.authenticate.mockResolvedValue(authStub.admin);
 
       const { status } = await request(ctx.getHttpServer())
@@ -57,7 +57,7 @@ describe(UserController.name, () => {
       expect(service.updateAdminOnboardingProgress).toHaveBeenCalledWith(authStub.admin, { stepId: 'backup' });
     });
 
-    it('rejects an empty step ID', async () => {
+    it('should reject an empty step ID', async () => {
       const { status } = await request(ctx.getHttpServer()).patch('/users/me/admin-onboarding').send({ stepId: '' });
 
       expect(status).toBe(400);

@@ -23,7 +23,7 @@ beforeAll(async () => {
 });
 
 describe(UserRepository.name, () => {
-  it('merges concurrent acknowledgements and keeps progress private to each admin', async () => {
+  it('should merge concurrent acknowledgements per admin', async () => {
     const { ctx, sut } = setup();
     const { user: first } = await ctx.newUser({ isAdmin: true });
     const { user: second } = await ctx.newUser({ isAdmin: true });

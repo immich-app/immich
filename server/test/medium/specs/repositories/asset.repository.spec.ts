@@ -364,7 +364,7 @@ describe(AssetRepository.name, () => {
   });
 
   describe('upsertExif', () => {
-    it('preserves legacy rows across migration and rejects incomplete places', async () => {
+    it('should preserve legacy rows across migration and reject incomplete places', async () => {
       const { ctx } = setup();
       const { user } = await ctx.newUser();
       const { asset } = await ctx.newAsset({ ownerId: user.id });
@@ -395,7 +395,7 @@ describe(AssetRepository.name, () => {
       ).rejects.toThrow('asset_exif_geocode_places_chk');
     });
 
-    it('round trips insert and conflict updates, preserves partial writes and invalidates moved points', async () => {
+    it('should upsert exif, keep partial writes and clear moved points', async () => {
       const { ctx, sut } = setup();
       const { user } = await ctx.newUser();
       const { asset } = await ctx.newAsset({ ownerId: user.id });

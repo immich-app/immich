@@ -115,7 +115,7 @@ describe(AssetJobRepository.name, () => {
     });
   });
 
-  it('counts photos with coordinates and legacy place names', async () => {
+  it('should count photos with coordinates and legacy place names', async () => {
     const { sut, ctx } = setup();
     const { user } = await ctx.newUser();
     const before = await sut.countLegacyGeocodedPhotos();

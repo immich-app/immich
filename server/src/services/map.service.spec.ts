@@ -127,7 +127,7 @@ describe(MapService.name, () => {
       vi.spyOn(sut, 'getConfig').mockResolvedValue(defaults);
     });
 
-    it('returns the location line, display name and landmark of the serving dataset', async () => {
+    it('should return the location line, display name and landmark', async () => {
       mocks.geocoder.reverse.mockResolvedValue({
         answer: {
           licence: 'ODbL',
@@ -149,13 +149,13 @@ describe(MapService.name, () => {
       expect(mocks.geocoder.reverse).toHaveBeenCalledWith(39, -108);
     });
 
-    it('returns no place for an empty answer', async () => {
+    it('should return no place for an empty answer', async () => {
       mocks.geocoder.reverse.mockResolvedValue({ answer: {}, stamp: geocoderStamp });
 
       await expect(sut.reverseGeocode({ lat: 0, lon: 0 })).resolves.toEqual([]);
     });
 
-    it('returns no place while reverse geocoding is off', async () => {
+    it('should return no place while reverse geocoding is off', async () => {
       const config = structuredClone(defaults);
       config.reverseGeocoding.enabled = false;
       vi.spyOn(sut, 'getConfig').mockResolvedValue(config);
@@ -164,7 +164,7 @@ describe(MapService.name, () => {
       expect(mocks.geocoder.reverse).not.toHaveBeenCalled();
     });
 
-    it('reports the place dataset as unavailable while no dataset is open', async () => {
+    it('should report the place dataset as unavailable while no dataset is open', async () => {
       mocks.geocoder.reverse.mockResolvedValue(null);
 
       await expect(sut.reverseGeocode({ lat: 39, lon: -108 })).rejects.toBeInstanceOf(ServiceUnavailableException);

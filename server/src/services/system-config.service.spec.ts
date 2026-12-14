@@ -710,7 +710,7 @@ describe(SystemConfigService.name, () => {
   });
 
   describe('updateConfig', () => {
-    it('persists turning dataset updates off independently of the default mirror URL', async () => {
+    it('should persist dataset updates off with the default mirror URL', async () => {
       const config = structuredClone(defaults);
       config.reverseGeocoding.geocoder.updates = GeocoderUpdates.Off;
       await sut.updateAdminConfig(config);
@@ -719,7 +719,7 @@ describe(SystemConfigService.name, () => {
       });
     });
 
-    it('locks the configured geocoder axis independently of the preset', async () => {
+    it('should lock the configured geocoder axis independently of the preset', async () => {
       mocks.config.getEnv.mockReturnValue(
         mockEnvData({ configOverrides: { IMMICH_CONFIG_REVERSE_GEOCODING_GEOCODER_CUSTOMIZE_REGION: 'test' } }),
       );

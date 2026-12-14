@@ -40,7 +40,7 @@ describe(QueueService.name, () => {
   });
 
   describe('handleNightlyJobs', () => {
-    it.each([true, false])('checks the dataset when nightly updates are %s', async (enabled) => {
+    it.each([true, false])('should check the dataset when nightly updates are %s', async (enabled) => {
       const config = structuredClone(defaults);
       config.reverseGeocoding.geocoder.updates = GeocoderUpdates.Mirror;
       config.nightlyTasks.geocoderUpdate = enabled;
@@ -216,7 +216,7 @@ describe(QueueService.name, () => {
       expect(mocks.resource.send).not.toHaveBeenCalled();
     });
 
-    it.each([false, true])('starts geocoding the selected dataset with force %s', async (force) => {
+    it.each([false, true])('should start geocoding the selected dataset with force %s', async (force) => {
       const config = structuredClone(defaults);
       vi.spyOn(sut, 'getConfig').mockResolvedValue(config);
       mocks.geocoder.serving.mockReturnValue({
@@ -243,7 +243,7 @@ describe(QueueService.name, () => {
     });
 
     it.each(['disabled', 'opening', 'switching'])(
-      'rejects geocoding when the selected dataset is %s',
+      'should reject geocoding when the selected dataset is %s',
       async (state) => {
         const config = structuredClone(defaults);
         config.reverseGeocoding.enabled = state !== 'disabled';

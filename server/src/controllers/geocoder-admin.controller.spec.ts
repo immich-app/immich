@@ -25,7 +25,7 @@ describe(GeocoderAdminController.name, () => {
     );
 
   describe('GET /admin/geocoder/status', () => {
-    it('requires admin system metadata access to read geocoder status', async () => {
+    it('should require admin system metadata access to read geocoder status', async () => {
       service.getStatus.mockResolvedValue({
         enabled: false,
         desiredPreset: GeocoderPreset.Cities,
@@ -42,7 +42,7 @@ describe(GeocoderAdminController.name, () => {
   });
 
   describe('GET /admin/geocoder/presets', () => {
-    it('passes the Customise overrides to the service', async () => {
+    it('should pass the Customise overrides to the service', async () => {
       service.getPresets.mockResolvedValue({
         freeBytes: null,
         catalogDate: null,
@@ -59,13 +59,13 @@ describe(GeocoderAdminController.name, () => {
       expect(service.getPresets).toHaveBeenCalledWith({ region: 'europe', poiTier: 'major' });
     });
 
-    it('rejects an empty override', async () => {
+    it('should reject an empty override', async () => {
       await request(ctx.getHttpServer()).get('/admin/geocoder/presets').query({ region: '' }).expect(400);
       expect(service.getPresets).not.toHaveBeenCalled();
     });
   });
 
-  it('cancels the specified download with admin job access', async () => {
+  it('should cancel the specified download with admin job access', async () => {
     const lastCheck = '2026-10-20T00:00:00.000Z';
     await request(ctx.getHttpServer()).post('/admin/geocoder/download/cancel').send({ lastCheck }).expect(204);
     expectPermission(Permission.JobCreate);
@@ -79,7 +79,7 @@ describe(GeocoderAdminController.name, () => {
       customize: defaults.reverseGeocoding.geocoder.customize,
     };
 
-    it('requires admin job creation access', async () => {
+    it('should require admin job creation access', async () => {
       service.createGeocodeRequest.mockResolvedValue({ requestId: body.requestId, queued: false });
       await request(ctx.getHttpServer()).post('/admin/geocoder/geocode-requests').send(body).expect(201);
       expectPermission(Permission.JobCreate);
@@ -92,7 +92,7 @@ describe(GeocoderAdminController.name, () => {
       ['an unknown preset', { ...body, preset: 'everything' }],
       ['a missing Customise axis', { ...body, customize: { region: null } }],
       ['the hosted search POI tier', { ...body, customize: { ...body.customize, poiTier: 'everything' } }],
-    ])('rejects %s', async (_, invalid) => {
+    ])('should reject %s', async (_, invalid) => {
       await request(ctx.getHttpServer()).post('/admin/geocoder/geocode-requests').send(invalid).expect(400);
       expect(service.createGeocodeRequest).not.toHaveBeenCalled();
     });

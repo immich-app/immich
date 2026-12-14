@@ -19,7 +19,7 @@ beforeAll(async () => {
 });
 
 describe(SyncEntityType.UserMetadataV1, () => {
-  it('excludes admin onboarding progress from upserts and deletes', async () => {
+  it('should exclude admin onboarding progress from upserts and deletes', async () => {
     const { auth, user, ctx } = await setup();
     const userRepo = ctx.get(UserRepository);
 

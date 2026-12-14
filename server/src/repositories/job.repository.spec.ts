@@ -30,7 +30,7 @@ const newJobRepository = (queue: Pick<Queue, 'clean'> | Pick<Queue, 'getJobState
 };
 
 describe(JobRepository.name, () => {
-  it('deduplicates a geocoding request and its pending batches independently and frees a failed request', () => {
+  it('should deduplicate a geocoding request and its batches separately', () => {
     const sut = newJobRepository(newFailedQueue(0));
     const data = { requestId: 'abc', target: { preset: 'cities', selection: 'test' } };
     const retry = { attempts: 6, backoff: { type: 'exponential', delay: 10_000 } };
@@ -50,7 +50,7 @@ describe(JobRepository.name, () => {
     [{ selectionKey: 'desired' }, 'geocoder-install-desired'],
     [{ repair: 'damaged' }, 'geocoder-install-damaged'],
     [undefined, 'geocoder-install-configured'],
-  ] as const)('keeps one more dataset install queued while the same install is running', (data, id) => {
+  ] as const)('should keep one more dataset install queued while the same install is running', (data, id) => {
     const sut = newJobRepository(newFailedQueue(0));
     expect(sut['getJobOptions']({ name: JobName.GeocoderInstall, data })).toEqual({
       deduplication: { id, keepLastIfActive: true },
@@ -64,7 +64,7 @@ describe(JobRepository.name, () => {
     ['active', true],
     ['unknown', false],
     ['failed', false],
-  ] as const)('reports a configured dataset install in state %s', async (state, pending) => {
+  ] as const)('should report a configured dataset install in state %s', async (state, pending) => {
     const getDeduplicationJobId = vi.fn().mockResolvedValue('7');
     const getJobState = vi.fn().mockResolvedValue(state);
     const sut = newJobRepository({ getDeduplicationJobId, getJobState });
@@ -73,7 +73,7 @@ describe(JobRepository.name, () => {
     expect(getJobState).toHaveBeenCalledExactlyOnceWith('7');
   });
 
-  it('reports no dataset install when none is queued for the selection', async () => {
+  it('should report no dataset install when none is queued for the selection', async () => {
     const getDeduplicationJobId = vi.fn().mockResolvedValue(null);
     const getJobState = vi.fn();
     const sut = newJobRepository({ getDeduplicationJobId, getJobState });
@@ -81,7 +81,7 @@ describe(JobRepository.name, () => {
     expect(getJobState).not.toHaveBeenCalled();
   });
 
-  it.each([true, false])('keeps one more dataset check queued while a check is running for nightly=%s', (nightly) => {
+  it.each([true, false])('should queue one more dataset check while one runs (nightly %s)', (nightly) => {
     const sut = newJobRepository(newFailedQueue(0));
     expect(sut['getJobOptions']({ name: JobName.GeocoderUpdate, data: { nightly } })).toEqual({
       deduplication: { id: 'geocoder-update', keepLastIfActive: true },
@@ -90,7 +90,7 @@ describe(JobRepository.name, () => {
     });
   });
 
-  it('keeps one pending seed place search build and permits a retry after it settles', () => {
+  it('should keep one pending seed search build and allow a retry after it', () => {
     const sut = newJobRepository(newFailedQueue(0));
     expect(sut['getJobOptions']({ name: JobName.GeocoderSeedSearch })).toEqual({
       jobId: 'geocoder-seed-search',
@@ -99,7 +99,7 @@ describe(JobRepository.name, () => {
     });
   });
 
-  it('delays and deduplicates cleanup until after the retirement grace period', () => {
+  it('should delay and deduplicate cleanup until after the retirement grace period', () => {
     const sut = newJobRepository(newFailedQueue(0));
     expect(sut['getJobOptions']({ name: JobName.GeocoderCleanup })).toEqual({
       delay: GEOCODER_CLEANUP_DELAY,

@@ -29,7 +29,7 @@ describe(ServerService.name, () => {
       mocks.systemMetadata.get.mockResolvedValue(null);
     });
 
-    it('credits the sources of the serving geocoder dataset with their notices', async () => {
+    it('should credit the sources of the serving geocoder dataset with their notices', async () => {
       mocks.geocoder.credits.mockReturnValue([
         {
           id: 'osm',
@@ -57,7 +57,7 @@ describe(ServerService.name, () => {
       ]);
     });
 
-    it('omits geocoder credits while no dataset is serving', async () => {
+    it('should omit geocoder credits while no dataset is serving', async () => {
       mocks.geocoder.credits.mockReturnValue([]);
 
       await expect(sut.getAboutInfo()).resolves.not.toHaveProperty('geocoderCredits');

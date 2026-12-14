@@ -33,7 +33,7 @@ beforeAll(async () => {
 
 describe(SystemMetadataRepository.name, () => {
   describe('deleteMatching', () => {
-    it('deletes the value when it matches', async () => {
+    it('should delete the value when it matches', async () => {
       const { sut } = setup();
       const request = newRequest();
       await sut.set(SystemMetadataKey.GeocodeRequest, request);
@@ -43,7 +43,7 @@ describe(SystemMetadataRepository.name, () => {
       await expect(sut.get(SystemMetadataKey.GeocodeRequest)).resolves.toBeNull();
     });
 
-    it('keeps a value saved since the one it was asked to delete', async () => {
+    it('should keep a value saved since the one it was asked to delete', async () => {
       const { sut } = setup();
       const started = newRequest();
       const newer = newRequest();

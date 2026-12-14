@@ -89,7 +89,7 @@ describe(GeocoderMirrorRepository.name, () => {
     await rm(root, { recursive: true, force: true });
   });
 
-  it('reports compressed bytes while installing a transport object', async () => {
+  it('should report compressed bytes while installing a transport object', async () => {
     const catalog = manifest(latest, second);
     const files = datasets.resolve(catalog, wanted, true);
     const content = Buffer.from('fixture data');
@@ -105,23 +105,26 @@ describe(GeocoderMirrorRepository.name, () => {
     expect(await readFile(join(destination, object.files[0]))).toEqual(content);
   });
 
-  it.each([true, false])('sizes a single update from the previous build when its patch exists: %s', async (present) => {
-    const { sut, mocks } = newTestService(GeocoderService, { geocoderMirror: mirror, geocoder: datasets });
-    const config = structuredClone(defaults);
-    config.reverseGeocoding.geocoder.mirrorUrl = base;
-    vi.spyOn(sut, 'getConfig').mockResolvedValue(config);
-    mocks.config.getEnv.mockReturnValue(
-      mockEnvData({ storage: { geocoderLocation: root, ignoreMountCheckErrors: false } }),
-    );
-    if (!present) {
-      await rm(join(root, 'builds', latest, delta));
-    }
-    const result = await sut.getPresets({});
-    expect(result.presets[0]).toMatchObject({ nightlyBytes: present ? latest.length : null, downloadBytes: 100 });
-  });
+  it.each([true, false])(
+    'should size a single update from the previous build when its patch exists: %s',
+    async (present) => {
+      const { sut, mocks } = newTestService(GeocoderService, { geocoderMirror: mirror, geocoder: datasets });
+      const config = structuredClone(defaults);
+      config.reverseGeocoding.geocoder.mirrorUrl = base;
+      vi.spyOn(sut, 'getConfig').mockResolvedValue(config);
+      mocks.config.getEnv.mockReturnValue(
+        mockEnvData({ storage: { geocoderLocation: root, ignoreMountCheckErrors: false } }),
+      );
+      if (!present) {
+        await rm(join(root, 'builds', latest, delta));
+      }
+      const result = await sut.getPresets({});
+      expect(result.presets[0]).toMatchObject({ nightlyBytes: present ? latest.length : null, downloadBytes: 100 });
+    },
+  );
 
   it.each(['expired', 'out-of-order', 'missing catalog', 'wrong date', 'missing checksums'])(
-    'omits an unusable nightly hop: %s',
+    'should omit an unusable nightly hop: %s',
     async (reason) => {
       const target = await mirror.target(base, signal);
       switch (reason) {
@@ -150,7 +153,7 @@ describe(GeocoderMirrorRepository.name, () => {
     },
   );
 
-  it('resolves multi-gigabyte manifest sizes and walks retained patches without fetching the local manifest', async () => {
+  it('should resolve large manifest sizes and walk retained patches', async () => {
     const input = await request();
     await service['loadGeocoderChain'](base, input, signal);
     expect(await datasets.plan(input)).toMatchObject({
@@ -165,14 +168,14 @@ describe(GeocoderMirrorRepository.name, () => {
     [`${second}/configurations.json`, 'chain'],
     [`${second}/checksums.sha256`, 'checksum'],
     [`${latest}/${delta}`, 'patch'],
-  ])('falls back to a full download for a pruned %s', async (file, reason) => {
+  ])('should fall back to a full download for a pruned %s', async (file, reason) => {
     const input = await request();
     await rm(join(root, 'builds', file));
     await service['loadGeocoderChain'](base, input, signal);
     expect(await datasets.plan(input)).toMatchObject({ kind: 'fresh', reason });
   });
 
-  it.each(['version', 'expired'] as const)('uses the full target after a %s break', async (reason) => {
+  it.each(['version', 'expired'] as const)('should use the full target after a %s break', async (reason) => {
     const input = await request();
     if (reason === 'version') {
       input.local!.patchVersion--;
@@ -183,7 +186,7 @@ describe(GeocoderMirrorRepository.name, () => {
     expect(await datasets.plan(input)).toMatchObject({ kind: 'fresh', reason });
   });
 
-  it('budgets the largest extra assembly copy when staging cannot hard-link', async () => {
+  it('should budget the largest extra assembly copy when staging cannot hard-link', async () => {
     const input = await request();
     await service['loadGeocoderChain'](base, input, signal);
     const plan = await datasets.plan(input);
@@ -199,13 +202,13 @@ describe(GeocoderMirrorRepository.name, () => {
     });
   });
 
-  it('rejects an overridden axis absent from the manifest', () => {
+  it('should reject an overridden axis absent from the manifest', () => {
     const config = structuredClone(defaults.reverseGeocoding.geocoder);
     config.customize.region = 'unknown';
     expect(() => datasets.resolveSelection(manifest(latest, second), config)).toThrow('Invalid geocoder region');
   });
 
-  it('honors publisher audiences and rejects an invalid native selection', () => {
+  it('should honor publisher audiences and reject an invalid native selection', () => {
     const config = structuredClone(defaults.reverseGeocoding.geocoder);
     config.preset = GeocoderPreset.Max;
     const data = manifest(latest, second);
@@ -217,13 +220,13 @@ describe(GeocoderMirrorRepository.name, () => {
     expect(() => datasets.resolveSelection(data, config)).toThrow();
   });
 
-  it('rejects changed patch bytes before starting the child', async () => {
+  it('should reject changed patch bytes before starting the child', async () => {
     await expect(
       mirror.downloadPatch(base, { date: latest, path: delta, sha256: hash, bytes: 10 }, join(root, 'delta'), signal),
     ).rejects.toThrow('checksum');
   });
 
-  it('propagates cancellation and rejects paths outside the mirror', async () => {
+  it('should propagate cancellation and reject paths outside the mirror', async () => {
     const config = { ...defaults.reverseGeocoding.geocoder, mirrorUrl: base };
     await expect(mirror.target(config.mirrorUrl, AbortSignal.abort())).rejects.toThrow();
     await put('builds/latest.json', JSON.stringify({ latest: '../outside' }));
@@ -231,7 +234,7 @@ describe(GeocoderMirrorRepository.name, () => {
   });
 
   it.each([{ build_version: 9 }, { patch_version: 9 }, { patch_version: undefined }])(
-    'rejects a build pointer inconsistent with its catalog: %j',
+    'should reject a build pointer inconsistent with its catalog: %j',
     async (change) => {
       await put(
         'builds/latest.json',
@@ -241,7 +244,7 @@ describe(GeocoderMirrorRepository.name, () => {
     },
   );
 
-  it('rejects an HTTP 200 catalog with a missing or malformed structure', async () => {
+  it('should reject an HTTP 200 catalog with a missing or malformed structure', async () => {
     for (const body of [{}, { ...manifest(latest, second), axes: { region: { values: { europe: null } } } }]) {
       vi.stubGlobal(
         'fetch',
@@ -252,7 +255,7 @@ describe(GeocoderMirrorRepository.name, () => {
   });
 
   it.each([{}, { ...manifest(latest, second), files: {} }])(
-    'keeps local seed figures after a mirror serves an invalid catalog',
+    'should keep local seed figures after a mirror serves an invalid catalog',
     async (broken) => {
       const { sut, mocks } = newTestService(GeocoderService, { geocoderMirror: mirror, geocoder: datasets });
       const config = structuredClone(defaults);
@@ -283,12 +286,12 @@ describe(GeocoderMirrorRepository.name, () => {
     },
   );
 
-  it('can probe assembly links concurrently', async () => {
+  it('should probe assembly links concurrently', async () => {
     const probes = await Promise.all(Array.from({ length: 8 }, () => datasets.canLink(root)));
     expect(probes.every(Boolean)).toBe(true);
   });
 
-  it('keeps the free space figure of each row while an install waits or writes', async () => {
+  it('should keep the free space figure of each row while an install waits or writes', async () => {
     const { sut, mocks } = newTestService(GeocoderService, { geocoderMirror: mirror, geocoder: datasets });
     const config = structuredClone(defaults);
     config.reverseGeocoding.geocoder.mirrorUrl = base;
@@ -310,7 +313,7 @@ describe(GeocoderMirrorRepository.name, () => {
     expect(await rows()).toEqual(idle);
   });
 
-  it('sizes the rows of a dataset folder that is not mounted yet without creating it', async () => {
+  it('should size a missing dataset folder without creating it', async () => {
     const { sut, mocks } = newTestService(GeocoderService, { geocoderMirror: mirror, geocoder: datasets });
     const config = structuredClone(defaults);
     config.reverseGeocoding.geocoder.mirrorUrl = base;
@@ -324,7 +327,7 @@ describe(GeocoderMirrorRepository.name, () => {
     expect(await readdir(root)).toEqual(before);
   });
 
-  it('keeps transient HTTP failures retryable and rejects mirror redirects', async () => {
+  it('should keep transient HTTP failures retryable and reject mirror redirects', async () => {
     const fetch = vi.fn().mockResolvedValue(new Response('busy', { status: 503 }));
     vi.stubGlobal('fetch', fetch);
     const config = { ...defaults.reverseGeocoding.geocoder, mirrorUrl: 'https://example.com/mirror' };

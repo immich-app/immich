@@ -95,14 +95,14 @@ describe('getEnv', () => {
     expect(config.resourcePaths.geocoderSeed).toBe('/build/geocoder/cities');
   });
 
-  it('resolves the Cities seed under the build data override', () => {
+  it('should resolve the Cities seed under the build data override', () => {
     process.env.IMMICH_BUILD_DATA = '/custom/build';
 
     expect(getEnv().resourcePaths.geocoderSeed).toBe('/custom/build/geocoder/cities');
   });
 
   it.each(['production', 'testing'])(
-    'only applies the onboarding registry fixture in the testing environment (%s)',
+    'should apply the onboarding step override only when testing (%s)',
     (environment) => {
       process.env.IMMICH_ENV = environment;
       process.env.IMMICH_TEST_NEW_ADMIN_ONBOARDING_STEP = 'backup';
@@ -189,7 +189,7 @@ describe('getEnv', () => {
     });
   });
 
-  it('takes an absolute geocoder root and locates the seed in build data', () => {
+  it('should take an absolute geocoder root and locate the seed in build data', () => {
     process.env.IMMICH_GEOCODER_LOCATION = '/volume/dataset';
     expect(getEnv().storage.geocoderLocation).toBe('/volume/dataset');
     expect(getEnv().resourcePaths.geocoderSeed).toBe('/build/geocoder/cities');

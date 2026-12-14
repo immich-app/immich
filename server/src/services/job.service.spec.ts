@@ -21,7 +21,7 @@ describe(JobService.name, () => {
     expect(sut).toBeDefined();
   });
 
-  it('queues a manual geocoder update as the install of the saved selection', async () => {
+  it('should queue a manual geocoder update as the install of the saved selection', async () => {
     vi.spyOn(sut, 'getConfig').mockResolvedValue(defaults);
     mocks.crypto.hashSha256.mockReturnValue(Buffer.from('desired'));
     await sut.create({ name: ManualJobName.GeocoderUpdate });
