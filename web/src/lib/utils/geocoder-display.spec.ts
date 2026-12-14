@@ -179,12 +179,9 @@ it.each([
   [3_559_796, '3.6M'],
   [24_512_345, '24.5M'],
   [245_123_456, '245M'],
-])(
-  'shortens an about count of %d to two significant digits below a million and one decimal above',
-  (count, expected) => {
-    expect(formatAbout({ count }, 'en', { countDisplay: 'short' })).toBe(expected);
-  },
-);
+])('rounds an about count of %d', (count, expected) => {
+  expect(formatAbout({ count }, 'en', { countDisplay: 'short' })).toBe(expected);
+});
 
 it.each([
   ['de', ['720.000', '3,6\u{A0}Mio.', '24,5\u{A0}Mio.']],
@@ -213,16 +210,13 @@ it.each([
   [18_253_500_619, 500 * mib, '17 GiB', '500 MiB', '16.6 GiB'],
   [Math.round(404.01 * mib), Math.round(403.99 * mib), '404.1 MiB', '403.9 MiB', '0.2 MiB'],
   [Math.round(16.95 * gib), Math.round(16.97 * gib), '17 GiB', '16.9 GiB', '0.1 GiB'],
-])(
-  'says a requirement of %d bytes needs the shown figures apart beyond %d free bytes, never less than the true gap',
-  (need, free, needText, freeText, shortfallText) => {
-    expect(formatRequiredBytes(need, 'en')).toBe(nbsp(needText));
-    expect(formatFreeBytes(free, 'en')).toBe(nbsp(freeText));
-    expect(formatShortfall(need, free, 'en')).toBe(nbsp(shortfallText));
-    const [value, unit] = shortfallText.split(' ', 2);
-    expect(Number(value) * 1024 ** ['B', 'KiB', 'MiB', 'GiB'].indexOf(unit)).toBeGreaterThanOrEqual(need - free);
-  },
-);
+])('states the shortfall of %d bytes over %d free bytes', (need, free, needText, freeText, shortfallText) => {
+  expect(formatRequiredBytes(need, 'en')).toBe(nbsp(needText));
+  expect(formatFreeBytes(free, 'en')).toBe(nbsp(freeText));
+  expect(formatShortfall(need, free, 'en')).toBe(nbsp(shortfallText));
+  const [value, unit] = shortfallText.split(' ', 2);
+  expect(Number(value) * 1024 ** ['B', 'KiB', 'MiB', 'GiB'].indexOf(unit)).toBeGreaterThanOrEqual(need - free);
+});
 
 it('rounds the nightly bound strictly above the measured download', () => {
   expect(nightlyUpperBound(4 * 1024 ** 2, 'en')).toBe(nbsp('5 MiB'));
@@ -384,17 +378,14 @@ it.each<{ language: string; locale: string; names: Record<string, string>; expec
     },
     expected: ['planet', 'europe', 'oceania', 'south-america', 'east-asia'],
   },
-])(
-  'collates the regions in the interface language $language rather than by code unit or the $locale number format',
-  ({ language, locale, names, expected }) => {
-    const options = [
-      ...asOptions(expected.filter((value) => value !== 'east-asia')),
-      ...(expected.includes('east-asia') ? [{ value: 'east-asia', label: 'Östasien' }] : []),
-    ].toReversed();
-    const listed = axisOptions('region', options, { t: translator(names), locale, language });
-    expect(listed.map(({ value }) => value)).toEqual(expected);
-  },
-);
+])('collates the regions in $language with the $locale number format', ({ language, locale, names, expected }) => {
+  const options = [
+    ...asOptions(expected.filter((value) => value !== 'east-asia')),
+    ...(expected.includes('east-asia') ? [{ value: 'east-asia', label: 'Östasien' }] : []),
+  ].toReversed();
+  const listed = axisOptions('region', options, { t: translator(names), locale, language });
+  expect(listed.map(({ value }) => value)).toEqual(expected);
+});
 
 it('drops the water counts in onboarding', async () => {
   addMessages('en', en);
@@ -581,12 +572,9 @@ it.each([
     selection: { ...cities, quality: 'exact' },
     expected: { ...cities, mode: 'admin', quality: 'exact', poiTier: 'major' },
   },
-] as const)(
-  'leaves the $keep the caller keeps where it is and moves what it rules out',
-  ({ keep, selection, expected }) => {
-    expect(withOfferedOptions(selection, catalogRules, catalogAxes, (axis) => axis === keep)).toEqual(expected);
-  },
-);
+] as const)('keeps $keep and moves what it rules out', ({ keep, selection, expected }) => {
+  expect(withOfferedOptions(selection, catalogRules, catalogAxes, (axis) => axis === keep)).toEqual(expected);
+});
 
 it.each([
   {

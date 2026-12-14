@@ -209,7 +209,7 @@ test.for([
   { width: 412, numberFormat: 'en-US' },
   { width: 390, numberFormat: 'en-US' },
 ])(
-  'lays out the seven Custom fields alike at $width pixels, showing every selected option whole in $numberFormat',
+  'lays out the Custom fields at $width pixels in $numberFormat',
   async ({ width, numberFormat }, { data, render }) => {
     const original = [window.innerWidth, window.innerHeight] as const;
     data.geocoderPresets.axes = designAxes();
@@ -331,7 +331,7 @@ const mirrorPoints = () => [
 ];
 
 test.for(['planet', 'europe', 'asia', 'central-america', 'antarctica'])(
-  'shows every points of interest option of %s whole when selected at 1280 × 760',
+  'shows each points of interest option of %s whole at 1280 × 760',
   async (region, { data, render }) => {
     const original = [window.innerWidth, window.innerHeight] as const;
     data.geocoderPresets.axes = { ...designAxes(), poiTier: mirrorPoints() };
@@ -377,7 +377,7 @@ const countedLabels = (
 };
 
 test.for(['en-US', 'en-GB'])(
-  'fits every points of interest option at 1280 × 760 up to ten times its count today, in the %s number format',
+  'fits ten times the points of interest counts at 1280 × 760 in %s',
   async (numberFormat, { data, render }) => {
     const original = [window.innerWidth, window.innerHeight] as const;
     data.geocoderPresets.axes = { ...designAxes(), poiTier: mirrorPoints() };
@@ -531,7 +531,7 @@ const fitStates: Record<
 };
 
 test.for(Object.keys(fitStates))(
-  'fits the card at 1280 × 760 without scrolling, at one height across datasets and regions, with %s',
+  'fits the card at 1280 × 760 at one height, with %s',
   async (state, { data, api, render, logger, settle }) => {
     const original = [window.innerWidth, window.innerHeight] as const;
     const { setup, act } = fitStates[state];
@@ -672,51 +672,48 @@ const arrowStart = async (control: HTMLSelectElement) => {
   return (x * control.getBoundingClientRect().width) / bitmap.width;
 };
 
-test.for([1280, 390])(
-  'clips a selected value wider than its select with an ellipsis before the arrow at %i pixels',
-  async (width, { data, render }) => {
-    const original = [window.innerWidth, window.innerHeight] as const;
-    const label = 'Seas, oceans, large lakes, rivers, canals and every named pond in the whole wide world';
-    data.geocoderPresets.axes.water = [
-      { value: 'none', label: 'None' },
-      { value: 'everything', label },
-    ];
-    await page.viewport(width, width < 760 ? 2000 : 760);
-    addMessages('en', en);
-    await locale.set('en');
-    try {
-      await render(Page, load);
-      await radio('Custom').click();
-      const select = page.getByRole('combobox', { name: 'Bodies of water' });
-      await select.selectOptions('everything');
-      const control = select.element() as HTMLSelectElement;
-      const text = control.previousElementSibling as HTMLElement;
-      await expect.poll(() => text.textContent?.trim()).toBe(label);
-      const { textOverflow, whiteSpace, overflowX } = getComputedStyle(text);
-      expect({ textOverflow, whiteSpace, overflowX }).toEqual({
-        textOverflow: 'ellipsis',
-        whiteSpace: 'nowrap',
-        overflowX: 'hidden',
-      });
-      expect(text.scrollWidth).toBeGreaterThan(text.clientWidth);
-      expect(textWidth(text)).toBeGreaterThan(control.getBoundingClientRect().width);
-      expect(control.title).toBe(label);
-      expect(control.selectedOptions[0].text).toBe(label);
-      text.style.visibility = 'hidden';
-      const arrow = await arrowStart(control);
-      text.style.visibility = '';
-      expect(arrow).toBeGreaterThan(control.getBoundingClientRect().width / 2);
-      expect(text.getBoundingClientRect().right - control.getBoundingClientRect().left).toBeLessThanOrEqual(arrow);
-      const layouts = [...document.querySelectorAll<HTMLSelectElement>('[data-pane="custom"] select')].map((item) =>
-        fieldLayout(item),
-      );
-      expect(new Set(layouts)).toEqual(new Set([width === 1280 ? 'beside' : 'above']));
-    } finally {
-      await locale.set('dev');
-      await page.viewport(...original);
-    }
-  },
-);
+test.for([1280, 390])('ends a long selected value with an ellipsis at %i pixels', async (width, { data, render }) => {
+  const original = [window.innerWidth, window.innerHeight] as const;
+  const label = 'Seas, oceans, large lakes, rivers, canals and every named pond in the whole wide world';
+  data.geocoderPresets.axes.water = [
+    { value: 'none', label: 'None' },
+    { value: 'everything', label },
+  ];
+  await page.viewport(width, width < 760 ? 2000 : 760);
+  addMessages('en', en);
+  await locale.set('en');
+  try {
+    await render(Page, load);
+    await radio('Custom').click();
+    const select = page.getByRole('combobox', { name: 'Bodies of water' });
+    await select.selectOptions('everything');
+    const control = select.element() as HTMLSelectElement;
+    const text = control.previousElementSibling as HTMLElement;
+    await expect.poll(() => text.textContent?.trim()).toBe(label);
+    const { textOverflow, whiteSpace, overflowX } = getComputedStyle(text);
+    expect({ textOverflow, whiteSpace, overflowX }).toEqual({
+      textOverflow: 'ellipsis',
+      whiteSpace: 'nowrap',
+      overflowX: 'hidden',
+    });
+    expect(text.scrollWidth).toBeGreaterThan(text.clientWidth);
+    expect(textWidth(text)).toBeGreaterThan(control.getBoundingClientRect().width);
+    expect(control.title).toBe(label);
+    expect(control.selectedOptions[0].text).toBe(label);
+    text.style.visibility = 'hidden';
+    const arrow = await arrowStart(control);
+    text.style.visibility = '';
+    expect(arrow).toBeGreaterThan(control.getBoundingClientRect().width / 2);
+    expect(text.getBoundingClientRect().right - control.getBoundingClientRect().left).toBeLessThanOrEqual(arrow);
+    const layouts = [...document.querySelectorAll<HTMLSelectElement>('[data-pane="custom"] select')].map((item) =>
+      fieldLayout(item),
+    );
+    expect(new Set(layouts)).toEqual(new Set([width === 1280 ? 'beside' : 'above']));
+  } finally {
+    await locale.set('dev');
+    await page.viewport(...original);
+  }
+});
 
 test('switching updates off selects Cities and saves it', async ({ render, api, settle }) => {
   await render(Page, load);
@@ -1417,7 +1414,7 @@ test.for(viewports)(
 );
 
 test.for(viewports)(
-  'gives the free space its room beside the dataset label from the first paint, at $size',
+  'reserves the free space beside the dataset label, at $size',
   async ({ viewport }, { api, render, settle }) => {
     const answer = catalogLater(api);
     await inEnglish(viewport, async () => {
@@ -1489,7 +1486,7 @@ test.for([
   { saved: GeocoderPreset.Cities, size: '390 pixels', viewport: phone },
   { saved: GeocoderPreset.Standard, size: '1280 × 760', viewport: desktop },
 ])(
-  'keeps every box of the card in place when the mirror is unreachable, with $saved saved, at $size',
+  'keeps the card still with an unreachable mirror and $saved saved, at $size',
   async ({ saved, viewport }, { data, api, render, settle }) => {
     data.adminConfig.reverseGeocoding.geocoder.preset = saved;
     const answer = catalogLater(api, unreachableMirrorCatalog);
@@ -1622,7 +1619,7 @@ const loadingStates: Record<
 };
 
 test.for(Object.keys(loadingStates))(
-  'keeps every box on the page in place when the mirror answers, with %s',
+  'keeps the page still when the mirror answers, with %s',
   async (state, { data, api, render, settle }) => {
     const { viewport, setup, catalog = mirrorCatalog, whilePending } = loadingStates[state];
     const answer = catalogLater(api, catalog);
@@ -1648,7 +1645,7 @@ test.for(Object.keys(loadingStates))(
 );
 
 test.for(viewports)(
-  'keeps every box on the page in place while the free space for updates is sized, at $size',
+  'keeps the page still while the update size loads, at $size',
   async ({ viewport }, { api, render, settle }) => {
     let sized = false;
     const answer = catalogLater(api, () => {
@@ -1679,7 +1676,7 @@ test.for(viewports)(
 );
 
 test.for(viewports)(
-  'keeps every box on the page in place while Custom checks the sizes of a region, at $size',
+  'keeps the page still while Custom sizes a region, at $size',
   async ({ viewport }, { api, render, settle }) => {
     const estimate = Promise.withResolvers<void>();
     onTestFinished(() => estimate.resolve());

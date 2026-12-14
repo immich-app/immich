@@ -521,7 +521,7 @@ describe('reverse geocoding settings', () => {
       act: () => preset('admin.geocoder_custom').click(),
     },
   ])(
-    'never combines a boundary precision set by an environment variable with a level of detail it rules out, $way',
+    'never pairs a locked precision with a level it rules out, $way',
     async ({ setup, act }, { data, render, app }) => {
       exactSetByEnvironment(data);
       setup?.(data);
@@ -882,7 +882,7 @@ describe('reverse geocoding settings', () => {
       'Places and landmarks · OpenStreetMap data from',
     ],
   ])(
-    'names a preset whose option the config file sets to the preset value after the preset while %s',
+    'names a preset whose config file option matches it while %s',
     async ([, arrange, text], { data, render, app }) => {
       enableGeocoder(data);
       fileSetsNames(data);
@@ -993,7 +993,7 @@ describe('reverse geocoding settings', () => {
     ['a Custom dataset', true, 'the dataset in use now'],
     ['Cities', false, 'Cities'],
   ])(
-    'says what new photos use until a new Custom choice is ready while %s serves them',
+    'says what new photos use until Custom is ready while %s serves',
     async ([, custom, dataset], { data, render, app }) => {
       enableGeocoder(data);
       if (custom) {
@@ -1028,18 +1028,15 @@ describe('reverse geocoding settings', () => {
       (_, api) => api.on({ getGeocoderStatus: () => ({ status: 500, json: { message: 'failed', statusCode: 500 } }) }),
     ],
     ['says nothing serves photos', (data) => void (data.geocoderStatus.serving = null)],
-  ])(
-    'says new photos keep the dataset in use now rather than naming Cities while the status %s',
-    async ([, arrange], { data, api, render, app }) => {
-      enableGeocoder(data);
-      arrange(data, api);
-      await render(Page, load);
-      await open(app);
-      await preset('admin.geocoder_custom').click();
-      await expect.element(page.getByText('admin.geocoder_after_save_in_use', { exact: true })).toBeVisible();
-      await expect.element(page.getByText('admin.geocoder_after_save', { exact: true })).not.toBeInTheDocument();
-    },
-  );
+  ])('says new photos keep the dataset in use while the status %s', async ([, arrange], { data, api, render, app }) => {
+    enableGeocoder(data);
+    arrange(data, api);
+    await render(Page, load);
+    await open(app);
+    await preset('admin.geocoder_custom').click();
+    await expect.element(page.getByText('admin.geocoder_after_save_in_use', { exact: true })).toBeVisible();
+    await expect.element(page.getByText('admin.geocoder_after_save', { exact: true })).not.toBeInTheDocument();
+  });
 
   test('names both datasets after a cancel and restarts the install', async ({ data, render, app, api, settle }) => {
     enableGeocoder(data);
@@ -1819,7 +1816,7 @@ describe('reverse geocoding settings', () => {
   };
 
   test.for([1280, 390])(
-    'keeps the counted descriptions their size when the catalog arrives, at %i pixels',
+    'keeps the descriptions still as the catalog arrives, at %i pixels',
     async (width, { data, api, render, app, settle }) => {
       const answer = catalogLater(data, api);
       await inEnglish(width, async () => {
@@ -1900,7 +1897,7 @@ describe('reverse geocoding settings', () => {
   );
 
   test.for([1280, 390])(
-    'keeps every box of the section in place when the mirror is unreachable, at %i pixels',
+    'keeps the section still with an unreachable mirror, at %i pixels',
     async (width, { data, api, render, app, settle }) => {
       const answer = catalogLater(data, api, unreachableMirrorCatalog);
       await inEnglish(width, async () => {
@@ -1926,7 +1923,7 @@ describe('reverse geocoding settings', () => {
     { width: 1280, mirror: 'is unreachable', catalog: unreachableMirrorCatalog },
     { width: 390, mirror: 'is unreachable', catalog: unreachableMirrorCatalog },
   ])(
-    'keeps every box of the section in place when the mirror $mirror, at $width pixels',
+    'keeps the section still when the mirror $mirror, at $width pixels',
     async ({ width, catalog }, { data, api, render, app, settle }) => {
       const answer = catalogLater(data, api, catalog);
       await inEnglish(width, async () => {
@@ -1944,7 +1941,7 @@ describe('reverse geocoding settings', () => {
   );
 
   test.for([1280, 390])(
-    'keeps every box of the section in place while the free space for updates is sized, at %i pixels',
+    'keeps the section still while the update size loads, at %i pixels',
     async (width, { data, api, render, app, settle }) => {
       let sized = false;
       const answer = catalogLater(data, api, () => {
@@ -1974,7 +1971,7 @@ describe('reverse geocoding settings', () => {
   );
 
   test.for([1280, 390])(
-    'keeps every box of the section in place while Custom checks the sizes of a region, at %i pixels',
+    'keeps the section still while Custom sizes a region, at %i pixels',
     async (width, { data, api, render, app, settle }) => {
       enableGeocoder(data);
       data.geocoderStatus = mirrorStatus();

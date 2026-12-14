@@ -288,7 +288,7 @@ describe('geocoder step', () => {
     [GeocoderUpdates.Mirror, 'admin.geocoder_privacy_local', 'admin.geocoder_privacy'],
     [GeocoderUpdates.Off, 'admin.geocoder_nightly_off', 'admin.geocoder_privacy'],
   ] as const)(
-    'describes a mounted dataset mirror as read on this server while updates are %s',
+    'describes a mounted mirror as local while updates are %s',
     async ([updates, localNotice, remoteNotice], { data, render }) => {
       data.adminConfig.reverseGeocoding.geocoder.updates = updates;
       data.adminConfig.reverseGeocoding.geocoder.mirrorUrl = 'file:///mnt/geocoder';
