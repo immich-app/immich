@@ -1,4 +1,10 @@
-import type { AssetLocationDto, GeoSummaryLandmarkDto, GeocodeAddressDto, MetadataSearchDto } from '@immich/sdk';
+import type {
+  AssetLocationDto,
+  GeoSummaryLandmarkDto,
+  GeocodeAddressDto,
+  MetadataSearchDto,
+  PlacesResponseDto,
+} from '@immich/sdk';
 import { omitBy } from 'lodash-es';
 import { t } from 'svelte-i18n';
 import { derived } from 'svelte/store';
@@ -30,6 +36,9 @@ export const getFullAddress = ({ answer }: AssetLocationDto) =>
 
 export const formatLocationLine = ({ landmark, city, state, country }: LocationLine) =>
   [landmark, city, state, country].filter(Boolean).join(', ');
+
+export const formatPlaceLabel = ({ name, admin1name, admin2name, country }: PlacesResponseDto) =>
+  [...new Set([name, admin2name, admin1name, country].filter(Boolean))].join(', ');
 
 export const getMarkerAltText = derived(t, ($t) => ({ landmark, city, country }: LocationLine) => {
   if (landmark) {

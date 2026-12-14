@@ -9,12 +9,13 @@
   import SearchBar from '#lib/elements/SearchBar.svelte';
   import { geolocationManager } from '#lib/managers/geolocation.manager.svelte.ts';
   import { queryClient } from '#lib/queries/client.ts';
-  import { formatPlaceLabel, searchPlacesQuery } from '#lib/queries/search.query.ts';
+  import { searchPlacesQuery } from '#lib/queries/search.query.ts';
   import { lang } from '#lib/stores/preferences.store.ts';
   import type { LatLng } from '#lib/types.ts';
   import { delay } from '#lib/utils/asset-utils.ts';
   import { handleError } from '#lib/utils/handle-error.ts';
   import { getPlaceSearchLanguage } from '#lib/utils/i18n.ts';
+  import { formatPlaceLabel } from '#lib/utils/location-utils.ts';
   import { type AssetResponseDto, type PlacesResponseDto } from '@immich/sdk';
   import { ConfirmModal, LoadingSpinner } from '@immich/ui';
   import { mdiMapMarkerMultipleOutline } from '@mdi/js';
