@@ -94,10 +94,7 @@
   }));
   const checkingCustom = $derived(!isEqual(custom, planned) || preview.isLoading);
   const customCard = $derived.by(() => {
-    if (choice !== 'custom') {
-      return;
-    }
-    if (checkingCustom) {
+    if (choice !== 'custom' || checkingCustom) {
       return;
     }
     const estimates = Object.keys(custom).length > 0 ? preview.data : catalog;
