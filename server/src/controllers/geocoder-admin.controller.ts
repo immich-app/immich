@@ -12,12 +12,16 @@ import {
 } from 'src/dtos/geocoder.dto.js';
 import { ApiTag, Permission } from 'src/enum.js';
 import { Authenticated } from 'src/middleware/auth.guard.js';
+import { GeocoderPresetService } from 'src/services/geocoder-preset.service.js';
 import { GeocoderService } from 'src/services/geocoder.service.js';
 
 @ApiTags(ApiTag.SystemMetadata)
 @Controller('admin/geocoder')
 export class GeocoderAdminController {
-  constructor(private service: GeocoderService) {}
+  constructor(
+    private service: GeocoderService,
+    private presetService: GeocoderPresetService,
+  ) {}
 
   @Get('status')
   @Authenticated({ permission: Permission.SystemMetadataRead, admin: true })
@@ -37,7 +41,7 @@ export class GeocoderAdminController {
     history: new HistoryBuilder().added('v3.5.0').alpha('v3.5.0'),
   })
   getGeocoderLegacyCount(): Promise<GeocoderLegacyCountResponseDto> {
-    return this.service.getLegacyCount();
+    return this.presetService.getLegacyCount();
   }
 
   @Get('presets')
@@ -49,7 +53,7 @@ export class GeocoderAdminController {
     history: new HistoryBuilder().added('v3.5.0').alpha('v3.5.0'),
   })
   getGeocoderPresets(@Query() dto: GeocoderPresetsQueryDto): Promise<GeocoderPresetsResponseDto> {
-    return this.service.getPresets(dto);
+    return this.presetService.getPresets(dto);
   }
 
   @Post('download/cancel')

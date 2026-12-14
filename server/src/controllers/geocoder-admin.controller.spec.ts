@@ -2,20 +2,26 @@ import request from 'supertest';
 import { GeocoderAdminController } from 'src/controllers/geocoder-admin.controller.js';
 import { defaults } from 'src/dtos/config.dto.js';
 import { GeocoderPlaceSearch, GeocoderPreset, Permission } from 'src/enum.js';
+import { GeocoderPresetService } from 'src/services/geocoder-preset.service.js';
 import { GeocoderService } from 'src/services/geocoder.service.js';
 import { ControllerContext, controllerSetup, mockBaseService } from 'test/utils.js';
 
 describe(GeocoderAdminController.name, () => {
   let ctx: ControllerContext;
   const service = mockBaseService(GeocoderService);
+  const presetService = mockBaseService(GeocoderPresetService);
 
   beforeAll(async () => {
-    ctx = await controllerSetup(GeocoderAdminController, [{ provide: GeocoderService, useValue: service }]);
+    ctx = await controllerSetup(GeocoderAdminController, [
+      { provide: GeocoderService, useValue: service },
+      { provide: GeocoderPresetService, useValue: presetService },
+    ]);
     return () => ctx.close();
   });
 
   beforeEach(() => {
     service.resetAllMocks();
+    presetService.resetAllMocks();
     ctx.reset();
   });
 
@@ -44,7 +50,7 @@ describe(GeocoderAdminController.name, () => {
 
   describe('GET /admin/geocoder/presets', () => {
     it('should pass the Customise overrides to the service', async () => {
-      service.getPresets.mockResolvedValue({
+      presetService.getPresets.mockResolvedValue({
         freeBytes: null,
         catalogDate: null,
         seedDate: null,
@@ -57,12 +63,12 @@ describe(GeocoderAdminController.name, () => {
         .query({ region: 'europe', poiTier: 'major' })
         .expect(200);
       expectPermission(Permission.SystemMetadataRead);
-      expect(service.getPresets).toHaveBeenCalledWith({ region: 'europe', poiTier: 'major' });
+      expect(presetService.getPresets).toHaveBeenCalledWith({ region: 'europe', poiTier: 'major' });
     });
 
     it('should reject an empty override', async () => {
       await request(ctx.getHttpServer()).get('/admin/geocoder/presets').query({ region: '' }).expect(400);
-      expect(service.getPresets).not.toHaveBeenCalled();
+      expect(presetService.getPresets).not.toHaveBeenCalled();
     });
   });
 

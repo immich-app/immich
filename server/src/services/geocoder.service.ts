@@ -6,10 +6,7 @@ import { dirname, join } from 'node:path';
 import {
   GEOCODER_AUDIT_INTERVAL,
   GEOCODER_CLEANUP_DELAY,
-  GEOCODER_HOST_ONLY_POI_TIER,
   GEOCODER_LOCK_WARNING,
-  GEOCODER_NIGHTLY_METADATA_TIMEOUT,
-  GEOCODER_NIGHTLY_RETRY_INTERVAL,
   GEOCODER_PROGRESS_INTERVAL,
   GEOCODER_RECONCILE_CRON,
   GEOCODER_SEARCH_SIZES_MISSING,
@@ -20,17 +17,12 @@ import {
   GEOCODER_WEEKLY_AUDIT_BYTES,
 } from 'src/constants.js';
 import { OnEvent, OnJob } from 'src/decorators.js';
-import { defaults, type SystemConfig } from 'src/dtos/config.dto.js';
+import type { SystemConfig } from 'src/dtos/config.dto.js';
 import {
   GeocodeRequestCreateDto,
   GeocodeRequestResponseDto,
-  GeocoderPresetsQueryDto,
-  GeocoderPresetsResponseDto,
-  GeocoderUpdateEstimatesSchema,
   mapGeocoderCredit,
   mapGeocoderStatus,
-  mapSelection,
-  mapSelectionPart,
   type GeocoderDownloadCancelDto,
   type GeocoderStatusResponseDto,
 } from 'src/dtos/geocoder.dto.js';
@@ -39,7 +31,6 @@ import {
   DatabaseLock,
   GeocoderPhase,
   GeocoderPlaceSearch,
-  GeocoderPreset,
   GeocoderPresetSchema,
   ImmichWorker,
   JobName,
@@ -49,16 +40,11 @@ import {
 } from 'src/enum.js';
 import type { AssetGeocodeUpdate } from 'src/repositories/asset.repository.js';
 import type { ArgOf } from 'src/repositories/event.repository.js';
-import type {
-  DatasetManifest,
-  GeocoderConfig,
-  GeocoderMirrorRepository,
-} from 'src/repositories/geocoder-mirror.repository.js';
+import type { DatasetManifest, GeocoderConfig } from 'src/repositories/geocoder-mirror.repository.js';
 import type { DatasetPaths, ServingGeneration } from 'src/repositories/geocoder.repository.js';
 import { Resource } from 'src/resource-paths.js';
 import { BaseService } from 'src/services/base.service.js';
 import type { IGeocodeJob, JobOf, SystemMetadata } from 'src/types.js';
-import { isLocked } from 'src/utils/config.js';
 import {
   asGeocoderConfig,
   asGeocodingTarget,
@@ -70,65 +56,37 @@ import {
   isSameGeocodingTarget,
   resolveLocation,
 } from 'src/utils/geocode.js';
+import {
+  assemblyCopyBytes,
+  errorMessage,
+  geocoderPresetDefaults,
+  isBadGeneration,
+  isCustomGeocoderChoice,
+  isSameGeocoderChoice,
+  loadGeocoderChain,
+  lockedGeocoderAxes,
+  resolveGeocoderSelection,
+  servingPlanInputs,
+  servingUpdateRequest,
+  sizeServingUpdate,
+  type GeocoderChoice,
+} from 'src/utils/geocoder-dataset.js';
 import { batched, handlePromiseError } from 'src/utils/misc.js';
 
-type SeedChoice = { config: SelectionChoice; selection: geocoder.Selection };
+type SeedChoice = { config: GeocoderChoice; selection: geocoder.Selection };
 type State = SystemMetadata[SystemMetadataKey.GeocoderState];
 type Patch = Extract<geocoder.UpdatePlan, { kind: 'patch' }>;
-type SelectionChoice = Pick<GeocoderConfig, 'preset' | 'customize'>;
-type PatchHop = Awaited<ReturnType<GeocoderMirrorRepository['patchHop']>>;
-type NightlyFigures = Partial<Record<GeocoderPreset, number>>;
-type PresetCard = GeocoderPresetsResponseDto['presets'][number];
 
 const stateKey = SystemMetadataKey.GeocoderState;
 const requestKey = SystemMetadataKey.GeocodeRequest;
-const axes = {
-  region: 'region',
-  mode: 'mode',
-  quality: 'quality',
-  poiTier: 'poi_tier',
-  water: 'water',
-  names: 'names',
-} as const satisfies Record<keyof GeocoderConfig['customize'], keyof geocoder.Selection>;
-type Axis = keyof typeof axes;
-
-const isSameChoice = (a: SelectionChoice, b: SelectionChoice) =>
-  a.preset === b.preset && isEqual(a.customize, b.customize);
-const isCustomized = (customize: GeocoderConfig['customize']) =>
-  Object.values(customize).some((value) => value !== null);
-const isCustomChoice = (
-  customize: GeocoderConfig['customize'],
-  base: Partial<Record<Axis, string>> | null,
-  locked: ReadonlySet<string>,
-) =>
-  (Object.keys(axes) as Axis[]).some(
-    (axis) => customize[axis] !== null && (!locked.has(axis) || customize[axis] !== base?.[axis]),
-  );
-const errorMessage = (error: unknown) => (error instanceof Error ? error.message : String(error));
-const breaksConstraint = (manifest: geocoder.Manifest, error: unknown) =>
-  manifest.constraints?.some(({ id }) => errorMessage(error).startsWith(`${id}: `));
 
 @Injectable()
 export class GeocoderService extends BaseService {
-  private nightlyCache?: {
-    mirror: string;
-    date: string;
-    figures: NightlyFigures;
-    retryAfter: number;
-    pending?: Promise<NightlyFigures>;
-  };
-  private servingUpdate?: {
-    key: string;
-    bytes?: number | null;
-    retryAfter: number;
-    pending?: Promise<void>;
-  };
   private readerLock = new AsyncLock();
   private quarantined = new Set<string>();
   private downloadingCheck?: string;
   private active?: { config: GeocoderConfig; cancel: AbortController };
   private scheduled = false;
-  private openError?: string;
   private selectionError?: string;
   private enabled = false;
   private configured?: GeocoderConfig;
@@ -192,12 +150,8 @@ export class GeocoderService extends BaseService {
     return { latest, manifest, wanted: this.resolveSelection(manifest, config) };
   }
 
-  private resolveSelection(manifest: geocoder.Manifest, config: SelectionChoice) {
-    try {
-      return this.geocoderRepository.resolveSelection(manifest, config);
-    } catch (error) {
-      throw breaksConstraint(manifest, error) ? new Error(GEOCODER_SELECTION_UNPUBLISHED) : error;
-    }
+  private resolveSelection(manifest: geocoder.Manifest, choice: GeocoderChoice) {
+    return resolveGeocoderSelection(this.geocoderRepository, manifest, choice);
   }
 
   private cachedManifest(config: GeocoderConfig) {
@@ -222,31 +176,13 @@ export class GeocoderService extends BaseService {
     }
   }
 
-  private async lockedAxes() {
-    const { fields } = await this.getResolvedConfig({ withCache: true });
-    return new Set(
-      Object.keys(axes).filter((axis) => {
-        const field = fields[`reverseGeocoding.geocoder.customize.${axis}`];
-        return !!field && isLocked(field);
-      }),
-    );
-  }
-
-  private presetDefaults(manifest: geocoder.Manifest | null, preset: GeocoderPreset, seed: geocoder.Stamp | null) {
-    if (!manifest) {
-      return seed?.preset === preset ? mapSelection(seed.selection) : null;
-    }
-    try {
-      const choice = { preset, customize: defaults.reverseGeocoding.geocoder.customize };
-      return mapSelection(this.resolveSelection(manifest, choice));
-    } catch {
-      return null;
-    }
-  }
-
-  private async isCustom({ preset, customize }: SelectionChoice, manifest: geocoder.Manifest | null) {
+  private async isCustom({ preset, customize }: GeocoderChoice, manifest: geocoder.Manifest | null) {
     const seed = manifest ? null : await this.geocoderRepository.seedStamp(this.paths.seed);
-    return isCustomChoice(customize, this.presetDefaults(manifest, preset, seed), await this.lockedAxes());
+    return isCustomGeocoderChoice(
+      customize,
+      geocoderPresetDefaults(this.geocoderRepository, manifest, preset, seed),
+      lockedGeocoderAxes(await this.getResolvedConfig({ withCache: true })),
+    );
   }
 
   private servingSelection(config: GeocoderConfig, manifest: geocoder.Manifest | null) {
@@ -299,7 +235,7 @@ export class GeocoderService extends BaseService {
     this.enabled = config.enabled;
     this.configured = config;
     this.selectionError = undefined;
-    this.openError = undefined;
+    this.geocoderRepository.openError = undefined;
     if (!this.enabled) {
       await this.readerLock.acquire('reader', () => this.geocoderRepository.close());
       if (this.worker === ImmichWorker.Microservices) {
@@ -488,9 +424,9 @@ export class GeocoderService extends BaseService {
 
   private async openServing(badGeneration?: string, seedChoice?: SeedChoice) {
     try {
-      this.openError = await this.reloadReader(this.paths, seedChoice, badGeneration);
+      this.geocoderRepository.openError = await this.reloadReader(this.paths, seedChoice, badGeneration);
     } catch (error) {
-      this.openError = String(error);
+      this.geocoderRepository.openError = String(error);
       this.logger.error(`Opening geocoder dataset: ${error}`);
     }
   }
@@ -579,7 +515,7 @@ export class GeocoderService extends BaseService {
     let installQueued = false;
     let networkFilesystem = false;
     let unsafeLocks = false;
-    let error = this.openError ?? this.selectionError ?? state?.error;
+    let error = this.geocoderRepository.openError ?? this.selectionError ?? state?.error;
     if (config.enabled) {
       try {
         const volume = await this.geocoderRepository.disk(this.paths.root);
@@ -648,369 +584,6 @@ export class GeocoderService extends BaseService {
     }
   }
 
-  getLegacyCount() {
-    return this.assetJobRepository.countLegacyGeocodedPhotos();
-  }
-
-  async getPresets(dto: GeocoderPresetsQueryDto): Promise<GeocoderPresetsResponseDto> {
-    const config = await this.datasetConfig(true);
-    const customize = Object.fromEntries(
-      Object.keys(axes).map((axis) => [axis, dto[axis as keyof typeof axes] ?? null]),
-    ) as GeocoderConfig['customize'];
-    const online = (dto.updates ?? config.updates) === 'mirror';
-    const signal = AbortSignal.timeout(GEOCODER_VALIDATION_TIMEOUT);
-    const [target, volume] = await Promise.all([
-      online ? this.geocoderMirrorRepository.target(config.mirrorUrl, signal).catch(() => null) : null,
-      this.geocoderRepository.disk(this.paths.root).catch(() => null),
-    ]);
-    let manifest = online ? (target?.manifest ?? null) : await this.cachedManifest(config);
-    const seed = await this.geocoderRepository.seedInfo(this.paths.seed, this.paths.root, manifest);
-    const seedBytes = seed?.bytes ?? null;
-    const customized = isCustomized(customize);
-    const cards = () =>
-      Promise.all(
-        Object.values(GeocoderPreset).map((preset) =>
-          this.presetCard({ ...config, preset, customize }, manifest, seed?.stamp ?? null, seedBytes, target?.latest),
-        ),
-      );
-    let presets = await cards();
-    const malformedCatalog = !customized && presets.some((card) => card.error && !card.selection);
-    if (malformedCatalog) {
-      manifest = null;
-      presets = await cards();
-    }
-    const figures =
-      manifest && target && !customized && dto.includeNightly !== false
-        ? await this.nightlyFigures(config, target, dto.refreshNightly)
-        : undefined;
-    const locked = await this.lockedAxes();
-    const fileSet = Object.fromEntries(
-      Object.keys(axes).map((axis) => [axis, locked.has(axis) ? config.customize[axis as Axis] : null]),
-    ) as GeocoderConfig['customize'];
-    const base = manifest ?? (await this.cachedManifest(config));
-    for (const card of presets) {
-      card.nightlyBytes = figures?.[card.preset] ?? null;
-      card.custom = isCustomChoice(fileSet, this.presetDefaults(base, card.preset, seed?.stamp ?? null), locked);
-    }
-    return {
-      freeBytes: volume?.availableBytes ?? null,
-      seedDiskBytes: seedBytes,
-      catalogDate: manifest?.build.date ?? null,
-      seedDate: seed?.stamp.buildDate ?? null,
-      presets,
-      axes: Object.fromEntries(
-        Object.entries(axes).map(([axis, key]) => [axis, manifest ? this.axisValues(manifest, key) : []]),
-      ) as GeocoderPresetsResponseDto['axes'],
-      constraints: (manifest?.constraints ?? []).map(({ when, requires }) => ({
-        when: mapSelectionPart(when),
-        requires: mapSelectionPart(requires),
-      })),
-    };
-  }
-
-  private axisValues(manifest: geocoder.Manifest, key: keyof geocoder.Selection) {
-    const values = Object.entries(manifest.axes[key]?.values ?? {}) as [
-      string,
-      {
-        label?: string;
-        order?: number;
-        count?: number;
-        count_by_region?: Record<string, number>;
-        precision_m?: number;
-      },
-    ][];
-    return values
-      .filter(([value]) => key !== 'poi_tier' || value !== GEOCODER_HOST_ONLY_POI_TIER)
-      .toSorted(([, a], [, b]) => (a.order ?? 0) - (b.order ?? 0))
-      .map(([value, { label = value, count, count_by_region: countByRegion, precision_m: precisionMeters }]) => ({
-        value,
-        label,
-        count,
-        countByRegion,
-        precisionMeters,
-      }));
-  }
-
-  private nightlyFigures(
-    config: GeocoderConfig,
-    target: Awaited<ReturnType<GeocoderMirrorRepository['target']>>,
-    refresh = false,
-  ) {
-    const { mirrorUrl: mirror } = config;
-    const date = target.latest.latest;
-    if (this.nightlyCache?.mirror !== mirror || this.nightlyCache.date !== date) {
-      this.nightlyCache = { mirror, date, figures: {}, retryAfter: 0 };
-    }
-    const cache = this.nightlyCache;
-    if (cache.pending) {
-      return cache.pending;
-    }
-
-    const missing = Object.values(GeocoderPreset).filter((preset) => cache.figures[preset] === undefined);
-    if (missing.length === 0 || (!refresh && Date.now() < cache.retryAfter)) {
-      return cache.figures;
-    }
-
-    const signal = AbortSignal.timeout(GEOCODER_NIGHTLY_METADATA_TIMEOUT);
-    const deadline = new Promise<void>((resolve) => signal.addEventListener('abort', () => resolve(), { once: true }));
-    const read = async () => {
-      const hop = await this.geocoderMirrorRepository.patchHop(mirror, target, signal);
-      if (!hop) {
-        return;
-      }
-      await Promise.allSettled(
-        missing.map(async (preset) => {
-          const choice = { ...config, preset, customize: defaults.reverseGeocoding.geocoder.customize };
-          const wanted = this.resolveSelection(target.manifest, choice);
-          const budget = this.geocoderRepository.searchBudget(target.manifest, wanted);
-          if (!budget) {
-            return;
-          }
-          const request = {
-            latest: target.latest,
-            builds: { [date]: { manifest: target.manifest } },
-            wanted,
-            ...budget,
-            local: null,
-          };
-          const bytes = await this.nightlyBytes(choice, request, hop);
-          if (!signal.aborted && bytes !== null) {
-            cache.figures[preset] = bytes;
-          }
-        }),
-      );
-    };
-    cache.pending = Promise.race([read(), deadline])
-      .catch(() => {})
-      .then(() => {
-        cache.retryAfter = Date.now() + GEOCODER_NIGHTLY_RETRY_INTERVAL;
-        cache.pending = undefined;
-        return cache.figures;
-      });
-    return cache.pending;
-  }
-
-  private async nightlyBytes(config: GeocoderConfig, request: geocoder.PlanRequest, hop: NonNullable<PatchHop>) {
-    const { previousManifest, checksums } = hop;
-    const { latest, wanted } = request;
-    const build = request.builds[latest.latest];
-    const files = this.geocoderRepository.resolve(build.manifest, wanted, false);
-    const patchSizes: Record<string, number> = {};
-    for (const dir of new Set(Object.values(files.files).map(({ source }) => dirname(source)))) {
-      const path = `${dir}/patch.gcpatch`;
-      const size = await hop.size(path);
-      if (size === undefined) {
-        return null;
-      }
-      patchSizes[path] = size;
-    }
-    const plan = this.geocoderRepository.planUpdate({
-      ...request,
-      builds: { [latest.latest]: { ...build, checksums, patchSizes } },
-      local: {
-        buildDate: previousManifest.build.date,
-        buildVersion: previousManifest.build.version,
-        patchVersion: previousManifest.build.patch_version,
-        preset: config.preset,
-        selection: this.resolveSelection(previousManifest, config),
-      },
-    });
-    return plan.kind === 'patch' ? plan.bytes : null;
-  }
-
-  private async presetCard(
-    config: GeocoderConfig,
-    manifest: geocoder.Manifest | null,
-    seed: geocoder.Stamp | null,
-    seedBytes: number | null,
-    latest?: geocoder.PlanRequest['latest'],
-  ): Promise<PresetCard> {
-    const bundled = !!seed && this.geocoderRepository.matchesStamp(config, seed, null);
-    const card: PresetCard = {
-      preset: config.preset,
-      available: false,
-      bundled,
-      selection: null,
-      downloadBytes: null,
-      diskBytes: null,
-      updateBytes: null,
-      updateBytesPending: false,
-      nightlyBytes: null,
-      updateSeconds: null,
-      custom: false,
-    };
-    const fallback = bundled
-      ? { ...card, available: true, selection: mapSelection(seed.selection), diskBytes: seedBytes }
-      : card;
-    if (!manifest) {
-      return fallback;
-    }
-    const offered = manifest.presets.find(
-      ({ id, audience }) =>
-        id === config.preset && (Array.isArray(audience) ? audience.includes('immich') : audience === 'immich'),
-    );
-    if (!offered) {
-      return fallback;
-    }
-
-    try {
-      const wanted = this.resolveSelection(manifest, config);
-      const { date, version, patch_version } = manifest.build;
-      const budget = this.geocoderRepository.searchBudget(manifest, wanted);
-      const serving = this.geocoderRepository.serving();
-      let downloadBytes: number;
-      let diskBytes =
-        serving?.source === 'live' && this.geocoderRepository.matchesStamp(config, serving.stamp, manifest)
-          ? serving.bytes
-          : bundled
-            ? seedBytes
-            : null;
-      let updateBytes = null;
-      let updateBytesPending = false;
-      if (budget) {
-        const request: geocoder.PlanRequest = {
-          latest: latest ?? { latest: date, oldest_patches: date, build_version: version, patch_version },
-          builds: { [date]: { manifest } },
-          local: null,
-          wanted,
-          ...budget,
-        };
-        const plan = this.geocoderRepository.planUpdate(request);
-        if (plan.kind !== 'fresh') {
-          throw new Error(`Unexpected ${plan.kind} plan for a fresh install`);
-        }
-        downloadBytes = plan.bytes;
-        diskBytes ??= plan.disk.staging;
-        const updating = latest && serving && this.geocoderRepository.matchesStamp(config, serving.stamp, manifest);
-        const servingUpdate = updating ? await this.servingUpdateBytes(config.mirrorUrl, serving, request) : undefined;
-        updateBytes = servingUpdate
-          ? servingUpdate.bytes
-          : plan.disk.total + (await this.assemblyCopyBytes(this.paths.root, request, plan));
-        updateBytesPending = !!servingUpdate?.pending;
-      } else {
-        downloadBytes = this.geocoderRepository
-          .resolve(manifest, wanted, true)
-          .objects.reduce((sum, object) => sum + object.bytes, 0);
-      }
-      const preset = isEqual(wanted, offered.selections) ? offered : undefined;
-      const estimates =
-        preset && 'update_estimates' in preset
-          ? GeocoderUpdateEstimatesSchema.safeParse(preset.update_estimates).data
-          : null;
-      return {
-        ...card,
-        recommendedMemoryBytes:
-          preset &&
-          'recommended_memory_bytes' in preset &&
-          typeof preset.recommended_memory_bytes === 'number' &&
-          Number.isSafeInteger(preset.recommended_memory_bytes) &&
-          preset.recommended_memory_bytes >= 0
-            ? preset.recommended_memory_bytes
-            : undefined,
-
-        updateSeconds: estimates ? { ssd: estimates.ssd_seconds, hdd: estimates.hdd_seconds } : null,
-        available: true,
-        selection: mapSelection(wanted),
-        downloadBytes,
-        diskBytes,
-        updateBytes,
-        updateBytesPending,
-        ...(!budget && !bundled && { error: GEOCODER_SEARCH_SIZES_MISSING }),
-      };
-    } catch (error) {
-      return { ...card, available: true, error: errorMessage(error) };
-    }
-  }
-
-  private async servingUpdateRequest(
-    mirror: string,
-    serving: ServingGeneration,
-    fresh: geocoder.PlanRequest,
-    bad: boolean,
-  ) {
-    const date = fresh.latest.latest;
-    const previous = fresh.builds[date].manifest.build.previous;
-    const { local, baseCopyBytes } = await this.servingPlanInputs(serving, bad);
-    const request: geocoder.PlanRequest = {
-      ...fresh,
-      builds: { [date]: { ...fresh.builds[date] } },
-      // at the latest build, size the next update like the last one by planning from the build before
-      local: local && local.buildDate >= date && previous ? { ...local, buildDate: previous } : local,
-      baseCopyBytes,
-    };
-    const { wanted, searchBytes, searchScratch } = request;
-    const key = JSON.stringify([
-      mirror,
-      fresh.latest,
-      serving.name,
-      request.local,
-      baseCopyBytes,
-      wanted,
-      searchBytes,
-      searchScratch,
-    ]);
-    return { request, key };
-  }
-
-  private async servingUpdateBytes(
-    mirror: string,
-    serving: ServingGeneration,
-    fresh: geocoder.PlanRequest,
-  ): Promise<{ bytes: number | null; pending: boolean } | undefined> {
-    let inputs;
-    try {
-      const state = await this.systemMetadataRepository.get(stateKey);
-      inputs = {
-        state,
-        ...(await this.servingUpdateRequest(mirror, serving, fresh, await this.isBadGeneration(state))),
-      };
-    } catch (error) {
-      this.logger.debug(`Sizing the next update of the serving dataset: ${errorMessage(error)}`);
-      return { bytes: null, pending: false };
-    }
-    const { state, request, key } = inputs;
-    if (state?.servingUpdate?.key === key) {
-      const { bytes } = state.servingUpdate;
-      return bytes === null ? undefined : { bytes, pending: false };
-    }
-    if (this.servingUpdate?.key !== key) {
-      this.servingUpdate = { key, retryAfter: 0 };
-    }
-    const cache = this.servingUpdate;
-    if (cache.bytes === undefined && !cache.pending && Date.now() >= cache.retryAfter) {
-      cache.pending = this.sizeServingUpdate(mirror, request, AbortSignal.timeout(GEOCODER_UPDATE_CHAIN_TIMEOUT))
-        .then((bytes) => {
-          cache.bytes = bytes;
-        })
-        .catch((error: unknown) => {
-          this.logger.debug(`Sizing the next update of the serving dataset: ${errorMessage(error)}`);
-          cache.retryAfter = Date.now() + GEOCODER_NIGHTLY_RETRY_INTERVAL;
-        })
-        .finally(() => {
-          cache.pending = undefined;
-        });
-    }
-    if (cache.pending) {
-      const signal = AbortSignal.timeout(GEOCODER_NIGHTLY_METADATA_TIMEOUT);
-      const deadline = new Promise<void>((resolve) =>
-        signal.addEventListener('abort', () => resolve(), { once: true }),
-      );
-      await Promise.race([cache.pending, deadline]);
-    }
-    if (cache.bytes === null) {
-      return;
-    }
-    return { bytes: cache.bytes ?? null, pending: !!cache.pending };
-  }
-
-  private async sizeServingUpdate(mirror: string, request: geocoder.PlanRequest, signal: AbortSignal) {
-    await this.loadGeocoderChain(mirror, request, signal);
-    const plan = this.geocoderRepository.planUpdate(request);
-    return plan.kind === 'patch' || plan.kind === 'fresh'
-      ? plan.disk.total + (await this.assemblyCopyBytes(this.paths.root, request, plan))
-      : null;
-  }
-
   async createGeocodeRequest({
     requestId,
     preset,
@@ -1020,7 +593,7 @@ export class GeocoderService extends BaseService {
     if (!reverseGeocoding.enabled) {
       throw new BadRequestException('Reverse geocoding is disabled');
     }
-    if (!isSameChoice(reverseGeocoding.geocoder, { preset, customize })) {
+    if (!isSameGeocoderChoice(reverseGeocoding.geocoder, { preset, customize })) {
       throw new BadRequestException('Save this dataset selection before requesting a re-geocode');
     }
     await this.systemMetadataRepository.set(requestKey, {
@@ -1045,7 +618,7 @@ export class GeocoderService extends BaseService {
     }
     const { reverseGeocoding } = await this.getConfig({ withCache: false });
     const { target, reason } = await geocodingTarget(this.geocoderRepository, this.configRepository, reverseGeocoding);
-    if (reason === 'disabled' || !isSameChoice(reverseGeocoding.geocoder, request)) {
+    if (reason === 'disabled' || !isSameGeocoderChoice(reverseGeocoding.geocoder, request)) {
       this.logger.log(`Dropping geocoding request ${request.requestId}: the dataset selection changed`);
       await this.clearGeocodeRequest(request.requestId);
       return false;
@@ -1328,7 +901,7 @@ export class GeocoderService extends BaseService {
   ) {
     const { root } = this.paths;
     await this.openServing(state.badGeneration, await this.preferredSeed(config));
-    const bad = await this.isBadGeneration(state);
+    const bad = await isBadGeneration(this.geocoderRepository, root, state);
     if (repair && !(bad && repair === state.badGeneration)) {
       await save({ phase: GeocoderPhase.Ready });
       return JobStatus.Skipped;
@@ -1348,11 +921,11 @@ export class GeocoderService extends BaseService {
       latest,
       wanted,
       builds: { [latest.latest]: { manifest } },
-      ...(await this.servingPlanInputs(serving, bad)),
+      ...(await servingPlanInputs(this.geocoderRepository, root, serving, bad)),
       ...(budget ?? { searchBytes: 0, searchScratch: 0 }),
       availableBytes,
     };
-    await this.loadGeocoderChain(config.mirrorUrl, request, signal);
+    await loadGeocoderChain(this.geocoderRepository, this.geocoderMirrorRepository, config.mirrorUrl, request, signal);
     const auditInterval =
       serving && serving.bytes >= GEOCODER_WEEKLY_AUDIT_BYTES
         ? GEOCODER_AUDIT_INTERVAL.weeklyForMultiGigabyteReads
@@ -1363,7 +936,7 @@ export class GeocoderService extends BaseService {
       nightly &&
       serving &&
       !bad &&
-      !this.openError &&
+      !this.geocoderRepository.openError &&
       (!state.lastAudit ||
         utcDay(started.getTime()) - utcDay(Date.parse(state.lastAudit)) >=
           auditInterval / GEOCODER_AUDIT_INTERVAL.daily);
@@ -1392,7 +965,7 @@ export class GeocoderService extends BaseService {
       throw new Error(GEOCODER_SEARCH_SIZES_MISSING);
     }
 
-    const copyBytes = await this.assemblyCopyBytes(root, request, plan);
+    const copyBytes = await assemblyCopyBytes(this.geocoderRepository, root, request, plan);
     const requiredBytes = plan.disk.total + copyBytes;
     const shortfall = Math.max(0, requiredBytes - availableBytes);
     await save({ requiredBytes, shortfall });
@@ -1503,118 +1076,32 @@ export class GeocoderService extends BaseService {
         return;
       }
       const fresh = { latest, builds: { [latest.latest]: builds[latest.latest] }, local: null, wanted, ...budget };
-      const bad = await this.isBadGeneration(state);
-      const { request, key } = await this.servingUpdateRequest(config.mirrorUrl, serving, fresh, bad);
+      const { root } = this.paths;
+      const bad = await isBadGeneration(this.geocoderRepository, root, state);
+      const { request, key } = await servingUpdateRequest(
+        this.geocoderRepository,
+        root,
+        config.mirrorUrl,
+        serving,
+        fresh,
+        bad,
+      );
       if (state.servingUpdate?.key === key) {
         return;
       }
       const chain = AbortSignal.any([signal, AbortSignal.timeout(GEOCODER_UPDATE_CHAIN_TIMEOUT)]);
-      await save({ servingUpdate: { key, bytes: await this.sizeServingUpdate(config.mirrorUrl, request, chain) } });
+      const bytes = await sizeServingUpdate(
+        this.geocoderRepository,
+        this.geocoderMirrorRepository,
+        root,
+        config.mirrorUrl,
+        request,
+        chain,
+      );
+      await save({ servingUpdate: { key, bytes } });
     } catch (error) {
       this.logger.debug(`Sizing the next update of the serving dataset: ${errorMessage(error)}`);
     }
-  }
-
-  private async isBadGeneration(state: State | null) {
-    if (!state?.badGeneration) {
-      return false;
-    }
-
-    const pointer = await this.geocoderRepository.current(this.paths.root);
-    return pointer ? pointer === state.badGeneration : state.badGeneration.startsWith('bundled-');
-  }
-
-  private async servingPlanInputs(serving: ServingGeneration | null, bad: boolean) {
-    const { root } = this.paths;
-    return {
-      local: bad || this.openError ? null : (serving?.stamp ?? null),
-      baseCopyBytes:
-        serving && !(await this.geocoderRepository.canLink(root, join(serving.path, '.generation.json')))
-          ? serving.dataBytes
-          : 0,
-    };
-  }
-
-  private async loadGeocoderChain(base: string, request: geocoder.PlanRequest, signal: AbortSignal) {
-    let date = request.latest.latest;
-    while (true) {
-      signal.throwIfAborted();
-      const decision = this.geocoderRepository.planUpdate(request);
-      if (decision.kind !== 'fresh') {
-        return;
-      }
-      const build = request.builds[date];
-      const prefix = `builds/${date}/`;
-      switch (decision.reason) {
-        case 'checksum': {
-          if (build.checksums !== undefined) {
-            return;
-          }
-          const checksums = await this.geocoderMirrorRepository.readText(base, prefix + 'checksums.sha256', signal);
-          if (!checksums) {
-            return;
-          }
-          build.checksums = checksums;
-          break;
-        }
-        case 'patch': {
-          if (build.patchSizes) {
-            return;
-          }
-          const files = this.geocoderRepository.resolve(build.manifest, request.wanted, false);
-          build.patchSizes = {};
-          for (const dir of new Set(Object.values(files.files).map(({ source }) => dirname(source)))) {
-            const path = `${dir}/patch.gcpatch`;
-            const size = await this.geocoderMirrorRepository.size(base, prefix + path, signal);
-            if (size !== undefined) {
-              build.patchSizes[path] = size;
-            }
-          }
-          break;
-        }
-        case 'chain': {
-          const previous = build.manifest.build.previous;
-          if (!previous || previous <= request.local!.buildDate || previous >= date || request.builds[previous]) {
-            return;
-          }
-          const manifest = await this.geocoderMirrorRepository.readText(
-            base,
-            `builds/${previous}/configurations.json`,
-            signal,
-          );
-          if (!manifest) {
-            return;
-          }
-          request.builds[previous] = { manifest: JSON.parse(manifest) };
-          date = previous;
-          break;
-        }
-        default: {
-          return;
-        }
-      }
-    }
-  }
-
-  private async assemblyCopyBytes(
-    root: string,
-    request: geocoder.PlanRequest,
-    plan: Extract<geocoder.UpdatePlan, { kind: 'patch' | 'fresh' }>,
-  ) {
-    if (await this.geocoderRepository.canLink(root)) {
-      return 0;
-    }
-    const dates = plan.kind === 'patch' ? plan.dates : [request.latest.latest];
-    return Math.max(
-      ...dates.map((date) => {
-        const { files } = this.geocoderRepository.resolve(
-          request.builds[date].manifest,
-          request.wanted,
-          plan.kind === 'fresh',
-        );
-        return Object.values(files).reduce((bytes, file) => bytes + file.size, 0);
-      }),
-    );
   }
 
   private async patch(

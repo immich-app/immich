@@ -99,6 +99,7 @@ const exitCode = (child: ChildProcess) =>
 
 @Injectable()
 export class GeocoderRepository {
+  openError?: string;
   private reader?: Reader;
   private writer?: FileHandle;
   private parsedManifest?: { file: string; version: string; value: CachedManifest };

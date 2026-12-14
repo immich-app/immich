@@ -11,7 +11,8 @@ import { GeocoderMirrorRepository, type DatasetManifest } from 'src/repositories
 import { GeocoderRepository } from 'src/repositories/geocoder.repository.js';
 import { LoggingRepository } from 'src/repositories/logging.repository.js';
 import { ProcessRepository } from 'src/repositories/process.repository.js';
-import { GeocoderService } from 'src/services/geocoder.service.js';
+import { GeocoderPresetService } from 'src/services/geocoder-preset.service.js';
+import { assemblyCopyBytes, loadGeocoderChain } from 'src/utils/geocoder-dataset.js';
 import { mockEnvData } from 'test/repositories/config.repository.mock.js';
 import { newTestService } from 'test/utils.js';
 
@@ -29,7 +30,6 @@ describe(GeocoderMirrorRepository.name, () => {
   let base: string;
   const mirror = new GeocoderMirrorRepository();
   const datasets = new GeocoderRepository(new ProcessRepository(), LoggingRepository.create());
-  const service = newTestService(GeocoderService, { geocoder: datasets, geocoderMirror: mirror }).sut;
   const signal = new AbortController().signal;
   const put = async (path: string, content: string | Buffer) => {
     await mkdir(dirname(join(root, path)), { recursive: true });
@@ -108,7 +108,7 @@ describe(GeocoderMirrorRepository.name, () => {
   it.each([true, false])(
     'should size a single update from the previous build when its patch exists: %s',
     async (present) => {
-      const { sut, mocks } = newTestService(GeocoderService, { geocoderMirror: mirror, geocoder: datasets });
+      const { sut, mocks } = newTestService(GeocoderPresetService, { geocoderMirror: mirror, geocoder: datasets });
       const config = structuredClone(defaults);
       config.reverseGeocoding.geocoder.mirrorUrl = base;
       vi.spyOn(sut, 'getConfig').mockResolvedValue(config);
@@ -155,7 +155,7 @@ describe(GeocoderMirrorRepository.name, () => {
 
   it('should resolve large manifest sizes and walk retained patches', async () => {
     const input = await request();
-    await service['loadGeocoderChain'](base, input, signal);
+    await loadGeocoderChain(datasets, mirror, base, input, signal);
     expect(await datasets.plan(input)).toMatchObject({
       kind: 'patch',
       dates: [second, latest],
@@ -171,7 +171,7 @@ describe(GeocoderMirrorRepository.name, () => {
   ])('should fall back to a full download for a pruned %s', async (file, reason) => {
     const input = await request();
     await rm(join(root, 'builds', file));
-    await service['loadGeocoderChain'](base, input, signal);
+    await loadGeocoderChain(datasets, mirror, base, input, signal);
     expect(await datasets.plan(input)).toMatchObject({ kind: 'fresh', reason });
   });
 
@@ -182,20 +182,20 @@ describe(GeocoderMirrorRepository.name, () => {
     } else {
       input.latest.oldest_patches = latest;
     }
-    await service['loadGeocoderChain'](base, input, signal);
+    await loadGeocoderChain(datasets, mirror, base, input, signal);
     expect(await datasets.plan(input)).toMatchObject({ kind: 'fresh', reason });
   });
 
   it('should budget the largest extra assembly copy when staging cannot hard-link', async () => {
     const input = await request();
-    await service['loadGeocoderChain'](base, input, signal);
+    await loadGeocoderChain(datasets, mirror, base, input, signal);
     const plan = await datasets.plan(input);
     assert.ok(plan.kind === 'patch');
     await datasets.withWriter(root, async () => {
-      expect(await service['assemblyCopyBytes'](root, input, plan)).toBe(0);
+      expect(await assemblyCopyBytes(datasets, root, input, plan)).toBe(0);
       const probe = vi.spyOn(datasets, 'canLink').mockResolvedValue(false);
       try {
-        expect(await service['assemblyCopyBytes'](root, input, plan)).toBe(5 * GiB);
+        expect(await assemblyCopyBytes(datasets, root, input, plan)).toBe(5 * GiB);
       } finally {
         probe.mockRestore();
       }
@@ -257,7 +257,7 @@ describe(GeocoderMirrorRepository.name, () => {
   it.each([{}, { ...manifest(latest, second), files: {} }])(
     'should keep local seed figures after a mirror serves an invalid catalog',
     async (broken) => {
-      const { sut, mocks } = newTestService(GeocoderService, { geocoderMirror: mirror, geocoder: datasets });
+      const { sut, mocks } = newTestService(GeocoderPresetService, { geocoderMirror: mirror, geocoder: datasets });
       const config = structuredClone(defaults);
       config.reverseGeocoding.geocoder.mirrorUrl = 'https://example.test';
       vi.spyOn(sut, 'getConfig').mockResolvedValue(config);
@@ -292,7 +292,7 @@ describe(GeocoderMirrorRepository.name, () => {
   });
 
   it('should keep the free space figure of each row while an install waits or writes', async () => {
-    const { sut, mocks } = newTestService(GeocoderService, { geocoderMirror: mirror, geocoder: datasets });
+    const { sut, mocks } = newTestService(GeocoderPresetService, { geocoderMirror: mirror, geocoder: datasets });
     const config = structuredClone(defaults);
     config.reverseGeocoding.geocoder.mirrorUrl = base;
     vi.spyOn(sut, 'getConfig').mockResolvedValue(config);
@@ -314,7 +314,7 @@ describe(GeocoderMirrorRepository.name, () => {
   });
 
   it('should size a missing dataset folder without creating it', async () => {
-    const { sut, mocks } = newTestService(GeocoderService, { geocoderMirror: mirror, geocoder: datasets });
+    const { sut, mocks } = newTestService(GeocoderPresetService, { geocoderMirror: mirror, geocoder: datasets });
     const config = structuredClone(defaults);
     config.reverseGeocoding.geocoder.mirrorUrl = base;
     vi.spyOn(sut, 'getConfig').mockResolvedValue(config);
