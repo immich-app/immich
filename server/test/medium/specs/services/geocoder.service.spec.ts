@@ -1,6 +1,6 @@
 import type { Kysely } from 'kysely';
 import { randomUUID } from 'node:crypto';
-import { GeocoderCleanupDelay } from 'src/constants.js';
+import { GEOCODER_CLEANUP_DELAY } from 'src/constants.js';
 import { DATABASE_PARAMETER_CHUNK_SIZE } from 'src/decorators.js';
 import { defaults } from 'src/dtos/config.dto.js';
 import {
@@ -391,7 +391,7 @@ describe('the seed place search index', () => {
       datasets.indexBytes.mockImplementation((path) =>
         Promise.resolve(path === index && disk.seedIndex ? 60_000_000 : null),
       );
-      datasets.currentSince.mockResolvedValue(Date.now() - GeocoderCleanupDelay - 1000);
+      datasets.currentSince.mockResolvedValue(Date.now() - GEOCODER_CLEANUP_DELAY - 1000);
       datasets.close.mockImplementation(() => {
         reader.serving = null;
         reader.search = false;

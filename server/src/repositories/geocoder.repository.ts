@@ -19,11 +19,11 @@ import {
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
-  GeocoderLinkProbeStaleAge,
-  GeocoderNetworkFilesystems,
-  GeocoderPlaceSearchLimit,
-  GeocoderSeedSearchDir,
-  GeocoderSmokeCities,
+  GEOCODER_LINK_PROBE_STALE_AGE,
+  GEOCODER_NETWORK_FILESYSTEMS,
+  GEOCODER_PLACE_SEARCH_LIMIT,
+  GEOCODER_SEED_SEARCH_DIR,
+  GEOCODER_SMOKE_CITIES,
 } from 'src/constants.js';
 import { type DatasetManifest, type GeocoderConfig } from 'src/repositories/geocoder-mirror.repository.js';
 import { LoggingRepository } from 'src/repositories/logging.repository.js';
@@ -63,7 +63,7 @@ const isMissing = (error: unknown) => (error as NodeJS.ErrnoException).code === 
 const linkProbeName = () => `.link-probe-${Date.now()}-${randomUUID()}`;
 const linkProbeStart = (name: string) => Number(/^\.link-probe-(\d+)-/.exec(name)?.[1] ?? NaN);
 const sweepLinkProbes = async (dir: string) => {
-  const staleBefore = Date.now() - GeocoderLinkProbeStaleAge;
+  const staleBefore = Date.now() - GEOCODER_LINK_PROBE_STALE_AGE;
   for (const entry of await readdir(dir)) {
     if (linkProbeStart(entry) < staleBefore) {
       await rm(join(dir, entry), { force: true });
@@ -145,7 +145,7 @@ export class GeocoderRepository {
 
     const response = await reader.handle.searchPlaces(
       name,
-      GeocoderPlaceSearchLimit,
+      GEOCODER_PLACE_SEARCH_LIMIT,
       reader.searchEngine === 'v3' ? options : undefined,
     );
     return JSON.parse(response);
@@ -177,7 +177,7 @@ export class GeocoderRepository {
     }
 
     const { files } = stamp as geocoder.Stamp & { files: Record<string, { size: number }> };
-    const external = join(root, GeocoderSeedSearchDir);
+    const external = join(root, GEOCODER_SEED_SEARCH_DIR);
     const usingExternal = this.reader?.path === seed && this.reader.indexDir === external;
     const shipped = usingExternal ? null : await this.measureIndex(join(seed, 'search'));
     const measured = shipped === null ? await this.measureIndex(external) : shipped;
@@ -372,7 +372,7 @@ export class GeocoderRepository {
   }
 
   async openSeed({ root, seed }: DatasetPaths) {
-    const external = join(root, GeocoderSeedSearchDir);
+    const external = join(root, GEOCODER_SEED_SEARCH_DIR);
     const reader = await this.openReader(seed, 'bundled', 'bundled');
     await this.replaceReader(reader);
     const missingShippedIndex = await stat(join(seed, 'search'))
@@ -467,7 +467,7 @@ export class GeocoderRepository {
   async disk(root: string): Promise<{ availableBytes: number; network: boolean; unsafeLocks?: boolean }> {
     try {
       const { type, bsize, bavail } = await statfs(root);
-      const network = GeocoderNetworkFilesystems.has(type >>> 0);
+      const network = GEOCODER_NETWORK_FILESYSTEMS.has(type >>> 0);
       const unsafeLocks =
         network &&
         !hasSharedGeocoderLocks(await realpath(root), await readFile('/proc/self/mountinfo', 'utf8').catch(() => ''));
@@ -571,7 +571,7 @@ export class GeocoderRepository {
     shipped: boolean,
     retained: string[],
   ) {
-    const [landLat, landLon, query] = GeocoderSmokeCities[stamp.selection.region] ?? GeocoderSmokeCities.planet;
+    const [landLat, landLon, query] = GEOCODER_SMOKE_CITIES[stamp.selection.region] ?? GEOCODER_SMOKE_CITIES.planet;
     const previous = await this.current(root);
     await geocoder.publish(
       root,

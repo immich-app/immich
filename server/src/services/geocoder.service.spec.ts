@@ -2,11 +2,11 @@ import type { geocoder } from '@immich/native-core';
 import { BadRequestException } from '@nestjs/common';
 import assert from 'node:assert/strict';
 import {
-  GeocoderCleanupDelay,
-  GeocoderPlaceSearchBuildingWarning,
-  GeocoderPlaceSearchWarning,
-  GeocoderSearchSizesMissing,
-  GeocoderSelectionUnpublished,
+  GEOCODER_CLEANUP_DELAY,
+  GEOCODER_PLACE_SEARCH_BUILDING_WARNING,
+  GEOCODER_PLACE_SEARCH_WARNING,
+  GEOCODER_SEARCH_SIZES_MISSING,
+  GEOCODER_SELECTION_UNPUBLISHED,
 } from 'src/constants.js';
 import { defaults, type SystemConfig } from 'src/dtos/config.dto.js';
 import {
@@ -358,7 +358,7 @@ describe(GeocoderService.name, () => {
     mocks.geocoder.hasPlaceSearch.mockReturnValue(false);
     expect(await sut.getStatus()).toMatchObject({
       serving: { name: serving.name },
-      error: GeocoderPlaceSearchWarning,
+      error: GEOCODER_PLACE_SEARCH_WARNING,
     });
     mocks.geocoder.serving.mockReturnValue(null);
     const status = await sut.getStatus();
@@ -505,7 +505,7 @@ describe(GeocoderService.name, () => {
       return Promise.resolve();
     });
 
-    await expect(sut.update({})).rejects.toThrow(GeocoderSelectionUnpublished);
+    await expect(sut.update({})).rejects.toThrow(GEOCODER_SELECTION_UNPUBLISHED);
 
     const status = await sut.getStatus();
     expect(status).toMatchObject({ phase: GeocoderPhase.Error, selectionUnpublished: true });
@@ -608,7 +608,7 @@ describe(GeocoderService.name, () => {
   it('ends an install before staging if the mirror lacks search sizes', async () => {
     const { sut, mocks } = setup();
     mocks.geocoder.searchBudget.mockReturnValue(null);
-    await expect(sut.update({})).rejects.toThrow(GeocoderSearchSizesMissing);
+    await expect(sut.update({})).rejects.toThrow(GEOCODER_SEARCH_SIZES_MISSING);
     expect(mocks.geocoderMirror.download).not.toHaveBeenCalled();
   });
 
@@ -1510,7 +1510,7 @@ const removesRetired = () => {
   const context = setup();
   context.mocks.geocoder.current.mockResolvedValue('current');
   context.mocks.geocoder.generations.mockResolvedValue(['current', 'previous']);
-  context.mocks.geocoder.retiredAt.mockResolvedValue(Date.now() - GeocoderCleanupDelay - 1000);
+  context.mocks.geocoder.retiredAt.mockResolvedValue(Date.now() - GEOCODER_CLEANUP_DELAY - 1000);
   context.mocks.geocoder.removeGeneration.mockResolvedValue(true);
   return context;
 };
@@ -1699,21 +1699,21 @@ describe('seed place search', () => {
     const { sut, mocks } = seedSetup();
     expect(await sut.getStatus()).toMatchObject({
       placeSearch: GeocoderPlaceSearch.Unavailable,
-      error: GeocoderPlaceSearchWarning,
+      error: GEOCODER_PLACE_SEARCH_WARNING,
     });
     mocks.systemMetadata.get.mockResolvedValue({
       seedSearch: { name: serving.name, state: GeocoderPlaceSearch.Building },
     });
     expect(await sut.getStatus()).toMatchObject({
       placeSearch: GeocoderPlaceSearch.Building,
-      error: GeocoderPlaceSearchBuildingWarning,
+      error: GEOCODER_PLACE_SEARCH_BUILDING_WARNING,
     });
     mocks.systemMetadata.get.mockResolvedValue({
       seedSearch: { name: serving.name, state: GeocoderPlaceSearch.Error, error: 'sort failed' },
     });
     expect(await sut.getStatus()).toMatchObject({
       placeSearch: GeocoderPlaceSearch.Error,
-      error: `${GeocoderPlaceSearchWarning} sort failed`,
+      error: `${GEOCODER_PLACE_SEARCH_WARNING} sort failed`,
     });
     mocks.systemMetadata.get.mockResolvedValue({
       seedSearch: { name: 'bundled-2026-11-01', state: GeocoderPlaceSearch.Building },
@@ -1727,7 +1727,7 @@ describe('seed place search', () => {
 
   describe('clean-up', () => {
     it('removes the seed index once the live generation has served past the delay', async () => {
-      const { sut, mocks } = sweepSetup(GeocoderCleanupDelay + 1000);
+      const { sut, mocks } = sweepSetup(GEOCODER_CLEANUP_DELAY + 1000);
       await sut.cleanup();
       expect(mocks.geocoder.indexBytes).toHaveBeenCalledWith('/datasets/seed-search');
       expect(mocks.geocoder.remove).toHaveBeenCalledWith('/datasets/seed-search');
@@ -1742,13 +1742,13 @@ describe('seed place search', () => {
     });
 
     it('keeps the seed index on a network filesystem', async () => {
-      const { sut, mocks } = sweepSetup(GeocoderCleanupDelay + 1000, true);
+      const { sut, mocks } = sweepSetup(GEOCODER_CLEANUP_DELAY + 1000, true);
       await sut.cleanup();
       expect(mocks.geocoder.remove).not.toHaveBeenCalledWith('/datasets/seed-search');
     });
 
     it('tells admins to refresh the space figures once it removes the seed index', async () => {
-      const { sut, mocks } = sweepSetup(GeocoderCleanupDelay + 1000);
+      const { sut, mocks } = sweepSetup(GEOCODER_CLEANUP_DELAY + 1000);
       const admins = mockAdmins(mocks.user);
       await sut.cleanup();
       expect(mocks.resource.send).toHaveBeenCalledExactlyOnceWith({
@@ -1817,7 +1817,7 @@ describe('seed place search', () => {
     });
 
     it('keeps the seed index while the bundled dataset serves', async () => {
-      const { sut, mocks } = sweepSetup(GeocoderCleanupDelay + 1000);
+      const { sut, mocks } = sweepSetup(GEOCODER_CLEANUP_DELAY + 1000);
       mocks.geocoder.serving.mockReturnValue(serving);
       await sut.cleanup();
       expect(mocks.geocoder.remove).not.toHaveBeenCalledWith('/datasets/seed-search');
@@ -2064,7 +2064,7 @@ describe('geocoder presets', () => {
       downloadBytes: 456,
       diskBytes: null,
       updateBytes: null,
-      error: GeocoderSearchSizesMissing,
+      error: GEOCODER_SEARCH_SIZES_MISSING,
     });
     expect(mocks.geocoder.planUpdate).not.toHaveBeenCalled();
   });
@@ -2486,7 +2486,7 @@ describe('geocoder presets', () => {
   it.each([
     {
       reason: 'landmarks-needs-admin-minimal: The landmarks tier is the smallest mode its own',
-      error: GeocoderSelectionUnpublished,
+      error: GEOCODER_SELECTION_UNPUBLISHED,
     },
     { reason: 'unknown region: mars', error: 'unknown region: mars' },
   ])('applies the Customise overrides and reports $reason as $error', async ({ reason, error }) => {

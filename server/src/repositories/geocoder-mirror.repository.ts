@@ -12,7 +12,7 @@ import type { ReadableStream } from 'node:stream/web';
 import { fileURLToPath } from 'node:url';
 import { createZstdDecompress } from 'node:zlib';
 import { z } from 'zod';
-import { GeocoderConcurrentDownloads } from 'src/constants.js';
+import { GEOCODER_CONCURRENT_DOWNLOADS } from 'src/constants.js';
 import type { SystemConfig } from 'src/dtos/config.dto.js';
 
 export type GeocoderConfig = SystemConfig['reverseGeocoding']['geocoder'] & { enabled: boolean };
@@ -226,7 +226,7 @@ export class GeocoderMirrorRepository {
       }
     };
     const results = await Promise.allSettled(
-      Array.from({ length: GeocoderConcurrentDownloads }, () =>
+      Array.from({ length: GEOCODER_CONCURRENT_DOWNLOADS }, () =>
         transfer().catch((error: unknown) => {
           cancel.abort(error);
           throw error;

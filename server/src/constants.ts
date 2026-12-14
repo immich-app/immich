@@ -12,31 +12,6 @@ import {
 } from 'src/enum.js';
 import { Resource } from 'src/resource-paths.js';
 
-export const GeocoderPlaceSearchLimit = 20;
-export const GeocoderConcurrentDownloads = 4;
-export const GeocoderHostOnlyPoiTier = 'everything';
-export const GeocoderReconcileCron = '*/5 * * * *';
-export const GeocoderProgressInterval = 3000;
-export const GeocoderProgressExpiry = 3 * GeocoderProgressInterval;
-export const GeocoderNightlyRetryInterval = 5000;
-export const GeocoderNightlyMetadataTimeout = 1500;
-export const GeocoderValidationTimeout = 30_000;
-export const GeocoderUpdateChainTimeout = 30_000;
-export const GeocodingRequestHistorySize = 1000;
-export const GeocodingRetry = {
-  attempts: 6,
-  backoff: { type: 'exponential', delay: Duration.fromObject({ seconds: 10 }).as('milliseconds') },
-} as const;
-export const GeocoderCleanupDelay = Duration.fromObject({ hours: 1 }).as('milliseconds');
-// A link probe lasts milliseconds, so one this old was left by a process that stopped mid-probe.
-export const GeocoderLinkProbeStaleAge = Duration.fromObject({ minutes: 10 }).as('milliseconds');
-export const GeocoderSeedSearchDir = 'seed-search';
-export const GeocoderWeeklyAuditBytes = 1024 ** 3;
-export const GeocoderAuditInterval = {
-  daily: Duration.fromObject({ days: 1 }).as('milliseconds'),
-  weeklyForMultiGigabyteReads: Duration.fromObject({ weeks: 1 }).as('milliseconds'),
-};
-
 export const IMMICH_SERVER_START = 'Immich Server is listening';
 
 export const ErrorMessages = {
@@ -349,7 +324,32 @@ export const AV1_LEVELS: CodecLevel[] = [
   { maxFrame: 35_651_584, maxRate: 4_278_190_080, token: '18M' }, // 6.2
 ];
 
-export const GeocoderSmokeCities: Record<string, [number, number, string]> = {
+export const GEOCODER_PLACE_SEARCH_LIMIT = 20;
+export const GEOCODER_CONCURRENT_DOWNLOADS = 4;
+export const GEOCODER_HOST_ONLY_POI_TIER = 'everything';
+export const GEOCODER_RECONCILE_CRON = '*/5 * * * *';
+export const GEOCODER_PROGRESS_INTERVAL = 3000;
+export const GEOCODER_PROGRESS_EXPIRY = 3 * GEOCODER_PROGRESS_INTERVAL;
+export const GEOCODER_NIGHTLY_RETRY_INTERVAL = 5000;
+export const GEOCODER_NIGHTLY_METADATA_TIMEOUT = 1500;
+export const GEOCODER_VALIDATION_TIMEOUT = 30_000;
+export const GEOCODER_UPDATE_CHAIN_TIMEOUT = 30_000;
+export const GEOCODING_REQUEST_HISTORY_SIZE = 1000;
+export const GEOCODING_RETRY = {
+  attempts: 6,
+  backoff: { type: 'exponential', delay: Duration.fromObject({ seconds: 10 }).as('milliseconds') },
+} as const;
+export const GEOCODER_CLEANUP_DELAY = Duration.fromObject({ hours: 1 }).as('milliseconds');
+// A link probe lasts milliseconds, so one this old was left by a process that stopped mid-probe.
+export const GEOCODER_LINK_PROBE_STALE_AGE = Duration.fromObject({ minutes: 10 }).as('milliseconds');
+export const GEOCODER_SEED_SEARCH_DIR = 'seed-search';
+export const GEOCODER_WEEKLY_AUDIT_BYTES = 1024 ** 3;
+export const GEOCODER_AUDIT_INTERVAL = {
+  daily: Duration.fromObject({ days: 1 }).as('milliseconds'),
+  weeklyForMultiGigabyteReads: Duration.fromObject({ weeks: 1 }).as('milliseconds'),
+};
+
+export const GEOCODER_SMOKE_CITIES: Record<string, [number, number, string]> = {
   africa: [-33.92, 18.42, 'Cape Town'],
   antarctica: [-77.85, 166.67, 'McMurdo'],
   asia: [35.68, 139.69, 'Tokyo'],
@@ -361,12 +361,12 @@ export const GeocoderSmokeCities: Record<string, [number, number, string]> = {
   planet: [48.86, 2.35, 'Paris'],
 };
 
-export const GeocoderNetworkFilesystems = new Set([0x69_69, 0xff_53_4d_42, 0xfe_53_4d_42]);
-export const GeocoderPlaceSearchWarning =
+export const GEOCODER_NETWORK_FILESYSTEMS = new Set([0x69_69, 0xff_53_4d_42, 0xfe_53_4d_42]);
+export const GEOCODER_PLACE_SEARCH_WARNING =
   'The serving dataset has no usable place search index, so place search finds no places.';
-export const GeocoderPlaceSearchBuildingWarning =
+export const GEOCODER_PLACE_SEARCH_BUILDING_WARNING =
   'The place search index of the bundled dataset is being built. Place search finds no places until it is ready.';
-export const GeocoderSearchSizesMissing = 'The mirror has no search index sizes for this selection';
-export const GeocoderSelectionUnpublished = 'The mirror does not publish this combination of options';
-export const GeocoderLockWarning =
+export const GEOCODER_SEARCH_SIZES_MISSING = 'The mirror has no search index sizes for this selection';
+export const GEOCODER_SELECTION_UNPUBLISHED = 'The mirror does not publish this combination of options';
+export const GEOCODER_LOCK_WARNING =
   'Multi-host geocoder volumes need server-side file locks. This mount keeps only the current and previous generations.';

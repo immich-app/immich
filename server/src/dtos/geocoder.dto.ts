@@ -1,7 +1,7 @@
 import type { geocoder } from '@immich/native-core';
 import { createZodDto } from '@immich/nestjs-standard-schema/zod';
 import z from 'zod';
-import { GeocoderProgressExpiry } from 'src/constants.js';
+import { GEOCODER_PROGRESS_EXPIRY } from 'src/constants.js';
 import { GeocoderCustomizeSchema } from 'src/dtos/config.dto.js';
 import {
   GeocoderPhase,
@@ -271,7 +271,7 @@ export function mapGeocoderStatus(
 ): GeocoderStatusResponseDto {
   const stale =
     state?.phase === GeocoderPhase.Downloading &&
-    (!state.heartbeatAt || Date.now() - state.heartbeatAt > GeocoderProgressExpiry);
+    (!state.heartbeatAt || Date.now() - state.heartbeatAt > GEOCODER_PROGRESS_EXPIRY);
   const phase = stale ? undefined : state?.phase;
   return {
     ...config,

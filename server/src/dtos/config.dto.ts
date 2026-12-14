@@ -2,7 +2,7 @@ import { createZodDto } from '@immich/nestjs-standard-schema/zod';
 import { CronExpression } from '@nestjs/schedule';
 import { validateCronExpression } from 'cron';
 import z from 'zod';
-import { GeocoderHostOnlyPoiTier } from 'src/constants.js';
+import { GEOCODER_HOST_ONLY_POI_TIER } from 'src/constants.js';
 import {
   AudioCodec,
   AudioCodecSchema,
@@ -64,7 +64,7 @@ export const GeocoderCustomizeSchema = z
     mode: geocoderAxis.describe('Coverage override'),
     quality: geocoderAxis.describe('Precision override'),
     poiTier: geocoderAxis
-      .refine((value) => value !== GeocoderHostOnlyPoiTier, 'This POI tier is only built for hosted search')
+      .refine((value) => value !== GEOCODER_HOST_ONLY_POI_TIER, 'This POI tier is only built for hosted search')
       .describe('POI tier override'),
     water: geocoderAxis.describe('Water override'),
     names: geocoderAxis.describe('Names override'),

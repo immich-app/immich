@@ -1,6 +1,6 @@
 import { ModuleRef } from '@nestjs/core';
 import { Queue } from 'bullmq';
-import { GeocoderCleanupDelay, GeocodingRequestHistorySize } from 'src/constants.js';
+import { GEOCODER_CLEANUP_DELAY, GEOCODING_REQUEST_HISTORY_SIZE } from 'src/constants.js';
 import { JobName, QueueCleanType, QueueName } from 'src/enum.js';
 import { ConfigRepository } from 'src/repositories/config.repository.js';
 import { EventRepository } from 'src/repositories/event.repository.js';
@@ -36,7 +36,7 @@ describe(JobRepository.name, () => {
     const retry = { attempts: 6, backoff: { type: 'exponential', delay: 10_000 } };
     expect(sut['getJobOptions']({ name: JobName.AssetGeocodeQueueAll, data })).toEqual({
       jobId: 'geocode-abc',
-      removeOnComplete: { count: GeocodingRequestHistorySize },
+      removeOnComplete: { count: GEOCODING_REQUEST_HISTORY_SIZE },
       removeOnFail: true,
       ...retry,
     });
@@ -102,8 +102,8 @@ describe(JobRepository.name, () => {
   it('delays and deduplicates cleanup until after the retirement grace period', () => {
     const sut = newJobRepository(newFailedQueue(0));
     expect(sut['getJobOptions']({ name: JobName.GeocoderCleanup })).toEqual({
-      delay: GeocoderCleanupDelay,
-      deduplication: { id: JobName.GeocoderCleanup, ttl: GeocoderCleanupDelay },
+      delay: GEOCODER_CLEANUP_DELAY,
+      deduplication: { id: JobName.GeocoderCleanup, ttl: GEOCODER_CLEANUP_DELAY },
     });
   });
 

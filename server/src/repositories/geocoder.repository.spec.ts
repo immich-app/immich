@@ -3,7 +3,7 @@ import { fork, type ChildProcess } from 'node:child_process';
 import { link, mkdir, mkdtemp, readFile, readdir, rm, utimes, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
-import { GeocoderLinkProbeStaleAge } from 'src/constants.js';
+import { GEOCODER_LINK_PROBE_STALE_AGE } from 'src/constants.js';
 import { defaults } from 'src/dtos/config.dto.js';
 import type { DatasetManifest } from 'src/repositories/geocoder-mirror.repository.js';
 import { GeocoderRepository } from 'src/repositories/geocoder.repository.js';
@@ -60,7 +60,7 @@ describe(GeocoderRepository.name, () => {
 
   it('judges a link probe by the local time in its name, not by a file server clock that runs behind', async () => {
     const now = Date.now();
-    const old = now - GeocoderLinkProbeStaleAge - 1000;
+    const old = now - GEOCODER_LINK_PROBE_STALE_AGE - 1000;
     const [stale, staleSource, running] = [
       `.link-probe-${old}-a`,
       `.link-probe-${old}-a.source`,
@@ -114,7 +114,7 @@ describe(GeocoderRepository.name, () => {
 
   it('sweeps stale link probes from the parent folders once the dataset folder exists', async () => {
     const volume = join(root, 'volume', 'datasets');
-    const stale = `.link-probe-${Date.now() - GeocoderLinkProbeStaleAge - 1000}-a.source`;
+    const stale = `.link-probe-${Date.now() - GEOCODER_LINK_PROBE_STALE_AGE - 1000}-a.source`;
     const running = `.link-probe-${Date.now()}-b.source`;
     for (const name of [stale, running]) {
       await writeFile(join(root, name), '');

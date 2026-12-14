@@ -4,9 +4,9 @@ import { ModuleRef, Reflector } from '@nestjs/core';
 import { JobsOptions, Queue, Worker } from 'bullmq';
 import { setTimeout } from 'node:timers/promises';
 import {
-  GeocoderCleanupDelay,
-  GeocodingRequestHistorySize,
-  GeocodingRetry,
+  GEOCODER_CLEANUP_DELAY,
+  GEOCODING_REQUEST_HISTORY_SIZE,
+  GEOCODING_RETRY,
   JOBS_CLEAN_BATCH_SIZE,
 } from 'src/constants.js';
 import { JobConfig } from 'src/decorators.js';
@@ -293,13 +293,13 @@ export class JobRepository {
       case JobName.AssetGeocodeQueueAll: {
         return {
           jobId: `geocode-${item.data.requestId}`,
-          ...GeocodingRetry,
-          removeOnComplete: { count: GeocodingRequestHistorySize },
+          ...GEOCODING_RETRY,
+          removeOnComplete: { count: GEOCODING_REQUEST_HISTORY_SIZE },
           removeOnFail: true,
         };
       }
       case JobName.AssetGeocode: {
-        return { deduplication: { id: `geocode-${item.data.requestId}-${item.data.ids[0]}` }, ...GeocodingRetry };
+        return { deduplication: { id: `geocode-${item.data.requestId}-${item.data.ids[0]}` }, ...GEOCODING_RETRY };
       }
       case JobName.GeocoderInstall: {
         // Saving a selection again while its run is active (maybe already aborted) queues one more run.
@@ -317,8 +317,8 @@ export class JobRepository {
       }
       case JobName.GeocoderCleanup: {
         return {
-          delay: GeocoderCleanupDelay,
-          deduplication: { id: JobName.GeocoderCleanup, ttl: GeocoderCleanupDelay },
+          delay: GEOCODER_CLEANUP_DELAY,
+          deduplication: { id: JobName.GeocoderCleanup, ttl: GEOCODER_CLEANUP_DELAY },
         };
       }
       case JobName.NotifyAlbumUpdate: {
