@@ -35,7 +35,11 @@
   import { isEqual } from 'lodash-es';
   import { t } from 'svelte-i18n';
 
-  let { disabled = false }: { disabled?: boolean } = $props();
+  type Props = {
+    disabled?: boolean;
+  };
+
+  const { disabled = false }: Props = $props();
   const server = createPreloadedQuery(getServerConfigQuery);
   const upgrade = $derived(server.data.isOnboarded);
   const requestRegeocode = createMutation(() => withoutErrorToast(createGeocodeRequestMutation()));

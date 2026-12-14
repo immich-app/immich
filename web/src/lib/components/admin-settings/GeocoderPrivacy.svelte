@@ -6,7 +6,13 @@
   import { getGeocoderMirror } from '#lib/utils/geocoder.ts';
   import { t } from 'svelte-i18n';
 
-  let { mirrorUrl, updates, settings = false }: { mirrorUrl: string; updates: boolean; settings?: boolean } = $props();
+  type Props = {
+    mirrorUrl: string;
+    updates: boolean;
+    settings?: boolean;
+  };
+
+  const { mirrorUrl, updates, settings = false }: Props = $props();
   const defaults = createQuery(getAdminConfigDefaultsQuery);
   const mirror = $derived(getGeocoderMirror(mirrorUrl));
   const mirrorAddress = $derived.by(() => {

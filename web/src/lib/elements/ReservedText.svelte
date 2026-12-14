@@ -1,12 +1,12 @@
 <script lang="ts">
   import { cleanClass } from '#lib';
 
-  interface Props {
+  type Props = {
     text: string;
     class?: string;
-  }
+  };
 
-  let { text, class: className }: Props = $props();
+  const { text, class: className }: Props = $props();
 </script>
 
 <span

@@ -41,7 +41,7 @@
   import { tick, type Snippet } from 'svelte';
   import { locale as language, t, type Translations } from 'svelte-i18n';
 
-  interface Props {
+  type Props = {
     belowList?: Snippet;
     lockNote?: Snippet<[key: string]>;
     canPick?: (row: DatasetChoice) => boolean;
@@ -70,9 +70,9 @@
     onBase: (preset: GeocoderPreset) => void;
     onAxis: (axis: keyof GeocoderSelectionDto, value: string) => void;
     onRetry: () => void;
-  }
+  };
 
-  let {
+  const {
     belowList,
     lockNote,
     citiesBytes,
