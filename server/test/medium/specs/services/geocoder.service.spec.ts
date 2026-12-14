@@ -572,8 +572,7 @@ describe(GeocoderService.name, () => {
       await api.sut.reopenSeedSearch();
       expect(api.datasets.reopenSeedSearch).toHaveBeenCalledOnce();
       expect(api.reader.search).toBe(false);
-      const { error } = await api.sut.getStatus();
-      expect(error).toContain('is being built');
+      expect(await placeSearchOf(api.sut)).toBe(GeocoderPlaceSearch.Building);
 
       build.resolve(true);
       expect(await job).toBe(JobStatus.Success);
