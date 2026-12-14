@@ -98,7 +98,6 @@ test('pads the card by 24 pixels on a phone and keeps its height across datasets
   }
 });
 
-/** How many lines the text in an element takes. */
 const textLines = (element: Element) => {
   const texts = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
   const lines = new Set<number>();
@@ -143,7 +142,6 @@ test.for([
   },
 );
 
-// The option lists of the design, with the counts its region board shows.
 const designAxes = () => ({
   region: [
     'planet',
@@ -185,18 +183,15 @@ const textWidth = (element: Element) => {
   return range.getBoundingClientRect().width;
 };
 
-/** A computed length in pixels, or 0 for a keyword such as a column gap of normal. */
 const pixels = (element: Element, property: string) => {
   const value = element.computedStyleMap().get(property);
   return value instanceof CSSUnitValue ? value.value : 0;
 };
 
-/** Whether an element's text is wider than its content box, below a pixel as the browser decides on an ellipsis. */
 const overflows = (element: Element) =>
   textWidth(element) >
   element.getBoundingClientRect().width - pixels(element, 'padding-left') - pixels(element, 'padding-right');
 
-/** Whether a Custom field's name sits beside its select or above it. */
 const fieldLayout = (control: HTMLSelectElement) =>
   control.closest('.field')!.firstElementChild!.getBoundingClientRect().bottom <= control.getBoundingClientRect().top
     ? 'above'
@@ -238,7 +233,6 @@ test.for([
         'Streets',
         'Streets and house numbers',
       ]);
-      // The step names bodies of water as its design does, without the counts Settings gives them.
       expect(optionTexts('Bodies of water')).toEqual([
         'None',
         'Seas, oceans and large lakes',
@@ -264,7 +258,6 @@ test.for([
       expect(layouts.size).toBe(1);
       if (width === 1280) {
         expect([...layouts]).toEqual(['beside']);
-        // Every name on one line.
         for (const name of names) {
           expect(textLines(name), name.textContent!).toBe(1);
         }
@@ -276,7 +269,6 @@ test.for([
         expect(new Set(rowGaps)).toEqual(new Set([4]));
       }
       if (layouts.has('beside')) {
-        // One column of names, with every select beside it at the same start and width.
         const edges = (elements: Element[], edge: 'left' | 'width') =>
           new Set(elements.map((element) => Math.round(element.getBoundingClientRect()[edge]))).size;
         expect([edges(names, 'left'), edges(controls, 'left'), edges(controls, 'width')]).toEqual([1, 1, 1]);
@@ -310,7 +302,6 @@ test.for([
   },
 );
 
-// The points of interest the mirror counts, in the whole world and in each region.
 const mirrorPoints = () => [
   { value: 'none', label: 'None' },
   {
@@ -368,10 +359,8 @@ test.for(['planet', 'europe', 'asia', 'central-america', 'antarctica'])(
   },
 );
 
-// The map grows, so each option has to fit the counts it may read later, not only today's.
 const countGrowth = 10;
 
-/** Every label an option can read in a number format, for each count up to the given one. */
 const countedLabels = (
   option: GeocoderAxisValueDto,
   top: number,
@@ -379,7 +368,6 @@ const countedLabels = (
   numberFormat: string,
 ) => {
   const labels = new Set<string>();
-  // Three significant digits give every value the label rounds to.
   for (let scale = 1; scale * 100 <= top; scale *= 10) {
     for (let digits = 100; digits < 1000 && digits * scale <= top; digits++) {
       labels.add(formatAxisValue('poiTier', { ...option, count: digits * scale }, t, numberFormat));
@@ -402,7 +390,6 @@ test.for(['en-US', 'en-GB'])(
       await radio('Custom').click();
       const control = page.getByRole('combobox', { name: 'Points of interest' }).element() as HTMLSelectElement;
       await expect.poll(() => control.options.length).toBe(5);
-      // A copy of the selected text in the same cell measures each label without changing the selection.
       const text = control.previousElementSibling!.cloneNode() as HTMLElement;
       control.before(text);
       const clipped: string[] = [];
@@ -443,7 +430,6 @@ const lockedByConfigFile = (data: MockData) =>
 const citiesCard = (data: MockData) =>
   data.geocoderPresets.presets.find((card) => card.preset === GeocoderPreset.Cities)!;
 
-/** The states the step must fit 1280 × 760 in: a setup before it renders, and an action once it has. */
 const fitStates: Record<
   string,
   {
@@ -669,7 +655,6 @@ test('keeps every Custom field in place and the card its height while a region c
   }
 });
 
-/** Where the dropdown arrow the browser draws inside a select starts, in pixels from the select's left edge. */
 const arrowStart = async (control: HTMLSelectElement) => {
   const base64 = await page.screenshot({ element: control, save: false });
   const bitmap = await createImageBitmap(new Blob([Uint8Array.from(atob(base64), (char) => char.codePointAt(0)!)]));
@@ -720,7 +705,6 @@ test.for([1280, 390])(
       });
       expect(text.scrollWidth).toBeGreaterThan(text.clientWidth);
       expect(textWidth(text)).toBeGreaterThan(control.getBoundingClientRect().width);
-      // The select's title and its open list keep the whole text.
       expect(control.title).toBe(label);
       expect(control.selectedOptions[0].text).toBe(label);
       text.style.visibility = 'hidden';
@@ -728,7 +712,6 @@ test.for([1280, 390])(
       text.style.visibility = '';
       expect(arrow).toBeGreaterThan(control.getBoundingClientRect().width / 2);
       expect(text.getBoundingClientRect().right - control.getBoundingClientRect().left).toBeLessThanOrEqual(arrow);
-      // A long option leaves the fields where the pane's width puts them.
       const layouts = [...document.querySelectorAll<HTMLSelectElement>('[data-pane="custom"] select')].map((item) =>
         fieldLayout(item),
       );
@@ -1210,7 +1193,6 @@ test('disables the controls when an axis is locked', async ({ data, render }) =>
   await render(Page, load);
   const nightly = page.getByRole('switch');
   await expect.element(nightly).toBeDisabled();
-  // As Immich's other disabled switches look.
   const { cursor, opacity } = getComputedStyle(nightly.element());
   expect({ cursor, opacity }).toEqual({ cursor: 'not-allowed', opacity: '0.38' });
   await expect.element(radio('preset_cities')).toBeDisabled();

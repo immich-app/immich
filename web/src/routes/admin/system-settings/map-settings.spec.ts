@@ -89,7 +89,6 @@ const enableGeocoder = (data: MockData, updates = GeocoderUpdates.Mirror) => {
 const preset = (name: string) => page.getByRole('radio', { name, exact: false });
 const updateNowButton = () => page.getByRole('button', { name: 'admin.geocoder_update_now', exact: true });
 
-/** How many lines the text in an element takes. */
 const textLines = (element: Element) => {
   const range = document.createRange();
   range.selectNodeContents(element);
@@ -237,7 +236,6 @@ describe('reverse geocoding settings', () => {
       await expect.element(preset('Cities')).toHaveAccessibleName(/Checking sizes… free for updates/);
       sized = true;
       await expect.element(preset('Cities'), { timeout: 5000 }).toHaveAccessibleName(/400\sMiB free for updates/);
-      // Once the figure arrives, the page stops asking.
       const requests = api.getGeocoderPresets.calls.length;
       await delay(2500);
       expect(api.getGeocoderPresets.calls).toHaveLength(requests);
@@ -494,7 +492,6 @@ describe('reverse geocoding settings', () => {
     expect([...(level.element() as HTMLSelectElement).options].map((option) => option.value)).toEqual(['admin']);
   });
 
-  // Cities and towns only goes with simplified boundaries, and the environment sets exact ones.
   const exactSetByEnvironment = (data: MockData) => {
     enableGeocoder(data);
     data.adminConfig.reverseGeocoding.geocoder.customize.quality = 'exact';
@@ -572,12 +569,10 @@ describe('reverse geocoding settings', () => {
     const locked = look(precision.element());
     expect(locked.cursor).toBe('not-allowed');
     expect(locked.backgroundColor).not.toBe(look(level).backgroundColor);
-    // The text drawn over the select too.
     expect(look(precision.element().previousElementSibling!).backgroundColor).toBe(locked.backgroundColor);
     const field = precision.element().closest('.field')!;
     expect(field.textContent).toContain('IMMICH_CONFIG_REVERSE_GEOCODING_GEOCODER_CUSTOMIZE_QUALITY');
     expect(level.closest('.field')!.textContent).not.toContain('IMMICH_CONFIG_REVERSE_GEOCODING_GEOCODER');
-    // The variable's name wraps within the field rather than scrolling its note sideways.
     for (const element of field.querySelectorAll('*')) {
       expect(element.scrollWidth, element.getAttribute('class') ?? '').toBeLessThanOrEqual(
         element.clientWidth || Infinity,
@@ -1480,7 +1475,6 @@ describe('reverse geocoding settings', () => {
         for (const option of control.options) {
           await page.elementLocator(control).selectOptions(option.value);
           await expect.poll(() => text.textContent?.trim()).toBe(option.text);
-          // Settings wraps a long option rather than cutting it, so a second line is how one fails to fit.
           expect(textLines(text), option.text).toBe(1);
         }
       }
@@ -1657,8 +1651,8 @@ describe('reverse geocoding settings', () => {
         ),
       ].filter((element) => element.textContent === '·');
       const lines = [...new Set(separators.map((separator) => separator.closest<HTMLElement>('.flex-wrap')!))];
-      // The Cities, Places, Streets and Maximum quality rows, and the status line.
-      expect(lines).toHaveLength(5);
+      const statusLine = 1;
+      expect(lines).toHaveLength(Object.values(GeocoderPreset).length + statusLine);
       for (const line of lines) {
         const marks = separators.filter((separator) => line.contains(separator));
         let wrapped = false;

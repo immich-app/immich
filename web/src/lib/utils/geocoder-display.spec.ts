@@ -27,7 +27,6 @@ import type { GeocoderAxesDto, GeocoderAxisValueDto, GeocoderConstraintDto } fro
 import { addMessages, locale } from 'svelte-i18n';
 import { expect, it } from 'vitest';
 
-/** A size as the formatters write it, its number and unit joined by a no-break space. */
 const nbsp = (text: string) => text.replace(' ', '\u{A0}');
 
 it.each([
@@ -497,7 +496,6 @@ it.each([
   expect(formatDatasetDate('2026-10-20', locale)).toBe(expected);
 });
 
-// The rules of the mirror's catalog that concern the options Immich offers.
 const catalogRules: GeocoderConstraintDto[] = [
   { when: { mode: 'admin-minimal' }, requires: { quality: 'simplified' } },
   { when: { mode: 'admin-minimal' }, requires: { poiTier: 'landmarks' } },
