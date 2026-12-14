@@ -3,7 +3,7 @@ import { getOnboardingContinue, getOnboardingSteps, getPendingAdminSteps } from 
 import { describe, expect, it } from 'vitest';
 
 describe('onboarding step order', () => {
-  it('interleaves the original setup and personal screens and appends shipped steps', () => {
+  it('orders the setup and personal steps, then new steps', () => {
     expect(getOnboardingSteps(false, ['server_privacy', 'storage_template', 'backup', 'synthetic_step'])).toEqual([
       'hello',
       'theme',
@@ -17,7 +17,7 @@ describe('onboarding step order', () => {
     ]);
   });
 
-  it('preserves registry order for new steps and omits completed personal onboarding', () => {
+  it('keeps the step order and skips finished personal steps', () => {
     expect(getOnboardingSteps(true, ['second', 'first'])).toEqual(['second', 'first']);
   });
 

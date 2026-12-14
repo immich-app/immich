@@ -107,7 +107,7 @@ test('redirects an authenticated user to the continue url', async ({ router, ren
   await expect(render(Page, load)).rejects.toThrow(`redirected to ${Route.albums()}`);
 });
 
-test('redirects an authenticated admin to a pending step and retains the destination', async ({
+test('sends a signed-in admin to a pending step', async ({
   data,
   router,
   render,
@@ -200,7 +200,7 @@ test('finishes an OAuth login from the callback url', async ({ data, router, ren
   }
 });
 
-test('routes an onboarded admin after OAuth and retains the pre-login destination', async ({
+test('routes an onboarded admin after OAuth', async ({
   data,
   router,
   render,

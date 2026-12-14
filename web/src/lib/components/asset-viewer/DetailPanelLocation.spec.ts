@@ -17,7 +17,7 @@ const geocodedExif = {
 
 const credit = () => page.getByRole('link', { name: 'openstreetmap_contributors' });
 
-test('shows the landmark first, then linked place names, the full address and the credit', async () => {
+test('shows the landmark, linked places, address and credit', async () => {
   const location = factory.location();
   const asset = factory.asset({ exifInfo: { ...geocodedExif, location } });
 

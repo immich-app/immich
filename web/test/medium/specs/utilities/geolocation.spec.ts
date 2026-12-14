@@ -139,7 +139,7 @@ test.describe('geolocation', () => {
     expect(api.reverseGeocode).toHaveBeenCalledWith({ params: { lat: 48.8566, lon: 2.3522 } });
   });
 
-  test('shows the landmark and credit of a geocoder answer for a picked location', async ({ page, api, app }) => {
+  test('shows the landmark and credit of a picked location', async ({ page, api, app }) => {
     api.on({
       reverseGeocode: () => ({
         json: [

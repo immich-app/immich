@@ -93,7 +93,7 @@ test('keeps a locked storage template off', async ({ data, router, render, app }
   await expect.element(app.admin.settings.storageTemplate.option('admin.storage_template_option_none')).toBeChecked();
 });
 
-test('acknowledges only the pending admin step and returns to the destination', async ({
+test('acknowledges the pending admin step and returns', async ({
   data,
   router,
   render,
@@ -119,7 +119,7 @@ test('redirects an already completed flow back to its destination', async ({ rou
   await expect(render(Page, load)).rejects.toThrow('redirected to /albums');
 });
 
-test('records completed personal onboarding before continuing to a pending admin step', async ({
+test('finishes personal onboarding before a pending admin step', async ({
   data,
   router,
   render,
@@ -368,7 +368,7 @@ describe('geocoder step', () => {
     expect(calls).toEqual(['config', 'acknowledge']);
   });
 
-  test('requests a re-geocode of the saved selection before acknowledging the step', async ({
+  test('requests a re-geocode before acknowledging the step', async ({
     data,
     render,
     settle,
@@ -447,7 +447,7 @@ describe('geocoder step', () => {
     expect(ids[2]).not.toBe(ids[0]);
   });
 
-  test('holds Done and reserves the checkbox space until the count succeeds after retry', async ({
+  test('holds Done until the photo count loads on retry', async ({
     render,
     app,
     api,
@@ -535,7 +535,7 @@ describe('geocoder step', () => {
     await expect.element(regeocodeCheckbox()).toBeEnabled();
   });
 
-  test('hides the checkbox for an empty legacy photo library and shows only Done', async ({ data, render }) => {
+  test('hides the re-geocode checkbox without legacy photos', async ({ data, render }) => {
     data.legacyPhotoCount = 0;
     await render(Page, load);
     await expect.element(regeocodeCheckbox()).not.toBeInTheDocument();

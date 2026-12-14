@@ -48,7 +48,7 @@ test('keeps cities of the same name in different states apart', async ({ data, r
   );
 });
 
-test('shows asset counts and the credit once photos have geocoder answers', async ({
+test('shows counts and the credit for geocoded photos', async ({
   data,
   router,
   render,

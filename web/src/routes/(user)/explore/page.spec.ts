@@ -67,7 +67,7 @@ test('lists people without asking for hidden ones', async ({ data, router, rende
   expect(api.getAllPeople).toHaveBeenCalledWith({ params: { withHidden: false } });
 });
 
-test('shows countries, landmarks and the credit once photos have geocoder answers', async ({
+test('shows countries, landmarks and the credit for geocoded photos', async ({
   data,
   router,
   render,

@@ -54,7 +54,7 @@ test('leaves a public shared link reachable for an admin with pending steps', as
   expect(api.getMyAdminOnboarding).not.toHaveBeenCalled();
 });
 
-test('keeps the user layout accessible when loading admin progress fails', async ({ api, logger }) => {
+test('opens user pages when admin progress fails to load', async ({ api, logger }) => {
   api.on({ getMyAdminOnboarding: () => ({ status: 500, json: { message: 'Server error', statusCode: 500 } }) });
   const event = { url: new URL('/albums', location.origin), params: {}, route: { id: '/(user)/albums' } };
 
@@ -62,7 +62,7 @@ test('keeps the user layout accessible when loading admin progress fails', async
   expect(logger.error).toHaveBeenCalledWith(/Failed to check admin onboarding/);
 });
 
-test('keeps the admin layout accessible when loading personal onboarding fails', async ({ api, data, logger }) => {
+test('opens admin pages when personal onboarding fails to load', async ({ api, data, logger }) => {
   data.adminOnboardingSteps = ['backup'];
   api.on({ getUserOnboarding: () => ({ status: 500, json: { message: 'Server error', statusCode: 500 } }) });
   const event = { url: new URL('/admin/user-management', location.origin) };

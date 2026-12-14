@@ -250,7 +250,7 @@ it.each([
   expect(nightlyUpperBound(bytes, 'en')).toBe(nbsp(expected));
 });
 
-it('labels known axes with optional numeric metadata and preserves new publisher values', async () => {
+it('labels known axis values and keeps unknown ones', async () => {
   addMessages('en', en);
   await locale.set('en');
   const t = await getFormatter();
@@ -265,7 +265,7 @@ it('labels known axes with optional numeric metadata and preserves new publisher
   expect(formatAxisValue('region', { value: 'fixture', label: 'Local region' }, t, 'en')).toBe('Local region');
 });
 
-it('counts the features of the picked region and leaves out a count the region lacks', async () => {
+it('counts the features of the picked region when known', async () => {
   addMessages('en', en);
   await locale.set('en');
   const t = await getFormatter();
@@ -319,7 +319,7 @@ it.each([
 
 const regions = ['planet', 'europe', 'asia', 'north-america', 'south-america', 'africa', 'oceania', 'central-america'];
 
-it('lists the whole world first and then the regions by their displayed names', async () => {
+it('lists the world first, then the regions by name', async () => {
   addMessages('en', en);
   await locale.set('en');
   const options = axisOptions('region', asOptions([...regions, 'antarctica']), {
@@ -343,7 +343,7 @@ it('lists the whole world first and then the regions by their displayed names', 
 const translator = (names: Record<string, string>) =>
   ((key: string) => names[key] ?? key) as unknown as Parameters<typeof axisOptions>[2]['t'];
 
-it('sorts the regions by their translated names in the interface language', () => {
+it('sorts the regions by their translated names', () => {
   const t = translator({
     'admin.geocoder_world': 'Ganze Welt',
     'admin.geocoder_europe': 'Europa',
@@ -396,7 +396,7 @@ it.each<{ language: string; locale: string; names: Record<string, string>; expec
   },
 );
 
-it('lists bodies of water without counts in onboarding and keeps the counts of points of interest', async () => {
+it('drops the water counts in onboarding', async () => {
   addMessages('en', en);
   await locale.set('en');
   const t = await getFormatter();
@@ -409,7 +409,7 @@ it('lists bodies of water without counts in onboarding and keeps the counts of p
   expect(texts('poiTier', points)).toEqual(['Major (about 900K)']);
 });
 
-it('names two selected options short in onboarding and in full in its lists and in Settings', async () => {
+it('shortens two selected options in onboarding', async () => {
   addMessages('en', en);
   await locale.set('en');
   const t = await getFormatter();
@@ -444,7 +444,7 @@ it('names two selected options short in onboarding and in full in its lists and 
   expect(selected('water', options.water)).toEqual(['None', 'Seas, oceans and large lakes (about 98K)']);
 });
 
-it('words the count of an option short and leaves the count of a sentence in full', async () => {
+it('shortens option counts but not sentence counts', async () => {
   addMessages('en', en);
   await locale.set('en');
   const t = await getFormatter();
@@ -463,7 +463,7 @@ it('words the count of an option short and leaves the count of a sentence in ful
   expect(formatAbout({ count: 719_111 }, 'en')).toBe('720,000');
 });
 
-it('leaves the count off all waters with exact shores, which counts the same features as all', async () => {
+it('leaves the count off exact shores', async () => {
   addMessages('en', en);
   await locale.set('en');
   const t = await getFormatter();

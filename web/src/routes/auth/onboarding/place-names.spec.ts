@@ -77,7 +77,7 @@ test('keeps all panes in the layout and exposes the selected one', async ({ rend
   expect(page.getByRole('combobox').all()).toHaveLength(7);
 });
 
-test('pads the card by 24 pixels on a phone and keeps its height across datasets', async ({ render, settle }) => {
+test('pads the card on a phone and keeps its height', async ({ render, settle }) => {
   const original = [window.innerWidth, window.innerHeight] as const;
   await page.viewport(390, 2000);
   try {
@@ -596,7 +596,7 @@ test.for(Object.keys(fitStates))(
   },
 );
 
-test('keeps every Custom field in place and the card its height while a region changes the counts and the sizes', async ({
+test('keeps the Custom fields still while a region changes the figures', async ({
   data,
   api,
   render,
@@ -762,7 +762,7 @@ test('allows picking while checking sizes', async ({ render, data, api }) => {
   pending.resolve();
 });
 
-test('checks the free space for updates of the dataset in use until the server has sized it', async ({
+test('polls the update size until the server has it', async ({
   data,
   render,
 }) => {
@@ -772,7 +772,7 @@ test('checks the free space for updates of the dataset in use until the server h
   await expect.element(pane.getByText('admin.geocoder_checking_sizes')).toBeVisible();
 });
 
-test('tells of an unreachable mirror in a step the config file locks and tries it again', async ({ data, render }) => {
+test('retries an unreachable mirror in a locked step', async ({ data, render }) => {
   lockedByConfigFile(data);
   data.geocoderPresets.catalogDate = null;
   await render(Page, load);
@@ -975,7 +975,7 @@ test('states a shortfall that the shown requirement and free space add up to', a
   }
 });
 
-test('warns of a shortfall the shown figures make even where the bytes would fit', async ({ data, render }) => {
+test('warns of a shortfall the shown figures make', async ({ data, render }) => {
   data.geocoderPresets.freeBytes = Math.round(16.97 * 1024 ** 3);
   data.geocoderPresets.presets[3].updateBytes = Math.round(16.95 * 1024 ** 3);
   addMessages('en', en);
@@ -991,7 +991,7 @@ test('warns of a shortfall the shown figures make even where the bytes would fit
   }
 });
 
-test('keeps bundled Cities selectable when the planner returns a dataset error', async ({ data, render }) => {
+test('keeps Cities selectable on a planner error', async ({ data, render }) => {
   data.geocoderPresets.presets[0].error = 'Missing update files';
   await render(Page, load);
   await expect.element(radio('preset_cities')).toBeEnabled();
@@ -1199,7 +1199,7 @@ test('disables the controls when an axis is locked', async ({ data, render }) =>
   await expect.element(page.getByText('admin.geocoder_choice_locked')).toBeVisible();
 });
 
-test('resets the axes from a preset and saves the planner selection for Europe', async ({
+test('resets the axes from a preset and saves Europe', async ({
   data,
   api,
   render,
@@ -1243,7 +1243,7 @@ test('resets the axes from a preset and saves the planner selection for Europe',
   expect(api.updateMyAdminOnboarding).toHaveBeenCalledWith({ body: { stepId: 'geocoder' } });
 });
 
-test('recovers a failed custom estimate with the same options and keeps its height across a shortfall', async ({
+test('retries a failed Custom estimate without moving', async ({
   data,
   api,
   render,

@@ -100,7 +100,7 @@ describe('i18n', () => {
       expect(getPlaceSearchLanguage(code)).toBe(expected);
     });
 
-    it('should put Cyrillic sr after English for sr-Latn, so a place named only in name:sr shows Cyrillic', () => {
+    it('puts Cyrillic sr after English for sr-Latn', () => {
       expect(getPlaceSearchLanguage('sr-Latn')).toBe('sr-Latn,en,sr');
     });
   });
