@@ -2,6 +2,7 @@ import en from '#i18n/en.json';
 import { queryClient } from '#lib/queries/client.ts';
 import { QueryKeys } from '#lib/queries/query-keys.ts';
 import { Route } from '#lib/route.ts';
+import { delay } from '#lib/utils/asset-utils.ts';
 import type { MockData } from '#test/common/data.ts';
 import type { MockApi } from '#test/common/dispatcher.ts';
 import type { App } from '#test/unit/app.ts';
@@ -238,7 +239,7 @@ describe('reverse geocoding settings', () => {
       await expect.element(preset('Cities'), { timeout: 5000 }).toHaveAccessibleName(/400\sMiB free for updates/);
       // Once the figure arrives, the page stops asking.
       const requests = api.getGeocoderPresets.calls.length;
-      await new Promise((resolve) => setTimeout(resolve, 2500));
+      await delay(2500);
       expect(api.getGeocoderPresets.calls).toHaveLength(requests);
     } finally {
       await locale.set('dev');

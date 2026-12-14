@@ -6,6 +6,7 @@ import {
   getAdminConfigQuery,
 } from '#lib/queries/config-admin.query.ts';
 import { getGeocoderStatusQuery } from '#lib/queries/geocoder.query.ts';
+import { delay } from '#lib/utils/asset-utils.ts';
 import { authenticate } from '#lib/utils/auth.ts';
 import { getFormatter } from '#lib/utils/i18n.ts';
 import type { PageLoad } from './$types';
@@ -18,10 +19,7 @@ export const load = (async ({ url }) => {
     queryClient.query(getAdminConfigFieldsQuery()),
   ]);
   if (config.reverseGeocoding.enabled) {
-    await Promise.race([
-      queryClient.prefetchQuery(getGeocoderStatusQuery()),
-      new Promise((resolve) => setTimeout(resolve, geocoderStatusPreloadLimit)),
-    ]);
+    await Promise.race([queryClient.prefetchQuery(getGeocoderStatusQuery()), delay(geocoderStatusPreloadLimit)]);
   }
   const $t = await getFormatter();
 
