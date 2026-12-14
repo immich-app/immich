@@ -91,12 +91,11 @@
   const stepId = $derived(steps[index]);
   const step = $derived(stepId ? stepDetails[stepId] : undefined);
   const placeNames = $derived(stepId === geocoderAdminOnboardingStepId);
-  // The place names step reports a failure beside its buttons, so a toast would say it twice.
-  const reported = <T extends { meta?: MutationMeta }>(options: T) =>
+  const reportErrorsInline = <T extends { meta?: MutationMeta }>(options: T) =>
     placeNames ? withoutErrorToast(options) : options;
-  const updateProgress = createMutation(() => reported(updateMyAdminOnboardingMutation()));
-  const finishServer = createMutation(() => reported(updateAdminOnboardingMutation()));
-  const finishUser = createMutation(() => reported(setUserOnboardingMutation()));
+  const updateProgress = createMutation(() => reportErrorsInline(updateMyAdminOnboardingMutation()));
+  const finishServer = createMutation(() => reportErrorsInline(updateAdminOnboardingMutation()));
+  const finishUser = createMutation(() => reportErrorsInline(setUserOnboardingMutation()));
   const upgrade = $derived(placeNames && server.data.isOnboarded);
   const StepComponent = $derived(step?.component);
   const previousStep = $derived(steps[index - 1]);

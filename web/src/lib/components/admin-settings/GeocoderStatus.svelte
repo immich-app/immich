@@ -38,8 +38,7 @@
   const download = $derived(status?.download);
   const serving = $derived(status?.serving);
   const queued = $derived(status?.installQueued);
-  // With updates on, a saved selection the server can't resolve points at the mirror rather than a missing install.
-  const unresolved = $derived(updatesEnabled && !!status && !status.desiredSelection);
+  const mirrorUnreachable = $derived(updatesEnabled && !!status && !status.desiredSelection);
   const pendingInstall = $derived(
     status && (queued || !status.desiredSelection || !serving || isGeocoderInstalling(status)),
   );
@@ -57,7 +56,7 @@
     desiredChoice === 'custom' ? $t(datasetNames.custom) : presetTitle(status?.desiredPreset),
   );
   const installAction = $derived(
-    pendingInstall && !queued && !unresolved && (!status?.phase || status.phase === GeocoderPhase.Ready),
+    pendingInstall && !queued && !mirrorUnreachable && (!status?.phase || status.phase === GeocoderPhase.Ready),
   );
   const bytes = (value: number) => formatDownloadBytes(value, $locale);
   const checkedAgo = (lastCheck: string) => {
@@ -143,7 +142,7 @@
           {:else if pendingInstall && (!status.phase || status.phase === GeocoderPhase.Ready)}<p class="font-medium">
               {#if queued}
                 {$t('admin.geocoder_install_queued', { values: { dataset: desiredName } })}
-              {:else if unresolved}
+              {:else if mirrorUnreachable}
                 {$t('admin.geocoder_unreachable')}
               {:else if servingName}
                 {$t('admin.geocoder_not_installed', { values: { dataset: desiredName, serving: servingName } })}
@@ -159,7 +158,6 @@
               })}
             </p>
             <p class="flex flex-wrap gap-x-1.5">
-              <!-- The separator keeps to the region, so a wrapped line never starts with it. -->
               <span class="flex gap-x-1.5">
                 <span>
                   {formatAxisValue(
@@ -192,7 +190,7 @@
         >
           {installAction
             ? $t('admin.geocoder_install_dataset', { values: { dataset: desiredName } })
-            : unresolved && !queued
+            : mirrorUnreachable && !queued
               ? $t('retry')
               : $t('admin.geocoder_update_now')}
         </Button>

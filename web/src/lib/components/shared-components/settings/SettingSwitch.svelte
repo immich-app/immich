@@ -65,7 +65,6 @@
     {@render children?.()}
   </div>
 
-  <!-- The switch takes its disabled look from a field, as Immich's other disabled switches do. -->
   <Field disabled={isDisabled} class="w-auto">
     <Switch {id} bind:checked onCheckedChange={onToggle} aria-describedby={subtitleId} />
   </Field>

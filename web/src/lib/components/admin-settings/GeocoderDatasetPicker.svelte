@@ -43,7 +43,6 @@
 
   interface Props {
     belowList?: Snippet;
-    /** Says where a setting the config file or the environment sets comes from, by its key under the geocoder's. */
     lockNote?: Snippet<[key: string]>;
     canPick?: (row: DatasetChoice) => boolean;
     axisLocked?: (axis: keyof GeocoderSelectionDto) => boolean;
@@ -144,7 +143,6 @@
     return settings ? options : onboardingAxisValues(axis, options);
   };
   const rules = $derived(catalog?.constraints ?? []);
-  // The server's message for a combination the catalog rules out is for the API; the admin reads it translated.
   const unpublished = $derived(breaksCatalogRule(selection, rules));
   const pickOption = (axis: keyof GeocoderSelectionDto, value: string) => {
     const before = { ...selection };
@@ -288,7 +286,6 @@
 </script>
 
 {#snippet changed()}
-  <!-- The tiny badge is 2 px taller than the label's line, so it overhangs by a pixel each side instead of moving the field. -->
   <Badge size="tiny" color="warning" shape="round" class="-my-px">{$t('unsaved_change')}</Badge>
 {/snippet}
 
@@ -297,7 +294,6 @@
     class="flex items-start gap-2 rounded-[10px] border border-warning-200 bg-warning-100 px-2.5 py-2 text-xs/[17px] text-warning-800"
   >
     <Icon icon={mdiAlertOutline} size="16" class="shrink-0" />
-    <!-- Each line is a paragraph of its own, as far from the next as the box is padded. -->
     <span class="grid gap-2">
       {#each lines.filter(Boolean) as line, index (line)}<span class="grid">
           <span class="col-start-1 row-start-1">{line}</span>
@@ -331,7 +327,6 @@
   </span>
 {/snippet}
 
-<!-- Onboarding gives the notices beside its buttons. -->
 {#if locked && settings}
   <p class="rounded-xl bg-primary/5 px-3 py-2 text-sm">{$t('admin.geocoder_choice_locked')}</p>
 {/if}
@@ -423,7 +418,6 @@
                     class:invisible={reasonShown}
                     aria-hidden={reasonShown}
                   >
-                    <!-- A separator keeps to the size before it, so a wrapped line never starts with one. -->
                     {#each sizes as size, index (index)}<span class="flex gap-x-1.5">
                         <span class="grid tabular-nums">{@render figure(size.text, size.widest, size.checking)}</span>
                         {#if index < sizes.length - 1}<span aria-hidden="true">·</span>{/if}
@@ -660,7 +654,6 @@
             {/if}
           </dl>
           {#if custom}
-            <!-- Two lines, so a message as long as a mirror's reason leaves the pane its height. -->
             <div class={settings ? 'grid' : 'grid min-h-9 text-xs/[18px]'}>
               {#if !settings || shortfall}
                 <div
@@ -670,7 +663,6 @@
                   aria-hidden={!shortfall || customUnavailable}
                 >
                   {#if settings}
-                    <!-- The design's title is semibold, not the Alert's bold, over text in the page colour; a 16 px base makes the icon 24 px. -->
                     <Alert color="warning" size="medium" class="text-base text-black dark:text-immich-dark-fg">
                       <div class="flex flex-col gap-1">
                         <Text size="medium" fontWeight="semi-bold">{$t('admin.geocoder_wont_fit')}</Text>
@@ -752,9 +744,6 @@
   .field {
     @apply text-xs font-medium text-primary;
   }
-  /* One column of names, each on one line, beside one of selects that take the width left. An 8px gap (the design has
-     10px) and the design's normal letter spacing in the selects give a counted option such as "Landmarks (about 400K)"
-     the room it needs. */
   .fields {
     @apply grid grid-cols-[auto_minmax(0,1fr)] gap-x-2 gap-y-1;
   }
@@ -764,7 +753,6 @@
   .fields .field > :first-child {
     @apply leading-[14px] whitespace-nowrap;
   }
-  /* A pane too narrow for both columns puts every name above its select. */
   @container (width < 18.75rem) {
     .fields {
       @apply grid-cols-1;
@@ -776,7 +764,7 @@
   .fields .option-label {
     @apply min-w-0 tracking-normal;
   }
-  /* A fixed height, as a select takes its line height from the font rather than from the line-height. */
+  /* selects ignore line-height, so the height is fixed */
   .fields .option-label select {
     @apply h-7 w-full py-[5px] text-[13px]/[16px];
   }
@@ -819,7 +807,6 @@
   .field select {
     @apply min-w-0 rounded-lg border border-primary/10 bg-light-200 px-2 py-1 text-[13px]/[18px] font-normal text-black dark:bg-immich-dark-gray dark:text-immich-dark-fg;
   }
-  /* A disabled option looks like Immich's other disabled inputs, the text over it too. */
   .field select:disabled {
     @apply cursor-not-allowed bg-gray-300 text-dark dark:bg-gray-900 dark:text-gray-200;
   }

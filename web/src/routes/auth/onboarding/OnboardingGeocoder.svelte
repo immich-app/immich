@@ -38,7 +38,6 @@
   let { disabled = false }: { disabled?: boolean } = $props();
   const server = createPreloadedQuery(getServerConfigQuery);
   const upgrade = $derived(server.data.isOnboarded);
-  // The step reports a failed save or request beside its buttons.
   const requestRegeocode = createMutation(() => withoutErrorToast(createGeocodeRequestMutation()));
   let regeocode = $state(false);
   let pendingRequest: GeocodeRequestCreateDto | undefined;
@@ -72,7 +71,6 @@
   const catalogQuery = createQuery(() => getGeocoderPresetsQuery({ updates: updateMode }));
   const catalog = $derived(catalogQuery.data);
   const unreachable = $derived(updates && !catalogQuery.isLoading && !catalog?.catalogDate);
-  /** What the step tells the admin beside its buttons, where it leaves the card its height. */
   export const notice = () => (locked ? lockedNotice : unreachableNotice);
   const wasCustom = $derived(isCustomDataset(saved, catalog, axisLocked));
   const choice = $derived(updates ? (picked ?? (wasCustom ? 'custom' : saved.preset)) : GeocoderPreset.Cities);
@@ -171,7 +169,6 @@
 {#snippet lockedNotice()}
   <p class="rounded-xl bg-primary/5 px-3 py-1 text-[13px]/4">
     <span>{$t('admin.geocoder_choice_locked')}</span>
-    <!-- Nothing in a locked step chooses another dataset, so the mirror's state and a retry are all that follow. -->
     <span class:invisible={!unreachable} aria-hidden={!unreachable} role="status">
       <strong>{$t('admin.geocoder_unreachable')}</strong>
       {@render tryAgain()}

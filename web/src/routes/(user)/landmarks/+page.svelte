@@ -28,12 +28,10 @@
   });
   onDestroy(() => updateDebouncedQuery.cancel());
 
-  // A large library has hundreds of thousands of landmarks, so the page loads them a page at a time as it scrolls.
   const query = createInfiniteQuery(() => ({
     ...getLandmarksQuery(debouncedQuery),
     placeholderData: keepPreviousData,
   }));
-  // Paging by offset can repeat a landmark when the library changes between two pages.
   const landmarks = $derived(uniqBy(query.data?.pages.flatMap(({ items }) => items) ?? [], getLandmarkKey));
   const total = $derived(query.data?.pages[0]?.total ?? 0);
   let sentinel = $state<HTMLElement>();
@@ -94,7 +92,6 @@
         </button>
       {/each}
     </div>
-    <!-- After a failed page the sentinel would intersect again at once and repeat the request without end. -->
     {#if query.isFetchNextPageError}
       <div class="mt-6 flex justify-center">
         <Button

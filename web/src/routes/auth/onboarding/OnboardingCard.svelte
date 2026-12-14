@@ -87,8 +87,6 @@
         </Button>
       </div>
     {/if}
-    <!-- Between the buttons and no taller than them, so a failed save or the step's notice leaves the card its height;
-         above them where they leave it no room. A failed save covers the notice. -->
     {#if saveFailed || notice}
       <div class="grid min-w-0 flex-1 max-[759px]:order-first max-[759px]:basis-full">
         {#if notice}
@@ -105,7 +103,6 @@
       </div>
     {/if}
 
-    <!-- The buttons keep their own width, so a narrow row breaks a line between them rather than in a label. -->
     <div class="ms-auto flex gap-2">
       {#if onSkip}
         <Button shape="round" color="secondary" {disabled} onclick={onSkip}>{$t('skip')}</Button>

@@ -117,7 +117,6 @@
     }
     return customize;
   };
-  /** A selection Settings builds: the fields the environment locks as set, the rest as the catalog rules allow with them. */
   const withinRules = (values: Partial<GeocoderSelectionDto>) => {
     const selection = { ...values };
     for (const axis of axes) {
@@ -146,8 +145,7 @@
       geocoder = { ...geocoder, preset: row, customize: keepLocked(emptyCustomize) };
     }
   }
-  // A saved selection that a field the environment locks takes outside the catalog rules opens on the nearest one they
-  // allow, ready to save.
+  // a locked field can hold the saved selection outside the catalog rules
   $effect(() => {
     if (choice !== 'custom' || !catalog?.catalogDate) {
       return;
