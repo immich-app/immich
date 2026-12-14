@@ -37,7 +37,7 @@ export const mapGeocoderCredit = ({ id, text, url, licence, licence_url, notices
   notices: notices ?? [],
 });
 
-const selection = z
+const GeocoderSelectionSchema = z
   .object({
     region: z.string().describe('Region identifier'),
     mode: z.string().describe('Coverage mode'),
@@ -49,12 +49,11 @@ const selection = z
   .describe('Resolved dataset selection')
   .meta({ id: 'GeocoderSelectionDto' });
 
-const selectionPart = selection
-  .partial()
+const GeocoderSelectionPartSchema = GeocoderSelectionSchema.partial()
   .describe('Options of a dataset selection')
   .meta({ id: 'GeocoderSelectionPartDto' });
 
-const geocodeRequest = z
+const GeocodeRequestSchema = z
   .object({
     requestId: z.uuidv4().describe('Request ID that deduplicates repeated submissions'),
     preset: GeocoderPresetSchema,
@@ -63,16 +62,14 @@ const geocodeRequest = z
   .describe('Re-geocode request that waits for its dataset')
   .meta({ id: 'GeocodeRequestDto' });
 
-export class GeocoderDownloadCancelDto extends createZodDto(
-  z
-    .object({ lastCheck: z.iso.datetime().describe('Start of the check whose download should stop') })
-    .meta({ id: 'GeocoderDownloadCancelDto' }),
-) {}
+export class GeocoderDownloadCancelDto extends createZodDto({
+  lastCheck: z.iso.datetime().describe('Start of the check whose download should stop'),
+}) {}
 
 export class GeocoderStatusResponseDto extends createZodDto({
   enabled: z.boolean().describe('Whether this worker serves geocoder data'),
   installQueued: z.boolean().optional().describe('Whether the configured dataset has an outstanding install job'),
-  desiredSelection: selection.nullable().describe('Requested selection, when it can be resolved'),
+  desiredSelection: GeocoderSelectionSchema.nullable().describe('Requested selection, when it can be resolved'),
   desiredPreset: GeocoderPresetSchema,
   serving: z
     .object({
@@ -80,7 +77,7 @@ export class GeocoderStatusResponseDto extends createZodDto({
       source: z.enum(['bundled', 'live']).describe('Origin of the serving generation').meta({ id: 'GeocoderSource' }),
       buildDate: z.iso.date().describe('Dataset publication date'),
       preset: GeocoderPresetSchema.nullable().describe('Serving preset, or null for an unrecognized publisher preset'),
-      selection,
+      selection: GeocoderSelectionSchema,
       custom: z.boolean().describe('Whether the serving selection differs from its preset defaults'),
       bytes: z.int().describe('Uncompressed dataset size in bytes'),
     })
@@ -116,27 +113,19 @@ export class GeocoderStatusResponseDto extends createZodDto({
     .describe('Whether the latest check failed because the mirror publishes no dataset for the configured options'),
   error: z.string().optional().describe('Dataset error or filesystem warning'),
   credits: z.array(GeocoderCreditSchema).describe('Credits for the serving dataset'),
-  geocodeRequest: geocodeRequest.optional().describe('Re-geocode request waiting for the selected dataset'),
+  geocodeRequest: GeocodeRequestSchema.optional().describe('Re-geocode request waiting for the selected dataset'),
 }) {}
 
-export class GeocodeRequestCreateDto extends createZodDto(
-  z
-    .object({
-      requestId: z.uuidv4().describe('Request ID that deduplicates repeated submissions'),
-      preset: GeocoderPresetSchema,
-      customize: GeocoderCustomizeSchema,
-    })
-    .meta({ id: 'GeocodeRequestCreateDto' }),
-) {}
+export class GeocodeRequestCreateDto extends createZodDto({
+  requestId: z.uuidv4().describe('Request ID that deduplicates repeated submissions'),
+  preset: GeocoderPresetSchema,
+  customize: GeocoderCustomizeSchema,
+}) {}
 
-export class GeocodeRequestResponseDto extends createZodDto(
-  z
-    .object({
-      requestId: z.uuidv4().describe('Request ID'),
-      queued: z.boolean().describe('Whether the run started, or waits for the selected dataset to be ready'),
-    })
-    .meta({ id: 'GeocodeRequestResponseDto' }),
-) {}
+export class GeocodeRequestResponseDto extends createZodDto({
+  requestId: z.uuidv4().describe('Request ID'),
+  queued: z.boolean().describe('Whether the run started, or waits for the selected dataset to be ready'),
+}) {}
 
 const override = (description: string) => z.string().min(1).optional().describe(description);
 
@@ -144,21 +133,19 @@ export class GeocoderLegacyCountResponseDto extends createZodDto({
   count: z.int().nonnegative().describe('Assets with GPS and place names from GeoNames'),
 }) {}
 
-export class GeocoderPresetsQueryDto extends createZodDto(
-  z.object({
-    updates: GeocoderUpdatesSchema.optional().describe('Preview the dataset catalog with this update setting'),
-    refreshNightly: stringToBool.optional().describe('Retry missing nightly download sizes immediately'),
-    includeNightly: stringToBool.optional().describe('Include recent nightly download sizes (default true)'),
-    region: override('Region override'),
-    mode: override('Coverage override'),
-    quality: override('Precision override'),
-    poiTier: override('POI tier override'),
-    water: override('Water override'),
-    names: override('Names override'),
-  }),
-) {}
+export class GeocoderPresetsQueryDto extends createZodDto({
+  updates: GeocoderUpdatesSchema.optional().describe('Preview the dataset catalog with this update setting'),
+  refreshNightly: stringToBool.optional().describe('Retry missing nightly download sizes immediately'),
+  includeNightly: stringToBool.optional().describe('Include recent nightly download sizes (default true)'),
+  region: override('Region override'),
+  mode: override('Coverage override'),
+  quality: override('Precision override'),
+  poiTier: override('POI tier override'),
+  water: override('Water override'),
+  names: override('Names override'),
+}) {}
 
-const axisValues = z
+const GeocoderAxisValuesSchema = z
   .array(
     z
       .object({
@@ -180,75 +167,70 @@ const axisValues = z
   )
   .describe('Values offered for this axis');
 
-const updateRange = z.array(z.int().nonnegative()).length(2).describe('Low and high update times in seconds');
-export const updateEstimatesSchema = z.object({ ssd_seconds: updateRange, hdd_seconds: updateRange });
+const UpdateRangeSchema = z.array(z.int().nonnegative()).length(2).describe('Low and high update times in seconds');
+export const GeocoderUpdateEstimatesSchema = z.object({
+  ssd_seconds: UpdateRangeSchema,
+  hdd_seconds: UpdateRangeSchema,
+});
 
-export class GeocoderPresetsResponseDto extends createZodDto(
-  z
+export class GeocoderPresetsResponseDto extends createZodDto({
+  seedDiskBytes: z.int().nullable().optional().describe('Disk space occupied by bundled Cities and its search index'),
+  freeBytes: z.int().nullable().describe('Estimated free space on the dataset volume'),
+  catalogDate: z.iso.date().nullable().describe('Build date of the dataset catalog'),
+  seedDate: z.iso.date().nullable().describe('Build date of the bundled dataset'),
+  presets: z.array(
+    z
+      .object({
+        preset: GeocoderPresetSchema,
+        available: z.boolean().describe('Whether the dataset catalog offers this preset'),
+        bundled: z.boolean().describe('Whether the bundled dataset holds this selection'),
+        selection: GeocoderSelectionSchema.nullable().describe('Selection with the overrides applied'),
+        downloadBytes: z.int().nullable().describe('Bytes a full install downloads'),
+        diskBytes: z.int().nullable().describe('Bytes the installed dataset uses, including search'),
+        updateBytes: z.int().nullable().describe('Free bytes a full install needs while the current data serves'),
+        updateBytesPending: z
+          .boolean()
+          .describe('Whether the free bytes the next update of the serving dataset needs are still being sized'),
+        recommendedMemoryBytes: z
+          .int()
+          .nonnegative()
+          .optional()
+          .describe('Free memory recommended by the publisher for this selection'),
+        nightlyBytes: z.int().nullable().describe('Download for the most recent single patch update'),
+        updateSeconds: z
+          .object({ ssd: UpdateRangeSchema, hdd: UpdateRangeSchema })
+          .meta({ id: 'GeocoderUpdateSecondsDto' })
+          .nullable()
+          .describe('Measured update times for this preset'),
+        error: z.string().optional().describe('Why this selection cannot be installed'),
+        custom: z
+          .boolean()
+          .describe('Whether picking this preset is a Custom selection, because the config file sets an option'),
+      })
+      .meta({ id: 'GeocoderPresetDto' }),
+  ),
+  axes: z
     .object({
-      seedDiskBytes: z
-        .int()
-        .nullable()
-        .optional()
-        .describe('Disk space occupied by bundled Cities and its search index'),
-      freeBytes: z.int().nullable().describe('Estimated free space on the dataset volume'),
-      catalogDate: z.iso.date().nullable().describe('Build date of the dataset catalog'),
-      seedDate: z.iso.date().nullable().describe('Build date of the bundled dataset'),
-      presets: z.array(
-        z
-          .object({
-            preset: GeocoderPresetSchema,
-            available: z.boolean().describe('Whether the dataset catalog offers this preset'),
-            bundled: z.boolean().describe('Whether the bundled dataset holds this selection'),
-            selection: selection.nullable().describe('Selection with the overrides applied'),
-            downloadBytes: z.int().nullable().describe('Bytes a full install downloads'),
-            diskBytes: z.int().nullable().describe('Bytes the installed dataset uses, including search'),
-            updateBytes: z.int().nullable().describe('Free bytes a full install needs while the current data serves'),
-            updateBytesPending: z
-              .boolean()
-              .describe('Whether the free bytes the next update of the serving dataset needs are still being sized'),
-            recommendedMemoryBytes: z
-              .int()
-              .nonnegative()
-              .optional()
-              .describe('Free memory recommended by the publisher for this selection'),
-            nightlyBytes: z.int().nullable().describe('Download for the most recent single patch update'),
-            updateSeconds: z
-              .object({ ssd: updateRange, hdd: updateRange })
-              .meta({ id: 'GeocoderUpdateSecondsDto' })
-              .nullable()
-              .describe('Measured update times for this preset'),
-            error: z.string().optional().describe('Why this selection cannot be installed'),
-            custom: z
-              .boolean()
-              .describe('Whether picking this preset is a Custom selection, because the config file sets an option'),
-          })
-          .meta({ id: 'GeocoderPresetDto' }),
-      ),
-      axes: z
-        .object({
-          region: axisValues,
-          mode: axisValues,
-          quality: axisValues,
-          poiTier: axisValues,
-          water: axisValues,
-          names: axisValues,
-        })
-        .describe('Customise values the catalog offers')
-        .meta({ id: 'GeocoderAxesDto' }),
-      constraints: z
-        .array(
-          z
-            .object({
-              when: selectionPart.describe('Options that bring the rule in'),
-              requires: selectionPart.describe('Options the rule then requires'),
-            })
-            .meta({ id: 'GeocoderConstraintDto' }),
-        )
-        .describe('Rules of the dataset catalog on which options go together'),
+      region: GeocoderAxisValuesSchema,
+      mode: GeocoderAxisValuesSchema,
+      quality: GeocoderAxisValuesSchema,
+      poiTier: GeocoderAxisValuesSchema,
+      water: GeocoderAxisValuesSchema,
+      names: GeocoderAxisValuesSchema,
     })
-    .meta({ id: 'GeocoderPresetsResponseDto' }),
-) {}
+    .describe('Customise values the catalog offers')
+    .meta({ id: 'GeocoderAxesDto' }),
+  constraints: z
+    .array(
+      z
+        .object({
+          when: GeocoderSelectionPartSchema.describe('Options that bring the rule in'),
+          requires: GeocoderSelectionPartSchema.describe('Options the rule then requires'),
+        })
+        .meta({ id: 'GeocoderConstraintDto' }),
+    )
+    .describe('Rules of the dataset catalog on which options go together'),
+}) {}
 
 export function mapSelection({ poi_tier: poiTier, region, mode, quality, names, water }: geocoder.Selection) {
   return { region, mode, quality, poiTier, water, names };

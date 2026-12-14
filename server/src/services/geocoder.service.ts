@@ -28,11 +28,11 @@ import {
   GeocodeRequestResponseDto,
   GeocoderPresetsQueryDto,
   GeocoderPresetsResponseDto,
+  GeocoderUpdateEstimatesSchema,
   mapGeocoderCredit,
   mapGeocoderStatus,
   mapSelection,
   mapSelectionPart,
-  updateEstimatesSchema,
   type GeocoderDownloadCancelDto,
   type GeocoderStatusResponseDto,
 } from 'src/dtos/geocoder.dto.js';
@@ -885,7 +885,9 @@ export class GeocoderService extends BaseService {
       }
       const preset = isEqual(wanted, offered.selections) ? offered : undefined;
       const estimates =
-        preset && 'update_estimates' in preset ? updateEstimatesSchema.safeParse(preset.update_estimates).data : null;
+        preset && 'update_estimates' in preset
+          ? GeocoderUpdateEstimatesSchema.safeParse(preset.update_estimates).data
+          : null;
       return {
         ...card,
         recommendedMemoryBytes:
