@@ -407,7 +407,7 @@ export class MetadataService extends BaseService {
 
   private async saveExtractedExif(config: SystemConfig['reverseGeocoding'], options: UpsertExifOptions) {
     const { exif } = options;
-    for (;;) {
+    while (true) {
       const [stored] = await this.assetRepository.getExifLocations([exif.assetId]);
       const latitude = stored?.lockedProperties?.includes('latitude') ? stored.latitude : (exif.latitude ?? null);
       const longitude = stored?.lockedProperties?.includes('longitude') ? stored.longitude : (exif.longitude ?? null);
