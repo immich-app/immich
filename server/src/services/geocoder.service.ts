@@ -59,7 +59,7 @@ import type {
 import type { DatasetPaths, ServingGeneration } from 'src/repositories/geocoder.repository.js';
 import { Resource } from 'src/resource-paths.js';
 import { BaseService } from 'src/services/base.service.js';
-import type { GeocodingRequest, JobOf, SystemMetadata } from 'src/types.js';
+import type { IGeocodeJob, JobOf, SystemMetadata } from 'src/types.js';
 import { isLocked } from 'src/utils/config.js';
 import {
   asGeocoderConfig,
@@ -1098,7 +1098,7 @@ export class GeocoderService extends BaseService {
     return JobStatus.Success;
   }
 
-  private async isCurrentGeocodingRequest({ requestId, target }: GeocodingRequest) {
+  private async isCurrentGeocodingRequest({ requestId, target }: IGeocodeJob) {
     const { reverseGeocoding } = await this.getConfig({ withCache: false });
     const current = await geocodingTarget(this.geocoderRepository, this.configRepository, reverseGeocoding);
     if (current.target) {

@@ -189,9 +189,6 @@ export type ConcurrentQueueName = Exclude<
 export type Jobs = { [K in JobItem['name']]: (JobItem & { name: K })['data'] };
 export type JobOf<T extends JobName> = Jobs[T];
 
-export type GeocodingTarget = { preset: string; selection: string };
-export type GeocodingRequest = { requestId: string; target: GeocodingTarget; force?: boolean; legacyOnly?: boolean };
-
 export interface IBaseJob {
   force?: boolean;
 }
@@ -232,6 +229,26 @@ export interface IDeferrableJob extends IEntityJob {
 
 export interface INightlyJob extends IBaseJob {
   nightly?: boolean;
+}
+
+export interface IGeocoderInstallJob extends IBaseJob {
+  repair?: string;
+  selectionKey?: string;
+}
+
+export interface IGeocodeTarget {
+  preset: string;
+  selection: string;
+}
+
+export interface IGeocodeJob extends IBaseJob {
+  requestId: string;
+  target: IGeocodeTarget;
+  legacyOnly?: boolean;
+}
+
+export interface IGeocodeAssetsJob extends IGeocodeJob {
+  ids: string[];
 }
 
 export type EmailImageAttachment = {
@@ -326,7 +343,7 @@ export type JobItem =
   // Transcoding
   | { name: JobName.AssetEncodeVideoQueueAll; data: IBaseJob }
   | { name: JobName.AssetEncodeVideo; data: IEntityJob }
-  | { name: JobName.GeocoderInstall; data?: { repair?: string; selectionKey?: string } }
+  | { name: JobName.GeocoderInstall; data?: IGeocoderInstallJob }
   | { name: JobName.GeocoderUpdate; data?: INightlyJob }
   | { name: JobName.GeocoderCleanup; data?: IBaseJob }
   | { name: JobName.GeocoderSeedSearch; data?: IBaseJob }
@@ -350,8 +367,8 @@ export type JobItem =
   | { name: JobName.PersonFileMigration; data: IPersonJob }
 
   // Metadata Extraction
-  | { name: JobName.AssetGeocodeQueueAll; data: GeocodingRequest }
-  | { name: JobName.AssetGeocode; data: GeocodingRequest & { ids: string[] } }
+  | { name: JobName.AssetGeocodeQueueAll; data: IGeocodeJob }
+  | { name: JobName.AssetGeocode; data: IGeocodeAssetsJob }
   | { name: JobName.AssetExtractMetadataQueueAll; data: IBaseJob }
   | { name: JobName.AssetExtractMetadata; data: IEntityJob }
 

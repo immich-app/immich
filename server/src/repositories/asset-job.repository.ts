@@ -6,7 +6,7 @@ import { columns } from 'src/database.js';
 import { DummyValue, GenerateSql } from 'src/decorators.js';
 import { AssetFileType, AssetStatus, AssetType, AssetVisibility } from 'src/enum.js';
 import { DB } from 'src/schema/index.js';
-import type { GeocodingTarget } from 'src/types.js';
+import type { IGeocodeTarget } from 'src/types.js';
 import {
   asUuid,
   hasLegacyPlaceNames,
@@ -48,7 +48,7 @@ export class AssetJobRepository {
     { params: [{ preset: DummyValue.STRING, selection: DummyValue.STRING }, false], stream: true },
     { name: 'legacy', params: [{ preset: DummyValue.STRING, selection: DummyValue.STRING }, true, true], stream: true },
   )
-  streamForGeocoding(target: GeocodingTarget, force?: boolean, legacyOnly = false) {
+  streamForGeocoding(target: IGeocodeTarget, force?: boolean, legacyOnly = false) {
     return this.geocodableAssets(legacyOnly)
       .select('asset.id')
       .$if(!force, (qb) =>

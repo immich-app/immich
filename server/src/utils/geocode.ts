@@ -10,7 +10,7 @@ import type { ConfigRepository } from 'src/repositories/config.repository.js';
 import type { CryptoRepository } from 'src/repositories/crypto.repository.js';
 import type { GeocoderConfig } from 'src/repositories/geocoder-mirror.repository.js';
 import type { GeocoderRepository } from 'src/repositories/geocoder.repository.js';
-import type { GeocodingTarget, JobItem } from 'src/types.js';
+import type { IGeocodeTarget, JobItem } from 'src/types.js';
 import { asDateString } from 'src/utils/date.js';
 
 const addressColumns = {
@@ -72,18 +72,18 @@ export async function cachedGeocoderManifest(geocoderRepository: GeocoderReposit
   return cached?.mirror === mirror ? cached.manifest : null;
 }
 
-export const asGeocodingTarget = ({ preset, selection }: geocoder.Stamp): GeocodingTarget => ({
+export const asGeocodingTarget = ({ preset, selection }: geocoder.Stamp): IGeocodeTarget => ({
   preset,
   selection: selectionFingerprint(selection),
 });
 
 export const isSameGeocodingTarget = (
-  target: GeocodingTarget,
+  target: IGeocodeTarget,
   { preset, selection }: { preset: string | null; selection: string | null },
 ) => target.preset === preset && target.selection === selection;
 
 type GeocodingReadiness =
-  { target: GeocodingTarget; reason?: undefined } | { target?: undefined; reason: 'disabled' | 'not-ready' };
+  { target: IGeocodeTarget; reason?: undefined } | { target?: undefined; reason: 'disabled' | 'not-ready' };
 
 export async function geocodingTarget(
   geocoderRepository: GeocoderRepository,
