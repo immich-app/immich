@@ -51,24 +51,24 @@ export const selectionFingerprint = (selection: geocoder.Selection) =>
     .update(JSON.stringify(selection, Object.keys(selection).sort()))
     .digest('hex');
 
-export const geocoderInstallKey = (config: GeocoderConfig, crypto: CryptoRepository) =>
-  crypto.hashSha256(JSON.stringify(config)).toString('hex');
+export const geocoderInstallKey = (config: GeocoderConfig, cryptoRepository: CryptoRepository) =>
+  cryptoRepository.hashSha256(JSON.stringify(config)).toString('hex');
 
 export const asGeocoderConfig = ({ enabled, geocoder }: SystemConfig['reverseGeocoding']): GeocoderConfig => ({
   ...geocoder,
   enabled,
 });
 
-export function geocoderPaths(env: ConfigRepository) {
-  const { storage, resourcePaths } = env.getEnv();
+export function geocoderPaths(configRepository: ConfigRepository) {
+  const { storage, resourcePaths } = configRepository.getEnv();
   return {
     root: storage.geocoderLocation ?? join(StorageCore.getMediaLocation(), 'geocoder'),
     seed: resourcePaths.geocoderSeed,
   };
 }
 
-export async function cachedGeocoderManifest(reader: GeocoderRepository, root: string, mirror: string) {
-  const cached = await reader.cachedManifest(root);
+export async function cachedGeocoderManifest(geocoderRepository: GeocoderRepository, root: string, mirror: string) {
+  const cached = await geocoderRepository.cachedManifest(root);
   return cached?.mirror === mirror ? cached.manifest : null;
 }
 
@@ -86,33 +86,42 @@ type GeocodingReadiness =
   { target: GeocodingTarget; reason?: undefined } | { target?: undefined; reason: 'disabled' | 'not-ready' };
 
 export async function geocodingTarget(
-  reader: GeocoderRepository,
-  env: ConfigRepository,
+  geocoderRepository: GeocoderRepository,
+  configRepository: ConfigRepository,
   config: SystemConfig['reverseGeocoding'],
 ): Promise<GeocodingReadiness> {
   if (!config.enabled) {
     return { reason: 'disabled' };
   }
-  const serving = reader.serving();
+  const serving = geocoderRepository.serving();
   if (!serving) {
     return { reason: 'not-ready' };
   }
-  const manifest = await cachedGeocoderManifest(reader, geocoderPaths(env).root, config.geocoder.mirrorUrl);
-  return reader.matchesStamp(config.geocoder, serving.stamp, manifest)
+  const manifest = await cachedGeocoderManifest(
+    geocoderRepository,
+    geocoderPaths(configRepository).root,
+    config.geocoder.mirrorUrl,
+  );
+  return geocoderRepository.matchesStamp(config.geocoder, serving.stamp, manifest)
     ? { target: asGeocodingTarget(serving.stamp) }
     : { reason: 'not-ready' };
 }
 
 export async function geocoderCheckJob(
-  reader: GeocoderRepository,
-  env: ConfigRepository,
-  crypto: CryptoRepository,
+  geocoderRepository: GeocoderRepository,
+  configRepository: ConfigRepository,
+  cryptoRepository: CryptoRepository,
   config: SystemConfig['reverseGeocoding'],
 ): Promise<JobItem> {
-  const { target } = await geocodingTarget(reader, env, config).catch(() => ({ target: undefined }));
+  const { target } = await geocodingTarget(geocoderRepository, configRepository, config).catch(() => ({
+    target: undefined,
+  }));
   return target
     ? { name: JobName.GeocoderUpdate }
-    : { name: JobName.GeocoderInstall, data: { selectionKey: geocoderInstallKey(asGeocoderConfig(config), crypto) } };
+    : {
+        name: JobName.GeocoderInstall,
+        data: { selectionKey: geocoderInstallKey(asGeocoderConfig(config), cryptoRepository) },
+      };
 }
 
 export function mapGeocode(answer: geocoder.ReverseAnswer, stamp: geocoder.Stamp | null) {
@@ -211,7 +220,7 @@ export function mapStoredLocation(row: Partial<StoredLocation>): AssetLocationDt
   };
 }
 
-export async function resolveLocation(reader: GeocoderRepository, { latitude, longitude }: GeoPoint) {
-  const lookup = await reader.reverse(latitude, longitude);
+export async function resolveLocation(geocoderRepository: GeocoderRepository, { latitude, longitude }: GeoPoint) {
+  const lookup = await geocoderRepository.reverse(latitude, longitude);
   return lookup ? mapGeocode(lookup.answer, lookup.stamp) : null;
 }
