@@ -163,21 +163,6 @@ test('routes an onboarded admin after passkey login', async ({ data, router, ren
   }
 });
 
-test('falls back to server setup on an older server', async ({ api, data, router, render, settle, app }) => {
-  api.on({ getMyAdminOnboarding: () => ({ status: 404, json: { message: 'Not found', statusCode: 404 } }) });
-  data.serverConfig.isOnboarded = false;
-  await queryClient.refetchQueries({ queryKey: getServerConfigQuery().queryKey, exact: true });
-  await router.goto(Route.login());
-  await render(Page, load);
-
-  await submitLogin(app);
-  await settle();
-
-  expect(api.login).toHaveBeenCalledWith({ body: credentials });
-  expect(api.getMyAdminOnboarding).toHaveBeenCalled();
-  expect(router.url.pathname).toBe(Route.onboarding());
-});
-
 test('finishes an OAuth login from the callback url', async ({ data, router, render, settle, api }) => {
   data.publicConfig.oauth.enabled = true;
   await queryClient.refetchQueries({ queryKey: getPublicConfigQuery().queryKey, exact: true });

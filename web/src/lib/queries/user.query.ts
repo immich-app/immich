@@ -11,7 +11,6 @@ import {
   getMyUser,
   getUser,
   getUserOnboarding,
-  isHttpError,
   searchUsers,
   setUserLicense,
   setUserOnboarding,
@@ -108,16 +107,7 @@ export const setUserOnboardingMutation = () =>
 export const getMyAdminOnboardingQuery = () =>
   queryOptions({
     queryKey: QueryKeys.myAdminOnboarding(),
-    queryFn: async ({ signal }) => {
-      try {
-        return await getMyAdminOnboarding({ signal });
-      } catch (error) {
-        if (isHttpError(error) && error.status === 404) {
-          return null;
-        }
-        throw error;
-      }
-    },
+    queryFn: ({ signal }) => getMyAdminOnboarding({ signal }),
   });
 
 export const updateMyAdminOnboardingMutation = () =>
