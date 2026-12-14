@@ -74,7 +74,6 @@ for (let i = 0; i < 90; i++) {
 console.log(mode, status);
 assert.equal(status.serving?.source, seed ? 'bundled' : 'live');
 assert.equal(status.serving?.preset, preset);
-// The seed ships no place search index: the server builds it on first start.
 assert.equal(status.placeSearch, 'ready');
 if (!seed) assert.equal(status.phase, 'ready');
 
@@ -82,7 +81,7 @@ const tokyo = '/search/places?name=Tokyo&lat=35.67&lon=139.76&zoom=10';
 const rome = '/search/places?name=Rome&lang=en&lat=43.21&lon=-75.46';
 if (preset === 'streets') {
   assert.ok(status.credits.some(({ id }) => id === 'osm'));
-  // Streets searches with the v2 engine, which ignores the language and the location bias by design.
+  // the v2 search engine of Streets ignores the language and the location bias
   const [tokyoMatch] = await request(tokyo + '&lang=en');
   const [unbiasedRome] = await request(rome + '&zoom=0');
   assert.equal(tokyoMatch?.countryCode, 'JP');
@@ -93,7 +92,6 @@ if (preset === 'streets') {
   const [japaneseTokyo] = await request(tokyo + '&lang=ja');
   const [unbiasedRome] = await request(rome + '&zoom=0');
   const [biasedRome] = await request(rome + '&zoom=10');
-  // The web place picker sends no bias and the interface language before English: ja,en in a Japanese interface.
   const [pickerTokyo] = await request('/search/places?name=Tokyo&lang=ja,en');
   assert.equal(englishTokyo?.name, 'Tokyo');
   assert.equal(japaneseTokyo?.name, '東京都');
@@ -192,7 +190,6 @@ async function reGeocode(force) {
   assert.equal(statistics.failed, 0);
 }
 
-/** Leaves a photo as an upgrade finds it: place names that no dataset answered, as GeoNames left them. */
 async function nameByGeoNames(filename) {
   const { assets } = await request('/search/metadata', 'POST', { originalFileName: filename });
   assert.equal(assets.items.length, 1);
@@ -291,7 +288,6 @@ if (geocodeRequestId) {
   const [{ statistics }] = await waitForQueues('geocoding');
   assert.equal(statistics.failed, 0);
   assert.equal((await request('/admin/geocoder/status')).geocodeRequest, undefined);
-  // The request looks up only photos named by GeoNames; the others keep their answers.
   const { assets } = await request('/search/metadata', 'POST', { originalFileName: '.jpg' });
   assert.equal(assets.items.length, 3);
   for (const { id, originalFileName } of assets.items.filter(({ id }) => id !== namedByGeoNames)) {
