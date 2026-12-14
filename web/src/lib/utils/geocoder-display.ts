@@ -357,7 +357,7 @@ const secondsPerMinute = 60;
 const secondsPerHour = 3600;
 const secondsIncrement = 5;
 const nearMinute = 45;
-const unbroken = (text: string) => text.replaceAll(' ', noBreakSpace);
+const unbroken = (text: string) => text.split(' ').join(noBreakSpace);
 
 export function formatUpdateSeconds([low, high]: number[], t: Translate) {
   const spelled = (seconds: number) => {
