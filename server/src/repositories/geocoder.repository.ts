@@ -85,7 +85,9 @@ const generationBytes = (files: Record<string, { size: number }>) =>
 const stampedSearchBytes = (files: Record<string, { size: number }>) => {
   let bytes = 0;
   for (const [path, file] of Object.entries(files)) {
-    if (path.startsWith('search/')) bytes += file.size;
+    if (path.startsWith('search/')) {
+      bytes += file.size;
+    }
   }
   return bytes;
 };
@@ -377,7 +379,9 @@ export class GeocoderRepository {
     const missingShippedIndex = await stat(join(seed, 'search'))
       .then(() => false)
       .catch(isMissing);
-    if (missingShippedIndex) reader.indexDir = external;
+    if (missingShippedIndex) {
+      reader.indexDir = external;
+    }
     await this.openSearch(reader);
     if (!reader.indexDir && !reader.searchEngine) {
       reader.indexDir = external;
@@ -409,7 +413,9 @@ export class GeocoderRepository {
 
   private async measureReader(reader: Reader) {
     const measured = await this.measureIndex(reader.indexDir ?? join(reader.path, 'search'));
-    if (typeof measured === 'number') reader.bytes = reader.dataBytes + measured;
+    if (typeof measured === 'number') {
+      reader.bytes = reader.dataBytes + measured;
+    }
   }
 
   private async measureIndex(dir: string) {
@@ -478,14 +484,18 @@ export class GeocoderRepository {
     const probe = join(source ? root : await nearestFolder(root).catch(() => root), linkProbeName());
     const local = probe + '.source';
     try {
-      if (!source) await writeFile(local, '', { flag: 'wx' });
+      if (!source) {
+        await writeFile(local, '', { flag: 'wx' });
+      }
       await link(source ?? local, probe);
       return true;
     } catch {
       return false;
     } finally {
       await rm(probe, { force: true });
-      if (!source) await rm(local, { force: true });
+      if (!source) {
+        await rm(local, { force: true });
+      }
     }
   }
 
@@ -496,7 +506,11 @@ export class GeocoderRepository {
   resolve(manifest: geocoder.Manifest, wanted: geocoder.Selection, shipped: boolean) {
     return geocoder.resolveFiles(manifest, wanted, shipped);
   }
-  prepareBase = geocoder.preparePatchBase;
+
+  prepareBase(generation: string, target: string) {
+    return geocoder.preparePatchBase(generation, target);
+  }
+
   assemble(source: string, stage: string, files: geocoder.SelectionFiles) {
     return geocoder.assemble(source, stage, files);
   }
