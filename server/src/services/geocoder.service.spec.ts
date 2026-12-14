@@ -1107,8 +1107,7 @@ describe(GeocoderService.name, () => {
     await sut.update({});
     expect(mocks.geocoder.removeGeneration).toHaveBeenCalledExactlyOnceWith('/datasets', 'previous');
     expect(mocks.geocoder.publish.mock.calls[0].at(-1)).toEqual(['current']);
-    const status = await sut.getStatus();
-    expect(status.error).toContain('current and previous');
+    expect(await sut.getStatus()).toMatchObject({ unsafeLocks: true });
   });
 
   it('should check for an update without auditing on a manual request', async () => {
