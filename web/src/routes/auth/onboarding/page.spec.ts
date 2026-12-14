@@ -483,7 +483,9 @@ describe('geocoder step', () => {
     const stalled = Promise.withResolvers<void>();
     api.on({
       getGeocoderPresets: async ({ params }) => {
-        if (params?.includeNightly !== false) await stalled.promise;
+        if (params?.includeNightly !== false) {
+          await stalled.promise;
+        }
         return { json: data.geocoderPresets };
       },
     });

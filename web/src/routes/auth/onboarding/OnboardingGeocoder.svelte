@@ -140,7 +140,9 @@
     }
   };
   export const submit = async () => {
-    if (!upgrade || !regeocode || !count.data?.count) return;
+    if (!upgrade || !regeocode || !count.data?.count) {
+      return;
+    }
     const { preset, customize } = config.data.reverseGeocoding.geocoder;
     if (pendingRequest?.preset !== preset || !isEqual(pendingRequest.customize, customize)) {
       pendingRequest = { requestId: newRequestId(), preset, customize: { ...customize } };
@@ -259,7 +261,9 @@
       : $t('admin.geocoder_nightly_hint')}
     onToggle={(value) => {
       editedUpdates = value;
-      if (!value) picked = GeocoderPreset.Cities;
+      if (!value) {
+        picked = GeocoderPreset.Cities;
+      }
     }}
   />
   <GeocoderPrivacy mirrorUrl={saved.mirrorUrl} {updates} />

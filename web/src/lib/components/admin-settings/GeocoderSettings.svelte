@@ -73,7 +73,9 @@
   const axes = Object.keys(emptyGeocoderCustomize) as (keyof typeof emptyGeocoderCustomize)[];
   const cardFor = (preset: GeocoderPreset) => catalog?.presets.find((card) => card.preset === preset);
   const datasetChoice = (dataset: AdminConfigGeocoderDto) => {
-    if (dataset.updates === GeocoderUpdates.Off) return GeocoderPreset.Cities;
+    if (dataset.updates === GeocoderUpdates.Off) {
+      return GeocoderPreset.Cities;
+    }
     return isCustomDataset(dataset, catalog, axisLocked) ? 'custom' : dataset.preset;
   };
   const savedChoice = $derived(datasetChoice(saved));
@@ -92,8 +94,12 @@
   }));
   const checkingCustom = $derived(!isEqual(custom, planned) || preview.isLoading);
   const customCard = $derived.by(() => {
-    if (choice !== 'custom') return;
-    if (checkingCustom) return;
+    if (choice !== 'custom') {
+      return;
+    }
+    if (checkingCustom) {
+      return;
+    }
     const estimates = Object.keys(custom).length > 0 ? preview.data : catalog;
     return estimates?.presets.find((card) => card.preset === geocoder.preset);
   });
@@ -111,7 +117,9 @@
   const keepLocked = (values: AdminConfigGeocoderDto['customize']) => {
     const customize = { ...values };
     for (const axis of axes) {
-      if (axisLocked(axis)) customize[axis] = saved.customize[axis];
+      if (axisLocked(axis)) {
+        customize[axis] = saved.customize[axis];
+      }
     }
     return customize;
   };
@@ -119,12 +127,16 @@
     const selection = { ...values };
     for (const axis of axes) {
       const value = saved.customize[axis];
-      if (axisLocked(axis) && value !== null) selection[axis] = value;
+      if (axisLocked(axis) && value !== null) {
+        selection[axis] = value;
+      }
     }
     return offeredSelection(selection, catalog, { locked: axisLocked });
   };
   const canPick = (row: DatasetChoice) => {
-    if (row === 'custom') return !!catalog?.catalogDate && !!customStart && axes.some((axis) => !axisLocked(axis));
+    if (row === 'custom') {
+      return !!catalog?.catalogDate && !!customStart && axes.some((axis) => !axisLocked(axis));
+    }
     return !locked('preset') || saved.preset === row;
   };
   const canUseSeed = $derived(
@@ -134,11 +146,15 @@
   );
   function startFrom(preset: GeocoderPreset) {
     const base = offered?.find((card) => card.preset === preset)?.selection;
-    if (base) geocoder = { ...geocoder, preset, customize: { ...emptyGeocoderCustomize, ...withinRules(base) } };
+    if (base) {
+      geocoder = { ...geocoder, preset, customize: { ...emptyGeocoderCustomize, ...withinRules(base) } };
+    }
   }
   function pick(row: DatasetChoice) {
     if (row === 'custom') {
-      if (customStart) startFrom(customStart.preset);
+      if (customStart) {
+        startFrom(customStart.preset);
+      }
     } else {
       geocoder = { ...geocoder, preset: row, customize: keepLocked(emptyGeocoderCustomize) };
     }
@@ -221,7 +237,9 @@
       subtitlePlaceholder={$t('admin.geocoder_settings_nightly_sizes', { values: { largest: widestFigure($locale) } })}
       onToggle={(value) => {
         geocoder.updates = value ? GeocoderUpdates.Mirror : GeocoderUpdates.Off;
-        if (!value) pick(GeocoderPreset.Cities);
+        if (!value) {
+          pick(GeocoderPreset.Cities);
+        }
       }}
     />
     <GeocoderPrivacy settings mirrorUrl={geocoder.mirrorUrl} {updates} />

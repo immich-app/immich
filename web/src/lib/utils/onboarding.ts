@@ -29,8 +29,12 @@ export const getOnboardingSteps = (
 ): string[] => [
   ...initialOnboardingSteps
     .filter(({ admin, id }) => {
-      if (!admin) return !isUserOnboarded;
-      if (newServerGeocoding !== undefined) return id !== geocoderAdminOnboardingStepId || newServerGeocoding;
+      if (!admin) {
+        return !isUserOnboarded;
+      }
+      if (newServerGeocoding !== undefined) {
+        return id !== geocoderAdminOnboardingStepId || newServerGeocoding;
+      }
       return pendingAdminSteps.includes(id);
     })
     .map(({ id }) => id),

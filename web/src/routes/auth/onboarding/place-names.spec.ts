@@ -106,7 +106,9 @@ const textLines = (element: Element) => {
     const range = document.createRange();
     range.selectNodeContents(node);
     for (const { top, width } of range.getClientRects()) {
-      if (width > 0) lines.add(Math.round(top));
+      if (width > 0) {
+        lines.add(Math.round(top));
+      }
     }
   }
   return lines.size;
@@ -627,7 +629,9 @@ test('keeps every Custom field in place and the card its height while a region c
   const estimate = Promise.withResolvers<void>();
   api.on({
     getGeocoderPresets: async ({ params }) => {
-      if (params?.region) await estimate.promise;
+      if (params?.region) {
+        await estimate.promise;
+      }
       return { json: data.geocoderPresets };
     },
   });
@@ -1291,7 +1295,9 @@ test('locks the selection while navigation waits for the custom planner', async 
   const pending = Promise.withResolvers<void>();
   api.on({
     getGeocoderPresets: async ({ params }) => {
-      if (params?.region) await pending.promise;
+      if (params?.region) {
+        await pending.promise;
+      }
       return { json: data.geocoderPresets };
     },
   });

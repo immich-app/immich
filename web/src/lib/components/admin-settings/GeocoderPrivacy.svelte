@@ -10,7 +10,9 @@
   const defaults = createQuery(getAdminConfigDefaultsQuery);
   const mirror = $derived(getGeocoderMirror(mirrorUrl));
   const mirrorAddress = $derived.by(() => {
-    if (!mirror.isLocal) return mirror.address;
+    if (!mirror.isLocal) {
+      return mirror.address;
+    }
     const path = new URL(mirrorUrl).pathname;
     try {
       return decodeURIComponent(path);

@@ -68,7 +68,9 @@
   };
 
   const handleSave = async () => {
-    if (saving) return;
+    if (saving) {
+      return;
+    }
     const snapshot = cloneDeep(pick(configToEdit, keys));
     saving = true;
     try {
