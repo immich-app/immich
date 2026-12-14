@@ -596,12 +596,7 @@ test.for(Object.keys(fitStates))(
   },
 );
 
-test('keeps the Custom fields still while a region changes the figures', async ({
-  data,
-  api,
-  render,
-  settle,
-}) => {
+test('keeps the Custom fields still while a region changes the figures', async ({ data, api, render, settle }) => {
   const original = [window.innerWidth, window.innerHeight] as const;
   data.geocoderPresets.axes = {
     ...designAxes(),
@@ -762,10 +757,7 @@ test('allows picking while checking sizes', async ({ render, data, api }) => {
   pending.resolve();
 });
 
-test('polls the update size until the server has it', async ({
-  data,
-  render,
-}) => {
+test('polls the update size until the server has it', async ({ data, render }) => {
   Object.assign(data.geocoderPresets.presets[0], { updateBytes: null, updateBytesPending: true });
   await render(Page, load);
   const pane = page.elementLocator(document.querySelector('[data-pane="cities"]')!);
@@ -1199,12 +1191,7 @@ test('disables the controls when an axis is locked', async ({ data, render }) =>
   await expect.element(page.getByText('admin.geocoder_choice_locked')).toBeVisible();
 });
 
-test('resets the axes from a preset and saves Europe', async ({
-  data,
-  api,
-  render,
-  settle,
-}) => {
+test('resets the axes from a preset and saves Europe', async ({ data, api, render, settle }) => {
   data.geocoderPresets.presets[2].selection!.mode = 'no-addresses';
   data.geocoderPresets.axes.mode = [
     { value: 'admin', label: 'Admin' },
@@ -1243,11 +1230,7 @@ test('resets the axes from a preset and saves Europe', async ({
   expect(api.updateMyAdminOnboarding).toHaveBeenCalledWith({ body: { stepId: 'geocoder' } });
 });
 
-test('retries a failed Custom estimate without moving', async ({
-  data,
-  api,
-  render,
-}) => {
+test('retries a failed Custom estimate without moving', async ({ data, api, render }) => {
   let online = false;
   api.on({
     getGeocoderPresets: ({ params }) => ({

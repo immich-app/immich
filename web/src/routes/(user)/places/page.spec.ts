@@ -48,12 +48,7 @@ test('keeps cities of the same name in different states apart', async ({ data, r
   );
 });
 
-test('shows counts and the credit for geocoded photos', async ({
-  data,
-  router,
-  render,
-  settle,
-}) => {
+test('shows counts and the credit for geocoded photos', async ({ data, router, render, settle }) => {
   data.addAssets([
     factory.asset({ exifInfo: { city: 'Paris', country: 'France', location: factory.location() } }),
     factory.asset({ exifInfo: { city: 'Paris', country: 'France' } }),

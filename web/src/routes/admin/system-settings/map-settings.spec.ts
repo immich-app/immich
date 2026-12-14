@@ -208,12 +208,7 @@ describe('reverse geocoding settings', () => {
     }
   });
 
-  test('polls the update size until the server has it', async ({
-    data,
-    render,
-    app,
-    api,
-  }) => {
+  test('polls the update size until the server has it', async ({ data, render, app, api }) => {
     enableGeocoder(data);
     let sized = false;
     api.on({
@@ -404,13 +399,7 @@ describe('reverse geocoding settings', () => {
     }
   });
 
-  test('moves landmarks to major when the level of detail changes', async ({
-    data,
-    render,
-    settle,
-    app,
-    api,
-  }) => {
+  test('moves landmarks to major when the level of detail changes', async ({ data, render, settle, app, api }) => {
     enableGeocoder(data);
     const cities = { ...selection, poiTier: 'landmarks' };
     const standard = { ...selection, mode: 'admin', poiTier: 'major', names: 'all' };
@@ -459,11 +448,7 @@ describe('reverse geocoding settings', () => {
     });
   });
 
-  test('hides the levels of detail a locked precision rules out', async ({
-    data,
-    render,
-    app,
-  }) => {
+  test('hides the levels of detail a locked precision rules out', async ({ data, render, app }) => {
     enableGeocoder(data);
     data.adminConfig.reverseGeocoding.geocoder.customize.quality = 'exact';
     data.adminConfigFields = [
@@ -551,11 +536,7 @@ describe('reverse geocoding settings', () => {
     },
   );
 
-  test('disables a locked precision with its note in the field', async ({
-    data,
-    render,
-    app,
-  }) => {
+  test('disables a locked precision with its note in the field', async ({ data, render, app }) => {
     exactSetByEnvironment(data);
     await render(Page, load);
     await open(app);
@@ -697,13 +678,7 @@ describe('reverse geocoding settings', () => {
     await expect.element(page.getByText(envName, { exact: true })).toBeVisible();
   });
 
-  test('edits datasets under locked updates and keeps a locked axis', async ({
-    data,
-    render,
-    app,
-    api,
-    settle,
-  }) => {
+  test('edits datasets under locked updates and keeps a locked axis', async ({ data, render, app, api, settle }) => {
     enableGeocoder(data);
     data.adminConfig.reverseGeocoding.geocoder.customize.region = 'europe';
     for (const card of data.geocoderPresets.presets) {
@@ -927,11 +902,7 @@ describe('reverse geocoding settings', () => {
     },
   );
 
-  test('shows Custom when a config file option changes the preset', async ({
-    data,
-    render,
-    app,
-  }) => {
+  test('shows Custom when a config file option changes the preset', async ({ data, render, app }) => {
     enableGeocoder(data);
     fileSetsNames(data);
     data.geocoderPresets.presets.find((card) => card.preset === GeocoderPreset.Standard)!.custom = true;
@@ -1070,13 +1041,7 @@ describe('reverse geocoding settings', () => {
     },
   );
 
-  test('names both datasets after a cancel and restarts the install', async ({
-    data,
-    render,
-    app,
-    api,
-    settle,
-  }) => {
+  test('names both datasets after a cancel and restarts the install', async ({ data, render, app, api, settle }) => {
     enableGeocoder(data);
     data.adminConfig.reverseGeocoding.geocoder.preset = GeocoderPreset.Standard;
     data.geocoderStatus.desiredPreset = GeocoderPreset.Standard;
@@ -1146,11 +1111,7 @@ describe('reverse geocoding settings', () => {
     return layer;
   };
 
-  test('keeps the Custom field text under menus', async ({
-    data,
-    render,
-    app,
-  }) => {
+  test('keeps the Custom field text under menus', async ({ data, render, app }) => {
     enableGeocoder(data);
     await render(Page, load);
     await open(app);
@@ -1165,11 +1126,7 @@ describe('reverse geocoding settings', () => {
     }
   });
 
-  test('offers a retry for a selection the mirror cannot resolve', async ({
-    data,
-    render,
-    app,
-  }) => {
+  test('offers a retry for a selection the mirror cannot resolve', async ({ data, render, app }) => {
     enableGeocoder(data);
     data.geocoderStatus.desiredSelection = null;
     await render(Page, load);
@@ -1180,12 +1137,7 @@ describe('reverse geocoding settings', () => {
     await expect.element(page.getByRole('button', { name: 'admin.geocoder_install_dataset' })).not.toBeInTheDocument();
   });
 
-  test('translates an unpublished saved combination', async ({
-    data,
-    render,
-    app,
-    api,
-  }) => {
+  test('translates an unpublished saved combination', async ({ data, render, app, api }) => {
     enableGeocoder(data);
     Object.assign(data.adminConfig.reverseGeocoding.geocoder.customize, { mode: 'admin-minimal', quality: 'exact' });
     data.geocoderPresets.constraints = [{ when: { mode: 'admin-minimal' }, requires: { quality: 'simplified' } }];
@@ -1214,11 +1166,7 @@ describe('reverse geocoding settings', () => {
     expect(document.body.textContent).not.toContain(unpublished);
   });
 
-  test('translates an unpublished combination in the status', async ({
-    data,
-    render,
-    app,
-  }) => {
+  test('translates an unpublished combination in the status', async ({ data, render, app }) => {
     enableGeocoder(data);
     Object.assign(data.geocoderStatus, { phase: GeocoderPhase.Error, selectionUnpublished: true });
     await render(Page, load);
@@ -1228,11 +1176,7 @@ describe('reverse geocoding settings', () => {
     await expect.element(status.getByText('admin.geocoder_ready')).not.toBeInTheDocument();
   });
 
-  test('names the missing dataset when updates are off', async ({
-    data,
-    render,
-    app,
-  }) => {
+  test('names the missing dataset when updates are off', async ({ data, render, app }) => {
     enableGeocoder(data, GeocoderUpdates.Off);
     data.geocoderStatus.desiredSelection = null;
     await render(Page, load);
@@ -1298,11 +1242,7 @@ describe('reverse geocoding settings', () => {
     },
   );
 
-  test('colours a dataset that will not fit like the SSD badge in dark mode', async ({
-    data,
-    render,
-    app,
-  }) => {
+  test('colours a dataset that will not fit like the SSD badge in dark mode', async ({ data, render, app }) => {
     enableGeocoder(data);
     data.geocoderPresets.freeBytes = 100 * 1024 ** 2;
     document.documentElement.classList.add('dark');
@@ -1386,11 +1326,7 @@ describe('reverse geocoding settings', () => {
     }
   });
 
-  test('keeps the dataset list still under the unsaved badge', async ({
-    data,
-    render,
-    app,
-  }) => {
+  test('keeps the dataset list still under the unsaved badge', async ({ data, render, app }) => {
     const original = [window.innerWidth, window.innerHeight] as const;
     enableGeocoder(data);
     await page.viewport(1280, 900);
@@ -1436,11 +1372,7 @@ describe('reverse geocoding settings', () => {
     }
   });
 
-  test('fits every counted Custom option on one line at 1280 × 760', async ({
-    data,
-    render,
-    app,
-  }) => {
+  test('fits every counted Custom option on one line at 1280 × 760', async ({ data, render, app }) => {
     const original = [window.innerWidth, window.innerHeight] as const;
     enableGeocoder(data);
     data.geocoderPresets.axes.poiTier = [
@@ -1574,11 +1506,7 @@ describe('reverse geocoding settings', () => {
     }
   });
 
-  test('wraps a dataset row only between its sizes', async ({
-    data,
-    render,
-    app,
-  }) => {
+  test('wraps a dataset row only between its sizes', async ({ data, render, app }) => {
     enableGeocoder(data);
     Object.assign(data.geocoderPresets.presets[1], {
       downloadBytes: 307_518_143,
@@ -1628,11 +1556,7 @@ describe('reverse geocoding settings', () => {
     }
   });
 
-  test('never starts a size line with a separator', async ({
-    data,
-    render,
-    app,
-  }) => {
+  test('never starts a size line with a separator', async ({ data, render, app }) => {
     enableGeocoder(data);
     Object.assign(data.geocoderPresets.presets[2], {
       downloadBytes: 2_397_661_665,
@@ -1674,11 +1598,7 @@ describe('reverse geocoding settings', () => {
     }
   });
 
-  test('rounds a failed update shortfall like the dataset rows', async ({
-    data,
-    render,
-    app,
-  }) => {
+  test('rounds a failed update shortfall like the dataset rows', async ({ data, render, app }) => {
     enableGeocoder(data);
     const requiredBytes = Math.round(16.95 * 1024 ** 3);
     Object.assign(data.geocoderStatus, {
@@ -1717,13 +1637,7 @@ describe('reverse geocoding settings', () => {
     }
   }, 12_000);
 
-  test('shows the download progress and cancels the download', async ({
-    data,
-    render,
-    api,
-    app,
-    settle,
-  }) => {
+  test('shows the download progress and cancels the download', async ({ data, render, api, app, settle }) => {
     enableGeocoder(data);
     const lastCheck = '2026-12-03T00:00:00.000Z';
     data.geocoderStatus.lastCheck = lastCheck;
@@ -1791,12 +1705,7 @@ describe('reverse geocoding settings', () => {
     await expect.element(page.getByText('admin.geocoder_settings_nightly_sizes', { exact: true })).toBeVisible();
   });
 
-  test('keeps loading the catalog through an early manual check', async ({
-    data,
-    render,
-    app,
-    api,
-  }) => {
+  test('keeps loading the catalog through an early manual check', async ({ data, render, app, api }) => {
     enableGeocoder(data);
     const firstLoad = Promise.withResolvers<void>();
     const refresh = Promise.withResolvers<void>();

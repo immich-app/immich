@@ -107,11 +107,7 @@ test('redirects an authenticated user to the continue url', async ({ router, ren
   await expect(render(Page, load)).rejects.toThrow(`redirected to ${Route.albums()}`);
 });
 
-test('sends a signed-in admin to a pending step', async ({
-  data,
-  router,
-  render,
-}) => {
+test('sends a signed-in admin to a pending step', async ({ data, router, render }) => {
   data.adminOnboardingSteps = ['backup'];
   await authManager.load();
   await router.goto(Route.login({ continue: '/albums?view=grid' }));
@@ -200,13 +196,7 @@ test('finishes an OAuth login from the callback url', async ({ data, router, ren
   }
 });
 
-test('routes an onboarded admin after OAuth', async ({
-  data,
-  router,
-  render,
-  settle,
-  api,
-}) => {
+test('routes an onboarded admin after OAuth', async ({ data, router, render, settle, api }) => {
   data.publicConfig.oauth.enabled = true;
   data.adminOnboardingSteps = ['backup'];
   await queryClient.refetchQueries({ queryKey: getPublicConfigQuery().queryKey, exact: true });

@@ -93,14 +93,7 @@ test('keeps a locked storage template off', async ({ data, router, render, app }
   await expect.element(app.admin.settings.storageTemplate.option('admin.storage_template_option_none')).toBeChecked();
 });
 
-test('acknowledges the pending admin step and returns', async ({
-  data,
-  router,
-  render,
-  settle,
-  api,
-  app,
-}) => {
+test('acknowledges the pending admin step and returns', async ({ data, router, render, settle, api, app }) => {
   data.adminOnboardingSteps = ['backup'];
   await router.goto(Route.onboarding({ step: 'backup', continue: '/albums' }));
   await render(Page, load);
@@ -119,13 +112,7 @@ test('redirects an already completed flow back to its destination', async ({ rou
   await expect(render(Page, load)).rejects.toThrow('redirected to /albums');
 });
 
-test('finishes personal onboarding before a pending admin step', async ({
-  data,
-  router,
-  render,
-  settle,
-  api,
-}) => {
+test('finishes personal onboarding before a pending admin step', async ({ data, router, render, settle, api }) => {
   data.isOnboarded = false;
   data.adminOnboardingSteps = ['backup'];
   await router.goto(Route.onboarding({ step: 'mobile_app' }));
@@ -368,13 +355,7 @@ describe('geocoder step', () => {
     expect(calls).toEqual(['config', 'acknowledge']);
   });
 
-  test('requests a re-geocode before acknowledging the step', async ({
-    data,
-    render,
-    settle,
-    api,
-    app,
-  }) => {
+  test('requests a re-geocode before acknowledging the step', async ({ data, render, settle, api, app }) => {
     const calls = recordSaveOrder(data, api);
     await render(Page, load);
 
@@ -447,12 +428,7 @@ describe('geocoder step', () => {
     expect(ids[2]).not.toBe(ids[0]);
   });
 
-  test('holds Done until the photo count loads on retry', async ({
-    render,
-    app,
-    api,
-    data,
-  }) => {
+  test('holds Done until the photo count loads on retry', async ({ render, app, api, data }) => {
     data.geocoderPresets.freeBytes = 1024;
     const count = Promise.withResolvers<void>();
     let retry = false;
