@@ -1,16 +1,11 @@
 import { HttpError } from '@oazapfts/runtime';
-
-export interface ApiValidationError {
-  code: string;
-  path: (string | number)[];
-  message: string;
-}
+import type { ValidationIssueDto } from './fetch-client.js';
 
 export interface ApiExceptionResponse {
   message: string;
   error?: string;
   statusCode: number;
-  errors?: ApiValidationError[];
+  errors?: ValidationIssueDto[];
 }
 
 export interface ApiHttpError extends HttpError {
