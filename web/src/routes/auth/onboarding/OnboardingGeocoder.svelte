@@ -2,6 +2,7 @@
   import GeocoderDatasetPicker from '#lib/components/admin-settings/GeocoderDatasetPicker.svelte';
   import GeocoderPrivacy from '#lib/components/admin-settings/GeocoderPrivacy.svelte';
   import SettingSwitch from '#lib/components/shared-components/settings/SettingSwitch.svelte';
+  import { timeDebounceOnGeocoderPreview } from '#lib/constants.ts';
   import ReservedText from '#lib/elements/ReservedText.svelte';
   import {
     createMutation,
@@ -23,11 +24,10 @@
   import { getServerConfigQuery } from '#lib/queries/server-info.query.ts';
   import { locale } from '#lib/stores/preferences.store.ts';
   import { formatAbout, nightlyUpperBound, widestFigure, type DatasetChoice } from '#lib/utils/geocoder-display.ts';
-  import { getGeocoderOverrides, isCustomDataset, newRequestId } from '#lib/utils/geocoder.ts';
+  import { emptyGeocoderCustomize, getGeocoderOverrides, isCustomDataset, newRequestId } from '#lib/utils/geocoder.ts';
   import {
     GeocoderPreset,
     GeocoderUpdates,
-    type AdminConfigGeocoderCustomizeDto,
     type GeocodeRequestCreateDto,
     type GeocoderSelectionDto,
   } from '@immich/sdk';
@@ -84,11 +84,10 @@
   const baseCard = $derived(catalog?.presets.find((card) => card.preset === base));
   const custom = $derived(edits ?? (wasCustom ? overrides : {}));
   const selection = $derived({ ...baseCard?.selection, ...custom });
-  const debounceMs = 250;
   let planned = $state<Partial<GeocoderSelectionDto>>({});
   $effect(() => {
     const next = custom;
-    const timer = setTimeout(() => (planned = next), debounceMs);
+    const timer = setTimeout(() => (planned = next), timeDebounceOnGeocoderPreview);
     return () => clearTimeout(timer);
   });
   const hasOverrides = $derived(Object.keys(custom).length > 0);
@@ -104,14 +103,6 @@
   const nightly = (preset: GeocoderPreset) => catalog?.presets.find((card) => card.preset === preset)?.nightlyBytes;
   const cities = $derived(nightly(GeocoderPreset.Cities));
   const largest = $derived(nightly(GeocoderPreset.Max));
-  const emptyCustomize: AdminConfigGeocoderCustomizeDto = {
-    region: null,
-    mode: null,
-    poiTier: null,
-    water: null,
-    quality: null,
-    names: null,
-  };
 
   export const save = async () => {
     if (
@@ -126,7 +117,7 @@
     const params = isCustom ? { ...custom } : {};
     const previous = { ...saved };
     const reverseGeocoding = { ...config.data.reverseGeocoding };
-    let customize = emptyCustomize;
+    let customize = emptyGeocoderCustomize;
     if (isCustom || preset !== GeocoderPreset.Cities) {
       const query = getGeocoderPresetsQuery({ ...params, updates: mode, includeNightly: false });
       const cached = queryClient.getQueryData(query.queryKey);

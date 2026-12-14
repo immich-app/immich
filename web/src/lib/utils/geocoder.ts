@@ -1,5 +1,6 @@
 import {
   GeocoderPhase,
+  type AdminConfigGeocoderCustomizeDto,
   type AdminConfigGeocoderDto,
   type GeocoderPresetDto,
   type GeocoderStatusResponseDto,
@@ -33,6 +34,15 @@ export const isGeocoderInstalling = ({
 }: Pick<GeocoderStatusResponseDto, 'serving' | 'desiredPreset' | 'desiredSelection'>) =>
   !!serving &&
   (serving.preset !== desiredPreset || (!!desiredSelection && !isEqual(desiredSelection, serving.selection)));
+
+export const emptyGeocoderCustomize: AdminConfigGeocoderCustomizeDto = {
+  region: null,
+  mode: null,
+  quality: null,
+  poiTier: null,
+  water: null,
+  names: null,
+};
 
 export const getGeocoderOverrides = ({ customize }: Pick<AdminConfigGeocoderDto, 'customize'>) =>
   Object.fromEntries(Object.entries(customize).filter(([, value]) => value !== null)) as Partial<

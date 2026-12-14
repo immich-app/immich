@@ -7,7 +7,7 @@
   import SettingInputField from '#lib/components/shared-components/settings/SettingInputField.svelte';
   import SettingSourceHint from '#lib/components/shared-components/settings/SettingSourceHint.svelte';
   import SettingSwitch from '#lib/components/shared-components/settings/SettingSwitch.svelte';
-  import { SettingInputFieldType } from '#lib/constants.ts';
+  import { SettingInputFieldType, timeDebounceOnGeocoderPreview } from '#lib/constants.ts';
   import { createQuery } from '#lib/queries/client.ts';
   import { getAdminConfigFieldsQuery } from '#lib/queries/config-admin.query.ts';
   import { getGeocoderPresetsQuery, getGeocoderStatusQuery } from '#lib/queries/geocoder.query.ts';
@@ -18,7 +18,7 @@
     widestFigure,
     type DatasetChoice,
   } from '#lib/utils/geocoder-display.ts';
-  import { getGeocoderOverrides, isCustomDataset } from '#lib/utils/geocoder.ts';
+  import { emptyGeocoderCustomize, getGeocoderOverrides, isCustomDataset } from '#lib/utils/geocoder.ts';
   import { GeocoderPreset, GeocoderUpdates, type AdminConfigGeocoderDto, type GeocoderSelectionDto } from '@immich/sdk';
   import { Heading } from '@immich/ui';
   import { isEqual } from 'lodash-es';
@@ -70,8 +70,7 @@
     ...catalog?.presets.find((card) => card.preset === saved.preset)?.selection,
     ...savedOverrides,
   });
-  const emptyCustomize = { region: null, mode: null, quality: null, poiTier: null, water: null, names: null };
-  const axes = Object.keys(emptyCustomize) as (keyof typeof emptyCustomize)[];
+  const axes = Object.keys(emptyGeocoderCustomize) as (keyof typeof emptyGeocoderCustomize)[];
   const cardFor = (preset: GeocoderPreset) => catalog?.presets.find((card) => card.preset === preset);
   const datasetChoice = (dataset: AdminConfigGeocoderDto) => {
     if (dataset.updates === GeocoderUpdates.Off) return GeocoderPreset.Cities;
@@ -81,10 +80,9 @@
   const choice = $derived(datasetChoice(geocoder));
   const customReady = $derived(!!catalog?.catalogDate && !!offered?.some((card) => card.preset === geocoder.preset));
   let planned = $state<typeof custom>({});
-  const debounceMs = 250;
   $effect(() => {
     const overrides = custom;
-    const timer = setTimeout(() => (planned = overrides), debounceMs);
+    const timer = setTimeout(() => (planned = overrides), timeDebounceOnGeocoderPreview);
     return () => clearTimeout(timer);
   });
   const preview = createQuery(() => ({
@@ -136,13 +134,13 @@
   );
   function startFrom(preset: GeocoderPreset) {
     const base = offered?.find((card) => card.preset === preset)?.selection;
-    if (base) geocoder = { ...geocoder, preset, customize: { ...emptyCustomize, ...withinRules(base) } };
+    if (base) geocoder = { ...geocoder, preset, customize: { ...emptyGeocoderCustomize, ...withinRules(base) } };
   }
   function pick(row: DatasetChoice) {
     if (row === 'custom') {
       if (customStart) startFrom(customStart.preset);
     } else {
-      geocoder = { ...geocoder, preset: row, customize: keepLocked(emptyCustomize) };
+      geocoder = { ...geocoder, preset: row, customize: keepLocked(emptyGeocoderCustomize) };
     }
   }
   // a locked field can hold the saved selection outside the catalog rules

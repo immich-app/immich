@@ -94,6 +94,7 @@ export const timeToLoadTheMap: number = 100;
 export const timeBeforeShowLoadingSpinner: number = 100;
 
 export const timeDebounceOnSearch: number = 300;
+export const timeDebounceOnGeocoderPreview = 250;
 export const resourceUpdateBatchDelay = 500;
 
 export const geocoderStatusPollInterval = 5000;
