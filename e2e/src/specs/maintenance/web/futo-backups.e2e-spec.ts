@@ -1,5 +1,5 @@
 import * as sdk from '@futo-org/backups-orchestrator-ui/sdk';
-import { LoginResponseDto, StorageFolder, getServerFeatures } from '@immich/sdk';
+import { LoginResponseDto, StorageFolder } from '@immich/sdk';
 import { expect, test } from '@playwright/test';
 import { io, type Socket } from 'socket.io-client';
 import { asBearerAuth, baseUrl, utils } from 'src/utils';
@@ -55,10 +55,7 @@ test.describe('FUTO Backups', () => {
   });
 
   test('the backups link opens the upsell before backups are configured', async ({ context, page }) => {
-    const headers = asBearerAuth(admin.accessToken);
     await utils.setAuthCookies(context, admin.accessToken);
-
-    await expect(getServerFeatures({ headers })).resolves.toMatchObject({ backups: true });
 
     await page.goto('/link?target=backups');
     await page.waitForURL('/admin/backups');

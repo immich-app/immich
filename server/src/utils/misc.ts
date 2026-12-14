@@ -321,7 +321,6 @@ export const useSwagger = (app: INestApplication, { write }: { write: boolean })
     .addBearerAuth({
       type: 'http',
       scheme: 'Bearer',
-      in: 'header',
     })
     .addCookieAuth(ImmichCookie.AccessToken)
     .addApiKey(

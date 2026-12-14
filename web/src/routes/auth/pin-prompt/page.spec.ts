@@ -58,12 +58,10 @@ test('sets up a PIN code when none is set', async ({ router, render, settle, api
   await expect.element(app.auth.text('enter_your_pin_code_subtitle')).toBeVisible();
 });
 
-test('cancels back to photos', async ({ data, router, render, app }) => {
+test('links back to photos', async ({ data, router, render, app }) => {
   data.setAuthStatus({ pinCode: true });
   await router.goto(Route.pinPrompt());
   await render(Page, load);
 
-  await app.auth.button('cancel').click();
-
-  expect(router.url.pathname).toBe(Route.photos());
+  await expect.element(app.auth.link('cancel')).toHaveAttribute('href', Route.photos());
 });

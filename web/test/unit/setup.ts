@@ -1,4 +1,5 @@
 import { MemoryStorage } from '#test/unit/mocks/storage.ts';
+import { configureYucca } from '@futo-org/backups-orchestrator-ui';
 import { init } from 'svelte-i18n';
 
 for (const name of ['localStorage', 'sessionStorage']) {
@@ -7,6 +8,7 @@ for (const name of ['localStorage', 'sessionStorage']) {
 
 beforeAll(async () => {
   await init({ fallbackLocale: 'dev' });
+  configureYucca({ api: 'orchestrator', language: 'en' });
 });
 
 vi.mock('$app/env', () => ({ browser: true, dev: true, building: false, version: 'test' }));

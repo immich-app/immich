@@ -1,7 +1,7 @@
 import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { HlsVideoResolution, VideoCodec } from 'src/enum.js';
 import { HlsService } from 'src/services/hls.service.js';
-import { eiffelTower, train, waterfall } from 'test/fixtures/media.stub.js';
+import { eiffelTower, mjpegAvi, train, waterfall } from 'test/fixtures/media.stub.js';
 import { factory } from 'test/small.factory.js';
 import { ServiceMocks, newTestService } from 'test/utils.js';
 
@@ -91,6 +91,84 @@ seg_8.m4s
 seg_9.m4s
 #EXTINF:1.574216,
 seg_10.m4s
+#EXT-X-ENDLIST
+`;
+
+const mjpegExpectedMediaPlaylist = `#EXTM3U
+#EXT-X-VERSION:7
+#EXT-X-INDEPENDENT-SEGMENTS
+#EXT-X-TARGETDURATION:2
+#EXT-X-MEDIA-SEQUENCE:0
+#EXT-X-PLAYLIST-TYPE:VOD
+#EXT-X-MAP:URI="init.mp4"
+#EXTINF:2.033313,
+seg_0.m4s
+#EXTINF:2.033313,
+seg_1.m4s
+#EXTINF:2.033313,
+seg_2.m4s
+#EXTINF:2.033313,
+seg_3.m4s
+#EXTINF:2.033313,
+seg_4.m4s
+#EXTINF:2.033313,
+seg_5.m4s
+#EXTINF:2.033313,
+seg_6.m4s
+#EXTINF:2.033313,
+seg_7.m4s
+#EXTINF:2.033313,
+seg_8.m4s
+#EXTINF:2.033313,
+seg_9.m4s
+#EXTINF:2.033313,
+seg_10.m4s
+#EXTINF:2.033313,
+seg_11.m4s
+#EXTINF:2.033313,
+seg_12.m4s
+#EXTINF:2.033313,
+seg_13.m4s
+#EXTINF:2.033313,
+seg_14.m4s
+#EXTINF:2.033313,
+seg_15.m4s
+#EXTINF:2.033313,
+seg_16.m4s
+#EXTINF:2.033313,
+seg_17.m4s
+#EXTINF:2.033313,
+seg_18.m4s
+#EXTINF:2.033313,
+seg_19.m4s
+#EXTINF:2.033313,
+seg_20.m4s
+#EXTINF:2.033313,
+seg_21.m4s
+#EXTINF:2.033313,
+seg_22.m4s
+#EXTINF:2.033313,
+seg_23.m4s
+#EXTINF:2.033313,
+seg_24.m4s
+#EXTINF:2.033313,
+seg_25.m4s
+#EXTINF:2.033313,
+seg_26.m4s
+#EXTINF:2.033313,
+seg_27.m4s
+#EXTINF:2.033313,
+seg_28.m4s
+#EXTINF:2.033313,
+seg_29.m4s
+#EXTINF:2.033313,
+seg_30.m4s
+#EXTINF:2.033313,
+seg_31.m4s
+#EXTINF:2.033313,
+seg_32.m4s
+#EXTINF:1.599984,
+seg_33.m4s
 #EXT-X-ENDLIST
 `;
 
@@ -193,7 +271,7 @@ describe(HlsService.name, () => {
     ];
 
     const setup = (
-      asset: typeof eiffelTower | typeof waterfall,
+      asset: typeof eiffelTower | typeof waterfall | typeof mjpegAvi,
       videoCodecs?: VideoCodec[],
       resolutions?: HlsVideoResolution[],
     ) => {
@@ -228,6 +306,11 @@ describe(HlsService.name, () => {
       await expect(sut.getMainPlaylist(auth, assetId)).resolves.toBe(waterfallExpectedMasterAv1);
     });
 
+    it('derives the frame rate from a time base whose numerator is not 1 (MJPEG AVI, 33333/1000000)', async () => {
+      setup(mjpegAvi);
+      await expect(sut.getMainPlaylist(auth, assetId)).resolves.toContain('FRAME-RATE=30.000');
+    });
+
     it('throws BadRequestException when realtime transcoding is disabled', async () => {
       mocks.access.asset.checkOwnerAccess.mockResolvedValue(new Set([assetId]));
       mocks.systemMetadata.get.mockResolvedValue({ ffmpeg: { realtime: { enabled: false } } });
@@ -248,6 +331,7 @@ describe(HlsService.name, () => {
       { data: eiffelTower, playlist: eiffelExpectedMediaPlaylist },
       { data: waterfall, playlist: waterfallExpectedMediaPlaylist },
       { data: train, playlist: trainExpectedMediaPlaylist },
+      { data: mjpegAvi, playlist: mjpegExpectedMediaPlaylist },
     ];
 
     it.each(fixtures)('matches FFmpeg for $data.originalPath', async ({ data, playlist }) => {

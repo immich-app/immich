@@ -380,11 +380,9 @@ export class SearchService extends BaseService {
     page: { nextPage?: string | null; nextCursor?: string | null } = {},
   ): SearchResponseDto {
     return {
-      albums: { total: 0, count: 0, items: [], facets: [] },
       assets: {
         count: assets.length,
         items: assets.map((asset) => mapAsset(asset, options)),
-        facets: [],
         nextPage: page.nextPage ?? null,
         nextCursor: page.nextCursor ?? null,
       },

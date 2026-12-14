@@ -31,7 +31,6 @@ import {
   mdiVideo,
 } from '@mdi/js';
 import type { MessageFormatter } from 'svelte-i18n';
-import { goto } from '$app/navigation';
 
 type QueueItem = {
   icon: IconLike;
@@ -69,7 +68,7 @@ export const getQueuesActions = ($t: MessageFormatter, queues: QueueResponseDto[
     icon: mdiCog,
     title: $t('admin.manage_concurrency'),
     description: $t('admin.manage_concurrency_description'),
-    onAction: () => goto(Route.systemSettings({ isOpen: OpenQueryParam.JOB })),
+    href: Route.systemSettings({ isOpen: OpenQueryParam.JOB }),
   };
 
   return { ResumePaused, ManageConcurrency, CreateJob };

@@ -331,12 +331,13 @@ export class MetadataService extends BaseService {
         : undefined;
 
     const videoData =
-      format?.formatName && format.formatLongName && video?.codecName && video?.timeBase
+      format?.formatName && format.formatLongName && video?.codecName && video?.timeBase && video.timeBaseNum
         ? {
             assetId: asset.id,
             bitrate: video.bitrate,
             frameCount: video.frameCount,
             timeBase: video.timeBase,
+            timeBaseNum: video.timeBaseNum,
             index: video.index,
             profile: video.profile,
             level: video.level,

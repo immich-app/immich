@@ -341,6 +341,7 @@ select
           "asset_video"."frameCount",
           "asset_exif"."fps" as "frameRate",
           "asset_video"."timeBase",
+          "asset_video"."timeBaseNum",
           case
             when "asset_exif"."orientation" = '6' then -90
             when "asset_exif"."orientation" = '8' then 90
@@ -784,6 +785,7 @@ select
           "asset_video"."frameCount",
           "asset_exif"."fps" as "frameRate",
           "asset_video"."timeBase",
+          "asset_video"."timeBaseNum",
           case
             when "asset_exif"."orientation" = '6' then -90
             when "asset_exif"."orientation" = '8' then 90
@@ -992,3 +994,19 @@ from
   "asset"
 where
   "asset"."deletedAt" is null
+
+-- AssetJobRepository.getForAssetUploadCleanupJob
+select
+  "path"
+from
+  "asset_upload"
+where
+  "id" = $1
+
+-- AssetJobRepository.streamForAssetUploadCleanupJob
+select
+  "id"
+from
+  "asset_upload"
+where
+  "createdAt" < $1

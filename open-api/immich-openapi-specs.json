@@ -17698,6 +17698,631 @@
         "x-immich-state": "Stable"
       }
     },
+    "/uploads": {
+      "options": {
+        "description": "Returns the limits for resumable uploads in the Upload-Limit header.",
+        "operationId": "getUploadOptions",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "The upload limits",
+            "headers": {
+              "Accept-Patch": {
+                "description": "Media type accepted when appending to an upload",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Upload-Limit": {
+                "description": "RFC 9651 structured dictionary of upload limits: max-size, min-size, max-append-size and min-append-size in bytes, and max-age as the remaining lifetime in seconds. Unset limits are omitted.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Get upload options",
+        "tags": [
+          "Upload"
+        ],
+        "x-immich-history": [
+          {
+            "state": "Added",
+            "version": "v4"
+          },
+          {
+            "state": "Alpha",
+            "version": "v4"
+          }
+        ],
+        "x-immich-state": "Alpha"
+      },
+      "post": {
+        "description": "Starts a resumable upload of an asset. The request can carry the whole file or only its first part.",
+        "operationId": "startUpload",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "key",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "RFC 9651 structured dictionary containing an `sha` (bytesequence) checksum used to detect duplicate files and validate data integrity.",
+            "in": "header",
+            "name": "repr-digest",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "slug",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Structured boolean indicating whether this request completes the file.",
+            "in": "header",
+            "name": "upload-complete",
+            "required": false,
+            "schema": {
+              "enum": [
+                "?0",
+                "?1"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "description": "Indicates the draft version of the RUFH protocol implemented by the client. Clients of the final RFC omit it.",
+            "in": "header",
+            "name": "upload-draft-interop-version",
+            "required": false,
+            "schema": {
+              "maximum": 11,
+              "minimum": 6,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "header",
+            "name": "upload-length",
+            "required": false,
+            "schema": {
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "RFC 9651 structured dictionary with the keys of UploadAssetData",
+            "in": "header",
+            "name": "x-immich-asset-data",
+            "required": true,
+            "schema": {
+              "contentSchema": {
+                "$ref": "#/components/schemas/UploadAssetData"
+              },
+              "example": "original-file-name=\"photo.jpg\", file-created-at=\"2024-01-01T00:00:00Z\", file-modified-at=\"2024-01-01T00:00:00Z\"",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/octet-stream": {
+              "schema": {
+                "format": "binary",
+                "type": "string"
+              }
+            }
+          },
+          "required": false
+        },
+        "responses": {
+          "104": {
+            "description": "Sent while the request body is received, when the request opts into resumption",
+            "headers": {
+              "Location": {
+                "description": "Path of the upload resource, used to resume the upload",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Upload-Limit": {
+                "description": "RFC 9651 structured dictionary of upload limits: max-size, min-size, max-append-size and min-append-size in bytes, and max-age as the remaining lifetime in seconds. Unset limits are omitted.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssetMediaResponseDto"
+                }
+              }
+            },
+            "description": "The upload is complete, or the file is a duplicate",
+            "headers": {
+              "Upload-Complete": {
+                "description": "Structured boolean indicating whether the upload is complete",
+                "schema": {
+                  "enum": [
+                    "?0",
+                    "?1"
+                  ],
+                  "type": "string"
+                }
+              },
+              "Upload-Limit": {
+                "description": "RFC 9651 structured dictionary of upload limits: max-size, min-size, max-append-size and min-append-size in bytes, and max-age as the remaining lifetime in seconds. Unset limits are omitted.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "The upload was created and is incomplete",
+            "headers": {
+              "Location": {
+                "description": "Path of the upload resource, used to resume the upload",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Upload-Complete": {
+                "description": "Structured boolean indicating whether the upload is complete",
+                "schema": {
+                  "enum": [
+                    "?0",
+                    "?1"
+                  ],
+                  "type": "string"
+                }
+              },
+              "Upload-Limit": {
+                "description": "RFC 9651 structured dictionary of upload limits: max-size, min-size, max-append-size and min-append-size in bytes, and max-age as the remaining lifetime in seconds. Unset limits are omitted.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          },
+          {
+            "api_key": []
+          }
+        ],
+        "summary": "Start an upload",
+        "tags": [
+          "Upload"
+        ],
+        "x-immich-history": [
+          {
+            "state": "Added",
+            "version": "v4"
+          },
+          {
+            "state": "Alpha",
+            "version": "v4"
+          }
+        ],
+        "x-immich-permission": "asset.upload",
+        "x-immich-state": "Alpha"
+      }
+    },
+    "/uploads/{id}": {
+      "delete": {
+        "description": "Cancels a resumable upload and removes the data received so far.",
+        "operationId": "cancelUpload",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "key",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "slug",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "The upload was cancelled"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          },
+          {
+            "api_key": []
+          }
+        ],
+        "summary": "Cancel an upload",
+        "tags": [
+          "Upload"
+        ],
+        "x-immich-history": [
+          {
+            "state": "Added",
+            "version": "v4"
+          },
+          {
+            "state": "Alpha",
+            "version": "v4"
+          }
+        ],
+        "x-immich-permission": "asset.upload",
+        "x-immich-state": "Alpha"
+      },
+      "get": {
+        "description": "Returns the offset of a resumable upload in the Upload-Offset header. HEAD returns the same headers.",
+        "operationId": "getUploadStatus",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "key",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "slug",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "The state of the upload",
+            "headers": {
+              "Upload-Complete": {
+                "description": "Structured boolean indicating whether the upload is complete",
+                "schema": {
+                  "enum": [
+                    "?0",
+                    "?1"
+                  ],
+                  "type": "string"
+                }
+              },
+              "Upload-Length": {
+                "description": "Length of the whole file in bytes",
+                "schema": {
+                  "type": "integer"
+                }
+              },
+              "Upload-Limit": {
+                "description": "RFC 9651 structured dictionary of upload limits: max-size, min-size, max-append-size and min-append-size in bytes, and max-age as the remaining lifetime in seconds. Unset limits are omitted.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Upload-Offset": {
+                "description": "Number of bytes the server has stored",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          },
+          {
+            "api_key": []
+          }
+        ],
+        "summary": "Get upload status",
+        "tags": [
+          "Upload"
+        ],
+        "x-immich-history": [
+          {
+            "state": "Added",
+            "version": "v4"
+          },
+          {
+            "state": "Alpha",
+            "version": "v4"
+          }
+        ],
+        "x-immich-permission": "asset.upload",
+        "x-immich-state": "Alpha"
+      },
+      "patch": {
+        "description": "Appends data to a resumable upload at the offset in the Upload-Offset header.",
+        "operationId": "resumeUpload",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "key",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "slug",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Structured boolean indicating whether this request completes the file.",
+            "in": "header",
+            "name": "upload-complete",
+            "required": true,
+            "schema": {
+              "enum": [
+                "?0",
+                "?1"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "upload-length",
+            "required": false,
+            "schema": {
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Non-negative byte offset indicating the starting position of the data in the request body within the entire file.",
+            "in": "header",
+            "name": "upload-offset",
+            "required": true,
+            "schema": {
+              "minimum": 0,
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/partial-upload": {
+              "schema": {
+                "format": "binary",
+                "type": "string"
+              }
+            }
+          },
+          "required": false
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssetMediaResponseDto"
+                }
+              }
+            },
+            "description": "The upload is complete, or was already complete",
+            "headers": {
+              "Upload-Complete": {
+                "description": "Structured boolean indicating whether the upload is complete",
+                "schema": {
+                  "enum": [
+                    "?0",
+                    "?1"
+                  ],
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "The data was appended",
+            "headers": {
+              "Upload-Complete": {
+                "description": "Structured boolean indicating whether the upload is complete",
+                "schema": {
+                  "enum": [
+                    "?0",
+                    "?1"
+                  ],
+                  "type": "string"
+                }
+              },
+              "Upload-Offset": {
+                "description": "Number of bytes the server has stored",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Upload-Offset does not match the offset of the upload",
+            "headers": {
+              "Upload-Offset": {
+                "description": "Number of bytes the server has stored",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          },
+          {
+            "api_key": []
+          }
+        ],
+        "summary": "Resume an upload",
+        "tags": [
+          "Upload"
+        ],
+        "x-immich-history": [
+          {
+            "state": "Added",
+            "version": "v4"
+          },
+          {
+            "state": "Alpha",
+            "version": "v4"
+          }
+        ],
+        "x-immich-permission": "asset.upload",
+        "x-immich-state": "Alpha"
+      }
+    },
+    "/uploads/{id}/sidecar": {
+      "put": {
+        "description": "Stores an XMP sidecar for an incomplete upload, to be attached to the asset when it completes.",
+        "operationId": "uploadSidecar",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "key",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "slug",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/xml": {
+              "schema": {
+                "format": "binary",
+                "type": "string"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "The sidecar was stored"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          },
+          {
+            "api_key": []
+          }
+        ],
+        "summary": "Upload a sidecar",
+        "tags": [
+          "Upload"
+        ],
+        "x-immich-history": [
+          {
+            "state": "Added",
+            "version": "v4"
+          },
+          {
+            "state": "Alpha",
+            "version": "v4"
+          }
+        ],
+        "x-immich-permission": "asset.upload",
+        "x-immich-state": "Alpha"
+      }
+    },
     "/users": {
       "get": {
         "description": "Retrieve a list of all users on the server.",
@@ -19372,6 +19997,10 @@
       "name": "Trash"
     },
     {
+      "description": "Endpoints for resumable uploads, which transfer an asset over one or more requests and can continue after an interruption.",
+      "name": "Upload"
+    },
+    {
       "description": "Administrative endpoints for managing users, including creating, updating, deleting, and restoring users. Also includes endpoints for resetting passwords and PIN codes.",
       "name": "Users (admin)"
     },
@@ -19668,6 +20297,9 @@
           "trash": {
             "$ref": "#/components/schemas/AdminConfigTrashDto"
           },
+          "upload": {
+            "$ref": "#/components/schemas/AdminConfigUploadDto"
+          },
           "user": {
             "$ref": "#/components/schemas/AdminConfigUserDto"
           }
@@ -19695,6 +20327,7 @@
           "templates",
           "theme",
           "trash",
+          "upload",
           "user"
         ],
         "type": "object"
@@ -20417,6 +21050,10 @@
             "description": "Missing thumbnails",
             "type": "boolean"
           },
+          "removeStaleUploads": {
+            "description": "Remove stale uploads",
+            "type": "boolean"
+          },
           "startTime": {
             "description": "Start time (HH:MM)",
             "pattern": "^(?:[01]\\d|2[0-3]):[0-5]\\d$",
@@ -20432,6 +21069,7 @@
           "databaseCleanup",
           "generateMemories",
           "missingThumbnails",
+          "removeStaleUploads",
           "startTime",
           "syncQuotaUsage"
         ],
@@ -20839,6 +21477,57 @@
         "required": [
           "days",
           "enabled"
+        ],
+        "type": "object"
+      },
+      "AdminConfigUploadDto": {
+        "properties": {
+          "maxAge": {
+            "description": "Lifetime of an incomplete upload in seconds",
+            "maximum": 9007199254740991,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "maxAppendSize": {
+            "description": "Maximum content size of a single upload request in bytes",
+            "maximum": 9007199254740991,
+            "minimum": 1,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "maxSize": {
+            "description": "Maximum upload size in bytes",
+            "maximum": 9007199254740991,
+            "minimum": 1,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "minAppendSize": {
+            "description": "Minimum content size of a single upload request in bytes",
+            "maximum": 9007199254740991,
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "minSize": {
+            "description": "Minimum size in bytes of an upload that is not sent in one request",
+            "maximum": 9007199254740991,
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "maxAge",
+          "maxAppendSize",
+          "maxSize",
+          "minAppendSize",
+          "minSize"
         ],
         "type": "object"
       },
@@ -21343,7 +22032,7 @@
           },
           "tag": {
             "description": "Tag to notify in that configuration",
-            "pattern": "^((?!all$)[\\da-z][\\w-]*)?$",
+            "pattern": "^([\\dA-Za-z][\\w-]*)?$",
             "type": "string"
           },
           "urls": {
@@ -24193,6 +24882,8 @@
           "AssetFileMigration",
           "AssetGenerateThumbnailsQueueAll",
           "AssetGenerateThumbnails",
+          "AssetUploadCleanup",
+          "AssetUploadCleanupQueueAll",
           "AuditTableCleanup",
           "AuthChallengeCleanup",
           "DatabaseBackup",
@@ -24396,7 +25087,6 @@
           "email": {
             "description": "User email",
             "example": "testuser@email.com",
-            "format": "email",
             "pattern": "^[\\p{L}\\p{M}\\p{N}.!#$%&'*+/=?^_`{|}~-]+@[\\p{L}\\p{N}](?:[\\p{L}\\p{M}\\p{N}-]{0,61}[\\p{L}\\p{M}\\p{N}])?(?:\\.[\\p{L}\\p{N}](?:[\\p{L}\\p{M}\\p{N}-]{0,61}[\\p{L}\\p{M}\\p{N}])?)*$",
             "type": "string"
           },
@@ -24461,7 +25151,6 @@
           },
           "userEmail": {
             "description": "User email",
-            "format": "email",
             "pattern": "^[\\p{L}\\p{M}\\p{N}.!#$%&'*+/=?^_`{|}~-]+@[\\p{L}\\p{N}](?:[\\p{L}\\p{M}\\p{N}-]{0,61}[\\p{L}\\p{M}\\p{N}])?(?:\\.[\\p{L}\\p{N}](?:[\\p{L}\\p{M}\\p{N}-]{0,61}[\\p{L}\\p{M}\\p{N}])?)*$",
             "type": "string"
           },
@@ -26348,7 +27037,6 @@
           },
           "email": {
             "description": "User email",
-            "format": "email",
             "pattern": "^[\\p{L}\\p{M}\\p{N}.!#$%&'*+/=?^_`{|}~-]+@[\\p{L}\\p{N}](?:[\\p{L}\\p{M}\\p{N}-]{0,61}[\\p{L}\\p{M}\\p{N}])?(?:\\.[\\p{L}\\p{N}](?:[\\p{L}\\p{M}\\p{N}-]{0,61}[\\p{L}\\p{M}\\p{N}])?)*$",
             "type": "string"
           },
@@ -26759,7 +27447,6 @@
           },
           "email": {
             "description": "User email",
-            "format": "email",
             "pattern": "^[\\p{L}\\p{M}\\p{N}.!#$%&'*+/=?^_`{|}~-]+@[\\p{L}\\p{N}](?:[\\p{L}\\p{M}\\p{N}-]{0,61}[\\p{L}\\p{M}\\p{N}])?(?:\\.[\\p{L}\\p{N}](?:[\\p{L}\\p{M}\\p{N}-]{0,61}[\\p{L}\\p{M}\\p{N}])?)*$",
             "type": "string"
           },
@@ -27432,7 +28119,8 @@
       "PinCodeChangeDto": {
         "properties": {
           "newPinCode": {
-            "description": "New PIN code (4-6 digits)",
+            "description": "New PIN code (6 digits)",
+            "example": "123456",
             "pattern": "^\\d{6}$",
             "type": "string"
           },
@@ -27443,7 +28131,7 @@
             "type": "string"
           },
           "pinCode": {
-            "description": "New PIN code (4-6 digits)",
+            "description": "New PIN code (6 digits)",
             "example": "123456",
             "pattern": "^\\d{6}$",
             "type": "string"
@@ -27463,7 +28151,7 @@
             "type": "string"
           },
           "pinCode": {
-            "description": "New PIN code (4-6 digits)",
+            "description": "New PIN code (6 digits)",
             "example": "123456",
             "pattern": "^\\d{6}$",
             "type": "string"
@@ -27474,7 +28162,7 @@
       "PinCodeSetupDto": {
         "properties": {
           "pinCode": {
-            "description": "PIN code (4-6 digits)",
+            "description": "PIN code (6 digits)",
             "example": "123456",
             "pattern": "^\\d{6}$",
             "type": "string"
@@ -29012,41 +29700,6 @@
         ],
         "type": "object"
       },
-      "SearchAlbumResponseDto": {
-        "properties": {
-          "count": {
-            "description": "Number of albums in this page",
-            "maximum": 9007199254740991,
-            "minimum": 0,
-            "type": "integer"
-          },
-          "facets": {
-            "items": {
-              "$ref": "#/components/schemas/SearchFacetResponseDto"
-            },
-            "type": "array"
-          },
-          "items": {
-            "items": {
-              "$ref": "#/components/schemas/AlbumResponseDto"
-            },
-            "type": "array"
-          },
-          "total": {
-            "description": "Total number of matching albums",
-            "maximum": 9007199254740991,
-            "minimum": 0,
-            "type": "integer"
-          }
-        },
-        "required": [
-          "count",
-          "facets",
-          "items",
-          "total"
-        ],
-        "type": "object"
-      },
       "SearchAssetResponseDto": {
         "properties": {
           "count": {
@@ -29054,12 +29707,6 @@
             "maximum": 9007199254740991,
             "minimum": 0,
             "type": "integer"
-          },
-          "facets": {
-            "items": {
-              "$ref": "#/components/schemas/SearchFacetResponseDto"
-            },
-            "type": "array"
           },
           "items": {
             "items": {
@@ -29106,7 +29753,6 @@
         },
         "required": [
           "count",
-          "facets",
           "items",
           "nextCursor",
           "nextPage"
@@ -29145,44 +29791,6 @@
         "required": [
           "fieldName",
           "items"
-        ],
-        "type": "object"
-      },
-      "SearchFacetCountResponseDto": {
-        "properties": {
-          "count": {
-            "description": "Number of assets with this facet value",
-            "maximum": 9007199254740991,
-            "minimum": 0,
-            "type": "integer"
-          },
-          "value": {
-            "description": "Facet value",
-            "type": "string"
-          }
-        },
-        "required": [
-          "count",
-          "value"
-        ],
-        "type": "object"
-      },
-      "SearchFacetResponseDto": {
-        "properties": {
-          "counts": {
-            "items": {
-              "$ref": "#/components/schemas/SearchFacetCountResponseDto"
-            },
-            "type": "array"
-          },
-          "fieldName": {
-            "description": "Facet field name",
-            "type": "string"
-          }
-        },
-        "required": [
-          "counts",
-          "fieldName"
         ],
         "type": "object"
       },
@@ -29421,15 +30029,11 @@
       },
       "SearchResponseDto": {
         "properties": {
-          "albums": {
-            "$ref": "#/components/schemas/SearchAlbumResponseDto"
-          },
           "assets": {
             "$ref": "#/components/schemas/SearchAssetResponseDto"
           }
         },
         "required": [
-          "albums",
           "assets"
         ],
         "type": "object"
@@ -29665,22 +30269,20 @@
           1,
           2,
           3,
-          4
+          4,
+          5
         ],
         "type": "integer",
         "x-enum-varnames": [
           "FeatureLevel",
           "Passkeys",
           "SyncPendingReset",
-          "AlbumPinning"
+          "AlbumPinning",
+          "ResumableUploads"
         ]
       },
       "ServerFeaturesDto": {
         "properties": {
-          "backups": {
-            "description": "Whether the backups feature is enabled",
-            "type": "boolean"
-          },
           "configFile": {
             "description": "Whether config file is available",
             "type": "boolean"
@@ -29747,7 +30349,6 @@
           }
         },
         "required": [
-          "backups",
           "configFile",
           "duplicateDetection",
           "email",
@@ -30198,7 +30799,7 @@
             "type": "string"
           },
           "pinCode": {
-            "description": "New PIN code (4-6 digits)",
+            "description": "New PIN code (6 digits)",
             "example": "123456",
             "pattern": "^\\d{6}$",
             "type": "string"
@@ -30522,7 +31123,6 @@
           "email": {
             "description": "User email",
             "example": "testuser@email.com",
-            "format": "email",
             "pattern": "^[\\p{L}\\p{M}\\p{N}.!#$%&'*+/=?^_`{|}~-]+@[\\p{L}\\p{N}](?:[\\p{L}\\p{M}\\p{N}-]{0,61}[\\p{L}\\p{M}\\p{N}])?(?:\\.[\\p{L}\\p{N}](?:[\\p{L}\\p{M}\\p{N}-]{0,61}[\\p{L}\\p{M}\\p{N}])?)*$",
             "type": "string"
           },
@@ -35226,6 +35826,53 @@
         },
         "type": "object"
       },
+      "UploadAssetData": {
+        "properties": {
+          "file-created-at": {
+            "description": "File creation date",
+            "example": "2024-01-01T00:00:00.000Z",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+            "type": "string"
+          },
+          "file-modified-at": {
+            "description": "File modification date",
+            "example": "2024-01-01T00:00:00.000Z",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+            "type": "string"
+          },
+          "i-cloud-id": {
+            "description": "iCloud identifier for assets from iOS devices",
+            "minLength": 1,
+            "type": "string"
+          },
+          "is-favorite": {
+            "description": "Favorite status",
+            "type": "boolean"
+          },
+          "live-photo-video-id": {
+            "description": "Live photo ID for assets from iOS devices",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
+            "type": "string"
+          },
+          "original-file-name": {
+            "description": "Original filename; non-ASCII names must be sent as a display string",
+            "minLength": 1,
+            "type": "string"
+          },
+          "visibility": {
+            "$ref": "#/components/schemas/AssetVisibility"
+          }
+        },
+        "required": [
+          "file-created-at",
+          "file-modified-at",
+          "original-file-name"
+        ],
+        "type": "object"
+      },
       "UsageByUserDto": {
         "properties": {
           "photos": {
@@ -35304,7 +35951,6 @@
           },
           "email": {
             "description": "User email",
-            "format": "email",
             "pattern": "^[\\p{L}\\p{M}\\p{N}.!#$%&'*+/=?^_`{|}~-]+@[\\p{L}\\p{N}](?:[\\p{L}\\p{M}\\p{N}-]{0,61}[\\p{L}\\p{M}\\p{N}])?(?:\\.[\\p{L}\\p{N}](?:[\\p{L}\\p{M}\\p{N}-]{0,61}[\\p{L}\\p{M}\\p{N}])?)*$",
             "type": "string"
           },
@@ -35416,7 +36062,6 @@
           },
           "email": {
             "description": "User email",
-            "format": "email",
             "pattern": "^[\\p{L}\\p{M}\\p{N}.!#$%&'*+/=?^_`{|}~-]+@[\\p{L}\\p{N}](?:[\\p{L}\\p{M}\\p{N}-]{0,61}[\\p{L}\\p{M}\\p{N}])?(?:\\.[\\p{L}\\p{N}](?:[\\p{L}\\p{M}\\p{N}-]{0,61}[\\p{L}\\p{M}\\p{N}])?)*$",
             "type": "string"
           },
@@ -35563,7 +36208,6 @@
           },
           "email": {
             "description": "User email",
-            "format": "email",
             "pattern": "^[\\p{L}\\p{M}\\p{N}.!#$%&'*+/=?^_`{|}~-]+@[\\p{L}\\p{N}](?:[\\p{L}\\p{M}\\p{N}-]{0,61}[\\p{L}\\p{M}\\p{N}])?(?:\\.[\\p{L}\\p{N}](?:[\\p{L}\\p{M}\\p{N}-]{0,61}[\\p{L}\\p{M}\\p{N}])?)*$",
             "type": "string"
           },
@@ -36190,7 +36834,6 @@
           },
           "email": {
             "description": "User email",
-            "format": "email",
             "pattern": "^[\\p{L}\\p{M}\\p{N}.!#$%&'*+/=?^_`{|}~-]+@[\\p{L}\\p{N}](?:[\\p{L}\\p{M}\\p{N}-]{0,61}[\\p{L}\\p{M}\\p{N}])?(?:\\.[\\p{L}\\p{N}](?:[\\p{L}\\p{M}\\p{N}-]{0,61}[\\p{L}\\p{M}\\p{N}])?)*$",
             "type": "string"
           },
@@ -36267,7 +36910,6 @@
           },
           "email": {
             "description": "User email",
-            "format": "email",
             "pattern": "^[\\p{L}\\p{M}\\p{N}.!#$%&'*+/=?^_`{|}~-]+@[\\p{L}\\p{N}](?:[\\p{L}\\p{M}\\p{N}-]{0,61}[\\p{L}\\p{M}\\p{N}])?(?:\\.[\\p{L}\\p{N}](?:[\\p{L}\\p{M}\\p{N}-]{0,61}[\\p{L}\\p{M}\\p{N}])?)*$",
             "type": "string"
           },
@@ -36744,7 +37386,6 @@
       },
       "bearer": {
         "bearerFormat": "JWT",
-        "in": "header",
         "scheme": "Bearer",
         "type": "http"
       },

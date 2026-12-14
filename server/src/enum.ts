@@ -35,6 +35,7 @@ export enum ImmichHeader {
   CorrelationId = 'X-Correlation-ID',
   HlsInitSegment = 'x-immich-hls-msn',
   HlsPosition = 'x-immich-hls-pos',
+  AssetData = 'x-immich-asset-data',
 }
 
 export enum ImmichQuery {
@@ -931,6 +932,8 @@ export enum JobName {
   AssetFileMigration = 'AssetFileMigration',
   AssetGenerateThumbnailsQueueAll = 'AssetGenerateThumbnailsQueueAll',
   AssetGenerateThumbnails = 'AssetGenerateThumbnails',
+  AssetUploadCleanup = 'AssetUploadCleanup',
+  AssetUploadCleanupQueueAll = 'AssetUploadCleanupQueueAll',
 
   AuditTableCleanup = 'AuditTableCleanup',
 
@@ -1323,6 +1326,7 @@ export enum ApiTag {
   Tags = 'Tags',
   Timeline = 'Timeline',
   Trash = 'Trash',
+  Upload = 'Upload',
   UsersAdmin = 'Users (admin)',
   Users = 'Users',
   Views = 'Views',
@@ -1371,6 +1375,7 @@ export enum ServerFeatureLevel {
   Passkeys = 2,
   SyncPendingReset = 3,
   AlbumPinning = 4,
+  ResumableUploads = 5,
 }
 
 export const ServerFeatureLevelSchema = z

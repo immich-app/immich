@@ -65,6 +65,7 @@ export interface VideoStreamInfo {
   frameCount: number;
   frameRate: number | null;
   timeBase: number | null;
+  timeBaseNum: number | null;
   bitrate: number;
   pixelFormat: string;
   colorPrimaries: ColorPrimaries;
@@ -143,6 +144,7 @@ export interface HlsCommandOptions {
   startSegment: number;
   target: TranscodeTarget;
   timeBase: number;
+  timeBaseNum: number;
   totalDuration: number;
 }
 
@@ -383,6 +385,8 @@ export type JobItem =
   | { name: JobName.PersonCleanup; data?: IBaseJob }
   | { name: JobName.AssetDelete; data: IAssetDeleteJob }
   | { name: JobName.AssetDeleteCheck; data?: IBaseJob }
+  | { name: JobName.AssetUploadCleanup; data: IEntityJob }
+  | { name: JobName.AssetUploadCleanupQueueAll; data?: IBaseJob }
 
   // Library Management
   | { name: JobName.LibrarySyncFiles; data: ILibraryFileJob }
