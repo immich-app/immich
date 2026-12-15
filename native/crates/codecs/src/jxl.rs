@@ -138,16 +138,20 @@ impl<'a> Jxl<'a> {
         cancelled: &AtomicBool,
     ) -> Option<Image> {
         let info = self.decoder.basic_info()?;
-        let (w, h) = info.size;
         let alpha = info
             .extra_channels
             .iter()
             .any(|ec| ec.ec_type == ExtraChannel::Alpha);
+        let size = resize::cover(info.size, target_size, max_pixel_size);
+        // A large image is decoded smaller, so it never needs a full-size buffer.
+        if let Some(factor) = size.and_then(|size| downsample_factor(info.size, size)) {
+            self.decoder.set_downsample_factor(factor).ok()?;
+        }
+        let (w, h) = self.decoder.basic_info()?.size;
         let format = self.decoder.current_pixel_format()?;
         let pixel_bytes =
             format.color_type.samples_per_pixel() * format.color_data_format?.bytes_per_sample();
         let stride = w.checked_mul(pixel_bytes)?;
-        let size = resize::cover((w, h), target_size, max_pixel_size);
         let samples = if color::is_hdr(self.cicp) {
             let mut rgba = Pixels::zeroed(w, h, pixel_bytes)?;
             self.decode_frame(&mut rgba, stride, cancelled)?;
@@ -209,6 +213,11 @@ impl<'a> Jxl<'a> {
             }
         }
     }
+}
+
+/// The largest jxl-rs downsample factor (1/2, 1/4 or 1/8) whose output still covers `target`.
+fn downsample_factor((w, h): (usize, usize), (tw, th): (usize, usize)) -> Option<u8> {
+    (1..=3).rev().find(|&f| w >> f >= tw && h >> f >= th)
 }
 
 /// The space of the decoded samples, if CICP can describe it.
@@ -306,5 +315,18 @@ pub(crate) fn srgb_transform(
     match profile {
         JxlColorProfile::Simple(encoding) => encoding_transform(encoding, SRGB_RGBA, peak_nits),
         JxlColorProfile::Icc(icc) => color::icc_to_srgb(icc),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn downsamples_only_while_covering_the_target() {
+        assert_eq!(downsample_factor((40000, 30000), (355, 266)), Some(3));
+        assert_eq!(downsample_factor((960, 720), (355, 266)), Some(1));
+        assert_eq!(downsample_factor((16, 16), (8, 8)), Some(1));
+        assert_eq!(downsample_factor((960, 720), (900, 700)), None);
     }
 }
