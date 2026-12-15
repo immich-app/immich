@@ -79,26 +79,10 @@ class AppLifeCycleNotifier extends StateNotifier<AppLifeCycleEnum> {
     }
     _wasPaused = false;
 
-    unawaited(_ref.read(backgroundWorkerLockServiceProvider).lock());
+    await _handleBetaTimelineResume();
+  }
 
-    // Give isolates time to complete any ongoing database transactions
-    final delay = Future.delayed(const Duration(milliseconds: 500));
-
-    final backgroundManager = _ref.read(backgroundSyncProvider);
-    bool full = false;
-
-    // Drop any sync that froze mid-flight while the app was suspended so resume
-    // starts fresh instead of awaiting the stale task (#28082). cancelResumeSyncs
-    // clears the task refs synchronously, so the syncs below see a clean slate.
-    final localSync = delay.then((_) {
-      unawaited(backgroundManager.cancelResumeSyncs());
-
-      return _safeRun(() {
-        full = CurrentPlatform.isAndroid || _fullSyncPending;
-        return backgroundManager.syncLocal(full: full);
-      }, "syncLocal");
-    });
-
+  Future<void> _checkServer() async {
     final isAuthenticated = _ref.read(authProvider).isAuthenticated;
 
     // Needs to be logged in
@@ -108,15 +92,54 @@ class AppLifeCycleNotifier extends StateNotifier<AppLifeCycleEnum> {
 
       await _ref.read(serverInfoProvider.notifier).getServerVersion();
     }
+  }
 
-    await delay;
+  Future<void> _safeRun(Future<void> Function() action, String debugName) async {
+    if (!_shouldContinueOperation()) {
+      return;
+    }
+
+    try {
+      await action();
+    } catch (e, stackTrace) {
+      _log.warning("Error during $debugName operation", e, stackTrace);
+    }
+  }
+
+  Future<void> _handleBetaTimelineResume() async {
+    // not awaited yet, local sync should not wait for the server
+    final serverCheck = _safeRun(_checkServer, "checkServer");
+
+    unawaited(_ref.read(backgroundWorkerLockServiceProvider).lock());
+
+    // Give isolates time to complete any ongoing database transactions
+    await Future.delayed(const Duration(milliseconds: 500));
 
     if (!_shouldContinueOperation()) {
       _wasPaused = true;
       return;
     }
-    if (full) {
-      _fullSyncPending = false;
+
+    final backgroundManager = _ref.read(backgroundSyncProvider);
+
+    // Drop any sync that froze mid-flight while the app was suspended so resume
+    // starts fresh instead of awaiting the stale task (#28082). cancelResumeSyncs
+    // clears the task refs synchronously, so the syncs below see a clean slate.
+    unawaited(backgroundManager.cancelResumeSyncs());
+
+    final localSync = _safeRun(() async {
+      final full = CurrentPlatform.isAndroid || _fullSyncPending;
+      final finished = await backgroundManager.syncLocal(full: full);
+      if (full && finished) {
+        _fullSyncPending = false;
+      }
+    }, "syncLocal");
+
+    await serverCheck;
+
+    if (!_shouldContinueOperation()) {
+      _wasPaused = true;
+      return;
     }
     _ref.read(websocketProvider.notifier).connect();
 
@@ -154,18 +177,6 @@ class AppLifeCycleNotifier extends StateNotifier<AppLifeCycleEnum> {
     await _ref.read(notificationPermissionProvider.notifier).getNotificationPermission();
 
     await _ref.read(galleryPermissionNotifier.notifier).getGalleryPermissionStatus();
-  }
-
-  Future<void> _safeRun(Future<void> Function() action, String debugName) async {
-    if (!_shouldContinueOperation()) {
-      return;
-    }
-
-    try {
-      await action();
-    } catch (e, stackTrace) {
-      _log.warning("Error during $debugName operation", e, stackTrace);
-    }
   }
 
   Future<void> _resumeBackup() async {

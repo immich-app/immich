@@ -98,9 +98,11 @@ class BackgroundSyncManager {
   }
 
   // No need to cancel the task, as it can also be run when the user logs out
-  Future<void> syncLocal({bool full = false}) {
+  Future<bool> syncLocal({bool full = false}) {
     if (_deviceAlbumSyncTask != null) {
-      return _deviceAlbumSyncTask!.future.catchError((_) {}, test: (error) => error is CanceledError);
+      return _deviceAlbumSyncTask!.future
+          .then((_) => true)
+          .catchError((_) => false, test: (error) => error is CanceledError);
     }
 
     onLocalSyncStart?.call();
@@ -118,6 +120,7 @@ class BackgroundSyncManager {
           );
 
     return task
+        .then((_) => true)
         .whenComplete(() {
           if (identical(_deviceAlbumSyncTask, task)) {
             _deviceAlbumSyncTask = null;
@@ -128,6 +131,7 @@ class BackgroundSyncManager {
           if (error is! CanceledError) {
             onLocalSyncError?.call(error.toString());
           }
+          return false;
         });
   }
 
