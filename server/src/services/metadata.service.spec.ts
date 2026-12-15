@@ -89,6 +89,7 @@ describe(MetadataService.name, () => {
     ({ sut, mocks } = newTestService(MetadataService));
 
     mockReadTags();
+    mocks.asset.getLivePhotoCount.mockResolvedValue(0);
 
     mocks.config.getWorker.mockReturnValue(ImmichWorker.Microservices);
 
@@ -939,6 +940,62 @@ describe(MetadataService.name, () => {
       });
     });
 
+    it('should extract Samsung motion video when the binary tag is absent from the metadata read', async () => {
+      const asset = AssetFactory.create();
+      const motionAsset = AssetFactory.create({ type: AssetType.Video, visibility: AssetVisibility.Hidden });
+      const video = Buffer.from('video');
+      mocks.assetJob.getForMetadataExtraction.mockResolvedValue(getForMetadataExtraction(asset));
+      mockReadTags({
+        Make: 'samsung',
+        MotionPhoto: 1,
+        ContainerDirectory: [{ Item: { Semantic: 'MotionPhoto', Length: 10, Padding: 2 } }],
+      });
+      mocks.metadata.extractBinaryTag.mockResolvedValue(video);
+      mocks.crypto.hashSha1.mockReturnValue(randomBytes(20));
+      mocks.asset.create.mockResolvedValue(motionAsset);
+
+      await sut.handleMetadataExtraction({ id: asset.id });
+
+      expect(mocks.metadata.extractBinaryTag).toHaveBeenCalledWith(asset.originalPath, 'MotionPhotoVideo');
+      expect(mocks.storage.readFile).not.toHaveBeenCalled();
+      expect(mocks.storage.createFile).toHaveBeenCalledWith(motionAsset.originalPath, video);
+    });
+
+    it('should fall back to the XMP range when the Samsung binary tag is missing', async () => {
+      const asset = AssetFactory.create();
+      const motionAsset = AssetFactory.create({ type: AssetType.Video, visibility: AssetVisibility.Hidden });
+      mocks.assetJob.getForMetadataExtraction.mockResolvedValue(getForMetadataExtraction(asset));
+      mockReadTags({
+        Make: 'samsung',
+        MotionPhoto: 1,
+        ContainerDirectory: [{ Item: { Semantic: 'MotionPhoto', Length: 10, Padding: 2 } }],
+      });
+      mocks.metadata.extractBinaryTag.mockRejectedValue(new Error('MotionPhotoVideo not found'));
+      mocks.storage.readFile.mockResolvedValue(Buffer.from('video'));
+      mocks.crypto.hashSha1.mockReturnValue(randomBytes(20));
+      mocks.asset.create.mockResolvedValue(motionAsset);
+
+      await sut.handleMetadataExtraction({ id: asset.id });
+
+      expect(mocks.storage.readFile).toHaveBeenCalledWith(asset.originalPath, expect.objectContaining({ length: 10 }));
+    });
+
+    it('should not fall back to the XMP range when binary extraction fails for another reason', async () => {
+      const asset = AssetFactory.create();
+      mocks.assetJob.getForMetadataExtraction.mockResolvedValue(getForMetadataExtraction(asset));
+      mockReadTags({
+        Make: 'samsung',
+        MotionPhoto: 1,
+        ContainerDirectory: [{ Item: { Semantic: 'MotionPhoto', Length: 10, Padding: 2 } }],
+      });
+      mocks.metadata.extractBinaryTag.mockRejectedValue(new Error('permission denied'));
+
+      await sut.handleMetadataExtraction({ id: asset.id });
+
+      expect(mocks.storage.readFile).not.toHaveBeenCalled();
+      expect(mocks.asset.create).not.toHaveBeenCalled();
+    });
+
     it('should extract the motion photo video from the XMP directory entry ', async () => {
       const asset = AssetFactory.create();
       const motionAsset = AssetFactory.create({ type: AssetType.Video, visibility: AssetVisibility.Hidden });
@@ -1030,6 +1087,22 @@ describe(MetadataService.name, () => {
         });
       },
     );
+
+    it('should retain an old motion video still referenced by another photo', async () => {
+      const oldMotion = AssetFactory.create({ type: AssetType.Video, visibility: AssetVisibility.Hidden });
+      const asset = AssetFactory.create({ livePhotoVideoId: oldMotion.id });
+      mocks.assetJob.getForMetadataExtraction.mockResolvedValue(getForMetadataExtraction(asset));
+      mockReadTags({ MotionPhoto: 1, MicroVideo: 1, MicroVideoOffset: 1 });
+      mocks.crypto.hashSha1.mockReturnValue(randomBytes(20));
+      mocks.asset.create.mockResolvedValue(AssetFactory.create({ type: AssetType.Video }));
+      mocks.asset.getLivePhotoCount.mockResolvedValue(1);
+      mocks.storage.readFile.mockResolvedValue(Buffer.from('video'));
+
+      await sut.handleMetadataExtraction({ id: asset.id });
+
+      expect(mocks.asset.getLivePhotoCount).toHaveBeenCalledWith(oldMotion.id);
+      expect(mocks.job.queue).not.toHaveBeenCalledWith(expect.objectContaining({ name: JobName.AssetDelete }));
+    });
 
     it('should not extract a motion photo video that lies outside the file', async () => {
       const asset = AssetFactory.create();

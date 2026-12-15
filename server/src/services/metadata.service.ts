@@ -694,7 +694,7 @@ export class MetadataService extends BaseService {
 
     try {
       const position = stats.size - length - padding;
-      let video: Buffer;
+      let video: Buffer | undefined;
       // Samsung MotionPhoto video extraction
       //     HEIC-encoded
       if (hasMotionPhotoVideo) {
@@ -706,18 +706,30 @@ export class MetadataService extends BaseService {
       }
       // Default video extraction
       else {
-        if (length <= 0 || padding < 0 || position < 0) {
-          this.logger.warn(
-            `Skipping motion photo video extraction for asset ${asset.id}: video range is outside the file`,
-          );
-          return;
+        if (tags.Make?.toLowerCase() === 'samsung' && !isMicroVideo) {
+          try {
+            video = await this.metadataRepository.extractBinaryTag(asset.originalPath, 'MotionPhotoVideo');
+          } catch (error) {
+            if (!(error instanceof Error) || !error.message.includes('MotionPhotoVideo not found')) {
+              throw error;
+            }
+          }
         }
 
-        video = await this.storageRepository.readFile(asset.originalPath, {
-          buffer: Buffer.alloc(length),
-          position,
-          length,
-        });
+        if (!video) {
+          if (length <= 0 || padding < 0 || position < 0) {
+            this.logger.warn(
+              `Skipping motion photo video extraction for asset ${asset.id}: video range is outside the file`,
+            );
+            return;
+          }
+
+          video = await this.storageRepository.readFile(asset.originalPath, {
+            buffer: Buffer.alloc(length),
+            position,
+            length,
+          });
+        }
       }
       const checksum = this.cryptoRepository.hashSha1(video);
       const checksumQuery = { ownerId: asset.ownerId, libraryId: asset.libraryId ?? undefined, checksum };
@@ -784,7 +796,7 @@ export class MetadataService extends BaseService {
         // its checksum doesn't match the checksum of the motionAsset we just extracted
         // (if it did, getByChecksum() would've returned a motionAsset with the same ID as livePhotoVideoId)
         // note asset.livePhotoVideoId is not motionAsset.id yet
-        if (asset.livePhotoVideoId) {
+        if (asset.livePhotoVideoId && (await this.assetRepository.getLivePhotoCount(asset.livePhotoVideoId)) === 0) {
           // the old motion may be the user's own file (linked by livePhotoCID or manually), only remove ones Immich extracted
           const oldMotion = await this.assetRepository.getById(asset.livePhotoVideoId);
           const deleteOnDisk = !!oldMotion && StorageCore.isAndroidMotionPath(oldMotion.originalPath);
