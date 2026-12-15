@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { type ExpressionBuilder, type Insertable, type Kysely, type Updateable, sql } from 'kysely';
+import { sql, type ExpressionBuilder, type Insertable, type Kysely, type Updateable } from 'kysely';
 import { jsonArrayFrom, jsonObjectFrom } from 'kysely/helpers/postgres';
 import { InjectKysely } from 'nestjs-kysely';
 import { columns } from 'src/database.js';
@@ -62,6 +62,19 @@ export class AlbumRepository {
       .select(withAlbumUsers(authUserId))
       .select(withSharedLink)
       .executeTakeFirst();
+  }
+
+  @GenerateSql({ params: [DummyValue.UUID] })
+  async getUserIds(id: string) {
+    const albumUsers = await this.db
+      .selectFrom('album_user')
+      .innerJoin('album', 'album.id', 'album_user.albumId')
+      .select('album_user.userId')
+      .where('album_user.albumId', '=', id)
+      .where('album.deletedAt', 'is', null)
+      .execute();
+
+    return albumUsers.map(({ userId }) => userId);
   }
 
   @GenerateSql({ params: [DummyValue.UUID, DummyValue.UUID] })

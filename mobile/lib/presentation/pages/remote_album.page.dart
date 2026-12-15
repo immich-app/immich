@@ -6,7 +6,6 @@ import 'package:flutter/services.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:immich_mobile/domain/models/album/album.model.dart';
 import 'package:immich_mobile/domain/models/asset/base_asset.model.dart';
-import 'package:immich_mobile/domain/models/server_capability.model.dart';
 import 'package:immich_mobile/extensions/build_context_extensions.dart';
 import 'package:immich_mobile/generated/translations.g.dart';
 import 'package:immich_mobile/presentation/widgets/album/pending_uploads_banner.widget.dart';
@@ -108,6 +107,25 @@ class _RemoteAlbumPageState extends ConsumerState<RemoteAlbumPage> {
     ref.invalidate(timelineServiceProvider);
   }
 
+  Future<void> togglePinned() async {
+    try {
+      final updated = await ref.read(remoteAlbumProvider.notifier).updateAlbum(_album.id, isPinned: !_album.isPinned);
+      if (!mounted || updated == null) {
+        return;
+      }
+
+      setState(() {
+        _album = updated;
+      });
+    } catch (_) {
+      if (!mounted) {
+        return;
+      }
+
+      ImmichToast.show(context: context, msg: context.t.errors.unable_to_update_album_info, toastType: ToastType.error);
+    }
+  }
+
   Future<void> deleteAlbum(BuildContext context) async {
     final confirmed = await showDialog<bool>(
       context: context,
@@ -189,9 +207,6 @@ class _RemoteAlbumPageState extends ConsumerState<RemoteAlbumPage> {
   Widget build(BuildContext context) {
     final user = ref.watch(currentUserProvider);
     final isOwner = user != null ? user.id == _album.ownerId : false;
-    final editorCanUpdate = ref.watch(
-      serverInfoProvider.select((state) => state.serverVersion.supports(.albumEditorUpdate)),
-    );
 
     return ProviderScope(
       overrides: [
@@ -211,7 +226,7 @@ class _RemoteAlbumPageState extends ConsumerState<RemoteAlbumPage> {
               .then((role) => role == AlbumUserRole.editor),
           builder: (_, snapshot) {
             final isEditor = snapshot.data ?? false;
-            final canEdit = isOwner || (isEditor && editorCanUpdate);
+            final canEdit = isOwner || isEditor;
 
             return RemoteAlbumSliverAppBar(
               kebabMenu: _AlbumKebabMenu(
@@ -222,6 +237,7 @@ class _RemoteAlbumPageState extends ConsumerState<RemoteAlbumPage> {
                 onToggleAlbumOrder: () => toggleAlbumOrder(),
                 onEditAlbum: canEdit ? () => showEditTitleAndDescription(context) : null,
                 onCreateSharedLink: () => unawaited(context.pushRoute(SharedLinkEditRoute(albumId: _album.id))),
+                onTogglePinned: isOwner ? () => togglePinned() : null,
                 onShowOptions: () => context.pushRoute(AlbumOptionsRoute(album: _album)),
               ),
               onEditTitle: canEdit ? () => showEditTitleAndDescription(context) : null,
@@ -393,6 +409,7 @@ class _AlbumKebabMenu extends ConsumerWidget {
   final VoidCallback? onToggleAlbumOrder;
   final VoidCallback? onEditAlbum;
   final VoidCallback? onCreateSharedLink;
+  final VoidCallback? onTogglePinned;
   final VoidCallback? onShowOptions;
 
   const _AlbumKebabMenu({
@@ -403,6 +420,7 @@ class _AlbumKebabMenu extends ConsumerWidget {
     this.onToggleAlbumOrder,
     this.onEditAlbum,
     this.onCreateSharedLink,
+    this.onTogglePinned,
     this.onShowOptions,
   });
 
@@ -435,6 +453,8 @@ class _AlbumKebabMenu extends ConsumerWidget {
     final user = ref.watch(currentUserProvider);
     final isOwner = user != null && user.id == album.ownerId;
 
+    final canPin = ref.watch(serverInfoProvider.select((state) => state.serverVersion.supportsAlbumPinning));
+
     return RemoteAlbumOption(
       iconColor: iconColor,
       iconShadows: iconShadows,
@@ -444,6 +464,8 @@ class _AlbumKebabMenu extends ConsumerWidget {
       onToggleAlbumOrder: isOwner ? onToggleAlbumOrder : null,
       onEditAlbum: onEditAlbum,
       onCreateSharedLink: isOwner ? onCreateSharedLink : null,
+      onTogglePinned: isOwner && canPin ? onTogglePinned : null,
+      isPinned: album.isPinned,
       onShowOptions: onShowOptions,
     );
   }

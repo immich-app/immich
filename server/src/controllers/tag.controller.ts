@@ -1,8 +1,8 @@
 import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, Patch, Post, Put } from '@nestjs/common';
 import { ApiExcludeEndpoint, ApiTags } from '@nestjs/swagger';
-import type { AuthDto } from 'src/dtos/auth.dto.js';
 import { Endpoint, HistoryBuilder } from 'src/decorators.js';
 import { BulkIdResponseDto, BulkIdsDto } from 'src/dtos/asset-ids.response.dto.js';
+import type { AuthDto } from 'src/dtos/auth.dto.js';
 import {
   TagBulkAssetsDto,
   TagBulkAssetsResponseDto,
@@ -10,6 +10,8 @@ import {
   TagResponseDto,
   TagUpdateDto,
   TagUpsertDto,
+  TagsForAssetsDto,
+  TagsForAssetsResponseDto,
 } from 'src/dtos/tag.dto.js';
 import { ApiTag, Permission } from 'src/enum.js';
 import { Auth, Authenticated } from 'src/middleware/auth.guard.js';
@@ -65,6 +67,29 @@ export class TagController {
     return this.service.bulkTagAssets(auth, dto);
   }
 
+  @Delete('assets')
+  @Authenticated({ permission: Permission.TagAsset })
+  @Endpoint({
+    summary: 'Untag assets',
+    description: 'Remove multiple tags from multiple assets in a single request.',
+    history: HistoryBuilder.v4().stable('v4.0.0'),
+  })
+  bulkUntagAssets(@Auth() auth: AuthDto, @Body() dto: TagBulkAssetsDto): Promise<TagBulkAssetsResponseDto> {
+    return this.service.bulkUntagAssets(auth, dto);
+  }
+
+  @Post('assets/search')
+  @HttpCode(HttpStatus.OK)
+  @Authenticated({ permission: Permission.TagRead })
+  @Endpoint({
+    summary: 'Retrieve tags for assets',
+    description: 'Retrieve all tags associated with the specified assets.',
+    history: HistoryBuilder.v4().stable('v4.0.0'),
+  })
+  queryTagsForAssets(@Auth() auth: AuthDto, @Body() dto: TagsForAssetsDto): Promise<TagsForAssetsResponseDto[]> {
+    return this.service.getAllForAssets(auth, dto.assetIds);
+  }
+
   @Get(':id')
   @Authenticated({ permission: Permission.TagRead })
   @Endpoint({
@@ -76,21 +101,22 @@ export class TagController {
     return this.service.get(auth, id);
   }
 
-  @Put(':id')
+  @Patch(':id')
   @Authenticated({ permission: Permission.TagUpdate })
   @Endpoint({
     summary: 'Update a tag',
     description: 'Update an existing tag identified by its ID.',
-    history: new HistoryBuilder().added('v1').beta('v1').stable('v2').v3PatchMigration(),
+    history: new HistoryBuilder().added('v1').beta('v1').stable('v2').patchMigration('v3.0.0').patchDefault('v4.0.0'),
   })
   updateTag(@Auth() auth: AuthDto, @Param() { id }: UUIDParamDto, @Body() dto: TagUpdateDto): Promise<TagResponseDto> {
     return this.service.update(auth, id, dto);
   }
 
-  @Patch(':id')
+  // TODO(v5): remove in favor of PATCH
+  @Put(':id')
   @ApiExcludeEndpoint()
   @Authenticated({ permission: Permission.TagUpdate })
-  updateTagV3(
+  updateTagPut(
     @Auth() auth: AuthDto,
     @Param() { id }: UUIDParamDto,
     @Body() dto: TagUpdateDto,

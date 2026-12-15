@@ -1,8 +1,10 @@
 import z from 'zod';
+import { CONFIG_SECRET_KEYS } from 'src/constants.js';
 import {
   AdminConfigDto,
   PublicConfigDto,
   UserConfigDto,
+  configFields,
   defaults,
   mapPublicConfig,
   mapUserConfig,
@@ -21,6 +23,18 @@ const PUBLIC_PROPERTIES = [
   'passwordLogin.enabled',
   'server.loginPageMessage',
 ];
+
+describe('configFields', () => {
+  it('should list every property with a default', () => {
+    expect(configFields.map(({ key }) => key).sort()).toEqual(getKeysDeep(defaults).sort());
+  });
+
+  it('should list every secret property as a secret', () => {
+    const secrets = configFields.map(({ key }) => key).filter((key) => /(secret|password)$/i.test(key));
+
+    expect(secrets.filter((key) => !CONFIG_SECRET_KEYS.has(key))).toEqual([]);
+  });
+});
 
 describe('config visibility', () => {
   it('should expose every property to admins', () => {
@@ -66,7 +80,10 @@ describe('config visibility', () => {
   it('should expose only whether smtp is enabled to users', () => {
     const config = mapUserConfig(defaults) as Record<string, any>;
 
-    expect(config.notifications).toEqual({ smtp: { enabled: defaults.notifications.smtp.enabled } });
+    expect(config.notifications).toEqual({
+      smtp: { enabled: defaults.notifications.smtp.enabled },
+      apprise: { enabled: defaults.notifications.apprise.enabled },
+    });
   });
 
   it('should keep the visibility metadata out of the schemas', () => {

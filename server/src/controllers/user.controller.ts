@@ -17,8 +17,8 @@ import {
 } from '@nestjs/common';
 import { ApiBody, ApiConsumes, ApiExcludeEndpoint, ApiTags } from '@nestjs/swagger';
 import type { NextFunction, Response } from 'express';
-import type { AuthDto } from 'src/dtos/auth.dto.js';
 import { Endpoint, HistoryBuilder } from 'src/decorators.js';
+import type { AuthDto } from 'src/dtos/auth.dto.js';
 import { CalendarHeatmapDto, CalendarHeatmapResponseDto } from 'src/dtos/calendar-heatmap.dto.js';
 import { LicenseKeyDto, LicenseResponseDto } from 'src/dtos/license.dto.js';
 import { OnboardingDto, OnboardingResponseDto } from 'src/dtos/onboarding.dto.js';
@@ -74,21 +74,22 @@ export class UserController {
     return this.service.getCalendarHeatmap(auth, dto);
   }
 
-  @Put('me')
+  @Patch('me')
   @Authenticated({ permission: Permission.UserUpdate })
   @Endpoint({
     summary: 'Update current user',
     description: 'Update the current user making the API request.',
-    history: new HistoryBuilder().added('v1').beta('v1').stable('v2').v3PatchMigration(),
+    history: new HistoryBuilder().added('v1').beta('v1').stable('v2').patchMigration('v3.0.0').patchDefault('v4.0.0'),
   })
   updateMyUser(@Auth() auth: AuthDto, @Body() dto: UserUpdateMeDto): Promise<UserAdminResponseDto> {
     return this.service.updateMe(auth, dto);
   }
 
-  @Patch('me')
+  // TODO(v5): remove in favor of PATCH
+  @Put('me')
   @ApiExcludeEndpoint()
   @Authenticated({ permission: Permission.UserUpdate })
-  updateMyUserV3(@Auth() auth: AuthDto, @Body() dto: UserUpdateMeDto): Promise<UserAdminResponseDto> {
+  updateMyUserPut(@Auth() auth: AuthDto, @Body() dto: UserUpdateMeDto): Promise<UserAdminResponseDto> {
     return this.service.updateMe(auth, dto);
   }
 
@@ -103,12 +104,12 @@ export class UserController {
     return this.service.getMyPreferences(auth);
   }
 
-  @Put('me/preferences')
+  @Patch('me/preferences')
   @Authenticated({ permission: Permission.UserPreferenceUpdate })
   @Endpoint({
     summary: 'Update my preferences',
     description: 'Update the preferences of the current user.',
-    history: new HistoryBuilder().added('v1').beta('v1').stable('v2').v3PatchMigration(),
+    history: new HistoryBuilder().added('v1').beta('v1').stable('v2').patchMigration('v3.0.0').patchDefault('v4.0.0'),
   })
   updateMyPreferences(
     @Auth() auth: AuthDto,
@@ -117,10 +118,11 @@ export class UserController {
     return this.service.updateMyPreferences(auth, dto);
   }
 
-  @Patch('me/preferences')
+  // TODO(v5): remove in favor of PATCH
+  @Put('me/preferences')
   @ApiExcludeEndpoint()
   @Authenticated({ permission: Permission.UserPreferenceUpdate })
-  updateMyPreferencesV3(
+  updateMyPreferencesPut(
     @Auth() auth: AuthDto,
     @Body() dto: UserPreferencesUpdateDto,
   ): Promise<UserPreferencesResponseDto> {

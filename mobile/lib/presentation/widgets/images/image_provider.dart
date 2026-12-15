@@ -12,18 +12,24 @@ import 'package:immich_mobile/presentation/widgets/images/remote_image_provider.
 import 'package:immich_mobile/presentation/widgets/timeline/constants.dart';
 import 'package:logging/logging.dart';
 
+const kLargeDecodedImageBytes = 100 * 1024 * 1024;
+
 // The provider is also the cache key and can be resolved more than once.
 // Keep mutable state per load so cancelling one cannot affect the next load.
 class ImageLoader {
   static final _log = Logger('ImageLoader');
+  static final _latest = <ImageProvider, ImageLoader>{};
 
   final ImageProvider key;
   bool isCancelled = false;
   bool isFinished = false;
+  bool isTooLarge = false;
   ImageRequest? request;
   CancelableOperation<ImageInfo?>? cachedOperation;
 
-  ImageLoader(this.key);
+  ImageLoader(this.key) {
+    _latest[key] = this;
+  }
 
   ImageInfo? getInitialImage(ImageProvider provider) {
     final completer = CancelableCompleter<ImageInfo?>();
@@ -67,6 +73,7 @@ class ImageLoader {
         return;
       }
       isFinished = isFinal;
+      isTooLarge = isFinal && image.sizeBytes > kLargeDecodedImageBytes;
       yield image;
     } catch (e, stack) {
       if (isCancelled) {
@@ -112,6 +119,14 @@ class ImageLoader {
     }
   }
 
+  Stream<ImageInfo> loadProvider(ImageProvider provider) async* {
+    final image = getInitialImage(provider);
+    if (image != null) {
+      yield image;
+    }
+    yield* initialImageStream();
+  }
+
   Stream<ImageInfo> initialImageStream() async* {
     final cachedOperation = this.cachedOperation;
     if (isCancelled || cachedOperation == null) {
@@ -150,7 +165,12 @@ class ImageLoader {
       unawaited(operation.cancel());
     }
 
-    if (hasActiveWork) {
+    if (_latest[key] != this) {
+      return;
+    }
+    _latest.remove(key);
+
+    if (hasActiveWork || isTooLarge) {
       PaintingBinding.instance.imageCache.evict(key);
     }
   }
@@ -162,6 +182,7 @@ ImageProvider getFullImageProvider(
   bool edited = true,
   String? localFilePath,
   Size? remoteThumbnailSize,
+  bool previewOnly = false,
 }) {
   // Create new provider and cache it
   final ImageProvider provider;
@@ -177,6 +198,7 @@ ImageProvider getFullImageProvider(
       width: asset.width,
       height: asset.height,
       checksum: asset.checksum,
+      previewOnly: previewOnly,
     );
   } else {
     final String assetId;
@@ -197,6 +219,7 @@ ImageProvider getFullImageProvider(
       isAnimated: asset.isAnimatedImage,
       edited: edited,
       thumbnailSize: remoteThumbnailSize,
+      previewOnly: previewOnly,
     );
   }
 

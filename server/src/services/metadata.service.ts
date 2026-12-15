@@ -6,8 +6,6 @@ import { DateTime, Duration } from 'luxon';
 import { Stats } from 'node:fs';
 import { constants } from 'node:fs/promises';
 import { join, parse } from 'node:path';
-import type { ArgOf } from 'src/repositories/event.repository.js';
-import type { JobOf } from 'src/types.js';
 import { StorageCore } from 'src/cores/storage.core.js';
 import { Asset, AssetFile } from 'src/database.js';
 import { OnEvent, OnJob } from 'src/decorators.js';
@@ -24,11 +22,13 @@ import {
   QueueName,
   SourceType,
 } from 'src/enum.js';
+import type { ArgOf } from 'src/repositories/event.repository.js';
 import { ReverseGeocodeResult } from 'src/repositories/map.repository.js';
 import { ImmichTags } from 'src/repositories/metadata.repository.js';
 import { AssetExifTable } from 'src/schema/tables/asset-exif.table.js';
 import { AssetFaceTable } from 'src/schema/tables/asset-face.table.js';
 import { BaseService } from 'src/services/base.service.js';
+import type { JobOf } from 'src/types.js';
 import { getAssetFiles } from 'src/utils/asset.util.js';
 import { isAssetChecksumConstraint } from 'src/utils/database.js';
 import { mergeTimeZone } from 'src/utils/date.js';
@@ -41,7 +41,7 @@ const POSTGRES_INT_MAX = 2_147_483_647;
 const POSTGRES_INT_MIN = -2_147_483_648;
 
 /** look for a date from these tags (in order) */
-const EXIF_DATE_TAGS: Array<keyof ImmichTags> = [
+export const EXIF_DATE_TAGS: Array<keyof ImmichTags> = [
   'SubSecDateTimeOriginal',
   'SubSecCreateDate',
   'DateTimeOriginal',
@@ -53,7 +53,7 @@ const EXIF_DATE_TAGS: Array<keyof ImmichTags> = [
   'DateTimeUTC',
   'SonyDateTime2',
   // Undocumented, non-standard tag from insta360 in xmp.GPano namespace
-  'SourceImageCreateTime' as keyof ImmichTags,
+  'SourceImageCreateTime',
 ];
 
 export function firstDateTime(tags: ImmichTags) {
@@ -236,16 +236,19 @@ export class MetadataService extends BaseService {
       return;
     }
 
-    const [exifResult, stats] = await Promise.all([
+    const isRaw = asset.type === AssetType.Image && mimeTypes.isRaw(asset.originalPath);
+    const [exifResult, stats, dimensions] = await Promise.all([
       this.getExifTags(asset),
       this.storageRepository.stat(asset.originalPath),
+      // The EXIF dimensions of RAW files are unreliable as they can hold the size of a preview or padding
+      isRaw ? this.mediaRepository.getImageMetadata(asset.originalPath).catch(() => null) : null,
     ]);
     const { tags: exifTags, audio, video, packets, format } = exifResult;
     this.logger.verbose('Exif Tags', exifTags);
 
     const dates = this.getDates(asset, exifTags, stats);
 
-    const { width, height } = this.getImageDimensions(exifTags);
+    const { width, height } = dimensions ?? { width: exifTags.ImageWidth, height: exifTags.ImageHeight };
     let geo: ReverseGeocodeResult = { country: null, state: null, city: null },
       latitude: number | null = null,
       longitude: number | null = null;
@@ -298,7 +301,7 @@ export class MetadataService extends BaseService {
         exifTags.Author ??
         null,
       fps: video?.frameRate ?? validate(Number(exifTags.VideoFrameRate!)),
-      iso: validate(exifTags.RecommendedExposureIndex ?? exifTags.StandardOutputSensitivity ?? exifTags.ISO) as number,
+      iso: validate(exifTags.RecommendedExposureIndex || exifTags.StandardOutputSensitivity || exifTags.ISO) as number,
       exposureTime: exifTags.ExposureTime ?? null,
       lensModel: getLensModel(exifTags),
       fNumber: validate(exifTags.FNumber),
@@ -328,12 +331,13 @@ export class MetadataService extends BaseService {
         : undefined;
 
     const videoData =
-      format?.formatName && format.formatLongName && video?.codecName && video?.timeBase
+      format?.formatName && format.formatLongName && video?.codecName && video?.timeBase && video.timeBaseNum
         ? {
             assetId: asset.id,
             bitrate: video.bitrate,
             frameCount: video.frameCount,
             timeBase: video.timeBase,
+            timeBaseNum: video.timeBaseNum,
             index: video.index,
             profile: video.profile,
             level: video.level,
@@ -346,6 +350,7 @@ export class MetadataService extends BaseService {
             codecName: video.codecName,
             formatName: format.formatName,
             formatLongName: format.formatLongName,
+            isFragmented: format.isFragmented,
             pixelFormat: video.pixelFormat,
           }
         : undefined;
@@ -553,22 +558,6 @@ export class MetadataService extends BaseService {
     return candidates;
   }
 
-  private getImageDimensions(exifTags: ImmichTags): { width?: number; height?: number } {
-    /*
-     * The "true" values for width and height are a bit hidden, depending on the camera model and file format.
-     * For RAW images in the CR2 or RAF format, the "ImageSize" value seems to be correct,
-     * but ImageWidth and ImageHeight are not correct (they contain the dimensions of the preview image).
-     */
-    let [width, height] =
-      exifTags.ImageSize?.toString()
-        ?.split('x')
-        ?.map((dim) => Number.parseInt(dim) || undefined) ?? [];
-    if (!width || !height) {
-      [width, height] = [exifTags.ImageWidth, exifTags.ImageHeight];
-    }
-    return { width, height };
-  }
-
   private async getExifTags(asset: { originalPath: string; files: AssetFile[]; type: AssetType }) {
     const { sidecarFile } = getAssetFiles(asset.files);
     const shouldProbe = asset.type === AssetType.Video || asset.originalPath.toLowerCase().endsWith('.gif');
@@ -721,6 +710,13 @@ export class MetadataService extends BaseService {
       }
       // Default video extraction
       else {
+        if (length <= 0 || padding < 0 || position < 0) {
+          this.logger.warn(
+            `Skipping motion photo video extraction for asset ${asset.id}: video range is outside the file`,
+          );
+          return;
+        }
+
         video = await this.storageRepository.readFile(asset.originalPath, {
           buffer: Buffer.alloc(length),
           position,

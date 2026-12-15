@@ -1,5 +1,5 @@
 import { OpenQueryParam, type SharedLinkTab } from '#lib/constants.ts';
-import { getBaseUrl, IntegrityReport, QueueName, type MetadataSearchDto, type SmartSearchDto } from '@immich/sdk';
+import { IntegrityReport, QueueName, getBaseUrl, type MetadataSearchDto, type SmartSearchDto } from '@immich/sdk';
 import { omitBy } from 'lodash-es';
 
 const asQueueSlug = (name: QueueName) => {
@@ -84,6 +84,7 @@ export const Route = {
 
   // people
   people: () => '/people',
+  managePeople: () => '/people/manage',
   viewPerson: ({ id }: { id: string }, params?: { previousRoute?: string; action?: 'merge' }) =>
     `/people/${id}` + asQueryString(params),
 
@@ -152,10 +153,6 @@ export const Route = {
   queues: () => '/admin/queues',
   viewQueue: ({ name }: { name: QueueName }) => `/admin/queues/${asQueueSlug(name)}`,
 
-  // integrity checks
-  integrityReportFile: (reportId: string) => `${getBaseUrl()}/admin/integrity/report/${reportId}/file`,
-  integrityReportCsv: (reportType: IntegrityReport) => `${getBaseUrl()}/admin/integrity/report/${reportType}/csv`,
-
   // continue helper for ensuring same-origin URLs
   continue: (url: string | null, fallback: string): string | URL => {
     const resolved = new URL(url ?? fallback, document.baseURI);
@@ -166,4 +163,14 @@ export const Route = {
 
     return resolved;
   },
+};
+
+export const ExternalRoute = {
+  docs: () => 'https://docs.immich.app/overview/quick-start',
+};
+
+export const ApiRoute = {
+  // integrity checks
+  integrityReportFile: (reportId: string) => `${getBaseUrl()}/admin/integrity/report/${reportId}/file`,
+  integrityReportCsv: (reportType: IntegrityReport) => `${getBaseUrl()}/admin/integrity/report/${reportType}/csv`,
 };

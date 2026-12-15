@@ -1,11 +1,10 @@
 <script lang="ts">
-  import { goto } from '$app/navigation';
   import AdminPageLayout from '#lib/components/layouts/AdminPageLayout.svelte';
   import EmptyPlaceholder from '#lib/components/shared-components/EmptyPlaceholder.svelte';
   import { libraryTableClasses } from '#lib/constants.ts';
-  import { Route } from '#lib/route.ts';
   import { createPreloadedQuery } from '#lib/queries/client.ts';
   import { getAllLibrariesQuery } from '#lib/queries/library.query.ts';
+  import { Route } from '#lib/route.ts';
   import { getLibrariesActions } from '#lib/services/library.service.ts';
   import { CommandPaletteDefaultProvider, Container, Table, TableBody, TableHeader, TableHeading } from '@immich/ui';
   import type { Snippet } from 'svelte';
@@ -49,12 +48,7 @@
           </TableBody>
         </Table>
       {:else}
-        <EmptyPlaceholder
-          fullWidth
-          text={$t('no_libraries_message')}
-          onClick={() => goto(Route.newLibrary())}
-          class="mx-auto mt-10"
-        />
+        <EmptyPlaceholder fullWidth text={$t('no_libraries_message')} href={Route.newLibrary()} class="mx-auto mt-10" />
       {/if}
 
       {@render children?.()}

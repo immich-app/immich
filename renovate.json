@@ -46,6 +46,11 @@
       "groupName": "ruby",
       "matchCurrentVersion": "< 3.4",
       "enabled": false
+    },
+    {
+      "matchManagers": ["cargo"],
+      "matchPackageNames": ["napi", "napi-derive", "napi-build"],
+      "groupName": "napi"
     }
   ],
   "ignorePaths": [

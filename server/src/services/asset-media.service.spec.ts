@@ -4,7 +4,6 @@ import {
   NotFoundException,
   UnauthorizedException,
 } from '@nestjs/common';
-import type { UploadBody } from 'src/types.js';
 import { AssetFile } from 'src/database.js';
 import { AssetMediaStatus, AssetRejectReason, AssetUploadAction } from 'src/dtos/asset-media-response.dto.js';
 import { AssetMediaCreateDto, AssetMediaSize, UploadFieldName } from 'src/dtos/asset-media.dto.js';
@@ -13,6 +12,7 @@ import { AssetEditAction } from 'src/dtos/editing.dto.js';
 import { AssetFileType, AssetType, AssetVisibility, CacheControl, JobName } from 'src/enum.js';
 import { AuthRequest } from 'src/middleware/auth.guard.js';
 import { AssetMediaService } from 'src/services/asset-media.service.js';
+import type { UploadBody } from 'src/types.js';
 import { ASSET_CHECKSUM_CONSTRAINT } from 'src/utils/database.js';
 import { ImmichFileResponse } from 'src/utils/file.js';
 import { AssetFileFactory } from 'test/factories/asset-file.factory.js';
@@ -596,6 +596,52 @@ describe(AssetMediaService.name, () => {
         new ImmichFileResponse({
           path: editedAsset.files[3].path,
           fileName: editedAsset.originalFileName,
+          contentType: 'image/jpeg',
+          cacheControl: CacheControl.PrivateWithCache,
+        }),
+      );
+    });
+
+    it('should name the file after the library path when the storage template is enabled', async () => {
+      const asset = AssetFactory.create({
+        originalPath: '/data/library/admin/2024/IMG_1234.jpg',
+        originalFileName: 'upload.jpg',
+      });
+      mocks.systemMetadata.get.mockResolvedValue({ storageTemplate: { enabled: true } });
+      mocks.access.asset.checkOwnerAccess.mockResolvedValue(new Set([asset.id]));
+      mocks.asset.getForOriginal.mockResolvedValue(asset);
+
+      await expect(sut.downloadOriginal(authStub.admin, asset.id, {})).resolves.toEqual(
+        new ImmichFileResponse({
+          path: '/data/library/admin/2024/IMG_1234.jpg',
+          fileName: 'IMG_1234.jpg',
+          contentType: 'image/jpeg',
+          cacheControl: CacheControl.PrivateWithCache,
+        }),
+      );
+    });
+
+    it('should name an edited file after the library path when the storage template is enabled', async () => {
+      const fullsizeEdited = AssetFileFactory.create({
+        type: AssetFileType.FullSize,
+        isEdited: true,
+        path: '/data/thumbs/admin/ab/cd/asset-1_fullsize_edited.jpeg',
+      });
+      const asset = AssetFactory.from({
+        originalPath: '/data/library/admin/2024/IMG_1234.heic',
+        originalFileName: 'upload.heic',
+      })
+        .edit()
+        .file(fullsizeEdited)
+        .build();
+      mocks.systemMetadata.get.mockResolvedValue({ storageTemplate: { enabled: true } });
+      mocks.access.asset.checkOwnerAccess.mockResolvedValue(new Set([asset.id]));
+      mocks.asset.getForOriginal.mockResolvedValue({ ...asset, editedPath: fullsizeEdited.path });
+
+      await expect(sut.downloadOriginal(authStub.admin, asset.id, {})).resolves.toEqual(
+        new ImmichFileResponse({
+          path: '/data/thumbs/admin/ab/cd/asset-1_fullsize_edited.jpeg',
+          fileName: 'IMG_1234.jpeg',
           contentType: 'image/jpeg',
           cacheControl: CacheControl.PrivateWithCache,
         }),

@@ -305,6 +305,10 @@ class BackgroundUploadService {
     // Some apps (e.g. DJI/Fusion) return names without an extension; fall back to the asset name for those.
     final extension = p.extension(file.path).isNotEmpty ? p.extension(file.path) : p.extension(asset.name);
     final originalFileName = p.setExtension(fileName, extension);
+    if (await _backupRepository.markIfUnsupported(asset.id, extension)) {
+      _logger.info("Skipping ${asset.id}, the server does not accept $originalFileName");
+      return null;
+    }
 
     final String metadata = UploadTaskMetadata(
       localAssetId: asset.id,
@@ -320,7 +324,7 @@ class BackgroundUploadService {
       createdAt: asset.createdAt,
       modifiedAt: asset.updatedAt,
       originalFileName: originalFileName,
-      deviceAssetId: asset.id,
+      taskId: asset.id,
       metadata: metadata,
       group: group,
       priority: priority,
@@ -357,7 +361,7 @@ class BackgroundUploadService {
       createdAt: asset.createdAt,
       modifiedAt: asset.updatedAt,
       originalFileName: originalFileName,
-      deviceAssetId: asset.id,
+      taskId: asset.id,
       metadata: UploadTaskMetadata(
         localAssetId: asset.id,
         isLivePhotos: false,
@@ -394,7 +398,7 @@ class BackgroundUploadService {
     required DateTime modifiedAt,
     Map<String, String>? fields,
     String? originalFileName,
-    String? deviceAssetId,
+    String? taskId,
     String? metadata,
     int? priority,
     bool? isFavorite,
@@ -407,13 +411,9 @@ class BackgroundUploadService {
     final serverEndpoint = Store.get(StoreKey.serverEndpoint);
     final url = Uri.parse('$serverEndpoint/assets').toString();
     final headers = ApiService.getRequestHeaders();
-    final deviceId = Store.get(StoreKey.deviceId);
     final (baseDirectory, directory, filename) = await Task.split(filePath: file.path);
     final fieldsMap = {
       'filename': originalFileName ?? filename,
-      // deviceAssetId/deviceId required by server v2.7.5 and below (drop in v4.0 per #27818).
-      'deviceAssetId': deviceAssetId ?? '',
-      'deviceId': deviceId,
       'fileCreatedAt': createdAt.toUtc().toIso8601String(),
       'fileModifiedAt': modifiedAt.toUtc().toIso8601String(),
       'isFavorite': isFavorite?.toString() ?? 'false',
@@ -435,7 +435,7 @@ class BackgroundUploadService {
     };
 
     return UploadTask(
-      taskId: deviceAssetId,
+      taskId: taskId,
       displayName: originalFileName ?? filename,
       httpRequestMethod: 'POST',
       url: url,

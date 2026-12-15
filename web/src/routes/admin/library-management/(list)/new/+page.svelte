@@ -1,5 +1,4 @@
 <script lang="ts">
-  import { goto } from '$app/navigation';
   import { authManager } from '#lib/managers/auth-manager.svelte.ts';
   import { createPreloadedQuery, executeMutation } from '#lib/queries/client.ts';
   import { createLibraryMutation } from '#lib/queries/library.query.ts';
@@ -8,6 +7,7 @@
   import { Field, FormModal, HelperText, Select } from '@immich/ui';
   import { mdiFolderSync } from '@mdi/js';
   import { t } from 'svelte-i18n';
+  import { goto } from '$app/navigation';
 
   let ownerId: string = $state(authManager.user.id);
   const query = createPreloadedQuery(searchUsersAdminQuery);
@@ -33,7 +33,7 @@
   {onSubmit}
 >
   <Field label={$t('owner')}>
-    <Select bind:value={ownerId} options={users.map((user) => ({ label: user.name, value: user.id }))} />
+    <Select bind:value={ownerId} options={users.map((user) => ({ label: user.name ?? '', value: user.id }))} />
     <HelperText color="warning">{$t('admin.note_cannot_be_changed_later')}</HelperText>
   </Field>
 </FormModal>

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { getLinkProps } from '#lib/utils.ts';
   import { IconButton, type ActionItem, type Size } from '@immich/ui';
 
   type Props = {
@@ -7,7 +8,7 @@
   };
 
   const { action, size }: Props = $props();
-  const { title, icon, onAction } = $derived(action);
+  const { title, icon } = $derived(action);
 </script>
 
 {#if icon && (action.$if?.() ?? true)}
@@ -17,6 +18,7 @@
     color="primary"
     {icon}
     aria-label={title}
-    onclick={(event: MouseEvent) => onAction({ event, action })}
+    {...getLinkProps(action)}
+    onclick={(event: MouseEvent) => action.onAction?.({ event, action })}
   />
 {/if}

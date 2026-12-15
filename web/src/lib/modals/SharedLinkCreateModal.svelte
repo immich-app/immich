@@ -33,11 +33,11 @@
       assetIds,
       expiresAt,
       allowUpload,
-      description,
-      password,
+      description: description || null,
+      password: password || null,
       allowDownload,
       showMetadata,
-      slug,
+      slug: slug.trim() || null,
     };
     await executeMutation(createSharedLinkMutation, [{ sharedLinkCreateDto }], {
       onSuccess: (sharedLink) => {

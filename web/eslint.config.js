@@ -49,7 +49,7 @@ export default defineConfig(
     languageOptions: {
       parser,
       parserOptions: {
-        project: ['./tsconfig.json'],
+        project: ['./tsconfig.json', './test/tsconfig.json'],
         tsconfigRootDir: import.meta.dirname,
       },
     },
@@ -74,6 +74,7 @@ export default defineConfig(
       'tailwind.config.js',
       'coverage',
       'vite.config.ts',
+      'playwright.config.ts',
       '**/service-worker/**',
     ],
   },
@@ -97,7 +98,7 @@ export default defineConfig(
       parserOptions: {
         extraFileExtensions: ['.svelte'],
         tsconfigRootDir: import.meta.dirname,
-        project: ['./tsconfig.json'],
+        project: ['./tsconfig.json', './test/tsconfig.json'],
       },
     },
 
@@ -137,6 +138,7 @@ export default defineConfig(
       'unicorn/prefer-uint8array-base64': 'off',
       'unicorn/max-nested-calls': 'off',
       'unicorn/no-declarations-before-early-exit': 'off',
+      'unicorn/prefer-smaller-scope': 'off',
       'unicorn/no-unreadable-object-destructuring': 'off',
       // not yet compatible with all our supported browsers
       'unicorn/prefer-promise-with-resolvers': 'off',
@@ -155,6 +157,7 @@ export default defineConfig(
       'unicorn/no-empty-file': 'off',
       'unicorn/prefer-simple-condition-first': 'off',
       'unicorn/single-line-block-comment-style': ['error', 'single-line'],
+      'unicorn/prefer-options-parameter': 'off',
       // prefer the typescript-eslint type-aware version
       'unicorn/require-array-sort-compare': 'off',
       '@typescript-eslint/require-array-sort-compare': 'error',
@@ -185,6 +188,7 @@ export default defineConfig(
     rules: {
       'better-tailwindcss/enforce-consistent-line-wrapping': 'off',
       'better-tailwindcss/no-unknown-classes': 'off',
+      'no-useless-assignment': 'off',
     },
 
     files: ['**/*.svelte'],
@@ -197,6 +201,39 @@ export default defineConfig(
       parserOptions: {
         parser: typescriptEslint.parser,
       },
+    },
+  },
+  {
+    files: ['test/**/*.ts', 'src/**/*.spec.ts'],
+    rules: {
+      'no-empty-pattern': 'off',
+      'unicorn/no-document-cookie': 'off',
+      'compat/compat': 'off',
+      'tscompat/tscompat': 'off',
+    },
+  },
+  {
+    files: ['test/medium/matchers.ts'],
+    rules: {
+      '@typescript-eslint/no-namespace': 'off',
+    },
+  },
+  {
+    files: ['test/medium/specs/**/*.ts'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          paths: [
+            {
+              name: '@playwright/test',
+              importNames: ['test', 'expect'],
+              message:
+                "Import test and expect from '#test/medium/fixtures.ts' so the api fixture and matchers are available.",
+            },
+          ],
+        },
+      ],
     },
   },
   eslintPluginPrettierRecommended,

@@ -1,22 +1,21 @@
 <script lang="ts">
-  import { goto } from '$app/navigation';
   import { focusTrap } from '#lib/actions/focus-trap.ts';
   import NotificationItem from '#lib/components/shared-components/navigation-bar/NotificationItem.svelte';
   import { OpenQueryParam } from '#lib/constants.ts';
-  import { Route } from '#lib/route.ts';
-  import { executeMutation } from '#lib/queries/client.ts';
+  import { createQuery, executeMutation } from '#lib/queries/client.ts';
   import {
     getNotificationsQuery,
     updateNotificationMutation,
     updateNotificationsMutation,
   } from '#lib/queries/notification.query.ts';
+  import { Route } from '#lib/route.ts';
   import { NotificationType, type NotificationDto } from '@immich/sdk';
   import { Button, Icon, Scrollable, Stack, Text } from '@immich/ui';
   import { mdiBellOutline, mdiCheckAll } from '@mdi/js';
-  import { createQuery } from '@tanstack/svelte-query';
   import { t } from 'svelte-i18n';
   import { flip } from 'svelte/animate';
   import { fade } from 'svelte/transition';
+  import { goto } from '$app/navigation';
 
   const query = createQuery(getNotificationsQuery);
   const notifications = $derived(query.data ?? []);
@@ -71,7 +70,7 @@
   out:fade={{ duration: 100 }}
   id="notification-panel"
   class="absolute top-17.5 right-6 z-1 w-[min(360px,100vw-50px)] rounded-3xl border border-gray-200 bg-gray-100 text-light shadow-lg dark:border dark:border-light dark:bg-immich-dark-gray"
-  use:focusTrap
+  {@attach focusTrap()}
 >
   <Stack class="max-h-125">
     <div class="mx-4 mt-4 flex items-center justify-between">
@@ -83,8 +82,10 @@
           leadingIcon={mdiCheckAll}
           size="small"
           color="primary"
-          onclick={() => markAllAsRead()}>{$t('mark_all_as_read')}</Button
+          onclick={() => markAllAsRead()}
         >
+          {$t('mark_all_as_read')}
+        </Button>
       </div>
     </div>
 

@@ -1,14 +1,14 @@
 <script lang="ts">
+  import { getAlbumsByAssetQuery } from '#lib/queries/album.query.ts';
+  import { createQuery } from '#lib/queries/client.ts';
   import { lang, locale } from '#lib/stores/preferences.store.ts';
   import { getAssetMediaUrl } from '#lib/utils.ts';
   import { getAllMetadataItems, type DifferingMetadataFields } from '#lib/utils/duplicate-utils.ts';
   import { getAltText } from '#lib/utils/thumbnail-util.ts';
   import { toTimelineAsset } from '#lib/utils/timeline-util.ts';
-  import { getAlbumsByAssetQuery } from '#lib/queries/album.query.ts';
   import { type AssetResponseDto } from '@immich/sdk';
   import { Icon } from '@immich/ui';
   import { mdiBookmarkOutline, mdiHeart, mdiImageMultipleOutline, mdiMagnifyPlus } from '@mdi/js';
-  import { createQuery } from '@tanstack/svelte-query';
   import { t } from 'svelte-i18n';
   import InfoRow from './InfoRow.svelte';
 

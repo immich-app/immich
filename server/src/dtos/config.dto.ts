@@ -1,8 +1,7 @@
+import { createZodDto } from '@immich/nestjs-standard-schema/zod';
 import { CronExpression } from '@nestjs/schedule';
 import { validateCronExpression } from 'cron';
-import { createZodDto } from 'nestjs-zod';
 import z from 'zod';
-import type { DeepPartial } from 'src/types.js';
 import {
   AudioCodec,
   AudioCodecSchema,
@@ -10,9 +9,12 @@ import {
   CQModeSchema,
   Colorspace,
   ColorspaceSchema,
+  ConfigSourceSchema,
   ConfigVisibility,
   HlsVideoResolution,
   HlsVideoResolutionSchema,
+  ImageEffort,
+  ImageEffortSchema,
   ImageFormat,
   ImageFormatSchema,
   LogLevel,
@@ -32,6 +34,7 @@ import {
   VideoContainer,
   VideoContainerSchema,
 } from 'src/enum.js';
+import type { DeepPartial } from 'src/types.js';
 
 const { Admin, User, Public } = ConfigVisibility;
 
@@ -70,8 +73,7 @@ const httpsDomain = (label: string) =>
       }
     }, `${label} must not include a path, query, or fragment`);
 
-const emptyOrUrl = (error: string) =>
-  z.string().refine((url) => url.length === 0 || z.url().safeParse(url).success, { error });
+const emptyOrUrl = (error: string) => z.string().refine((url) => url.length === 0 || z.url().validate(url), { error });
 
 const AdminConfigIntegrityJobSchema = z
   .object({
@@ -99,6 +101,7 @@ const AdminConfigGeneratedImageSchema = z
     quality: z.int().min(1).max(100).describe('Quality'),
     size: z.int().min(1).describe('Size').meta({ visibility: User }),
     progressive: configBool.default(false).optional().describe('Progressive'),
+    effort: ImageEffortSchema,
   })
   .meta({ id: 'AdminConfigGeneratedImageDto' });
 
@@ -159,11 +162,21 @@ const AdminConfigSmtpSchema = z
   })
   .meta({ id: 'AdminConfigSmtpDto' });
 
+const AdminConfigAppriseSchema = z
+  .object({
+    enabled: configBool.describe('Whether Apprise notifications are enabled').meta({ visibility: User }),
+    url: emptyOrUrl('Apprise URL must be an empty string or a valid URL').describe('Apprise API server URL'),
+    configId: z.string().describe('Apprise configuration ID the username and password belong to'),
+    username: z.string().describe('Apprise API username'),
+    password: z.string().describe('Apprise API password'),
+    timeout: z.int().min(1).max(300).describe('Request timeout in seconds'),
+  })
+  .meta({ id: 'AdminConfigAppriseDto' });
+
 const AdminConfigSchemaWithVisibility = z
   .object({
     backup: z
       .object({
-        beta: configBool.default(false).optional().describe('Whether the backups feature is enabled'),
         database: z
           .object({
             enabled: configBool.describe('Enabled'),
@@ -173,6 +186,21 @@ const AdminConfigSchemaWithVisibility = z
           .meta({ id: 'AdminConfigDatabaseBackupDto' }),
       })
       .meta({ id: 'AdminConfigBackupsDto' }),
+    upload: z
+      .object({
+        maxSize: z.int().min(1).nullable().describe('Maximum upload size in bytes'),
+        minSize: z.int().min(1).describe('Minimum size in bytes of an upload that is not sent in one request'),
+        maxAppendSize: z.int().min(1).nullable().describe('Maximum content size of a single upload request in bytes'),
+        minAppendSize: z.int().min(0).nullable().describe('Minimum content size of a single upload request in bytes'),
+        maxAge: z.int().min(1).describe('Lifetime of an incomplete upload in seconds'),
+      })
+      .refine(
+        ({ maxSize, minSize, maxAppendSize, minAppendSize }) =>
+          minSize <= (maxSize ?? Infinity) &&
+          (minAppendSize ?? 0) <= Math.min(maxAppendSize ?? Infinity, maxSize ?? Infinity),
+        'Minimum upload sizes must not exceed the maximum sizes',
+      )
+      .meta({ id: 'AdminConfigUploadDto' }),
     ffmpeg: AdminConfigFFmpegSchema,
     integrityChecks: z
       .object({
@@ -324,7 +352,7 @@ const AdminConfigSchemaWithVisibility = z
           return value;
         }
 
-        if (!z.url().safeParse(value.mobileRedirectUri).success) {
+        if (!z.url().validate(value.mobileRedirectUri)) {
           ctx.issues.push({
             code: 'custom',
             message: 'Mobile redirect URI must be an empty string or a valid URL',
@@ -379,6 +407,7 @@ const AdminConfigSchemaWithVisibility = z
             format: ImageFormatSchema,
             quality: z.int().min(1).max(100).describe('Quality'),
             progressive: configBool.default(false).optional().describe('Progressive'),
+            effort: ImageEffortSchema,
           })
           .meta({ id: 'AdminConfigGeneratedFullsizeImageDto' }),
         colorspace: ColorspaceSchema,
@@ -401,6 +430,7 @@ const AdminConfigSchemaWithVisibility = z
         clusterNewFaces: configBool.describe('Cluster new faces'),
         generateMemories: configBool.describe('Generate memories'),
         syncQuotaUsage: configBool.describe('Sync quota usage'),
+        removeStaleUploads: configBool.describe('Remove stale uploads'),
       })
       .meta({ id: 'AdminConfigNightlyTasksDto' }),
     trash: z
@@ -421,7 +451,9 @@ const AdminConfigSchemaWithVisibility = z
         watch: z.object({ enabled: configBool.describe('Enabled') }).meta({ id: 'AdminConfigLibraryWatchDto' }),
       })
       .meta({ id: 'AdminConfigLibraryDto' }),
-    notifications: z.object({ smtp: AdminConfigSmtpSchema }).meta({ id: 'AdminConfigNotificationsDto' }),
+    notifications: z
+      .object({ smtp: AdminConfigSmtpSchema, apprise: AdminConfigAppriseSchema })
+      .meta({ id: 'AdminConfigNotificationsDto' }),
     templates: z
       .object({
         email: z
@@ -545,8 +577,20 @@ const UserConfigSchema = applyVisibility(User)! as z.ZodType<DeepPartial<SystemC
 const PublicConfigSchema = applyVisibility(Public)! as z.ZodType<DeepPartial<SystemConfig>>;
 
 // prevent visibility metadata from leaking to openapi spec
-// eslint-disable-next-line unicorn/no-top-level-side-effects
 stripVisibilityMetadata(AdminConfigSchemaWithVisibility);
+
+const getConfigFields = (schema: z.ZodType, path: string[] = []): { key: string; schema: z.ZodType }[] => {
+  const object = unwrap(schema);
+  if (!(object instanceof z.ZodObject)) {
+    return [{ key: path.join('.'), schema }];
+  }
+
+  return Object.entries(object.shape as Record<string, z.ZodType>).flatMap(([key, value]) =>
+    getConfigFields(value, [...path, key]),
+  );
+};
+
+export const configFields = getConfigFields(AdminConfigSchemaWithVisibility);
 
 const ConfigTemplateStorageOptionSchema = z
   .object({
@@ -561,15 +605,76 @@ const ConfigTemplateStorageOptionSchema = z
   })
   .meta({ id: 'SystemConfigTemplateStorageOptionDto' });
 
+const StorageTemplatePresetSchema = z
+  .object({
+    template: z.string().describe('Preset storage template'),
+    preview: z.string().describe('Example path rendered from the preset'),
+  })
+  .meta({ id: 'StorageTemplatePresetDto' });
+
+const StorageTemplateOptionsResponseSchema = ConfigTemplateStorageOptionSchema.omit({ presetOptions: true })
+  .extend({
+    presets: z.array(StorageTemplatePresetSchema).describe('Preset storage templates with an example path'),
+  })
+  .meta({ id: 'StorageTemplateOptionsResponseDto' });
+
+const AdminConfigFieldSourceSchema = z
+  .object({
+    source: ConfigSourceSchema,
+    value: z.unknown().describe('Value defined by this source'),
+  })
+  .describe('Value of a configuration property from one source')
+  .meta({ id: 'AdminConfigFieldSourceDto' });
+
+const AdminConfigFieldSchema = z
+  .object({
+    key: z.string().describe('Dotted path of the property, for example "ffmpeg.crf"'),
+    envName: z.string().describe('Environment variable that overrides the property'),
+    value: z.unknown().describe('Effective value'),
+    sources: z
+      .array(AdminConfigFieldSourceSchema)
+      .describe('Every source that defines the property, lowest priority first'),
+    isEditable: z
+      .boolean()
+      .describe(
+        'Whether the value can be changed, which is false when the config file or an environment variable sets it',
+      ),
+  })
+  .describe('Resolution details of a configuration property')
+  .meta({ id: 'AdminConfigFieldDto' });
+
 export class AdminConfigDto extends createZodDto(AdminConfigSchema) {}
+
+export class AdminConfigFieldDto extends createZodDto(AdminConfigFieldSchema) {}
+
 export class UserConfigDto extends createZodDto(UserConfigSchema) {}
+
 export class PublicConfigDto extends createZodDto(PublicConfigSchema) {}
+
 export class ConfigFFmpegDto extends createZodDto(AdminConfigFFmpegSchema) {}
+
 export class ConfigSmtpDto extends createZodDto(AdminConfigSmtpSchema) {}
+
+export class ConfigAppriseDto extends createZodDto(AdminConfigAppriseSchema) {}
+
 export class ConfigTemplateStorageOptionDto extends createZodDto(ConfigTemplateStorageOptionSchema) {}
 
+export class StorageTemplateOptionsResponseDto extends createZodDto(StorageTemplateOptionsResponseSchema) {}
+
+export class StorageTemplatePreviewDto extends createZodDto({
+  template: z.string().describe('Storage template'),
+}) {}
+
+export class StorageTemplatePreviewResponseDto extends createZodDto({
+  preview: z.string().describe('Example path rendered from the template'),
+}) {}
+
 /** @deprecated the `/system-config` endpoints these are named after are on their way out */
-export { AdminConfigDto as SystemConfigDto, ConfigSmtpDto as SystemConfigSmtpDto };
+export {
+  AdminConfigDto as SystemConfigDto,
+  ConfigAppriseDto as SystemConfigAppriseDto,
+  ConfigSmtpDto as SystemConfigSmtpDto,
+};
 
 export function mapAdminConfig(config: SystemConfig): AdminConfigDto {
   return config;
@@ -585,12 +690,18 @@ export function mapPublicConfig(config: SystemConfig): PublicConfigDto {
 
 export const defaults = Object.freeze<SystemConfig>({
   backup: {
-    beta: false,
     database: {
       enabled: true,
       cronExpression: CronExpression.EVERY_DAY_AT_2AM,
       keepLastAmount: 14,
     },
+  },
+  upload: {
+    maxSize: null,
+    minSize: 1,
+    maxAppendSize: null,
+    minAppendSize: null,
+    maxAge: 259_200,
   },
   ffmpeg: {
     crf: 23,
@@ -658,8 +769,8 @@ export const defaults = Object.freeze<SystemConfig>({
     level: LogLevel.Log,
   },
   machineLearning: {
-    enabled: process.env.IMMICH_MACHINE_LEARNING_ENABLED !== 'false',
-    urls: [process.env.IMMICH_MACHINE_LEARNING_URL || 'http://immich-machine-learning:3003'],
+    enabled: true,
+    urls: ['http://immich-machine-learning:3003'],
     availabilityChecks: {
       enabled: true,
       timeout: 2000,
@@ -667,7 +778,7 @@ export const defaults = Object.freeze<SystemConfig>({
     },
     clip: {
       enabled: true,
-      modelName: 'ViT-B-32__openai',
+      modelName: 'ViT-B-16-SigLIP2__webli',
     },
     duplicateDetection: {
       enabled: true,
@@ -741,15 +852,17 @@ export const defaults = Object.freeze<SystemConfig>({
   image: {
     thumbnail: {
       format: ImageFormat.Webp,
-      size: 250,
+      size: 360,
       quality: 80,
       progressive: false,
+      effort: ImageEffort.Medium,
     },
     preview: {
       format: ImageFormat.Jpeg,
       size: 1440,
       quality: 80,
       progressive: false,
+      effort: ImageEffort.Medium,
     },
     colorspace: Colorspace.P3,
     extractEmbedded: false,
@@ -758,6 +871,7 @@ export const defaults = Object.freeze<SystemConfig>({
       format: ImageFormat.Jpeg,
       quality: 80,
       progressive: false,
+      effort: ImageEffort.Medium,
     },
   },
   newVersionCheck: {
@@ -771,6 +885,7 @@ export const defaults = Object.freeze<SystemConfig>({
     syncQuotaUsage: true,
     missingThumbnails: true,
     clusterNewFaces: true,
+    removeStaleUploads: true,
   },
   trash: {
     enabled: true,
@@ -806,6 +921,14 @@ export const defaults = Object.freeze<SystemConfig>({
         username: '',
         password: '',
       },
+    },
+    apprise: {
+      enabled: false,
+      url: '',
+      configId: '',
+      username: '',
+      password: '',
+      timeout: 20,
     },
   },
   templates: {

@@ -1,8 +1,9 @@
 import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, Put, Query } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
-import type { AuthDto } from 'src/dtos/auth.dto.js';
 import { Endpoint, HistoryBuilder } from 'src/decorators.js';
+import type { AuthDto } from 'src/dtos/auth.dto.js';
 import {
+  AppriseTagsResponseDto,
   NotificationDeleteAllDto,
   NotificationDto,
   NotificationSearchDto,
@@ -52,6 +53,17 @@ export class NotificationController {
   })
   deleteNotifications(@Auth() auth: AuthDto, @Body() dto: NotificationDeleteAllDto): Promise<void> {
     return this.service.deleteAll(auth, dto);
+  }
+
+  @Get('apprise/tags')
+  @Authenticated({ permission: Permission.NotificationRead })
+  @Endpoint({
+    summary: 'Retrieve Apprise tags',
+    description: 'Retrieve the tags in the Apprise configuration set by the administrator.',
+    history: new HistoryBuilder().added('v4.0.0').beta('v4.0.0'),
+  })
+  getAppriseTags(): Promise<AppriseTagsResponseDto> {
+    return this.service.getAppriseTags();
   }
 
   @Get(':id')

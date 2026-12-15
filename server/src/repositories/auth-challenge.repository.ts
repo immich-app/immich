@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
-import { InjectKysely } from 'nestjs-kysely';
 import type { Insertable, Kysely } from 'kysely';
+import { InjectKysely } from 'nestjs-kysely';
 import { DummyValue, GenerateSql } from 'src/decorators.js';
 import { AuthChallengeType } from 'src/enum.js';
 import { DB } from 'src/schema/index.js';
@@ -15,11 +15,12 @@ export class AuthChallengeRepository {
   }
 
   @GenerateSql({ params: [{ type: AuthChallengeType.PasskeyRegistration, challenge: DummyValue.STRING }] })
-  consume({ type, challenge }: { type: AuthChallengeType; challenge: string }) {
+  consume({ type, challenge, codeChallenge }: { type: AuthChallengeType; challenge: string; codeChallenge?: string }) {
     return this.db
       .deleteFrom('auth_challenge')
       .where('challenge', '=', challenge)
       .where('type', '=', type)
+      .where('codeChallenge', 'is not distinct from', codeChallenge ?? null)
       .where('expiresAt', '>', new Date())
       .returning(['id', 'userId'])
       .executeTakeFirst();

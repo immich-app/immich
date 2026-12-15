@@ -77,7 +77,7 @@ class Settings(BaseSettings):
     preload: PreloadModelData | None = None
     max_batch_size: MaxBatchSize = MaxBatchSize()
     model_organization: ModelOrganization = ModelOrganization.APP
-    model_revision: str = "main"
+    model_revision: str = "v2"
 
     @property
     def legacy_models(self) -> bool:

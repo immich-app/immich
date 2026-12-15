@@ -24,7 +24,7 @@ export const getLibrariesActions = ($t: MessageFormatter) => {
   const Create: ActionItem = {
     title: $t('create_library'),
     icon: mdiPlusBoxOutline,
-    onAction: () => goto(Route.newLibrary()),
+    href: Route.newLibrary(),
     shortcuts: { shift: true, key: 'n' },
   };
 
@@ -35,13 +35,13 @@ export const getLibraryActions = ($t: MessageFormatter, library: LibraryResponse
   const Detail: ActionItem = {
     icon: mdiInformationOutline,
     title: $t('details'),
-    onAction: () => goto(Route.viewLibrary(library)),
+    href: Route.viewLibrary(library),
   };
 
   const Edit: ActionItem = {
     icon: mdiPencilOutline,
     title: $t('edit'),
-    onAction: () => goto(Route.editLibrary(library)),
+    href: Route.editLibrary(library),
     shortcuts: { key: 'r' },
   };
 
@@ -123,16 +123,10 @@ const handleDeleteLibrary = async (library: LibraryResponseDto) => {
     return;
   }
 
-  if (library.assetCount > 0) {
-    const isConfirmed = await modalManager.showDialog({
-      prompt: $t('admin.confirm_delete_library_assets', { values: { count: library.assetCount } }),
-    });
-    if (!isConfirmed) {
-      return;
-    }
-  }
-
   await executeMutation(deleteLibraryMutation, [{ id: library.id }], {
+    confirm: library.assetCount > 0 && {
+      prompt: $t('admin.confirm_delete_library_assets', { values: { count: library.assetCount } }),
+    },
     onSuccess: () => void goto(Route.libraries()),
   });
 };
@@ -140,27 +134,17 @@ const handleDeleteLibrary = async (library: LibraryResponseDto) => {
 const handleDeleteLibraryFolder = async (library: LibraryResponseDto, folder: string) => {
   const $t = await getFormatter();
 
-  const confirmed = await modalManager.showDialog({
-    prompt: $t('admin.library_remove_folder_prompt'),
-    confirmText: $t('remove'),
-  });
-
-  if (!confirmed) {
-    return;
-  }
-
   const importPaths = library.importPaths.filter((path) => path !== folder);
-  await executeMutation(updateLibraryMutation, [{ id: library.id, updateLibraryDto: { importPaths } }]);
+  await executeMutation(updateLibraryMutation, [{ id: library.id, updateLibraryDto: { importPaths } }], {
+    confirm: { prompt: $t('admin.library_remove_folder_prompt'), confirmText: $t('remove') },
+  });
 };
 
 const handleDeleteExclusionPattern = async (library: LibraryResponseDto, exclusionPattern: string) => {
   const $t = await getFormatter();
 
-  const confirmed = await modalManager.showDialog({ prompt: $t('admin.library_remove_exclusion_pattern_prompt') });
-  if (!confirmed) {
-    return;
-  }
-
   const exclusionPatterns = library.exclusionPatterns.filter((pattern) => pattern !== exclusionPattern);
-  await executeMutation(updateLibraryMutation, [{ id: library.id, updateLibraryDto: { exclusionPatterns } }]);
+  await executeMutation(updateLibraryMutation, [{ id: library.id, updateLibraryDto: { exclusionPatterns } }], {
+    confirm: { prompt: $t('admin.library_remove_exclusion_pattern_prompt') },
+  });
 };

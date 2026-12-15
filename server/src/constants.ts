@@ -1,3 +1,4 @@
+import { Duration } from 'luxon';
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { SemVer } from 'semver';
@@ -5,11 +6,11 @@ import {
   ApiTag,
   AudioCodec,
   DatabaseExtension,
-  ExifOrientation,
   TranscodeHardwareAcceleration,
   VectorIndex,
   VideoCodec,
 } from 'src/enum.js';
+import { Resource } from 'src/resource-paths.js';
 
 export const IMMICH_SERVER_START = 'Immich Server is listening';
 
@@ -22,10 +23,23 @@ export const ErrorMessages = {
 
 export const POSTGRES_VERSION_RANGE = '>=14.0.0';
 export const VECTORCHORD_VERSION_RANGE = '>=0.3 <2';
-export const VECTOR_VERSION_RANGE = '>=0.5 <1';
+export const VECTOR_VERSION_RANGE = '>=0.7 <1';
+
+export const ASSET_VISIBILITY_DEPENDENT_PATHS = [
+  Resource.albums(),
+  Resource.duplicates(),
+  Resource.mapMarkers(),
+  Resource.memories(),
+  Resource.people(),
+  Resource.search(),
+  Resource.view(),
+];
 
 export const JOBS_ASSET_PAGINATION_SIZE = 1000;
+export const JOBS_CLEAN_BATCH_SIZE = 1000;
 export const JOBS_LIBRARY_PAGINATION_SIZE = 10_000;
+
+export const UTF16_SURROGATE_OR_ABOVE = /[\u{D800}-\u{10FFFF}]/u;
 
 export const EXTENSION_NAMES: Record<DatabaseExtension, string> = {
   cube: 'cube',
@@ -46,8 +60,23 @@ export const VECTORCHORD_LIST_SLACK_FACTOR = 1.2;
 export const SALT_ROUNDS = 10;
 // Syntactically valid bcrypt hash used in login() preventing timing-based user enumeration.
 export const LOGIN_DUMMY_HASH = '$2b$10$abcdefghijklmnopqrstuuABCDEFGHIJKLMNOPQRSTUVWXYZabcde';
+export const AUTH_CODE_TTL = Duration.fromObject({ minutes: 1 });
 
 export const IWorker = 'IWorker';
+
+export const CONFIG_ENV_PREFIX = 'IMMICH_CONFIG_';
+export const CONFIG_FILE_ENV = 'IMMICH_CONFIG_FILE';
+export const CONFIG_SECRET_KEYS = new Set([
+  'oauth.clientSecret',
+  'notifications.smtp.transport.password',
+  'notifications.apprise.password',
+]);
+export const CONFIG_ERROR_VALUE_MAX_LENGTH = 100;
+export const DEPRECATED_CONFIG_VARIABLES: Record<string, string> = {
+  IMMICH_LOG_LEVEL: 'IMMICH_CONFIG_LOGGING_LEVEL',
+  IMMICH_MACHINE_LEARNING_ENABLED: 'IMMICH_CONFIG_MACHINE_LEARNING_ENABLED',
+  IMMICH_MACHINE_LEARNING_URL: 'IMMICH_CONFIG_MACHINE_LEARNING_URLS',
+};
 
 const basePath = dirname(import.meta.filename);
 const packageFile = join(basePath, '..', 'package.json');
@@ -129,22 +158,6 @@ export const CLIP_MODEL_INFO: Record<string, ModelInfo> = {
   'ViT-gopt-16-SigLIP2-384__webli': { dimSize: 1536 },
 };
 
-type SharpRotationData = {
-  angle?: number;
-  flip?: boolean;
-  flop?: boolean;
-};
-export const ORIENTATION_TO_SHARP_ROTATION: Record<ExifOrientation, SharpRotationData> = {
-  [ExifOrientation.Horizontal]: { angle: 0 },
-  [ExifOrientation.MirrorHorizontal]: { angle: 0, flop: true },
-  [ExifOrientation.Rotate180]: { angle: 180 },
-  [ExifOrientation.MirrorVertical]: { angle: 180, flop: true },
-  [ExifOrientation.MirrorHorizontalRotate270CW]: { angle: 270, flip: true },
-  [ExifOrientation.Rotate90CW]: { angle: 90 },
-  [ExifOrientation.MirrorHorizontalRotate90CW]: { angle: 90, flip: true },
-  [ExifOrientation.Rotate270CW]: { angle: 270 },
-} as const;
-
 export const endpointTags: Record<ApiTag, string> = {
   [ApiTag.Activities]: 'An activity is a like or a comment made by a user on an asset or album.',
   [ApiTag.Albums]: 'An album is a collection of assets that can be shared with other users or via shared links.',
@@ -153,7 +166,6 @@ export const endpointTags: Record<ApiTag, string> = {
   [ApiTag.AssetFiles]: 'An asset file is a file associated with an asset, including edited versions, thumbnails, etc.',
   [ApiTag.Authentication]: 'Endpoints related to user authentication, including OAuth.',
   [ApiTag.AuthenticationAdmin]: 'Administrative endpoints related to authentication.',
-  [ApiTag.Backups]: 'FUTO Backups.',
   [ApiTag.ClusterGroups]:
     'A cluster group is a set of users whose faces are clustered together, so that a person can be shared between them.',
   [ApiTag.ConfigUser]: 'The system configuration properties that are visible to logged in users.',
@@ -206,6 +218,8 @@ export const endpointTags: Record<ApiTag, string> = {
     'Specialized endpoints related to the timeline implementation used in the web application. External applications or tools should not use or rely on these endpoints, as they are subject to change without notice.',
   [ApiTag.Trash]:
     'Endpoints for managing the trash can, which includes assets that have been discarded. Items in the trash are automatically deleted after a configured amount of time.',
+  [ApiTag.Upload]:
+    'Endpoints for resumable uploads, which transfer an asset over one or more requests and can continue after an interruption.',
   [ApiTag.UsersAdmin]:
     'Administrative endpoints for managing users, including creating, updating, deleting, and restoring users. Also includes endpoints for resetting passwords and PIN codes.',
   [ApiTag.Users]:

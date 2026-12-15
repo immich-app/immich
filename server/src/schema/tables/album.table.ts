@@ -3,11 +3,11 @@ import {
   CreateDateColumn,
   DeleteDateColumn,
   ForeignKeyColumn,
-  type Generated,
   PrimaryGeneratedColumn,
   Table,
   Timestamp,
   UpdateDateColumn,
+  type Generated,
 } from '@immich/sql-tools';
 import { UpdateIdColumn, UpdatedAtTrigger } from 'src/decorators.js';
 import { AssetOrder } from 'src/enum.js';
@@ -44,6 +44,9 @@ export class AlbumTable {
 
   @Column({ type: 'boolean', default: true })
   isActivityEnabled!: Generated<boolean>;
+
+  @Column({ type: 'boolean', default: false })
+  isPinned!: Generated<boolean>;
 
   @Column({ default: AssetOrder.Desc })
   order!: Generated<AssetOrder>;

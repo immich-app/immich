@@ -6,7 +6,6 @@ part 'auth_state.model.freezed.dart';
 @freezed
 abstract class AuthState with _$AuthState {
   const factory AuthState({
-    required String deviceId,
     required String userId,
     required String userEmail,
     required bool isAuthenticated,

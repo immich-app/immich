@@ -42,6 +42,7 @@ class RemoteImageApiImpl: NSObject, RemoteImageApi {
     kCGImageSourceCreateThumbnailWithTransform: true,
     kCGImageSourceCreateThumbnailFromImageAlways: true
   ]
+  private static let imageIOReadsAvif = (CGImageSourceCopyTypeIdentifiers() as? [String])?.contains("public.avif") == true
 
   func requestImage(url: String, requestId: Int64, preferEncoded: Bool, width: Int64?, height: Int64?, completion: @escaping (Result<[String : Int64]?, any Error>) -> Void) {
     var urlRequest = URLRequest(url: URL(string: url)!)
@@ -74,18 +75,22 @@ class RemoteImageApiImpl: NSObject, RemoteImageApi {
     }
 
     // Flutter can't decode JPEG XL and older iOS versions can't either, so this applies to encoded requests too.
-    if response?.mimeType == "image/jxl" {
+    // ImageIO can't read AVIF before iOS 16, so it goes to the core there too.
+    if let mime = response?.mimeType, mime == "image/jxl" || mime == "image/avif" {
       ImageProcessing.queue.addOperation {
         if request.isCancelled {
           return request.completion(ImageProcessing.cancelledResult)
         }
 
         guard let (width, height, pointer) = NativeCore.decodeImage(data, targetWidth: width, targetHeight: height, maxPixelSize: ImageProcessing.maxPixelSize, cancelled: request.decodeCancelled) else {
+          if mime == "image/avif" && imageIOReadsAvif {
+            return handleWithoutCore(request: request, encoded: encoded, width: width, height: height, data: data)
+          }
           registry.remove(requestId: request.id)
           if request.isCancelled {
             return request.completion(ImageProcessing.cancelledResult)
           }
-          return request.completion(.failure(PigeonError(code: "", message: "Failed to decode JPEG XL image", details: nil)))
+          return request.completion(.failure(PigeonError(code: "", message: "Failed to decode \(mime)", details: nil)))
         }
 
         if request.isCancelled {
@@ -105,6 +110,10 @@ class RemoteImageApiImpl: NSObject, RemoteImageApi {
       return
     }
 
+    handleWithoutCore(request: request, encoded: encoded, width: width, height: height, data: data)
+  }
+
+  private static func handleWithoutCore(request: RemoteImageRequest, encoded: Bool, width: Int64?, height: Int64?, data: Data) {
     if encoded {
       let length = data.count
       let pointer = malloc(length)!
@@ -123,14 +132,16 @@ class RemoteImageApiImpl: NSObject, RemoteImageApi {
         ]))
     }
 
-    ImageProcessing.queue.addOperation {
+    guard let imageSource = CGImageSourceCreateWithData(data as CFData, nil) else {
+      registry.remove(requestId: request.id)
+      return request.completion(.failure(PigeonError(code: "", message: "Failed to decode image for request", details: nil)))
+    }
+
+    let isLarge = width == nil && height == nil && isLargeImage(imageSource)
+    let queue = isLarge ? ImageProcessing.largeImageQueue : ImageProcessing.queue
+    queue.addOperation {
       if request.isCancelled {
         return request.completion(ImageProcessing.cancelledResult)
-      }
-
-      guard let imageSource = CGImageSourceCreateWithData(data as CFData, nil) else {
-        registry.remove(requestId: request.id)
-        return request.completion(.failure(PigeonError(code: "", message: "Failed to decode image for request", details: nil)))
       }
 
       var options: [NSString: Any] = decodeOptions
@@ -155,6 +166,10 @@ class RemoteImageApiImpl: NSObject, RemoteImageApi {
           return request.completion(ImageProcessing.cancelledResult)
         }
 
+        if isLarge {
+          ImageProcessing.largeImageQueue.isSuspended = true
+        }
+
         registry.remove(requestId: request.id)
         return request.completion(
                  .success([
@@ -162,12 +177,22 @@ class RemoteImageApiImpl: NSObject, RemoteImageApi {
                    "width": Int64(buffer.width),
                    "height": Int64(buffer.height),
                    "rowBytes": Int64(buffer.rowBytes),
+                   "held": isLarge ? 1 : 0,
                  ]))
       } catch {
         registry.remove(requestId: request.id)
         return request.completion(.failure(PigeonError(code: "", message: "Failed to convert image for request: \(error)", details: nil)))
       }
     }
+  }
+
+  private static func isLargeImage(_ imageSource: CGImageSource) -> Bool {
+    guard let properties = CGImageSourceCopyPropertiesAtIndex(imageSource, 0, nil) as? [CFString: Any],
+          let width = properties[kCGImagePropertyPixelWidth] as? Double,
+          let height = properties[kCGImagePropertyPixelHeight] as? Double else {
+      return false
+    }
+    return width * height * 4 > Double(ImageProcessing.largeImageThreshold)
   }
 
   /// Returns the longest rendered edge needed to cover the requested size.
@@ -200,6 +225,10 @@ class RemoteImageApiImpl: NSObject, RemoteImageApi {
 
   func cancelRequest(requestId: Int64) {
     Self.registry.remove(requestId: requestId)?.cancel()
+  }
+
+  func releaseHeldImage() {
+    ImageProcessing.largeImageQueue.isSuspended = false
   }
 
   func clearCache(completion: @escaping (Result<Int64, any Error>) -> Void) {

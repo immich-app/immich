@@ -1,21 +1,11 @@
 import type { TimelineAsset } from '#lib/managers/timeline-manager/types.ts';
 import { BaseEventManager } from '#lib/utils/base-event-manager.svelte.ts';
-import type { TreeNode } from '#lib/utils/tree-utils.ts';
 import type {
-  AlbumResponseDto,
-  AlbumUserRole,
-  ApiKeyResponseDto,
+  AssetBulkUpdateDto,
   AssetResponseDto,
-  IntegrityReport,
-  JobCreateDto,
   LoginResponseDto,
-  PasskeyResponseDto,
-  PersonResponseDto,
-  QueueResponseDto,
   ReleaseEventV1,
   StackResponseDto,
-  AdminConfigDto,
-  TagResponseDto,
   UserAdminResponseDto,
 } from '@immich/sdk';
 
@@ -29,42 +19,23 @@ export type Events = {
 
   LanguageChange: [{ name: string; code: string; rtl?: boolean }];
 
-  ApiKeyCreate: [ApiKeyResponseDto];
-  ApiKeyUpdate: [ApiKeyResponseDto];
-  ApiKeyDelete: [ApiKeyResponseDto];
-
-  PasskeyCreate: [PasskeyResponseDto];
-  PasskeyUpdate: [PasskeyResponseDto];
-  PasskeyDelete: [PasskeyResponseDto];
-
   AssetUpdate: [AssetResponseDto];
+  AssetsUpdate: [AssetBulkUpdateDto];
   AssetsArchive: [string[]];
   AssetsUnarchive: [TimelineAsset[]];
   AssetsUndoArchive: [TimelineAsset[]];
   AssetsDelete: [string[]];
+  AssetsRestore: [string[]];
   AssetEditsApplied: [string];
   AssetsTag: [string[]];
 
   AlbumAddAssets: [{ assetIds: string[]; albumIds: string[] }];
   AlbumRemoveAssets: [{ assetIds: string[]; albumIds: string[] }];
-  AlbumCreate: [AlbumResponseDto];
-  AlbumUpdate: [AlbumResponseDto];
-  AlbumDelete: [AlbumResponseDto];
-  AlbumShare: [];
-  AlbumUserUpdate: [{ albumId: string; userId: string; role: AlbumUserRole }];
-  AlbumUserDelete: [{ albumId: string; userId: string }];
 
-  PersonUpdate: [PersonResponseDto];
-  PersonShare: [{ personId: string }];
-  PersonUserDelete: [{ personId: string; userId: string }];
   PersonThumbnailReady: [{ id: string }];
   PersonAssetDelete: [{ id: string; assetId: string }];
 
-  BackupDeleteStatus: [{ filename: string; isDeleting: boolean }];
-  BackupDeleted: [{ filename: string }];
   BackupUpload: [{ progress: number; isComplete: boolean }];
-
-  QueueUpdate: [QueueResponseDto];
 
   StackCreate: [StackResponseDto];
   /** Unstacked, with assets to handle */
@@ -72,23 +43,10 @@ export type Events = {
   /** Contains the new stack. If any assets are removed, AssetUpdate events are emitted for each. */
   StackUpdate: [StackResponseDto];
 
-  TagCreate: [TagResponseDto];
-  TagUpdate: [TagResponseDto];
-  TagDelete: [TreeNode];
-
-  UserPinCodeReset: [];
-
   UserAdminDeleted: [{ id: string }];
 
   SessionLocked: [];
   SessionDelete: [];
-
-  SystemConfigUpdate: [AdminConfigDto];
-
-  IntegrityReportDeleteStatus: [{ type?: IntegrityReport; id?: string; isDeleting: boolean }];
-  IntegrityReportDeleted: [{ type?: IntegrityReport; id?: string }];
-
-  JobCreate: [{ dto: JobCreateDto }];
 
   ReleaseEvent: [ReleaseEventV1];
 

@@ -1,24 +1,75 @@
-import { eventManager } from '#lib/managers/event-manager.svelte.ts';
-import { queryClient } from '#lib/queries/client.ts';
-import { getPublicConfigQuery } from '#lib/queries/config-public.query.ts';
-import { getUserConfigQuery } from '#lib/queries/config-user.query.ts';
-import { getFormatter } from '#lib/utils/i18n.ts';
-import { getAdminConfig, getAdminConfigDefaults, updateAdminConfig, type AdminConfigDto } from '@immich/sdk';
-import { toastManager } from '@immich/ui';
+import { featureFlagsManager } from '#lib/managers/feature-flags-manager.svelte.ts';
+import { createQuery, queryClient } from '#lib/queries/client.ts';
+import { QueryKeys } from '#lib/queries/query-keys.ts';
+import {
+  getAdminConfig,
+  getAdminConfigDefaults,
+  getAdminConfigFields,
+  getAdminStorageTemplateOptions,
+  previewStorageTemplate,
+  updateAdminConfig,
+  type AdminConfigDto,
+} from '@immich/sdk';
 import { mutationOptions, queryOptions } from '@tanstack/svelte-query';
 import { isEqual } from 'lodash-es';
 
 export const getAdminConfigQuery = () =>
   queryOptions({
-    queryKey: ['config', 'admin'],
+    queryKey: QueryKeys.adminConfig(),
     queryFn: ({ signal }) => getAdminConfig({ signal }),
     gcTime: Infinity,
   });
 
 export const getAdminConfigDefaultsQuery = () =>
   queryOptions({
-    queryKey: ['config', 'admin', 'defaults'],
+    queryKey: QueryKeys.adminConfigDefaults(),
     queryFn: ({ signal }) => getAdminConfigDefaults({ signal }),
+  });
+
+type Leaves<T> = T extends object
+  ? {
+      [K in keyof T & string]: T[K] extends readonly unknown[] ? K : T[K] extends object ? `${K}.${Leaves<T[K]>}` : K;
+    }[keyof T & string]
+  : never;
+
+export type AdminConfigKey = Leaves<AdminConfigDto>;
+
+export const getAdminConfigFieldsQuery = () =>
+  queryOptions({
+    queryKey: QueryKeys.adminConfigFields(),
+    queryFn: ({ signal }) => getAdminConfigFields({ signal }),
+  });
+
+export const getAdminConfigFieldQuery = (key?: AdminConfigKey) =>
+  queryOptions({
+    ...getAdminConfigFieldsQuery(),
+    select: (fields) => fields.find((field) => field.key === key),
+    enabled: !!key,
+  });
+
+export const createAdminConfigField = (key: () => AdminConfigKey | undefined) => {
+  const query = createQuery(() => getAdminConfigFieldQuery(key()));
+
+  return {
+    get field() {
+      return query.data;
+    },
+    get isLocked() {
+      return query.data?.isEditable === false;
+    },
+  };
+};
+
+export const getStorageTemplateOptionsQuery = () =>
+  queryOptions({
+    queryKey: QueryKeys.storageTemplate(),
+    queryFn: ({ signal }) => getAdminStorageTemplateOptions({ signal }),
+  });
+
+export const getStorageTemplatePreviewQuery = (template: string) =>
+  queryOptions({
+    queryKey: QueryKeys.storageTemplatePreview({ template }),
+    queryFn: ({ signal }) => previewStorageTemplate({ storageTemplatePreviewDto: { template } }, { signal }),
   });
 
 export const updateAdminConfigMutation = () =>
@@ -40,13 +91,11 @@ export const updateAdminConfigMutation = () =>
 
       queryClient.setQueryData(getAdminConfigQuery().queryKey, config);
       await Promise.all([
-        queryClient.invalidateQueries({ queryKey: getUserConfigQuery().queryKey }),
-        queryClient.invalidateQueries({ queryKey: getPublicConfigQuery().queryKey }),
+        queryClient.invalidateQueries({ queryKey: QueryKeys.adminConfigFields() }),
+        queryClient.invalidateQueries({ queryKey: QueryKeys.userConfig() }),
+        queryClient.invalidateQueries({ queryKey: QueryKeys.publicConfig() }),
+        featureFlagsManager.init(),
       ]);
-      eventManager.emit('SystemConfigUpdate', config);
-
-      const $t = await getFormatter();
-      toastManager.primary($t('settings_saved'));
     },
-    meta: { error: { toast: 'errors.unable_to_save_settings' } },
+    meta: { success: { toast: 'settings_saved' }, error: { toast: 'errors.unable_to_save_settings' } },
   });

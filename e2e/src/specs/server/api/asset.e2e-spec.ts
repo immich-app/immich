@@ -799,8 +799,8 @@ describe('/asset', () => {
           exifInfo: {
             make: 'Panasonic',
             model: 'DMC-GH4',
-            exifImageHeight: 3456,
-            exifImageWidth: 4608,
+            exifImageHeight: 3472,
+            exifImageWidth: 4624,
             exposureTime: '1/100',
             fNumber: 3.2,
             focalLength: 35,
@@ -821,7 +821,7 @@ describe('/asset', () => {
             make: 'SONY',
             model: 'ILCE-6300',
             exifImageHeight: 4024,
-            exifImageWidth: 6048,
+            exifImageWidth: 6024,
             exposureTime: '1/320',
             fNumber: 8,
             focalLength: 97,
@@ -843,7 +843,7 @@ describe('/asset', () => {
             make: 'SONY',
             model: 'ILCE-7M2',
             exifImageHeight: 4024,
-            exifImageWidth: 6048,
+            exifImageWidth: 6024,
             exposureTime: '1.3',
             fNumber: 22,
             focalLength: 25,
@@ -864,8 +864,8 @@ describe('/asset', () => {
           exifInfo: {
             make: 'Canon',
             model: 'Canon PowerShot G12',
-            exifImageHeight: 2736,
-            exifImageWidth: 3648,
+            exifImageHeight: 2760,
+            exifImageWidth: 3684,
             exposureTime: '1/1000',
             fNumber: 4,
             focalLength: 18.098,
@@ -888,8 +888,8 @@ describe('/asset', () => {
           exifInfo: {
             make: 'FUJIFILM',
             model: 'X100V',
-            exifImageHeight: 4160,
-            exifImageWidth: 6240,
+            exifImageHeight: 4170,
+            exifImageWidth: 6246,
             exposureTime: '1/4000',
             fNumber: 16,
             focalLength: 23,
@@ -911,8 +911,8 @@ describe('/asset', () => {
           fileCreatedAt: '2024-06-08T13:48:39.000Z',
           exifInfo: {
             dateTimeOriginal: '2024-06-08T13:48:39+00:00',
-            exifImageHeight: 4064,
-            exifImageWidth: 6112,
+            exifImageHeight: 4024,
+            exifImageWidth: 6020,
             exposureTime: '1/400',
             fNumber: 5,
             fileSizeInByte: 31_175_472,
@@ -929,22 +929,26 @@ describe('/asset', () => {
       },
     ];
 
-    it.each(tests)(`should upload and generate a thumbnail for different file types`, async ({ input, expected }) => {
-      const filepath = join(testAssetDir, input);
-      const response = await utils.createAsset(admin.accessToken, {
-        assetData: { bytes: await readFile(filepath), filename: basename(filepath) },
-      });
+    it.each(tests)(
+      `should upload and generate a thumbnail for different file types`,
+      async ({ input, expected }) => {
+        const filepath = join(testAssetDir, input);
+        const response = await utils.createAsset(admin.accessToken, {
+          assetData: { bytes: await readFile(filepath), filename: basename(filepath) },
+        });
 
-      expect(response.status).toBe(AssetMediaStatus.Created);
-      const id = response.id;
-      // longer timeout as the thumbnail generation from full-size raw files can take a while
-      await utils.waitForWebsocketEvent({ event: 'assetUpload', id });
+        expect(response.status).toBe(AssetMediaStatus.Created);
+        const id = response.id;
+        // longer timeout as the thumbnail generation from full-size raw files can take a while
+        await utils.waitForWebsocketEvent({ event: 'assetUpload', id, timeout: 30_000 });
 
-      const asset = await utils.getAssetInfo(admin.accessToken, id);
-      expect(asset.exifInfo).toBeDefined();
-      expect(asset.exifInfo).toMatchObject(expected.exifInfo);
-      expect(asset).toMatchObject(expected);
-    });
+        const asset = await utils.getAssetInfo(admin.accessToken, id);
+        expect(asset.exifInfo).toBeDefined();
+        expect(asset.exifInfo).toMatchObject(expected.exifInfo);
+        expect(asset).toMatchObject(expected);
+      },
+      40_000,
+    );
 
     it('should handle a duplicate', async () => {
       const filepath = 'formats/jpeg/el_torcal_rocks.jpeg';

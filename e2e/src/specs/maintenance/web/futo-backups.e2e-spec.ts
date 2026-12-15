@@ -1,5 +1,5 @@
-import * as sdk from '@immich/sdk';
-import { LoginResponseDto, StorageFolder, getServerFeatures } from '@immich/sdk';
+import * as sdk from '@futo-org/backups-orchestrator-ui/sdk';
+import { LoginResponseDto, StorageFolder } from '@immich/sdk';
 import { expect, test } from '@playwright/test';
 import { io, type Socket } from 'socket.io-client';
 import { asBearerAuth, baseUrl, utils } from 'src/utils';
@@ -30,12 +30,13 @@ test.describe('FUTO Backups', () => {
 
   test.beforeAll(async () => {
     utils.initSdk();
+    sdk.defaults.baseUrl = baseUrl;
     await utils.resetDatabase();
     admin = await utils.adminSetup();
 
     const headers = asBearerAuth(admin.accessToken);
     await sdk.futoBackupsResetOrchestrator({ headers });
-    await sdk.futoBackupsImportRecoveryKey({ importRecoveryKeyRequest: { recoveryKey: '0'.repeat(64) } }, { headers });
+    await sdk.futoBackupsImportRecoveryKey({ recoveryKey: '0'.repeat(64) }, { headers });
     await sdk.futoBackupsConfirmRecoveryKey({ headers });
     await sdk.futoBackupsEnableTelemetry({ headers });
     await utils.mkFolder('/local-backend');
@@ -54,10 +55,7 @@ test.describe('FUTO Backups', () => {
   });
 
   test('the backups link opens the upsell before backups are configured', async ({ context, page }) => {
-    const headers = asBearerAuth(admin.accessToken);
     await utils.setAuthCookies(context, admin.accessToken);
-
-    await expect(getServerFeatures({ headers })).resolves.toMatchObject({ backups: false });
 
     await page.goto('/link?target=backups');
     await page.waitForURL('/admin/backups');
@@ -65,7 +63,6 @@ test.describe('FUTO Backups', () => {
     await expect(page.getByRole('heading', { name: 'FUTO Backups', exact: true })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Get Started' })).toBeVisible();
     await expect(page.getByRole('link', { name: 'Set up Backups' })).toBeVisible();
-    await expect(getServerFeatures({ headers })).resolves.toMatchObject({ backups: true });
   });
 
   test('the backups link opens the dashboard once backups are configured', async ({ context, page }) => {
@@ -73,24 +70,22 @@ test.describe('FUTO Backups', () => {
     const headers = asBearerAuth(admin.accessToken);
     await utils.setAuthCookies(context, admin.accessToken);
 
-    await sdk.futoBackupsCreateLocalBackend({ createLocalBackendRequestDto: { path: '/local-backend' } }, { headers });
+    await sdk.futoBackupsCreateLocalBackend({ path: '/local-backend' }, { headers });
     await sdk.futoBackupsConfigureImmichIntegration(
       {
-        configureImmichIntegrationRequestDto: {
-          name: 'Immich',
-          worm: false,
-          cron: '0 3 * * *',
-          backupConfiguration: true,
-          dataFolders: [StorageFolder.Backups, StorageFolder.Upload],
-          libraries: ['all'],
-        },
+        name: 'Immich',
+        worm: false,
+        cron: '0 3 * * *',
+        backupConfiguration: true,
+        dataFolders: [StorageFolder.Backups, StorageFolder.Upload],
+        libraries: ['all'],
       },
       { headers },
     );
 
     const { repositories } = await sdk.futoBackupsGetRepositories({ headers });
     const backupEnd = waitForJobEnd();
-    await sdk.futoBackupsCreateBackup({ id: repositories[0].id }, { headers });
+    await sdk.futoBackupsCreateBackup(repositories[0].id, { headers });
     await backupEnd;
 
     await page.goto('/link?target=backups');
@@ -108,7 +103,7 @@ test.describe('FUTO Backups', () => {
     await page.getByRole('button', { name: 'Back up now', exact: true }).click();
 
     const dialog = page.getByRole('dialog');
-    await expect(dialog.getByRole('heading', { name: 'Backing up your library' })).toBeVisible();
+    await expect(dialog.getByRole('heading', { name: 'Backing up', exact: true })).toBeVisible();
     await expect(dialog.getByRole('heading', { name: 'Backup complete' })).toBeVisible({ timeout: 45_000 });
   });
 
@@ -135,7 +130,7 @@ test.describe('FUTO Backups', () => {
     await page.getByRole('button', { name: 'FUTO Backups' }).click();
 
     const dialog = page.getByRole('dialog');
-    await expect(dialog.filter({ hasText: 'Telemetry required for closed beta' })).toBeVisible();
+    await expect(dialog.filter({ hasText: 'Telemetry required during the beta' })).toBeVisible();
     await dialog.getByRole('button', { name: 'Continue' }).click();
 
     await expect(dialog.filter({ hasText: 'Import recovery key' })).toBeVisible();
@@ -145,7 +140,7 @@ test.describe('FUTO Backups', () => {
     await expect(dialog.filter({ hasText: 'Where would you like to restore from?' })).toBeVisible();
     await dialog.getByText('Local Storage').click();
 
-    await expect(dialog.filter({ hasText: 'Create local backend' })).toBeVisible();
+    await expect(dialog.filter({ hasText: 'Add local storage' })).toBeVisible();
     await dialog.getByLabel('Path').fill('/local-backend');
     await dialog.getByRole('button', { name: 'Save' }).click();
 
@@ -164,10 +159,6 @@ test.describe('FUTO Backups', () => {
     await expect(dialog.filter({ hasText: 'Restoring' })).toBeVisible();
     await expect(dialog.filter({ hasText: 'Restoring' })).toBeHidden({ timeout: 60_000 });
 
-    await page.getByRole('button', { name: 'Continue' }).click();
-    await page.getByRole('dialog').getByRole('button', { name: 'Restore' }).click();
-
-    await page.waitForURL('/maintenance?**');
     await page.waitForURL('/photos', { timeout: 90_000 });
   });
 });

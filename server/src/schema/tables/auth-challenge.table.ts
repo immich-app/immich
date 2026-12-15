@@ -2,9 +2,9 @@ import {
   Column,
   CreateDateColumn,
   ForeignKeyColumn,
-  type Generated,
   PrimaryGeneratedColumn,
   Table,
+  type Generated,
   type Timestamp,
 } from '@immich/sql-tools';
 import { AuthChallengeType } from 'src/enum.js';
@@ -23,6 +23,9 @@ export class AuthChallengeTable {
 
   @ForeignKeyColumn(() => UserTable, { onUpdate: 'CASCADE', onDelete: 'CASCADE', nullable: true })
   userId!: string | null;
+
+  @Column({ nullable: true })
+  codeChallenge!: string | null;
 
   @CreateDateColumn()
   createdAt!: Generated<Timestamp>;

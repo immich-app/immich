@@ -91,7 +91,7 @@ class TestBase:
     def test_sets_default_cache_dir(self) -> None:
         encoder = OpenClipTextualEncoder("ViT-B-32__openai")
 
-        assert encoder.cache_dir == Path(settings.cache_folder) / "clip" / "ViT-B-32__openai"
+        assert encoder.cache_dir == Path(settings.cache_folder) / "clip" / "ViT-B-32__openai" / "v2"
 
     def test_sets_cache_dir_kwarg(self) -> None:
         cache_dir = Path("/test_cache")
@@ -494,7 +494,6 @@ class TestOrtSessions:
             {
                 "device_type": "GPU.0",
                 "cache_dir": "/cache/ViT-B-32__openai/textual/openvino/12.71.4-128eu/batch1",
-                "precision": "FP32",
             },
             {"arena_extend_strategy": "kSameAsRequested"},
         ]
@@ -529,7 +528,7 @@ class TestOrtSessions:
         ort_sessions(model_path, providers=["OpenVINOExecutionProvider"])
 
         assert given_options(ort_session) == [
-            {"device_type": "CPU", "cache_dir": "/cache/ViT-B-32__openai/openvino/batch1", "precision": "FP32"}
+            {"device_type": "CPU", "cache_dir": "/cache/ViT-B-32__openai/openvino/batch1"}
         ]
 
     def test_sets_provider_options_for_cuda(self, ort_session: mock.Mock) -> None:
@@ -820,11 +819,11 @@ class TestPreparedGraphs:
 
         prepare_module.prepare(spec)
 
-        assert session.call_args.args == (spec.model_path.as_posix(),)
+        assert session.call_args.args == ((tmp_path / "coreml" / "model_fp16.onnx").as_posix(),)
         assert (
             session.call_args.kwargs["provider_options"][0]["ModelCacheDirectory"] == (tmp_path / "coreml").as_posix()
         )
-        assert fresh(spec) == spec.model_path
+        assert fresh(spec) == tmp_path / "coreml" / "model_fp16.onnx"
 
     def test_rewrites_only_the_exports_the_rewriter_was_written_for(
         self, tmp_path: Path, mocker: MockerFixture
@@ -833,6 +832,7 @@ class TestPreparedGraphs:
         apply.side_effect = lambda source, plan: source.with_name("model.rw-abc.onnx")
         spec = graph_spec(linear_graph(tmp_path), ["CUDAExecutionProvider"])
 
+        mocker.patch.object(settings, "model_revision", "main")
         assert prepare_module.rewritten(spec, spec.model_path) == spec.model_path
         mocker.patch.object(settings, "model_revision", "v2")
         assert prepare_module.rewritten(spec, spec.model_path) == tmp_path / "model.rw-abc.onnx"
@@ -1937,6 +1937,7 @@ class TestOcr:
         self, tmp_path: Path, snapshot_download: mock.Mock, mocker: MockerFixture
     ) -> None:
         fetch = mocker.patch("rapidocr.utils.download_file.DownloadFile.run")
+        mocker.patch.object(settings, "model_revision", "main")
 
         TextRecognizer("EN__PP-OCRv5_mobile", cache_dir=tmp_path).download()
 

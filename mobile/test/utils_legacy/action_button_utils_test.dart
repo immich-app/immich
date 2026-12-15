@@ -70,6 +70,7 @@ RemoteAlbum createRemoteAlbum({
     createdAt: DateTime.now(),
     updatedAt: DateTime.now(),
     isActivityEnabled: isActivityEnabled,
+    isPinned: false,
     isShared: isShared,
     order: AlbumAssetOrder.asc,
     assetCount: 0,
@@ -642,6 +643,25 @@ void main() {
         );
 
         expect(ActionButtonType.setProfilePicture.shouldShow(context), isFalse);
+      });
+    });
+
+    group('viewInTimeline button', () {
+      test('should show when owner and opened from a deep link', () {
+        final remoteAsset = createRemoteAsset();
+        final context = ActionButtonContext(
+          asset: remoteAsset,
+          isOwner: true,
+          isArchived: false,
+          isInLockedView: false,
+          currentAlbum: null,
+          advancedTroubleshooting: false,
+          isStacked: false,
+          source: ActionSource.viewer,
+          timelineOrigin: TimelineOrigin.deepLink,
+        );
+
+        expect(ActionButtonType.viewInTimeline.shouldShow(context), isTrue);
       });
     });
 

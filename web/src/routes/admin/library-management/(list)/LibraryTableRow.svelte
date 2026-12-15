@@ -1,6 +1,6 @@
 <script lang="ts">
   import { libraryTableClasses } from '#lib/constants.ts';
-  import { createPreloadedQuery } from '#lib/queries/client.ts';
+  import { createPreloadedQuery, createQuery } from '#lib/queries/client.ts';
   import { getLibraryStatisticsQuery } from '#lib/queries/library.query.ts';
   import { getUserAdminQuery } from '#lib/queries/user-admin.query.ts';
   import { Route } from '#lib/route.ts';
@@ -9,7 +9,6 @@
   import { getBytesWithUnit } from '#lib/utils/byte-units.ts';
   import type { LibraryResponseDto } from '@immich/sdk';
   import { ContextMenuButton, Link, MenuItemType, TableCell, TableRow } from '@immich/ui';
-  import { createQuery } from '@tanstack/svelte-query';
   import { t } from 'svelte-i18n';
 
   type Props = {

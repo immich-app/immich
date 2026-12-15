@@ -42,7 +42,6 @@ class TestAuthNotifier extends AuthNotifier {
         ref,
       ) {
     state = const AuthState(
-      deviceId: 'device-1',
       userId: 'user-1',
       userEmail: 'user@example.com',
       name: 'User',

@@ -1,11 +1,11 @@
 <script lang="ts">
   import { pluginManager } from '#lib/managers/plugin-manager.svelte.ts';
+  import { getAlbumQuery } from '#lib/queries/album.query.ts';
+  import { queryClient } from '#lib/queries/client.ts';
+  import { getTagByIdQuery } from '#lib/queries/tag.query.ts';
   import type { JSONSchemaProperty } from '#lib/types.ts';
   import { type WorkflowStepDto } from '@immich/sdk';
   import { Badge, Card, CardBody, CardDescription, CardHeader, CardTitle, Icon, IconButton } from '@immich/ui';
-  import { getTagById } from '@immich/sdk';
-  import { getAlbumQuery } from '#lib/queries/album.query.ts';
-  import { queryClient } from '#lib/queries/client.ts';
   import {
     mdiAutoFix,
     mdiDragVertical,
@@ -42,7 +42,7 @@
   const isFilter = $derived(method?.uiHints?.includes('Filter') ?? false);
   const schema = $derived(method?.schema as JSONSchemaProperty | undefined);
   const configEntries = $derived(
-    Object.entries(step.config ?? {}).filter(([, value]) => value !== null && value !== undefined && value !== ''),
+    Object.entries(step.config ?? {}).filter(([, value]) => ![null, undefined, ''].includes(value)),
   );
   const isGhost = $derived(step.id === 'ghost');
 
@@ -122,7 +122,7 @@
 </script>
 
 <div class="group/step-row flex w-full flex-col">
-  <div class="-mt-4 ml-18 flex w-full items-center gap-4">
+  <div class="-mt-4 ml-18 flex items-center gap-4">
     <div class="relative flex w-1 shrink-0 justify-start">
       <div class="h-10 w-0.5 bg-light-200"></div>
       <button
@@ -233,13 +233,17 @@
                 {/each}
               {:else if getUiHint(key) === 'TagId'}
                 {#each toIds(value) as tagId (tagId)}
-                  {#await getTagById({ id: tagId })}
+                  {#await queryClient.query(getTagByIdQuery(tagId))}
                     {@render badge($t('tag'), '…')}
                   {:then tag}
                     {@render badge($t('tag'), `"${truncate(tag.name)}"`)}
                   {:catch}
                     {@render badge($t('tag'), `"${truncate(tagId)}"`)}
                   {/await}
+                {/each}
+              {:else if getUiHint(key) === 'TagValue'}
+                {#each toIds(value) as tagValue (tagValue)}
+                  {@render badge($t('tag_name'), `"${truncate(tagValue)}"`)}
                 {/each}
               {:else}
                 {@render badge(key, formatConfigValue(value))}

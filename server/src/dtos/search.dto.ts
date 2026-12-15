@@ -1,8 +1,7 @@
-import { createZodDto } from 'nestjs-zod';
+import { createZodDto } from '@immich/nestjs-standard-schema/zod';
 import z from 'zod';
 import { Place } from 'src/database.js';
 import { HistoryBuilder } from 'src/decorators.js';
-import { AlbumResponseSchema } from 'src/dtos/album.dto.js';
 import { AssetResponseSchema } from 'src/dtos/asset-response.dto.js';
 import {
   AssetOrder,
@@ -78,29 +77,6 @@ const LargeAssetSearchSchema = BaseSearchWithResultsSchema.extend({
   size: z.coerce.number().int().min(1).max(1000).default(250).describe('Number of results to return'),
 }).meta({ id: 'LargeAssetSearchDto' });
 
-const SearchPlacesSchema = z
-  .object({
-    name: z.string().describe('Place name to search for'),
-  })
-  .meta({ id: 'SearchPlacesDto' });
-
-const SearchPeopleSchema = z
-  .object({
-    name: z.string().describe('Person name to search for'),
-    withHidden: stringToBool.optional().describe('Include hidden people'),
-  })
-  .meta({ id: 'SearchPeopleDto' });
-
-const PlacesResponseSchema = z
-  .object({
-    name: z.string().describe('Place name'),
-    latitude: z.number().meta({ format: 'double' }).describe('Latitude coordinate'),
-    longitude: z.number().meta({ format: 'double' }).describe('Longitude coordinate'),
-    admin1name: z.string().optional().describe('Administrative level 1 name (state/province)'),
-    admin2name: z.string().optional().describe('Administrative level 2 name (county/district)'),
-  })
-  .meta({ id: 'PlacesResponseDto' });
-
 export enum SearchSuggestionType {
   COUNTRY = 'country',
   STATE = 'state',
@@ -114,21 +90,6 @@ const SearchSuggestionTypeSchema = z
   .enum(SearchSuggestionType)
   .describe('Suggestion type')
   .meta({ id: 'SearchSuggestionType' });
-
-const SearchSuggestionRequestSchema = z
-  .object({
-    type: SearchSuggestionTypeSchema,
-    country: z.string().optional().describe('Filter by country'),
-    state: z.string().optional().describe('Filter by state/province'),
-    make: z.string().optional().describe('Filter by camera make'),
-    model: z.string().optional().describe('Filter by camera model'),
-    lensModel: z.string().optional().describe('Filter by lens model'),
-    includeNull: stringToBool
-      .optional()
-      .describe('Include null values in suggestions')
-      .meta(new HistoryBuilder().added('v1.111.0').stable('v2').getExtensions()),
-  })
-  .meta({ id: 'SearchSuggestionRequestDto' });
 
 const IdFilterSchema = nonEmptyPartial({
   eq: z.uuidv4(),
@@ -353,7 +314,7 @@ const withShapeExclusivity = <T extends z.ZodObject<z.ZodRawShape>>(schema: T) =
 };
 
 const filterField = SearchFilterSchema.optional().meta(ADDED_V3_2);
-const cursorField = z.string().min(1).optional().describe('Cursor for the next page of results').meta(ADDED_V3_2);
+const cursorField = z.string().min(1).optional().describe('Cursor for the next page of results');
 
 const RandomSearchBaseSchema = BaseSearchWithResultsSchema.extend({
   withStacked: z.boolean().optional().describe('Include stacked assets'),
@@ -376,7 +337,7 @@ const MetadataSearchSchema = withShapeExclusivity(
     order: AssetOrderSchema.optional().describe('Sort order').meta(DEPRECATED_FLAT_FIELD),
     page: z.int().min(1).optional().describe('Page number').meta(DEPRECATED_FLAT_FIELD),
     orderBy: SearchOrderSchema.optional().meta(ADDED_V3_2),
-    cursor: cursorField,
+    cursor: cursorField.meta(ADDED_V3_2),
   }),
 ).meta({ id: 'MetadataSearchDto' });
 
@@ -395,18 +356,49 @@ const SmartSearchSchema = withShapeExclusivity(
     language: z.string().optional().describe('Search language code'),
     page: z.int().min(1).optional().describe('Page number').meta(DEPRECATED_FLAT_FIELD),
     filter: filterField,
+    cursor: cursorField.meta(HistoryBuilder.v4().getExtensions()),
   }),
 ).meta({ id: 'SmartSearchDto' });
 
 export class RandomSearchDto extends createZodDto(RandomSearchSchema) {}
+
 export class LargeAssetSearchDto extends createZodDto(LargeAssetSearchSchema) {}
+
 export class MetadataSearchDto extends createZodDto(MetadataSearchSchema) {}
+
 export class StatisticsSearchDto extends createZodDto(StatisticsSearchSchema) {}
+
 export class SmartSearchDto extends createZodDto(SmartSearchSchema) {}
-export class SearchPlacesDto extends createZodDto(SearchPlacesSchema) {}
-export class SearchPeopleDto extends createZodDto(SearchPeopleSchema) {}
-export class PlacesResponseDto extends createZodDto(PlacesResponseSchema) {}
-export class SearchSuggestionRequestDto extends createZodDto(SearchSuggestionRequestSchema) {}
+
+export class SearchPlacesDto extends createZodDto({
+  name: z.string().describe('Place name to search for'),
+}) {}
+
+export class SearchPeopleDto extends createZodDto({
+  name: z.string().describe('Person name to search for'),
+  withHidden: stringToBool.optional().describe('Include hidden people'),
+}) {}
+
+export class PlacesResponseDto extends createZodDto({
+  name: z.string().describe('Place name'),
+  latitude: z.number().meta({ format: 'double' }).describe('Latitude coordinate'),
+  longitude: z.number().meta({ format: 'double' }).describe('Longitude coordinate'),
+  admin1name: z.string().optional().describe('Administrative level 1 name (state/province)'),
+  admin2name: z.string().optional().describe('Administrative level 2 name (county/district)'),
+}) {}
+
+export class SearchSuggestionRequestDto extends createZodDto({
+  type: SearchSuggestionTypeSchema,
+  country: z.string().optional().describe('Filter by country'),
+  state: z.string().optional().describe('Filter by state/province'),
+  make: z.string().optional().describe('Filter by camera make'),
+  model: z.string().optional().describe('Filter by camera model'),
+  lensModel: z.string().optional().describe('Filter by lens model'),
+  includeNull: stringToBool
+    .optional()
+    .describe('Include null values in suggestions')
+    .meta(new HistoryBuilder().added('v1.111.0').stable('v2').getExtensions()),
+}) {}
 
 export function mapPlaces(place: Place): PlacesResponseDto {
   return {
@@ -418,60 +410,22 @@ export function mapPlaces(place: Place): PlacesResponseDto {
   };
 }
 
-const SearchFacetCountResponseSchema = z
-  .object({
-    count: z.int().min(0).describe('Number of assets with this facet value'),
-    value: z.string().describe('Facet value'),
-  })
-  .meta({ id: 'SearchFacetCountResponseDto' });
-
-const SearchFacetResponseSchema = z
-  .object({
-    fieldName: z.string().describe('Facet field name'),
-    counts: z.array(SearchFacetCountResponseSchema),
-  })
-  .meta({ id: 'SearchFacetResponseDto' });
-
-const SearchAlbumResponseSchema = z
-  .object({
-    total: z.int().min(0).describe('Total number of matching albums'),
-    count: z.int().min(0).describe('Number of albums in this page'),
-    items: z.array(AlbumResponseSchema),
-    facets: z.array(SearchFacetResponseSchema),
-  })
-  .meta({ id: 'SearchAlbumResponseDto' });
-
 const SearchAssetResponseSchema = z
   .object({
-    total: z
-      .int()
-      .min(0)
-      .describe('Total number of matching assets')
-      .meta(new HistoryBuilder().deprecated('v3.0.0').getExtensions()),
     count: z.int().min(0).describe('Number of assets in this page'),
     items: z.array(AssetResponseSchema),
-    facets: z.array(SearchFacetResponseSchema),
     nextPage: z.string().nullable().describe('Next page token').meta(DEPRECATED_FLAT_FIELD),
     nextCursor: z.string().nullable().describe('Cursor for the next page of results').meta(ADDED_V3_2),
   })
   .meta({ id: 'SearchAssetResponseDto' });
 
-const SearchResponseSchema = z
-  .object({
-    albums: SearchAlbumResponseSchema,
-    assets: SearchAssetResponseSchema,
-  })
-  .meta({ id: 'SearchResponseDto' });
+export class SearchResponseDto extends createZodDto({
+  assets: SearchAssetResponseSchema,
+}) {}
 
-export class SearchResponseDto extends createZodDto(SearchResponseSchema) {}
-
-const SearchStatisticsResponseSchema = z
-  .object({
-    total: z.int().describe('Total number of matching assets'),
-  })
-  .meta({ id: 'SearchStatisticsResponseDto' });
-
-export class SearchStatisticsResponseDto extends createZodDto(SearchStatisticsResponseSchema) {}
+export class SearchStatisticsResponseDto extends createZodDto({
+  total: z.int().describe('Total number of matching assets'),
+}) {}
 
 const SearchExploreItemSchema = z
   .object({
@@ -480,11 +434,7 @@ const SearchExploreItemSchema = z
   })
   .meta({ id: 'SearchExploreItem' });
 
-const SearchExploreResponseSchema = z
-  .object({
-    fieldName: z.string().describe('Explore field name'),
-    items: z.array(SearchExploreItemSchema),
-  })
-  .meta({ id: 'SearchExploreResponseDto' });
-
-export class SearchExploreResponseDto extends createZodDto(SearchExploreResponseSchema) {}
+export class SearchExploreResponseDto extends createZodDto({
+  fieldName: z.string().describe('Explore field name'),
+  items: z.array(SearchExploreItemSchema),
+}) {}
