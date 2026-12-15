@@ -98,6 +98,7 @@ class BackgroundSyncManager {
   }
 
   // No need to cancel the task, as it can also be run when the user logs out
+  // Returns false if the sync was cancelled
   Future<bool> syncLocal({bool full = false}) {
     if (_deviceAlbumSyncTask != null) {
       return _deviceAlbumSyncTask!.future
