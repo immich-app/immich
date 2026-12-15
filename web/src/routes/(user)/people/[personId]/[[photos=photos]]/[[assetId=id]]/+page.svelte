@@ -129,8 +129,8 @@
   afterNavigate(({ from, shallow, type }) => {
     if (shallow && type === 'goto') return;
 
-    // Prevent setting previousRoute to the current page.
-    if (from?.url && from.route.id !== page.route.id) {
+    // Prevent setting previousRoute to the current page or an auth redirect (e.g. /auth/login).
+    if (from?.url && from.route.id !== page.route.id && !from.url.pathname.startsWith('/auth/')) {
       previousRoute = from.url.href;
     }
   });
