@@ -18,7 +18,7 @@ describe('uploadManager', () => {
   });
 
   test('keeps the extensions when they fail to load', async ({ api, logger, settle }) => {
-    api.on({ getSupportedMediaTypes: () => ({ status: 500, json: { message: 'Server error', statusCode: 500 } }) });
+    api.on({ getSupportedMediaTypes: () => ({ status: 500, json: { message: 'Server error' } }) });
 
     eventManager.emit('AppInit');
     await settle();

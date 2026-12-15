@@ -144,7 +144,7 @@ describe('storage template settings', () => {
   });
 
   test('keeps the selected template when saving fails', async ({ settle, api, logger, app }) => {
-    api.on({ updateAdminConfig: () => ({ status: 500, json: { message: 'Server error', statusCode: 500 } }) });
+    api.on({ updateAdminConfig: () => ({ status: 500, json: { message: 'Server error' } }) });
     await app.admin.settings.storageTemplate.option('YYYY/MM/DD').click();
 
     await app.admin.settings.saveButton.click();
@@ -381,7 +381,7 @@ describe('email notification settings', () => {
   });
 
   test('keeps the edited settings when the test email fails', async ({ settle, api, logger, app }) => {
-    api.on({ sendTestEmailAdmin: () => ({ status: 400, json: { message: 'Connection refused', statusCode: 400 } }) });
+    api.on({ sendTestEmailAdmin: () => ({ status: 400, json: { message: 'Connection refused' } }) });
     await app.admin.settings.notifications.secureSwitch.click();
 
     await app.admin.settings.notifications.sendTestEmailButton.click();
