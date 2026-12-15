@@ -20,7 +20,7 @@ export function getServerErrorMessage(error: unknown) {
     const details = data.errors
       .map(({ path, message }) => {
         const field = path
-          .map((segment, i) => (typeof segment === 'number' ? `[${segment}]` : i === 0 ? segment : `.${segment}`))
+          .map((segment, i) => (/^\d+$/.test(segment) ? `[${segment}]` : i === 0 ? segment : `.${segment}`))
           .join('');
         return field ? `${field}: ${message}` : message;
       })
