@@ -3,8 +3,6 @@ import type { ValidationIssueDto } from './fetch-client.js';
 
 export interface ApiExceptionResponse {
   message: string;
-  error?: string;
-  statusCode: number;
   errors?: ValidationIssueDto[];
 }
 
