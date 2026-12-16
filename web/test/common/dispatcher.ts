@@ -65,6 +65,7 @@ export class Dispatcher {
     this.futoBackupsReads = new Map<string, unknown>([
       ['/api/futo-backups/integrations', data.futoBackupsIntegrations],
       ['/api/futo-backups/integrations/immich/status', data.futoBackupsStatus],
+      ['/api/futo-backups/backend/features', data.futoBackupsFeatures],
     ]);
   }
 
