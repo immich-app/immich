@@ -190,32 +190,6 @@ fn downscales_to_cover() {
 }
 
 #[test]
-fn decodes_large_images_smaller() {
-    // 600x600 decodes at 1/8 size (75x75) and is then resized to cover 64x64.
-    let data = include_bytes!("fixtures/large.jxl");
-    let Some(Image {
-        samples: Samples::U8(rgba),
-        ..
-    }) = Jxl::open(data, Target::Srgb).unwrap().decode(
-        Some((64, 64)),
-        16384,
-        &AtomicBool::new(false),
-    )
-    else {
-        panic!("not decoded to 8 bits");
-    };
-    assert_eq!((rgba.width(), rgba.height()), (64, 64));
-    for px in rgba.pixels() {
-        assert!(
-            px.iter()
-                .zip([42, 120, 200, 255])
-                .all(|(&a, b)| a.abs_diff(b) <= 3),
-            "{px:?}"
-        );
-    }
-}
-
-#[test]
 fn rejects_truncated_input() {
     let data = include_bytes!("fixtures/srgb_alpha.jxl");
     assert!(decode_srgb(&data[..data.len() / 2]).is_none());

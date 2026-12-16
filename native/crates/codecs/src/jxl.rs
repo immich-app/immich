@@ -18,6 +18,9 @@ use crate::color::{
 use crate::image::{self, Image, Pixels, Samples};
 use crate::resize;
 
+/// A full-size decode buffer over this risks the app being killed for memory (#34031).
+const DECODE_BUDGET: usize = 256 << 20;
+
 /// A JPEG XL image whose header has been read.
 pub struct Jxl<'a> {
     decoder: JxlDecoder,
@@ -132,9 +135,19 @@ impl<'a> Jxl<'a> {
     /// Decodes the first frame unless cancelled, downscaled to cover `target_size` pixels and to
     /// fit within `max_pixel_size`.
     pub fn decode(
+        self,
+        target_size: Option<(usize, usize)>,
+        max_pixel_size: usize,
+        cancelled: &AtomicBool,
+    ) -> Option<Image> {
+        self.decode_within(target_size, max_pixel_size, DECODE_BUDGET, cancelled)
+    }
+
+    fn decode_within(
         mut self,
         target_size: Option<(usize, usize)>,
         max_pixel_size: usize,
+        budget: usize,
         cancelled: &AtomicBool,
     ) -> Option<Image> {
         let info = self.decoder.basic_info()?;
@@ -142,15 +155,11 @@ impl<'a> Jxl<'a> {
             .extra_channels
             .iter()
             .any(|ec| ec.ec_type == ExtraChannel::Alpha);
-        let size = resize::cover(info.size, target_size, max_pixel_size);
-        // A large image is decoded smaller, so it never needs a full-size buffer.
-        if let Some(factor) = size.and_then(|size| downsample_factor(info.size, size)) {
-            self.decoder.set_downsample_factor(factor).ok()?;
-        }
-        let (w, h) = self.decoder.basic_info()?.size;
         let format = self.decoder.current_pixel_format()?;
         let pixel_bytes =
             format.color_type.samples_per_pixel() * format.color_data_format?.bytes_per_sample();
+        let size = resize::cover(info.size, target_size, max_pixel_size);
+        let (w, h) = self.downsample(size, pixel_bytes, budget)?;
         let stride = w.checked_mul(pixel_bytes)?;
         let samples = if color::is_hdr(self.cicp) {
             let mut rgba = Pixels::zeroed(w, h, pixel_bytes)?;
@@ -176,6 +185,23 @@ impl<'a> Jxl<'a> {
             cicp: self.cicp,
             samples,
         })
+    }
+
+    /// Asks jxl-rs for a smaller decode if the full one is over `budget`, returning the size it
+    /// will decode at.
+    fn downsample(
+        &mut self,
+        size: Option<(usize, usize)>,
+        pixel_bytes: usize,
+        budget: usize,
+    ) -> Option<(usize, usize)> {
+        let full = self.decoder.basic_info()?.size;
+        if let Some(factor) =
+            size.and_then(|size| downsample_factor(full, size, pixel_bytes, budget))
+        {
+            self.decoder.set_downsample_factor(factor).ok()?;
+        }
+        Some(self.decoder.basic_info()?.size)
     }
 
     fn decode_frame<T>(
@@ -215,9 +241,28 @@ impl<'a> Jxl<'a> {
     }
 }
 
-/// The largest jxl-rs downsample factor (1/2, 1/4 or 1/8) whose output still covers `target`.
-fn downsample_factor((w, h): (usize, usize), (tw, th): (usize, usize)) -> Option<u8> {
-    (1..=3).rev().find(|&f| w >> f >= tw && h >> f >= th)
+/// The jxl-rs downsample factor (1/2, 1/4 or 1/8) to decode with, if the full-size buffer is over
+/// `budget`: the smallest that fits while still covering `target`, else the largest that covers.
+fn downsample_factor(
+    (w, h): (usize, usize),
+    (tw, th): (usize, usize),
+    pixel_bytes: usize,
+    budget: usize,
+) -> Option<u8> {
+    // Downsampling skips some of the codec's filtering, so it is only for images too big otherwise.
+    // The buffer jxl-rs allocates rounds up, but only whole pixels count towards covering the target.
+    let bytes = |f: u8| {
+        let (fw, fh) = (w.div_ceil(1 << f), h.div_ceil(1 << f));
+        fw.saturating_mul(fh).saturating_mul(pixel_bytes)
+    };
+    if bytes(0) <= budget {
+        return None;
+    }
+    let mut covering = (1..=3).filter(|&f| w >> f >= tw && h >> f >= th);
+    covering
+        .clone()
+        .find(|&f| bytes(f) <= budget)
+        .or(covering.next_back())
 }
 
 /// The space of the decoded samples, if CICP can describe it.
@@ -323,10 +368,57 @@ mod tests {
     use super::*;
 
     #[test]
-    fn downsamples_only_while_covering_the_target() {
-        assert_eq!(downsample_factor((40000, 30000), (355, 266)), Some(3));
-        assert_eq!(downsample_factor((960, 720), (355, 266)), Some(1));
-        assert_eq!(downsample_factor((16, 16), (8, 8)), Some(1));
-        assert_eq!(downsample_factor((960, 720), (900, 700)), None);
+    fn downsamples_only_over_the_budget() {
+        let factor = |size, target, pixel_bytes| {
+            resize::cover(size, target, 16384)
+                .and_then(|target| downsample_factor(size, target, pixel_bytes, DECODE_BUDGET))
+        };
+        // A 48 MP photo (192 MB) with a 1920x1440 target decodes at full size.
+        assert_eq!(factor((8000, 6000), Some((1920, 1440)), 4), None);
+        // At 8 bytes (384 MB) it is over the budget, but with no target nothing is smaller.
+        assert_eq!(factor((8000, 6000), None, 8), None);
+        assert_eq!(factor((600, 600), Some((64, 64)), 4), None);
+        // #34031: 65000x4096 (1065 MB) capped to 16384x1033 takes the smallest factor that fits,
+        // 1/2 (266 MB).
+        assert_eq!(factor((65000, 4096), None, 4), Some(1));
+        // At 8 bytes no covering factor fits, so it saves what it can.
+        assert_eq!(factor((65000, 4096), None, 8), Some(1));
+        assert_eq!(factor((200000, 100000), None, 4), Some(3));
+        // The smallest factor that fits, not the largest that covers.
+        assert_eq!(factor((16000, 16000), Some((355, 266)), 4), Some(1));
+        assert_eq!(factor((40000, 30000), Some((355, 266)), 4), Some(3));
+        // Half of 32767 is 16383 whole pixels, short of the 16384 cap.
+        assert_eq!(factor((32767, 4096), None, 4), None);
+    }
+
+    #[test]
+    fn decodes_smaller_over_the_budget() {
+        // With no budget, 600x600 decodes at 1/8 size (75x75) and is then resized to cover 64x64.
+        let data = include_bytes!("../tests/fixtures/large.jxl");
+        for (budget, decoded) in [(DECODE_BUDGET, (600, 600)), (0, (75, 75))] {
+            let mut jxl = Jxl::open(data, Target::Srgb).unwrap();
+            assert_eq!(jxl.downsample(Some((64, 64)), 4, budget), Some(decoded));
+            let Some(Image {
+                samples: Samples::U8(rgba),
+                ..
+            }) = Jxl::open(data, Target::Srgb).unwrap().decode_within(
+                Some((64, 64)),
+                16384,
+                budget,
+                &AtomicBool::new(false),
+            )
+            else {
+                panic!("not decoded to 8 bits");
+            };
+            assert_eq!((rgba.width(), rgba.height()), (64, 64));
+            for px in rgba.pixels() {
+                assert!(
+                    px.iter()
+                        .zip([42, 120, 200, 255])
+                        .all(|(&a, b)| a.abs_diff(b) <= 3),
+                    "{px:?}"
+                );
+            }
+        }
     }
 }
