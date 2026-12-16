@@ -99,6 +99,8 @@ run = [
   { task = "//server:sync-open-api" },
   { task = ":open-api-typescript" },
   { task = ":open-api-dart" },
+  { task = ":schemas:install" },
+  { task = ":schemas:build" },
 ]
 
 [tasks.sql]
@@ -178,6 +180,15 @@ run = "pnpm --filter @immich/sdk install --frozen-lockfile"
 
 [tasks."sdk:build"]
 dir = "packages/sdk"
+run = "pnpm build"
+
+# Schemas tasks
+[tasks."schemas:install"]
+dir = "packages/schemas"
+run = "pnpm --filter @immich/schemas install --frozen-lockfile"
+
+[tasks."schemas:build"]
+dir = "packages/schemas"
 run = "pnpm build"
 
 # i18n tasks

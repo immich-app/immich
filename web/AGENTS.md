@@ -9,7 +9,7 @@ SvelteKit SPA (SSR off), Svelte 5 runes, Tailwind, `@immich/ui`, `@tanstack/svel
 - Global state lives in `*.svelte.ts` singleton managers in `src/lib/managers/`. `eventManager` is the typed app-wide bus; subscribe with `eventManager.on({...})` or `components/OnEvents.svelte`. `src/lib/stores/` is legacy.
 - `src/lib/services/*.service.ts` only return `@immich/ui` `ActionItem`s and open modals; data access belongs in `src/lib/queries/`.
 - Unused variables must be named exactly `_`. `svelte-check` runs with `--fail-on-warnings`.
-- `@immich/sdk` must be built before the web builds or tests: `mise //:sdk:install && mise //:sdk:build` (`mise //web:start` does this).
+- `@immich/sdk` and `@immich/schemas` must be built before the web builds or tests: `mise //:sdk:install && mise //:sdk:build && mise //:schemas:install && mise //:schemas:build` (`mise //web:start` does this).
 
 ## Skills
 

@@ -35,6 +35,7 @@
     "@formatjs/icu-messageformat-parser": "^3.0.0",
     "@futo-org/backups-orchestrator-ui": "1.34.1",
     "@immich/justified-layout-wasm": "^0.4.3",
+    "@immich/schemas": "workspace:*",
     "@immich/sdk": "workspace:*",
     "@immich/ui": "^0.96.0",
     "@mdi/js": "^7.4.47",

@@ -11,6 +11,7 @@ Our [GitHub Repository](https://github.com/immich-app/immich) is a [monorepo](ht
 | `.github/`          | GitHub templates and action workflows                                |
 | `.vscode/`          | VS Code debug launch profiles                                        |
 | `packages/cli`      | Source code for the CLI                                              |
+| `packages/schemas`  | Zod schemas generated from the OpenAPI spec                          |
 | `packages/sdk`      | Source code for the generated OpenAPI SDK                            |
 | `packages/scripts`  | Scripts for version bumps and draft releases                         |
 | `docker/`           | Docker Compose resources for dev, test, production                   |

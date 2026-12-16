@@ -71,7 +71,16 @@ RUN --mount=type=cache,id=pnpm,target=/buildcache/pnpm-store \
   pnpm --filter immich build && \
   pnpm --filter immich --prod --no-optional deploy /output/server-pruned
 
-FROM sdk AS web
+FROM sdk AS schemas
+
+COPY ./packages/schemas/package.json ./packages/schemas/package.json
+RUN --mount=type=cache,id=pnpm,target=/buildcache/pnpm-store pnpm --filter @immich/schemas install --frozen-lockfile
+
+COPY ./open-api/immich-openapi-specs.json ./open-api/immich-openapi-specs.json
+COPY ./packages/schemas ./packages/schemas/
+RUN --mount=type=cache,id=pnpm,target=/buildcache/pnpm-store pnpm --filter @immich/schemas build
+
+FROM schemas AS web
 
 COPY ./web/package.json ./web/package.json
 RUN --mount=type=cache,id=pnpm,target=/buildcache/pnpm-store pnpm --filter immich-web install --frozen-lockfile

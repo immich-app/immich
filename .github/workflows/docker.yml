@@ -47,6 +47,8 @@ jobs:
               - 'web/**'
               - 'i18n/**'
               - 'packages/sdk/**'
+              - 'packages/schemas/**'
+              - 'open-api/immich-openapi-specs.json'
               - 'packages/plugin-sdk/**'
               - 'packages/plugin-core/**'
               - 'packages/cli/**'

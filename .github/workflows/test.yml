@@ -44,6 +44,8 @@ jobs:
               - 'web/**'
               - 'i18n/**'
               - 'packages/sdk/**'
+              - 'packages/schemas/**'
+              - 'open-api/immich-openapi-specs.json'
               - 'server/helmet.json'
               - 'server/src/utils/helmet.ts'
               - 'pnpm-lock.yaml'
@@ -325,6 +327,9 @@ jobs:
 
       - name: Run setup @immich/sdk
         run: mise run //:sdk:install && mise run //:sdk:build
+
+      - name: Run setup @immich/schemas
+        run: mise run //:schemas:install && mise run //:schemas:build
 
       - name: Run pnpm install
         run: pnpm install --frozen-lockfile
