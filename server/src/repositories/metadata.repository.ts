@@ -158,6 +158,8 @@ export interface ImmichTags
     Omit<Pick<Tags, Extract<ImmichTag, keyof Tags>>, keyof ImmichTagOverrides>,
     Pick<ImmichTagOverrides, Extract<ImmichTag, keyof ImmichTagOverrides>> {}
 
+const ignoreJsonGroupArgs = ['-api', 'IgnoreGroups=JSON'];
+
 export const exiftoolOptions: Partial<ExifToolOptions> = {
   defaultVideosToUTC: true,
   backfillTimezones: true,
@@ -170,6 +172,7 @@ export const exiftoolOptions: Partial<ExifToolOptions> = {
   geoTz: (lat, lon) => geotz.find(lat, lon)[0],
   geolocation: true,
   readArgs: [
+    ...ignoreJsonGroupArgs,
     // Enable exiftool LFS to parse metadata for files larger than 2GB.
     '-api',
     'largefilesupport=1',
@@ -203,7 +206,9 @@ export class MetadataRepository {
   }
 
   readTags(path: string): Promise<ImmichTags> {
-    const options: ReadTaskOptions | undefined = mimeTypes.isVideo(path) ? { readArgs: ['-ee'] } : undefined;
+    const options: ReadTaskOptions | undefined = mimeTypes.isVideo(path)
+      ? { readArgs: [...ignoreJsonGroupArgs, '-ee'] }
+      : undefined;
 
     return this.exiftool.read(path, options).catch((error) => {
       this.logger.warn(`Error reading exif data (${path}): ${error}\n${error?.stack}`);
