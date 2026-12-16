@@ -1,6 +1,10 @@
 import { emptyMapStyleUrl } from '#test/common/helpers.ts';
 import type { ResponseOf } from '#test/common/types.ts';
-import type { ImmichBackupStatusDto, IntegrationsResponseDto } from '@futo-org/backups-orchestrator-ui/sdk';
+import type {
+  BackendFeaturesResponseDto,
+  ImmichBackupStatusDto,
+  IntegrationsResponseDto,
+} from '@futo-org/backups-orchestrator-ui/sdk';
 import {
   AudioCodec,
   CQMode,
@@ -347,6 +351,8 @@ const futoBackupsIntegrations = (): IntegrationsResponseDto => ({});
 
 const futoBackupsStatus = (): ImmichBackupStatusDto => ({ resticAvailable: true });
 
+const futoBackupsFeatures = (): BackendFeaturesResponseDto => ({ features: {} });
+
 export const payload = {
   serverConfig,
   publicConfig,
@@ -365,4 +371,5 @@ export const payload = {
   integrityReport,
   futoBackupsIntegrations,
   futoBackupsStatus,
+  futoBackupsFeatures,
 };
