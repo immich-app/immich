@@ -84,6 +84,8 @@ export interface ImmichTags extends Omit<Tags, TagsWithWrongTypes> {
   SamsungModel?: string;
 }
 
+const ignoreJsonGroupArgs = ['-api', 'IgnoreGroups=JSON'];
+
 @Injectable()
 export class MetadataRepository {
   private exiftool = new ExifTool({
@@ -98,6 +100,7 @@ export class MetadataRepository {
     geoTz: (lat, lon) => geotz.find(lat, lon)[0],
     geolocation: true,
     readArgs: [
+      ...ignoreJsonGroupArgs,
       // Enable exiftool LFS to parse metadata for files larger than 2GB.
       '-api',
       'largefilesupport=1',
@@ -127,7 +130,9 @@ export class MetadataRepository {
   }
 
   readTags(path: string): Promise<ImmichTags> {
-    const options: ReadTaskOptions | undefined = mimeTypes.isVideo(path) ? { readArgs: ['-ee'] } : undefined;
+    const options: ReadTaskOptions | undefined = mimeTypes.isVideo(path)
+      ? { readArgs: [...ignoreJsonGroupArgs, '-ee'] }
+      : undefined;
 
     return this.exiftool.read(path, options).catch((error) => {
       this.logger.warn(`Error reading exif data (${path}): ${error}\n${error?.stack}`);
