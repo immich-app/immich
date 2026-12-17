@@ -2615,7 +2615,7 @@ describe(MediaService.name, () => {
         expect.any(String),
         expect.objectContaining({
           inputOptions: expect.any(Array),
-          outputOptions: expect.arrayContaining(['-c:v', 'h264', '-c:a', 'copy']),
+          outputOptions: expect.arrayContaining(['-c:v', 'libx264', '-c:a', 'copy']),
           twoPass: false,
         }),
       );
@@ -2681,7 +2681,7 @@ describe(MediaService.name, () => {
         expect.any(String),
         expect.objectContaining({
           inputOptions: expect.any(Array),
-          outputOptions: expect.arrayContaining(['-c:v', 'h264', '-maxrate', '4500k', '-bufsize', '9000k']),
+          outputOptions: expect.arrayContaining(['-c:v', 'libx264', '-maxrate', '4500k', '-bufsize', '9000k']),
           twoPass: false,
         }),
       );
@@ -2696,7 +2696,7 @@ describe(MediaService.name, () => {
         expect.any(String),
         expect.objectContaining({
           inputOptions: expect.any(Array),
-          outputOptions: expect.arrayContaining(['-c:v', 'h264', '-maxrate', '4500k', '-bufsize', '9000k']),
+          outputOptions: expect.arrayContaining(['-c:v', 'libx264', '-maxrate', '4500k', '-bufsize', '9000k']),
           twoPass: false,
         }),
       );
@@ -2713,7 +2713,7 @@ describe(MediaService.name, () => {
           inputOptions: expect.any(Array),
           outputOptions: expect.arrayContaining([
             '-c:v',
-            'h264',
+            'libx264',
             '-b:v',
             '3104k',
             '-minrate',
@@ -2735,7 +2735,7 @@ describe(MediaService.name, () => {
         expect.any(String),
         expect.objectContaining({
           inputOptions: expect.any(Array),
-          outputOptions: expect.arrayContaining(['-c:v', 'h264', '-c:a', 'copy']),
+          outputOptions: expect.arrayContaining(['-c:v', 'libx264', '-c:a', 'copy']),
           twoPass: false,
         }),
       );
@@ -2792,7 +2792,7 @@ describe(MediaService.name, () => {
         expect.any(String),
         expect.objectContaining({
           inputOptions: expect.any(Array),
-          outputOptions: expect.arrayContaining(['-cpu-used', '2']),
+          outputOptions: expect.arrayContaining(['-c:v', 'libvpx-vp9', '-cpu-used', '2']),
           twoPass: false,
         }),
       );
@@ -2869,7 +2869,7 @@ describe(MediaService.name, () => {
           inputOptions: expect.any(Array),
           outputOptions: expect.arrayContaining([
             '-c:v',
-            'hevc',
+            'libx265',
             '-threads',
             '1',
             '-x265-params',
@@ -3858,7 +3858,7 @@ describe(MediaService.name, () => {
         expect.any(String),
         expect.objectContaining({
           inputOptions: expect.any(Array),
-          outputOptions: expect.arrayContaining(['-c:v', 'h264']),
+          outputOptions: expect.arrayContaining(['-c:v', 'libx264']),
           twoPass: false,
         }),
       );
@@ -3877,7 +3877,7 @@ describe(MediaService.name, () => {
         expect.any(String),
         expect.objectContaining({
           inputOptions: expect.any(Array),
-          outputOptions: expect.arrayContaining(['-c:v', 'h264']),
+          outputOptions: expect.arrayContaining(['-c:v', 'libx264']),
           twoPass: false,
         }),
       );
@@ -4123,7 +4123,7 @@ describe(MediaService.name, () => {
           inputOptions: expect.any(Array),
           outputOptions: expect.arrayContaining([
             '-c:v',
-            'h264',
+            'libx264',
             '-c:a',
             'copy',
             '-vf',
@@ -4145,7 +4145,7 @@ describe(MediaService.name, () => {
           inputOptions: expect.any(Array),
           outputOptions: expect.arrayContaining([
             '-c:v',
-            'h264',
+            'libx264',
             '-c:a',
             'copy',
             '-vf',
@@ -4165,7 +4165,7 @@ describe(MediaService.name, () => {
         expect.any(String),
         expect.objectContaining({
           inputOptions: expect.any(Array),
-          outputOptions: expect.arrayContaining(['-c:v', 'h264', '-c:a', 'copy', '-vf', 'format=yuv420p']),
+          outputOptions: expect.arrayContaining(['-c:v', 'libx264', '-c:a', 'copy', '-vf', 'format=yuv420p']),
           twoPass: false,
         }),
       );
@@ -4180,7 +4180,14 @@ describe(MediaService.name, () => {
         expect.any(String),
         expect.objectContaining({
           inputOptions: expect.any(Array),
-          outputOptions: expect.arrayContaining(['-c:v', 'h264', '-c:a', 'copy', '-vf', 'scale=-2:720,format=yuv420p']),
+          outputOptions: expect.arrayContaining([
+            '-c:v',
+            'libx264',
+            '-c:a',
+            'copy',
+            '-vf',
+            'scale=-2:720,format=yuv420p',
+          ]),
           twoPass: false,
         }),
       );

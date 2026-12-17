@@ -4,6 +4,7 @@ import {
   CodecLevel,
   H264_LEVELS,
   HEVC_LEVELS,
+  SOFTWARE_VIDEO_ENCODER,
   SUPPORTED_HWA_CODECS,
 } from 'src/constants.js';
 import { ConfigFFmpegDto } from 'src/dtos/config.dto.js';
@@ -417,7 +418,7 @@ export class BaseConfig implements VideoCodecSWConfig {
   }
 
   getVideoCodec(): string {
-    return this.config.targetVideoCodec;
+    return SOFTWARE_VIDEO_ENCODER[this.config.targetVideoCodec];
   }
 
   getBFrames() {
@@ -614,10 +615,6 @@ export class VP9Config extends BaseConfig {
 }
 
 export class AV1Config extends BaseConfig {
-  getVideoCodec(): string {
-    return 'libsvtav1';
-  }
-
   getPresetOptions() {
     const speed = this.getPresetIndex() + 4; // Use 4 as slowest, giving us an effective range of 4-12 which is far more useful than 0-8
     if (speed >= 0) {
