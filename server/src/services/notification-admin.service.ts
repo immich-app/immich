@@ -32,8 +32,10 @@ export class NotificationAdminService extends BaseService {
 
     try {
       await this.emailRepository.verifySmtp(dto.transport);
-    } catch (error) {
-      throw new BadRequestException('Failed to verify SMTP configuration', { cause: error });
+    } catch (error: Error | any) {
+      throw new BadRequestException(`Failed to verify SMTP configuration: ${error?.message ?? error}`, {
+        cause: error,
+      });
     }
 
     const { server } = await this.getConfig({ withCache: false });
