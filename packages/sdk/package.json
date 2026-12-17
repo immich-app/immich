@@ -1,6 +1,6 @@
 {
   "name": "@immich/sdk",
-  "version": "4.0.0-rc.3",
+  "version": "4.0.0",
   "description": "Auto-generated TypeScript SDK for the Immich API",
   "repository": {
     "type": "git",
