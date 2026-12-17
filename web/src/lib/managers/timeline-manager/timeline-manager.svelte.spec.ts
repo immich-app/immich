@@ -670,6 +670,34 @@ describe('TimelineManager', () => {
       expect(timelineManager.assetCount).toEqual(1);
       expect(timelineManager.months[0].getFirstAsset().isFavorite).toEqual(true);
     });
+
+    test('keeps months in place while the timeline is hidden', async ({ api }) => {
+      api.on({
+        getTimeBuckets: () => ({
+          json: [
+            { count: 1, timeBucket: '2024-03-01' },
+            { count: 100, timeBucket: '2024-02-01' },
+            { count: 3, timeBucket: '2024-01-01' },
+          ],
+        }),
+        getTimeBucket: () => new Promise(() => {}),
+      });
+      await timelineManager.updateOptions({ visibility: AssetVisibility.Timeline });
+      const asset = deriveLocalDateTimeFromFileCreatedAt(
+        factory.timelineAsset({
+          visibility: AssetVisibility.Timeline,
+          fileCreatedAt: fromISODateTimeUTCToObject('2024-02-15T12:00:00.000Z'),
+        }),
+      );
+
+      timelineManager.viewportHeight = 0;
+      timelineManager.viewportWidth = 0;
+      timelineManager.upsertAssetsFromLiveEvent([asset]);
+      timelineManager.viewportHeight = 1000;
+      timelineManager.viewportWidth = 1588;
+
+      expect(timelineManager.months.map(({ top }) => top)).toEqual([0, 283, 4091]);
+    });
   });
 
   describe('removeAssets', () => {
