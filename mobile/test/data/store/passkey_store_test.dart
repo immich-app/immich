@@ -9,8 +9,6 @@ import 'package:immich_mobile/data/store.dart';
 import 'package:immich_mobile/domain/models/store.model.dart';
 import 'package:immich_mobile/models/auth/login_response.model.dart';
 import 'package:immich_mobile/models/server_info/server_version.model.dart';
-import 'package:immich_mobile/platform/passkey_api.g.dart';
-import 'package:immich_mobile/providers/infrastructure/platform.provider.dart';
 import 'package:immich_mobile/providers/infrastructure/store.provider.dart';
 import 'package:immich_mobile/providers/server_info.provider.dart';
 import 'package:mocktail/mocktail.dart';
@@ -21,20 +19,16 @@ import '../../service.mocks.dart';
 
 class _MockPasskeyApiRepository extends Mock implements PasskeyApiRepository {}
 
-class _MockPasskeyHostApi extends Mock implements PasskeyHostApi {}
-
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   late _MockPasskeyApiRepository api;
-  late _MockPasskeyHostApi hostApi;
   late MockStoreService store;
   late Future<String> Function() page;
   late List<String> opened;
 
   setUp(() {
     api = _MockPasskeyApiRepository();
-    hostApi = _MockPasskeyHostApi();
     store = MockStoreService();
     opened = [];
     when(() => store.get(StoreKey.serverUrl)).thenReturn('https://demo.immich.app/api');
@@ -52,7 +46,6 @@ void main() {
     final container = ProviderContainer(
       overrides: [
         passkeyApiRepositoryProvider.overrideWithValue(api),
-        passkeyHostApiProvider.overrideWithValue(hostApi),
         storeServiceProvider.overrideWithValue(store),
         serverInfoProvider.overrideWith((ref) => StubServerInfoNotifier(MockServerInfoService(), version: version)),
       ],
@@ -62,22 +55,13 @@ void main() {
   }
 
   group('enabled', () {
-    test('is true when the OS supports passkeys and the server has them on', () async {
-      when(() => hostApi.isSupported()).thenAnswer((_) async => true);
+    test('is true when the server has passkeys on', () async {
       when(() => api.isEnabled()).thenAnswer((_) async => true);
 
       expect(await createContainer().read(Store.passkeys.enabled().future), isTrue);
     });
 
-    test('is false when the OS has no passkeys', () async {
-      when(() => hostApi.isSupported()).thenAnswer((_) async => false);
-
-      expect(await createContainer().read(Store.passkeys.enabled().future), isFalse);
-      verifyNever(() => api.isEnabled());
-    });
-
     test('is false below the passkeys feature level, without asking the server', () async {
-      when(() => hostApi.isSupported()).thenAnswer((_) async => true);
       when(() => api.isEnabled()).thenAnswer((_) async => true);
 
       expect(await createContainer(supportsPasskeys: false).read(Store.passkeys.enabled().future), isFalse);
@@ -85,7 +69,6 @@ void main() {
     });
 
     test('is false when the passkey config request fails', () async {
-      when(() => hostApi.isSupported()).thenAnswer((_) async => true);
       when(() => api.isEnabled()).thenThrow(ApiException(500, 'Internal Server Error'));
 
       expect(await createContainer().read(Store.passkeys.enabled().future), isFalse);
@@ -93,7 +76,6 @@ void main() {
 
     test('is false when the login URL is not https', () async {
       when(() => store.get(StoreKey.serverUrl)).thenReturn('http://192.168.1.2:2283/api');
-      when(() => hostApi.isSupported()).thenAnswer((_) async => true);
       when(() => api.isEnabled()).thenAnswer((_) async => true);
 
       expect(await createContainer().read(Store.passkeys.enabled().future), isFalse);
