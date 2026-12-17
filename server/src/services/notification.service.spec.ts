@@ -210,8 +210,10 @@ describe(NotificationService.name, () => {
       const oldConfig = configs.smtpDisabled;
       const newConfig = configs.smtpEnabled;
 
-      mocks.email.verifySmtp.mockRejectedValue(new Error('Failed validating smtp'));
-      await expect(sut.onConfigValidate({ oldConfig, newConfig })).rejects.toBeInstanceOf(Error);
+      mocks.email.verifySmtp.mockRejectedValue(new Error('getaddrinfo ENOTFOUND smtp.example.com'));
+      await expect(sut.onConfigValidate({ oldConfig, newConfig })).rejects.toThrow(
+        'Invalid SMTP configuration: getaddrinfo ENOTFOUND smtp.example.com',
+      );
     });
 
     it('verifies the apprise config when it is enabled', async () => {
