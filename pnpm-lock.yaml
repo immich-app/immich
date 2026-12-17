@@ -339,7 +339,7 @@ importers:
         version: 80.0.0(@typescript/typescript6@6.0.2)(eslint@10.16.0(jiti@2.7.0)(supports-color@7.2.0))
       exiftool-vendored:
         specifier: ^39.0.0
-        version: 39.4.0
+        version: 39.6.0
       globals:
         specifier: ^17.0.0
         version: 17.15.0
@@ -714,8 +714,8 @@ importers:
         specifier: ^4.7.8
         version: 4.7.10
       helmet:
-        specifier: ^8.1.0
-        version: 8.3.0
+        specifier: ^9.0.0
+        version: 9.0.0
       ioredis:
         specifier: ^6.0.0
         version: 6.1.1(supports-color@7.2.0)
@@ -1190,8 +1190,8 @@ importers:
         specifier: ^17.0.0
         version: 17.15.0
       helmet:
-        specifier: ^8.1.0
-        version: 8.3.0
+        specifier: ^9.0.0
+        version: 9.0.0
       parse5:
         specifier: ^8.0.1
         version: 8.1.1
@@ -7347,10 +7347,6 @@ packages:
     resolution: {integrity: sha512-fkdfq+b+AHI4cKdhZlppHveI/mgz2qpiYxcm+t5E5TsxX7QrLS1VE0+7GENEk9z0EeGPcpSciGv6ez24duWhwQ==}
     engines: {node: '>=18.x'}
 
-  cron@4.4.2:
-    resolution: {integrity: sha512-sXlg/D5CdX7M4q3isDCbBD3XCHXExr3yBFwfZ1xaSe/IUVd3DmsnVzeSRjLlJeohbK+j4UtdKmY9k735RMl5XQ==}
-    engines: {node: '>=18.x'}
-
   cronstrue@3.38.0:
     resolution: {integrity: sha512-i10xR7fS4AH9LKwmt3gYdt/5lSsB2qFGSNfC8aeyYybxo48DCMz+nUrSVI4kUj8yo+SgTbMJqp/BWEem9avlcA==}
     hasBin: true
@@ -8333,27 +8329,14 @@ packages:
     resolution: {integrity: sha512-8uSpZZocAZRBAPIEINJj3Lo9HyGitllczc27Eh5YYojjMFMn8yHMDMaUHE2Jqfq05D/wucwI4JGURyXt1vchyg==}
     engines: {node: '>=10'}
 
-  exiftool-vendored.exe@13.64.0:
-    resolution: {integrity: sha512-lHfNsnUytT2Yf5LMYjBosVN+HkpVtXsBi8jq9LN8vlb/c11yS5xY7l6pwG1RcRebuBD06AOLZ9RCCcAFJb+m2A==}
-    os: [win32]
-
   exiftool-vendored.exe@13.69.0:
     resolution: {integrity: sha512-grPgFOqR9pcwnuTNiokY2GNbK3hpxzkSRv4VB0EGngqpgn/6L+KweGHSz70fTsPYsbBsxyhz9GklMg1UKe/Z5g==}
     os: [win32]
-
-  exiftool-vendored.pl@13.64.0:
-    resolution: {integrity: sha512-NAaZhPJ1UFJKPrg3aIcajlgEVueQNWs2C8BFrAKKxCnQg8o+nIOKacP4jgB5RTCNT42UkVoE3fAxlyQif60y3A==}
-    os: ['!win32']
-    hasBin: true
 
   exiftool-vendored.pl@13.69.0:
     resolution: {integrity: sha512-tCbhL4cDt2PcYOmuXb0QX+njNNALqKECpMe4o+HhtV6KY7aCSvOyeb3rGpglXi9BSJeuMb7dTkKeER4twShAnw==}
     os: ['!win32']
     hasBin: true
-
-  exiftool-vendored@39.4.0:
-    resolution: {integrity: sha512-t8rwvqEPG7TTtW/8FQFJYAt9KlOAX2zePVPq6Ltvc2Be/wiWGMDU5MkOPnJnQ3hinuBgvoJBQhyJQ7ATNaTBhA==}
-    engines: {node: '>=22'}
 
   exiftool-vendored@39.6.0:
     resolution: {integrity: sha512-qM3cGibHvxz41ogjeGrvFOUCAm8yKjjWigMHX8AFJampPGEWO+I1kOQxLuumBU4yr2en/j3gc+DlHVVSrK/fog==}
@@ -8839,9 +8822,9 @@ packages:
     resolution: {integrity: sha512-F/1DnUGPopORZi0ni+CvrCgHQ5FyEAHRLSApuYWMmrbSwoN2Mn/7k+Gl38gJnR7yyDZk6WLXwiGod1JOWNDKGw==}
     hasBin: true
 
-  helmet@8.3.0:
-    resolution: {integrity: sha512-Qgpiaws3Sm30Av8Eah6sjMCZZwjlBu+E68rhpCWBshY1lb09HtLwj5GviX0OyQIn+ulUS0iX0AxN5n3tLZzz1w==}
-    engines: {node: '>=18.0.0'}
+  helmet@9.0.0:
+    resolution: {integrity: sha512-qUB7OsI+3U0xCSYLJZE10TwIwG+I87WtJYUhSc/A/uEiWMYW8y425Ey8OODnZXm+P8WCr8qdtWEMHnH2D/bgfg==}
+    engines: {node: '>=22.0.0'}
 
   highlight.js@11.11.1:
     resolution: {integrity: sha512-Xwwo44whKBVCYoliBQwaPvtd/2tYFkRQtXDWj1nackaV2JPXx3L0+Jvd8/qCJ2p+ML0/XVkJ2q+Mr+UVdpJK5w==}
@@ -16289,7 +16272,7 @@ snapshots:
       '@mdi/js': 7.4.47
       '@oazapfts/runtime': 1.2.0
       '@tanstack/svelte-query': 6.4.7(svelte@5.60.0(@typescript-eslint/types@8.74.0))
-      cron: 4.4.2
+      cron: 4.4.0
       cronstrue: 3.38.0
       lodash.debounce: 4.0.8
       luxon: 3.7.2
@@ -16315,7 +16298,7 @@ snapshots:
       '@mdi/js': 7.4.47
       '@oazapfts/runtime': 1.2.0
       '@tanstack/svelte-query': 6.4.7(svelte@5.60.0(@typescript-eslint/types@8.74.0))
-      cron: 4.4.2
+      cron: 4.4.0
       cronstrue: 3.38.0
       lodash.debounce: 4.0.8
       luxon: 3.7.2
@@ -21020,11 +21003,6 @@ snapshots:
       '@types/luxon': 3.7.6
       luxon: 3.7.2
 
-  cron@4.4.2:
-    dependencies:
-      '@types/luxon': 3.7.6
-      luxon: 3.7.2
-
   cronstrue@3.38.0: {}
 
   cross-spawn@7.0.6:
@@ -22319,26 +22297,10 @@ snapshots:
       signal-exit: 3.0.7
       strip-final-newline: 2.0.0
 
-  exiftool-vendored.exe@13.64.0:
-    optional: true
-
   exiftool-vendored.exe@13.69.0:
     optional: true
 
-  exiftool-vendored.pl@13.64.0: {}
-
   exiftool-vendored.pl@13.69.0: {}
-
-  exiftool-vendored@39.4.0:
-    dependencies:
-      '@photostructure/tz-lookup': 11.8.0
-      '@types/luxon': 3.7.6
-      batch-cluster: 19.6.0
-      exiftool-vendored.pl: 13.64.0
-      he: 1.2.0
-      luxon: 3.7.2
-    optionalDependencies:
-      exiftool-vendored.exe: 13.64.0
 
   exiftool-vendored@39.6.0:
     dependencies:
@@ -22997,7 +22959,7 @@ snapshots:
 
   he@1.2.0: {}
 
-  helmet@8.3.0: {}
+  helmet@9.0.0: {}
 
   highlight.js@11.11.1: {}
 
