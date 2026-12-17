@@ -19,6 +19,7 @@ services:
     volumes:
       # Do not edit the next line. If you want to change the media storage location on your system, edit the value of UPLOAD_LOCATION in the .env file
       - ${UPLOAD_LOCATION}:/data
+      - ./cache:/cache
       - /etc/localtime:/etc/localtime:ro
     env_file:
       - .env

@@ -75,6 +75,7 @@ services:
     restart: unless-stopped
     volumes:
       - ${UPLOAD_LOCATION}/photos:/data
+      - ${UPLOAD_LOCATION}/cache:/cache
       - /etc/localtime:/etc/localtime:ro
       - ../packages/plugin-core:/build/plugins/immich-plugin-core
     env_file:
