@@ -236,6 +236,13 @@ export const AUDIO_ENCODER: Record<AudioCodec, string> = {
   [AudioCodec.PcmS16le]: 'pcm_s16le',
 };
 
+export const SOFTWARE_VIDEO_ENCODER: Record<VideoCodec, string> = {
+  [VideoCodec.H264]: 'libx264',
+  [VideoCodec.Hevc]: 'libx265',
+  [VideoCodec.Vp9]: 'libvpx-vp9',
+  [VideoCodec.Av1]: 'libsvtav1',
+};
+
 export const SUPPORTED_HWA_CODECS: Record<TranscodeHardwareAcceleration, VideoCodec[]> = {
   [TranscodeHardwareAcceleration.Nvenc]: [VideoCodec.H264, VideoCodec.Hevc, VideoCodec.Av1],
   [TranscodeHardwareAcceleration.Qsv]: [VideoCodec.H264, VideoCodec.Hevc, VideoCodec.Vp9, VideoCodec.Av1],
