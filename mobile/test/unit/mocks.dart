@@ -206,7 +206,7 @@ class ServiceMocks {
   }
 
   void _stubBackgroundSync() {
-    when(() => backgroundSync.syncLocal()).thenAnswer((_) async {});
+    when(() => backgroundSync.syncLocal()).thenAnswer((_) async => true);
     when(() => backgroundSync.hashAssets()).thenAnswer((_) async {});
   }
 
