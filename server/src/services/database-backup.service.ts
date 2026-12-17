@@ -607,7 +607,7 @@ function createSqlProgressStreams(cb: (progress: number) => void) {
   return [source, sink] as const;
 }
 
-function createSqlOwnerTransformStream(databaseUsername: string) {
+export function createSqlOwnerTransformStream(databaseUsername: string) {
   const OWNER_MARKER_START = new TextEncoder().encode('OWNER TO ');
   const DATA_MARKER_START = new TextEncoder().encode('FROM stdin');
   const LINE_END = new TextEncoder().encode(';');
@@ -631,15 +631,15 @@ function createSqlOwnerTransformStream(databaseUsername: string) {
           if (replacingOwner) {
             if (result[index] === LINE_END[0]) {
               result = Buffer.concat([result.slice(0, index), owner.slice(replacingOwnerIndex), result.slice(index)]);
-              replacingOwnerIndex = owner.length;
-            } else {
+              replacingOwner = false;
+            } else if (replacingOwnerIndex < owner.length) {
               result[index] = owner[replacingOwnerIndex];
               replacingOwnerIndex++;
+            } else {
+              result = Buffer.concat([result.slice(0, index), result.slice(index + 1)]);
+              index--;
+              continue;
             }
-          }
-
-          if (replacingOwnerIndex === owner.length) {
-            replacingOwner = false;
           }
 
           if (result[index] === OWNER_MARKER_START[ownerSequenceIndex]) {

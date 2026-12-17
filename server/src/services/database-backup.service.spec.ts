@@ -1,12 +1,14 @@
 import { BadRequestException } from '@nestjs/common';
 import { DateTime } from 'luxon';
 import { Duplex, PassThrough, Readable } from 'node:stream';
+import { text } from 'node:stream/consumers';
+import { pipeline } from 'node:stream/promises';
 import { StorageCore } from 'src/cores/storage.core.js';
 import { SystemConfig, defaults } from 'src/dtos/config.dto.js';
 import { ImmichWorker, JobStatus, StorageFolder } from 'src/enum.js';
 import { MaintenanceHealthRepository } from 'src/maintenance/maintenance-health.repository.js';
 import { Resource } from 'src/resource-paths.js';
-import { DatabaseBackupService } from 'src/services/database-backup.service.js';
+import { DatabaseBackupService, createSqlOwnerTransformStream } from 'src/services/database-backup.service.js';
 import { systemConfigStub } from 'test/fixtures/system-config.stub.js';
 import { mockEnvData } from 'test/repositories/config.repository.mock.js';
 import { mockAdmins } from 'test/repositories/user.repository.mock.js';
@@ -999,7 +1001,35 @@ describe(DatabaseBackupService.name, () => {
       expect(mocks.process.spawnDuplexStream).toHaveBeenCalledTimes(4);
     });
   });
+
+  describe('createSqlOwnerTransformStream', () => {
+    it.each([
+      { from: 'postgres', to: 'immich' },
+      { from: '"postgres-nige-immich"', to: 'immich' },
+      { from: 'immich', to: 'postgres-nige-immich' },
+      { from: '"immichuser-MTGN01"', to: 'immichuser-MTGN01' },
+    ])('should rewrite owner $from to $to', async ({ from, to }) => {
+      await expect(rewriteOwner([`ALTER TYPE public.album_user_role_enum OWNER TO ${from};\n`], to)).resolves.toBe(
+        `ALTER TYPE public.album_user_role_enum OWNER TO "${to}";\n`,
+      );
+    });
+
+    it('should rewrite an owner split across chunks', async () => {
+      await expect(rewriteOwner(['ALTER TABLE a OWNER TO "postgres-', 'nige-immich";\n'], 'immich')).resolves.toBe(
+        'ALTER TABLE a OWNER TO "immich";\n',
+      );
+    });
+  });
 });
+
+async function rewriteOwner(chunks: string[], databaseUsername: string) {
+  const transform = createSqlOwnerTransformStream(databaseUsername);
+  const [output] = await Promise.all([
+    text(transform),
+    pipeline(Readable.from(chunks.map((chunk) => Buffer.from(chunk))), transform),
+  ]);
+  return output;
+}
 
 function* mockData() {
   yield 'SELECT 1;';
