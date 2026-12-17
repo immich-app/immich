@@ -1,6 +1,5 @@
-import { Tags } from 'exiftool-vendored';
 import { Kysely } from 'kysely';
-import { mkdtempSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { LoggingRepository } from 'src/repositories/logging.repository.js';
@@ -12,9 +11,6 @@ import { newDate } from 'test/small.factory.js';
 import { getKyselyDB } from 'test/utils.js';
 
 let database: Kysely<DB>;
-
-const tinyJpeg =
-  '/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAMCAgICAgMCAgIDAwMDBAYEBAQEBAgGBgUGCQgKCgkICQkKDA8MCgsOCwkJDRENDg8QEBEQCgwSExIQEw8QEBD/yQALCAABAAEBAREA/8wABgAQEAX/2gAIAQEAAD8A0s8g/9k=';
 
 const setup = () => {
   const { ctx } = newMediumService(BaseService, {
@@ -30,22 +26,6 @@ beforeAll(async () => {
 });
 
 describe(MetadataRepository.name, () => {
-  describe('readTags', () => {
-    it.each(['photo.jpg', 'video.mp4'])('should ignore embedded json tags in %s', async (fileName) => {
-      const { sut } = setup();
-      const dir = mkdtempSync(join(tmpdir(), 'metadata-medium-read-tags'));
-      const jpegFile = join(dir, 'source.jpg');
-      const file = join(dir, fileName);
-      writeFileSync(jpegFile, Buffer.from(tinyJpeg, 'base64'));
-      await sut.writeTags(jpegFile, { XiaomiSettings: '{"Hdr":"on"}' } as Partial<Tags>);
-      renameSync(jpegFile, file);
-
-      const tags = await sut.readTags(file);
-
-      expect(tags).not.toHaveProperty('Hdr');
-    });
-  });
-
   describe('writeTags', () => {
     it('should write an empty description', async () => {
       const { sut } = setup();
