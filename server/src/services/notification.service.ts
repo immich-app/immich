@@ -149,18 +149,18 @@ export class NotificationService extends BaseService {
   }
 
   @OnEvent({ name: 'LibraryCreate' })
-  onLibraryCreate() {
-    this.websocketRepository.serverSend('LibraryCreate');
+  onLibraryCreate(event: ArgOf<'LibraryCreate'>) {
+    this.websocketRepository.serverSend('LibraryCreate', event);
   }
 
   @OnEvent({ name: 'LibraryUpdate' })
-  onLibraryUpdate() {
-    this.websocketRepository.serverSend('LibraryUpdate');
+  onLibraryUpdate(event: ArgOf<'LibraryUpdate'>) {
+    this.websocketRepository.serverSend('LibraryUpdate', event);
   }
 
   @OnEvent({ name: 'LibraryDelete' })
-  onLibraryDelete() {
-    this.websocketRepository.serverSend('LibraryDelete');
+  onLibraryDelete(event: ArgOf<'LibraryDelete'>) {
+    this.websocketRepository.serverSend('LibraryDelete', event);
   }
 
   @OnEvent({ name: 'ConfigValidate', priority: -100 })

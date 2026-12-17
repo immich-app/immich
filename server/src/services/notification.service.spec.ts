@@ -144,22 +144,22 @@ describe(NotificationService.name, () => {
 
   describe('onLibraryCreate', () => {
     it('should relay the event to other servers', () => {
-      sut.onLibraryCreate();
-      expect(mocks.websocket.serverSend).toHaveBeenCalledWith('LibraryCreate');
+      sut.onLibraryCreate({ id: 'library-id' });
+      expect(mocks.websocket.serverSend).toHaveBeenCalledWith('LibraryCreate', { id: 'library-id' });
     });
   });
 
   describe('onLibraryUpdate', () => {
     it('should relay the event to other servers', () => {
-      sut.onLibraryUpdate();
-      expect(mocks.websocket.serverSend).toHaveBeenCalledWith('LibraryUpdate');
+      sut.onLibraryUpdate({ id: 'library-id' });
+      expect(mocks.websocket.serverSend).toHaveBeenCalledWith('LibraryUpdate', { id: 'library-id' });
     });
   });
 
   describe('onLibraryDelete', () => {
     it('should relay the event to other servers', () => {
-      sut.onLibraryDelete();
-      expect(mocks.websocket.serverSend).toHaveBeenCalledWith('LibraryDelete');
+      sut.onLibraryDelete({ id: 'library-id' });
+      expect(mocks.websocket.serverSend).toHaveBeenCalledWith('LibraryDelete', { id: 'library-id' });
     });
   });
 
