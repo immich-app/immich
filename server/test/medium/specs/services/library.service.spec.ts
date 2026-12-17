@@ -1439,6 +1439,20 @@ describe(LibraryService.name, () => {
     });
   });
 
+  describe('handleAssetRemoval', () => {
+    it('should trash an asset whose file was removed instead of deleting it', async () => {
+      const { sut, ctx } = setup();
+      const removed = await createFile(join(importPath, 'removed.jpg'));
+      const library = await ctx.createLibrary({ importPaths: [importPath] });
+      await ctx.scan(library.id);
+      await rm(removed);
+
+      await sut.handleAssetRemoval({ libraryId: library.id, paths: [removed] });
+
+      await expect(ctx.getAsset(removed)).resolves.toMatchObject({ isOffline: true, deletedAt: expect.any(Date) });
+    });
+  });
+
   describe('sidecar discovery during library scans', () => {
     it('should only associate with sidecars in the same directory across import paths', async () => {
       const { ctx } = setup();
