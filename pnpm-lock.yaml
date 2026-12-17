@@ -696,8 +696,8 @@ importers:
         specifier: 4.4.0
         version: 4.4.0
       exiftool-vendored:
-        specifier: ^39.0.0
-        version: 39.4.0
+        specifier: ^39.6.0
+        version: 39.6.0
       express:
         specifier: ^5.1.0
         version: 5.3.0(supports-color@7.2.0)
@@ -8337,13 +8337,26 @@ packages:
     resolution: {integrity: sha512-lHfNsnUytT2Yf5LMYjBosVN+HkpVtXsBi8jq9LN8vlb/c11yS5xY7l6pwG1RcRebuBD06AOLZ9RCCcAFJb+m2A==}
     os: [win32]
 
+  exiftool-vendored.exe@13.69.0:
+    resolution: {integrity: sha512-grPgFOqR9pcwnuTNiokY2GNbK3hpxzkSRv4VB0EGngqpgn/6L+KweGHSz70fTsPYsbBsxyhz9GklMg1UKe/Z5g==}
+    os: [win32]
+
   exiftool-vendored.pl@13.64.0:
     resolution: {integrity: sha512-NAaZhPJ1UFJKPrg3aIcajlgEVueQNWs2C8BFrAKKxCnQg8o+nIOKacP4jgB5RTCNT42UkVoE3fAxlyQif60y3A==}
     os: ['!win32']
     hasBin: true
 
+  exiftool-vendored.pl@13.69.0:
+    resolution: {integrity: sha512-tCbhL4cDt2PcYOmuXb0QX+njNNALqKECpMe4o+HhtV6KY7aCSvOyeb3rGpglXi9BSJeuMb7dTkKeER4twShAnw==}
+    os: ['!win32']
+    hasBin: true
+
   exiftool-vendored@39.4.0:
     resolution: {integrity: sha512-t8rwvqEPG7TTtW/8FQFJYAt9KlOAX2zePVPq6Ltvc2Be/wiWGMDU5MkOPnJnQ3hinuBgvoJBQhyJQ7ATNaTBhA==}
+    engines: {node: '>=22'}
+
+  exiftool-vendored@39.6.0:
+    resolution: {integrity: sha512-qM3cGibHvxz41ogjeGrvFOUCAm8yKjjWigMHX8AFJampPGEWO+I1kOQxLuumBU4yr2en/j3gc+DlHVVSrK/fog==}
     engines: {node: '>=22'}
 
   expand-template@2.0.3:
@@ -22309,7 +22322,12 @@ snapshots:
   exiftool-vendored.exe@13.64.0:
     optional: true
 
+  exiftool-vendored.exe@13.69.0:
+    optional: true
+
   exiftool-vendored.pl@13.64.0: {}
+
+  exiftool-vendored.pl@13.69.0: {}
 
   exiftool-vendored@39.4.0:
     dependencies:
@@ -22321,6 +22339,17 @@ snapshots:
       luxon: 3.7.2
     optionalDependencies:
       exiftool-vendored.exe: 13.64.0
+
+  exiftool-vendored@39.6.0:
+    dependencies:
+      '@photostructure/tz-lookup': 11.8.0
+      '@types/luxon': 3.7.6
+      batch-cluster: 19.6.0
+      exiftool-vendored.pl: 13.69.0
+      he: 1.2.0
+      luxon: 3.7.2
+    optionalDependencies:
+      exiftool-vendored.exe: 13.69.0
 
   expand-template@2.0.3: {}
 
