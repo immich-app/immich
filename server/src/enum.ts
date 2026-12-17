@@ -948,7 +948,7 @@ export enum JobName {
 
   LibraryDeleteCheck = 'LibraryDeleteCheck',
   LibraryDelete = 'LibraryDelete',
-  LibraryRemoveAsset = 'LibraryRemoveAsset',
+  LibraryOfflineAssets = 'LibraryOfflineAssets',
   LibrarySyncFilesQueueAll = 'LibrarySyncFilesQueueAll',
   LibrarySyncFiles = 'LibrarySyncFiles',
   LibraryScanQueueAll = 'LibraryScanQueueAll',
