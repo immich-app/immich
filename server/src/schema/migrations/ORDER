@@ -114,4 +114,5 @@
 1796659651844-MarkSetupCompleteForExistingInstances
 1797011494026-AddAssetVideoTimeBaseNum
 1797014469784-CreateAssetUploadTable
-1797153210882-AddAuthChallengeData
+1797515777101-RemoveAssetReplacePermission
+1797537848617-AddAuthChallengeData

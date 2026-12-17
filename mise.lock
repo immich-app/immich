@@ -658,39 +658,39 @@ profile = "minimal"
 targets = "aarch64-apple-ios,aarch64-apple-ios-sim,aarch64-linux-android,armv7-linux-androideabi,x86_64-apple-ios,x86_64-linux-android"
 
 [[tools.terragrunt]]
-version = "1.2.3"
+version = "1.2.4"
 backend = "aqua:gruntwork-io/terragrunt"
-specifiers = ["1.2.3"]
+specifiers = ["1.2.4"]
 
 [tools.terragrunt."platforms.linux-arm64"]
-checksum = "sha256:9080e4c36871f6222034179bdc6d6b22cd26b964dbfd9bccc47e10221bdcde8d"
+checksum = "sha256:2ee4042ef579cd6dbe5dd2adb8dd083c986165731c3d0f7e51be4cdb2baa0405"
 checksum_source = "mise-versions"
-url = "https://github.com/gruntwork-io/terragrunt/releases/download/v1.2.3/terragrunt_linux_arm64.tar.gz"
-url_api = "https://api.github.com/repos/gruntwork-io/terragrunt/releases/assets/792181434"
+url = "https://github.com/gruntwork-io/terragrunt/releases/download/v1.2.4/terragrunt_linux_arm64.tar.gz"
+url_api = "https://api.github.com/repos/gruntwork-io/terragrunt/releases/assets/827258475"
 
 [tools.terragrunt."platforms.linux-x64"]
-checksum = "sha256:f975736bb03ad3b0242df920a213656510e6294e507782453da01045c00bef41"
+checksum = "sha256:a1dcd0977c1553f4f9de047f51b9d48e45d618a9aa2505ef68afd161dc744f5f"
 checksum_source = "mise-versions"
-url = "https://github.com/gruntwork-io/terragrunt/releases/download/v1.2.3/terragrunt_linux_amd64.tar.gz"
-url_api = "https://api.github.com/repos/gruntwork-io/terragrunt/releases/assets/792178760"
+url = "https://github.com/gruntwork-io/terragrunt/releases/download/v1.2.4/terragrunt_linux_amd64.tar.gz"
+url_api = "https://api.github.com/repos/gruntwork-io/terragrunt/releases/assets/827257667"
 
 [tools.terragrunt."platforms.macos-arm64"]
-checksum = "sha256:1bf085e1f02497dbbd0a84b53f9e9da4e2f5674a79620455abfd2d93bd33d90c"
+checksum = "sha256:3ed59dd304d5f581419abfb0130a2b872b50eef7fe3e020c6faf3e7e802957c8"
 checksum_source = "mise-versions"
-url = "https://github.com/gruntwork-io/terragrunt/releases/download/v1.2.3/terragrunt_darwin_arm64.tar.gz"
-url_api = "https://api.github.com/repos/gruntwork-io/terragrunt/releases/assets/792174753"
+url = "https://github.com/gruntwork-io/terragrunt/releases/download/v1.2.4/terragrunt_darwin_arm64.tar.gz"
+url_api = "https://api.github.com/repos/gruntwork-io/terragrunt/releases/assets/827256001"
 
 [tools.terragrunt."platforms.macos-x64"]
-checksum = "sha256:e6d6770d33ece6cc3681e237d4ff3f6a92e5de35179679ac30cc80cb8fd7e339"
+checksum = "sha256:215ffc5cfaf170560890b9aa71efcf099840db3995ff6f79219c2b1809a74cb7"
 checksum_source = "mise-versions"
-url = "https://github.com/gruntwork-io/terragrunt/releases/download/v1.2.3/terragrunt_darwin_amd64.tar.gz"
-url_api = "https://api.github.com/repos/gruntwork-io/terragrunt/releases/assets/792173208"
+url = "https://github.com/gruntwork-io/terragrunt/releases/download/v1.2.4/terragrunt_darwin_amd64.tar.gz"
+url_api = "https://api.github.com/repos/gruntwork-io/terragrunt/releases/assets/827255127"
 
 [tools.terragrunt."platforms.windows-x64"]
-checksum = "sha256:80d83b9c4be9a47b4e733119ad4a396f6686f49cd1a15f6cdf87bc73d349cdff"
+checksum = "sha256:20c0fed0a62f88053bf78c062dd02136e6ffdbf3d6393d0481632c1b9ca27ea5"
 checksum_source = "mise-versions"
-url = "https://github.com/gruntwork-io/terragrunt/releases/download/v1.2.3/terragrunt_windows_amd64.exe.tar.gz"
-url_api = "https://api.github.com/repos/gruntwork-io/terragrunt/releases/assets/792186474"
+url = "https://github.com/gruntwork-io/terragrunt/releases/download/v1.2.4/terragrunt_windows_amd64.exe.tar.gz"
+url_api = "https://api.github.com/repos/gruntwork-io/terragrunt/releases/assets/827260292"
 
 [[tools.uv]]
 version = "0.8.15"

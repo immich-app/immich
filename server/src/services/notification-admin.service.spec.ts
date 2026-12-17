@@ -2,7 +2,6 @@ import { SystemConfig, defaults } from 'src/dtos/config.dto.js';
 import { EmailTemplate } from 'src/repositories/email.repository.js';
 import { Resource } from 'src/resource-paths.js';
 import { NotificationAdminService } from 'src/services/notification-admin.service.js';
-import { NotificationService } from 'src/services/notification.service.js';
 import { AuthFactory } from 'test/factories/auth.factory.js';
 import { UserFactory } from 'test/factories/user.factory.js';
 import { notificationStub } from 'test/fixtures/notification.stub.js';
@@ -28,12 +27,12 @@ const smtpTransport = Object.freeze<SystemConfig>({
   },
 });
 
-describe(NotificationService.name, () => {
-  let sut: NotificationService;
+describe(NotificationAdminService.name, () => {
+  let sut: NotificationAdminService;
   let mocks: ServiceMocks;
 
   beforeEach(() => {
-    ({ sut, mocks } = newTestService(NotificationService));
+    ({ sut, mocks } = newTestService(NotificationAdminService));
   });
 
   it('should work', () => {
@@ -47,10 +46,10 @@ describe(NotificationService.name, () => {
 
     it('should throw error if smtp validation fails', async () => {
       mocks.user.get.mockResolvedValue(userStub.admin);
-      mocks.email.verifySmtp.mockRejectedValue('');
+      mocks.email.verifySmtp.mockRejectedValue(new Error('getaddrinfo ENOTFOUND smtp.example.com'));
 
       await expect(sut.sendTestEmail('', smtpTransport.notifications.smtp)).rejects.toThrow(
-        'Failed to verify SMTP configuration',
+        'Failed to verify SMTP configuration: getaddrinfo ENOTFOUND smtp.example.com',
       );
     });
 

@@ -4106,6 +4106,43 @@ export type SyncUserV1 = {
     /** User profile changed at */
     profileChangedAt: string;
 };
+export type UploadAssetData = {
+    /** File creation date */
+    "file-created-at": string;
+    /** File modification date */
+    "file-modified-at": string;
+    /** iCloud identifier for assets from iOS devices */
+    "i-cloud-id"?: string;
+    /** Favorite status */
+    "is-favorite"?: boolean;
+    /** Live photo ID for assets from iOS devices */
+    "live-photo-video-id"?: string;
+    /** Original filename; non-ASCII names must be sent as a display string */
+    "original-file-name": string;
+    visibility?: AssetVisibility;
+};
+export type ValidationIssueDto = {
+    code: ValidationIssueCode;
+    /** Whether the value must equal the minimum/maximum (fixed length) */
+    exact?: boolean;
+    format?: ValidationFormat;
+    /** Whether the minimum or maximum is allowed itself */
+    inclusive?: boolean;
+    /** Maximum, for too_big */
+    maximum?: number;
+    /** English error message */
+    message: string;
+    /** Minimum, for too_small */
+    minimum?: number;
+    /** Path to the failed field, array indices as strings */
+    path: string[];
+};
+export type ValidationErrorResponseDto = {
+    /** Validation issues */
+    errors: ValidationIssueDto[];
+    /** Error message */
+    message: string;
+};
 /**
  * List all activities
  */
@@ -8112,7 +8149,7 @@ export function getUploadOptions(opts?: Oazapfts.RequestOpts) {
 /**
  * Start an upload
  */
-export function startUpload({ key, reprDigest, slug, uploadComplete, uploadDraftInteropVersion, uploadLength, xImmichAssetData }: {
+export function startUpload({ key, reprDigest, slug, uploadComplete, uploadDraftInteropVersion, uploadLength, xImmichAssetData, body }: {
     key?: string;
     reprDigest: string;
     slug?: string;
@@ -8120,16 +8157,22 @@ export function startUpload({ key, reprDigest, slug, uploadComplete, uploadDraft
     uploadDraftInteropVersion?: number;
     uploadLength?: number;
     xImmichAssetData: string;
+    body?: Blob;
 }, opts?: Oazapfts.RequestOpts) {
     return oazapfts.ok(oazapfts.fetchJson<{
+        status: 104;
+    } | {
         status: 200;
         data: AssetMediaResponseDto;
+    } | {
+        status: 201;
     }>(`/uploads${QS.query(QS.explode({
         key,
         slug
     }))}`, {
         ...opts,
         method: "POST",
+        body,
         headers: oazapfts.mergeHeaders(opts?.headers, {
             "repr-digest": reprDigest,
             "upload-complete": uploadComplete,
@@ -8185,6 +8228,10 @@ export function resumeUpload({ id, key, slug, uploadComplete, uploadLength, uplo
     return oazapfts.ok(oazapfts.fetchJson<{
         status: 200;
         data: AssetMediaResponseDto;
+    } | {
+        status: 204;
+    } | {
+        status: 409;
     }>(`/uploads/${encodeURIComponent(id)}${QS.query(QS.explode({
         key,
         slug
@@ -9090,7 +9137,7 @@ export enum JobName {
     FileMigrationQueueAll = "FileMigrationQueueAll",
     LibraryDeleteCheck = "LibraryDeleteCheck",
     LibraryDelete = "LibraryDelete",
-    LibraryRemoveAsset = "LibraryRemoveAsset",
+    LibraryOfflineAssets = "LibraryOfflineAssets",
     LibrarySyncFilesQueueAll = "LibrarySyncFilesQueueAll",
     LibrarySyncFiles = "LibrarySyncFiles",
     LibraryScanQueueAll = "LibraryScanQueueAll",
@@ -9285,4 +9332,25 @@ export enum UserMetadataKey {
     Preferences = "preferences",
     License = "license",
     Onboarding = "onboarding"
+}
+export enum ValidationIssueCode {
+    InvalidType = "invalid_type",
+    InvalidValue = "invalid_value",
+    InvalidUnion = "invalid_union",
+    InvalidElement = "invalid_element",
+    InvalidKey = "invalid_key",
+    InvalidFormat = "invalid_format",
+    TooSmall = "too_small",
+    TooBig = "too_big",
+    NotMultipleOf = "not_multiple_of",
+    UnrecognizedKeys = "unrecognized_keys",
+    Custom = "custom"
+}
+export enum ValidationFormat {
+    Email = "email",
+    Url = "url",
+    Uuid = "uuid",
+    Date = "date",
+    Datetime = "datetime",
+    Regex = "regex"
 }
