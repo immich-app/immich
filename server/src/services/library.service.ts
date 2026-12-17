@@ -223,7 +223,7 @@ export class LibraryService extends BaseService {
     const deletionHandler = async (path: string) => {
       this.logger.debug(`File unlink event received for ${path} in library ${library.id}`);
       await this.jobRepository.queue({
-        name: JobName.LibraryRemoveAsset,
+        name: JobName.LibraryOfflineAssets,
         data: { libraryId: library.id, paths: [path] },
       });
     };
@@ -650,8 +650,8 @@ export class LibraryService extends BaseService {
     return JobStatus.Success;
   }
 
-  @OnJob({ name: JobName.LibraryRemoveAsset, queue: QueueName.Library })
-  async handleAssetRemoval(job: JobOf<JobName.LibraryRemoveAsset>): Promise<JobStatus> {
+  @OnJob({ name: JobName.LibraryOfflineAssets, queue: QueueName.Library })
+  async handleOfflineAssets(job: JobOf<JobName.LibraryOfflineAssets>): Promise<JobStatus> {
     this.logger.verbose(`Offlining asset(s) ${job.paths} from library ${job.libraryId}`);
     for (const assetPath of job.paths) {
       const asset = await this.assetRepository.getByLibraryIdAndOriginalPath(job.libraryId, assetPath);

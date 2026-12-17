@@ -708,7 +708,7 @@ describe(LibraryService.name, () => {
         await sut.watchAll();
 
         expect(mocks.job.queue).toHaveBeenCalledWith({
-          name: JobName.LibraryRemoveAsset,
+          name: JobName.LibraryOfflineAssets,
           data: {
             libraryId: library.id,
             paths: [asset.originalPath],
