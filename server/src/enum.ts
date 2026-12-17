@@ -35,6 +35,7 @@ export enum ImmichHeader {
   CorrelationId = 'X-Correlation-ID',
   HlsInitSegment = 'x-immich-hls-msn',
   HlsPosition = 'x-immich-hls-pos',
+  AssetData = 'x-immich-asset-data',
 }
 
 export enum ImmichQuery {
@@ -930,6 +931,8 @@ export enum JobName {
   AssetFileMigration = 'AssetFileMigration',
   AssetGenerateThumbnailsQueueAll = 'AssetGenerateThumbnailsQueueAll',
   AssetGenerateThumbnails = 'AssetGenerateThumbnails',
+  AssetUploadCleanup = 'AssetUploadCleanup',
+  AssetUploadCleanupQueueAll = 'AssetUploadCleanupQueueAll',
 
   AuditTableCleanup = 'AuditTableCleanup',
 
@@ -1322,6 +1325,7 @@ export enum ApiTag {
   Tags = 'Tags',
   Timeline = 'Timeline',
   Trash = 'Trash',
+  Upload = 'Upload',
   UsersAdmin = 'Users (admin)',
   Users = 'Users',
   Views = 'Views',
@@ -1370,6 +1374,7 @@ export enum ServerFeatureLevel {
   Passkeys = 2,
   SyncPendingReset = 3,
   AlbumPinning = 4,
+  ResumableUploads = 5,
 }
 
 export const ServerFeatureLevelSchema = z
@@ -1379,3 +1384,27 @@ export const ServerFeatureLevelSchema = z
     id: 'ServerFeatureLevel',
     ...asIntegerEnum(ServerFeatureLevel),
   });
+
+const validationIssueCodes: Record<z.core.$ZodIssueCode, true> = {
+  invalid_type: true,
+  invalid_value: true,
+  invalid_union: true,
+  invalid_element: true,
+  invalid_key: true,
+  invalid_format: true,
+  too_small: true,
+  too_big: true,
+  not_multiple_of: true,
+  unrecognized_keys: true,
+  custom: true,
+};
+
+export const ValidationIssueCodeSchema = z
+  .enum(Object.keys(validationIssueCodes) as z.core.$ZodIssueCode[])
+  .describe('Zod issue code')
+  .meta({ id: 'ValidationIssueCode' });
+
+export const ValidationFormatSchema = z
+  .enum(['email', 'url', 'uuid', 'date', 'datetime', 'regex'] as const satisfies z.core.$ZodStringFormats[])
+  .describe('Format that failed, for invalid_format')
+  .meta({ id: 'ValidationFormat' });
