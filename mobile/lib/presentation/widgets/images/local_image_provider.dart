@@ -173,8 +173,10 @@ class LocalFullImageProvider extends ImageProvider<LocalFullImageProvider> {
     }
 
     var previewIsOriginal = false;
+    var previewSizeBytes = 0;
     await for (final info in previews) {
       previewIsOriginal = info.image.width == key.width && info.image.height == key.height;
+      previewSizeBytes = info.sizeBytes;
       yield info;
     }
 
@@ -188,6 +190,7 @@ class LocalFullImageProvider extends ImageProvider<LocalFullImageProvider> {
 
     if (previewIsOriginal) {
       loader.isFinished = true;
+      loader.isTooLarge = previewSizeBytes > kLargeDecodedImageBytes;
       return;
     }
 

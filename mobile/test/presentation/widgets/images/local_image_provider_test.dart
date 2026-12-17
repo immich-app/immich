@@ -198,5 +198,58 @@ void main() {
       // closing it keeps the image cached, so the load counted as finished
       expect(PaintingBinding.instance.imageCache.statusForKey(provider).tracked, isTrue);
     });
+
+    testWidgets('drops a full size preview over 100 MiB once nothing shows it', (tester) async {
+      final context = await PresentationContext.create();
+      addTearDown(context.dispose);
+      addTearDown(PaintingBinding.instance.imageCache.clear);
+      await SettingsRepository.instance.write(SettingsKey.imageLoadOriginal, true);
+      final imageCache = PaintingBinding.instance.imageCache;
+      final (thumbnail, preview) = (await tester.runAsync(
+        () async => (await createTestImage(), await createTestImage(width: 5121, height: 5121)),
+      ))!;
+      const previewKey = LocalFullImageProvider(
+        id: 'asset-1',
+        assetType: AssetType.image,
+        size: Size(400, 800),
+        isAnimated: false,
+        width: 5121,
+        height: 5121,
+        previewOnly: true,
+      );
+      const provider = LocalFullImageProvider(
+        id: 'asset-1',
+        assetType: AssetType.image,
+        size: Size(400, 800),
+        isAnimated: false,
+        width: 5121,
+        height: 5121,
+      );
+      final previewListener = ImageStreamListener((image, _) => image.dispose());
+      late int shownWidth;
+      final listener = ImageStreamListener((image, _) {
+        shownWidth = image.image.width;
+        image.dispose();
+      });
+
+      imageCache.putIfAbsent(
+        const LocalThumbProvider(id: 'asset-1', assetType: AssetType.image),
+        () => OneFrameImageStreamCompleter(Future.value(ImageInfo(image: thumbnail))),
+      );
+      final previewStream = imageCache.putIfAbsent(
+        previewKey,
+        () => OneFrameImageStreamCompleter(Future.value(ImageInfo(image: preview))),
+      )!;
+      previewStream.addListener(previewListener);
+      final stream = provider.resolve(ImageConfiguration.empty);
+      stream.addListener(listener);
+      await tester.pump();
+      expect(shownWidth, 5121);
+      expect(imageCache.statusForKey(provider).tracked, isTrue);
+
+      previewStream.removeListener(previewListener);
+      stream.removeListener(listener);
+      expect(imageCache.statusForKey(provider).untracked, isTrue);
+    });
   });
 }
