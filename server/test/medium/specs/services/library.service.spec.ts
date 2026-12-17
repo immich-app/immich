@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { StorageCore } from 'src/cores/storage.core.js';
 import type { SystemConfig } from 'src/dtos/config.dto.js';
-import { AssetFileType, AssetStatus, AssetType, JobName, JobStatus } from 'src/enum.js';
+import { AssetFileType, AssetStatus, AssetType, ChecksumAlgorithm, JobName, JobStatus } from 'src/enum.js';
 import { AssetJobRepository } from 'src/repositories/asset-job.repository.js';
 import { AssetRepository } from 'src/repositories/asset.repository.js';
 import { CronRepository } from 'src/repositories/cron.repository.js';
@@ -56,9 +56,12 @@ const createFilesAcrossBatches = async (folder: string) => {
   return filePaths;
 };
 
+type FileEvent = 'add' | 'change';
+
 class LibraryTestContext extends MediumTestContext<typeof LibraryService> {
   private metadataService: MetadataService;
   private queued: JobItem[] = [];
+  private watchedFileEvents: [FileEvent, string][] = [];
 
   constructor(database: Kysely<DB>) {
     super(LibraryService, {
@@ -130,6 +133,68 @@ class LibraryTestContext extends MediumTestContext<typeof LibraryService> {
 
   getQueued() {
     return this.getMock(JobRepository).queue.mock.calls.map(([job]) => job);
+  }
+
+  getQueuedRefreshes() {
+    return this.getMock(JobRepository)
+      .queueAll.mock.calls.flatMap(([jobs]) => jobs)
+      .filter((job) => job.name === JobName.SidecarCheck);
+  }
+
+  async startWatching() {
+    const storage = this.get(StorageRepository);
+    const watch = storage.watch.bind(storage);
+    vitest.spyOn(storage, 'watch').mockImplementation((paths, options, events) =>
+      watch(paths, options, {
+        ...events,
+        onAdd: (path) => {
+          this.watchedFileEvents.push(['add', path]);
+          events.onAdd?.(path);
+        },
+        onChange: (path) => {
+          this.watchedFileEvents.push(['change', path]);
+          events.onChange?.(path);
+        },
+      }),
+    );
+    this.getMock(DatabaseRepository).tryLock.mockResolvedValue(true);
+    await this.sut.onConfigInit({ newConfig: systemConfigStub.libraryWatchEnabled as SystemConfig });
+    this.getMock(JobRepository).queue.mockClear();
+    this.getMock(JobRepository).queueAll.mockClear();
+  }
+
+  async observeFileEvent(event: FileEvent, libraryId: string, filePath: string) {
+    const modifiedAt = new Date();
+    await writeFile(filePath, 'modified');
+    await utimes(filePath, modifiedAt, modifiedAt);
+    await vitest.waitFor(() => expect(this.watchedFileEvents).toContainEqual([event, filePath]), {
+      timeout: 20_000,
+      interval: 100,
+    });
+    await this.waitForWatcherToSettle(libraryId, filePath);
+    for (const job of this.getQueued()) {
+      if (job.name === JobName.LibrarySyncFiles) {
+        await this.sut.handleSyncFiles(job.data);
+      }
+    }
+  }
+
+  private async waitForWatcherToSettle(libraryId: string, filePath: string) {
+    let previous = await this.snapshotWatcherEffects(libraryId, filePath);
+    for (let quietChecks = 0; quietChecks < 10;) {
+      await new Promise((resolve) => setTimeout(resolve, 100));
+      const current = await this.snapshotWatcherEffects(libraryId, filePath);
+      quietChecks = current === previous ? quietChecks + 1 : 0;
+      previous = current;
+    }
+  }
+
+  private async snapshotWatcherEffects(libraryId: string, filePath: string) {
+    return JSON.stringify([
+      this.getMock(JobRepository).queue.mock.calls.length,
+      this.getMock(JobRepository).queueAll.mock.calls.length,
+      await this.get(AssetRepository).getByLibraryIdAndOriginalPath(libraryId, filePath),
+    ]);
   }
 
   /** Runs a library scan through every library job it queues, and returns the jobs and events it leaves for other services */
@@ -1347,6 +1412,116 @@ describe(LibraryService.name, () => {
         await sut.onShutdown();
       }
     });
+  });
+
+  describe('watch file add and change events', () => {
+    const trashedAt = new Date('2024-01-01T00:00:00.000Z');
+    const offlinedAt = new Date('2024-02-01T00:00:00.000Z');
+    const online = { isOffline: false, status: AssetStatus.Active, deletedAt: null };
+    const onlineInTrash = { isOffline: false, status: AssetStatus.Trashed, deletedAt: trashedAt };
+    const offlineBeingDeleted = { isOffline: true, status: AssetStatus.Deleted, deletedAt: offlinedAt };
+
+    const cases = [
+      {
+        state: 'there is no asset',
+        action: 'import the file',
+        assetBefore: undefined,
+        assetAfter: online,
+        shouldRefresh: true,
+      },
+      {
+        state: 'the asset is online',
+        action: 'refresh the asset',
+        assetBefore: online,
+        assetAfter: online,
+        shouldRefresh: true,
+      },
+      {
+        state: 'the asset is trashed',
+        action: 'refresh the asset in the trash',
+        assetBefore: onlineInTrash,
+        assetAfter: onlineInTrash,
+        shouldRefresh: true,
+      },
+      {
+        state: 'the asset is offline',
+        action: 'bring the asset back online',
+        assetBefore: { isOffline: true, status: AssetStatus.Active, deletedAt: offlinedAt },
+        assetAfter: online,
+        shouldRefresh: false,
+      },
+      {
+        state: 'the asset is offline and trashed',
+        action: 'bring the asset online in the trash',
+        assetBefore: { isOffline: true, status: AssetStatus.Trashed, deletedAt: trashedAt },
+        assetAfter: onlineInTrash,
+        shouldRefresh: false,
+      },
+      {
+        state: 'the asset is offline and being deleted',
+        action: 'leave the asset alone',
+        assetBefore: offlineBeingDeleted,
+        assetAfter: offlineBeingDeleted,
+        shouldRefresh: false,
+      },
+    ];
+
+    it.each((['add', 'change'] as const).flatMap((event) => cases.map((testCase) => ({ ...testCase, event }))))(
+      'should $action on a file $event event when $state',
+      { timeout: 30_000 },
+      async ({ event, assetBefore, assetAfter, shouldRefresh }) => {
+        const { sut, ctx } = setup();
+        const assetPath = join(importPath, 'asset.png');
+        await (event === 'add' ? mkdir(importPath, { recursive: true }) : createFile(assetPath));
+        const library = await ctx.createLibrary({ importPaths: [importPath] });
+        if (assetBefore) {
+          await ctx.newAsset({
+            ownerId: library.ownerId,
+            libraryId: library.id,
+            originalPath: assetPath,
+            isExternal: true,
+            checksum: ctx.get(CryptoRepository).hashSha1(`path:${assetPath}`),
+            checksumAlgorithm: ChecksumAlgorithm.sha1Path,
+            fileModifiedAt,
+            ...assetBefore,
+          });
+        }
+
+        try {
+          await ctx.startWatching();
+          await ctx.observeFileEvent(event, library.id, assetPath);
+
+          const asset = await ctx.get(AssetRepository).getByLibraryIdAndOriginalPath(library.id, assetPath);
+          expect(asset).toEqual(expect.objectContaining(assetAfter));
+          expect(ctx.getQueuedRefreshes()).toEqual(
+            shouldRefresh ? [{ name: JobName.SidecarCheck, data: { id: asset!.id, source: 'upload' } }] : [],
+          );
+        } finally {
+          await sut.onShutdown();
+        }
+      },
+    );
+
+    it.each(['add', 'change'] as const)(
+      'should ignore a file %s event for an unsupported file',
+      { timeout: 30_000 },
+      async (event) => {
+        const { sut, ctx } = setup();
+        const filePath = join(importPath, 'asset.xyz');
+        await (event === 'add' ? mkdir(importPath, { recursive: true }) : createFile(filePath));
+        const library = await ctx.createLibrary({ importPaths: [importPath] });
+
+        try {
+          await ctx.startWatching();
+          await ctx.observeFileEvent(event, library.id, filePath);
+
+          await expect(ctx.getAssetPaths(library.id)).resolves.toEqual([]);
+          expect(ctx.getQueued()).toEqual([]);
+        } finally {
+          await sut.onShutdown();
+        }
+      },
+    );
   });
 
   describe('handleQueueSyncFiles', () => {
