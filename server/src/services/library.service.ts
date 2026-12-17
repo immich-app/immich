@@ -184,17 +184,32 @@ export class LibraryService extends BaseService {
     await (this.watchLibraries ? this.watchAll() : this.unwatchAll());
   }
 
+  @OnEvent({ name: 'LibraryCreate', workers: [ImmichWorker.Microservices], server: true })
+  async onLibraryCreate({ id }: ArgOf<'LibraryCreate'>) {
+    await this.watch(id);
+  }
+
+  @OnEvent({ name: 'LibraryUpdate', workers: [ImmichWorker.Microservices], server: true })
+  async onLibraryUpdate({ id }: ArgOf<'LibraryUpdate'>) {
+    await this.watch(id);
+  }
+
+  @OnEvent({ name: 'LibraryDelete', workers: [ImmichWorker.Microservices], server: true })
+  async onLibraryDelete({ id }: ArgOf<'LibraryDelete'>) {
+    await this.unwatch(id);
+  }
+
   private async watch(id: string): Promise<boolean> {
     if (!this.watchLibraries) {
       return false;
     }
 
+    await this.unwatch(id);
+
     const library = await this.findOrFail(id);
     if (library.importPaths.length === 0) {
       return false;
     }
-
-    await this.unwatch(id);
 
     this.logger.log(`Starting to watch library ${library.id} with import path(s) ${library.importPaths}`);
 
@@ -349,7 +364,7 @@ export class LibraryService extends BaseService {
     });
 
     this.resourceRepository.send({ userIds: await this.userRepository.getAdminIds(), changed: [Resource.libraries()] });
-    await this.eventRepository.emit('LibraryCreate');
+    await this.eventRepository.emit('LibraryCreate', { id: library.id });
     return mapLibrary(library);
   }
 
@@ -460,16 +475,12 @@ export class LibraryService extends BaseService {
       userIds: await this.userRepository.getAdminIds(),
       changed: [Resource.library({ id })],
     });
-    await this.eventRepository.emit('LibraryUpdate');
+    await this.eventRepository.emit('LibraryUpdate', { id });
     return mapLibrary(library);
   }
 
   async delete(id: string) {
     await this.findOrFail(id);
-
-    if (this.watchLibraries) {
-      await this.unwatch(id);
-    }
 
     await this.libraryRepository.softDelete(id);
     this.resourceRepository.send({
@@ -478,7 +489,7 @@ export class LibraryService extends BaseService {
     });
     await this.jobRepository.queue({ name: JobName.LibraryDelete, data: { id } });
 
-    await this.eventRepository.emit('LibraryDelete');
+    await this.eventRepository.emit('LibraryDelete', { id });
   }
 
   @OnJob({ name: JobName.LibraryDelete, queue: QueueName.Library })
