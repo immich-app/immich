@@ -393,9 +393,20 @@ export class LibraryService extends BaseService {
       }),
     );
 
-    const assetIds = await this.assetRepository.createAll(assetImports);
+    const imported = await this.assetRepository.createAll(assetImports);
+    const assetIds = imported.map(({ id }) => id);
+    const importedPaths = new Set(imported.map(({ originalPath }) => originalPath));
+    const existingPaths = assetImports
+      .map(({ originalPath }) => originalPath)
+      .filter((originalPath) => !importedPaths.has(originalPath));
+    const offlineIds = await this.assetRepository.getOfflineIds(job.libraryId, existingPaths);
+    if (offlineIds.length > 0) {
+      await this.assetRepository.setOnline(offlineIds);
+    }
 
-    this.logger.log(`Imported ${assetIds.length} file(s) into library ${job.libraryId}`);
+    this.logger.log(
+      `Imported ${assetIds.length} file(s) and onlined ${offlineIds.length} asset(s) in library ${job.libraryId}`,
+    );
 
     await Promise.all(
       assetIds.map((assetId) =>

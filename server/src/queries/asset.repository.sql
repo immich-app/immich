@@ -548,6 +548,17 @@ where
   "id" = any ($3::uuid[])
   and "createdAt" < $4
 
+-- AssetRepository.getOfflineIds
+select
+  "id"
+from
+  "asset"
+where
+  "libraryId" = $1::uuid
+  and "originalPath" in ($2)
+  and "isOffline" = $3
+  and "status" != $4
+
 -- AssetRepository.setOnline
 update "asset"
 set
