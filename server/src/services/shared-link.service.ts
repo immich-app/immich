@@ -16,7 +16,7 @@ import { Permission, SharedLinkType } from 'src/enum.js';
 import { Resource } from 'src/resource-paths.js';
 import { BaseService } from 'src/services/base.service.js';
 import { asDateTimeString } from 'src/utils/date.js';
-import { OpenGraphTags, findOrFail, getExternalDomain } from 'src/utils/misc.js';
+import { OpenGraphTags, findOrFail, getSharedLinkDomain } from 'src/utils/misc.js';
 
 @Injectable()
 export class SharedLinkService extends BaseService {
@@ -255,7 +255,7 @@ export class SharedLinkService extends BaseService {
     return {
       title: sharedLink.album ? sharedLink.album.albumName : 'Public Share',
       description: sharedLink.description || `${assetCount} shared photos & videos`,
-      imageUrl: new URL(imagePath, getExternalDomain(config.server, defaultDomain)).href,
+      imageUrl: new URL(imagePath, getSharedLinkDomain(config.server, defaultDomain)).href,
     };
   }
 

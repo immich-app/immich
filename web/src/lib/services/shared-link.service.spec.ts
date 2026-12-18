@@ -3,7 +3,7 @@ import { factory } from '#test/unit/factories.ts';
 
 vi.mock(import('#lib/queries/client.js'), async (importOriginal) => ({
   ...(await importOriginal()),
-  readPreloadedQuery: vi.fn().mockReturnValue({ server: { externalDomain: 'http://localhost:2283' } }),
+  readPreloadedQuery: vi.fn().mockReturnValue({ server: { sharedLinkDomain: 'http://localhost:2283' } }),
 }));
 
 describe('SharedLinkService', () => {

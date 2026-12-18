@@ -399,6 +399,8 @@ export type AdminConfigServerDto = {
     loginPageMessage: string;
     /** Public users */
     publicUsers: boolean;
+    /** Shared link domain */
+    sharedLinkDomain: string;
 };
 export type AdminConfigStorageTemplateDto = {
     /** Enabled */
@@ -1782,6 +1784,8 @@ export type UserConfigServerDto = {
     loginPageMessage: string;
     /** Public users */
     publicUsers: boolean;
+    /** Shared link domain */
+    sharedLinkDomain: string;
 };
 export type UserConfigTrashDto = {
     /** Days */
@@ -3002,6 +3006,8 @@ export type ServerConfigDto = {
     oauthButtonText: string;
     /** Whether public user registration is enabled */
     publicUsers: boolean;
+    /** Shared link domain URL */
+    sharedLinkDomain: string;
     /** Number of days before trashed assets are permanently deleted */
     trashDays: number;
     /** Delay in days before deleted users are permanently removed */
