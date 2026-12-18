@@ -5,6 +5,7 @@ import { adjacentAsset, adjacentYearMonths, yearMonthOf, yearMonthsOf } from '#t
 import type { App } from '#test/medium/app.ts';
 import { expect, test } from '#test/medium/fixtures.ts';
 import { AssetTypeEnum, AssetVisibility, type AssetResponseDto } from '@immich/sdk';
+import type { Page } from '@playwright/test';
 
 const addLivePhotoCandidates = (data: MockData) => {
   const photo = factory.asset({ fileCreatedAt: '2025-06-01T12:00:00.000Z' });
@@ -713,6 +714,40 @@ test.describe('timeline', () => {
       await app.sidebar.photosLink.click();
       await expect(app.timeline.thumbnail(asset)).toBeInViewport();
     });
+
+    test('the delete key trashes the selection', async ({ page, data, api, app }) => {
+      const [asset, other] = data.addTimeline({ years: 1 });
+      await page.goto(Route.photos());
+      await app.timeline.select(asset);
+
+      await page.keyboard.press('Delete');
+
+      await expect(app.timeline.thumbnail(asset)).toHaveCount(0);
+      await expect(app.timeline.thumbnail(other)).toBeVisible();
+      expect(api.deleteAssets).toHaveBeenCalledWith({ body: { force: false, ids: [asset.id] } });
+    });
+
+    for (const { name, run } of [
+      {
+        name: 'the delete button',
+        run: (_: Page, app: App) => app.timeline.selectionBar.permanentlyDelete(),
+      },
+      { name: 'the delete key', run: (page: Page) => page.keyboard.press('Delete') },
+    ]) {
+      test(`with trash disabled ${name} permanently deletes after confirmation`, async ({ page, data, api, app }) => {
+        data.userConfig.trash.enabled = false;
+        const [asset, other] = data.addTimeline({ years: 1 });
+        await page.goto(Route.photos());
+        await app.timeline.select(asset);
+
+        await run(page, app);
+        await app.dialogButton('delete').click();
+
+        await expect(app.timeline.thumbnail(asset)).toHaveCount(0);
+        await expect(app.timeline.thumbnail(other)).toBeVisible();
+        expect(api.deleteAssets).toHaveBeenCalledWith({ body: { force: true, ids: [asset.id] } });
+      });
+    }
 
     test('trash from album, restore from /trash', async ({ page, data, api, app }) => {
       data.addTimeline({ years: 2 });

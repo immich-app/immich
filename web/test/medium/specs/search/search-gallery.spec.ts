@@ -138,6 +138,27 @@ test.describe('search gallery viewer', () => {
     expect(api.deleteAssets).toHaveBeenCalledWith({ body: { ids: [asset.id], force: false } });
   });
 
+  test('with trash disabled the delete key permanently deletes after confirmation', async ({
+    page,
+    data,
+    api,
+    app,
+  }) => {
+    data.userConfig.trash.enabled = false;
+    const [asset, other] = setup();
+    data.addAssets([asset, other]);
+    await page.goto(Route.search({ originalFileName: 'test' }));
+    await app.timeline.select(asset);
+
+    await page.keyboard.press('Delete');
+    await app.dialogButton('delete').click();
+
+    await expect(app.timeline.thumbnail(asset)).toHaveCount(0);
+    await expect(app.timeline.thumbnail(other)).toBeVisible();
+    expect(api.searchAssets).toHaveBeenCalledWith({ body: expect.objectContaining({ originalFileName: 'test' }) });
+    expect(api.deleteAssets).toHaveBeenCalledWith({ body: { ids: [asset.id], force: true } });
+  });
+
   test('archiving advances to the next result and drops it from the grid', async ({ page, data, api, app }) => {
     const [archived, next] = setup();
     data.addAssets([archived, next]);
