@@ -55,7 +55,7 @@ test('a group that fails to resolve stays', async ({ data, router, render, settl
 
 test('a group that fails to stack stays', async ({ data, router, render, settle, api, logger, app }) => {
   data.addDuplicates([factory.asset(), factory.asset()]).addDuplicates([factory.asset(), factory.asset()]);
-  api.on({ updateAssets: () => ({ status: 500, json: { message: 'Unable to update', statusCode: 500 } }) });
+  api.on({ updateAssets: () => ({ status: 500, json: { message: 'Unable to update' } }) });
   await router.goto(Route.duplicatesUtility());
   await render(Page, load);
 

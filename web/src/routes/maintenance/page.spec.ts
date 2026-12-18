@@ -72,7 +72,7 @@ test('reports the server restart once maintenance has ended', async ({ data, ren
 
 test('renders without a toast when the login fails', async ({ render, api, app }) => {
   const danger = vi.spyOn(toastManager, 'danger');
-  api.on({ maintenanceLogin: () => ({ status: 401, json: { message: 'Invalid token', statusCode: 401 } }) });
+  api.on({ maintenanceLogin: () => ({ status: 401, json: { message: 'Invalid token' } }) });
   history.replaceState({}, '', '?token=invalid');
   await render(Page, load);
 
@@ -116,7 +116,7 @@ test('accepts backups from the current server version', async ({ data, render, s
 });
 
 test('flags every backup when the server version is unknown', async ({ data, render, settle, api, app }) => {
-  api.on({ getServerVersion: () => ({ status: 500, json: { message: 'Server error', statusCode: 500 } }) });
+  api.on({ getServerVersion: () => ({ status: 500, json: { message: 'Server error' } }) });
   data.backups.backups.push({ filename: currentBackup, filesize: 1024, timezone: 'UTC' });
   data.setMaintenanceStatus({ action: MaintenanceAction.SelectDatabaseRestore, active: true });
   history.replaceState({}, '', '?token=secret');
