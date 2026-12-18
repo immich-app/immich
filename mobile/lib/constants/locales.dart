@@ -7,6 +7,7 @@ const Map<String, Locale> locales = {
   'English (en)': Locale('en'),
   // Additional locales
   'Arabic (ar)': Locale('ar'),
+  'Azerbaijani (az)': Locale('az'),
   'Basque (eu)': Locale('eu'),
   'Belarusian (be)': Locale('be'),
   'Bengali (bn)': Locale('bn'),
