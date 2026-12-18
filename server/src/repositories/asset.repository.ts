@@ -457,14 +457,33 @@ export class AssetRepository {
     if (assets.length === 0) {
       return [];
     }
-    return this.db
-      .insertInto('asset')
-      .values(assets)
-      .onConflict((oc) =>
-        oc.columns(['ownerId', 'libraryId', 'checksum']).where('libraryId', 'is not', null).doNothing(),
+    const inserted = await this.db
+      .with('inserted', (qb) =>
+        qb
+          .insertInto('asset')
+          .values(assets)
+          .onConflict((oc) =>
+            oc
+              .columns(['ownerId', 'libraryId', 'checksum'])
+              .where('libraryId', 'is not', null)
+              .doUpdateSet((eb) => ({
+                isOffline: false,
+                deletedAt: eb
+                  .case()
+                  .when('asset.status', '=', sql.lit(AssetStatus.Trashed))
+                  .then(eb.ref('asset.deletedAt'))
+                  .end(),
+              }))
+              .where('asset.isOffline', '=', true)
+              .where('asset.status', '!=', AssetStatus.Deleted),
+          )
+          .returning(['id', sql<boolean>`xmax = 0`.as('isNew')]),
       )
-      .returning(['id', 'originalPath'])
+      .selectFrom('inserted')
+      .select('id')
+      .where('isNew', '=', true)
       .execute();
+    return inserted.map(({ id }) => id);
   }
 
   @GenerateSql({ params: [DummyValue.UUID, { year: 2000, day: 1, month: 1 }] })
@@ -1135,23 +1154,6 @@ export class AssetRepository {
       .where('id', '=', anyUuid(ids))
       .where('createdAt', '<', createdBefore)
       .execute();
-  }
-
-  @GenerateSql({ params: [DummyValue.UUID, [DummyValue.STRING]] })
-  async getOfflineIds(libraryId: string, originalPaths: string[]) {
-    if (originalPaths.length === 0) {
-      return [];
-    }
-
-    const assets = await this.db
-      .selectFrom('asset')
-      .select('id')
-      .where('libraryId', '=', asUuid(libraryId))
-      .where('originalPath', 'in', originalPaths)
-      .where('isOffline', '=', true)
-      .where('status', '!=', AssetStatus.Deleted)
-      .execute();
-    return assets.map(({ id }) => id);
   }
 
   @GenerateSql({ params: [[DummyValue.UUID]] })

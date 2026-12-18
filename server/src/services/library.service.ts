@@ -393,25 +393,12 @@ export class LibraryService extends BaseService {
       }),
     );
 
-    const imported = await this.assetRepository.createAll(assetImports);
-    const assetIds = imported.map(({ id }) => id);
-    const importedPaths = new Set(imported.map(({ originalPath }) => originalPath));
-    const existingPaths = assetImports
-      .map(({ originalPath }) => originalPath)
-      .filter((originalPath) => !importedPaths.has(originalPath));
-    const offlineIds = await this.assetRepository.getOfflineIds(job.libraryId, existingPaths);
-    if (offlineIds.length > 0) {
-      await this.assetRepository.setOnline(offlineIds);
-    }
+    const assetIds = await this.assetRepository.createAll(assetImports);
 
-    this.logger.log(
-      `Imported ${assetIds.length} file(s) and onlined ${offlineIds.length} asset(s) in library ${job.libraryId}`,
-    );
+    this.logger.log(`Imported ${assetIds.length} file(s) into library ${job.libraryId}`);
 
     await Promise.all(
-      assetIds.map((assetId) =>
-        this.eventRepository.emit('AssetCreate', { asset: { id: assetId, ownerId: library.ownerId } }),
-      ),
+      assetIds.map((id) => this.eventRepository.emit('AssetCreate', { asset: { id, ownerId: library.ownerId } })),
     );
 
     await this.queuePostSyncJobs(assetIds);
