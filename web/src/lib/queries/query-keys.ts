@@ -150,7 +150,6 @@ export const QueryKeys = {
   server: () => ['server'],
   serverAbout: () => [...QueryKeys.server(), 'about'],
   serverConfig: () => [...QueryKeys.server(), 'config'],
-  serverFeatures: () => [...QueryKeys.server(), 'features'],
   serverLicense: () => [...QueryKeys.server(), 'license'],
   serverMediaTypes: () => [...QueryKeys.server(), 'media-types'],
   serverStatistics: () => [...QueryKeys.server(), 'statistics'],
