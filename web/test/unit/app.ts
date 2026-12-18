@@ -230,6 +230,7 @@ export const createApp = () => {
       keepAllButton: button('keep_all').first(),
       groupPosition: (current: number, total: number) => page.getByText(`${current} / ${total}`),
       emptyMessage: page.getByText('no_duplicates_found'),
+      infoRows: (name: string) => page.getByTestId('info-row').filter({ has: page.getByText(name, { exact: true }) }),
     },
     tags: {
       createButton: button('create_tag'),

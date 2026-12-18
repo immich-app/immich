@@ -109,3 +109,17 @@ test('keep all clears every group without trashing', async ({ data, router, rend
   expect(api.resolveDuplicates).not.toHaveBeenCalled();
   await expect.element(app.duplicates.emptyMessage).toBeVisible();
 });
+
+test('info rows show a tooltip on hover', async ({ data, router, render, app }) => {
+  const assets = [factory.asset(), factory.asset()];
+  data.addDuplicates(assets);
+  await router.goto(Route.duplicatesUtility());
+  await render(Page, load);
+
+  await expect
+    .element(app.duplicates.infoRows('path').first(), { message: 'path row should use full path as tooltip' })
+    .toHaveAttribute('title', 'full_path');
+  await expect
+    .element(app.duplicates.infoRows('file_size').first(), { message: 'other rows should fall back to their label' })
+    .toHaveAttribute('title', 'file_size');
+});
