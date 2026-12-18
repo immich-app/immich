@@ -1,11 +1,13 @@
 import { queryClient } from '#lib/queries/client.ts';
 import { QueryKeys } from '#lib/queries/query-keys.ts';
 import {
+  AssetOrder,
+  AssetVisibility,
+  SearchOrderField,
   getAssetsByCity,
   getExploreData,
   getSearchSuggestions,
   searchAssets,
-  searchLargeAssets,
   searchPerson,
   searchPlaces,
   searchSmart,
@@ -54,8 +56,8 @@ export const getAssetsByCityQuery = () =>
   });
 
 const searchResultsOptions = {
-  initialPageParam: 1,
-  getNextPageParam: ({ assets }: SearchResponseDto) => (assets.nextPage ? Number(assets.nextPage) : undefined),
+  initialPageParam: undefined as string | undefined,
+  getNextPageParam: ({ assets }: SearchResponseDto) => assets.nextCursor ?? undefined,
   staleTime: 0,
   gcTime: 0,
   refetchOnWindowFocus: false,
@@ -67,18 +69,18 @@ export const searchAssetsQuery = (dto: MetadataSearchDto) =>
   infiniteQueryOptions({
     ...searchResultsOptions,
     queryKey: QueryKeys.searchMetadata(dto),
-    queryFn: ({ pageParam, signal }) => searchAssets({ metadataSearchDto: { ...dto, page: pageParam } }, { signal }),
+    queryFn: ({ pageParam, signal }) => searchAssets({ metadataSearchDto: { ...dto, cursor: pageParam } }, { signal }),
   });
 
 export const searchSmartQuery = (dto: SmartSearchDto) =>
   infiniteQueryOptions({
     ...searchResultsOptions,
     queryKey: QueryKeys.searchSmart(dto),
-    queryFn: ({ pageParam, signal }) => searchSmart({ smartSearchDto: { ...dto, page: pageParam } }, { signal }),
+    queryFn: ({ pageParam, signal }) => searchSmart({ smartSearchDto: { ...dto, cursor: pageParam } }, { signal }),
   });
 
 export const updateSearchResults = (queryKey: QueryKey, update: (assets: AssetResponseDto[]) => AssetResponseDto[]) =>
-  queryClient.setQueryData<InfiniteData<SearchResponseDto, number>>(
+  queryClient.setQueryData<InfiniteData<SearchResponseDto, string | undefined>>(
     queryKey,
     (results) =>
       results && {
@@ -87,8 +89,19 @@ export const updateSearchResults = (queryKey: QueryKey, update: (assets: AssetRe
       },
   );
 
-export const searchLargeAssetsQuery = () =>
-  queryOptions({
-    queryKey: QueryKeys.searchLargeAssets(),
-    queryFn: ({ signal }) => searchLargeAssets({ minFileSize: 0 }, { signal }),
+export const searchLargeAssetsQuery = (isElevated: boolean) => {
+  const dto: MetadataSearchDto = {
+    filter: {
+      fileSizeInBytes: { gt: 0 },
+      visibility: { notIn: isElevated ? [AssetVisibility.Hidden] : [AssetVisibility.Hidden, AssetVisibility.Locked] },
+      trashedAt: { eq: null },
+    },
+    orderBy: { field: SearchOrderField.FileSizeInBytes, direction: AssetOrder.Desc },
+    withExif: true,
+  };
+  return queryOptions({
+    queryKey: QueryKeys.searchMetadata(dto),
+    queryFn: ({ signal }) => searchAssets({ metadataSearchDto: dto }, { signal }),
+    select: ({ assets }) => assets.items,
   });
+};
