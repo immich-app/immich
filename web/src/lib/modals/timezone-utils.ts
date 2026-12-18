@@ -41,6 +41,9 @@ const userTimeZone = new Intl.DateTimeFormat().resolvedOptions().timeZone;
 const knownTimezones = Intl.supportedValuesOf('timeZone');
 
 export function getTimezones(selectedDate: string) {
+  // Use the selected date to calculate the timezone offsets for the list
+  // This ensures that the offsets shown in the combobox are the ones in effect on that date,
+  // including for a historical date selected by the user.
   return knownTimezones
     .map((zone) => zoneOptionForDate(zone, selectedDate))
     .filter((zone) => zone.valid)
@@ -49,6 +52,10 @@ export function getTimezones(selectedDate: string) {
 
 function getOffsetForZoneAndDate(zone: string, dateString: string): { offsetMinutes: number; offsetFormat: string } {
   const dt = DateTime.fromISO(dateString, { zone });
+
+  // Local mean time offsets (before standard time zones) are not a quarter hour, which exiftool rejects.
+  // For those we "move" the date to the current year, keeping the local time components.
+  // This allows Luxon to apply current-year DST rules.
   const isLocalMeanTime = dt.offset % 15 !== 0;
   const zoned = isLocalMeanTime ? dt.set({ year: DateTime.now().year }) : dt;
 
@@ -124,6 +131,8 @@ export function getPreferredTimeZone(
 
 export function toDatetime(selectedDate: string, selectedZone: ZoneOption) {
   const dtComponents = DateTime.fromISO(selectedDate, { zone: 'utc' });
+
+  // Determine the DST-aware offset for the selected IANA zone on the selected date
   const { offsetMinutes } = getOffsetForZoneAndDate(selectedZone.value, selectedDate);
 
   // Construct the final ISO string with a fixed-offset zone.
