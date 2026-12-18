@@ -1,7 +1,8 @@
 import { calcNewDate, getPreferredTimeZone, getTimezones, toIsoDate } from '#lib/modals/timezone-utils.ts';
 import { DateTime } from 'luxon';
 
-const berlin = (date: string) => getTimezones(date).find((zone) => zone.value === 'Europe/Berlin')!;
+const zoneAt = (value: string, date: string) => getTimezones(date).find((zone) => zone.value === value)!;
+const berlin = (date: string) => zoneAt('Europe/Berlin', date);
 
 describe('getPreferredTimeZone', () => {
   it('prefers the initial time zone with its offset for the date', () => {
@@ -55,6 +56,16 @@ describe('toIsoDate', () => {
     expect(toIsoDate('2024-07-01T00:00:00.000', berlin('2024-07-01T00:00:00.000'))).toBe(
       '2024-07-01T00:00:00.000+02:00',
     );
+  });
+
+  it('applies the offset in effect on a historical date', () => {
+    const date = '1990-03-15T15:58:00.000';
+    expect(toIsoDate(date, zoneAt('America/Indiana/Vincennes', date))).toBe('1990-03-15T15:58:00.000-05:00');
+  });
+
+  it('applies the current offset for a local mean time date', () => {
+    const date = '1850-04-27T11:22:00.000';
+    expect(toIsoDate(date, zoneAt('Europe/Rome', date))).toBe('1850-04-27T11:22:00.000+02:00');
   });
 });
 

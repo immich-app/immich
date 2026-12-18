@@ -41,35 +41,22 @@ const userTimeZone = new Intl.DateTimeFormat().resolvedOptions().timeZone;
 const knownTimezones = Intl.supportedValuesOf('timeZone');
 
 export function getTimezones(selectedDate: string) {
-  // Use a fixed modern date to calculate stable timezone offsets for the list
-  // This ensures that the offsets shown in the combobox are always current,
-  // regardless of the historical date selected by the user.
   return knownTimezones
     .map((zone) => zoneOptionForDate(zone, selectedDate))
     .filter((zone) => zone.valid)
     .sort((zoneA, zoneB) => sortTwoZones(zoneA, zoneB));
 }
 
-function getModernOffsetForZoneAndDate(
-  zone: string,
-  dateString: string,
-): { offsetMinutes: number; offsetFormat: string } {
+function getOffsetForZoneAndDate(zone: string, dateString: string): { offsetMinutes: number; offsetFormat: string } {
   const dt = DateTime.fromISO(dateString, { zone });
+  const isLocalMeanTime = dt.offset % 15 !== 0;
+  const zoned = isLocalMeanTime ? dt.set({ year: DateTime.now().year }) : dt;
 
-  // we determine the *modern* offset for this zone based on its current rules.
-  // To do this, we "move" the date to the current year, keeping the local time components.
-  // This allows Luxon to apply current-year DST rules.
-  const modernYearDt = dt.set({ year: DateTime.now().year });
-
-  // Calculate the offset at that modern year's date.
-  const modernOffsetMinutes = modernYearDt.setZone(zone, { keepLocalTime: true }).offset;
-  const modernOffsetFormat = modernYearDt.setZone(zone, { keepLocalTime: true }).toFormat('ZZ');
-
-  return { offsetMinutes: modernOffsetMinutes, offsetFormat: modernOffsetFormat };
+  return { offsetMinutes: zoned.offset, offsetFormat: zoned.toFormat('ZZ') };
 }
 
 function zoneOptionForDate(zone: string, date: string) {
-  const { offsetMinutes, offsetFormat: zoneOffsetAtDate } = getModernOffsetForZoneAndDate(zone, date);
+  const { offsetMinutes, offsetFormat: zoneOffsetAtDate } = getOffsetForZoneAndDate(zone, date);
   // For validity, we still need to check if the exact date/time exists in the *original* timezone.
   // Use the fact that in DST gaps Luxon advances the missing time by an hour.
   // Ignore milliseconds:
@@ -137,9 +124,7 @@ export function getPreferredTimeZone(
 
 export function toDatetime(selectedDate: string, selectedZone: ZoneOption) {
   const dtComponents = DateTime.fromISO(selectedDate, { zone: 'utc' });
-
-  // Determine the modern, DST-aware offset for the selected IANA zone
-  const { offsetMinutes } = getModernOffsetForZoneAndDate(selectedZone.value, selectedDate);
+  const { offsetMinutes } = getOffsetForZoneAndDate(selectedZone.value, selectedDate);
 
   // Construct the final ISO string with a fixed-offset zone.
   const fixedOffsetZone = `UTC${offsetMinutes >= 0 ? '+' : ''}${Duration.fromObject({ minutes: offsetMinutes }).toFormat('hh:mm')}`;
