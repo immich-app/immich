@@ -7,6 +7,7 @@ import { uploadAssetsStore } from '#lib/stores/upload.ts';
 import { UploadState } from '#lib/types.ts';
 import { uploadRequest } from '#lib/utils.ts';
 import { ExecutorQueue } from '#lib/utils/executor-queue.ts';
+import { MAX_REQUEST_SIZE, uploadResumable } from '#lib/utils/resumable-upload.ts';
 import { asQueryString } from '#lib/utils/shared-links.ts';
 import {
   AssetMediaStatus,
@@ -176,11 +177,19 @@ async function fileUploader({
     }
 
     let responseData: { id: string; status: AssetMediaStatus; isTrashed?: boolean } | undefined;
-    if (!authManager.isSharedLink) {
+    let checksum: string | undefined;
+    const isLargeFile = assetFile.size > MAX_REQUEST_SIZE;
+    const onError = (error: unknown) => {
+      console.error(`Error calculating sha1 file=${assetFile.name})`, error);
+      return undefined;
+    };
+    if (!authManager.isSharedLink || isLargeFile) {
       uploadAssetsStore.updateItem(deviceAssetId, { message: $t('asset_hashing') });
       await tick();
-      const onError = (error: unknown) => console.error(`Error calculating sha1 file=${assetFile.name})`, error);
-      const checksum = await hashFile(assetFile).catch(onError);
+      checksum = await hashFile(assetFile).catch(onError);
+    }
+
+    if (!authManager.isSharedLink) {
       const response = checksum
         ? await executeMutation(
             checkBulkUploadMutation,
@@ -198,10 +207,21 @@ async function fileUploader({
       }
     }
 
+    const queryParams = asQueryString(authManager.params);
     if (!responseData) {
-      const queryParams = asQueryString(authManager.params);
-
       uploadAssetsStore.updateItem(deviceAssetId, { message: $t('asset_uploading') });
+      if (isLargeFile && checksum) {
+        responseData = await uploadResumable({
+          file: assetFile,
+          checksum,
+          visibility: isLockedAssets ? AssetVisibility.Locked : undefined,
+          queryParams,
+          onProgress: (loaded, total) => uploadAssetsStore.updateProgress(deviceAssetId, loaded, total),
+        });
+      }
+    }
+
+    if (!responseData) {
       const response = await uploadRequest<AssetMediaResponseDto>({
         url: getBaseUrl() + '/assets' + (queryParams ? `?${queryParams}` : ''),
         data: formData,
