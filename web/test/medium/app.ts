@@ -379,6 +379,7 @@ const createTimeline = (page: Page, data: MockData) => {
       archive: () => menuItem('to_archive'),
       unarchive: () => menuItem('unarchive'),
       trash: () => menuItem('delete'),
+      permanentlyDelete: () => menuItem('permanently_delete'),
       changeDate: () => menuItem('change_date'),
       changeDescription: () => menuItem('change_description'),
       changeLocation: () => menuItem('change_location'),

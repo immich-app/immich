@@ -81,26 +81,6 @@ const userConfig = (overrides: Partial<ResponseOf<'getUserConfig'>> = {}): Respo
 
 const notifications = (): ResponseOf<'getNotifications'> => [];
 
-const serverFeatures = (overrides: Partial<ResponseOf<'getServerFeatures'>> = {}): ResponseOf<'getServerFeatures'> => ({
-  smartSearch: false,
-  facialRecognition: false,
-  duplicateDetection: false,
-  map: true,
-  reverseGeocoding: true,
-  importFaces: false,
-  sidecar: true,
-  search: true,
-  trash: true,
-  oauth: false,
-  oauthAutoLaunch: false,
-  ocr: false,
-  passwordLogin: true,
-  configFile: false,
-  email: false,
-  realtimeTranscoding: false,
-  ...overrides,
-});
-
 const backups = (): ResponseOf<'listDatabaseBackups'> => ({ backups: [] });
 
 const storageTemplateOptions = (): ResponseOf<'getAdminStorageTemplateOptions'> => ({
@@ -357,7 +337,6 @@ export const payload = {
   serverConfig,
   publicConfig,
   userConfig,
-  serverFeatures,
   aboutInfo,
   storage,
   versionHistory,

@@ -167,7 +167,6 @@ export class MockData {
   readonly serverConfig = payload.serverConfig();
   readonly publicConfig = payload.publicConfig();
   readonly userConfig = payload.userConfig();
-  readonly serverFeatures = payload.serverFeatures();
   readonly futoBackupsIntegrations = payload.futoBackupsIntegrations();
   readonly futoBackupsStatus = payload.futoBackupsStatus();
   readonly futoBackupsFeatures = payload.futoBackupsFeatures();

@@ -1,4 +1,3 @@
-import { featureFlagsManager } from '#lib/managers/feature-flags-manager.svelte.ts';
 import { createQuery, queryClient } from '#lib/queries/client.ts';
 import { QueryKeys } from '#lib/queries/query-keys.ts';
 import {
@@ -92,9 +91,8 @@ export const updateAdminConfigMutation = () =>
       queryClient.setQueryData(getAdminConfigQuery().queryKey, config);
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: QueryKeys.adminConfigFields() }),
-        queryClient.invalidateQueries({ queryKey: QueryKeys.userConfig() }),
+        queryClient.invalidateQueries({ queryKey: QueryKeys.userConfig(), refetchType: 'all' }),
         queryClient.invalidateQueries({ queryKey: QueryKeys.publicConfig() }),
-        featureFlagsManager.init(),
       ]);
     },
     meta: { success: { toast: 'settings_saved' }, error: { toast: 'errors.unable_to_save_settings' } },

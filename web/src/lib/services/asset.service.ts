@@ -3,7 +3,6 @@ import { assetMultiSelectManager } from '#lib/managers/asset-multi-select-manage
 import { assetViewerManager } from '#lib/managers/asset-viewer-manager.svelte.ts';
 import { authManager } from '#lib/managers/auth-manager.svelte.ts';
 import { eventManager } from '#lib/managers/event-manager.svelte.ts';
-import { featureFlagsManager } from '#lib/managers/feature-flags-manager.svelte.ts';
 import type { TimelineAsset } from '#lib/managers/timeline-manager/types.ts';
 import AssetAddToAlbumModal from '#lib/modals/AssetAddToAlbumModal.svelte';
 import AssetDeleteConfirmModal from '#lib/modals/AssetDeleteConfirmModal.svelte';
@@ -263,9 +262,10 @@ export const getAssetActions = (
   const authUser = authManager.authenticated ? authManager.user : undefined;
   const isOwner = !!(authUser && authUser.id === asset.ownerId);
   const isAlbumOwner = !!(authUser && authUser.id === album?.albumUsers.at(0)?.user.id);
-  const smartSearchEnabled = !!authUser && readPreloadedQuery(getUserConfigQuery()).machineLearning.clip.enabled;
+  const userConfig = authUser ? readPreloadedQuery(getUserConfigQuery()) : undefined;
+  const smartSearchEnabled = !!userConfig?.machineLearning.clip.enabled;
   const isLocked = asset.visibility === AssetVisibility.Locked;
-  const isDeletePermanent = asset.isTrashed || !featureFlagsManager.value.trash;
+  const isDeletePermanent = asset.isTrashed || !userConfig?.trash.enabled;
 
   const Share: ActionItem = {
     title: $t('share'),

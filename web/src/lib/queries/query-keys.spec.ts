@@ -70,7 +70,6 @@ import {
 import {
   getAboutInfoQuery,
   getServerConfigQuery,
-  getServerFeaturesQuery,
   getServerStatisticsQuery,
   getServerVersionQuery,
   getStorageQuery,
@@ -192,7 +191,6 @@ const queries: Record<string, QueryFactory> = {
   getVersionHistoryQuery: () => getVersionHistoryQuery(),
   getStorageQuery: () => getStorageQuery(),
   getServerConfigQuery: () => getServerConfigQuery(),
-  getServerFeaturesQuery: () => getServerFeaturesQuery(),
   getSupportedMediaTypesQuery: () => getSupportedMediaTypesQuery(),
   getServerStatisticsQuery: () => getServerStatisticsQuery(),
   getServerVersionQuery: () => getServerVersionQuery(),
