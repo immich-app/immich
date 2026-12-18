@@ -410,6 +410,7 @@ const createTimeline = (page: Page, data: MockData) => {
     changeDate: {
       dateInput: page.getByLabel('date_and_time', { exact: true }),
       timezoneInput: page.getByLabel('timezone', { exact: true }),
+      clearTimezoneButton: page.getByRole('dialog').getByRole('button', { name: 'clear_value', exact: true }),
       offsetSwitch: page.getByTestId('edit-by-offset-switch'),
       daysInput: page.getByPlaceholder('days', { exact: true }),
       hoursInput: page.getByPlaceholder('hours', { exact: true }),
