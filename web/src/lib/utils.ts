@@ -45,12 +45,13 @@ export const initLanguage = async () => {
 
 interface UploadRequestOptions {
   url: string;
-  method?: 'POST' | 'PUT';
-  data: FormData;
+  method?: 'POST' | 'PUT' | 'PATCH';
+  headers?: Record<string, string>;
+  data: FormData | Blob;
   onUploadProgress?: (event: ProgressEvent<XMLHttpRequestEventTarget>) => void;
 }
 
-class ApiError extends Error {
+export class ApiError extends Error {
   override name = 'ApiError';
 
   constructor(
@@ -79,7 +80,9 @@ export const cancelUploadRequests = () => {
   }
 };
 
-export const uploadRequest = async <T>(options: UploadRequestOptions): Promise<{ data: T; status: number }> => {
+export const uploadRequest = async <T>(
+  options: UploadRequestOptions,
+): Promise<{ data: T; status: number; location?: string | null }> => {
   const { onUploadProgress: onProgress, data, url } = options;
   return new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest();
@@ -93,7 +96,7 @@ export const uploadRequest = async <T>(options: UploadRequestOptions): Promise<{
     xhr.addEventListener('load', () => {
       unsubscribe();
       if (xhr.readyState === 4 && xhr.status >= 200 && xhr.status < 300) {
-        resolve({ data: xhr.response as T, status: xhr.status });
+        resolve({ data: xhr.response as T, status: xhr.status, location: xhr.getResponseHeader('location') });
       } else {
         reject(new ApiError(xhr.statusText, xhr.status, xhr.response));
       }
@@ -105,6 +108,9 @@ export const uploadRequest = async <T>(options: UploadRequestOptions): Promise<{
 
     xhr.open(options.method || 'POST', url);
     xhr.responseType = 'json';
+    for (const [name, value] of Object.entries(options.headers ?? {})) {
+      xhr.setRequestHeader(name, value);
+    }
     xhr.send(data);
   });
 };
