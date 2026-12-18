@@ -131,8 +131,10 @@ Make sure to [set your reverse proxy](/administration/reverse-proxy/) to allow l
 Also, check the disk space of your reverse proxy.
 In some cases, proxies cache requests to disk before passing them on, and if disk space runs out, the request fails.
 
-If you are using Cloudflare Tunnel, please know that they set a maximum filesize of 100 MB that cannot be changed.
-At times, files larger than this may work, potentially up to 1 GB. However, the official limit is 100 MB.
+If you are using Cloudflare Tunnel, please know that they set a maximum request size of 100 MB that cannot be changed.
+At times, larger requests may work, potentially up to 1 GB. However, the official limit is 100 MB.
+When the server supports resumable uploads, the mobile app uploads files over 90 MiB in several smaller requests, which fit under this limit.
+Background uploads on iOS still send each file in a single request, so the limit applies to them.
 If you are having issues, we recommend switching to a different network deployment.
 
 ### Why are some photos stored in the file system with the wrong date?
