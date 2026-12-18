@@ -51,7 +51,7 @@ pic-scale = { version = "0.7", default-features = false, features = [
     "rdm",
     "sse",
 ] }
-quick_cache = { version = "0.7", default-features = false }
+quick_cache = { version = "0.8", default-features = false }
 # main has the safe API and the fix for memorysafety/rav1d#1497 until 1.1.1 is on crates.io.
 rav1d = { version = "1.1.1", git = "https://github.com/memorysafety/rav1d", rev = "2e7216c20ac2a75de204d6c8d7268b75a45959b4", default-features = false, features = [
     "bitdepth_8",
