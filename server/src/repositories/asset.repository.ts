@@ -467,21 +467,21 @@ export class AssetRepository {
               .columns(['ownerId', 'libraryId', 'checksum'])
               .where('libraryId', 'is not', null)
               .doUpdateSet((eb) => ({
-                isOffline: false,
+                isOffline: sql.lit(false),
                 deletedAt: eb
                   .case()
                   .when('asset.status', '=', sql.lit(AssetStatus.Trashed))
                   .then(eb.ref('asset.deletedAt'))
                   .end(),
               }))
-              .where('asset.isOffline', '=', true)
-              .where('asset.status', '!=', AssetStatus.Deleted),
+              .where('asset.isOffline', '=', sql.lit(true))
+              .where('asset.status', '!=', sql.lit(AssetStatus.Deleted)),
           )
           .returning(['id', sql<boolean>`xmax = 0`.as('isNew')]),
       )
       .selectFrom('inserted')
       .select('id')
-      .where('isNew', '=', true)
+      .where('isNew', '=', sql.lit(true))
       .execute();
     return inserted.map(({ id }) => id);
   }
