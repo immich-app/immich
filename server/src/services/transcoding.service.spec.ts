@@ -178,6 +178,40 @@ describe(TranscodingService.name, () => {
       expect(mocks.process.spawn).not.toHaveBeenCalled();
     });
 
+    it('reports consecutive finished segments even when rename events are missing', async () => {
+      vi.useFakeTimers();
+      try {
+        const process = mockSpawn(0, '', '');
+        vi.mocked(process.on).mockImplementation(() => process);
+        mocks.process.spawn.mockReturnValue(process);
+        mocks.storage.readdir.mockResolvedValue(['seg_2.m4s', 'seg_1.m4s.tmp', 'seg_0.m4s']);
+        await sut.onSegmentRequest({ sessionId, assetId, variantIndex: 0, segmentIndex: 0 });
+
+        await vi.advanceTimersByTimeAsync(250);
+        expect(mocks.websocket.serverSend).toHaveBeenCalledWith('HlsSegmentResult', {
+          sessionId,
+          variantIndex: 0,
+          segmentIndex: 0,
+        });
+        expect(mocks.websocket.serverSend).not.toHaveBeenCalledWith('HlsSegmentResult', {
+          sessionId,
+          variantIndex: 0,
+          segmentIndex: 2,
+        });
+
+        mocks.websocket.serverSend.mockClear();
+        mocks.storage.readdir.mockResolvedValue(['seg_2.m4s', 'seg_1.m4s', 'seg_0.m4s']);
+        await vi.advanceTimersByTimeAsync(250);
+        completeSegment(2);
+        expect(mocks.websocket.serverSend.mock.calls).toEqual([
+          ['HlsSegmentResult', { sessionId, variantIndex: 0, segmentIndex: 1 }],
+          ['HlsSegmentResult', { sessionId, variantIndex: 0, segmentIndex: 2 }],
+        ]);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
     it('accepts segments from a restart after the previous ffmpeg exited on its own', async () => {
       const first = mockSpawn(0, '', '');
       const second = mockSpawn(0, '', '');
@@ -189,6 +223,7 @@ describe(TranscodingService.name, () => {
       const onCalls = vi.mocked(first.on).mock.calls as unknown as [string, (code: number) => void][];
       const exitHandler = onCalls.find(([event]) => event === 'exit')?.[1];
       exitHandler?.(0);
+      await new Promise<void>((resolve) => setImmediate(resolve));
 
       mocks.websocket.serverSend.mockClear();
       await sut.onSegmentRequest({ sessionId, assetId, variantIndex: 0, segmentIndex: 2 });

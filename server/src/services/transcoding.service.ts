@@ -277,24 +277,9 @@ export class TranscodingService extends BaseService {
       variantIndex,
     });
 
-    // hlsenc writes each segment as `seg_K.m4s.tmp` then renames to
-    // `seg_K.m4s`. The rename event fires the moment the renamed file is
-    // observable — the only signal we need to tell the API worker the
-    // segment is ready to serve.
-    const watcher = this.storageRepository.watchDir(variantDir, (eventType, filename) => {
-      if (eventType !== 'rename' || !filename || session.process !== process) {
-        return;
-      }
-      const match = HLS_SEGMENT_FILENAME_REGEX.exec(filename);
-      if (!match) {
-        return;
-      }
-      const segmentIndex = Number.parseInt(match[1]);
-      const expected = session.lastCompletedSegment === null ? session.startSegment : session.lastCompletedSegment + 1;
-      // Ignore stale events from old process after seek
-      if (expected === null || segmentIndex !== expected) {
-        return;
-      }
+    const nextSegment = () =>
+      session.lastCompletedSegment === null ? session.startSegment : session.lastCompletedSegment + 1;
+    const reportSegment = (segmentIndex: number) => {
       session.lastCompletedSegment = segmentIndex;
       this.websocketRepository.serverSend('HlsSegmentResult', {
         sessionId: session.id,
@@ -302,10 +287,46 @@ export class TranscodingService extends BaseService {
         segmentIndex,
       });
       this.applyBackpressure(session);
+    };
+
+    // FFmpeg renames completed segments from .tmp to .m4s. Some bind mounts
+    // expose the new file without delivering a rename notification.
+    let pendingPoll: Promise<void> | undefined;
+    const pollSegments = async () => {
+      if (session.process !== process) {
+        return;
+      }
+      try {
+        const filenames = new Set(await this.storageRepository.readdir(variantDir));
+        let expected = nextSegment();
+        while (session.process === process && expected !== null && filenames.has(`seg_${expected}.m4s`)) {
+          reportSegment(expected);
+          expected = nextSegment();
+        }
+      } catch (error) {
+        if (session.process === process) {
+          this.logger.debug(`Could not check HLS segments in ${variantDir}: ${error}`);
+        }
+      }
+    };
+    const watcher = this.storageRepository.watchDir(variantDir, (eventType, filename) => {
+      if (eventType !== 'rename' || !filename || session.process !== process) {
+        return;
+      }
+      const match = HLS_SEGMENT_FILENAME_REGEX.exec(filename);
+      if (match && Number.parseInt(match[1]) === nextSegment()) {
+        reportSegment(Number.parseInt(match[1]));
+      }
     });
     watcher.on('error', (error) => {
       this.logger.error(`watcher error for ${variantDir}: ${error}`);
     });
+    const pollTimer = setInterval(() => {
+      pendingPoll ??= pollSegments().finally(() => {
+        pendingPoll = undefined;
+      });
+    }, 250);
+    pollTimer.unref();
 
     process.stderr!.on('data', (chunk: Buffer) => {
       if (session.process !== process) {
@@ -314,8 +335,11 @@ export class TranscodingService extends BaseService {
       stderr += chunk.toString();
     });
 
-    process.on('exit', (code) => {
-      watcher.close();
+    const onExit = async (code: number | null) => {
+      if (code === 0 && session.process === process) {
+        await pendingPoll;
+        await pollSegments();
+      }
       if (session.process !== process || session.variantIndex !== variantIndex) {
         return;
       }
@@ -332,6 +356,13 @@ export class TranscodingService extends BaseService {
       );
       void this.failSession(session, `Transcoding process exited unexpectedly with code ${code}`).catch((error) =>
         this.logger.error(`Failed to end session ${session.id} after ffmpeg exit: ${error}`),
+      );
+    };
+    process.on('exit', (code) => {
+      clearInterval(pollTimer);
+      watcher.close();
+      void onExit(code).catch((error) =>
+        this.logger.error(`Failed to handle FFmpeg exit for session ${session.id}: ${error}`),
       );
     });
   }
