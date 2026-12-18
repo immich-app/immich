@@ -98,6 +98,7 @@ const serverFeatures = (overrides: Partial<ResponseOf<'getServerFeatures'>> = {}
   configFile: false,
   email: false,
   realtimeTranscoding: false,
+  oauthAutoRegister: false,
   ...overrides,
 });
 
