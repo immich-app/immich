@@ -67,6 +67,9 @@ const EMBEDDED_IMAGE_FORMATS: Record<string, RawExtractedFormat> = {
 //Raw sensor data
 const RAW_PHOTOMETRIC_INTERPRETATIONS: ReadonlySet<number | undefined> = new Set([32_803, 34_892]);
 
+const FACE_CROP_PADDING = 1.35;
+const FACE_CROP_HEADROOM_BIAS = 0.1;
+
 @Injectable()
 export class MediaService extends BaseService {
   videoInterfaces: VideoInterfaces = { dri: [], mali: false };
@@ -490,10 +493,11 @@ export class MediaService extends BaseService {
     const halfHeight = (heightScale * (clampedY2 - clampedY1)) / 2;
 
     const middleX = Math.round(widthScale * clampedX1 + halfWidth);
-    const middleY = Math.round(heightScale * clampedY1 + halfHeight);
+    const middleY =
+      Math.round(heightScale * clampedY1 + halfHeight) -
+      Math.round(heightScale * (clampedY2 - clampedY1) * FACE_CROP_HEADROOM_BIAS);
 
-    // zoom out 10%
-    const targetHalfSize = Math.floor(Math.max(halfWidth, halfHeight) * 1.1);
+    const targetHalfSize = Math.floor(Math.max(halfWidth, halfHeight) * FACE_CROP_PADDING);
 
     // get the longest distance from the center of the image without overflowing
     const newHalfSize = Math.min(

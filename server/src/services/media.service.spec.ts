@@ -1768,10 +1768,10 @@ describe(MediaService.name, () => {
             {
               action: 'crop',
               parameters: {
-                height: 274,
-                width: 274,
-                x: 238,
-                y: 163,
+                height: 336,
+                width: 336,
+                x: 207,
+                y: 112,
               },
             },
           ],
@@ -1785,6 +1785,37 @@ describe(MediaService.name, () => {
         personGroupId: person.personGroupId,
         thumbnailPath: expect.any(String),
       });
+    });
+
+    it('should pad the face crop and bias it upward for headroom', async () => {
+      const person = PersonFactory.create();
+
+      mocks.person.getDataForThumbnailGenerationJob.mockResolvedValue(personThumbnailStub.newThumbnailMiddle);
+      mocks.media.generateThumbnail.mockResolvedValue();
+      const bitmap = stubBitmap({ width: 2160, height: 3840 });
+      mocks.media.decodeImage.mockResolvedValue(bitmap);
+
+      await expect(
+        sut.handleGeneratePersonThumbnail({ ownerId: person.ownerId, personGroupId: person.personGroupId }),
+      ).resolves.toBe(JobStatus.Success);
+
+      expect(mocks.media.generateThumbnail).toHaveBeenCalledWith(
+        bitmap,
+        expect.objectContaining({
+          edits: [
+            {
+              action: 'crop',
+              parameters: {
+                x: 292,
+                y: 557,
+                width: 1036,
+                height: 1036,
+              },
+            },
+          ],
+        }),
+        expect.any(String),
+      );
     });
 
     it('should replace a thumbnail in a different format', async () => {
@@ -1900,10 +1931,10 @@ describe(MediaService.name, () => {
             {
               action: 'crop',
               parameters: {
-                height: 274,
-                width: 274,
-                x: 238,
-                y: 163,
+                height: 336,
+                width: 336,
+                x: 207,
+                y: 112,
               },
             },
           ],
@@ -1950,7 +1981,7 @@ describe(MediaService.name, () => {
                 height: 510,
                 width: 510,
                 x: 0,
-                y: 85,
+                y: 18,
               },
             },
           ],
@@ -1993,7 +2024,7 @@ describe(MediaService.name, () => {
                 height: 408,
                 width: 408,
                 x: 591,
-                y: 591,
+                y: 552,
               },
             },
           ],
@@ -2036,7 +2067,7 @@ describe(MediaService.name, () => {
                 height: 412,
                 width: 412,
                 x: 0,
-                y: 62,
+                y: 8,
               },
             },
           ],
@@ -2079,7 +2110,7 @@ describe(MediaService.name, () => {
                 height: 138,
                 width: 138,
                 x: 4485,
-                y: 94,
+                y: 61,
               },
             },
           ],
@@ -2127,10 +2158,10 @@ describe(MediaService.name, () => {
             {
               action: 'crop',
               parameters: {
-                height: 844,
-                width: 844,
-                x: 388,
-                y: 730,
+                height: 1036,
+                width: 1036,
+                x: 292,
+                y: 557,
               },
             },
           ],
