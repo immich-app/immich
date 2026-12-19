@@ -31,7 +31,7 @@ allowBuilds:
   postman-code-generators: false
   unrs-resolver: false
 overrides:
-  canvas: 3.2.3
+  canvas: 3.2.5
   sharp: ^0.35.3
   # 1.9.3-1.9.5 are confirmed broken
   tsc-alias: 1.9.12
