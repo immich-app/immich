@@ -1437,6 +1437,64 @@ describe(LibraryService.name, () => {
       expect(jobs.queueAll.mock.calls).toEqual([[[{ name: JobName.SidecarCheck, data: { id, source: 'upload' } }]]]);
       expect(emit.mock.calls).toEqual([['AssetCreate', { asset: { id, ownerId: library.ownerId } }]]);
     });
+
+    it('should restore an offline asset when its file comes back', async () => {
+      const { sut, ctx } = setup();
+      const assetPath = await createFile(join(importPath, 'asset.png'));
+      const library = await ctx.createLibrary({ importPaths: [importPath] });
+      await ctx.scan(library.id);
+      const imported = await ctx.getAsset(assetPath);
+      await rm(assetPath);
+      await sut.handleOfflineAssets({ libraryId: library.id, paths: [assetPath] });
+      await createFile(assetPath);
+      const emit = ctx.getMock(EventRepository).emit;
+      emit.mockClear();
+
+      await expect(sut.handleSyncFiles({ libraryId: library.id, paths: [assetPath] })).resolves.toBe(JobStatus.Success);
+
+      await expect(ctx.getAsset(assetPath)).resolves.toEqual({ ...imported, isOffline: false, deletedAt: null });
+      expect(emit).not.toHaveBeenCalled();
+    });
+
+    it('should keep a trashed asset in the trash when its file comes back', async () => {
+      const { sut, ctx } = setup();
+      const assetPath = await createFile(join(importPath, 'asset.png'));
+      const library = await ctx.createLibrary({ importPaths: [importPath] });
+      await ctx.scan(library.id);
+      const { id } = await ctx.getAsset(assetPath);
+      const trashedAt = new Date('2026-01-01T00:00:00.000Z');
+      await ctx.get(AssetRepository).updateAll([id], { status: AssetStatus.Trashed, deletedAt: trashedAt });
+      await rm(assetPath);
+      await sut.handleOfflineAssets({ libraryId: library.id, paths: [assetPath] });
+      await createFile(assetPath);
+
+      await sut.handleSyncFiles({ libraryId: library.id, paths: [assetPath] });
+
+      await expect(ctx.getAsset(assetPath)).resolves.toEqual(
+        expect.objectContaining({ isOffline: false, status: AssetStatus.Trashed, deletedAt: trashedAt }),
+      );
+    });
+
+    it('should leave an offline asset that is being deleted alone', async () => {
+      const { sut, ctx } = setup();
+      const assetPath = await createFile(join(importPath, 'asset.png'));
+      const library = await ctx.createLibrary({ importPaths: [importPath] });
+      await ctx.newAsset({
+        ownerId: library.ownerId,
+        libraryId: library.id,
+        originalPath: assetPath,
+        checksum: ctx.get(CryptoRepository).hashSha1(`path:${assetPath}`),
+        isExternal: true,
+        isOffline: true,
+        status: AssetStatus.Deleted,
+      });
+
+      await sut.handleSyncFiles({ libraryId: library.id, paths: [assetPath] });
+
+      await expect(ctx.getAsset(assetPath)).resolves.toEqual(
+        expect.objectContaining({ isOffline: true, status: AssetStatus.Deleted }),
+      );
+    });
   });
 
   describe('handleOfflineAssets', () => {
