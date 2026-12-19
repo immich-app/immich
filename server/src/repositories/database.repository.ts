@@ -229,7 +229,7 @@ export class DatabaseRepository {
       return;
     }
     await sql`ALTER TABLE ${sql.raw(table)} SET (toast_tuple_target = 8160)`.execute(this.db);
-    const dimSize = await this.getDimensionSize(table);
+    const halfvec = sql.raw(`halfvec(${await this.getDimensionSize(table)})`);
     lists ||= this.targetListCount(await this.getRowCount(table));
     await this.db.transaction().execute(async (tx) => {
       await sql`DROP INDEX IF EXISTS ${sql.raw(indexName)}`.execute(tx);
@@ -239,13 +239,13 @@ export class DatabaseRepository {
       if (rows.every((row) => row.columnName !== 'embedding')) {
         this.logger.warn(`Column 'embedding' does not exist in table '${table}', truncating and adding column.`);
         await sql`TRUNCATE TABLE ${sql.raw(table)}`.execute(tx);
-        await sql`ALTER TABLE ${sql.raw(table)} ADD COLUMN embedding halfvec(${sql.raw(String(dimSize))}) NOT NULL`.execute(tx);
+        await sql`ALTER TABLE ${sql.raw(table)} ADD COLUMN embedding ${halfvec} NOT NULL`.execute(tx);
       }
       await sql`
         ALTER TABLE ${sql.raw(table)}
         ALTER COLUMN embedding
-        SET DATA TYPE halfvec(${sql.raw(String(dimSize))})
-        USING l2_normalize(embedding)::halfvec(${sql.raw(String(dimSize))})
+        SET DATA TYPE ${halfvec}
+        USING l2_normalize(embedding)::${halfvec}
       `.execute(tx);
       await sql.raw(vectorIndexQuery({ vectorExtension, table, indexName, lists })).execute(tx);
     });
