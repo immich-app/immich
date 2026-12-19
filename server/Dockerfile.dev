@@ -1,5 +1,5 @@
 # dev build
-FROM ghcr.io/immich-app/base-server-dev:202612172100@sha256:b875868fe826e9259ebd17e71865b53e4853a4e956f1fe2c41c67245d23536b0 AS dev
+FROM ghcr.io/immich-app/base-server-dev:202612190043@sha256:e71d7c0dd51e25069d7b295b698bd5a91156df4d917250debb42790c6c459d5b AS dev
 
 
 COPY --from=ghcr.io/jdx/mise:2026.12.0@sha256:ba22384217d0fd1272aa780aa2b227fb5d08478b1cdf3e9bc4a6558cd4fc3263 /usr/local/bin/mise /usr/local/bin/mise
