@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:immich_mobile/constants/enums.dart';
 import 'package:immich_mobile/domain/models/asset/base_asset.model.dart';
@@ -276,6 +277,89 @@ void main() {
       final result = await sut.getRemovalCandidates(userId, cutoffDate);
       expect(result.assets.length, 2);
       expect(result.assets.map((a) => a.checksum).toSet(), equals({remoteAsset.checksum}));
+    });
+
+    test('includes the motion video size of Live Photos on iOS', () async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+      addTearDown(() => debugDefaultTargetPlatformOverride = null);
+
+      final videoRemote = await ctx.newRemoteAsset(ownerId: userId, type: AssetType.video);
+      final photoRemote = await ctx.newRemoteAsset(ownerId: userId, livePhotoVideoId: videoRemote.id);
+      await ctx.newLocalAsset(checksum: photoRemote.checksum, createdAt: beforeCutoff);
+      await ctx.newRemoteExif(assetId: photoRemote.id, fileSize: 1000);
+      await ctx.newRemoteExif(assetId: videoRemote.id, fileSize: 2000);
+
+      final result = await sut.getRemovalCandidates(userId, cutoffDate);
+
+      expect(result.assets.length, 1);
+      expect(result.totalBytes, 3000);
+    });
+
+    test('does not include the linked video size of motion photos on Android', () async {
+      // Android motion photos embed the video in the still's file, so its size is already counted.
+      debugDefaultTargetPlatformOverride = TargetPlatform.android;
+      addTearDown(() => debugDefaultTargetPlatformOverride = null);
+
+      final videoRemote = await ctx.newRemoteAsset(ownerId: userId, type: AssetType.video);
+      final photoRemote = await ctx.newRemoteAsset(ownerId: userId, livePhotoVideoId: videoRemote.id);
+      await ctx.newLocalAsset(checksum: photoRemote.checksum, createdAt: beforeCutoff);
+      await ctx.newRemoteExif(assetId: photoRemote.id, fileSize: 1000);
+      await ctx.newRemoteExif(assetId: videoRemote.id, fileSize: 2000);
+
+      final result = await sut.getRemovalCandidates(userId, cutoffDate);
+
+      expect(result.totalBytes, 1000);
+    });
+
+    test('counts a manually linked video that is also a candidate only once on iOS', () async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+      addTearDown(() => debugDefaultTargetPlatformOverride = null);
+
+      final videoRemote = await ctx.newRemoteAsset(ownerId: userId, type: AssetType.video);
+      final photoRemote = await ctx.newRemoteAsset(ownerId: userId, livePhotoVideoId: videoRemote.id);
+      await ctx.newLocalAsset(checksum: photoRemote.checksum, createdAt: beforeCutoff);
+      await ctx.newLocalAsset(checksum: videoRemote.checksum, createdAt: beforeCutoff, type: AssetType.video);
+      await ctx.newRemoteExif(assetId: photoRemote.id, fileSize: 1000);
+      await ctx.newRemoteExif(assetId: videoRemote.id, fileSize: 2000);
+
+      final result = await sut.getRemovalCandidates(userId, cutoffDate);
+
+      expect(result.assets.length, 2);
+      expect(result.totalBytes, 3000);
+    });
+
+    test('does not include a manually linked video that is kept on iOS', () async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+      addTearDown(() => debugDefaultTargetPlatformOverride = null);
+
+      final videoRemote = await ctx.newRemoteAsset(ownerId: userId, type: AssetType.video);
+      final photoRemote = await ctx.newRemoteAsset(ownerId: userId, livePhotoVideoId: videoRemote.id);
+      await ctx.newLocalAsset(checksum: photoRemote.checksum, createdAt: beforeCutoff);
+      await ctx.newLocalAsset(checksum: videoRemote.checksum, createdAt: afterCutoff, type: AssetType.video);
+      await ctx.newRemoteExif(assetId: photoRemote.id, fileSize: 1000);
+      await ctx.newRemoteExif(assetId: videoRemote.id, fileSize: 2000);
+
+      final result = await sut.getRemovalCandidates(userId, cutoffDate);
+
+      expect(result.assets.length, 1);
+      expect(result.totalBytes, 1000);
+    });
+
+    test('counts the motion video once per local copy of a duplicated Live Photo on iOS', () async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+      addTearDown(() => debugDefaultTargetPlatformOverride = null);
+
+      final videoRemote = await ctx.newRemoteAsset(ownerId: userId, type: AssetType.video);
+      final photoRemote = await ctx.newRemoteAsset(ownerId: userId, livePhotoVideoId: videoRemote.id);
+      await ctx.newLocalAsset(checksum: photoRemote.checksum, createdAt: beforeCutoff);
+      await ctx.newLocalAsset(checksum: photoRemote.checksum, createdAt: beforeCutoff);
+      await ctx.newRemoteExif(assetId: photoRemote.id, fileSize: 1000);
+      await ctx.newRemoteExif(assetId: videoRemote.id, fileSize: 2000);
+
+      final result = await sut.getRemovalCandidates(userId, cutoffDate);
+
+      expect(result.assets.length, 2);
+      expect(result.totalBytes, 6000);
     });
 
     test('includes assets not in any album', () async {

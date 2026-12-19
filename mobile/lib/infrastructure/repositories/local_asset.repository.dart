@@ -10,6 +10,7 @@ import 'package:immich_mobile/data/db/main/table/local/asset.dart';
 import 'package:immich_mobile/data/db/main/table/local/asset.drift.dart';
 import 'package:immich_mobile/domain/models/album/local_album.model.dart';
 import 'package:immich_mobile/domain/models/asset/base_asset.model.dart';
+import 'package:immich_mobile/extensions/platform_extensions.dart';
 import 'package:immich_mobile/infrastructure/repositories/local_asset.repository.drift.dart';
 
 class RemovalCandidatesResult {
@@ -174,9 +175,29 @@ class LocalAssetRepository extends DatabaseAccessor<Drift> with $LocalAssetRepos
       ])
       ..where(_db.localAlbumEntity.isIosSharedAlbum.equals(true));
 
+    final linkedVideo = _db.remoteAssetEntity.createAlias('linked_video');
+    final linkedVideoExif = _db.remoteExifEntity.createAlias('linked_video_exif');
+    final linkedVideoLocal = _db.localAssetEntity.createAlias('linked_video_local');
+
     final query = _db.localAssetEntity.select().join([
       innerJoin(_db.remoteAssetEntity, _db.localAssetEntity.checksum.equalsExp(_db.remoteAssetEntity.checksum)),
       leftOuterJoin(_db.remoteExifEntity, _db.remoteAssetEntity.id.equalsExp(_db.remoteExifEntity.assetId)),
+      // iOS keeps a Live Photo's motion video inside the same PHAsset, so deleting the still frees it too.
+      // Skip it when the video is its own local asset (manually linked, or a candidate counted on its own row).
+      // Android motion photos embed the video in the still's file, whose size is already counted.
+      if (CurrentPlatform.isIOS) ...[
+        leftOuterJoin(linkedVideo, _db.remoteAssetEntity.livePhotoVideoId.equalsExp(linkedVideo.id), useColumns: false),
+        leftOuterJoin(
+          linkedVideoExif,
+          linkedVideo.id.equalsExp(linkedVideoExif.assetId) &
+              notExistsQuery(
+                linkedVideoLocal.selectOnly()
+                  ..addColumns([linkedVideoLocal.id])
+                  ..where(linkedVideoLocal.checksum.equalsExp(linkedVideo.checksum)),
+              ),
+          useColumns: false,
+        ),
+      ],
     ]);
 
     Expression<bool> whereClause =
@@ -208,12 +229,16 @@ class LocalAssetRepository extends DatabaseAccessor<Drift> with $LocalAssetRepos
     }
 
     query.where(whereClause);
+    if (CurrentPlatform.isIOS) {
+      query.addColumns([linkedVideoExif.fileSize]);
+    }
 
     final rows = await query.get();
     final assets = rows.map((row) => row.readTable(_db.localAssetEntity).toDto()).toList();
     final totalBytes = rows.fold<int>(0, (sum, row) {
-      final fileSize = row.readTableOrNull(_db.remoteExifEntity)?.fileSize;
-      return sum + (fileSize ?? 0);
+      final fileSize = row.readTableOrNull(_db.remoteExifEntity)?.fileSize ?? 0;
+      final videoSize = CurrentPlatform.isIOS ? row.read(linkedVideoExif.fileSize) ?? 0 : 0;
+      return sum + fileSize + videoSize;
     });
 
     return RemovalCandidatesResult(assets: assets, totalBytes: totalBytes);
