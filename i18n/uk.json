@@ -363,8 +363,6 @@
     "scanning_library": "Сканування бібліотеки",
     "search_jobs": "Пошук завдань…",
     "send_welcome_email": "Надіслати вітальний лист",
-    "server_external_domain_settings": "Зовнішній домен",
-    "server_external_domain_settings_description": "Домен для зовнішніх посилань",
     "server_public_users": "Публічні користувачі",
     "server_public_users_description": "Усі користувачі (ім'я та електронна пошта) відображаються під час додавання користувача до спільних альбомів. Якщо вимкнено, список користувачів буде доступний лише адміністраторам.",
     "server_settings": "Налаштування сервера",

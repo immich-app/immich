@@ -363,8 +363,6 @@
     "scanning_library": "Analisando a biblioteca",
     "search_jobs": "Pesquisar tarefas…",
     "send_welcome_email": "Enviar e-mail de boas-vindas",
-    "server_external_domain_settings": "Domínio externo",
-    "server_external_domain_settings_description": "Domínio utilizado para acesso externo",
     "server_public_users": "Usuários públicos",
     "server_public_users_description": "Todos os usuários (nome e e-mail) serão exibidos na lista de adicionar usuários em álbuns compartilhados. Quando desativado, essa lista de usuários só será visível aos administradores.",
     "server_settings": "Configurações do servidor",

@@ -340,8 +340,6 @@
     "scanning_library": "Liburutegia eskaneatzen",
     "search_jobs": "Atazak bilatu…",
     "send_welcome_email": "Ongietorri e-maila bidali",
-    "server_external_domain_settings": "Kanpoko domeinua",
-    "server_external_domain_settings_description": "Kanpoko estekentzako erabiltzen den domeinua",
     "server_public_users": "Erabiltzaile publikoak",
     "server_public_users_description": "Erabiltzaile guztiak (izena eta helbide elektronikoa) zerrendatzen dira erabiltzaile bat partekatutako albumetan gehitzean. Desgaituta dagoenean, erabiltzaileen zerrenda administratzaileentzako soilik egongo da erabilgarri.",
     "server_settings": "Zerbizariaren ezarpenak",

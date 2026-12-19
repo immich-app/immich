@@ -349,8 +349,6 @@
     "scanning_library": "掃描媒體庫",
     "search_jobs": "搜尋任務…",
     "send_welcome_email": "傳送歡迎電子郵件",
-    "server_external_domain_settings": "外部網域",
-    "server_external_domain_settings_description": "外部超連結的網域",
     "server_public_users": "公開使用者",
     "server_public_users_description": "將使用者新增至共享相簿時，會列出所有使用者（姓名與電子郵件）。若停用，使用者清單將僅供管理員查看。",
     "server_settings": "伺服器設定",
