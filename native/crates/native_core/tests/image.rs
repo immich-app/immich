@@ -229,22 +229,6 @@ fn clips_once_when_resizing_twice() {
     assert!(worst <= Some(1), "{worst:?}");
 }
 
-#[test]
-fn converts_untagged_images_as_srgb() {
-    let bitmap = Bitmap::decode(
-        Source::Buffer(&quadrants(100, 100, None)),
-        &options(Profile::P3),
-    )
-    .unwrap();
-    let red = corners(&bitmap, &transform()).0[0];
-    assert!(
-        red.iter()
-            .zip([234, 51, 35])
-            .all(|(a, e)| a.abs_diff(e) <= 1),
-        "{red:?}"
-    );
-}
-
 fn encode(format: Format) -> Encode {
     Encode {
         format,
@@ -645,22 +629,20 @@ fn a_gain_map_follows_the_orientation_of_its_file() {
 #[test]
 fn a_gain_map_is_made_anew_in_either_primaries() {
     let directory = tempdir("anew");
-    for (written, read) in [(Profile::Srgb, Profile::P3), (Profile::P3, Profile::Srgb)] {
-        let path = format!("{directory}/out.jpg");
-        halves_bitmap(BRIGHT, DIM, written)
-            .save(&transform(), encode(Format::Jpeg), &path)
-            .unwrap();
-        for profile in [written, read] {
-            let source = Bitmap::decode(Source::File(&path), &options(profile)).unwrap();
-            for format in [Format::Jpeg, Format::Jxl] {
-                let anew = format!("{directory}/anew");
-                source.save(&transform(), encode(format), &anew).unwrap();
-                assert_close(hdr_of_halves(&anew), scrgb([BRIGHT, DIM]));
-                // The new map is not written with the old one as a gain map of its own.
-                let nested = std::fs::read(&anew).unwrap();
-                let nested = nested.windows(4).filter(|bytes| bytes == b"MPF\0").count() > 1;
-                assert!(!nested);
-            }
+    let path = format!("{directory}/out.jpg");
+    halves_bitmap(BRIGHT, DIM, Profile::P3)
+        .save(&transform(), encode(Format::Jpeg), &path)
+        .unwrap();
+    for profile in [Profile::P3, Profile::Srgb] {
+        let source = Bitmap::decode(Source::File(&path), &options(profile)).unwrap();
+        for format in [Format::Jpeg, Format::Jxl] {
+            let anew = format!("{directory}/anew");
+            source.save(&transform(), encode(format), &anew).unwrap();
+            assert_close(hdr_of_halves(&anew), scrgb([BRIGHT, DIM]));
+            // The new map is not written with the old one as a gain map of its own.
+            let nested = std::fs::read(&anew).unwrap();
+            let nested = nested.windows(4).filter(|bytes| bytes == b"MPF\0").count() > 1;
+            assert!(!nested);
         }
     }
 

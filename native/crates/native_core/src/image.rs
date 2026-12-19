@@ -147,7 +147,12 @@ impl Bitmap {
             }
             Source::Buffer(_) => source.open(options.strict)?,
         };
-        let colour = Colour::of(&image, options.profile)?;
+        let profile = if colour::within_srgb(&image)? {
+            Profile::Srgb
+        } else {
+            options.profile
+        };
+        let colour = Colour::of(&image, profile)?;
         let gained = image.get_typeof("gainmap-data")? != 0;
         let linear = Linear::new(&image)?;
         let restored = match colour {
@@ -158,7 +163,7 @@ impl Bitmap {
             linear: load(linear)?,
             restored,
             colour,
-            profile: options.profile,
+            profile,
             headroom: Arc::default(),
         })
     }

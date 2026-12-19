@@ -1,6 +1,6 @@
 pub use codecs::color::Profile;
-use codecs::color::{CicpColorPrimaries, Output, TransferCharacteristics};
-use moxcms::ColorProfile;
+use codecs::color::{CicpColorPrimaries, CicpProfile, Output, TransferCharacteristics};
+use moxcms::{ColorProfile, MatrixCoefficients};
 use rs_vips::VipsImage as Image;
 use rs_vips::enums::{BandFormat, Intent, Interpretation, PCS};
 use rs_vips::voption::{Setter, VOption};
@@ -8,6 +8,7 @@ use rs_vips::voption::{Setter, VOption};
 use crate::vips::{self, Error, Result};
 
 pub(crate) const REFERENCE_WHITE_NITS: f64 = 203.0;
+const COLORANT_ROUNDING: f64 = 1e-3;
 
 pub(crate) fn remove_cicp_and_clli(image: &mut Image) -> Result<()> {
     for tag in [
@@ -81,6 +82,30 @@ pub(crate) fn matrix_shaper(image: &Image) -> Result<Option<ColorProfile>> {
                     && profile.lut_a_to_b_colorimetric.is_none()
             }),
     )
+}
+
+pub(crate) fn within_srgb(image: &Image) -> Result<bool> {
+    let primaries = match cicp(image)? {
+        Some((color_primaries, transfer_characteristics)) => {
+            ColorProfile::new_from_cicp(CicpProfile {
+                color_primaries,
+                transfer_characteristics,
+                matrix_coefficients: MatrixCoefficients::Identity,
+                full_range: true,
+            })
+        }
+        None if image.get_typeof("icc-profile-data")? == 0 => return Ok(true),
+        None => match matrix_shaper(image)? {
+            Some(profile) => profile,
+            None => return Ok(false),
+        },
+    };
+    let to_srgb = primaries.transform_matrix(&ColorProfile::new_srgb());
+    Ok(to_srgb
+        .v
+        .iter()
+        .flatten()
+        .all(|&weight| weight > -COLORANT_ROUNDING))
 }
 
 /// Linear light with 1.0 at reference white.

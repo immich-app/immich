@@ -150,4 +150,6 @@ fn cicp_takes_priority_over_a_profile() {
     };
     close(p3(&p3_red(12, 13)), [255, 0, 0]);
     close(p3(&p3_red(2, 2)), [234, 51, 35]);
+    let untagged = Image::new_from_memory_copy(&[255, 0, 0], 1, 1, 3, BandFormat::Uchar).unwrap();
+    close(p3(&untagged), [234, 51, 35]);
 }

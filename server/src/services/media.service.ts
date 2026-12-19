@@ -10,7 +10,6 @@ import {
   AssetType,
   AssetVisibility,
   AudioCodec,
-  Colorspace,
   ImageFormat,
   ImmichWorker,
   JobName,
@@ -271,7 +270,7 @@ export class MediaService extends BaseService {
       isGenerateFullsize && (useEdits || !extracted || !mimeTypes.isWebSupportedImage(` .${extracted.format}`));
 
     const bitmap = await this.mediaRepository.decodeImage(extracted ? extracted.buffer : asset.originalPath, {
-      profile: this.isSRGB(asset.exifInfo) ? Colorspace.Srgb : image.colorspace,
+      profile: image.colorspace,
       strict: process.env.IMMICH_PROCESS_INVALID_IMAGES !== 'true',
       size: isConvertFullsize ? undefined : image.preview.size,
       // only specify orientation to extracted images which don't have EXIF orientation data
@@ -373,13 +372,7 @@ export class MediaService extends BaseService {
 
       // Write the buffer to disk with essential EXIF data
       await this.storageRepository.createOrOverwriteFile(fullsizeFile.path, extracted.buffer);
-      await this.mediaRepository.writeExif(
-        {
-          orientation: asset.exifInfo.orientation,
-          colorspace: asset.exifInfo.colorspace,
-        },
-        fullsizeFile.path,
-      );
+      await this.mediaRepository.writeExif({ orientation: asset.exifInfo.orientation }, fullsizeFile.path);
     }
 
     const outputs = await Promise.all(promises);
@@ -755,26 +748,6 @@ export class MediaService extends BaseService {
     const name = (formatLongName ? formatLongNameMapping[formatLongName] : undefined) ?? (formatName as VideoContainer);
 
     return isFragmented || (name !== VideoContainer.Mp4 && !ffmpegConfig.acceptedContainers.includes(name));
-  }
-
-  isSRGB({
-    colorspace,
-    profileDescription,
-    bitsPerSample,
-  }: {
-    colorspace: string | null;
-    profileDescription: string | null;
-    bitsPerSample: number | null;
-  }): boolean {
-    if (colorspace || profileDescription) {
-      return [colorspace, profileDescription].some((s) => s?.toLowerCase().includes('srgb'));
-    }
-    if (bitsPerSample) {
-      // assume sRGB for 8-bit images with no color profile or colorspace metadata
-      return bitsPerSample === 8;
-    }
-    // assume sRGB for images with no relevant metadata
-    return true;
   }
 
   private parseBitrateToBps(bitrateString: string) {
