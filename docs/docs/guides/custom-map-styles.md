@@ -60,7 +60,7 @@ wget -O helmet.json https://raw.githubusercontent.com/immich-app/immich/refs/hea
 3. Update the `IMMICH_HELMET_FILE` env variable to point towards `/helmet`. For example in your `.env`:
 
 ```diff
-+ IMMICH_HELMET_FILE=/helmet
++ IMMICH_HELMET_FILE=/helmet.json
 ```
 
 4. Edit `helmet.json` and add the MapTiler API domains
