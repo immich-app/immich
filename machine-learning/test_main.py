@@ -7,6 +7,7 @@ import sys
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
+from io import BytesIO
 from pathlib import Path
 from random import randint
 from types import SimpleNamespace
@@ -19,6 +20,7 @@ import orjson
 import pytest
 from fastapi import HTTPException
 from fastapi.testclient import TestClient
+from numpy.typing import NDArray
 from onnxruntime.capi.onnxruntime_pybind11_state import InvalidProtobuf
 from PIL import Image
 from pytest import MonkeyPatch
@@ -48,6 +50,7 @@ from immich_ml.models.facial_recognition.recognition import FaceRecognizer
 from immich_ml.models.ocr.ctc import logits, probabilities
 from immich_ml.models.ocr.detection import TextDetector
 from immich_ml.models.ocr.recognition import TextRecognizer
+from immich_ml.models.transforms import decode_pil
 from immich_ml.schemas import (
     FaceDetectionOptions,
     FaceRecognitionOptions,
@@ -1257,6 +1260,83 @@ class TestRknnPool:
             pool.run([np.zeros((1, 48, 480, 3), dtype=np.uint8)], "nhwc")
 
         assert pool.idle.qsize() == 1
+
+
+def icc_with_cicp(primaries: int, transfer: int) -> bytes:
+    tag = b"cicp" + bytes(4) + bytes([primaries, transfer, 0, 1])
+    return bytes(128) + (1).to_bytes(4, "big") + b"cicp" + (144).to_bytes(4, "big") + (12).to_bytes(4, "big") + tag
+
+
+def bt2100_pq_image(srgb: NDArray[np.uint8], white_nits: float = 250.0) -> Image.Image:
+    encoded = srgb.astype(np.float64) / 255
+    bt709 = np.where(encoded <= 0.04045, encoded / 12.92, ((encoded + 0.055) / 1.055) ** 2.4)
+    bt709_to_bt2020 = np.array([[0.6274, 0.3293, 0.0433], [0.0691, 0.9195, 0.0114], [0.0164, 0.0880, 0.8956]])
+    nits = bt709 @ bt709_to_bt2020.T * white_nits
+    power = np.clip(nits / 10000, 0, 1) ** (2610 / 16384)
+    pq = ((3424 / 4096 + 2413 / 128 * power) / (1 + 2392 / 128 * power)) ** (2523 / 32)
+    image = Image.fromarray(np.round(pq * 255).astype(np.uint8))
+    image.info["icc_profile"] = icc_with_cicp(9, 16)
+    return image
+
+
+class TestDecode:
+    srgb = np.random.default_rng(0).integers(0, 256, (64, 96, 3), dtype=np.uint8)
+
+    def test_leaves_images_without_hdr_encoding_unchanged(self) -> None:
+        for icc_profile in (None, icc_with_cicp(1, 13), b"garbage" * 40, bytes(128) + (1000).to_bytes(4, "big")):
+            image = Image.fromarray(self.srgb)
+            if icc_profile is not None:
+                image.info["icc_profile"] = icc_profile
+
+            assert np.array_equal(np.asarray(decode_pil(image)), self.srgb)
+
+    def test_decodes_bt2100_pq_to_the_srgb_it_encodes(self) -> None:
+        decoded = np.asarray(decode_pil(bt2100_pq_image(self.srgb)))
+
+        assert decoded.shape == self.srgb.shape
+        assert np.abs(decoded.astype(int) - self.srgb).mean() < 2
+
+    def test_decodes_bt2100_pq_from_bytes(self) -> None:
+        buffer = BytesIO()
+        image = bt2100_pq_image(self.srgb)
+        image.save(buffer, format="PNG", icc_profile=image.info["icc_profile"])
+
+        decoded = np.asarray(decode_pil(buffer.getvalue()))
+
+        assert np.abs(decoded.astype(int) - self.srgb).mean() < 2
+
+    def test_rolls_off_highlights_brighter_than_sdr_white(self) -> None:
+        ramp = np.repeat(np.linspace(0, 255, 256, dtype=np.uint8)[None, :, None], 3, axis=2).repeat(8, axis=0)
+
+        decoded = np.asarray(decode_pil(bt2100_pq_image(ramp, white_nits=1000.0)))[0, :, 0].astype(int)
+
+        above_sdr_white = decoded[138:]
+        assert np.all(np.diff(decoded) >= 0)
+        assert decoded[-1] == 255
+        assert len(np.unique(above_sdr_white)) > 16
+
+    def test_converts_bt2100_pq_once(self) -> None:
+        decoded = decode_pil(bt2100_pq_image(self.srgb))
+
+        assert "icc_profile" not in decoded.info
+        assert np.array_equal(np.asarray(decode_pil(decoded)), np.asarray(decoded))
+
+    def test_drops_alpha_of_bt2100_pq(self) -> None:
+        image = bt2100_pq_image(self.srgb)
+        rgba = image.convert("RGBA")
+        rgba.info["icc_profile"] = image.info["icc_profile"]
+
+        assert np.array_equal(np.asarray(decode_pil(rgba)), np.asarray(decode_pil(image)))
+
+    def test_warns_once_about_hdr_it_cannot_tone_map(self, mocker: MockerFixture) -> None:
+        warning = mocker.patch("immich_ml.models.transforms.log.warning")
+        image = Image.fromarray(self.srgb)
+        image.info["icc_profile"] = icc_with_cicp(12, 18)
+
+        for _ in range(3):
+            assert np.array_equal(np.asarray(decode_pil(image)), self.srgb)
+
+        warning.assert_called_once()
 
 
 class TestCLIP:
