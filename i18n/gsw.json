@@ -301,8 +301,6 @@
     "scanning_library": "Bibliothek scanne",
     "search_jobs": "Suechufgobe…",
     "send_welcome_email": "Begrüssigsmail sende",
-    "server_external_domain_settings": "Externi Domain",
-    "server_external_domain_settings_description": "Domäne für öffentlich freigäbeni Links, inkl. http(s)://",
     "server_public_users": "Öffentlichi Benutzer",
     "server_public_users_description": "Beim Hiifüege vo enem Benutzer zu fregäbeni Albene werde alli Benutzer (Name und E-Mail) ufgführt. Wenn die Option deaktiviert isch, isch d’Benutzerlist nume für Administratore verfügbar.",
     "server_settings": "Server-Iistellige",

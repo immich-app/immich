@@ -347,8 +347,6 @@
     "scanning_library": "กำลังสแกนคลัง",
     "search_jobs": "ค้นหางาน…",
     "send_welcome_email": "ส่งอีเมลต้อนรับ",
-    "server_external_domain_settings": "โดเมนภายนอก",
-    "server_external_domain_settings_description": "โดเมนที่ใช้สำหรับลิงก์ภายนอก",
     "server_public_users": "ผู้ใช้สาธารณะ",
     "server_public_users_description": "ผู้ใช้ทั้งหมด (ชื่อและอีเมล) จะแสดงรายการเมื่อเพิ่มผู้ใช้ไปยังอัลบั้มที่แชร์ เมื่อปิดใช้งาน รายชื่อผู้ใช้จะพร้อมใช้งานสำหรับผู้ใช้ที่เป็นผู้ดูแลระบบเท่านั้น",
     "server_settings": "การตั้งค่าเซิร์ฟเวอร์",

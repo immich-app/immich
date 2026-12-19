@@ -361,8 +361,6 @@
     "scanning_library": "Skenē bibliotēku",
     "search_jobs": "Meklēt uzdevumus…",
     "send_welcome_email": "Nosūtīt sveiciena e-pastu",
-    "server_external_domain_settings": "Ārējais domēns",
-    "server_external_domain_settings_description": "Domēns, kas tiek izmantots ārējām saitēm",
     "server_public_users": "Publiskie lietotāji",
     "server_public_users_description": "Pievienojot lietotāju koplietotajiem albumiem, tiek uzskaitīti visi lietotāji (vārds un e-pasts). Ja šī opcija ir atspējota, lietotāju saraksts būs pieejams tikai administratoriem.",
     "server_settings": "Servera iestatījumi",

@@ -314,8 +314,6 @@
     "scanning_library": "स्कैनिंग लाइब्रेरी",
     "search_jobs": "नौकरी खोजें…",
     "send_welcome_email": "स्वागत ईमेल भेजें",
-    "server_external_domain_settings": "बाहरी डोमेन",
-    "server_external_domain_settings_description": "बाहरी लिंक के लिए डोमेन",
     "server_public_users": "सार्वजनिक उपयोगकर्ता",
     "server_public_users_description": "साझा एल्बम में उपयोगकर्ता जोड़ते समय सभी उपयोगकर्ताओं (नाम और ईमेल) की सूची दिखाई जाती है। यदि यह विकल्प अक्षम किया गया है, तो उपयोगकर्ता सूची केवल व्यवस्थापक (एडमिन) उपयोगकर्ताओं के लिए उपलब्ध होगी।",
     "server_settings": "सर्वर सेटिंग्स",

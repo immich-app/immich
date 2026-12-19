@@ -342,8 +342,6 @@
     "scanning_library": "Skeniranje biblioteke",
     "search_jobs": "Traži poslove…",
     "send_welcome_email": "Pošaljite e-poštu dobrodošlice",
-    "server_external_domain_settings": "Eksterni domain",
-    "server_external_domain_settings_description": "Domen koji se koristi za eksterne linkove",
     "server_public_users": "Javni korisnici",
     "server_public_users_description": "Svi korisnici (ime i adresa e-pošte) su navedeni prilikom dodavanja korisnika u deljene albume. Kada je onemogućena, lista korisnika će biti dostupna samo administratorima.",
     "server_settings": "Podešavanja servera",

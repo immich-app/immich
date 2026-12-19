@@ -342,8 +342,6 @@
     "scanning_library": "Duke skanuar bibliotekën",
     "search_jobs": "Kërko punë…",
     "send_welcome_email": "Dërgo email mirëseardhjeje",
-    "server_external_domain_settings": "Domeni i jashtëm",
-    "server_external_domain_settings_description": "Domeni i përdorur për lidhjet e jashtme",
     "server_public_users": "Përdoruesit publikë",
     "server_public_users_description": "Të gjithë përdoruesit (emri dhe emaili) shfaqen kur shtohet një përdorues në albumet e përbashkëta. Kur është çaktivizuar, lista e përdoruesve do të jetë e disponueshme vetëm për përdoruesit admin.",
     "server_settings": "Caktimet e serverit",

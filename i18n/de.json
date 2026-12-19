@@ -375,8 +375,6 @@
     "scanning_library": "Bibliothek scannen",
     "search_jobs": "Suchaufgaben…",
     "send_welcome_email": "Begrüßungsmail senden",
-    "server_external_domain_settings": "Externe Domain",
-    "server_external_domain_settings_description": "Für externe Links verwendete Domäne",
     "server_public_users": "Öffentliche Benutzer",
     "server_public_users_description": "Beim Hinzufügen eines Benutzers zu freigegebenen Alben werden alle Benutzer (Name und E-Mail) aufgelistet. Wenn diese Option deaktiviert ist, steht die Benutzerliste nur Administratoren zur Verfügung.",
     "server_settings": "Servereinstellungen",

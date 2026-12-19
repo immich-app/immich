@@ -342,8 +342,6 @@
     "scanning_library": "Memindai pustaka",
     "search_jobs": "Mencari tugas…",
     "send_welcome_email": "Kirim email selamat datang",
-    "server_external_domain_settings": "Domain eksternal",
-    "server_external_domain_settings_description": "Domain yang digunakan untuk tautan eksternal",
     "server_public_users": "Pengguna Publik",
     "server_public_users_description": "Semua pengguna (nama dan email) didaftarkan ketika menambahkan pengguna ke album bersama. Ketika dinonaktifkan, daftar pengguna hanya akan tersedia kepada pengguna admin.",
     "server_settings": "Pengaturan Server",

@@ -320,8 +320,6 @@
     "scanning_library": "Kirjastoa skannataan",
     "search_jobs": "Etsi tehtäviä…",
     "send_welcome_email": "Lähetä tervetuloviesti",
-    "server_external_domain_settings": "Ulkoinen osoite",
-    "server_external_domain_settings_description": "Osoite ulkopuolisille linkeille",
     "server_public_users": "Julkiset käyttäjät",
     "server_public_users_description": "Kaikki käyttäjät (nimi ja sähköpostiosoite) luetellaan, kun käyttäjä lisätään jaettuihin albumeihin. Kun toiminto on poistettu käytöstä, käyttäjäluettelo on vain pääkäyttäjien käytettävissä.",
     "server_settings": "Palvelimen asetukset",

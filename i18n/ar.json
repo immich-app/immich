@@ -358,8 +358,6 @@
     "scanning_library": "مسح المكتبة",
     "search_jobs": "البحث عن وظائف…",
     "send_welcome_email": "إرسال بريد ترحيبي",
-    "server_external_domain_settings": "إسم النطاق الخارجي",
-    "server_external_domain_settings_description": "النطاق مستخدم لروابط خارجية",
     "server_public_users": "المستخدمون العامون",
     "server_public_users_description": "يتم إدراج جميع المستخدمين (الاسم والبريد الإلكتروني) عند إضافة مستخدم إلى الألبومات المشتركة. عند تعطيل هذه الميزة، ستكون قائمة المستخدمين متاحة فقط لمستخدمي الإدارة.",
     "server_settings": "إعدادات الخادم",
