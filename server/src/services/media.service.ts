@@ -766,6 +766,13 @@ export class MediaService extends BaseService {
     profileDescription: string | null;
     bitsPerSample: number | null;
   }): boolean {
+    if (profileDescription) {
+      const profile = profileDescription.toLowerCase();
+      const isWideGamut = ['p3', '2020', 'adobe', 'prophoto', 'wide gamut'].some((token) => profile.includes(token));
+      if (isWideGamut) {
+        return false;
+      }
+    }
     if (colorspace || profileDescription) {
       return [colorspace, profileDescription].some((s) => s?.toLowerCase().includes('srgb'));
     }

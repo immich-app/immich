@@ -4257,6 +4257,34 @@ describe(MediaService.name, () => {
       expect(sut.isSRGB({ profileDescription: 'sP3C' } as ShallowDehydrateObject<Exif>)).toEqual(false);
     });
 
+    it('should return false for wide gamut profile description mentioning sRGB transfer', () => {
+      expect(
+        sut.isSRGB({
+          colorspace: 'Uncalibrated',
+          profileDescription: 'DCI-P3 D65 Gamut with sRGB Transfer',
+        } as ShallowDehydrateObject<Exif>),
+      ).toEqual(false);
+    });
+
+    it('should return false for a wide-gamut profile even if colorspace is sRGB', () => {
+      expect(
+        sut.isSRGB({ colorspace: 'sRGB', profileDescription: 'Display P3' } as ShallowDehydrateObject<Exif>),
+      ).toEqual(false);
+    });
+
+    it.each(['Rec. 2020', 'ITU-R BT.2020', 'Adobe RGB (1998)', 'ProPhoto RGB', 'Wide Gamut RGB'])(
+      'should return false for %s profile even if colorspace is sRGB',
+      (profileDescription) => {
+        expect(sut.isSRGB({ colorspace: 'sRGB', profileDescription } as ShallowDehydrateObject<Exif>)).toEqual(false);
+      },
+    );
+
+    it('should still return true for an sRGB profile when colorspace names another gamut', () => {
+      expect(
+        sut.isSRGB({ colorspace: 'Adobe RGB', profileDescription: 'sRGB v1.31' } as ShallowDehydrateObject<Exif>),
+      ).toEqual(true);
+    });
+
     it('should return false for 16-bit image with no colorspace metadata', () => {
       expect(sut.isSRGB({ bitsPerSample: 16 } as ShallowDehydrateObject<Exif>)).toEqual(false);
     });
