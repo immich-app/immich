@@ -1445,7 +1445,7 @@ describe(LibraryService.name, () => {
       await ctx.scan(library.id);
       const imported = await ctx.getAsset(assetPath);
       await rm(assetPath);
-      await sut.handleOfflineAssets({ libraryId: library.id, paths: [assetPath] });
+      await sut.handleAssetRemoval({ libraryId: library.id, paths: [assetPath] });
       await createFile(assetPath);
       const emit = ctx.getMock(EventRepository).emit;
       emit.mockClear();
@@ -1465,7 +1465,7 @@ describe(LibraryService.name, () => {
       const trashedAt = new Date('2026-01-01T00:00:00.000Z');
       await ctx.get(AssetRepository).updateAll([id], { status: AssetStatus.Trashed, deletedAt: trashedAt });
       await rm(assetPath);
-      await sut.handleOfflineAssets({ libraryId: library.id, paths: [assetPath] });
+      await sut.handleAssetRemoval({ libraryId: library.id, paths: [assetPath] });
       await createFile(assetPath);
 
       await sut.handleSyncFiles({ libraryId: library.id, paths: [assetPath] });
