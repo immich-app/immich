@@ -24717,9 +24717,9 @@
           },
           "rating": {
             "default": null,
-            "description": "Rating",
+            "description": "Rating in range [1-5] (starred), -1 (rejected), or null (unrated)",
             "maximum": 5,
-            "minimum": 1,
+            "minimum": -1,
             "type": [
               "integer",
               "null"
