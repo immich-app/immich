@@ -267,6 +267,7 @@ To use any of these, either set `CREDENTIALS_DIRECTORY` to a directory that cont
 | `DB_PASSWORD`      | `DB_PASSWORD_FILE`<sup>\*1</sup>            |
 | `DB_URL`           | `DB_URL_FILE`<sup>\*1</sup>                 |
 | `REDIS_PASSWORD`   | `REDIS_PASSWORD_FILE`<sup>\*2</sup>         |
+| `IMMICH_CONFIG_OAUTH_CLIENT_SECRET` | `IMMICH_CONFIG_OAUTH_CLIENT_SECRET_FILE` |
 
 \*1: See the [official documentation][docker-secrets-docs] for
 details on how to use Docker Secrets in the Postgres image.
