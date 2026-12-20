@@ -114,6 +114,11 @@ const validateRange = (value: number | undefined, min: number, max: number): Non
   return Math.round(val);
 };
 
+const validatePositive = (value: number | undefined): NonNullable<number> | null => {
+  const val = validate(value);
+  return val !== null && val > 0 ? val : null;
+};
+
 const getLensModel = (exifTags: ImmichTags): string | null => {
   const lensModel = String(
     exifTags.LensID ?? exifTags.LensType ?? exifTags.LensSpec ?? exifTags.LensModel ?? '',
@@ -248,7 +253,9 @@ export class MetadataService extends BaseService {
 
     const dates = this.getDates(asset, exifTags, stats);
 
-    const { width, height } = dimensions ?? { width: exifTags.ImageWidth, height: exifTags.ImageHeight };
+    const extracted = dimensions ?? { width: exifTags.ImageWidth, height: exifTags.ImageHeight };
+    const width = validatePositive(extracted.width);
+    const height = validatePositive(extracted.height);
     let geo: ReverseGeocodeResult = { country: null, state: null, city: null },
       latitude: number | null = null,
       longitude: number | null = null;
@@ -279,8 +286,8 @@ export class MetadataService extends BaseService {
 
       // image/file
       fileSizeInByte: stats.size,
-      exifImageHeight: validate(height),
-      exifImageWidth: validate(width),
+      exifImageHeight: height,
+      exifImageWidth: width,
       orientation: validate(exifTags.Orientation)?.toString() ?? null,
       projectionType: exifTags.ProjectionType ? exifTags.ProjectionType.toUpperCase() : null,
       bitsPerSample: this.getBitsPerSample(exifTags),
@@ -369,8 +376,8 @@ export class MetadataService extends BaseService {
         : undefined;
 
     const isSidewards = exifTags.Orientation && this.isOrientationSidewards(exifTags.Orientation);
-    const assetWidth = validate(isSidewards ? height : width);
-    const assetHeight = validate(isSidewards ? width : height);
+    const assetWidth = isSidewards ? height : width;
+    const assetHeight = isSidewards ? width : height;
 
     const tasks = new Tasks();
 
