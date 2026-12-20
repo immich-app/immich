@@ -13,6 +13,8 @@ import 'package:path/path.dart' as p;
 
 final downloadRepositoryProvider = Provider((ref) => DownloadRepository());
 
+String livePhotoVideoFilename(String imageFilename) => p.setExtension(imageFilename, '.MOV');
+
 class DownloadRepository {
   static final _downloader = FileDownloader();
   static final _dummyTask = DownloadTask(
@@ -120,7 +122,7 @@ class DownloadRepository {
         taskId: livePhotoVideoId,
         url: getOriginalUrlForRemoteId(livePhotoVideoId),
         headers: headers,
-        filename: p.setExtension(asset.name, '.MOV'),
+        filename: livePhotoVideoFilename(asset.name),
         updates: Updates.statusAndProgress,
         group: kDownloadGroupLivePhoto,
         metaData: json.encode(_dummyMetadata),
