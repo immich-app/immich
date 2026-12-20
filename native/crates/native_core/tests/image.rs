@@ -1,7 +1,7 @@
 #![cfg(feature = "server")]
 
 use jxl::api::{Event, JxlDecoder, JxlDecoderOptions};
-use native_core::colour::{Colour, Linear, Profile};
+use native_core::colour::{Colour, Encoding, Linear, Profile};
 use native_core::image::{Bitmap, Crop, Decode, Fit, Step, Transform};
 use native_core::io::{Effort, Encode, Format, Source};
 use native_core::vips;
@@ -284,7 +284,10 @@ fn keeps_hdr_for_the_formats_that_carry_it() {
         .unwrap();
     let colour = |path: &str| {
         let written = Source::File(path).open(true).unwrap();
-        (Colour::of(&written, Profile::Srgb).unwrap(), written)
+        (
+            Colour::of(&Encoding::of(&written).unwrap(), Profile::Srgb),
+            written,
+        )
     };
     assert_eq!(colour(&jxl).0, Colour::Pq);
 

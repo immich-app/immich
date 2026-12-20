@@ -1,6 +1,6 @@
 #![cfg(feature = "server")]
 
-use native_core::colour::{self, Colour, Linear, Profile};
+use native_core::colour::{self, Colour, Encoding, Linear, Profile};
 use native_core::ictcp::{Adjust, histogram_by_code};
 use native_core::vips;
 use rs_vips::VipsImage as Image;
@@ -145,7 +145,7 @@ fn cicp_takes_priority_over_a_profile() {
         );
     };
     let p3 = |image: &Image| {
-        let linear = Linear::new(image).unwrap();
+        let linear = Linear::new(image, Encoding::of(image).unwrap()).unwrap();
         first_row(&Colour::Sdr(Profile::P3).encode(&linear).unwrap())[0]
     };
     close(p3(&p3_red(12, 13)), [255, 0, 0]);

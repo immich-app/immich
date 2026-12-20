@@ -4,7 +4,7 @@ use napi_derive::napi;
 use rs_vips::VipsImage as Image;
 use rs_vips::enums::{Angle, Direction, Interpretation};
 
-use crate::colour::{self, Colour, Linear, Profile};
+use crate::colour::{self, Colour, Encoding, Linear, Profile};
 use crate::gain;
 use crate::io::{Encode, Hdr, Source};
 use crate::raw;
@@ -147,14 +147,15 @@ impl Bitmap {
             }
             Source::Buffer(_) => source.open(options.strict)?,
         };
-        let profile = if colour::within_srgb(&image)? {
+        let encoding = Encoding::of(&image)?;
+        let profile = if encoding.within_srgb() {
             Profile::Srgb
         } else {
             options.profile
         };
-        let colour = Colour::of(&image, profile)?;
+        let colour = Colour::of(&encoding, profile);
         let gained = image.get_typeof("gainmap-data")? != 0;
-        let linear = Linear::new(&image)?;
+        let linear = Linear::new(&image, encoding)?;
         let restored = match colour {
             Colour::Sdr(_) if gained => Some(load(gain::restore(&image, &linear)?)?),
             _ => None,

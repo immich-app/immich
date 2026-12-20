@@ -84,28 +84,46 @@ pub(crate) fn matrix_shaper(image: &Image) -> Result<Option<ColorProfile>> {
     )
 }
 
-pub(crate) fn within_srgb(image: &Image) -> Result<bool> {
-    let primaries = match cicp(image)? {
-        Some((color_primaries, transfer_characteristics)) => {
-            ColorProfile::new_from_cicp(CicpProfile {
-                color_primaries,
-                transfer_characteristics,
-                matrix_coefficients: MatrixCoefficients::Identity,
-                full_range: true,
-            })
+pub enum Encoding {
+    Cicp(CicpColorPrimaries, TransferCharacteristics),
+    MatrixShaper(Box<ColorProfile>),
+    Icc,
+    Untagged,
+}
+
+impl Encoding {
+    pub fn of(image: &Image) -> Result<Self> {
+        if let Some((primaries, transfer)) = cicp(image)? {
+            return Ok(Self::Cicp(primaries, transfer));
         }
-        None if image.get_typeof("icc-profile-data")? == 0 => return Ok(true),
-        None => match matrix_shaper(image)? {
-            Some(profile) => profile,
-            None => return Ok(false),
-        },
-    };
-    let to_srgb = primaries.transform_matrix(&ColorProfile::new_srgb());
-    Ok(to_srgb
-        .v
-        .iter()
-        .flatten()
-        .all(|&weight| weight > -COLORANT_ROUNDING))
+        Ok(match matrix_shaper(image)? {
+            Some(profile) => Self::MatrixShaper(Box::new(profile)),
+            None if image.get_typeof("icc-profile-data")? == 0 => Self::Untagged,
+            None => Self::Icc,
+        })
+    }
+
+    pub(crate) fn within_srgb(&self) -> bool {
+        let to_srgb = match self {
+            Self::Cicp(color_primaries, transfer_characteristics) => {
+                ColorProfile::new_from_cicp(CicpProfile {
+                    color_primaries: *color_primaries,
+                    transfer_characteristics: *transfer_characteristics,
+                    matrix_coefficients: MatrixCoefficients::Identity,
+                    full_range: true,
+                })
+                .transform_matrix(&ColorProfile::new_srgb())
+            }
+            Self::MatrixShaper(profile) => profile.transform_matrix(&ColorProfile::new_srgb()),
+            Self::Icc => return false,
+            Self::Untagged => return true,
+        };
+        to_srgb
+            .v
+            .iter()
+            .flatten()
+            .all(|&weight| weight > -COLORANT_ROUNDING)
+    }
 }
 
 /// Linear light with 1.0 at reference white.
@@ -123,12 +141,21 @@ impl Linear {
         }
     }
 
-    pub fn new(image: &Image) -> Result<Self> {
-        if cicp(image)?.is_some() {
-            let options = VOption::new().set("in", image);
-            return Ok(Self::scrgb(vips::operation("CICP2scRGB", options)?));
-        }
-        if let Some(linear) = Self::from_curves(image)? {
+    pub fn new(image: &Image, encoding: Encoding) -> Result<Self> {
+        let curves = match encoding {
+            Encoding::Cicp(..) => {
+                let options = VOption::new().set("in", image);
+                return Ok(Self::scrgb(vips::operation("CICP2scRGB", options)?));
+            }
+            Encoding::MatrixShaper(profile) => Self::from_curves(image, *profile)?,
+            Encoding::Untagged if image.get_interpretation()? != Interpretation::Srgb => {
+                let image = image.colourspace(Interpretation::Rgb16)?;
+                Self::from_curves(&image, ColorProfile::new_srgb())?
+            }
+            Encoding::Untagged => Self::from_curves(image, ColorProfile::new_srgb())?,
+            Encoding::Icc => None,
+        };
+        if let Some(linear) = curves {
             return Ok(linear);
         }
         // Use lcms for profiles built on tables and for non-RGB images
@@ -143,18 +170,7 @@ impl Linear {
     }
 
     /// moxcms is much faster than lcms, so use it for most curves and primaries.
-    fn from_curves(image: &Image) -> Result<Option<Self>> {
-        let untagged = image.get_typeof("icc-profile-data")? == 0;
-        let primaries = match matrix_shaper(image)? {
-            Some(profile) => profile,
-            None if untagged => ColorProfile::new_srgb(),
-            None => return Ok(None),
-        };
-        let image = if untagged && image.get_interpretation()? != Interpretation::Srgb {
-            image.colourspace(Interpretation::Rgb16)?
-        } else {
-            image.clone()
-        };
+    fn from_curves(image: &Image, primaries: ColorProfile) -> Result<Option<Self>> {
         let (codes, opaque) = match (image.get_interpretation()?, image.get_format()?) {
             (Interpretation::Srgb, BandFormat::Uchar) => (256, 255.0),
             (Interpretation::Rgb16, BandFormat::Ushort) => (65536, 65535.0),
@@ -179,9 +195,9 @@ impl Linear {
             })
             .collect();
         let table = vips::owned(table, codes, 1, 3, BandFormat::Float)?;
-        let mut linear = bands(&image, 0, 3)?.maplut(&table)?;
+        let mut linear = bands(image, 0, 3)?.maplut(&table)?;
         if image.hasalpha() {
-            let alpha = bands(&image, 3, 1)?.linear(&[1.0 / opaque], &[0.0])?;
+            let alpha = bands(image, 3, 1)?.linear(&[1.0 / opaque], &[0.0])?;
             linear = Image::bandjoin(&[linear, alpha])?;
         }
         let image = linear
@@ -243,13 +259,14 @@ pub enum Colour {
 }
 
 impl Colour {
-    pub fn of(image: &Image, profile: Profile) -> Result<Self> {
-        Ok(match cicp(image)? {
-            Some((_, TransferCharacteristics::Smpte2084 | TransferCharacteristics::Hlg)) => {
-                Self::Pq
-            }
+    pub fn of(encoding: &Encoding, profile: Profile) -> Self {
+        match encoding {
+            Encoding::Cicp(
+                _,
+                TransferCharacteristics::Smpte2084 | TransferCharacteristics::Hlg,
+            ) => Self::Pq,
             _ => Self::Sdr(profile),
-        })
+        }
     }
 
     pub fn encode(self, linear: &Linear) -> Result<Image> {
@@ -270,7 +287,7 @@ impl Colour {
 
     pub(crate) fn decode(self, image: &Image) -> Result<Linear> {
         match self {
-            Self::Pq => Linear::new(image),
+            Self::Pq => Linear::new(image, Encoding::of(image)?),
             Self::Sdr(profile) => Ok(Linear {
                 image: image.colourspace(Interpretation::Scrgb)?,
                 primaries: profile.colorimetry(),
