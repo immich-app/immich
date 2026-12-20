@@ -3,7 +3,7 @@ import z from 'zod';
 import { Exif } from 'src/database.js';
 import type { MaybeDehydrated } from 'src/types.js';
 import { asDateTimeString } from 'src/utils/date.js';
-import { dimensionSchema } from 'src/validation.js';
+import { dimensionSchema, ratingSchema } from 'src/validation.js';
 
 export const ExifResponseSchema = z
   .object({
@@ -30,10 +30,7 @@ export const ExifResponseSchema = z
     country: z.string().nullish().default(null).describe('Country name'),
     description: z.string().nullish().default(null).describe('Image description'),
     projectionType: z.string().nullish().default(null).describe('Projection type'),
-    rating: z
-      .int()
-      .min(-1)
-      .max(5)
+    rating: ratingSchema
       .nullish()
       .default(null)
       .describe('Rating in range [1-5] (starred), -1 (rejected), or null (unrated)'),
