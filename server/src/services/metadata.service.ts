@@ -36,6 +36,7 @@ import { mimeTypes } from 'src/utils/mime-types.js';
 import { batched, isFaceImportEnabled } from 'src/utils/misc.js';
 import { upsertTags } from 'src/utils/tag.js';
 import { Tasks } from 'src/utils/tasks.js';
+import { dimensionSchema } from 'src/validation.js';
 
 const POSTGRES_INT_MAX = 2_147_483_647;
 const POSTGRES_INT_MIN = -2_147_483_648;
@@ -114,9 +115,9 @@ const validateRange = (value: number | undefined, min: number, max: number): Non
   return Math.round(val);
 };
 
-const validatePositive = (value: number | undefined): NonNullable<number> | null => {
-  const val = validate(value);
-  return val !== null && val > 0 ? val : null;
+const getDimension = (value: number | undefined): number | null => {
+  const parsed = dimensionSchema.safeParse(validate(value));
+  return parsed.success ? parsed.data : null;
 };
 
 const getLensModel = (exifTags: ImmichTags): string | null => {
@@ -254,8 +255,8 @@ export class MetadataService extends BaseService {
     const dates = this.getDates(asset, exifTags, stats);
 
     const extracted = dimensions ?? { width: exifTags.ImageWidth, height: exifTags.ImageHeight };
-    const width = validatePositive(extracted.width);
-    const height = validatePositive(extracted.height);
+    const width = getDimension(extracted.width);
+    const height = getDimension(extracted.height);
     let geo: ReverseGeocodeResult = { country: null, state: null, city: null },
       latitude: number | null = null,
       longitude: number | null = null;

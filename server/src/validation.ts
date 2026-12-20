@@ -195,6 +195,8 @@ z.coerce.number().pipe(longitudeSchema).describe('Longitude (-180 to 180)')
 */
 export const longitudeSchema = z.number().meta({ format: 'double' }).min(-180).max(180);
 
+export const dimensionSchema = z.int().positive();
+
 /**
 Parse string to boolean
 This should be used for boolean query parameters and path parameters, but not for boolean request body parameters, as the first are always string.
