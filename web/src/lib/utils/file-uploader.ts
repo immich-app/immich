@@ -201,7 +201,7 @@ async function fileUploader({
     if (!responseData) {
       const queryParams = asQueryString(authManager.params);
 
-      uploadAssetsStore.updateItem(deviceAssetId, { message: $t('asset_uploading') });
+      uploadAssetsStore.updateItem(deviceAssetId, { message: $t('asset_uploading'), startDate: Date.now() });
       const response = await uploadRequest<AssetMediaResponseDto>({
         url: getBaseUrl() + '/assets' + (queryParams ? `?${queryParams}` : ''),
         data: formData,

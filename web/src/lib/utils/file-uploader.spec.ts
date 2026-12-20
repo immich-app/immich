@@ -110,6 +110,42 @@ describe('fileUploader error handling', () => {
     expect(api.checkBulkUpload).not.toHaveBeenCalled();
   });
 
+  test('measures upload speed from the start of the file transfer', async ({ api }) => {
+    setPage({ route: { id: '/(user)/photos/[[assetId=id]]' }, params: {} });
+    authManager.setUser(mockUserObject);
+    let currentTime = 1_000;
+    const now = vi.spyOn(Date, 'now').mockImplementation(() => currentTime);
+    api.on({
+      checkBulkUpload: ({ body }) => {
+        currentTime = 11_000;
+        return { json: { results: body.assets.map(({ id }) => ({ id, action: AssetUploadAction.Accept })) } };
+      },
+    });
+    vi.mocked(uploadRequest).mockImplementation(async ({ onUploadProgress }) => {
+      currentTime = 13_000;
+      const progressEvent = new ProgressEvent('progress', {
+        lengthComputable: true,
+        loaded: 20_000,
+        total: 40_000,
+      }) as ProgressEvent<XMLHttpRequestEventTarget>;
+      onUploadProgress?.(progressEvent);
+      return { status: 201, data: mockUploadResponse };
+    });
+
+    try {
+      await fileUploadHandler({ files: [newFile()] });
+
+      const [item] = get(uploadAssetsStore);
+      expect(api.checkBulkUpload).toHaveBeenCalledWith({
+        body: { assets: [{ id: expect.any(String), checksum: expect.any(String) }] },
+      });
+      expect(item.speed).toBe(10_000);
+      expect(item.eta).toBe(2);
+    } finally {
+      now.mockRestore();
+    }
+  });
+
   test('should suppress errors on logout', async () => {
     authManager.setUser(mockUserObject);
     authManager.setPreferences(factory.preferences());

@@ -60,7 +60,6 @@ function createUploadStore() {
   const markStarted = (id: string) => {
     updateItem(id, {
       state: UploadState.STARTED,
-      startDate: Date.now(),
     });
   };
 
