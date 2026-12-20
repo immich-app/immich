@@ -61,16 +61,21 @@ const cronExpressionSchema = z
   })
   .describe('Cron expression');
 
+const parseUrl = (url: string): URL | null => {
+  try {
+    return new URL(url);
+  } catch {
+    return null;
+  }
+};
+
 const httpsDomain = (label: string) =>
   z
     .url({ protocol: /^https$/, hostname: z.regexes.domain })
     .normalize()
     .refine((url) => {
-      try {
-        return new URL(url).href === `${new URL(url).origin}/`;
-      } catch {
-        return true;
-      }
+      const parsed = parseUrl(url);
+      return !parsed || parsed.href === `${parsed.origin}/`;
     }, `${label} must not include a path, query, or fragment`);
 
 const emptyOrUrl = (error: string) => z.string().refine((url) => url.length === 0 || z.url().validate(url), { error });
@@ -370,15 +375,15 @@ const AdminConfigSchemaWithVisibility = z
         domain: httpsDomain('Passkey domain').nullable().describe('Passkey domain'),
         additionalDomains: z
           .array(httpsDomain('Additional domain'))
-          .refine(
-            (domains) => domains.length === new Set(domains.map((domain) => new URL(domain).origin)).size,
-            'Duplicate domain',
-          )
+          .refine((domains) => {
+            const origins = domains.map((domain) => parseUrl(domain)?.origin).filter((origin) => origin !== undefined);
+            return origins.length === new Set(origins).size;
+          }, 'Duplicate domain')
           .describe('Additional domains'),
       })
       .superRefine((value, ctx) => {
-        const origin = value.domain && new URL(value.domain).origin;
-        if (origin && value.additionalDomains.some((domain) => new URL(domain).origin === origin)) {
+        const origin = value.domain ? parseUrl(value.domain)?.origin : undefined;
+        if (origin && value.additionalDomains.some((domain) => parseUrl(domain)?.origin === origin)) {
           ctx.addIssue({
             code: 'custom',
             message: 'The passkey domain is always allowed and must not be listed as an additional domain',

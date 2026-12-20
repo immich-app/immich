@@ -134,4 +134,33 @@ describe('passkey config', () => {
       }),
     ).toEqual(['The passkey domain is always allowed and must not be listed as an additional domain']);
   });
+
+  it('should allow valid https domains with single-character subdomains', () => {
+    expect(parsePasskey({ enabled: true, domain: 'https://immich.t.odo59.com', additionalDomains: [] }).success).toBe(
+      true,
+    );
+  });
+
+  it('should reject invalid domain strings without throwing', () => {
+    expect(passkeyMessages({ enabled: true, domain: 'immich.t.odo59.com', additionalDomains: [] })).toEqual([
+      'Invalid URL',
+    ]);
+  });
+
+  it('should reject invalid additional domains without throwing', () => {
+    expect(passkeyMessages({ enabled: true, domain: 'https://immich.t.odo59.com', additionalDomains: [''] })).toEqual([
+      'Invalid URL',
+    ]);
+    expect(passkeyMessages({ enabled: true, domain: null, additionalDomains: ['', 'immich.example'] })).toEqual([
+      'Invalid URL',
+      'Invalid URL',
+    ]);
+    expect(
+      passkeyMessages({
+        enabled: true,
+        domain: 'immich.t.odo59.com',
+        additionalDomains: ['https://immich.t.odo59.com'],
+      }),
+    ).toEqual(['Invalid URL']);
+  });
 });
