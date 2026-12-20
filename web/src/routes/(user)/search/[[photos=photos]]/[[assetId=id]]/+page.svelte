@@ -11,6 +11,7 @@
   import SetVisibilityAction from '#lib/components/timeline/actions/SetVisibilityAction.svelte';
   import { QueryParameter } from '#lib/constants.ts';
   import { assetMultiSelectManager } from '#lib/managers/asset-multi-select-manager.svelte.ts';
+  import { assetViewerManager } from '#lib/managers/asset-viewer-manager.svelte.ts';
   import { searchManager } from '#lib/managers/search-manager.svelte.ts';
   import type { TimelineAsset, Viewport } from '#lib/managers/timeline-manager/types.ts';
   import { createInfiniteQuery, createPreloadedQuery, queryClient } from '#lib/queries/client.ts';
@@ -173,20 +174,25 @@
     return keyMap[key] || key;
   }
 
+  // A search URL can outlive what it refers to (e.g. a person merged into someone else, or a deleted tag), so
+  // names that can't be loaded are left out instead of rejecting the chip's {#await}, which unmounts the page.
+  function filterEmptyNames(names: (string | undefined)[]) {
+    return names.filter(Boolean).join(', ') || $t('unknown');
+  }
+
   async function getPersonName(personIds: string[]) {
     const personNames = await Promise.all(
       personIds.map(async (personId) => {
-        const person = await queryClient.query(getPersonQuery(personId));
-
-        if (person.name === '') {
-          return $t('no_name');
+        const person = await queryClient.query(getPersonQuery(personId)).catch(() => undefined);
+        if (!person) {
+          return;
         }
 
-        return person.name;
+        return person.name || $t('no_name');
       }),
     );
 
-    return personNames.join(', ');
+    return filterEmptyNames(personNames);
   }
 
   async function getTagNames(tagIds: string[] | null) {
@@ -195,13 +201,13 @@
     }
     const tagNames = await Promise.all(
       tagIds.map(async (tagId) => {
-        const tag = await queryClient.query(getTagByIdQuery(tagId));
+        const tag = await queryClient.query(getTagByIdQuery(tagId)).catch(() => undefined);
 
-        return tag.value;
+        return tag?.value;
       }),
     );
 
-    return tagNames.join(', ');
+    return filterEmptyNames(tagNames);
   }
 
   const onAlbumAddAssets = ({ assetIds }: { assetIds: string[] }) => {
@@ -300,7 +306,9 @@
   bind:this={searchResultsElement}
 >
   <section id="search-content">
-    {#if searchResultAssets.length > 0}
+    <!-- GalleryViewer also hosts the asset viewer, and the layout hides this page while an asset is open: keep it mounted
+         even without results (e.g. /search/photos/:assetId after the searched person was merged away), or the screen is blank -->
+    {#if searchResultAssets.length > 0 || assetViewerManager.isViewing}
       <GalleryViewer
         assets={searchResultAssets}
         assetInteraction={assetMultiSelectManager}
@@ -310,9 +318,10 @@
         onReload={reloadResults}
         onAssetChange={replaceResult}
         onAssetRemove={(id) => removeResults([id])}
-        slidingWindowOffset={searchResultsElement.offsetTop}
+        slidingWindowOffset={searchResultsElement?.offsetTop ?? 0}
       />
-    {:else if !resultsQuery.isLoading}
+    {/if}
+    {#if searchResultAssets.length === 0 && !resultsQuery.isLoading}
       <div class="flex min-h-[calc(66vh-11rem)] w-full place-content-center items-center dark:text-white">
         <div class="flex flex-col content-center items-center text-center">
           <Icon icon={mdiImageOffOutline} size="3.5em" />

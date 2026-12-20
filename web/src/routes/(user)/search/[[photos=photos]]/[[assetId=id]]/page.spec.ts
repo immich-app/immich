@@ -1,5 +1,6 @@
 import { QueryParameter } from '#lib/constants.ts';
 import { assetMultiSelectManager } from '#lib/managers/asset-multi-select-manager.svelte.ts';
+import { assetViewerManager } from '#lib/managers/asset-viewer-manager.svelte.ts';
 import { searchManager } from '#lib/managers/search-manager.svelte.ts';
 import { Route } from '#lib/route.ts';
 import type { App } from '#test/unit/app.ts';
@@ -9,7 +10,7 @@ import type { MockRouter } from '#test/unit/mocks/router.ts';
 import { AssetVisibility, type AssetResponseDto } from '@immich/sdk';
 import { Settings } from 'luxon';
 import { afterEach, beforeEach, describe, expect } from 'vitest';
-import { userEvent } from 'vitest/browser';
+import { page, userEvent } from 'vitest/browser';
 import Page from './+page.svelte';
 import { load } from './+page.ts';
 
@@ -23,6 +24,7 @@ test.beforeEach(({ data }) => {
 test.afterEach(() => {
   searchManager.reset();
   assetMultiSelectManager.clear();
+  assetViewerManager.showAssetViewer(false);
 });
 
 test('removing a chip drops the tag and keeps focus in the panel', async ({ router, render, settle, app }) => {
@@ -77,6 +79,48 @@ test.for([
   await settle();
 
   expect(api[operation]).toHaveBeenCalledWith({ body: expect.objectContaining({ ...terms, visibility: 'timeline' }) });
+});
+
+test('a person who no longer exists, e.g. merged into someone else, does not break the people chip', async ({
+  data,
+  router,
+  render,
+  settle,
+  app,
+}) => {
+  const [alice, mergedAway] = [factory.person({ name: 'Alice' }), factory.person({ name: 'Bob' })];
+  data.addPeople(alice);
+  await router.goto(Route.search({ personIds: [alice.id, mergedAway.id] }));
+
+  await render(Page, load);
+  await settle();
+
+  await expect.element(page.getByText('Alice', { exact: true })).toBeVisible();
+  await expect.element(app.search.removeChipButtons.first()).toBeVisible();
+});
+
+test('an open asset is shown even when the search has no results', async ({ data, router, render, settle }) => {
+  // e.g. going back to /search/photos/:assetId after the searched person was merged into someone else
+  const asset = factory.asset({ isFavorite: false });
+  data.addAssets(asset);
+  await router.goto(Route.search({ isFavorite: true }));
+  // what the (user) layout does for /search/photos/:assetId, before the page renders
+  assetViewerManager.setAsset(asset);
+
+  await render(Page, load);
+  await settle();
+
+  await expect.element(page.getByTestId('viewer-content')).toBeInTheDocument();
+});
+
+test('a tag that no longer exists does not break the tags chip', async ({ router, render, settle, app }) => {
+  await router.goto(Route.search({ tagIds: [factory.tag({ name: 'gone' }).id] }));
+
+  await render(Page, load);
+  await settle();
+
+  await expect.element(page.getByText('unknown', { exact: true })).toBeVisible();
+  await expect.element(app.search.removeChipButtons.first()).toBeVisible();
 });
 
 const favorites = (count: number) => Array.from({ length: count }, () => factory.asset({ isFavorite: true }));
