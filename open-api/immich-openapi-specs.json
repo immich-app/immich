@@ -29811,6 +29811,15 @@
           "albumIds": {
             "$ref": "#/components/schemas/IdsFilter"
           },
+          "aspectRatio": {
+            "$ref": "#/components/schemas/NumberFilter",
+            "x-immich-history": [
+              {
+                "state": "Added",
+                "version": "v4.1.0"
+              }
+            ]
+          },
           "checksum": {
             "$ref": "#/components/schemas/StringFilter"
           },
@@ -29840,6 +29849,15 @@
           },
           "hasTags": {
             "$ref": "#/components/schemas/BoolFilter"
+          },
+          "height": {
+            "$ref": "#/components/schemas/NumberFilterNullable",
+            "x-immich-history": [
+              {
+                "state": "Added",
+                "version": "v4.1.0"
+              }
+            ]
           },
           "id": {
             "$ref": "#/components/schemas/IdFilter"
@@ -29910,6 +29928,15 @@
           },
           "visibility": {
             "$ref": "#/components/schemas/EnumFilterAssetVisibility"
+          },
+          "width": {
+            "$ref": "#/components/schemas/NumberFilterNullable",
+            "x-immich-history": [
+              {
+                "state": "Added",
+                "version": "v4.1.0"
+              }
+            ]
           }
         },
         "type": "object"
@@ -29919,6 +29946,15 @@
         "properties": {
           "albumIds": {
             "$ref": "#/components/schemas/IdsFilter"
+          },
+          "aspectRatio": {
+            "$ref": "#/components/schemas/NumberFilter",
+            "x-immich-history": [
+              {
+                "state": "Added",
+                "version": "v4.1.0"
+              }
+            ]
           },
           "checksum": {
             "$ref": "#/components/schemas/StringFilter"
@@ -29949,6 +29985,15 @@
           },
           "hasTags": {
             "$ref": "#/components/schemas/BoolFilter"
+          },
+          "height": {
+            "$ref": "#/components/schemas/NumberFilterNullable",
+            "x-immich-history": [
+              {
+                "state": "Added",
+                "version": "v4.1.0"
+              }
+            ]
           },
           "id": {
             "$ref": "#/components/schemas/IdFilter"
@@ -30012,6 +30057,15 @@
           },
           "visibility": {
             "$ref": "#/components/schemas/EnumFilterAssetVisibility"
+          },
+          "width": {
+            "$ref": "#/components/schemas/NumberFilterNullable",
+            "x-immich-history": [
+              {
+                "state": "Added",
+                "version": "v4.1.0"
+              }
+            ]
           }
         },
         "type": "object"
@@ -30281,7 +30335,8 @@
           2,
           3,
           4,
-          5
+          5,
+          6
         ],
         "type": "integer",
         "x-enum-varnames": [
@@ -30289,7 +30344,8 @@
           "Passkeys",
           "SyncPendingReset",
           "AlbumPinning",
-          "ResumableUploads"
+          "ResumableUploads",
+          "SearchDimensionFilters"
         ]
       },
       "ServerFeaturesDto": {
