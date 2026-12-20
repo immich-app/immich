@@ -601,9 +601,11 @@ export class MetadataService extends BaseService {
     // prefer irot (ExifTool QuickTime:Rotation) mapped to ExifOrientation.
     if (mimeTypes.isHeifImage(asset.originalPath)) {
       const orientation = this.getHeifOrientation(mediaTags);
-      if (orientation === null) {
-        delete mediaTags.Orientation;
-      } else {
+
+      // Preserve existing EXIF Orientation when QuickTime Rotation is absent.
+      // This fixes JPEG images that have a .heic extension
+      // (e.g. Google Photos Takeout).
+      if (orientation !== null) {
         mediaTags.Orientation = orientation;
       }
     }
