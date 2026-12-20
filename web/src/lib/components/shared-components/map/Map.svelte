@@ -131,6 +131,10 @@
     marker = new Marker().setLngLat([lng, lat]).addTo(map);
   }
 
+  export function getZoom() {
+    return map?.getZoom();
+  }
+
   function handleAssetClick(assetId: string, map: Map | null) {
     if (!map) {
       return;
@@ -297,9 +301,38 @@
     void queryClient.cancelQueries({ queryKey: QueryKeys.mapMarkers() });
   });
 
+  let hasAppliedStyleViewport = false;
+
   $effect(() => {
-    map?.setStyle(styleUrl, {
+    const currentMap = map;
+    if (!currentMap) {
+      return;
+    }
+
+    currentMap.setStyle(styleUrl, {
       transformStyle: (previousStyle, nextStyle) => {
+        if (
+          !hasAppliedStyleViewport &&
+          !untrack(() => center) &&
+          untrack(() => zoom) === undefined &&
+          !initialBounds &&
+          !hash
+        ) {
+          hasAppliedStyleViewport = true;
+          const styleCenter = nextStyle.center as LngLatLike | undefined;
+          const styleZoom = nextStyle.zoom;
+          if (styleCenter !== undefined || styleZoom !== undefined) {
+            queueMicrotask(() => {
+              if (!center && zoom === undefined) {
+                currentMap.jumpTo({
+                  ...(styleCenter !== undefined && { center: styleCenter }),
+                  ...(styleZoom !== undefined && { zoom: styleZoom }),
+                });
+              }
+            });
+          }
+        }
+
         if (previousStyle) {
           // Preserves the custom map markers from the previous style when the theme is switched
           // Required until https://github.com/dimfeld/svelte-maplibre/issues/146 is fixed
@@ -325,7 +358,7 @@
   });
 
   $effect(() => {
-    if (!center || !zoom) {
+    if (!center || zoom === undefined) {
       return;
     }
 

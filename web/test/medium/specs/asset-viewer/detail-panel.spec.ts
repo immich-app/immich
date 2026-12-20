@@ -1,5 +1,6 @@
 import { Route } from '#lib/route.ts';
 import { factory } from '#test/common/factories.ts';
+import { emptyMapStyle } from '#test/common/helpers.ts';
 import { expect, test } from '#test/medium/fixtures.ts';
 import { SharedLinkType } from '@immich/sdk';
 
@@ -101,6 +102,69 @@ test.describe('detail panel', () => {
       params: { id: asset.id },
       body: { latitude: 48.8566, longitude: 2.3522 },
     });
+  });
+
+  test('location editor zooms in when selecting a searched place', async ({ data, app, page }) => {
+    const asset = factory.asset({
+      exifInfo: { latitude: null, longitude: null, city: null, state: null, country: null },
+    });
+    data.addAssets(asset).addPlaces([{ name: 'Leipzig', admin1name: 'Saxony', latitude: 51.3397, longitude: 12.3731 }]);
+    await page.goto(Route.viewAsset({ id: asset.id }));
+    await app.viewer.waitForAsset(asset);
+    await app.viewer.openDetailPanel();
+    await app.viewer.addLocationButton.click();
+
+    const canvas = app.dialog.locator('canvas.maplibregl-canvas');
+    await expect(canvas).toBeVisible();
+    await app.viewer.changeLocation.searchInput.fill('leip');
+    await app.viewer.changeLocation.place('Leipzig, Saxony').click();
+    await expect(app.dialog.locator('.maplibregl-marker')).toBeVisible();
+
+    const box = (await canvas.boundingBox())!;
+    await page.mouse.click(box.x + box.width / 2 + 50, box.y + box.height / 2);
+
+    const lat = Number(await app.viewer.changeLocation.latitudeInput.inputValue());
+    const lng = Number(await app.viewer.changeLocation.longitudeInput.inputValue());
+    expect(Math.abs(lat - 51.3397)).toBeLessThan(0.05);
+    expect(Math.abs(lng - 12.3731)).toBeGreaterThan(0);
+    expect(Math.abs(lng - 12.3731)).toBeLessThan(0.1);
+  });
+
+  test('location editor respects custom style center and zoom when asset has no GPS', async ({ data, app, page }) => {
+    const customStyleUrl = `data:application/json,${JSON.stringify({
+      ...emptyMapStyle,
+      center: [12.3731, 51.3397],
+      zoom: 10,
+    })}`;
+    data.adminConfig.map.lightStyle = customStyleUrl;
+    data.adminConfig.map.darkStyle = customStyleUrl;
+    data.publicConfig.map.lightStyle = customStyleUrl;
+    data.publicConfig.map.darkStyle = customStyleUrl;
+
+    const asset = factory.asset({
+      exifInfo: { latitude: null, longitude: null, city: null, state: null, country: null },
+    });
+    data.addAssets(asset);
+    await page.goto(Route.viewAsset({ id: asset.id }));
+    await app.viewer.waitForAsset(asset);
+    await app.viewer.openDetailPanel();
+    await app.viewer.addLocationButton.click();
+
+    const canvas = app.dialog.locator('canvas.maplibregl-canvas');
+    await expect(canvas).toBeVisible();
+    await page.waitForTimeout(300);
+
+    const box = (await canvas.boundingBox())!;
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+    const lat = Number(await app.viewer.changeLocation.latitudeInput.inputValue());
+    const lng = Number(await app.viewer.changeLocation.longitudeInput.inputValue());
+    expect(Math.abs(lat - 51.3397)).toBeLessThan(0.1);
+    expect(Math.abs(lng - 12.3731)).toBeLessThan(0.1);
+
+    await page.mouse.click(box.x + box.width / 2 + 50, box.y + box.height / 2);
+    const lng2 = Number(await app.viewer.changeLocation.longitudeInput.inputValue());
+    expect(Math.abs(lng2 - 12.3731)).toBeGreaterThan(0);
+    expect(Math.abs(lng2 - 12.3731)).toBeLessThan(0.5);
   });
 
   test('opens on a shared link and stays closed when metadata is hidden', async ({ page, context, data, app }) => {

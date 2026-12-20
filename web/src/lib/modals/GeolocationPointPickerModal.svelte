@@ -47,9 +47,11 @@
     return { lat: latitude, lng: longitude };
   });
 
+  const DEFAULT_ZOOM = 12.5;
+
   let point = $state<LatLng | undefined>(initialPoint ?? assetPoint);
-  let zoom = $state(point ? 12.5 : 1);
-  let center = $state(point ?? geolocationManager.lastPoint);
+  let center = $state<LatLng | undefined>(point ?? geolocationManager.lastPoint);
+  let zoom = $state<number | undefined>(center ? DEFAULT_ZOOM : undefined);
 
   $effect(() => {
     if (mapElement && initialPoint) {
@@ -133,11 +135,15 @@
   const handleUseSuggested = (latitude: number, longitude: number) => {
     hideSuggestion = true;
     point = { lng: longitude, lat: latitude };
+    center = { lng: longitude, lat: latitude };
+    zoom = DEFAULT_ZOOM;
     mapElement?.addClipMapMarker(longitude, latitude);
   };
 
   const onUpdate = (lat: number, lng: number) => {
     point = { lat, lng };
+    center = { lng, lat };
+    zoom = Math.max(mapElement?.getZoom() ?? 0, DEFAULT_ZOOM);
     mapElement?.addClipMapMarker(lng, lat);
   };
 </script>
