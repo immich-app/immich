@@ -83,6 +83,7 @@ export const controllers = [
   SearchController,
   ServerController,
   SessionController,
+  TvController,
   SharedLinkController,
   StackController,
   SyncController,

@@ -93,6 +93,7 @@ export const services = [
   SearchService,
   ServerService,
   SessionService,
+  TvService,
   SharedLinkService,
   SmartInfoService,
   StackService,
