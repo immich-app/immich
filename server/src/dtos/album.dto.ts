@@ -40,6 +40,13 @@ const ContributorCountResponseSchema = z
   })
   .meta({ id: 'ContributorCountResponseDto' });
 
+const AlbumContributionResponseSchema = z
+  .object({
+    userId: z.uuidv4().describe('User ID'),
+    assetCount: z.int().min(0).describe('Number of assets the user added to the album'),
+  })
+  .meta({ id: 'AlbumContributionResponseDto' });
+
 export const AlbumResponseSchema = z
   .object({
     id: z.uuidv4().describe('Album ID'),
@@ -90,7 +97,11 @@ export const AlbumResponseSchema = z
     isActivityEnabled: z.boolean().describe('Activity feed enabled'),
     isPinned: z.boolean().describe('Is album pinned'),
     order: AssetOrderSchema.optional(),
-    contributorCounts: z.array(ContributorCountResponseSchema).optional(),
+    contributorCounts: z
+      .array(ContributorCountResponseSchema)
+      .optional()
+      .describe('Only returned when retrieving a single album. Use the album contributions endpoint instead.')
+      .meta(new HistoryBuilder().added('v2.2.0').deprecated('v4.0.0').getExtensions()),
   })
   .meta({ id: 'AlbumResponseDto' });
 
@@ -180,6 +191,8 @@ export class UpdateAlbumUserDto extends createZodDto({
 }) {}
 
 export class AlbumResponseDto extends createZodDto(AlbumResponseSchema) {}
+
+export class AlbumContributionResponseDto extends createZodDto(AlbumContributionResponseSchema) {}
 
 class AlbumUserResponseDto extends createZodDto(AlbumUserResponseSchema) {}
 

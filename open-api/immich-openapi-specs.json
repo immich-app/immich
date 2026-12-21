@@ -3062,6 +3062,66 @@
         "x-immich-state": "Stable"
       }
     },
+    "/albums/{id}/contributions": {
+      "get": {
+        "description": "Retrieve the number of assets each user added to a specific album.",
+        "operationId": "getAlbumContributions",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/AlbumContributionResponseDto"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          },
+          {
+            "api_key": []
+          }
+        ],
+        "summary": "Retrieve album contributions",
+        "tags": [
+          "Albums"
+        ],
+        "x-immich-history": [
+          {
+            "state": "Added",
+            "version": "v4.0.0"
+          },
+          {
+            "state": "Alpha",
+            "version": "v4.0.0"
+          }
+        ],
+        "x-immich-permission": "album.read",
+        "x-immich-state": "Alpha"
+      }
+    },
     "/albums/{id}/map-markers": {
       "get": {
         "description": "Retrieve map marker information for a specific album by its ID.",
@@ -21569,6 +21629,27 @@
         ],
         "type": "object"
       },
+      "AlbumContributionResponseDto": {
+        "properties": {
+          "assetCount": {
+            "description": "Number of assets the user added to the album",
+            "maximum": 9007199254740991,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "userId": {
+            "description": "User ID",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "assetCount",
+          "userId"
+        ],
+        "type": "object"
+      },
       "AlbumResponseDto": {
         "properties": {
           "albumName": {
@@ -21599,10 +21680,22 @@
             "type": "integer"
           },
           "contributorCounts": {
+            "description": "Only returned when retrieving a single album. Use the album contributions endpoint instead.",
             "items": {
               "$ref": "#/components/schemas/ContributorCountResponseDto"
             },
-            "type": "array"
+            "type": "array",
+            "x-immich-history": [
+              {
+                "state": "Added",
+                "version": "v2.2.0"
+              },
+              {
+                "state": "Deprecated",
+                "version": "v4.0.0"
+              }
+            ],
+            "x-immich-state": "Deprecated"
           },
           "createdAt": {
             "description": "Creation date",

@@ -3,6 +3,7 @@ import { ApiTags } from '@nestjs/swagger';
 import { Endpoint, HistoryBuilder } from 'src/decorators.js';
 import {
   AddUsersDto,
+  AlbumContributionResponseDto,
   AlbumResponseDto,
   AlbumStatisticsResponseDto,
   AlbumUserParamDto,
@@ -97,6 +98,17 @@ export class AlbumController {
   })
   deleteAlbum(@Auth() auth: AuthDto, @Param() { id }: UUIDParamDto) {
     return this.service.delete(auth, id);
+  }
+
+  @Get(':id/contributions')
+  @Authenticated({ permission: Permission.AlbumRead })
+  @Endpoint({
+    summary: 'Retrieve album contributions',
+    description: 'Retrieve the number of assets each user added to a specific album.',
+    history: HistoryBuilder.v4().alpha('v4.0.0'),
+  })
+  getAlbumContributions(@Auth() auth: AuthDto, @Param() { id }: UUIDParamDto): Promise<AlbumContributionResponseDto[]> {
+    return this.service.getContributions(auth, id);
   }
 
   @Authenticated({ permission: Permission.AlbumRead, sharedLink: true })

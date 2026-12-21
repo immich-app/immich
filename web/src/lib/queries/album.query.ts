@@ -13,6 +13,7 @@ import {
   addUsersToAlbum,
   createAlbum,
   deleteAlbum,
+  getAlbumContributions,
   getAlbumInfo,
   getAlbumMapMarkers,
   getAlbumStatistics,
@@ -78,6 +79,12 @@ export const getAlbumInfoQuery = (id: string) =>
     queryFn: ({ signal }) => getAlbumInfo({ ...authManager.params, id }, { signal }),
   });
 
+export const getAlbumContributionsQuery = (id: string) =>
+  queryOptions({
+    queryKey: QueryKeys.albumContributions({ id }),
+    queryFn: ({ signal }) => getAlbumContributions({ id }, { signal }),
+  });
+
 export const getAlbumMapMarkersQuery = (id: string) =>
   queryOptions({
     queryKey: QueryKeys.albumMapMarkers({ id }),
@@ -94,10 +101,7 @@ export const invalidateAlbums = () =>
 export const invalidateAlbum = (id: string) => queryClient.invalidateQueries({ queryKey: QueryKeys.album({ id }) });
 
 const onAlbumChange = async (album: AlbumResponseDto) => {
-  queryClient.setQueryData(getAlbumInfoQuery(album.id).queryKey, (cached) => ({
-    ...album,
-    contributorCounts: album.contributorCounts ?? cached?.contributorCounts,
-  }));
+  queryClient.setQueryData(getAlbumInfoQuery(album.id).queryKey, album);
   await Promise.all([invalidateAlbum(album.id), invalidateAlbums()]);
 };
 

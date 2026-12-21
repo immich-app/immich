@@ -367,6 +367,7 @@ export const createHandlers = (data: MockData): Handlers => {
       data.removeUserFromAlbum(params.id, params.userId) ? { status: 204 } : notFound,
     updateAlbumUser: ({ params, body }) =>
       data.updateAlbumUser(params.id, params.userId, body.role) ? { status: 200 } : notFound,
+    getAlbumContributions: ({ params }) => ({ json: data.albumContributions(params.id) }),
     getAlbumMapMarkers: ({ params }) => ({ json: data.mapMarkers(params.id) }),
     getMapMarkers: () => ({ json: data.mapMarkers() }),
     reverseGeocode: () => ({ json: [] }),

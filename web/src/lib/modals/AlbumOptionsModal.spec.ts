@@ -40,7 +40,7 @@ test('shows per-user contribution counts in a shared album', async ({ data, sett
   await render(AlbumOptionsModal, { album, onClose: () => {} });
   await settle();
 
-  expect(api.getAlbumInfo).toHaveBeenCalledWith({ params: { id: album.id } });
+  expect(api.getAlbumContributions).toHaveBeenCalledWith({ params: { id: album.id } });
   await expect.element(app.albumOptions.text('2 items')).toBeVisible();
   await expect.element(app.albumOptions.text('1 item')).toBeVisible();
   await expect.element(app.albumOptions.text('0 items')).not.toBeInTheDocument();
@@ -52,15 +52,15 @@ test('keeps contribution counts after changing a setting', async ({ data, settle
   await settle();
   const refetch = Promise.withResolvers<void>();
   api.on({
-    getAlbumInfo: async () => {
+    getAlbumContributions: async () => {
       await refetch.promise;
-      return { status: 200, json: data.getAlbum(album.id) };
+      return { status: 200, json: data.albumContributions(album.id) };
     },
   });
 
   await app.albumOptions.commentsSwitch.click();
 
-  await expect.poll(() => api.getAlbumInfo.calls).toHaveLength(2);
+  await expect.poll(() => api.getAlbumContributions.calls).toHaveLength(2);
   await expect.element(app.albumOptions.text('2 items')).toBeVisible();
   refetch.resolve();
   await settle();
@@ -70,7 +70,7 @@ test('keeps contribution counts after changing a setting', async ({ data, settle
   });
 });
 
-test('does not show contribution counts for a non-shared album', async ({ data, settle, app }) => {
+test('does not show contribution counts for a non-shared album', async ({ data, settle, api, app }) => {
   data.user.name = 'Alice';
   await authManager.load();
   const asset = factory.asset({ ownerId: data.user.id });
@@ -82,4 +82,5 @@ test('does not show contribution counts for a non-shared album', async ({ data, 
 
   await expect.element(app.albumOptions.text('Alice')).toBeVisible();
   await expect.element(app.albumOptions.text('1 item')).not.toBeInTheDocument();
+  expect(api.getAlbumContributions).not.toHaveBeenCalled();
 });

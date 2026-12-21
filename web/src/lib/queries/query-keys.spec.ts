@@ -1,5 +1,6 @@
 import { getActivitiesQuery, getActivityStatisticsQuery, getMyLikeQuery } from '#lib/queries/activity.query.ts';
 import {
+  getAlbumContributionsQuery,
   getAlbumInfoQuery,
   getAlbumMapMarkersQuery,
   getAlbumQuery,
@@ -133,6 +134,7 @@ const queries: Record<string, QueryFactory> = {
   getAlbumsByAssetQuery: () => getAlbumsByAssetQuery('asset-id'),
   getAlbumStatisticsQuery: () => getAlbumStatisticsQuery(),
   getAlbumInfoQuery: () => getAlbumInfoQuery(id),
+  getAlbumContributionsQuery: () => getAlbumContributionsQuery(id),
   getAlbumMapMarkersQuery: () => getAlbumMapMarkersQuery(id),
   getApiKeysQuery: () => getApiKeysQuery(),
   searchMemoriesQuery: () => searchMemoriesQuery({ isSaved: true }),
