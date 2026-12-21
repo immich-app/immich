@@ -64,7 +64,7 @@ describe('Cast receiver photo switching', () => {
     await importReceiver();
 
     const photos = document.querySelector<HTMLElement>('#photos')!;
-    const url = (id: string) => `/api/assets/${id}/thumbnail`;
+    const url = (id: string) => `https://immich.example/api/assets/${id}/thumbnail`;
     const show = (id: string, previous?: string, next?: string) =>
       onMessage({
         senderId: 'sender',
@@ -77,7 +77,12 @@ describe('Cast receiver photo switching', () => {
         },
       });
 
-    for (const invalidUrl of ['https://[', 'https://other.example/api/assets/photo/thumbnail', '/api/server/config']) {
+    for (const invalidUrl of [
+      'https://[',
+      '/api/assets/photo/thumbnail',
+      'https://immich.example/api/server/config',
+      'javascript:alert(1)',
+    ]) {
       expect(() =>
         onMessage({
           senderId: 'sender',
@@ -106,6 +111,23 @@ describe('Cast receiver photo switching', () => {
       ]),
     );
     const middleFrame = photos.firstElementChild!;
+
+    onMessage({
+      senderId: 'sender',
+      data: {
+        type: 'SHOW_PHOTO',
+        requestId: 2,
+        current: { url: url('middle') },
+        next: { url: 'https://other.example/api/assets/elsewhere/thumbnail' },
+      },
+    });
+    await vi.waitFor(() =>
+      expect(context.sendCustomMessage).toHaveBeenLastCalledWith('urn:x-cast:app.immich.photos', 'sender', {
+        type: 'PHOTO_READY',
+        requestId: 2,
+      }),
+    );
+    expect(decode).toHaveBeenCalledTimes(3);
     const preparedCount = drawImage.mock.calls.length;
 
     show('last', 'middle');

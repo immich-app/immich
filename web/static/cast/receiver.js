@@ -17,24 +17,27 @@ const hls = new HlsPlayback();
 let selection = 0;
 let spinnerTimeout;
 
-const mediaUrl = (value) => {
+const isServerProtocol = (url) => url.protocol === 'https:' || url.protocol === 'http:';
+
+const mediaUrl = (value, serverOrigin) => {
   if (typeof value !== 'string') {
     return null;
   }
   try {
-    const url = new URL(value, location.href);
-    return url.origin === location.origin && url.pathname.startsWith('/api/assets/') ? url.href : null;
+    const url = new URL(value);
+    const isSameServer = serverOrigin ? url.origin === serverOrigin : isServerProtocol(url);
+    return isSameServer && url.pathname.startsWith('/api/assets/') ? url : null;
   } catch {
     return null;
   }
 };
 
-const photo = (value) => {
-  const url = mediaUrl(value?.url);
+const photo = (value, serverOrigin) => {
+  const url = mediaUrl(value?.url, serverOrigin);
   if (!url) {
     return null;
   }
-  return { url, fallbackUrl: mediaUrl(value.fallbackUrl) };
+  return { url: url.href, origin: url.origin, fallbackUrl: mediaUrl(value.fallbackUrl, url.origin)?.href };
 };
 
 const reply = (senderId, type, requestId) => {
@@ -101,8 +104,8 @@ const preparePhoto = (item) => {
   return prepared;
 };
 
-const preload = (value) => {
-  const adjacent = photo(value);
+const preload = (value, serverOrigin) => {
+  const adjacent = photo(value, serverOrigin);
   if (adjacent) {
     void preparePhoto(adjacent).catch(() => {});
   }
@@ -172,8 +175,8 @@ context.addCustomMessageListener(NAMESPACE, (event) => {
       video.hidden = true;
       photos.hidden = false;
       brand.hidden = true;
-      preload(message.previous);
-      preload(message.next);
+      preload(message.previous, current.origin);
+      preload(message.next, current.origin);
       reply(event.senderId, 'PHOTO_READY', message.requestId);
     })
     .catch(() => {
