@@ -2,6 +2,7 @@ import { eventManager } from '#lib/managers/event-manager.svelte.ts';
 import { executeMutation } from '#lib/queries/client.ts';
 import { createSessionMutation } from '#lib/queries/session.query.ts';
 import { GCastDestination } from '#lib/utils/cast/gcast-destination.svelte.ts';
+import { TvAppDestination } from '#lib/utils/cast/tv-app-destination.svelte.ts';
 import type { SessionCreateResponseDto } from '@immich/sdk';
 import { DateTime, Duration } from 'luxon';
 
@@ -15,6 +16,7 @@ export enum CastState {
 
 export enum CastDestinationType {
   GCAST = 'GCAST',
+  TV_APP = 'TV_APP',
 }
 
 export interface ICastDestination {
@@ -40,7 +42,7 @@ export interface ICastDestination {
 }
 
 class CastManager {
-  private castDestinations = $state<ICastDestination[]>([]);
+  castDestinations = $state<ICastDestination[]>([]);
   private current = $derived<ICastDestination | null>(this.monitorConnectedDestination());
 
   availableDestinations = $state<ICastDestination[]>([]);
@@ -58,6 +60,7 @@ class CastManager {
     // load each cast destination
     this.castDestinations = [
       new GCastDestination(),
+      new TvAppDestination(),
       // Add other cast destinations here (ie FCast)
     ];
 

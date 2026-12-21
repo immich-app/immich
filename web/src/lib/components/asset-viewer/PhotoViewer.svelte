@@ -141,6 +141,9 @@
   };
 
   $effect(() => {
+    // Re-run when a destination connects, not just when the URL changes,
+    // so picking a TV in the cast picker loads the current photo.
+    void castManager.isCasting;
     if (currentPreviewUrl) {
       void cast(currentPreviewUrl);
     }
