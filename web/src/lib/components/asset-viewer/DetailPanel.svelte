@@ -14,6 +14,7 @@
   import { getPublicConfigQuery } from '#lib/queries/config-public.query.ts';
   import { QueryKeys } from '#lib/queries/query-keys.ts';
   import { Route } from '#lib/route.ts';
+  import { getAssetActions } from '#lib/services/asset.service.ts';
   import { locale } from '#lib/stores/preferences.store.ts';
   import { getAssetMediaUrl, truncateMiddle } from '#lib/utils.ts';
   import { delay, getDimensions } from '#lib/utils/asset-utils.ts';
@@ -21,7 +22,7 @@
   import { getCameraName } from '#lib/utils/camera-utils.ts';
   import { getParentPath } from '#lib/utils/tree-utils.ts';
   import { AssetMediaSize, type AlbumResponseDto, type AssetFaceResponseDto, type AssetResponseDto } from '@immich/sdk';
-  import { Icon, IconButton, Link, LoadingSpinner, Text } from '@immich/ui';
+  import { ActionButton, Icon, IconButton, Link, LoadingSpinner, Text } from '@immich/ui';
   import { mdiCamera, mdiCameraIris, mdiClose, mdiImageOutline, mdiInformationOutline } from '@mdi/js';
   import { onDestroy } from 'svelte';
   import { t } from 'svelte-i18n';
@@ -331,13 +332,14 @@
   {/if}
 
   {#if albums.length > 0}
-    <section class="p-6 dark:text-immich-dark-fg">
-      <div class="pb-4">
+    <section class="pt-6 pb-5 dark:text-immich-dark-fg">
+      <div class="pb-5 px-6">
         <Text size="small" color="muted">{$t('appears_in')}</Text>
       </div>
       {#each albums as album (album.id)}
-        <a href={Route.viewAlbum(album)}>
-          <div class="flex items-center gap-4 pt-2 hover:cursor-pointer">
+        {@const { RemoveFromAlbum } = getAssetActions($t, asset, album)}
+        <a href={Route.viewAlbum(album)} class="flex items-center justify-between px-6 py-1 hover:cursor-pointer">
+          <div class="flex flex-1 items-center gap-4">
             <div>
               <img
                 alt={album.albumName}
@@ -357,6 +359,9 @@
               </div>
             </div>
           </div>
+          {#if RemoveFromAlbum.$if?.() ?? true}
+            <ActionButton action={RemoveFromAlbum} />
+          {/if}
         </a>
       {/each}
     </section>
