@@ -353,6 +353,7 @@ class _AssetPageState extends ConsumerState<AssetPage> {
 
   Widget _buildPhotoView({
     required BaseAsset asset,
+    required BaseAsset videoPlayerAsset,
     required PhotoViewHeroAttributes? heroAttributes,
     required bool isCurrent,
     required bool isPlayingMotionVideo,
@@ -421,8 +422,8 @@ class _AssetPageState extends ConsumerState<AssetPage> {
       onPageBuild: _onPageBuild,
       enablePanAlways: true,
       child: NativeVideoViewer(
-        key: _NativeVideoViewerKey(asset.heroTag),
-        asset: asset,
+        key: _NativeVideoViewerKey(videoPlayerAsset.id),
+        asset: videoPlayerAsset,
         localFilePath: localFilePath,
         isCurrent: isCurrent,
         image: Image(image: imageProvider, fit: BoxFit.contain, alignment: Alignment.center),
@@ -459,6 +460,7 @@ class _AssetPageState extends ConsumerState<AssetPage> {
     }
 
     final isCurrent = currentAsset != null && currentAsset.refersToSameAsset(displayAsset);
+    final videoPlayerAsset = isCurrent && displayAsset.isVideo ? currentAsset : displayAsset;
 
     final viewportWidth = MediaQuery.widthOf(context);
     final viewportHeight = MediaQuery.heightOf(context);
@@ -489,6 +491,7 @@ class _AssetPageState extends ConsumerState<AssetPage> {
                   height: viewportHeight,
                   child: _buildPhotoView(
                     asset: displayAsset,
+                    videoPlayerAsset: videoPlayerAsset,
                     heroAttributes: isCurrent
                         ? PhotoViewHeroAttributes(tag: '${asset.heroTag}_${widget.heroOffset}')
                         : null,
