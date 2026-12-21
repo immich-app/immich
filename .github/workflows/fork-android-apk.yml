@@ -1,0 +1,69 @@
+name: Fork Android APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [timeline-contain]
+    paths:
+      - 'mobile/**'
+      - 'open-api/**'
+      - 'i18n/**'
+      - 'native/**'
+      - '.github/workflows/fork-android-apk.yml'
+
+concurrency:
+  group: fork-apk-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  MISE_ENV: ci
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Mise
+        uses: jdx/mise-action@v5
+        with:
+          version: 2026.12.0
+          working_directory: ./mobile
+          cache_key_prefix: ./mobile
+          install_args: '--locked'
+          export_path: true
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: ''
+
+      - name: Create the Keystore
+        env:
+          KEY_JKS: ${{ secrets.KEY_JKS }}
+        run: printf "%s" "$KEY_JKS" | base64 -d > mobile/android/key.jks
+
+      - name: Install dependencies
+        run: mise //mobile:install:ci
+
+      - name: Perform codegen
+        run: mise //mobile:codegen
+
+      - name: Build Android APK
+        working-directory: ./mobile
+        env:
+          ALIAS: ${{ secrets.ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          ANDROID_STORE_PASSWORD: ${{ secrets.ANDROID_STORE_PASSWORD }}
+        run: flutter build apk --release
+
+      - name: Publish APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: immich-fork-apk
+          path: mobile/build/app/outputs/flutter-apk/*.apk
+          if-no-files-found: error
