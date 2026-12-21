@@ -356,57 +356,49 @@ class _SliverTimelineState extends ConsumerState<_SliverTimeline> with WidgetsBi
   }
 
   Future<void> _scrollToAsset(BaseAsset asset) async {
-    final timelineService = ref.read(timelineServiceProvider);
-    final segments = ref.read(timelineSegmentProvider).valueOrNull;
-    if (timelineService.origin != TimelineOrigin.main || segments == null) {
-      return;
-    }
-
-    final createdAt = asset.createdAt.toLocal();
-    final dayBefore = DateTime(createdAt.year, createdAt.month, createdAt.day - 1);
-    final dayAfter = DateTime(createdAt.year, createdAt.month, createdAt.day + 1);
-    final newest = segments.indexWhere((segment) => _startsOnOrBefore(segment, dayAfter));
-    if (newest == -1) {
-      return;
-    }
-
-    final oldest = segments.indexWhere((segment) => _startsOnOrBefore(segment, dayBefore));
-    final candidates = segments.sublist(newest, oldest == -1 ? segments.length : oldest + 1);
-    final firstAssetIndex = candidates.first.firstAssetIndex;
-    final candidateAssets = await timelineService.loadAssets(
-      firstAssetIndex,
-      candidates.map((segment) => segment.bucket.assetCount).sum,
-    );
-    final indexInCandidates = candidateAssets.indexWhere((candidate) => _showsAsset(candidate, asset));
-
-    await WidgetsBinding.instance.endOfFrame;
-    if (!mounted) {
-      return;
-    }
-
-    final currentSegments = ref.read(timelineSegmentProvider).valueOrNull ?? segments;
-    if (indexInCandidates == -1) {
-      final dateSegment = currentSegments.firstWhereOrNull((segment) => _startsOnOrBefore(segment, createdAt));
-      if (dateSegment != null) {
-        _scrollSegmentToTop(dateSegment);
+    for (var attempt = 0; attempt < 2; attempt++) {
+      final timelineService = ref.read(timelineServiceProvider);
+      final segments = ref.read(timelineSegmentProvider).valueOrNull;
+      if (timelineService.origin != TimelineOrigin.main || segments == null) {
+        return;
       }
-      return;
+
+      final index = await timelineService.indexOf(asset);
+      await WidgetsBinding.instance.endOfFrame;
+      if (!mounted) {
+        return;
+      }
+
+      final sameTimeline =
+          identical(timelineService, ref.read(timelineServiceProvider)) &&
+          identical(segments, ref.read(timelineSegmentProvider).valueOrNull);
+      if (!sameTimeline) {
+        continue;
+      }
+
+      final row = index == null ? null : _getAssetRowPosition(segments, index);
+      if (row != null) {
+        _scrollLayoutOffsetToTop(row.top);
+        return;
+      }
+      break;
     }
 
-    final row = _getAssetRowPosition(currentSegments, firstAssetIndex + indexInCandidates);
-    if (row != null) {
-      _scrollLayoutOffsetToTop(row.top);
-    }
+    _scrollToDateHeader(asset.createdAt.toLocal());
   }
 
-  bool _startsOnOrBefore(Segment segment, DateTime date) => switch (segment.bucket) {
-    TimeBucket(date: final start) => !start.isAfter(date),
-    _ => false,
-  };
-
-  bool _showsAsset(BaseAsset tile, BaseAsset asset) =>
-      tile.refersToSameAsset(asset) ||
-      (tile is RemoteAsset && asset is RemoteAsset && asset.stackId != null && tile.stackId == asset.stackId);
+  void _scrollToDateHeader(DateTime date) {
+    final segments = ref.read(timelineSegmentProvider).valueOrNull ?? const <Segment>[];
+    final dateSegment = segments.firstWhereOrNull(
+      (segment) => switch (segment.bucket) {
+        TimeBucket(date: final start) => !start.isAfter(date),
+        _ => false,
+      },
+    );
+    if (dateSegment != null) {
+      _scrollSegmentToTop(dateSegment);
+    }
+  }
 
   @override
   Widget build(BuildContext _) {

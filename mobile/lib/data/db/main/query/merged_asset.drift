@@ -139,3 +139,77 @@ FROM
 )
 GROUP BY bucket_date
 ORDER BY bucket_date DESC;
+
+mergedAssetIndex(:remote_id AS TEXT OR NULL, :local_id AS TEXT OR NULL, :checksum AS TEXT OR NULL):
+WITH target_remote AS (
+	SELECT
+		COALESCE(se.primary_asset_id, rae.id) as id
+	FROM
+		remote_asset_entity rae
+	LEFT JOIN
+		stack_entity se ON rae.stack_id = se.id
+	WHERE
+		rae.owner_id IN :user_ids
+		AND (rae.id = :remote_id OR rae.checksum = :checksum)
+	ORDER BY rae.id = :remote_id DESC
+	LIMIT 1
+),
+target AS (
+	SELECT rae.group_date, rae.created_at
+	FROM remote_asset_entity rae
+	WHERE rae.id IN (SELECT id FROM target_remote)
+	UNION ALL
+	SELECT lae.group_date, lae.created_at
+	FROM local_asset_entity lae
+	WHERE lae.id = :local_id AND NOT EXISTS (SELECT 1 FROM target_remote)
+)
+SELECT
+	(
+		SELECT
+			COUNT(*)
+		FROM
+		(
+			SELECT
+				rae.group_date,
+				rae.created_at
+			FROM
+				remote_asset_entity rae
+			LEFT JOIN
+				stack_entity se ON rae.stack_id = se.id
+			WHERE
+				rae.deleted_at IS NULL
+				AND rae.visibility = 0 -- timeline visibility
+				AND rae.owner_id IN :user_ids
+				AND rae.group_date IS NOT NULL
+				AND (
+					rae.stack_id IS NULL
+					OR rae.id = se.primary_asset_id
+				)
+			UNION ALL
+			SELECT
+				lae.group_date,
+				lae.created_at
+			FROM
+				local_asset_entity lae
+			WHERE NOT EXISTS (
+				SELECT 1 FROM remote_asset_entity rae WHERE rae.checksum = lae.checksum AND rae.owner_id IN :user_ids
+			)
+			AND EXISTS (
+				SELECT 1 FROM local_album_asset_entity laa
+				INNER JOIN local_album_entity la on laa.album_id = la.id
+				WHERE laa.asset_id = lae.id AND la.backup_selection = 0 -- selected
+			)
+			AND NOT EXISTS (
+				SELECT 1 FROM local_album_asset_entity laa
+				INNER JOIN local_album_entity la on laa.album_id = la.id
+				WHERE laa.asset_id = lae.id AND la.backup_selection = 2 -- excluded
+			)
+			AND lae.group_date IS NOT NULL
+		) merged
+		WHERE
+			merged.group_date > target.group_date
+			OR (merged.group_date = target.group_date AND merged.created_at > target.created_at)
+	) as asset_index
+FROM
+	target
+LIMIT 1;

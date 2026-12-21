@@ -16,6 +16,8 @@ typedef TimelineAssetSource = Future<List<BaseAsset>> Function(int index, int co
 
 typedef TimelineBucketSource = Stream<List<Bucket>> Function();
 
+typedef TimelineIndexSource = Future<int?> Function(BaseAsset asset);
+
 typedef TimelineQuery = ({TimelineAssetSource assetSource, TimelineBucketSource bucketSource, TimelineOrigin origin});
 
 enum TimelineOrigin {
@@ -50,7 +52,10 @@ class TimelineFactory {
     return group == GroupAssetsBy.auto ? GroupAssetsBy.day : group;
   }
 
-  TimelineService main(List<String> timelineUsers) => TimelineService(_timelineRepository.main(timelineUsers, groupBy));
+  TimelineService main(List<String> timelineUsers) => TimelineService(
+    _timelineRepository.main(timelineUsers, groupBy),
+    indexSource: (asset) => _timelineRepository.mainAssetIndex(timelineUsers, asset),
+  );
 
   TimelineService localAlbum({required String albumId}) =>
       TimelineService(_timelineRepository.localAlbum(albumId, groupBy));
@@ -95,8 +100,11 @@ class TimelineFactory {
 }
 
 class TimelineService {
+  static const _indexLookupWindow = 64;
+
   final TimelineAssetSource _assetSource;
   final TimelineBucketSource _bucketSource;
+  final TimelineIndexSource? _indexSource;
   final TimelineOrigin origin;
   final AsyncMutex _mutex = AsyncMutex();
   int _bufferOffset = 0;
@@ -106,10 +114,20 @@ class TimelineService {
   int _totalAssets = 0;
   int get totalAssets => _totalAssets;
 
-  TimelineService(TimelineQuery query)
-    : this._(assetSource: query.assetSource, bucketSource: query.bucketSource, origin: query.origin);
+  TimelineService(TimelineQuery query, {TimelineIndexSource? indexSource})
+    : this._(
+        assetSource: query.assetSource,
+        bucketSource: query.bucketSource,
+        origin: query.origin,
+        indexSource: indexSource,
+      );
 
-  TimelineService._({required this._assetSource, required this._bucketSource, required this.origin}) {
+  TimelineService._({
+    required this._assetSource,
+    required this._bucketSource,
+    required this.origin,
+    required this._indexSource,
+  }) {
     _bucketSubscription = _bucketSource().listen((buckets) {
       unawaited(
         _mutex.run(() async {
@@ -147,8 +165,13 @@ class TimelineService {
   Future<List<BaseAsset>> loadAssets(int index, int count) => _mutex.run(() => _loadAssets(index, count));
 
   Future<List<BaseAsset>> _loadAssets(int index, int count) async {
+    await _fillBuffer(index, count);
+    return getAssets(index, count);
+  }
+
+  Future<void> _fillBuffer(int index, int count) async {
     if (hasRange(index, count)) {
-      return getAssets(index, count);
+      return;
     }
 
     // if the requested offset is greater than the cached offset, the user scrolls forward "down"
@@ -170,9 +193,27 @@ class TimelineService {
 
     _buffer = await _assetSource(start, len);
     _bufferOffset = start;
-
-    return getAssets(index, count);
   }
+
+  Future<int?> indexOf(BaseAsset asset) => _mutex.run(() async {
+    final index = await _indexSource?.call(asset);
+    if (index == null || index < 0 || index >= _totalAssets) {
+      return null;
+    }
+
+    final count = math.min(_indexLookupWindow, _totalAssets - index);
+    await _fillBuffer(index, count);
+    if (!hasRange(index, count)) {
+      return null;
+    }
+
+    final offset = getAssets(index, count).indexWhere((tile) => _showsAsset(tile, asset));
+    return offset == -1 ? null : index + offset;
+  });
+
+  bool _showsAsset(BaseAsset tile, BaseAsset asset) =>
+      tile.refersToSameAsset(asset) ||
+      (tile is RemoteAsset && asset is RemoteAsset && asset.stackId != null && tile.stackId == asset.stackId);
 
   bool hasRange(int index, int count) =>
       index >= 0 &&

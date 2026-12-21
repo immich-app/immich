@@ -39,6 +39,10 @@ class TimelineRepository extends DatabaseAccessor<Drift> with $TimelineRepositor
     origin: TimelineOrigin.main,
   );
 
+  Future<int?> mainAssetIndex(List<String> userIds, BaseAsset asset) => _db.mergedAssetDrift
+      .mergedAssetIndex(userIds: userIds, remoteId: asset.remoteId, localId: asset.localId, checksum: asset.checksum)
+      .getSingleOrNull();
+
   Stream<List<Bucket>> _watchMainBucket(List<String> userIds, {GroupAssetsBy groupBy = GroupAssetsBy.day}) {
     if (groupBy == GroupAssetsBy.none || groupBy == GroupAssetsBy.auto) {
       throw UnsupportedError("$groupBy is not supported for watchMainBucket");

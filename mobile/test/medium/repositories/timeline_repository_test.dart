@@ -1,4 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:immich_mobile/data/db/main/table/local/asset.dart';
+import 'package:immich_mobile/data/db/main/table/remote/asset.dart';
+import 'package:immich_mobile/data/db/main/table/remote/stack.drift.dart';
 import 'package:immich_mobile/domain/models/asset/base_asset.model.dart';
 import 'package:immich_mobile/infrastructure/repositories/timeline.repository.dart';
 import 'package:intl/date_symbol_data_local.dart';
@@ -239,6 +242,81 @@ void main() {
 
       expect(buckets, hasLength(1));
       expect(buckets.single.assetCount, 1);
+    });
+  });
+
+  group('main asset index', () {
+    Future<String> indexedId(List<String> userIds, BaseAsset asset) async {
+      final assets = await sut.main(userIds, .day).assetSource(0, 100);
+      final index = await sut.mainAssetIndex(userIds, asset);
+      expect(index, isNotNull);
+      final found = assets[index!];
+      return found is RemoteAsset ? found.id : (found as LocalAsset).id;
+    }
+
+    test('points a stacked asset at its cover filed in another month', () async {
+      final user = await ctx.newUser();
+      for (final day in [5, 3]) {
+        await ctx.newRemoteAsset(ownerId: user.id, createdAt: DateTime.utc(2024, 11, day, 12));
+      }
+      final cover = await ctx.newRemoteAsset(ownerId: user.id, createdAt: DateTime.utc(2024, 10, 1, 12), stackId: 's');
+      final member = await ctx.newRemoteAsset(ownerId: user.id, createdAt: DateTime.utc(2024, 9, 15, 12), stackId: 's');
+      await ctx.db
+          .into(ctx.db.stackEntity)
+          .insert(StackEntityCompanion(id: const .new('s'), ownerId: .new(user.id), primaryAssetId: .new(cover.id)));
+      for (final day in [20, 10]) {
+        await ctx.newRemoteAsset(ownerId: user.id, createdAt: DateTime.utc(2024, 9, day, 12));
+      }
+
+      expect(await indexedId([user.id], member.toDto()), cover.id);
+    });
+
+    test('uses the stored group date when it is days away from the UTC creation date', () async {
+      final user = await ctx.newUser();
+      final shifted = await ctx.newRemoteAsset(
+        ownerId: user.id,
+        createdAt: DateTime.utc(2024, 9, 10, 2),
+        localDateTime: DateTime.utc(2024, 9, 12, 23),
+      );
+      for (final createdAt in [
+        DateTime.utc(2024, 9, 13, 12),
+        DateTime.utc(2024, 9, 12, 8),
+        DateTime.utc(2024, 9, 11, 12),
+        DateTime.utc(2024, 9, 10, 12),
+        DateTime.utc(2024, 9, 9, 12),
+      ]) {
+        await ctx.newRemoteAsset(ownerId: user.id, createdAt: createdAt, localDateTime: createdAt);
+      }
+
+      expect(await indexedId([user.id], shifted.toDto()), shifted.id);
+    });
+
+    test('finds local-only assets and the merged row of a backed up local asset', () async {
+      final user = await ctx.newUser();
+      final album = await ctx.newLocalAlbum(backupSelection: .selected);
+      final localOnly = await ctx.newLocalAsset(createdAt: DateTime.utc(2024, 9, 12, 12));
+      final backedUp = await ctx.newLocalAsset(checksum: 'backed-up', createdAt: DateTime.utc(2024, 9, 10, 12));
+      for (final local in [localOnly, backedUp]) {
+        await ctx.newLocalAlbumAsset(albumId: album.id, assetId: local.id);
+      }
+      final remote = await ctx.newRemoteAsset(
+        ownerId: user.id,
+        checksum: 'backed-up',
+        createdAt: DateTime.utc(2024, 9, 10, 12),
+      );
+      await ctx.newRemoteAsset(ownerId: user.id, createdAt: DateTime.utc(2024, 9, 11, 12));
+
+      expect(await indexedId([user.id], localOnly.toDto()), localOnly.id);
+      expect(await indexedId([user.id], backedUp.toDto()), remote.id);
+    });
+
+    test('returns nothing for an asset that is not in the main timeline', () async {
+      final user = await ctx.newUser();
+      final stranger = await ctx.newUser();
+      await ctx.newRemoteAsset(ownerId: user.id);
+      final strangerAsset = await ctx.newRemoteAsset(ownerId: stranger.id);
+
+      expect(await sut.mainAssetIndex([user.id], strangerAsset.toDto()), isNull);
     });
   });
 }
