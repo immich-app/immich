@@ -1860,6 +1860,10 @@ describe(MetadataService.name, () => {
       },
       { exif: { LensID: ' Unknown 6-30mm' }, expected: null },
       { exif: { LensID: '' }, expected: null },
+      { exif: { LensID: 'Unknown (4208) 16mm', LensModel: 'Sigma 16mm F1.4 DC DN | Contemporary' }, expected: 'Sigma 16mm F1.4 DC DN | Contemporary' },
+      { exif: { LensID: '----', LensType: 'Sigma 16mm F1.4 DC DN | Contemporary' }, expected: 'Sigma 16mm F1.4 DC DN | Contemporary' },
+      { exif: { LensID: '', LensModel: 'Sigma 16mm F1.4 DC DN | Contemporary' }, expected: 'Sigma 16mm F1.4 DC DN | Contemporary' },
+      { exif: { LensID: 'Unknown (4208) 16mm', LensModel: 'Unknown' }, expected: null },
     ])('should read camera lens information $exif -> $expected', async ({ exif, expected }) => {
       const asset = AssetFactory.create();
       mocks.assetJob.getForMetadataExtraction.mockResolvedValue(getForMetadataExtraction(asset));
