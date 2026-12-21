@@ -193,6 +193,10 @@ export const createApp = () => {
     assetViewer: {
       descriptionInput: page.getByTestId('autogrow-textarea'),
     },
+    albumOptions: {
+      text: (text: string) => dialog.getByText(text, { exact: true }),
+      commentsSwitch: dialog.getByRole('switch', { name: 'comments_and_likes', exact: true }),
+    },
     sharedLinkForm: {
       slugInput: dialog.getByLabelText('shared_link_custom_url_title', { exact: true }),
       descriptionInput: dialog.getByLabelText('description', { exact: true }),

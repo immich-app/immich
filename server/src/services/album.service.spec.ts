@@ -778,6 +778,29 @@ describe(AlbumService.name, () => {
     });
   });
 
+  describe('getContributions', () => {
+    it('should require album.read access', async () => {
+      const album = AlbumFactory.create();
+
+      await expect(sut.getContributions(AuthFactory.create(), album.id)).rejects.toBeInstanceOf(BadRequestException);
+
+      expect(mocks.album.getContributorCounts).not.toHaveBeenCalled();
+    });
+
+    it('should return the asset count per user', async () => {
+      const album = AlbumFactory.from().albumUser().build();
+      const { user: owner } = album.albumUsers.find(({ role }) => role === AlbumUserRole.Owner)!;
+      mocks.access.album.checkOwnerAccess.mockResolvedValue(new Set([album.id]));
+      mocks.album.getContributorCounts.mockResolvedValue([{ userId: owner.id, assetCount: 2 }]);
+
+      await expect(sut.getContributions(AuthFactory.create(owner), album.id)).resolves.toEqual([
+        { userId: owner.id, assetCount: 2 },
+      ]);
+
+      expect(mocks.album.getContributorCounts).toHaveBeenCalledWith(album.id);
+    });
+  });
+
   describe('getAlbumInfo', () => {
     it('should get a shared album', async () => {
       const album = AlbumFactory.from().albumUser().build();
