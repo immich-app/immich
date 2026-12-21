@@ -15,6 +15,7 @@ const consume = async <T>(generator: AsyncIterableIterator<T>) => {
 
 let defaultDatabase: Kysely<DB>;
 
+// eslint-disable-next-line unicorn/no-unnecessary-parameters
 const setup = (db?: Kysely<DB>) => {
   const { ctx } = newMediumService(BaseService, {
     database: db || defaultDatabase,
@@ -138,6 +139,19 @@ describe(AssetJobRepository.name, () => {
           previewFile: 'preview_unedited.jpg',
         }),
       );
+    });
+  });
+
+  describe('streamForAssetUploadCleanupJob', () => {
+    it('should only stream uploads created before the cutoff', async () => {
+      const { ctx, sut } = setup();
+      const { user } = await ctx.newUser();
+      const { upload } = await ctx.newUpload({ ownerId: user.id, createdAt: new Date('2020-01-01') });
+      await ctx.newUpload({ ownerId: user.id });
+
+      await expect(consume(sut.streamForAssetUploadCleanupJob(new Date('2021-01-01')))).resolves.toEqual([
+        { id: upload.id },
+      ]);
     });
   });
 });

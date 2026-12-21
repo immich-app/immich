@@ -1,5 +1,5 @@
 <script lang="ts">
-  import SharedLinkExpiration from '$lib/components/SharedLinkExpiration.svelte';
+  import SharedLinkExpiration from '#lib/components/SharedLinkExpiration.svelte';
   import { Field, HelperText, Input, PasswordInput, Switch, Text } from '@immich/ui';
   import { t } from 'svelte-i18n';
 
@@ -39,7 +39,7 @@
       {/if}
     </Field>
     {#if slug}
-      <Text size="tiny" color="muted" class="pt-2 break-all">/s/{encodeURIComponent(slug)}</Text>
+      <Text size="tiny" color="muted" class="pt-2 break-all">/s/{encodeURIComponent(slug.trim())}</Text>
     {/if}
   </div>
 

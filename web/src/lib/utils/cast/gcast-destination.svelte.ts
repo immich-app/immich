@@ -1,15 +1,15 @@
-import 'chromecast-caf-sender';
-import { Duration } from 'luxon';
-import { authManager } from '$lib/managers/auth-manager.svelte';
+import { authManager } from '#lib/managers/auth-manager.svelte.ts';
 import {
   CastDestinationType,
   CastState,
   type CastMediaSource,
   type ICastDestination,
-} from '$lib/managers/cast-manager.svelte';
-import { userPreferencesManager } from '$lib/managers/user-preferences-manager.svelte';
-import { getCastHlsUrl, withCastSession } from '$lib/utils/cast/cast-url';
-import { createPhotoMessage, isPhotoReceiver, PHOTO_NAMESPACE } from '$lib/utils/cast/photo-message';
+} from '#lib/managers/cast-manager.svelte.ts';
+import { userPreferencesManager } from '#lib/managers/user-preferences-manager.svelte.ts';
+import { getCastHlsUrl, withCastSession } from '#lib/utils/cast/cast-url.ts';
+import { PHOTO_NAMESPACE, createPhotoMessage, isPhotoReceiver } from '#lib/utils/cast/photo-message.ts';
+import 'chromecast-caf-sender';
+import { Duration } from 'luxon';
 
 const FRAMEWORK_LINK = 'https://www.gstatic.com/cv/js/sender/v1/cast_sender.js?loadCastFramework=1';
 

@@ -1,8 +1,9 @@
 # dev build
-FROM ghcr.io/immich-app/base-server-dev:202609151314@sha256:ba336c43615bf9fe10d27637c3baf84cfc1379482dc712c35e314946e378a076 AS dev
+FROM ghcr.io/immich-app/base-server-dev:202612190043@sha256:e71d7c0dd51e25069d7b295b698bd5a91156df4d917250debb42790c6c459d5b AS dev
 
 
-COPY --from=ghcr.io/jdx/mise:2026.9.12@sha256:868b004119abb2e7c146618da63371ec65da40bfb0f38a0ec4128ca9e96c057a /usr/local/bin/mise /usr/local/bin/mise
+COPY --from=ghcr.io/jdx/mise:2026.12.10@sha256:0749d41c00102a3ae7030fd96789974dab72838b69d013541c651a77b38045ed /usr/local/bin/mise /usr/local/bin/mise
+COPY --from=ghcr.io/futo-org/backups/restic-proxy:v1.39.1@sha256:e795ae2d8ffd92c774d35ec6cc2a213c982be7e58969765dbf48c865ac9320a8 /usr/local/bin/restic-proxy /usr/local/bin/restic-proxy
 
 RUN echo "devdir=/buildcache/node-gyp" >> /usr/local/etc/npmrc && \
   echo "store-dir=/buildcache/pnpm-store" >> /usr/local/etc/npmrc && \
@@ -10,12 +11,17 @@ RUN echo "devdir=/buildcache/node-gyp" >> /usr/local/etc/npmrc && \
   echo "# Retry configuration - default is 2" >> /usr/local/etc/npmrc && \
   echo "fetch-retries=5" >> /usr/local/etc/npmrc && \
   mkdir -p /buildcache/pnpm-store /buildcache/pnpm-cache /buildcache/node-gyp && \
-  chmod -R o+rw /buildcache
+  chmod -R o+rw /buildcache && \
+  cat /proc/sys/kernel/random/uuid | tr -d - > /etc/machine-id
 
 ENV CI=1
 ENV PNPM_HOME=/buildcache/pnpm-store
 ENV MISE_DATA_DIR=/buildcache/mise
-ENV MISE_TRUSTED_CONFIG_PATHS=/usr/src/app/mise.toml
+ENV MISE_TRUSTED_CONFIG_PATHS=/usr/src/app/mise.toml:/usr/src/app/native/mise.toml
+ENV MISE_ENV=ci
+ENV RUSTUP_HOME=/buildcache/rustup
+ENV CARGO_HOME=/buildcache/cargo
+ENV CARGO_TARGET_DIR=/buildcache/native-target
 ENV PATH="${MISE_DATA_DIR}/shims:${PATH}:/usr/src/app/server/bin:/usr/src/app/web/bin"
 ENV IMMICH_ENV=development
 ENV NVIDIA_DRIVER_CAPABILITIES=all

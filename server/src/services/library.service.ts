@@ -1,11 +1,7 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { Insertable } from 'kysely';
 import { R_OK } from 'node:constants';
-import { Stats } from 'node:fs';
 import path, { isAbsolute, parse } from 'node:path';
-import picomatch from 'picomatch';
-import type { ArgOf } from 'src/repositories/event.repository.js';
-import type { JobOf } from 'src/types.js';
 import { JOBS_LIBRARY_PAGINATION_SIZE } from 'src/constants.js';
 import { StorageCore } from 'src/cores/storage.core.js';
 import { OnEvent, OnJob } from 'src/decorators.js';
@@ -28,13 +24,113 @@ import {
   ImmichWorker,
   JobName,
   JobStatus,
+  LibraryChange,
   QueueName,
 } from 'src/enum.js';
-import { AssetSyncResult } from 'src/repositories/library.repository.js';
+import type { LibraryScanAsset } from 'src/repositories/asset.repository.js';
+import type { ArgOf } from 'src/repositories/event.repository.js';
+import type { WalkedFiles } from 'src/repositories/storage.repository.js';
+import { Resource } from 'src/resource-paths.js';
 import { AssetTable } from 'src/schema/tables/asset.table.js';
 import { BaseService } from 'src/services/base.service.js';
+import type { JobOf } from 'src/types.js';
 import { mimeTypes } from 'src/utils/mime-types.js';
 import { batched, findOrFail, handlePromiseError } from 'src/utils/misc.js';
+import { compareUtf8, requireAscending } from 'src/utils/ordered.js';
+
+const NO_FILES: WalkedFiles = { files: [], modified: [] };
+
+const changeOnDisk = (asset: LibraryScanAsset, modified: number): LibraryChange | undefined => {
+  if (asset.isOffline) {
+    return asset.status === AssetStatus.Deleted ? undefined : LibraryChange.Online;
+  }
+
+  return asset.fileModifiedAt.valueOf() === modified ? undefined : LibraryChange.Refresh;
+};
+
+const changeWhenMissing = (asset: LibraryScanAsset): LibraryChange | undefined =>
+  asset.isOffline ? undefined : LibraryChange.Offline;
+
+export async function* diffLibrary(
+  walk: AsyncIterable<WalkedFiles>,
+  scan: AsyncIterable<LibraryScanAsset[]>,
+): AsyncGenerator<[LibraryChange, string[]]> {
+  const disk = walk[Symbol.asyncIterator]();
+  const database = scan[Symbol.asyncIterator]();
+  let lastFile: string | undefined;
+  let lastAsset: string | undefined;
+  const nextFiles = async (): Promise<WalkedFiles> => {
+    const { value = NO_FILES } = await disk.next();
+    lastFile = requireAscending(value.files, lastFile, 'File walk');
+    return value;
+  };
+  const nextAssets = async (): Promise<LibraryScanAsset[]> => {
+    const { value = [] } = await database.next();
+    lastAsset = requireAscending(
+      value.map(({ originalPath }: LibraryScanAsset) => originalPath),
+      lastAsset,
+      'Library asset stream',
+    );
+    return value;
+  };
+
+  const pending: Record<LibraryChange, string[]> = {
+    [LibraryChange.Import]: [],
+    [LibraryChange.Offline]: [],
+    [LibraryChange.Online]: [],
+    [LibraryChange.Refresh]: [],
+  };
+
+  try {
+    let [{ files, modified }, assets] = await Promise.all([nextFiles(), nextAssets()]);
+    let fileIndex = 0;
+    let assetIndex = 0;
+    while (fileIndex < files.length || assetIndex < assets.length) {
+      const asset = assets[assetIndex];
+      const order =
+        assetIndex === assets.length
+          ? -1
+          : fileIndex === files.length
+            ? 1
+            : compareUtf8(files[fileIndex], asset.originalPath);
+
+      const change =
+        order < 0
+          ? LibraryChange.Import
+          : order === 0
+            ? changeOnDisk(asset, modified[fileIndex])
+            : changeWhenMissing(asset);
+      if (change) {
+        const items = pending[change];
+        items.push(order < 0 ? files[fileIndex] : asset.id);
+        if (items.length === JOBS_LIBRARY_PAGINATION_SIZE) {
+          pending[change] = [];
+          yield [change, items];
+        }
+      }
+
+      if (order >= 0 && ++assetIndex === assets.length) {
+        assets = await nextAssets();
+        assetIndex = 0;
+      }
+
+      if (order > 0 || ++fileIndex < files.length) {
+        continue;
+      }
+
+      ({ files, modified } = await nextFiles());
+      fileIndex = 0;
+    }
+
+    for (const change of Object.values(LibraryChange)) {
+      if (pending[change].length > 0) {
+        yield [change, pending[change]];
+      }
+    }
+  } finally {
+    await Promise.all([disk.return?.(), database.return?.()]);
+  }
+}
 
 @Injectable()
 export class LibraryService extends BaseService {
@@ -88,30 +184,47 @@ export class LibraryService extends BaseService {
     await (this.watchLibraries ? this.watchAll() : this.unwatchAll());
   }
 
+  @OnEvent({ name: 'LibraryCreate', workers: [ImmichWorker.Microservices], server: true })
+  async onLibraryCreate({ id }: ArgOf<'LibraryCreate'>) {
+    await this.watch(id);
+  }
+
+  @OnEvent({ name: 'LibraryUpdate', workers: [ImmichWorker.Microservices], server: true })
+  async onLibraryUpdate({ id }: ArgOf<'LibraryUpdate'>) {
+    await this.watch(id);
+  }
+
+  @OnEvent({ name: 'LibraryDelete', workers: [ImmichWorker.Microservices], server: true })
+  async onLibraryDelete({ id }: ArgOf<'LibraryDelete'>) {
+    await this.unwatch(id);
+  }
+
   private async watch(id: string): Promise<boolean> {
     if (!this.watchLibraries) {
       return false;
     }
+
+    await this.unwatch(id);
 
     const library = await this.findOrFail(id);
     if (library.importPaths.length === 0) {
       return false;
     }
 
-    await this.unwatch(id);
-
     this.logger.log(`Starting to watch library ${library.id} with import path(s) ${library.importPaths}`);
 
-    const matcher = picomatch(`**/*{${mimeTypes.getSupportedFileExtensions().join(',')}}`, {
-      nocase: true,
-      ignore: library.exclusionPatterns,
+    const matcher = this.storageRepository.createMatcher({
+      pathsToCrawl: library.importPaths,
+      exclusionPatterns: library.exclusionPatterns,
+      includeHidden: false,
+      extensions: mimeTypes.getSupportedFileExtensions(),
     });
 
     let _resolve: () => void;
     const ready$ = new Promise<void>((resolve) => (_resolve = resolve));
 
     const handler = async (event: string, path: string) => {
-      if (matcher(path)) {
+      if (matcher.includes(path)) {
         this.logger.debug(`File ${event} event received for ${path} in library ${library.id}`);
         await this.jobRepository.queue({
           name: JobName.LibrarySyncFiles,
@@ -125,7 +238,7 @@ export class LibraryService extends BaseService {
     const deletionHandler = async (path: string) => {
       this.logger.debug(`File unlink event received for ${path} in library ${library.id}`);
       await this.jobRepository.queue({
-        name: JobName.LibraryRemoveAsset,
+        name: JobName.LibraryOfflineAssets,
         data: { libraryId: library.id, paths: [path] },
       });
     };
@@ -135,6 +248,7 @@ export class LibraryService extends BaseService {
       {
         usePolling: false,
         ignoreInitial: true,
+        ignored: library.exclusionPatterns,
         awaitWriteFinish: {
           stabilityThreshold: 5000,
           pollInterval: 1000,
@@ -194,7 +308,9 @@ export class LibraryService extends BaseService {
 
     const libraries = await this.libraryRepository.getAll(false);
     for (const library of libraries) {
-      await this.watch(library.id);
+      await this.watch(library.id).catch((error: Error) =>
+        this.logger.error(`Unable to watch library ${library.id}: ${error}`, error?.stack),
+      );
     }
   }
 
@@ -246,6 +362,9 @@ export class LibraryService extends BaseService {
         '**/.stfolder/**',
       ],
     });
+
+    this.resourceRepository.send({ userIds: await this.userRepository.getAdminIds(), changed: [Resource.libraries()] });
+    await this.eventRepository.emit('LibraryCreate', { id: library.id });
     return mapLibrary(library);
   }
 
@@ -276,17 +395,10 @@ export class LibraryService extends BaseService {
 
     const assetIds = await this.assetRepository.createAll(assetImports);
 
-    const progressMessage =
-      job.progressCounter && job.totalAssets
-        ? `(${job.progressCounter} of ${job.totalAssets})`
-        : `(${job.progressCounter} done so far)`;
-
-    this.logger.log(`Imported ${assetIds.length} ${progressMessage} file(s) into library ${job.libraryId}`);
+    this.logger.log(`Imported ${assetIds.length} file(s) into library ${job.libraryId}`);
 
     await Promise.all(
-      assetIds.map((assetId) =>
-        this.eventRepository.emit('AssetCreate', { asset: { id: assetId, ownerId: library.ownerId } }),
-      ),
+      assetIds.map((id) => this.eventRepository.emit('AssetCreate', { asset: { id, ownerId: library.ownerId } })),
     );
 
     await this.queuePostSyncJobs(assetIds);
@@ -357,18 +469,25 @@ export class LibraryService extends BaseService {
     }
 
     const library = await this.libraryRepository.update(id, dto);
+    this.resourceRepository.send({
+      userIds: await this.userRepository.getAdminIds(),
+      changed: [Resource.library({ id })],
+    });
+    await this.eventRepository.emit('LibraryUpdate', { id });
     return mapLibrary(library);
   }
 
   async delete(id: string) {
     await this.findOrFail(id);
 
-    if (this.watchLibraries) {
-      await this.unwatch(id);
-    }
-
     await this.libraryRepository.softDelete(id);
+    this.resourceRepository.send({
+      userIds: await this.userRepository.getAdminIds(),
+      deleted: [Resource.library({ id })],
+    });
     await this.jobRepository.queue({ name: JobName.LibraryDelete, data: { id } });
+
+    await this.eventRepository.emit('LibraryDelete', { id });
   }
 
   @OnJob({ name: JobName.LibraryDelete, queue: QueueName.Library })
@@ -442,8 +561,6 @@ export class LibraryService extends BaseService {
         id,
       },
     });
-
-    await this.jobRepository.queue({ name: JobName.LibrarySyncAssetsQueueAll, data: { id } });
   }
 
   @OnJob({ name: JobName.LibraryScanQueueAll, queue: QueueName.Library })
@@ -462,154 +579,8 @@ export class LibraryService extends BaseService {
         },
       })),
     );
-    await this.jobRepository.queueAll(
-      libraries.map((library) => ({
-        name: JobName.LibrarySyncAssetsQueueAll,
-        data: {
-          id: library.id,
-        },
-      })),
-    );
 
     return JobStatus.Success;
-  }
-
-  @OnJob({ name: JobName.LibrarySyncAssets, queue: QueueName.Library })
-  async handleSyncAssets(job: JobOf<JobName.LibrarySyncAssets>): Promise<JobStatus> {
-    const assets = await this.assetJobRepository.getForSyncAssets(job.assetIds);
-
-    const assetIdsToOffline: string[] = [];
-    const trashedAssetIdsToOffline: string[] = [];
-    const assetIdsToOnline: string[] = [];
-    const trashedAssetIdsToOnline: string[] = [];
-    const assetIdsToUpdate: string[] = [];
-
-    this.logger.debug(`Checking batch of ${assets.length} existing asset(s) in library ${job.libraryId}`);
-
-    const stats = await Promise.all(
-      assets.map((asset) => this.storageRepository.stat(asset.originalPath).catch(() => null)),
-    );
-
-    for (let i = 0; i < assets.length; i++) {
-      const asset = assets[i];
-      const stat = stats[i];
-      const action = this.checkExistingAsset(asset, stat);
-      switch (action) {
-        case AssetSyncResult.DO_NOTHING: {
-          break;
-        }
-        case AssetSyncResult.OFFLINE: {
-          if (asset.status === AssetStatus.Trashed) {
-            trashedAssetIdsToOffline.push(asset.id);
-          } else {
-            assetIdsToOffline.push(asset.id);
-          }
-          break;
-        }
-        case AssetSyncResult.UPDATE: {
-          assetIdsToUpdate.push(asset.id);
-          break;
-        }
-        case AssetSyncResult.CHECK_OFFLINE: {
-          const isInImportPath = job.importPaths.some((path) => asset.originalPath.startsWith(path));
-
-          if (!isInImportPath) {
-            this.logger.verbose(
-              `Offline asset ${asset.originalPath} is still not in any import path, keeping offline in library ${job.libraryId}`,
-            );
-            break;
-          }
-
-          const isExcluded = job.exclusionPatterns.some((pattern) => picomatch.isMatch(asset.originalPath, pattern));
-
-          if (!isExcluded) {
-            this.logger.debug(`Offline asset ${asset.originalPath} is now online in library ${job.libraryId}`);
-            if (asset.status === AssetStatus.Trashed) {
-              trashedAssetIdsToOnline.push(asset.id);
-            } else {
-              assetIdsToOnline.push(asset.id);
-            }
-            break;
-          }
-
-          this.logger.verbose(
-            `Offline asset ${asset.originalPath} is in an import path but still covered by exclusion pattern, keeping offline in library ${job.libraryId}`,
-          );
-
-          break;
-        }
-      }
-    }
-
-    const promises = [];
-    if (assetIdsToOffline.length > 0) {
-      promises.push(this.assetRepository.updateAll(assetIdsToOffline, { isOffline: true, deletedAt: new Date() }));
-    }
-
-    if (trashedAssetIdsToOffline.length > 0) {
-      promises.push(this.assetRepository.updateAll(trashedAssetIdsToOffline, { isOffline: true }));
-    }
-
-    if (assetIdsToOnline.length > 0) {
-      promises.push(this.assetRepository.updateAll(assetIdsToOnline, { isOffline: false, deletedAt: null }));
-    }
-
-    if (trashedAssetIdsToOnline.length > 0) {
-      promises.push(this.assetRepository.updateAll(trashedAssetIdsToOnline, { isOffline: false }));
-    }
-
-    if (assetIdsToUpdate.length > 0) {
-      promises.push(this.queuePostSyncJobs(assetIdsToUpdate));
-    }
-
-    await Promise.all(promises);
-
-    const remainingCount = assets.length - assetIdsToOffline.length - assetIdsToUpdate.length - assetIdsToOnline.length;
-    const cumulativePercentage = ((100 * job.progressCounter) / job.totalAssets).toFixed(1);
-    this.logger.log(
-      `Checked existing asset(s): ${assetIdsToOffline.length + trashedAssetIdsToOffline.length} offlined, ${assetIdsToOnline.length + trashedAssetIdsToOnline.length} onlined, ${assetIdsToUpdate.length} updated, ${remainingCount} unchanged of current batch of ${assets.length} (Total progress: ${job.progressCounter} of ${job.totalAssets}, ${cumulativePercentage} %) in library ${job.libraryId}.`,
-    );
-
-    return JobStatus.Success;
-  }
-
-  private checkExistingAsset(
-    asset: {
-      isOffline: boolean;
-      libraryId: string | null;
-      originalPath: string;
-      status: AssetStatus;
-      fileModifiedAt: Date;
-    },
-    stat: Stats | null,
-  ): AssetSyncResult {
-    if (!stat) {
-      // File not found on disk or permission error
-      if (asset.isOffline) {
-        this.logger.verbose(
-          `Asset ${asset.originalPath} is still not accessible, keeping offline in library ${asset.libraryId}`,
-        );
-        return AssetSyncResult.DO_NOTHING;
-      }
-
-      this.logger.debug(
-        `Asset ${asset.originalPath} is no longer on disk or is inaccessible because of permissions, marking offline in library ${asset.libraryId}`,
-      );
-      return AssetSyncResult.OFFLINE;
-    }
-
-    if (asset.isOffline && asset.status !== AssetStatus.Deleted) {
-      // Only perform the expensive check if the asset is offline
-      return AssetSyncResult.CHECK_OFFLINE;
-    }
-
-    if (stat.mtime.valueOf() !== asset.fileModifiedAt.valueOf()) {
-      this.logger.verbose(`Asset ${asset.originalPath} needs metadata extraction in library ${asset.libraryId}`);
-
-      return AssetSyncResult.UPDATE;
-    }
-
-    return AssetSyncResult.DO_NOTHING;
   }
 
   @OnJob({ name: JobName.LibrarySyncFilesQueueAll, queue: QueueName.Library })
@@ -635,46 +606,52 @@ export class LibraryService extends BaseService {
 
     if (validImportPaths.length === 0) {
       this.logger.warn(`No valid import paths found for library ${library.id}`);
-
-      return JobStatus.Skipped;
     }
 
-    const pathsOnDisk = this.storageRepository.walk({
+    const startedAt = new Date();
+    const files = this.storageRepository.walkOrdered({
       pathsToCrawl: validImportPaths,
       includeHidden: false,
       exclusionPatterns: library.exclusionPatterns,
-      take: JOBS_LIBRARY_PAGINATION_SIZE,
     });
+    const assets = this.assetRepository.streamLibraryScan(library.id);
 
-    let importCount = 0;
-    let crawlCount = 0;
+    this.logger.log(`Starting scan of ${validImportPaths.length} import path(s) for library ${library.id}`);
 
-    this.logger.log(`Starting disk crawl of ${validImportPaths.length} import path(s) for library ${library.id}...`);
+    const counts: Record<LibraryChange, number> = {
+      [LibraryChange.Import]: 0,
+      [LibraryChange.Offline]: 0,
+      [LibraryChange.Online]: 0,
+      [LibraryChange.Refresh]: 0,
+    };
 
-    for await (const pathBatch of pathsOnDisk) {
-      crawlCount += pathBatch.length;
-      const paths = await this.assetRepository.filterNewExternalAssetPaths(library.id, pathBatch);
-
-      if (paths.length > 0) {
-        importCount += paths.length;
-
-        await this.jobRepository.queue({
-          name: JobName.LibrarySyncFiles,
-          data: {
-            libraryId: library.id,
-            paths,
-            progressCounter: crawlCount,
-          },
-        });
+    for await (const [change, items] of diffLibrary(files, assets)) {
+      counts[change] += items.length;
+      switch (change) {
+        case LibraryChange.Import: {
+          await this.jobRepository.queue({
+            name: JobName.LibrarySyncFiles,
+            data: { libraryId: library.id, paths: items },
+          });
+          break;
+        }
+        case LibraryChange.Offline: {
+          await this.assetRepository.setOffline(items, startedAt);
+          break;
+        }
+        case LibraryChange.Online: {
+          await this.assetRepository.setOnline(items);
+          break;
+        }
+        case LibraryChange.Refresh: {
+          await this.queuePostSyncJobs(items);
+          break;
+        }
       }
-
-      this.logger.log(
-        `Crawled ${crawlCount} file(s) so far: ${paths.length} of current batch of ${pathBatch.length} will be imported to library ${library.id}...`,
-      );
     }
 
     this.logger.log(
-      `Finished disk crawl, ${crawlCount} file(s) found on disk and queued ${importCount} file(s) for import into ${library.id}`,
+      `Finished scan of library ${library.id}: queued ${counts[LibraryChange.Import]} file(s) for import, offlined ${counts[LibraryChange.Offline]}, onlined ${counts[LibraryChange.Online]} and refreshed ${counts[LibraryChange.Refresh]} asset(s)`,
     );
 
     await this.libraryRepository.update(job.id, { refreshedAt: new Date() });
@@ -682,80 +659,15 @@ export class LibraryService extends BaseService {
     return JobStatus.Success;
   }
 
-  @OnJob({ name: JobName.LibraryRemoveAsset, queue: QueueName.Library })
-  async handleAssetRemoval(job: JobOf<JobName.LibraryRemoveAsset>): Promise<JobStatus> {
-    // This is only for handling file unlink events via the file watcher
-    this.logger.verbose(`Deleting asset(s) ${job.paths} from library ${job.libraryId}`);
+  @OnJob({ name: JobName.LibraryOfflineAssets, queue: QueueName.Library })
+  async handleOfflineAssets(job: JobOf<JobName.LibraryOfflineAssets>): Promise<JobStatus> {
+    this.logger.verbose(`Offlining asset(s) ${job.paths} from library ${job.libraryId}`);
     for (const assetPath of job.paths) {
       const asset = await this.assetRepository.getByLibraryIdAndOriginalPath(job.libraryId, assetPath);
       if (asset) {
-        await this.assetRepository.remove(asset);
+        await this.assetRepository.setOffline([asset.id], new Date());
       }
     }
-
-    return JobStatus.Success;
-  }
-
-  @OnJob({ name: JobName.LibrarySyncAssetsQueueAll, queue: QueueName.Library })
-  async handleQueueSyncAssets(job: JobOf<JobName.LibrarySyncAssetsQueueAll>): Promise<JobStatus> {
-    const library = await this.libraryRepository.get(job.id);
-    if (!library) {
-      return JobStatus.Skipped;
-    }
-
-    const assetCount = await this.assetRepository.getLibraryAssetCount(job.id);
-    if (!assetCount) {
-      this.logger.log(`Library ${library.id} is empty, no need to check assets`);
-      return JobStatus.Success;
-    }
-
-    this.logger.log(
-      `Checking ${assetCount} asset(s) against import paths and exclusion patterns in library ${library.id}...`,
-    );
-
-    const offlineResult = await this.assetRepository.detectOfflineExternalAssets(
-      library.id,
-      library.importPaths,
-      library.exclusionPatterns,
-    );
-
-    const affectedAssetCount = Number(offlineResult.numUpdatedRows);
-
-    this.logger.log(
-      `${affectedAssetCount} asset(s) out of ${assetCount} were offlined due to import paths and/or exclusion pattern(s) in library ${library.id}`,
-    );
-
-    if (affectedAssetCount === assetCount) {
-      return JobStatus.Success;
-    }
-
-    this.logger.log(`Scanning library ${library.id} for assets missing from disk...`);
-
-    let count = 0;
-    const existingAssets = this.libraryRepository.streamAssetIds(library.id);
-    for await (const assets of batched(existingAssets, JOBS_LIBRARY_PAGINATION_SIZE)) {
-      count += assets.length;
-
-      await this.jobRepository.queue({
-        name: JobName.LibrarySyncAssets,
-        data: {
-          libraryId: library.id,
-          importPaths: library.importPaths,
-          exclusionPatterns: library.exclusionPatterns,
-          assetIds: assets.map(({ id }) => id),
-          progressCounter: count,
-          totalAssets: assetCount,
-        },
-      });
-
-      const completePercentage = ((100 * count) / assetCount).toFixed(1);
-
-      this.logger.log(
-        `Queued check of ${count} of ${assetCount} (${completePercentage} %) existing asset(s) so far in library ${library.id}`,
-      );
-    }
-
-    this.logger.log(`Finished queuing ${count} asset check(s) for library ${library.id}`);
 
     return JobStatus.Success;
   }

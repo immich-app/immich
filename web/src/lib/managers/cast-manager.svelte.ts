@@ -1,9 +1,11 @@
-import { createSession, type SessionCreateResponseDto } from '@immich/sdk';
+import { authManager } from '#lib/managers/auth-manager.svelte.ts';
+import { eventManager } from '#lib/managers/event-manager.svelte.ts';
+import { executeMutation } from '#lib/queries/client.ts';
+import { createSessionMutation } from '#lib/queries/session.query.ts';
+import { GCastDestination } from '#lib/utils/cast/gcast-destination.svelte.ts';
+import { LatestLoadQueue } from '#lib/utils/cast/latest-load-queue.ts';
+import type { SessionCreateResponseDto } from '@immich/sdk';
 import { DateTime, Duration } from 'luxon';
-import { authManager } from '$lib/managers/auth-manager.svelte';
-import { eventManager } from '$lib/managers/event-manager.svelte';
-import { GCastDestination } from '$lib/utils/cast/gcast-destination.svelte';
-import { LatestLoadQueue } from '$lib/utils/cast/latest-load-queue';
 
 export type CastMediaSource = {
   key: string;
@@ -152,12 +154,19 @@ class CastManager {
       await this.sessionPromise;
       return this.refreshSessionToken(duration);
     }
-    this.sessionPromise = createSession({
-      sessionCreateDto: {
-        duration: Math.ceil(duration) + Duration.fromObject({ minutes: 15 }).as('seconds'),
-        deviceOS: 'Google Cast',
-        deviceType: 'Cast',
+    this.sessionPromise = executeMutation(createSessionMutation, [
+      {
+        sessionCreateDto: {
+          duration: Math.ceil(duration) + Duration.fromObject({ minutes: 15 }).as('seconds'),
+          deviceOS: 'Google Cast',
+          deviceType: 'Cast',
+        },
       },
+    ]).then((session) => {
+      if (!session) {
+        throw new Error('Unable to create Cast session');
+      }
+      return session;
     });
     try {
       const session = await this.sessionPromise;

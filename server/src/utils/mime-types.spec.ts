@@ -20,7 +20,7 @@ describe('mimeTypes', () => {
     { mimetype: 'image/gif', extension: '.gif' },
     { mimetype: 'image/heic', extension: '.heic' },
     { mimetype: 'image/heif', extension: '.heif' },
-    { mimetype: 'image/hif', extension: '.hif' },
+    { mimetype: 'image/heif', extension: '.hif' },
     { mimetype: 'image/iiq', extension: '.iiq' },
     { mimetype: 'image/jp2', extension: '.jp2' },
     { mimetype: 'image/jpeg', extension: '.jfif' },
@@ -152,33 +152,6 @@ describe('mimeTypes', () => {
     for (const [extension, v] of Object.entries(mimeTypes.image)) {
       it(`should lookup ${extension}`, () => {
         expect(mimeTypes.lookup(`test.${extension}`)).toEqual(v[0]);
-      });
-    }
-  });
-
-  describe('canBeTransparent', () => {
-    for (const img of [
-      'a.avif',
-      'a.bmp',
-      'a.gif',
-      'a.heic',
-      'a.heif',
-      'a.hif',
-      'a.jxl',
-      'a.png',
-      'a.svg',
-      'a.tif',
-      'a.tiff',
-      'a.webp',
-    ]) {
-      it(`should return true for ${img}`, () => {
-        expect(mimeTypes.canBeTransparent(img)).toBe(true);
-      });
-    }
-
-    for (const img of ['a.jpg', 'a.jpeg', 'a.jpe', 'a.insp', 'a.jp2', 'a.cr3', 'a.dng', 'a.nef', 'a.arw']) {
-      it(`should return false for ${img}`, () => {
-        expect(mimeTypes.canBeTransparent(img)).toBe(false);
       });
     }
   });

@@ -12,20 +12,27 @@ import 'package:immich_mobile/presentation/widgets/images/remote_image_provider.
 import 'package:immich_mobile/presentation/widgets/timeline/constants.dart';
 import 'package:logging/logging.dart';
 
-abstract class CancellableImageProvider<T extends Object> extends ImageProvider<T> {
-  void cancel();
-}
+const kLargeDecodedImageBytes = 100 * 1024 * 1024;
 
-mixin CancellableImageProviderMixin<T extends Object> on CancellableImageProvider<T> {
-  static final _log = Logger('CancellableImageProviderMixin');
+// The provider is also the cache key and can be resolved more than once.
+// Keep mutable state per load so cancelling one cannot affect the next load.
+class ImageLoader {
+  static final _log = Logger('ImageLoader');
+  static final _latest = <ImageProvider, ImageLoader>{};
 
+  final ImageProvider key;
   bool isCancelled = false;
   bool isFinished = false;
+  bool isTooLarge = false;
   ImageRequest? request;
   CancelableOperation<ImageInfo?>? cachedOperation;
 
-  ImageInfo? getInitialImage(CancellableImageProvider provider) {
-    final completer = CancelableCompleter<ImageInfo?>(onCancel: provider.cancel);
+  ImageLoader(this.key) {
+    _latest[key] = this;
+  }
+
+  ImageInfo? getInitialImage(ImageProvider provider) {
+    final completer = CancelableCompleter<ImageInfo?>();
     final cachedStream = provider.resolve(ImageConfiguration.empty);
     ImageInfo? cachedImage;
     final listener = ImageStreamListener((image, synchronousCall) {
@@ -47,7 +54,6 @@ mixin CancellableImageProviderMixin<T extends Object> on CancellableImageProvide
     unawaited(
       completer.operation.valueOrCancellation().whenComplete(() {
         cachedStream.removeListener(listener);
-        cachedOperation = null;
       }),
     );
     cachedOperation = completer.operation;
@@ -67,6 +73,7 @@ mixin CancellableImageProviderMixin<T extends Object> on CancellableImageProvide
         return;
       }
       isFinished = isFinal;
+      isTooLarge = isFinal && image.sizeBytes > kLargeDecodedImageBytes;
       yield image;
     } catch (e, stack) {
       if (isCancelled) {
@@ -74,7 +81,7 @@ mixin CancellableImageProviderMixin<T extends Object> on CancellableImageProvide
       }
       if (isFinal) {
         isFinished = true;
-        PaintingBinding.instance.imageCache.evict(this);
+        PaintingBinding.instance.imageCache.evict(key);
         rethrow;
       }
       _log.warning('Non-fatal image load error', e, stack);
@@ -98,9 +105,12 @@ mixin CancellableImageProviderMixin<T extends Object> on CancellableImageProvide
       isFinished = isFinal;
       return codec;
     } catch (e) {
+      if (isCancelled) {
+        return null;
+      }
       if (isFinal) {
         isFinished = true;
-        PaintingBinding.instance.imageCache.evict(this);
+        PaintingBinding.instance.imageCache.evict(key);
         rethrow;
       }
       return null;
@@ -109,25 +119,36 @@ mixin CancellableImageProviderMixin<T extends Object> on CancellableImageProvide
     }
   }
 
+  Stream<ImageInfo> loadProvider(ImageProvider provider) async* {
+    final image = getInitialImage(provider);
+    if (image != null) {
+      yield image;
+    }
+    yield* initialImageStream();
+  }
+
   Stream<ImageInfo> initialImageStream() async* {
     final cachedOperation = this.cachedOperation;
-    if (cachedOperation == null) {
+    if (isCancelled || cachedOperation == null) {
       return;
     }
 
     try {
       final cachedImage = await cachedOperation.valueOrCancellation();
-      if (cachedImage != null && !isCancelled) {
-        yield cachedImage;
+      if (isCancelled || cachedImage == null) {
+        return;
       }
+      yield cachedImage;
     } catch (e, stack) {
+      if (isCancelled) {
+        return;
+      }
       _log.severe('Error loading initial image', e, stack);
     } finally {
       this.cachedOperation = null;
     }
   }
 
-  @override
   void cancel() {
     isCancelled = true;
     final hasActiveWork = !isFinished;
@@ -144,8 +165,13 @@ mixin CancellableImageProviderMixin<T extends Object> on CancellableImageProvide
       unawaited(operation.cancel());
     }
 
-    if (hasActiveWork) {
-      PaintingBinding.instance.imageCache.evict(this);
+    if (_latest[key] != this) {
+      return;
+    }
+    _latest.remove(key);
+
+    if (hasActiveWork || isTooLarge) {
+      PaintingBinding.instance.imageCache.evict(key);
     }
   }
 }
@@ -156,6 +182,7 @@ ImageProvider getFullImageProvider(
   bool edited = true,
   String? localFilePath,
   Size? remoteThumbnailSize,
+  bool previewOnly = false,
 }) {
   // Create new provider and cache it
   final ImageProvider provider;
@@ -171,6 +198,7 @@ ImageProvider getFullImageProvider(
       width: asset.width,
       height: asset.height,
       checksum: asset.checksum,
+      previewOnly: previewOnly,
     );
   } else {
     final String assetId;
@@ -191,6 +219,7 @@ ImageProvider getFullImageProvider(
       isAnimated: asset.isAnimatedImage,
       edited: edited,
       thumbnailSize: remoteThumbnailSize,
+      previewOnly: previewOnly,
     );
   }
 

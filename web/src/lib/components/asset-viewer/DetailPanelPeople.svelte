@@ -1,26 +1,54 @@
 <script lang="ts">
-  import ImageThumbnail from '$lib/components/assets/thumbnail/ImageThumbnail.svelte';
-  import { assetViewerManager } from '$lib/managers/asset-viewer-manager.svelte';
-  import { authManager } from '$lib/managers/auth-manager.svelte';
-  import { Route } from '$lib/route';
-  import { faceManager } from '$lib/stores/face.svelte';
-  import { locale } from '$lib/stores/preferences.store';
-  import { getPeopleThumbnailUrl } from '$lib/utils';
-  import { type AssetResponseDto } from '@immich/sdk';
+  import ImageThumbnail from '#lib/components/assets/thumbnail/ImageThumbnail.svelte';
+  import { assetViewerManager } from '#lib/managers/asset-viewer-manager.svelte.ts';
+  import { authManager } from '#lib/managers/auth-manager.svelte.ts';
+  import { Route } from '#lib/route.ts';
+  import { locale } from '#lib/stores/preferences.store.ts';
+  import { getPeopleThumbnailUrl } from '#lib/utils.ts';
+  import { type AssetFaceResponseDto, type AssetResponseDto, type PersonResponseDto } from '@immich/sdk';
   import { IconButton, Text } from '@immich/ui';
   import { mdiEye, mdiEyeOff, mdiPencil, mdiPlus } from '@mdi/js';
   import { DateTime } from 'luxon';
   import { t } from 'svelte-i18n';
+  import { SvelteMap } from 'svelte/reactivity';
 
   type Props = {
     asset: AssetResponseDto;
+    assetFaces: AssetFaceResponseDto[];
     isOwner: boolean;
     previousRoute: string;
   };
 
-  const { asset, isOwner, previousRoute }: Props = $props();
+  const { asset, assetFaces, isOwner, previousRoute }: Props = $props();
 
-  const people = $derived(Array.from(faceManager.people));
+  const people = $derived.by(() => {
+    // eslint-disable-next-line svelte/prefer-svelte-reactivity
+    const people = new Map<string, PersonResponseDto>();
+
+    for (const face of assetFaces) {
+      if (face.person) {
+        people.set(face.person.id, face.person);
+      }
+    }
+
+    return Array.from(people.values());
+  });
+
+  const facesByPersonId = $derived.by(() => {
+    const map = new SvelteMap<string, AssetFaceResponseDto[]>();
+    for (const face of assetFaces) {
+      if (!face.person) {
+        continue;
+      }
+      const existing = map.get(face.person.id);
+      if (existing) {
+        existing.push(face);
+      } else {
+        map.set(face.person.id, [face]);
+      }
+    }
+    return map;
+  });
   const visiblePeople = $derived(
     people
       .filter((p) => assetViewerManager.isShowingHiddenPeople || !p.isHidden)
@@ -85,7 +113,7 @@
               onclick={() => assetViewerManager.toggleFaceEditMode()}
             />
 
-            {#if faceManager.data.length > 0}
+            {#if assetFaces.length > 0}
               <IconButton
                 aria-label={$t('edit_people')}
                 icon={mdiPencil}
@@ -103,8 +131,10 @@
 
     <div class="mt-2 grid {visiblePeople.length <= 6 ? 'grid-cols-3 gap-3' : 'grid-cols-4 gap-2'}">
       {#each visiblePeople as person (person.id)}
-        {@const personFaces = faceManager.facesByPersonId.get(person.id) ?? []}
-        {@const isHighlighted = personFaces.some((f) => assetViewerManager.highlightedFaces.some((b) => b.id === f.id))}
+        {const personFaces = $derived(facesByPersonId.get(person.id) ?? [])}
+        {const isHighlighted = $derived(
+          personFaces.some((f) => assetViewerManager.highlightedFaces.some((b) => b.id === f.id)),
+        )}
         <a
           class="group outline-none"
           href={Route.viewPerson(person, { previousRoute })}

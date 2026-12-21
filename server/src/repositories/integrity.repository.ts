@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { type Insertable, type Kysely, sql } from 'kysely';
+import { sql, type Insertable, type Kysely } from 'kysely';
 import { InjectKysely } from 'nestjs-kysely';
 import { DummyValue, GenerateSql } from 'src/decorators.js';
 import { AssetFileType, IntegrityReport } from 'src/enum.js';
@@ -77,6 +77,12 @@ export class IntegrityRepository {
       )
       .select(['asset.originalPath', 'asset_file.path as encodedVideoPath'])
       .where((eb) => eb.or([eb('originalPath', 'in', paths), eb('asset_file.path', 'in', paths)]))
+      .unionAll((eb) =>
+        eb
+          .selectFrom('asset_upload')
+          .select(['asset_upload.path as originalPath', sql<string | null>`null`.as('encodedVideoPath')])
+          .where('asset_upload.path', '=', eb.fn.any(eb.val(paths))),
+      )
       .execute();
   }
 
@@ -222,7 +228,7 @@ export class IntegrityRepository {
       .stream();
   }
 
-  @GenerateSql({ params: [DummyValue.STRING], stream: true })
+  @GenerateSql({ params: ['assetId', IntegrityReport.MissingFile], stream: true })
   streamIntegrityReportsByProperty(property?: 'assetId' | 'fileAssetId', filterType?: IntegrityReport) {
     return this.db
       .selectFrom('integrity_report')

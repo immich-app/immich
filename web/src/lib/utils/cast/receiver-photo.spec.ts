@@ -10,6 +10,8 @@ type PhotoMessage =
     }
   | { type: 'CLEAR_PHOTO' };
 
+const importReceiver = () => import(/* @vite-ignore */ `../../../../static/cast/receiver.js?${crypto.randomUUID()}`);
+
 describe('Cast receiver photo switching', () => {
   afterEach(() => {
     vi.unstubAllGlobals();
@@ -59,7 +61,7 @@ describe('Cast receiver photo switching', () => {
         },
       },
     });
-    await vi.importActual('../../../../static/cast/receiver.js');
+    await importReceiver();
 
     const photos = document.querySelector<HTMLElement>('#photos')!;
     const url = (id: string) => `/api/assets/${id}/thumbnail`;
@@ -172,7 +174,7 @@ describe('Cast receiver photo switching', () => {
         },
       },
     });
-    await vi.importActual('../../../../static/cast/receiver.js');
+    await importReceiver();
 
     const mediaElement = document.querySelector<HTMLVideoElement>('#video-player')!;
     const player = document.querySelector<HTMLElement>('#player')!;

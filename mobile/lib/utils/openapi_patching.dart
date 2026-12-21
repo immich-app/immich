@@ -21,12 +21,29 @@ final Map<String, Map<String, Object?>> openApiPatches = {
     'folders': FoldersResponse(enabled: false, sidebarWeb: false).toJson(),
     'memories': MemoriesResponse(enabled: true, duration: 5, sidebarWeb: false).toJson(),
     'ratings': RatingsResponse(enabled: false).toJson(),
-    'people': PeopleResponse(enabled: true, sidebarWeb: false).toJson(),
+    'people': PeopleResponse(enabled: true, sidebarWeb: false, updateStrategy: PersonUpdateStrategy.everyone).toJson(),
     'tags': TagsResponse(enabled: false, sidebarWeb: false).toJson(),
     'sharedLinks': SharedLinksResponse(enabled: true, sidebarWeb: false).toJson(),
     'cast': CastResponse(gCastEnabled: false).toJson(),
     'albums': {'defaultAssetOrder': 'desc'},
     'recentlyAdded': RecentlyAddedResponse(sidebarWeb: false).toJson(),
+    'appriseNotifications': AppriseNotificationsResponse(
+      enabled: false,
+      albumInvite: true,
+      albumUpdate: true,
+      urls: const [],
+      useServerConfig: false,
+      tag: '',
+    ).toJson(),
+  },
+  'PublicConfigDto': {
+    'map': PublicConfigMapDto(
+      enabled: true,
+      lightStyle: 'https://tiles.immich.cloud/v1/style/light.json',
+      darkStyle: 'https://tiles.immich.cloud/v1/style/dark.json',
+    ).toJson(),
+    'ffmpeg': PublicConfigFFmpegDto(realtime: PublicConfigFFmpegRealtimeDto(enabled: false)).toJson(),
+    'passkey': {'enabled': false},
   },
   'ServerConfigDto': {
     'mapLightStyleUrl': 'https://tiles.immich.cloud/v1/style/light.json',
@@ -35,14 +52,39 @@ final Map<String, Map<String, Object?>> openApiPatches = {
   },
   'UserResponseDto': {'profileChangedAt': _now},
   'AssetResponseDto': {'visibility': 'timeline', 'createdAt': _now, 'isEdited': false},
+  'AlbumResponseDto': {'isPinned': false},
   'UserAdminResponseDto': {'profileChangedAt': _now, 'clusterGroupId': ''},
   'LoginResponseDto': {'isOnboarded': false},
   'SyncUserV1': {'profileChangedAt': _now, 'hasProfileImage': false},
   'SyncAssetV1': {'isEdited': false},
+  'SyncAlbumV3': {'isPinned': false},
   'ServerFeaturesDto': {'ocr': false, 'realtimeTranscoding': false},
   'SearchAssetResponseDto': {'nextCursor': null},
   'MemoriesResponse': {'duration': 5, 'sidebarWeb': false},
+  'PeopleResponse': {'updateStrategy': 'everyone'},
+  'PersonResponseDto': {'otherPeople': const [], 'sharedBy': const [], 'sharedWith': const []},
+  'ServerVersionResponseDto': {'featureLevel': 0},
   'WorkflowResponseDto': {'logging': false},
+  'AdminConfigDto': {
+    'passkey': {'enabled': false, 'domain': null, 'additionalDomains': const []},
+    'upload': {'maxSize': null, 'minSize': 1, 'maxAppendSize': null, 'minAppendSize': null, 'maxAge': 259200},
+  },
+  'AdminConfigGeneratedImageDto': {'effort': 'medium'},
+  'AdminConfigGeneratedFullsizeImageDto': {'effort': 'medium'},
+  'AdminConfigNotificationsDto': {
+    'apprise': {'enabled': false, 'url': '', 'configId': '', 'username': '', 'password': '', 'timeout': 20},
+  },
+  'AdminConfigNightlyTasksDto': {'removeStaleUploads': true},
+  'UserConfigDto': {
+    'notifications': UserConfigNotificationsDto(
+      smtp: UserConfigSmtpDto(enabled: false),
+      apprise: UserConfigAppriseDto(enabled: false),
+    ).toJson(),
+    'passkey': {'enabled': false},
+  },
+  'UserConfigNotificationsDto': {
+    'apprise': {'enabled': false},
+  },
 };
 
 // ignore: unused-code

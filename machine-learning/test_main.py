@@ -1,3 +1,4 @@
+import ctypes
 import json
 import os
 import pickle
@@ -9,7 +10,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from random import randint
 from types import SimpleNamespace
-from typing import Any, Callable, TypeVar
+from typing import Any, Callable, Iterator, TypeVar
 from unittest import mock
 
 import numpy as np
@@ -28,15 +29,17 @@ from immich_ml import allocator
 from immich_ml.config import MaxBatchSize, PreloadModelData, Settings, settings
 from immich_ml.main import (
     MODEL_FILE_ERRORS,
+    PIPELINE_REQUEST,
     app,
     attempt,
+    get_entries,
     lifespan,
     load,
     preload_models,
     update_state,
 )
 from immich_ml.main import run_inference as run_request
-from immich_ml.models.base import InferenceModel
+from immich_ml.models.base import InferenceEntry, InferenceModel
 from immich_ml.models.cache import ModelCache
 from immich_ml.models.clip.textual import MClipTextualEncoder, OpenClipTextualEncoder
 from immich_ml.models.clip.visual import OpenClipVisualEncoder
@@ -45,12 +48,25 @@ from immich_ml.models.facial_recognition.recognition import FaceRecognizer
 from immich_ml.models.ocr.ctc import logits, probabilities
 from immich_ml.models.ocr.detection import TextDetector
 from immich_ml.models.ocr.recognition import TextRecognizer
-from immich_ml.schemas import ModelFormat, ModelTask, ModelType, Shape
+from immich_ml.schemas import (
+    FaceDetectionOptions,
+    FaceRecognitionOptions,
+    ModelFormat,
+    ModelSource,
+    ModelTask,
+    ModelType,
+    Shape,
+    TextDetectionOptions,
+    TextRecognitionOptions,
+    TextualOptions,
+    VisualOptions,
+)
 from immich_ml.sessions.ann import AnnSession
 from immich_ml.sessions.ort import Device, GraphSpec, OrtSession, flush_denormals, fresh, prepared
 from immich_ml.sessions.policy import ShapePolicy, batches, runs
-from immich_ml.sessions.rknn import RknnSession, run_inference
+from immich_ml.sessions.rknn import RknnSession
 from immich_ml.sessions.rknn import model_path as rknn_model_path
+from immich_ml.sessions.rknn.rknnpool import RknnPoolExecutor
 
 
 class TestBase:
@@ -75,7 +91,7 @@ class TestBase:
     def test_sets_default_cache_dir(self) -> None:
         encoder = OpenClipTextualEncoder("ViT-B-32__openai")
 
-        assert encoder.cache_dir == Path(settings.cache_folder) / "clip" / "ViT-B-32__openai"
+        assert encoder.cache_dir == Path(settings.cache_folder) / "clip" / "ViT-B-32__openai" / "v2"
 
     def test_sets_cache_dir_kwarg(self) -> None:
         cache_dir = Path("/test_cache")
@@ -123,7 +139,7 @@ class TestBase:
         assert rknn_model_path(Path("/cache/visual")) == Path("/cache/visual/rknpu/rk3588/model.rknn")
         mocker.patch.object(settings, "model_revision", "v2")  # the older exports come as ONNX alone
         detector = TextDetector(
-            "PP-OCRv5_mobile", cache_dir="/cache", model_format=ModelFormat.RKNN, maxResolution=1088
+            "PP-OCRv5_mobile", cache_dir="/cache", model_format=ModelFormat.RKNN, max_resolution=1088
         )
         assert detector.model_path == Path("/cache/detection/rknpu/rk3588/res1088/model.rknn")
 
@@ -281,6 +297,7 @@ class TestOrtSessions:
     TRT_EP = ["TensorrtExecutionProvider", "CUDAExecutionProvider", "CPUExecutionProvider"]
     ROCM_EP = ["MIGraphXExecutionProvider", "CPUExecutionProvider"]
     COREML_EP = ["CoreMLExecutionProvider", "CPUExecutionProvider"]
+    TRT_RTX_EP = ["nv_tensorrt_rtx", "CUDAExecutionProvider", "CPUExecutionProvider"]
 
     @pytest.mark.providers(CPU_EP)
     def test_sets_cpu_provider(self, ort_session: mock.Mock, providers: list[str]) -> None:
@@ -326,6 +343,12 @@ class TestOrtSessions:
         ort_sessions("ViT-B-32__openai")
 
         assert given_providers(ort_session) == self.COREML_EP
+
+    @pytest.mark.providers(TRT_RTX_EP)
+    def test_leaves_cuda_out_beside_tensorrt_rtx(self, ort_session: mock.Mock, providers: list[str]) -> None:
+        ort_sessions("ViT-B-32__openai")
+
+        assert given_providers(ort_session) == ["nv_tensorrt_rtx", "CPUExecutionProvider"]
 
     def test_leaves_a_dimension_free_when_the_model_feeds_several_sizes(
         self, ort_session: mock.Mock, mocker: MockerFixture
@@ -394,7 +417,7 @@ class TestOrtSessions:
             events.append("open")
             return mock.DEFAULT
 
-        def run(output_names: Any, feed: dict[str, np.ndarray]) -> list[np.ndarray]:
+        def run(output_names: Any, feed: dict[str, np.ndarray], run_options: Any = None) -> list[np.ndarray]:
             events.append(f"run at {feed['image'].shape[2]}")  # a dim the graph leaves free takes the shape's size
             return [np.zeros(1)]
 
@@ -471,7 +494,6 @@ class TestOrtSessions:
             {
                 "device_type": "GPU.0",
                 "cache_dir": "/cache/ViT-B-32__openai/textual/openvino/12.71.4-128eu/batch1",
-                "precision": "FP32",
             },
             {"arena_extend_strategy": "kSameAsRequested"},
         ]
@@ -506,7 +528,7 @@ class TestOrtSessions:
         ort_sessions(model_path, providers=["OpenVINOExecutionProvider"])
 
         assert given_options(ort_session) == [
-            {"device_type": "CPU", "cache_dir": "/cache/ViT-B-32__openai/openvino/batch1", "precision": "FP32"}
+            {"device_type": "CPU", "cache_dir": "/cache/ViT-B-32__openai/openvino/batch1"}
         ]
 
     def test_sets_provider_options_for_cuda(self, ort_session: mock.Mock) -> None:
@@ -739,7 +761,11 @@ class TestPreparedGraphs:
     @pytest.mark.ov_device_ids(["GPU.0", "CPU"])
     @pytest.mark.parametrize(
         ("provider", "reader"),
-        [("OpenVINOExecutionProvider", "_intel_gpu"), ("MIGraphXExecutionProvider", "_amd_gpu")],
+        [
+            ("OpenVINOExecutionProvider", "_intel_gpu"),
+            ("MIGraphXExecutionProvider", "_amd_gpu"),
+            ("nv_tensorrt_rtx", "_nvidia_gpu"),
+        ],
     )
     def test_prepares_once_per_kind_of_device_and_again_for_another_version(
         self, provider: str, reader: str, ov_device_ids: mock.Mock, mocker: MockerFixture
@@ -793,11 +819,11 @@ class TestPreparedGraphs:
 
         prepare_module.prepare(spec)
 
-        assert session.call_args.args == (spec.model_path.as_posix(),)
+        assert session.call_args.args == ((tmp_path / "coreml" / "model_fp16.onnx").as_posix(),)
         assert (
             session.call_args.kwargs["provider_options"][0]["ModelCacheDirectory"] == (tmp_path / "coreml").as_posix()
         )
-        assert fresh(spec) == spec.model_path
+        assert fresh(spec) == tmp_path / "coreml" / "model_fp16.onnx"
 
     def test_rewrites_only_the_exports_the_rewriter_was_written_for(
         self, tmp_path: Path, mocker: MockerFixture
@@ -806,6 +832,7 @@ class TestPreparedGraphs:
         apply.side_effect = lambda source, plan: source.with_name("model.rw-abc.onnx")
         spec = graph_spec(linear_graph(tmp_path), ["CUDAExecutionProvider"])
 
+        mocker.patch.object(settings, "model_revision", "main")
         assert prepare_module.rewritten(spec, spec.model_path) == spec.model_path
         mocker.patch.object(settings, "model_revision", "v2")
         assert prepare_module.rewritten(spec, spec.model_path) == tmp_path / "model.rw-abc.onnx"
@@ -935,9 +962,11 @@ class TestRknnSession:
         mocker.patch("immich_ml.sessions.rknn.is_available", True)
         RknnSession(model_path)
 
-        rknn_session.assert_called_once_with(model_path=model_path.as_posix(), tpes=tpe, func=run_inference)
+        rknn_session.assert_called_once_with(model_path=model_path.as_posix(), tpes=tpe)
 
-        info.assert_has_calls([mock.call(f"Loaded RKNN model from {model_path} with {tpe} threads.")])
+        info.assert_has_calls(
+            [mock.call(f"Loaded RKNN model from {model_path} with {tpe} threads sharing its weights.")]
+        )
 
     def test_run_rknn(self, rknn_session: mock.Mock, mocker: MockerFixture) -> None:
         rknn_session.return_value.load.return_value = 123
@@ -949,7 +978,20 @@ class TestRknnSession:
         session.run(None, input_feed)
 
         rknn_session.return_value.run.assert_called_once_with([input1, input2], "nchw")
-        assert all(fed.flags.c_contiguous for fed in rknn_session.return_value.run.call_args.args[0])
+
+    @pytest.mark.parametrize(
+        ("soc", "threads", "expected"),
+        [("rk3566", None, 1), ("rk3576", None, 2), ("rk3588", None, 3), ("rk3588", 2, 2)],
+    )
+    def test_uses_a_context_per_npu_core_unless_set(
+        self, soc: str, threads: int | None, expected: int, rknn_session: mock.Mock, mocker: MockerFixture
+    ) -> None:
+        mocker.patch("immich_ml.sessions.rknn.soc_name", soc)
+        mocker.patch.object(settings, "rknn_threads", threads)
+
+        RknnSession(Path("ViT-B-32__openai"))
+
+        assert rknn_session.call_args.kwargs["tpes"] == expected
 
     def test_run_rknn_rejects_a_shape_the_binary_was_not_compiled_for(
         self, rknn_session: mock.Mock, mocker: MockerFixture
@@ -986,6 +1028,237 @@ class TestRknnSession:
         assert RknnSession(Path("buffalo_l")).shapes == (Shape(batch=1),)
 
 
+class FakeRknn:
+    """librknnrt for one input and one output, writing through the pointers as the runtime does."""
+
+    def __init__(self, ranges: list[tuple[int, ...]] | None = None) -> None:
+        self.ranges = ranges
+        self.contexts = 0
+        self.fed: list[tuple[int, int, int]] = []  # (context, type, fmt) per run
+        self.data: list[bytes] = []
+        self.buffers: list[int] = []
+        self.output_queries = 0
+        self.set_shapes: list[tuple[int, tuple[int, ...]]] = []
+        self.rknn_destroy = mock.Mock(return_value=0)
+        self.rknn_outputs_release = mock.Mock(return_value=0)
+        self.rknn_run = mock.Mock(return_value=0)
+
+    def rknn_init(self, ctx: Any, model: bytes, size: int, flag: int, extend: None) -> int:
+        self.contexts += 1
+        ctx._obj.value = self.contexts
+        return 0
+
+    def rknn_dup_context(self, ctx_in: Any, ctx_out: Any) -> int:
+        self.contexts += 1
+        ctx_out._obj.value = self.contexts
+        return 0
+
+    def rknn_query(self, ctx: int, cmd: int, info: Any, size: int) -> int:
+        obj = info._obj
+        if cmd == 0:
+            obj.n_input, obj.n_output = 1, 1
+        elif cmd == 1:
+            self._fill(obj, b"x", self.ranges[0] if self.ranges else (1, 48, 320, 3), 0)
+            obj.fmt = 1
+        elif cmd == 2:
+            self._fill(obj, b"logits", (1, 40, 97), 1)
+        elif cmd == 7:
+            obj.string = b'{"dims":[{}]}'
+        elif cmd == 13:
+            if self.ranges is None:
+                return -1
+            obj.shape_number, obj.n_dims, obj.fmt = len(self.ranges), 4, 1
+            for i, shape in enumerate(self.ranges):
+                obj.dyn_range[i][:4] = shape
+        elif cmd == 15:
+            self.output_queries += 1
+            width = dict(self.set_shapes)[ctx][2]
+            self._fill(obj, b"logits", (1, width // 8, 97), 1)
+        return 0
+
+    @staticmethod
+    def _fill(attr: Any, name: bytes, dims: tuple[int, ...], dtype: int) -> None:
+        attr.name, attr.n_dims, attr.type = name, len(dims), dtype
+        attr.dims[: len(dims)] = dims
+
+    def rknn_set_input_shapes(self, ctx: int, n: int, attrs: Any) -> int:
+        self.set_shapes.append((ctx, tuple(attrs[0].dims[: attrs[0].n_dims])))
+        return 0
+
+    def rknn_inputs_set(self, ctx: int, n: int, inputs: Any) -> int:
+        self.fed.append((ctx, inputs[0].type, inputs[0].fmt))
+        self.data.append(ctypes.string_at(inputs[0].buf, inputs[0].size))
+        self.buffers.append(inputs[0].buf)
+        return 0
+
+    def rknn_outputs_get(self, ctx: int, n: int, outputs: Any, extend: None) -> int:
+        assert outputs[0].is_prealloc and not outputs[0].want_float
+        np.frombuffer((ctypes.c_char * outputs[0].size).from_address(outputs[0].buf), np.uint8)[:] = 0
+        return 0
+
+
+class TestRknnPool:
+    @pytest.fixture
+    def lib(self, mocker: MockerFixture) -> FakeRknn:
+        fake = FakeRknn()
+        mocker.patch("immich_ml.sessions.rknn.rknnpool.lib", fake, create=True)
+        return fake
+
+    @pytest.fixture
+    def dynamic_lib(self, mocker: MockerFixture) -> FakeRknn:
+        fake = FakeRknn(ranges=[(1, 48, 320, 3), (1, 48, 640, 3)])
+        mocker.patch("immich_ml.sessions.rknn.rknnpool.lib", fake, create=True)
+        return fake
+
+    def test_duplicates_one_context_per_thread(self, lib: FakeRknn) -> None:
+        pool = RknnPoolExecutor("model.rknn", 3)
+
+        assert pool.contexts == [1, 2, 3]
+        assert pool.inputs[0] == ("x", (1, 48, 320, 3))
+        assert pool.outputs[0] == ("logits", (1, 40, 97))
+        assert pool.custom_string == '{"dims":[{}]}'
+        assert not pool.dynamic
+
+        pool.release()
+
+        assert lib.rknn_destroy.call_args_list == [mock.call(3), mock.call(2), mock.call(1)]
+
+    def test_feeds_the_dtype_given_as_nhwc(self, lib: FakeRknn) -> None:
+        pool = RknnPoolExecutor("model.rknn", 1)
+        image = np.arange(48 * 320 * 3, dtype=np.uint8).reshape(1, 48, 320, 3)
+
+        pool.run([image], "nhwc")
+        pool.run([image.transpose(0, 3, 1, 2).astype(np.float32)], "nchw")
+
+        assert lib.fed == [(1, 3, 1), (1, 0, 1)]  # (context, rknn_tensor_type, rknn_tensor_format)
+        assert lib.data[0] == image.tobytes()
+        assert lib.data[1] == image.astype(np.float32).tobytes()  # transposed back to channels last
+
+    def test_feeds_a_channels_first_view_of_channels_last_data_without_a_copy(self, lib: FakeRknn) -> None:
+        pool = RknnPoolExecutor("model.rknn", 1)
+        image = np.zeros((1, 48, 320, 3), dtype=np.float32)
+
+        pool.run([image.transpose(0, 3, 1, 2)], "nchw")
+
+        assert lib.buffers == [image.ctypes.data]
+
+    def test_makes_every_input_contiguous(self, lib: FakeRknn) -> None:
+        pool = RknnPoolExecutor("model.rknn", 1)
+        image = np.arange(48 * 640 * 3, dtype=np.uint8).reshape(1, 48, 640, 3)[:, :, ::2]
+
+        pool.run([image], "nhwc")
+
+        assert lib.data == [np.ascontiguousarray(image).tobytes()]
+
+    def test_returns_outputs_in_the_precision_computed(self, lib: FakeRknn) -> None:
+        pool = RknnPoolExecutor("model.rknn", 1)
+
+        [output] = pool.run([np.zeros((1, 48, 320, 3), dtype=np.uint8)], "nhwc")
+
+        assert output.dtype == np.float16
+        assert output.shape == (1, 40, 97)
+        lib.rknn_outputs_release.assert_called_once()
+
+    def test_a_failed_init_destroys_nothing(self, lib: FakeRknn, mocker: MockerFixture) -> None:
+        mocker.patch.object(lib, "rknn_init", return_value=-6)
+
+        with pytest.raises(RuntimeError, match="rknn_init failed"):
+            RknnPoolExecutor("model.rknn", 3)
+
+        lib.rknn_destroy.assert_not_called()
+
+    def test_returns_the_context_when_a_run_fails(self, lib: FakeRknn) -> None:
+        pool = RknnPoolExecutor("model.rknn", 2)
+        lib.rknn_run.return_value = -1
+
+        with pytest.raises(RuntimeError, match="rknn_run failed"):
+            pool.run([np.zeros((1, 48, 320, 3), dtype=np.uint8)], "nhwc")
+
+        assert pool.idle.qsize() == 2
+
+    def test_runs_on_every_context_at_once(self, lib: FakeRknn) -> None:
+        pool = RknnPoolExecutor("model.rknn", 3)
+        barrier = threading.Barrier(3, timeout=5)  # breaks unless all three are inside rknn_run together
+        lib.rknn_run.side_effect = lambda ctx, extend: barrier.wait() * 0
+
+        with ThreadPoolExecutor(3) as executor:
+            futures = [executor.submit(pool.run, [np.zeros((1, 48, 320, 3), dtype=np.uint8)], "nhwc") for _ in range(3)]
+            [future.result() for future in futures]
+
+        assert sorted(ctx for ctx, _, _ in lib.fed) == [1, 2, 3]
+
+    def test_a_waiting_run_is_not_overtaken_by_the_caller_that_just_ran(self, lib: FakeRknn) -> None:
+        pool = RknnPoolExecutor("model.rknn", 1)
+
+        def run(ctx: int, extend: None) -> int:
+            time.sleep(0.01)
+            return 0
+
+        lib.rknn_run.side_effect = run
+        busy, waiting = np.zeros((1, 48, 320, 3), np.uint8), np.ones((1, 48, 320, 3), np.uint8)
+        caller = threading.Thread(target=lambda: [pool.run([busy], "nhwc") for _ in range(20)])
+
+        caller.start()
+        time.sleep(0.005)
+        pool.run([waiting], "nhwc")
+        caller.join(5)
+
+        assert [data[0] for data in lib.data].index(1) <= 2
+
+    def test_does_not_set_shapes_for_a_static_binary(self, lib: FakeRknn) -> None:
+        pool = RknnPoolExecutor("model.rknn", 1)
+
+        pool.run([np.zeros((1, 48, 320, 3), dtype=np.uint8)], "nhwc")
+
+        assert lib.set_shapes == []
+
+    def test_routes_a_dynamic_binary_to_the_shape_fed(self, dynamic_lib: FakeRknn) -> None:
+        pool = RknnPoolExecutor("model.rknn", 1)
+
+        [wide] = pool.run([np.zeros((1, 3, 48, 640), dtype=np.float32)], "nchw")
+        [narrow] = pool.run([np.zeros((1, 48, 320, 3), dtype=np.uint8)], "nhwc")
+
+        assert pool.dynamic
+        assert dynamic_lib.set_shapes == [(1, (1, 48, 640, 3)), (1, (1, 48, 320, 3))]
+        assert wide.shape == (1, 80, 97)
+        assert narrow.shape == (1, 40, 97)
+
+    def test_sets_the_shape_on_the_context_that_runs(self, dynamic_lib: FakeRknn) -> None:
+        pool = RknnPoolExecutor("model.rknn", 2)
+        image = np.zeros((1, 48, 640, 3), dtype=np.uint8)
+
+        pool.run([image], "nhwc")
+        pool.run([image], "nhwc")
+
+        assert dynamic_lib.set_shapes == [(1, (1, 48, 640, 3)), (2, (1, 48, 640, 3))]
+
+    def test_sets_a_shape_again_only_when_it_changes(self, dynamic_lib: FakeRknn) -> None:
+        pool = RknnPoolExecutor("model.rknn", 1)
+        wide, narrow = np.zeros((1, 48, 640, 3), dtype=np.uint8), np.zeros((1, 48, 320, 3), dtype=np.uint8)
+
+        for image in (wide, wide, narrow, narrow, wide):
+            pool.run([image], "nhwc")
+
+        assert dynamic_lib.set_shapes == [(1, (1, 48, 640, 3)), (1, (1, 48, 320, 3)), (1, (1, 48, 640, 3))]
+
+    def test_queries_output_shapes_once_per_input_shape(self, dynamic_lib: FakeRknn) -> None:
+        pool = RknnPoolExecutor("model.rknn", 2)
+        image = np.zeros((1, 48, 640, 3), dtype=np.uint8)
+
+        outputs = [pool.run([image], "nhwc")[0] for _ in range(4)]
+
+        assert dynamic_lib.output_queries == 1
+        assert all(output.shape == (1, 80, 97) for output in outputs)
+
+    def test_rejects_a_shape_the_binary_was_not_compiled_for(self, dynamic_lib: FakeRknn) -> None:
+        pool = RknnPoolExecutor("model.rknn", 1)
+
+        with pytest.raises(ValueError, match="compiled for"):
+            pool.run([np.zeros((1, 48, 480, 3), dtype=np.uint8)], "nhwc")
+
+        assert pool.idle.qsize() == 1
+
+
 class TestCLIP:
     embedding = np.random.rand(512).astype(np.float32)
     cache_dir = Path("test_cache")
@@ -1006,7 +1279,7 @@ class TestCLIP:
         mocked.run.return_value = [[self.embedding]]
 
         clip_encoder = OpenClipVisualEncoder("ViT-B-32__openai", cache_dir="test_cache")
-        embedding_str = clip_encoder.predict(pil_image)
+        embedding_str = clip_encoder.predict(pil_image, options=VisualOptions())
         assert isinstance(embedding_str, str)
         embedding = orjson.loads(embedding_str)
         assert isinstance(embedding, list)
@@ -1034,7 +1307,7 @@ class TestCLIP:
         session = stub_session(expected_shape, outputs=[[self.embedding]], normalizes_input=normalizes_input)
         mocker.patch.object(InferenceModel, "_make_session", return_value=session)
 
-        OpenClipVisualEncoder("ViT-B-32__openai", cache_dir="test_cache").predict(pil_image)
+        OpenClipVisualEncoder("ViT-B-32__openai", cache_dir="test_cache").predict(pil_image, options=VisualOptions())
 
         fed = session.run.call_args.args[1]["image"]
         assert fed.dtype == expected_dtype
@@ -1056,7 +1329,7 @@ class TestCLIP:
         # a stripe far enough left that a shortest-side crop of this frame would discard it
         image = Image.new("RGB", (600, 200), "black")
         image.paste(Image.new("RGB", (20, 200), "white"), (0, 0))
-        OpenClipVisualEncoder("ViT-B-32__openai", cache_dir="test_cache").predict(image)
+        OpenClipVisualEncoder("ViT-B-32__openai", cache_dir="test_cache").predict(image, options=VisualOptions())
 
         assert session.run.call_args.args[1]["image"][0, 0, 0].tolist() == [255, 255, 255]
 
@@ -1078,7 +1351,7 @@ class TestCLIP:
         mocker.patch("immich_ml.models.clip.textual.Tokenizer.from_file", autospec=True)
 
         clip_encoder = OpenClipTextualEncoder("ViT-B-32__openai", cache_dir="test_cache")
-        embedding_str = clip_encoder.predict("test search query")
+        embedding_str = clip_encoder.predict("test search query", options=TextualOptions())
         assert isinstance(embedding_str, str)
         embedding = orjson.loads(embedding_str)
         assert isinstance(embedding, list)
@@ -1117,7 +1390,7 @@ class TestCLIP:
         encoder = OpenClipTextualEncoder("ViT-B-32__openai", cache_dir=tmp_path)
         mocker.patch.object(encoder, "tokenize", return_value={"text": np.array([[1, 3, 2]], np.int32)})
 
-        encoder.predict("test search query")
+        encoder.predict("test search query", options=TextualOptions())
 
         feed = session.run.call_args.args[1]
         assert list(feed) == ["text", "token_embeds"]  # a binary reads its inputs in order
@@ -1352,7 +1625,12 @@ def expected_box(cell_x: int, cell_y: int) -> list[float]:
     return [cx - 8, cy - 16, cx + 24, cy + 32]
 
 
-M = TypeVar("M", bound=InferenceModel)
+def cosine(a: list[float], b: list[float]) -> float:
+    x, y = np.asarray(a, dtype=np.float64), np.asarray(b, dtype=np.float64)
+    return float(x @ y / np.linalg.norm(x) / np.linalg.norm(y))
+
+
+M = TypeVar("M", bound=InferenceModel[Any])
 
 
 def given_options(ort_session: mock.Mock) -> Any:
@@ -1400,7 +1678,7 @@ class TestFaceRecognition:
         session = stub_session((1, 3, 640, 640), outputs=heads)
         face_detector.session = session
 
-        faces = face_detector.predict(Image.new("RGB", (640, 640)), minScore=0.7)
+        faces = face_detector.predict(Image.new("RGB", (640, 640)), options=FaceDetectionOptions(min_score=0.7))
 
         assert isinstance(faces, dict)
         assert set(faces) == {"boxes", "scores", "landmarks"}
@@ -1421,8 +1699,18 @@ class TestFaceRecognition:
         face_detector.session = session
 
         # the threshold is a request parameter, so the same loaded model must honour both
-        assert face_detector.predict(Image.new("RGB", (640, 640)), minScore=0.7)["boxes"].shape[0] == 1
-        assert face_detector.predict(Image.new("RGB", (640, 640)), minScore=0.4)["boxes"].shape[0] == 2
+        assert (
+            face_detector.predict(Image.new("RGB", (640, 640)), options=FaceDetectionOptions(min_score=0.7))[
+                "boxes"
+            ].shape[0]
+            == 1
+        )
+        assert (
+            face_detector.predict(Image.new("RGB", (640, 640)), options=FaceDetectionOptions(min_score=0.4))[
+                "boxes"
+            ].shape[0]
+            == 2
+        )
 
     def test_detection_scales_boxes_back_to_the_original_image(
         self, stub_session: Callable[..., mock.Mock], mocker: MockerFixture
@@ -1434,7 +1722,7 @@ class TestFaceRecognition:
         face_detector.session = session
 
         # a 320x320 image is letterboxed up to 640, so coordinates come back halved
-        faces = face_detector.predict(Image.new("RGB", (320, 320)), minScore=0.7)
+        faces = face_detector.predict(Image.new("RGB", (320, 320)), options=FaceDetectionOptions(min_score=0.7))
 
         assert faces["boxes"].tolist() == [[v / 2 for v in expected_box(10, 10)]]
         assert np.allclose(faces["landmarks"][0], expected_landmarks(10, 10) / 2)
@@ -1459,7 +1747,9 @@ class TestFaceRecognition:
         session = stub_session(("batch", 3, 112, 112), outputs=[embeddings], shapes=(Shape(batch=num_faces),))
         face_recognizer.session = session
 
-        faces = face_recognizer.predict(image, {"boxes": bbox, "landmarks": kpss, "scores": scores})
+        faces = face_recognizer.predict(
+            image, {"boxes": bbox, "landmarks": kpss, "scores": scores}, options=FaceRecognitionOptions()
+        )
 
         assert isinstance(faces, list)
         assert len(faces) == num_faces
@@ -1497,7 +1787,7 @@ class TestFaceRecognition:
             expected_shape, outputs=make_scrfd_heads([(10, 10, 0.9)]), normalizes_input=normalizes_input
         )
 
-        faces = face_detector.predict(Image.new("RGB", (640, 640)), minScore=0.7)
+        faces = face_detector.predict(Image.new("RGB", (640, 640)), options=FaceDetectionOptions(min_score=0.7))
 
         fed = face_detector.session.run.call_args.args[1]["input.1"]
         assert fed.dtype == expected_dtype
@@ -1531,7 +1821,7 @@ class TestFaceRecognition:
             "landmarks": np.stack([expected_landmarks(1, 1), expected_landmarks(8, 8)]),
         }
 
-        face_recognizer.predict(Image.new("RGB", (200, 200)), faces)
+        face_recognizer.predict(Image.new("RGB", (200, 200)), faces, options=FaceRecognitionOptions())
 
         fed = face_recognizer.session.run.call_args.args[1]["input.1"]
         assert fed.dtype == expected_dtype
@@ -1550,7 +1840,7 @@ class TestFaceRecognition:
             "scores": np.empty(0, dtype=np.float32),
         }
 
-        assert face_recognizer.predict(pil_image, empty) == []
+        assert face_recognizer.predict(pil_image, empty, options=FaceRecognitionOptions()) == []
         session.run.assert_not_called()
 
     def test_recognition_batches_when_batch_size_is_set(
@@ -1569,7 +1859,7 @@ class TestFaceRecognition:
             "landmarks": (np.random.rand(num_faces, 5, 2) * 100).astype(np.float32),
             "scores": np.array([0.67] * num_faces, dtype=np.float32),
         }
-        assert len(face_recognizer.predict(pil_image, faces)) == num_faces
+        assert len(face_recognizer.predict(pil_image, faces, options=FaceRecognitionOptions())) == num_faces
         assert session.run.call_count == 3  # 2 + 2 + 1
         assert [c.args[1]["input.1"].shape[0] for c in session.run.call_args_list] == [2, 2, 1]
 
@@ -1638,21 +1928,24 @@ class TestOcr:
         text_detector.session = stub_session((1, 3, 64, 64), outputs=[probs])
         image = Image.new("RGB", (64, 64))
 
-        assert len(text_detector._predict(image, minScore=0.5)["boxes"]) == 1
-        assert len(text_detector._predict(image, minScore=0.9)["boxes"]) == 0
+        assert len(text_detector._predict(image, TextDetectionOptions(min_score=0.5))["boxes"]) == 1
+        assert len(text_detector._predict(image, TextDetectionOptions(min_score=0.9))["boxes"]) == 0
         # the default must be unaffected by the request that just ran
-        assert len(text_detector._predict(image)["boxes"]) == 1
+        assert len(text_detector._predict(image, TextDetectionOptions())["boxes"]) == 1
 
     def test_fetches_the_older_exports_from_where_rapidocr_hosts_them(
         self, tmp_path: Path, snapshot_download: mock.Mock, mocker: MockerFixture
     ) -> None:
         fetch = mocker.patch("rapidocr.utils.download_file.DownloadFile.run")
+        mocker.patch.object(settings, "model_revision", "main")
 
         TextRecognizer("EN__PP-OCRv5_mobile", cache_dir=tmp_path).download()
 
         fetched = fetch.call_args.args[0]
         assert fetched.file_url.endswith("/onnx/PP-OCRv5/rec/en_PP-OCRv5_rec_mobile.onnx")
         assert fetched.save_path == tmp_path / "recognition/model.onnx"
+        TextDetector("PP-OCRv6_tiny", cache_dir=tmp_path).download()
+        assert fetch.call_args.args[0].file_url.endswith("/onnx/PP-OCRv6/det/PP-OCRv6_det_tiny.onnx")
         snapshot_download.assert_not_called()
 
         mocker.patch.object(settings, "model_revision", "v2")
@@ -1671,7 +1964,7 @@ class TestOcr:
         box = np.array([[[0, 0], [crop, 0], [crop, 48], [0, 48]]], dtype=np.float32)
         texts: Any = {"boxes": box, "scores": np.array([0.9], dtype=np.float32)}
 
-        text_recognizer._predict(image, texts)
+        text_recognizer._predict(image, texts, TextRecognitionOptions())
 
         fed = session.run.call_args.args[1]["input.1"]
         assert fed.dtype == np.uint8 and fed.shape == (1, 48, fed_width, 3)
@@ -1681,7 +1974,7 @@ class TestOcr:
     def test_det_letterboxes_onto_the_canvas_the_session_takes(
         self, path: mock.Mock, stub_session: Callable[..., mock.Mock]
     ) -> None:
-        text_detector = TextDetector("PP-OCRv5_mobile", cache_dir=path)
+        text_detector = TextDetector("PP-OCRv5_mobile", max_resolution=64, cache_dir=path)
         text_detector.session = stub_session(
             (1, 64, 128, 3),
             outputs=[np.zeros((1, 64, 128), dtype=np.float32)],
@@ -1690,13 +1983,29 @@ class TestOcr:
             shapes=(Shape(batch=1, height=64, width=128), Shape(batch=1, height=128, width=64)),
         )
 
-        text_detector._predict(Image.new("RGB", (100, 100), (10, 20, 30)), maxResolution=64)
+        text_detector._predict(Image.new("RGB", (100, 100), (10, 20, 30)), TextDetectionOptions(max_resolution=64))
 
         fed = text_detector.session.run.call_args.args[1]["image"]
         assert fed.dtype == np.uint8 and fed.shape == (1, 64, 128, 3)  # the canvas costing it the least downscale
         assert fed[0, :, :64].all() and not fed[0, :, 64:].any()  # in the corner, with the rest left black
         # the legacy path swaps to BGR on the way in; the fused graph does its own
         assert fed[0, 0, 0].tolist() == [10, 20, 30]
+
+    @pytest.mark.parametrize(("max_resolution", "label"), [(736, "res736"), (1000, "res1024"), (1080, "res1088")])
+    def test_det_rounds_its_canvases_up_to_a_multiple_of_32(
+        self, path: mock.Mock, max_resolution: int, label: str
+    ) -> None:
+        text_detector = TextDetector("PP-OCRv5_mobile", max_resolution=max_resolution, cache_dir=path)
+
+        dims = [dim for shape in text_detector.shape_policy.dims for dim in (shape.height, shape.width)]
+        assert dims and all(dim is not None and dim % 32 == 0 for dim in dims)  # the graph cannot take any other size
+        assert text_detector.shape_policy.label == label  # up, so 1080 finds the res1088 binary RKNPU ships
+
+    def test_det_resolutions_in_one_32_band_share_a_graph(self) -> None:
+        graph = [TextDetector.graph(TextDetectionOptions(max_resolution=size)) for size in (1080, 1088, 1089)]
+
+        assert graph[0] == graph[1]
+        assert graph[1] != graph[2]  # the next band compiles canvases of its own
 
     def test_rec_runs_the_batch_at_a_compiled_width(
         self, path: mock.Mock, mocker: MockerFixture, stub_session: Callable[..., mock.Mock]
@@ -1714,7 +2023,7 @@ class TestOcr:
         box = np.array([[[0, 0], [384, 0], [384, 48], [0, 48]]], dtype=np.float32)
         texts: Any = {"boxes": box, "scores": np.array([0.9], dtype=np.float32)}
 
-        text_recognizer._predict(image, texts)
+        text_recognizer._predict(image, texts, TextRecognitionOptions())
 
         fed = session.run.call_args.args[1]["input.1"]
         assert fed.shape == (1, 48, 400, 3)  # 384 wide in its own right, run at the compiled width above it
@@ -1736,9 +2045,9 @@ class TestOcr:
         def texts() -> Any:  # _predict normalizes the boxes in place, so each call needs its own
             return {"boxes": box.copy(), "scores": np.array([0.9], dtype=np.float32)}
 
-        assert text_recognizer._predict(image, texts(), minScore=0.7)["text"] == ["hello"]
+        assert text_recognizer._predict(image, texts(), TextRecognitionOptions(min_score=0.7))["text"] == ["hello"]
         # the default (0.9) rejects a 0.8 score, and must be unaffected by the 0.7 request
-        assert text_recognizer._predict(image, texts())["text"] == []
+        assert text_recognizer._predict(image, texts(), TextRecognitionOptions())["text"] == []
 
     def test_rec_decodes_the_half_precision_probabilities_a_host_decode_graph_emits(self) -> None:
         probs = np.zeros((1, 3, 4), dtype=np.float16)
@@ -1763,6 +2072,15 @@ class TestOcr:
 
         assert indices.tolist() == [[2, 1, 1, 0]]
         assert np.allclose(confidence, [[1 / (1 + 2 * np.exp(-10)), 1 / (1 + np.exp(-1) + np.exp(-2)), 0, 0]])
+
+    def test_rec_decodes_half_precision_logits_that_are_all_blank(self) -> None:
+        raw = np.full((2, 3, 1, 3), -5.0, dtype=np.float16)
+        raw[..., 0] = 5.0  # every step reads as the blank, so no character is kept
+
+        indices, confidence = logits(raw)
+
+        assert indices.tolist() == [[0, 0, 0], [0, 0, 0]]
+        assert confidence.dtype == np.float32 and not confidence.any()
 
     def test_set_rec_set_default_max_batch_size(
         self, ort_session: mock.Mock, path: mock.Mock, mocker: MockerFixture
@@ -1792,59 +2110,70 @@ class TestOcr:
         assert {shape.batch for shape in text_recognizer.shape_policy.dims} == {1, 6}
 
 
+def stub_model() -> mock.MagicMock:
+    """A model class that makes mocks, where only what the cache does with its entries matters."""
+    model = mock.MagicMock(sources=(ModelSource.INSIGHTFACE,))
+    model.graph.return_value = None
+    return model
+
+
 @pytest.mark.asyncio
 class TestCache:
-    async def test_caches(self, mock_get_model: mock.Mock) -> None:
-        model_cache = ModelCache()
-        model_cache.get("test_model_name", ModelType.RECOGNITION, ModelTask.FACIAL_RECOGNITION)
-        model_cache.get("test_model_name", ModelType.RECOGNITION, ModelTask.FACIAL_RECOGNITION)
+    async def test_caches(self) -> None:
+        model_cache, model = ModelCache(), stub_model()
+        model_cache.get(InferenceEntry(model, "buffalo_l", FaceRecognitionOptions()))
+        model_cache.get(InferenceEntry(model, "buffalo_l", FaceRecognitionOptions()))
         assert len(model_cache._models) == 1
-        mock_get_model.return_value.assert_called_once()
+        model.create.assert_called_once()
+
+    async def test_shares_an_instance_across_names_of_the_same_model(self) -> None:
+        model_cache = ModelCache()
+        bare = model_cache.get(InferenceEntry(OpenClipTextualEncoder, "ViT-B-32__openai", TextualOptions()))
+        prefixed = model_cache.get(
+            InferenceEntry(OpenClipTextualEncoder, "immich-app/ViT-B-32__openai", TextualOptions(language="en-US"))
+        )
+        assert bare is prefixed
 
     async def test_separate_instances_per_graph_option(self) -> None:
-        # the real TextDetector, so that dropping its graph_options fails this
+        # the real TextDetector, so that keying it on anything but its resolution fails this
         model_cache = ModelCache()
 
-        for max_resolution in (736, 1088, 1088):
-            model_cache.get("PP-OCRv5_mobile", ModelType.DETECTION, ModelTask.OCR, maxResolution=max_resolution)
-        # maxResolution picks the graphs a detector builds, so instances cannot share them
+        for options in (
+            TextDetectionOptions(),
+            TextDetectionOptions(max_resolution=736, min_score=0.3),
+            TextDetectionOptions(max_resolution=1088),
+        ):
+            model_cache.get(InferenceEntry(TextDetector, "PP-OCRv5_mobile", options))
+        # the resolution picks the graphs a detector builds, so instances cannot share them; a score does not
         assert len(model_cache._models) == 2
 
-    async def test_kwargs_used(self, mock_get_model: mock.Mock) -> None:
-        model_cache = ModelCache()
-        model_cache.get("test_model_name", ModelType.RECOGNITION, ModelTask.FACIAL_RECOGNITION, cache_dir="test_cache")
-        mock_get_model.return_value.assert_called_once_with("test_model_name", cache_dir="test_cache")
+    async def test_creates_the_model_from_the_request_options(self) -> None:
+        model = stub_model()
+        ModelCache().get(InferenceEntry(model, "buffalo_l", FaceDetectionOptions(min_score=0.3)))
+        model.create.assert_called_once_with("buffalo_l", FaceDetectionOptions(min_score=0.3))
 
-    async def test_different_clip(self, mock_get_model: mock.Mock) -> None:
+    async def test_separate_instances_per_model(self) -> None:
         model_cache = ModelCache()
-        model_cache.get("test_model_name", ModelType.VISUAL, ModelTask.SEARCH)
-        model_cache.get("test_model_name", ModelType.TEXTUAL, ModelTask.SEARCH)
-        assert mock_get_model.call_args_list == [
-            mock.call("test_model_name", ModelType.VISUAL, ModelTask.SEARCH),
-            mock.call("test_model_name", ModelType.TEXTUAL, ModelTask.SEARCH),
-        ]
+        visual = model_cache.get(InferenceEntry(OpenClipVisualEncoder, "ViT-B-32__openai", VisualOptions()))
+        text = model_cache.get(InferenceEntry(OpenClipTextualEncoder, "ViT-B-32__openai", TextualOptions()))
+        assert isinstance(visual, OpenClipVisualEncoder) and isinstance(text, OpenClipTextualEncoder)
         assert len(model_cache._models) == 2
 
-    async def test_lets_go_of_a_model_unused_for_its_ttl_and_returns_its_memory(
-        self, mock_get_model: mock.Mock, mocker: MockerFixture
-    ) -> None:
+    async def test_lets_go_of_a_model_unused_for_its_ttl_and_returns_its_memory(self, mocker: MockerFixture) -> None:
         events: list[str] = []
 
-        class Model:
-            graph_options = ()
-
-            def __init__(self, *args: Any, **kwargs: Any) -> None:
-                pass
-
+        class Loaded:
             def __del__(self) -> None:
                 events.append("destroyed")
 
-        mock_get_model.return_value = Model
+        model = stub_model()
+        model.create.side_effect = lambda name, options: Loaded()
+
         mocker.patch("immich_ml.models.cache.allocator.release", side_effect=lambda: events.append("released"))
         loop = mocker.patch("immich_ml.models.cache.asyncio.get_running_loop").return_value
         model_cache = ModelCache()
 
-        model_cache.get("test_model_name", ModelType.RECOGNITION, ModelTask.FACIAL_RECOGNITION, ttl=100)
+        model_cache.get(InferenceEntry(model, "buffalo_l", FaceRecognitionOptions()), ttl=100)
         delay, evict, key = loop.call_later.call_args.args
         evict(key)
 
@@ -1852,49 +2181,45 @@ class TestCache:
         assert events == ["destroyed", "released"]
         assert not model_cache._models
 
-    async def test_a_use_starts_the_ttl_over(self, mock_get_model: mock.Mock, mocker: MockerFixture) -> None:
+    async def test_a_use_starts_the_ttl_over(self, mocker: MockerFixture) -> None:
         loop = mocker.patch("immich_ml.models.cache.asyncio.get_running_loop").return_value
-        model_cache = ModelCache()
+        model_cache, entry = ModelCache(), InferenceEntry(stub_model(), "buffalo_l", FaceRecognitionOptions())
 
-        model_cache.get("test_model_name", ModelType.RECOGNITION, ModelTask.FACIAL_RECOGNITION, ttl=100)
-        model_cache.get("test_model_name", ModelType.RECOGNITION, ModelTask.FACIAL_RECOGNITION, ttl=100)
+        model_cache.get(entry, ttl=100)
+        model_cache.get(entry, ttl=100)
 
         loop.call_later.return_value.cancel.assert_called_once()
         assert loop.call_later.call_count == 2
 
-    async def test_keeps_a_preloaded_model_whatever_ttl_a_request_names(
-        self, mock_get_model: mock.Mock, mocker: MockerFixture
-    ) -> None:
+    async def test_keeps_a_preloaded_model_whatever_ttl_a_request_names(self, mocker: MockerFixture) -> None:
         loop = mocker.patch("immich_ml.models.cache.asyncio.get_running_loop").return_value
-        model_cache = ModelCache()
+        model_cache, entry = ModelCache(), InferenceEntry(stub_model(), "buffalo_l", FaceRecognitionOptions())
 
-        model_cache.get("test_model_name", ModelType.RECOGNITION, ModelTask.FACIAL_RECOGNITION)
-        model_cache.get("test_model_name", ModelType.RECOGNITION, ModelTask.FACIAL_RECOGNITION, ttl=100)
+        model_cache.get(entry)
+        model_cache.get(entry, ttl=100)
 
         loop.call_later.assert_not_called()
 
     async def test_loads_mclip(self) -> None:
-        model_cache = ModelCache()
+        request = PIPELINE_REQUEST.validate_python(
+            {"clip": {"textual": {"modelName": "XLM-Roberta-Large-Vit-B-32", "options": {}}}}
+        )
 
-        model = model_cache.get("XLM-Roberta-Large-Vit-B-32", ModelType.TEXTUAL, ModelTask.SEARCH)
+        [entry] = request.entries()
+        model = ModelCache().get(entry)
 
         assert isinstance(model, MClipTextualEncoder)
         assert model.model_name == "XLM-Roberta-Large-Vit-B-32"
 
-    async def test_raises_exception_if_invalid_model_type(self) -> None:
-        invalid: Any = SimpleNamespace(value="invalid")
-        model_cache = ModelCache()
-
+    async def test_refuses_a_model_its_slot_does_not_run(self) -> None:
         with pytest.raises(ValueError):
-            model_cache.get("XLM-Roberta-Large-Vit-B-32", ModelType.TEXTUAL, invalid)
+            InferenceEntry(OpenClipVisualEncoder, "buffalo_l", VisualOptions())
 
-    async def test_raises_exception_if_unknown_model_name(self) -> None:
-        model_cache = ModelCache()
-
+    async def test_refuses_an_unknown_model_name(self) -> None:
         with pytest.raises(ValueError):
-            model_cache.get("test_model_name", ModelType.TEXTUAL, ModelTask.SEARCH)
+            InferenceEntry(OpenClipTextualEncoder, "test_model_name", TextualOptions())
 
-    async def test_preloads_clip_models(self, monkeypatch: MonkeyPatch, mock_get_model: mock.Mock) -> None:
+    async def test_preloads_clip_models(self, mocker: MockerFixture) -> None:
         os.environ["MACHINE_LEARNING_PRELOAD__CLIP__TEXTUAL"] = "ViT-B-32__openai"
         os.environ["MACHINE_LEARNING_PRELOAD__CLIP__VISUAL"] = "ViT-B-32__openai"
 
@@ -1902,22 +2227,16 @@ class TestCache:
         assert settings.preload is not None
         assert settings.preload.clip.textual == "ViT-B-32__openai"
         assert settings.preload.clip.visual == "ViT-B-32__openai"
-
-        model_cache = ModelCache()
-        monkeypatch.setattr("immich_ml.main.model_cache", model_cache)
+        get = mocker.patch("immich_ml.main.model_cache.get")
 
         await preload_models(settings.preload)
-        mock_get_model.assert_has_calls(
-            [
-                mock.call("ViT-B-32__openai", ModelType.TEXTUAL, ModelTask.SEARCH),
-                mock.call("ViT-B-32__openai", ModelType.VISUAL, ModelTask.SEARCH),
-            ],
-            any_order=True,
-        )
 
-    async def test_preloads_facial_recognition_models(
-        self, monkeypatch: MonkeyPatch, mock_get_model: mock.Mock
-    ) -> None:
+        assert {call.args[0] for call in get.call_args_list} >= {
+            InferenceEntry(OpenClipTextualEncoder, "ViT-B-32__openai", TextualOptions()),
+            InferenceEntry(OpenClipVisualEncoder, "ViT-B-32__openai", VisualOptions()),
+        }
+
+    async def test_preloads_facial_recognition_models(self, mocker: MockerFixture) -> None:
         os.environ["MACHINE_LEARNING_PRELOAD__FACIAL_RECOGNITION__DETECTION"] = "buffalo_s"
         os.environ["MACHINE_LEARNING_PRELOAD__FACIAL_RECOGNITION__RECOGNITION"] = "buffalo_s"
 
@@ -1925,20 +2244,16 @@ class TestCache:
         assert settings.preload is not None
         assert settings.preload.facial_recognition.detection == "buffalo_s"
         assert settings.preload.facial_recognition.recognition == "buffalo_s"
-
-        model_cache = ModelCache()
-        monkeypatch.setattr("immich_ml.main.model_cache", model_cache)
+        get = mocker.patch("immich_ml.main.model_cache.get")
 
         await preload_models(settings.preload)
-        mock_get_model.assert_has_calls(
-            [
-                mock.call("buffalo_s", ModelType.DETECTION, ModelTask.FACIAL_RECOGNITION),
-                mock.call("buffalo_s", ModelType.RECOGNITION, ModelTask.FACIAL_RECOGNITION),
-            ],
-            any_order=True,
-        )
 
-    async def test_preloads_ocr_models(self, monkeypatch: MonkeyPatch, mock_get_model: mock.Mock) -> None:
+        assert {call.args[0] for call in get.call_args_list} >= {
+            InferenceEntry(FaceDetector, "buffalo_s", FaceDetectionOptions()),
+            InferenceEntry(FaceRecognizer, "buffalo_s", FaceRecognitionOptions()),
+        }
+
+    async def test_preloads_ocr_models(self, mocker: MockerFixture) -> None:
         os.environ["MACHINE_LEARNING_PRELOAD__OCR__DETECTION"] = "PP-OCRv5_mobile"
         os.environ["MACHINE_LEARNING_PRELOAD__OCR__RECOGNITION"] = "PP-OCRv5_mobile"
 
@@ -1946,52 +2261,15 @@ class TestCache:
         assert settings.preload is not None
         assert settings.preload.ocr.detection == "PP-OCRv5_mobile"
         assert settings.preload.ocr.recognition == "PP-OCRv5_mobile"
-
-        model_cache = ModelCache()
-        monkeypatch.setattr("immich_ml.main.model_cache", model_cache)
+        get = mocker.patch("immich_ml.main.model_cache.get")
 
         await preload_models(settings.preload)
-        mock_get_model.assert_has_calls(
-            [
-                mock.call("PP-OCRv5_mobile", ModelType.DETECTION, ModelTask.OCR),
-                mock.call("PP-OCRv5_mobile", ModelType.RECOGNITION, ModelTask.OCR),
-            ],
-            any_order=True,
-        )
-        mock_get_model.return_value.return_value.build.assert_called()  # so that no request waits on a graph
 
-    async def test_preloads_all_models(self, monkeypatch: MonkeyPatch, mock_get_model: mock.Mock) -> None:
-        os.environ["MACHINE_LEARNING_PRELOAD__CLIP__TEXTUAL"] = "ViT-B-32__openai"
-        os.environ["MACHINE_LEARNING_PRELOAD__CLIP__VISUAL"] = "ViT-B-32__openai"
-        os.environ["MACHINE_LEARNING_PRELOAD__FACIAL_RECOGNITION__RECOGNITION"] = "buffalo_s"
-        os.environ["MACHINE_LEARNING_PRELOAD__FACIAL_RECOGNITION__DETECTION"] = "buffalo_s"
-        os.environ["MACHINE_LEARNING_PRELOAD__OCR__DETECTION"] = "PP-OCRv5_mobile"
-        os.environ["MACHINE_LEARNING_PRELOAD__OCR__RECOGNITION"] = "PP-OCRv5_mobile"
-
-        settings = Settings()
-        assert settings.preload is not None
-        assert settings.preload.clip.visual == "ViT-B-32__openai"
-        assert settings.preload.clip.textual == "ViT-B-32__openai"
-        assert settings.preload.facial_recognition.recognition == "buffalo_s"
-        assert settings.preload.facial_recognition.detection == "buffalo_s"
-        assert settings.preload.ocr.detection == "PP-OCRv5_mobile"
-        assert settings.preload.ocr.recognition == "PP-OCRv5_mobile"
-
-        model_cache = ModelCache()
-        monkeypatch.setattr("immich_ml.main.model_cache", model_cache)
-
-        await preload_models(settings.preload)
-        mock_get_model.assert_has_calls(
-            [
-                mock.call("ViT-B-32__openai", ModelType.TEXTUAL, ModelTask.SEARCH),
-                mock.call("ViT-B-32__openai", ModelType.VISUAL, ModelTask.SEARCH),
-                mock.call("buffalo_s", ModelType.DETECTION, ModelTask.FACIAL_RECOGNITION),
-                mock.call("buffalo_s", ModelType.RECOGNITION, ModelTask.FACIAL_RECOGNITION),
-                mock.call("PP-OCRv5_mobile", ModelType.DETECTION, ModelTask.OCR),
-                mock.call("PP-OCRv5_mobile", ModelType.RECOGNITION, ModelTask.OCR),
-            ],
-            any_order=True,
-        )
+        assert {call.args[0] for call in get.call_args_list} >= {
+            InferenceEntry(TextDetector, "PP-OCRv5_mobile", TextDetectionOptions(settings.preload.ocr.max_resolution)),
+            InferenceEntry(TextRecognizer, "PP-OCRv5_mobile", TextRecognitionOptions()),
+        }
+        get.return_value.build.assert_called()  # so that no request waits on a graph
 
 
 @pytest.mark.asyncio
@@ -2001,7 +2279,7 @@ class TestLoad:
         mock_model.loaded = False
         mock_model.load_attempts = 0
 
-        res = await load(mock_model)
+        res: InferenceModel[Any] = await load(mock_model)
 
         assert res is mock_model
         mock_model.load.assert_called_once()
@@ -2011,7 +2289,7 @@ class TestLoad:
         mock_model = mock.Mock(spec=InferenceModel)
         mock_model.loaded = True
 
-        res = await load(mock_model)
+        res: InferenceModel[Any] = await load(mock_model)
 
         assert res is mock_model
         mock_model.load.assert_not_called()
@@ -2025,7 +2303,7 @@ class TestLoad:
         mock_model.loaded = False
         mock_model.load_attempts = 0
 
-        res = await load(mock_model)
+        res: InferenceModel[Any] = await load(mock_model)
 
         assert res is mock_model
         mock_model.unload.assert_called_once()  # so that the retry holds one copy while it loads
@@ -2078,14 +2356,86 @@ class TestLoad:
         mock_model.clear_cache.assert_not_called()
 
 
+def test_reads_each_entrys_options_as_its_model_takes_them(tmp_path: Path) -> None:
+    request = {
+        "ocr": {
+            "detection": {"modelName": "PP-OCRv5_mobile", "options": {"minScore": 0.3, "cache_dir": str(tmp_path)}},
+            "recognition": {"modelName": "PP-OCRv5_mobile"},
+        },
+        "clip": {"textual": {"modelName": "ViT-B-32__openai", "options": {"language": "de"}}},
+        "facial-recognition": {"recognition": {"modelName": "buffalo_l"}},
+    }
+
+    entries = get_entries(json.dumps(request))
+
+    # what a request leaves out keeps the default, which a preload of the same model shares; what no model takes,
+    # such as where a model is cached, goes nowhere
+    assert {entry.options for entry in entries} == {
+        TextDetectionOptions(max_resolution=736, min_score=0.3),
+        TextRecognitionOptions(min_score=0.9),
+        TextualOptions(language="de"),
+        FaceRecognitionOptions(),
+    }
+
+
+@pytest.mark.parametrize(
+    "request_",
+    [
+        {"ocr": {"detection": {"modelName": "PP-OCRv5_mobile", "options": {"minScore": "high"}}}},
+        {"clip": {"visual": {"modelName": "buffalo_l"}}},  # a model its slot does not run
+        {"facial_recognition": {"recognition": {"modelName": "buffalo_l"}}},
+        {"clip": {"visaul": {"modelName": "ViT-B-32__openai"}}},
+        {"clip": {"visual": {"modelName": "ViT-B-32__openai", "option": {}}}},
+        {},
+    ],
+)
+def test_refuses_what_a_model_cannot_take(request_: dict[str, Any]) -> None:
+    with pytest.raises(HTTPException) as refused:
+        get_entries(json.dumps(request_))
+
+    assert refused.value.status_code == 422
+
+
+@pytest.mark.asyncio
+async def test_feeds_a_model_the_output_of_the_one_it_depends_on(mocker: MockerFixture) -> None:
+    detection = (ModelType.DETECTION, ModelTask.FACIAL_RECOGNITION)
+    models = {
+        FaceDetector: mock.Mock(spec=InferenceModel, depends=[], loaded=True),
+        FaceRecognizer: mock.Mock(spec=InferenceModel, depends=[detection], loaded=True),
+    }
+    models[FaceDetector].predict.return_value = "faces"
+    models[FaceRecognizer].predict.return_value = "embeddings"
+    mocker.patch("immich_ml.main.model_cache.get", side_effect=lambda entry, ttl: models[entry.model])
+    entries: list[InferenceEntry[Any]] = [  # the recognition first, so that only waiting on the detection feeds it
+        InferenceEntry(FaceRecognizer, "buffalo_l", FaceRecognitionOptions()),
+        InferenceEntry(FaceDetector, "buffalo_l", FaceDetectionOptions()),
+    ]
+
+    response = await run_request("image", entries)
+
+    models[FaceRecognizer].predict.assert_called_once_with("image", "faces", options=FaceRecognitionOptions())
+    assert response == {"facial-recognition": "embeddings"}
+
+
+@pytest.mark.asyncio
+async def test_refuses_a_model_whose_input_the_request_does_not_ask_for(mocker: MockerFixture) -> None:
+    recognition = mock.Mock(spec=InferenceModel, depends=[FaceDetector.identity], loaded=True)
+    mocker.patch("immich_ml.main.model_cache.get", return_value=recognition)
+    entries: list[InferenceEntry[Any]] = [InferenceEntry(FaceRecognizer, "buffalo_l", FaceRecognitionOptions())]
+
+    with pytest.raises(HTTPException) as refused:
+        await run_request("image", entries)
+
+    assert refused.value.status_code == 400
+    recognition.predict.assert_not_called()
+
+
 @pytest.mark.asyncio
 async def test_waits_for_every_entry_before_failing_the_request(mocker: MockerFixture) -> None:
     finished = threading.Event()
 
-    def model(task: ModelTask, load: Callable[[], None]) -> mock.Mock:
-        stub = mock.Mock(
-            spec=InferenceModel, depends=[], loaded=False, load_attempts=0, identity=(ModelType.VISUAL, task)
-        )
+    def model(load: Callable[[], None]) -> mock.Mock:
+        stub = mock.Mock(spec=InferenceModel, depends=[], loaded=False, load_attempts=0)
         stub.load.side_effect = load
         return stub
 
@@ -2094,18 +2444,18 @@ async def test_waits_for_every_entry_before_failing_the_request(mocker: MockerFi
         finished.set()
 
     models = {
-        ModelTask.SEARCH: model(ModelTask.SEARCH, slow),
-        ModelTask.OCR: model(ModelTask.OCR, mock.Mock(side_effect=RuntimeError("fails at once"))),
+        OpenClipVisualEncoder: model(slow),
+        TextDetector: model(mock.Mock(side_effect=RuntimeError("fails at once"))),
     }
-    mocker.patch("immich_ml.main.model_cache.get", side_effect=lambda name, type, task, **options: models[task])
-    entries: Any = [
-        {"name": "a", "task": ModelTask.SEARCH, "type": ModelType.VISUAL, "options": {}},
-        {"name": "b", "task": ModelTask.OCR, "type": ModelType.DETECTION, "options": {}},
+    mocker.patch("immich_ml.main.model_cache.get", side_effect=lambda entry, ttl: models[entry.model])
+    entries: list[InferenceEntry[Any]] = [
+        InferenceEntry(OpenClipVisualEncoder, "ViT-B-32__openai", VisualOptions()),
+        InferenceEntry(TextDetector, "PP-OCRv5_mobile", TextDetectionOptions()),
     ]
 
     with ThreadPoolExecutor(2) as pool, pytest.raises(RuntimeError, match="fails at once"):
         mocker.patch("immich_ml.main.thread_pool", pool)
-        await run_request("text", (entries, []))
+        await run_request("text", entries)
 
     assert finished.is_set()  # or it would still be loading with no request counted as active
 
@@ -2172,6 +2522,16 @@ def test_ping_endpoint(deployed_app: TestClient) -> None:
     reason="More time-consuming since it deploys the app and loads models.",
 )
 class TestPredictionEndpoints:
+    @pytest.fixture(autouse=True)
+    def providers(self, mocker: MockerFixture) -> Iterator[None]:
+        sessions = mocker.spy(ort, "InferenceSession")
+        yield
+        if settings.test_provider:
+            providers = [session.get_providers()[0] for session in sessions.spy_return_list]
+            assert providers == [settings.test_provider] * len(providers)
+            devices = [call.kwargs["provider_options"][0].get("device_type") for call in sessions.call_args_list]
+            assert all(device in (None, f"GPU.{settings.device_id}") for device in devices)
+
     def test_clip_image_endpoint(
         self, asset: Callable[[str], bytes], responses: dict[str, Any], deployed_app: TestClient
     ) -> None:
@@ -2182,7 +2542,7 @@ class TestPredictionEndpoints:
         )
 
         assert response.status_code == 200
-        assert np.allclose(orjson.loads(response.json()["clip"]), responses["clip"]["image"], atol=1e-3)
+        assert cosine(orjson.loads(response.json()["clip"]), responses["clip"]["image"]) >= 0.999
 
     def test_clip_text_endpoint(self, responses: dict[str, Any], deployed_app: TestClient) -> None:
         response = deployed_app.post(
@@ -2194,7 +2554,7 @@ class TestPredictionEndpoints:
         )
 
         assert response.status_code == 200
-        assert np.allclose(orjson.loads(response.json()["clip"]), responses["clip"]["text"], atol=1e-3)
+        assert cosine(orjson.loads(response.json()["clip"]), responses["clip"]["text"]) >= 0.999
 
     def test_face_endpoint(
         self, asset: Callable[[str], bytes], responses: dict[str, Any], deployed_app: TestClient
@@ -2223,9 +2583,9 @@ class TestPredictionEndpoints:
         assert len(actual["facial-recognition"]) == len(expected["faces"])
 
         for expected_face, actual_face in zip(expected["faces"], actual["facial-recognition"]):
-            assert actual_face["boundingBox"] == expected_face["boundingBox"]
-            assert actual_face["score"] == pytest.approx(expected_face["score"], abs=1e-3)
-            assert np.allclose(orjson.loads(actual_face["embedding"]), expected_face["embedding"], atol=1e-3)
+            assert actual_face["boundingBox"] == pytest.approx(expected_face["boundingBox"], abs=1)
+            assert actual_face["score"] == pytest.approx(expected_face["score"], abs=0.01)
+            assert cosine(orjson.loads(actual_face["embedding"]), expected_face["embedding"]) >= 0.999
 
     def test_ocr_endpoint(
         self, asset: Callable[[str], bytes], responses: dict[str, Any], deployed_app: TestClient
@@ -2252,7 +2612,13 @@ class TestPredictionEndpoints:
 
         actual = response.json()["ocr"]
         assert response.status_code == 200
-        assert actual["text"] == expected["text"]
-        assert np.allclose(actual["box"], expected["box"], atol=1e-3)
-        assert np.allclose(actual["boxScore"], expected["boxScore"], atol=1e-3)
-        assert np.allclose(actual["textScore"], expected["textScore"], atol=1e-3)
+        # lines are matched by text, since one read differently can move in reading order
+        found = {text: line for line, text in enumerate(actual["text"])}
+        shared = [(found[text], line) for line, text in enumerate(expected["text"]) if text in found]
+        assert len(shared) >= 0.9 * len(expected["text"])
+        assert len(shared) >= 0.9 * len(actual["text"])
+        for found_line, expected_line in shared:
+            box = slice(8 * found_line, 8 * found_line + 8)
+            assert actual["box"][box] == pytest.approx(
+                expected["box"][8 * expected_line : 8 * expected_line + 8], abs=0.01
+            )

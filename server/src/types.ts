@@ -1,3 +1,5 @@
+import type { Encode, Fit, Bitmap as NativeBitmap } from '@immich/native-core';
+import { WorkflowTrigger } from '@immich/plugin-sdk';
 import { ShallowDehydrateObject } from 'kysely';
 import { Mocked } from 'vitest';
 import { VECTOR_EXTENSIONS } from 'src/constants.js';
@@ -17,13 +19,12 @@ import {
   ColorTransfer,
   DvProfile,
   DvSignalCompatibility,
-  ExifOrientation,
   H264Profile,
   HevcProfile,
-  ImageFormat,
   IntegrityReport,
   JobName,
   MemoryType,
+  PersonUpdateStrategy,
   QueueName,
   StorageFolder,
   SyncEntityType,
@@ -42,51 +43,16 @@ export type DeepPartial<T> = T extends Date
 
 export type RepositoryInterface<T extends object> = Pick<T, keyof T>;
 
-export type FullsizeImageOptions = {
-  format: ImageFormat;
-  quality: number;
-  enabled: boolean;
-  progressive?: boolean;
-};
-
-export type ImageOptions = {
-  format: ImageFormat;
-  quality: number;
-  size: number;
-  progressive?: boolean;
-};
-
-export type RawImageInfo = {
-  width: number;
-  height: number;
-  channels: 1 | 2 | 3 | 4;
-};
-
-export type Bitmap = {
-  data: Buffer;
-  info: RawImageInfo;
-};
-
-type ImageColorOptions = {
-  colorspace: string;
-  processInvalidImages: boolean;
-};
-
-export interface DecodeToBufferOptions extends ImageColorOptions {
-  size?: number;
-  orientation?: ExifOrientation;
-}
+export type Bitmap = NativeBitmap & Disposable;
 
 export type TransformOptions = {
   size?: number;
-  fit?: 'inside' | 'outside';
+  fit?: Fit;
   edits?: AssetEditActionItem[];
 };
 
-export type GenerateThumbnailOptions = Pick<ImageOptions, 'format' | 'quality' | 'progressive'> &
-  ImageColorOptions &
-  TransformOptions;
-export type GenerateThumbhashOptions = ImageColorOptions & Pick<TransformOptions, 'edits'>;
+export type GenerateThumbnailOptions = Encode & TransformOptions;
+export type GenerateThumbhashOptions = Pick<TransformOptions, 'edits'>;
 
 export interface VideoStreamInfo {
   index: number;
@@ -99,6 +65,7 @@ export interface VideoStreamInfo {
   frameCount: number;
   frameRate: number | null;
   timeBase: number | null;
+  timeBaseNum: number | null;
   bitrate: number;
   pixelFormat: string;
   colorPrimaries: ColorPrimaries;
@@ -137,6 +104,7 @@ export interface VideoFormat {
   formatLongName?: string;
   duration: number;
   bitrate: number;
+  isFragmented: boolean;
 }
 
 export interface ImageDimensions {
@@ -176,6 +144,7 @@ export interface HlsCommandOptions {
   startSegment: number;
   target: TranscodeTarget;
   timeBase: number;
+  timeBaseNum: number;
   totalDuration: number;
 }
 
@@ -244,17 +213,6 @@ export interface IAssetDeleteJob extends IEntityJob {
 export interface ILibraryFileJob {
   libraryId: string;
   paths: string[];
-  progressCounter?: number;
-  totalAssets?: number;
-}
-
-export interface ILibraryBulkIdsJob {
-  libraryId: string;
-  importPaths: string[];
-  exclusionPatterns: string[];
-  assetIds: string[];
-  progressCounter: number;
-  totalAssets: number;
 }
 
 export interface IDeleteFilesJob extends IBaseJob {
@@ -282,6 +240,13 @@ export interface IEmailJob {
   text: string;
   imageAttachments?: EmailImageAttachment[];
 }
+
+export type IAppriseJob = {
+  recipientId: string;
+  title: string;
+  body: string;
+  type?: 'info' | 'success' | 'warning' | 'failure';
+};
 
 export interface INotifySignupJob extends IEntityJob {
   password?: string;
@@ -342,7 +307,6 @@ export interface JobCounts {
   failed: number;
   delayed: number;
   waiting: number;
-  paused: number;
 }
 
 export type JobItem =
@@ -411,6 +375,7 @@ export type JobItem =
 
   // Cleanup
   | { name: JobName.SessionCleanup; data?: IBaseJob }
+  | { name: JobName.AuthChallengeCleanup; data?: IBaseJob }
   | { name: JobName.HlsSessionCleanup; data?: IBaseJob }
 
   // Tags
@@ -420,19 +385,20 @@ export type JobItem =
   | { name: JobName.PersonCleanup; data?: IBaseJob }
   | { name: JobName.AssetDelete; data: IAssetDeleteJob }
   | { name: JobName.AssetDeleteCheck; data?: IBaseJob }
+  | { name: JobName.AssetUploadCleanup; data: IEntityJob }
+  | { name: JobName.AssetUploadCleanupQueueAll; data?: IBaseJob }
 
   // Library Management
   | { name: JobName.LibrarySyncFiles; data: ILibraryFileJob }
   | { name: JobName.LibrarySyncFilesQueueAll; data: IEntityJob }
-  | { name: JobName.LibrarySyncAssetsQueueAll; data: IEntityJob }
-  | { name: JobName.LibrarySyncAssets; data: ILibraryBulkIdsJob }
-  | { name: JobName.LibraryRemoveAsset; data: ILibraryFileJob }
+  | { name: JobName.LibraryOfflineAssets; data: ILibraryFileJob }
   | { name: JobName.LibraryDelete; data: IEntityJob }
   | { name: JobName.LibraryScanQueueAll; data?: IBaseJob }
   | { name: JobName.LibraryDeleteCheck; data: IBaseJob }
 
   // Notification
   | { name: JobName.SendMail; data: IEmailJob }
+  | { name: JobName.SendApprise; data: IAppriseJob }
   | { name: JobName.NotifyAlbumInvite; data: INotifyAlbumInviteJob }
   | { name: JobName.NotifyAlbumUpdate; data: INotifyAlbumUpdateJob }
   | { name: JobName.NotifyUserSignup; data: INotifySignupJob }
@@ -445,7 +411,7 @@ export type JobItem =
   | { name: JobName.Ocr; data: IEntityJob }
 
   // Workflow
-  | { name: JobName.WorkflowAssetTrigger; data: { workflowId: string; assetId: string } }
+  | { name: JobName.WorkflowAssetTrigger; data: { workflowId: string; assetId: string; trigger: WorkflowTrigger } }
 
   // Integrity
   | { name: JobName.IntegrityUntrackedFilesQueueAll; data?: IIntegrityJob }
@@ -555,6 +521,7 @@ export interface SystemMetadata extends Record<SystemMetadataKey, Record<string,
   [SystemMetadataKey.License]: { licenseKey: string; activationKey: string; activatedAt: Date };
   [SystemMetadataKey.MaintenanceMode]: MaintenanceModeState;
   [SystemMetadataKey.MediaLocation]: MediaLocation;
+  [SystemMetadataKey.Setup]: { isComplete: true };
   [SystemMetadataKey.ReverseGeocodingState]: { lastUpdate?: string; lastImportFileName?: string };
   [SystemMetadataKey.SystemConfig]: DeepPartial<SystemConfig>;
   [SystemMetadataKey.SystemFlags]: DeepPartial<SystemFlags>;
@@ -580,6 +547,7 @@ export type UserPreferences = {
     enabled: boolean;
     sidebarWeb: boolean;
     minimumFaces: number;
+    updateStrategy: PersonUpdateStrategy;
   };
   ratings: {
     enabled: boolean;
@@ -596,6 +564,14 @@ export type UserPreferences = {
     enabled: boolean;
     albumInvite: boolean;
     albumUpdate: boolean;
+  };
+  appriseNotifications: {
+    enabled: boolean;
+    albumInvite: boolean;
+    albumUpdate: boolean;
+    urls: string[];
+    useServerConfig: boolean;
+    tag: string;
   };
   download: {
     archiveSize: number;

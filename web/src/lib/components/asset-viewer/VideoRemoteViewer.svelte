@@ -1,6 +1,6 @@
 <script lang="ts">
-  import { castManager, CastState } from '$lib/managers/cast-manager.svelte';
-  import { handleError } from '$lib/utils/handle-error';
+  import { CastState, castManager } from '#lib/managers/cast-manager.svelte.ts';
+  import { handleError } from '#lib/utils/handle-error.ts';
   import { Icon, LoadingSpinner } from '@immich/ui';
   import { mdiPause, mdiPlay, mdiVolumeHigh, mdiVolumeLow, mdiVolumeMedium, mdiVolumeMute } from '@mdi/js';
   import 'media-chrome/media-control-bar';
@@ -28,7 +28,7 @@
 
   $effect(() => {
     if (assetFileUrl) {
-      void cast(assetFileUrl);
+      void cast();
     }
   });
 
@@ -44,11 +44,11 @@
     previousPlayerState = castManager.castState;
   });
 
-  const cast = async (url: string, force: boolean = false) => {
-    if (!url || !castManager.isCasting) {
+  const cast = async (force: boolean = false) => {
+    if (!assetFileUrl || !castManager.isCasting) {
       return;
     }
-    const fullUrl = new URL(url, location.href);
+    const fullUrl = new URL(assetFileUrl, location.href);
 
     try {
       await castManager.loadMedia({ key: fullUrl.href, url: fullUrl.href, duration }, force);

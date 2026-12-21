@@ -1,7 +1,7 @@
-import { createZodDto } from 'nestjs-zod';
+import { createZodDto } from '@immich/nestjs-standard-schema/zod';
 import z from 'zod';
+import { AssetOrderSchema, PersonUpdateStrategySchema, UserAvatarColorSchema } from 'src/enum.js';
 import type { UserPreferences } from 'src/types.js';
-import { AssetOrderSchema, UserAvatarColorSchema } from 'src/enum.js';
 
 const AlbumsUpdateSchema = z
   .object({
@@ -47,6 +47,7 @@ const PeopleUpdateSchema = z
     enabled: z.boolean().optional().describe('Whether people are enabled'),
     sidebarWeb: z.boolean().optional().describe('Whether people appear in web sidebar'),
     minimumFaces: z.int().min(1).optional().describe('People face threshold'),
+    updateStrategy: PersonUpdateStrategySchema.optional(),
   })
   .optional()
   .meta({ id: 'PeopleUpdate' });
@@ -75,6 +76,28 @@ const EmailNotificationsUpdateSchema = z
   })
   .optional()
   .meta({ id: 'EmailNotificationsUpdate' });
+
+const appriseTagRegex = /^([\dA-Za-z][\w-]*)?$/;
+
+const AppriseNotificationsUpdateSchema = z
+  .object({
+    enabled: z.boolean().optional().describe('Whether Apprise notifications are enabled'),
+    albumInvite: z.boolean().optional().describe('Whether to receive Apprise notifications for album invites'),
+    albumUpdate: z.boolean().optional().describe('Whether to receive Apprise notifications for album updates'),
+    urls: z.array(z.string().min(1)).optional().describe('Apprise URLs to notify'),
+    useServerConfig: z
+      .boolean()
+      .optional()
+      .describe('Whether to notify through the Apprise configuration set by the administrator instead of the URLs'),
+    tag: z
+      .string()
+      .regex(appriseTagRegex)
+      .refine((tag) => tag.toLowerCase() !== 'all', { error: 'Tag cannot be "all"' })
+      .optional()
+      .describe('Tag to notify in that configuration'),
+  })
+  .optional()
+  .meta({ id: 'AppriseNotificationsUpdate' });
 
 const DownloadUpdateSchema = z
   .object({
@@ -106,24 +129,6 @@ const RecentlyAddedUpdateSchema = z
   .optional()
   .meta({ id: 'RecentlyAddedUpdate' });
 
-const UserPreferencesUpdateSchema = z
-  .object({
-    albums: AlbumsUpdateSchema,
-    avatar: AvatarUpdateSchema,
-    cast: CastUpdateSchema,
-    download: DownloadUpdateSchema,
-    emailNotifications: EmailNotificationsUpdateSchema,
-    folders: FoldersUpdateSchema,
-    memories: MemoriesUpdateSchema,
-    people: PeopleUpdateSchema,
-    purchase: PurchaseUpdateSchema,
-    ratings: RatingsUpdateSchema,
-    sharedLinks: SharedLinksUpdateSchema,
-    tags: TagsUpdateSchema,
-    recentlyAdded: RecentlyAddedUpdateSchema,
-  })
-  .meta({ id: 'UserPreferencesUpdateDto' });
-
 const AlbumsResponseSchema = z
   .object({
     defaultAssetOrder: AssetOrderSchema,
@@ -150,6 +155,7 @@ const PeopleResponseSchema = z
     enabled: z.boolean().describe('Whether people are enabled'),
     sidebarWeb: z.boolean().describe('Whether people appear in web sidebar'),
     minimumFaces: z.int().min(1).optional().describe('People face threshold'),
+    updateStrategy: PersonUpdateStrategySchema,
   })
   .meta({ id: 'PeopleResponse' });
 
@@ -181,6 +187,19 @@ const EmailNotificationsResponseSchema = z
   })
   .meta({ id: 'EmailNotificationsResponse' });
 
+const AppriseNotificationsResponseSchema = z
+  .object({
+    enabled: z.boolean().describe('Whether Apprise notifications are enabled'),
+    albumInvite: z.boolean().describe('Whether to receive Apprise notifications for album invites'),
+    albumUpdate: z.boolean().describe('Whether to receive Apprise notifications for album updates'),
+    urls: z.array(z.string()).describe('Apprise URLs to notify'),
+    useServerConfig: z
+      .boolean()
+      .describe('Whether to notify through the Apprise configuration set by the administrator instead of the URLs'),
+    tag: z.string().describe('Tag to notify in that configuration'),
+  })
+  .meta({ id: 'AppriseNotificationsResponse' });
+
 const DownloadResponseSchema = z
   .object({
     archiveSize: z.int().describe('Maximum archive size in bytes'),
@@ -207,26 +226,45 @@ const RecentlyAddedResponseSchema = z
   })
   .meta({ id: 'RecentlyAddedResponse' });
 
-const UserPreferencesResponseSchema = z
-  .object({
-    albums: AlbumsResponseSchema,
-    folders: FoldersResponseSchema,
-    memories: MemoriesResponseSchema,
-    people: PeopleResponseSchema,
-    ratings: RatingsResponseSchema,
-    sharedLinks: SharedLinksResponseSchema,
-    tags: TagsResponseSchema,
-    emailNotifications: EmailNotificationsResponseSchema,
-    download: DownloadResponseSchema,
-    purchase: PurchaseResponseSchema,
-    cast: CastResponseSchema,
-    recentlyAdded: RecentlyAddedResponseSchema,
-  })
-  .meta({ id: 'UserPreferencesResponseDto' });
+export class UserPreferencesUpdateDto extends createZodDto({
+  albums: AlbumsUpdateSchema,
+  avatar: AvatarUpdateSchema,
+  cast: CastUpdateSchema,
+  download: DownloadUpdateSchema,
+  emailNotifications: EmailNotificationsUpdateSchema,
+  appriseNotifications: AppriseNotificationsUpdateSchema,
+  folders: FoldersUpdateSchema,
+  memories: MemoriesUpdateSchema,
+  people: PeopleUpdateSchema,
+  purchase: PurchaseUpdateSchema,
+  ratings: RatingsUpdateSchema,
+  sharedLinks: SharedLinksUpdateSchema,
+  tags: TagsUpdateSchema,
+  recentlyAdded: RecentlyAddedUpdateSchema,
+}) {}
 
-export class UserPreferencesUpdateDto extends createZodDto(UserPreferencesUpdateSchema) {}
-export class UserPreferencesResponseDto extends createZodDto(UserPreferencesResponseSchema) {}
+export class UserPreferencesResponseDto extends createZodDto({
+  albums: AlbumsResponseSchema,
+  folders: FoldersResponseSchema,
+  memories: MemoriesResponseSchema,
+  people: PeopleResponseSchema,
+  ratings: RatingsResponseSchema,
+  sharedLinks: SharedLinksResponseSchema,
+  tags: TagsResponseSchema,
+  emailNotifications: EmailNotificationsResponseSchema,
+  appriseNotifications: AppriseNotificationsResponseSchema,
+  download: DownloadResponseSchema,
+  purchase: PurchaseResponseSchema,
+  cast: CastResponseSchema,
+  recentlyAdded: RecentlyAddedResponseSchema,
+}) {}
 
 export const mapPreferences = (preferences: UserPreferences): UserPreferencesResponseDto => {
   return preferences;
 };
+
+/** Admins see a user's preferences without their Apprise URLs, which often contain tokens. */
+export const mapAdminPreferences = (preferences: UserPreferences): UserPreferencesResponseDto => ({
+  ...mapPreferences(preferences),
+  appriseNotifications: { ...preferences.appriseNotifications, urls: [] },
+});

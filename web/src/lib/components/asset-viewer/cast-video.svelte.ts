@@ -1,4 +1,4 @@
-import { castManager, CastState } from '$lib/managers/cast-manager.svelte';
+import { CastState, castManager } from '#lib/managers/cast-manager.svelte.ts';
 
 // How close the remote playback position has to get to a pending seek
 // target before the target is released and the remote time is shown again.
@@ -25,14 +25,14 @@ template.innerHTML = `
 `;
 
 /**
- * Media element shim that presents the active Cast session as an
- * HTMLMediaElement, so the standard media-chrome controls can drive the
- * remote player exactly like a local <video>.
- *
- * The poster is rendered in the shadow DOM instead of media-chrome's
- * `slot="poster"` layer, which is hidden once playback starts — the poster
- * is the only visual available while casting, so it must stay visible.
- */
+Media element shim that presents the active Cast session as an
+HTMLMediaElement, so the standard media-chrome controls can drive the
+remote player exactly like a local <video>.
+
+The poster is rendered in the shadow DOM instead of media-chrome's
+`slot="poster"` layer, which is hidden once playback starts — the poster
+is the only visual available while casting, so it must stay visible.
+*/
 class CastVideoElement extends HTMLElement {
   static observedAttributes = ['poster'];
 

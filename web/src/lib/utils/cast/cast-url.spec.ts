@@ -1,4 +1,4 @@
-import { withCastSession } from '$lib/utils/cast/cast-url';
+import { withCastSession } from '#lib/utils/cast/cast-url.ts';
 
 describe('withCastSession', () => {
   it.each([

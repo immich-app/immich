@@ -1,4 +1,4 @@
-import { browser } from '$app/environment';
+import { browser } from '$app/env';
 
 function getBoolean(string: string | null, fallback: boolean) {
   if (string === null) {
@@ -30,8 +30,5 @@ export const TUNABLES = {
   },
   IMAGE_THUMBNAIL: {
     THUMBHASH_FADE_DURATION: getNumber(storage.getItem('THUMBHASH_FADE_DURATION'), 100),
-  },
-  IMAGE_RASTER: {
-    MAX_PIXELS: getNumber(storage.getItem('IMAGE_RASTER.MAX_PIXELS'), 0),
   },
 };

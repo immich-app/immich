@@ -17,7 +17,7 @@ services:
   immich-app-base:
     profiles: ['_base']
     tmpfs:
-      - /tmp
+      - /tmp:exec
     volumes:
       - ..:/usr/src/app
       # - ../../ui:/usr/src/ui
@@ -29,6 +29,8 @@ services:
       - docs_node_modules:/usr/src/app/docs/node_modules
       - e2e_node_modules:/usr/src/app/e2e/node_modules
       - sdk_node_modules:/usr/src/app/packages/sdk/node_modules
+      - native_node_modules:/usr/src/app/native/crates/native_core_node/node_modules
+      - native_dist:/usr/src/app/native/crates/native_core_node/dist
       - app_node_modules:/usr/src/app/node_modules
       - sveltekit:/usr/src/app/web/.svelte-kit
       - coverage:/usr/src/app/web/coverage
@@ -46,6 +48,7 @@ services:
     command:
       - |
         mise install
+        pnpm --filter immich --filter immich-web --filter @immich/sdk --filter @immich/plugin-sdk exec true
         touch /tmp/init-complete
         exec tail -f /dev/null
     volumes:
@@ -72,6 +75,7 @@ services:
     restart: unless-stopped
     volumes:
       - ${UPLOAD_LOCATION}/photos:/data
+      - ${UPLOAD_LOCATION}/cache:/cache
       - /etc/localtime:/etc/localtime:ro
       - ../packages/plugin-core:/build/plugins/immich-plugin-core
     env_file:
@@ -90,7 +94,6 @@ services:
       IMMICH_THIRD_PARTY_BUG_FEATURE_URL: https://github.com/immich-app/immich/issues
       IMMICH_THIRD_PARTY_DOCUMENTATION_URL: https://docs.immich.app
       IMMICH_THIRD_PARTY_SUPPORT_URL: https://docs.immich.app/community-guides
-      IMMICH_HELMET_FILE: 'true'
     ports:
       - 9230:9230
       - 9231:9231
@@ -154,13 +157,13 @@ services:
 
   redis:
     container_name: immich_redis
-    image: docker.io/valkey/valkey:9@sha256:c123e3715db63d06d4ad6964884037aa0d5d4d703939b9929954112889708e1d
+    image: docker.io/valkey/valkey:9@sha256:1789cb9924bde095461d6d1f4543deefa5929aaff7808a86f4b8f0f275a60b91
     healthcheck:
       test: redis-cli ping | grep -q PONG || exit 1
 
   database:
     container_name: immich_postgres
-    image: ghcr.io/immich-app/postgres:14-vectorchord0.4.3-pgvectors0.2.0@sha256:bcf63357191b76a916ae5eb93464d65c07511da41e3bf7a8416db519b40b1c23
+    image: ghcr.io/immich-app/postgres:19-vectorchord1.5.0-upgrade
     env_file:
       - .env
     environment:
@@ -168,6 +171,7 @@ services:
       POSTGRES_USER: ${DB_USERNAME}
       POSTGRES_DB: ${DB_DATABASE_NAME}
       POSTGRES_INITDB_ARGS: '--data-checksums'
+      IGNORE_DATABASE_FSTYPE: true
     volumes:
       - ${UPLOAD_LOCATION}/postgres:/var/lib/postgresql/data
     ports:
@@ -208,6 +212,8 @@ volumes:
   docs_node_modules:
   e2e_node_modules:
   sdk_node_modules:
+  native_node_modules:
+  native_dist:
   app_node_modules:
   sveltekit:
   coverage:

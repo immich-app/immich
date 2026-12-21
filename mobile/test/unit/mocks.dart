@@ -200,12 +200,13 @@ class ServiceMocks {
 
   void _stubTagApi() {
     when(tag.bulkTagAssets).thenAnswer((_) async => 0);
+    when(tag.untagAssets).thenAnswer((_) async => 0);
     when(tag.upsert).thenAnswer((_) async => const []);
     when(tag.getAll).thenAnswer((_) async => const []);
   }
 
   void _stubBackgroundSync() {
-    when(() => backgroundSync.syncLocal()).thenAnswer((_) async {});
+    when(() => backgroundSync.syncLocal()).thenAnswer((_) async => true);
     when(() => backgroundSync.hashAssets()).thenAnswer((_) async {});
   }
 
@@ -445,6 +446,9 @@ extension type const PermissionRepositoryStub(MockPermissionRepository repo) imp
 extension type const TagApiRepositoryStub(MockTagApiRepository repo) implements Stub<MockTagApiRepository> {
   Future<int> Function() get bulkTagAssets =>
       () => repo.bulkTagAssets(any(), any());
+
+  Future<int> Function() get untagAssets =>
+      () => repo.untagAssets(any(), any());
 
   Future<List<Tag>> Function() get upsert =>
       () => repo.upsert(any());

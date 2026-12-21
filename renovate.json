@@ -38,6 +38,11 @@
       "enabled": false
     },
     {
+      "matchPackageNames": ["ghcr.io/immich-app/postgres"],
+      "matchFileNames": ["docker/**"],
+      "pinDigests": false
+    },
+    {
       "matchPackageNames": ["ghcr.io/immich-app/base-server-*"],
       "maxMajorIncrement": 0
     },
@@ -46,6 +51,11 @@
       "groupName": "ruby",
       "matchCurrentVersion": "< 3.4",
       "enabled": false
+    },
+    {
+      "matchManagers": ["cargo"],
+      "matchPackageNames": ["napi", "napi-derive", "napi-build"],
+      "groupName": "napi"
     }
   ],
   "ignorePaths": [

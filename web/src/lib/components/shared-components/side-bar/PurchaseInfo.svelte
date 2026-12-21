@@ -1,15 +1,14 @@
 <script lang="ts">
-  import { goto } from '$app/navigation';
-  import { OpenQueryParam } from '$lib/constants';
-  import Portal from '$lib/elements/Portal.svelte';
-  import { authManager } from '$lib/managers/auth-manager.svelte';
-  import PurchaseModal from '$lib/modals/PurchaseModal.svelte';
-  import { Route } from '$lib/route';
-  import { getAccountAge } from '$lib/utils/auth';
-  import { handleError } from '$lib/utils/handle-error';
-  import { getButtonVisibility } from '$lib/utils/purchase-utils';
-  import { updateMyPreferences } from '@immich/sdk';
-  import { Button, Icon, IconButton, Logo, modalManager, SupporterBadge } from '@immich/ui';
+  import { OpenQueryParam } from '#lib/constants.ts';
+  import Portal from '#lib/elements/Portal.svelte';
+  import { authManager } from '#lib/managers/auth-manager.svelte.ts';
+  import PurchaseModal from '#lib/modals/PurchaseModal.svelte';
+  import { createMutation } from '#lib/queries/client.ts';
+  import { updateMyPreferencesMutation } from '#lib/queries/user.query.ts';
+  import { Route } from '#lib/route.ts';
+  import { getAccountAge } from '#lib/utils/auth.ts';
+  import { getButtonVisibility } from '#lib/utils/purchase-utils.ts';
+  import { Button, Icon, IconButton, Logo, SupporterBadge, modalManager } from '@immich/ui';
   import { mdiClose, mdiInformationOutline } from '@mdi/js';
   import { t } from 'svelte-i18n';
   import { SvelteDate } from 'svelte/reactivity';
@@ -19,7 +18,10 @@
   let hoverMessage = $state(false);
   let hoverButton = $state(false);
 
-  let showBuyButton = $state(getButtonVisibility());
+  const showBuyButton = $derived(getButtonVisibility());
+  const updatePreferences = createMutation(() =>
+    updateMyPreferencesMutation({ error: { toast: 'errors.error_hiding_buy_button' } }),
+  );
 
   const openPurchaseModal = async () => {
     await modalManager.show(PurchaseModal);
@@ -31,7 +33,7 @@
     hoverButton = true;
   };
 
-  const hideButton = async (always: boolean) => {
+  const hideButton = (always: boolean) => {
     const hideBuyButtonUntil = new SvelteDate();
 
     if (always) {
@@ -40,22 +42,10 @@
       hideBuyButtonUntil.setDate(hideBuyButtonUntil.getDate() + 30);
     }
 
-    try {
-      const response = await updateMyPreferences({
-        userPreferencesUpdateDto: {
-          purchase: {
-            hideBuyButtonUntil: hideBuyButtonUntil.toISOString(),
-          },
-        },
-      });
-
-      authManager.setPreferences(response);
-
-      showBuyButton = getButtonVisibility();
-      showMessage = false;
-    } catch (error) {
-      handleError(error, $t('errors.error_hiding_buy_button'));
-    }
+    updatePreferences.mutate(
+      [{ userPreferencesUpdateDto: { purchase: { hideBuyButtonUntil: hideBuyButtonUntil.toISOString() } } }],
+      { onSuccess: () => (showMessage = false) },
+    );
   };
 
   $effect(() => {
@@ -71,13 +61,9 @@
 
 <div class="license-status ps-4 text-sm">
   {#if authManager.isPurchased && authManager.preferences.purchase.showSupportBadge}
-    <button
-      onclick={() => goto(Route.userSettings({ isOpen: OpenQueryParam.PURCHASE_SETTINGS }))}
-      class="mt-2 w-full"
-      type="button"
-    >
+    <a href={Route.userSettings({ isOpen: OpenQueryParam.PURCHASE_SETTINGS })} class="mt-2 block w-full">
       <SupporterBadge size="small" effect="always" />
-    </button>
+    </a>
   {:else if !authManager.isPurchased && showBuyButton && getAccountAge() > 14}
     <button
       type="button"
@@ -147,9 +133,9 @@
         </p>
       </div>
 
-      <Button shape="round" class="mt-2" fullWidth onclick={openPurchaseModal}
-        >{$t('purchase_button_buy_immich')}</Button
-      >
+      <Button shape="round" class="mt-2" fullWidth onclick={openPurchaseModal}>
+        {$t('purchase_button_buy_immich')}
+      </Button>
       <div class="mt-3 flex gap-4">
         <Button shape="round" size="small" fullWidth color="secondary" variant="ghost" onclick={() => hideButton(true)}>
           {$t('purchase_button_never_show_again')}

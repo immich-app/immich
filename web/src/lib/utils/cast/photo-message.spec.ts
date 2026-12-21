@@ -1,5 +1,5 @@
+import { PHOTO_NAMESPACE, createPhotoMessage, isPhotoReceiver } from '#lib/utils/cast/photo-message.ts';
 import { describe, expect, it } from 'vitest';
-import { createPhotoMessage, isPhotoReceiver, PHOTO_NAMESPACE } from '$lib/utils/cast/photo-message';
 
 describe('photo cast message', () => {
   it('uses the custom photo protocol only for its actual receiver app', () => {

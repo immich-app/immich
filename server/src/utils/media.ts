@@ -1,3 +1,24 @@
+import {
+  AUDIO_ENCODER,
+  AV1_LEVELS,
+  CodecLevel,
+  H264_LEVELS,
+  HEVC_LEVELS,
+  SOFTWARE_VIDEO_ENCODER,
+  SUPPORTED_HWA_CODECS,
+} from 'src/constants.js';
+import { ConfigFFmpegDto } from 'src/dtos/config.dto.js';
+import {
+  CQMode,
+  ColorMatrix,
+  ColorPrimaries,
+  ColorTransfer,
+  DvSignalCompatibility,
+  ToneMapping,
+  TranscodeHardwareAcceleration,
+  TranscodeTarget,
+  VideoCodec,
+} from 'src/enum.js';
 import type {
   AudioStreamInfo,
   BitrateDistribution,
@@ -9,25 +30,6 @@ import type {
   VideoStreamInfo,
   VideoTuning,
 } from 'src/types.js';
-import {
-  AUDIO_ENCODER,
-  AV1_LEVELS,
-  CodecLevel,
-  H264_LEVELS,
-  HEVC_LEVELS,
-  SUPPORTED_HWA_CODECS,
-} from 'src/constants.js';
-import { ConfigFFmpegDto } from 'src/dtos/config.dto.js';
-import {
-  CQMode,
-  ColorMatrix,
-  ColorPrimaries,
-  ColorTransfer,
-  ToneMapping,
-  TranscodeHardwareAcceleration,
-  TranscodeTarget,
-  VideoCodec,
-} from 'src/enum.js';
 
 export const isVideoRotated = (videoStream: VideoStreamInfo): boolean => Math.abs(videoStream.rotation) === 90;
 
@@ -71,6 +73,7 @@ export class BaseConfig implements VideoCodecSWConfig {
   readonly presets = ['veryslow', 'slower', 'slow', 'medium', 'fast', 'faster', 'veryfast', 'superfast', 'ultrafast'];
   protected constructor(
     protected config: ConfigFFmpegDto,
+    // eslint-disable-next-line unicorn/no-object-as-default-parameter
     protected tune: VideoTuning = { strictGop: false, lowLatency: false },
   ) {}
 
@@ -154,6 +157,8 @@ export class BaseConfig implements VideoCodecSWConfig {
         'faststart',
         '-fps_mode',
         'passthrough',
+        '-enc_time_base:v',
+        'filter',
         '-v',
         'verbose',
       ],
@@ -186,7 +191,7 @@ export class BaseConfig implements VideoCodecSWConfig {
       ...this.getEncoderOptions(),
       '-copyts',
       '-r',
-      `${options.packetCount * options.timeBase}/${options.totalDuration}`,
+      `${options.packetCount * options.timeBase}/${options.totalDuration * options.timeBaseNum}`,
       '-avoid_negative_ts',
       'disabled',
       '-f',
@@ -398,13 +403,13 @@ export class BaseConfig implements VideoCodecSWConfig {
     };
   }
 
-  getToneMapping(videoStream: VideoStreamInfo) {
+  getToneMapping(videoStream: VideoStreamInfo, format = 'yuv420p') {
     if (!this.shouldToneMap(videoStream)) {
       return [];
     }
 
     const { primaries, transfer, matrix } = this.getColors();
-    const options = `tonemapx=tonemap=${this.config.tonemap}:desat=0:p=${primaries}:t=${transfer}:m=${matrix}:r=pc:peak=100:format=yuv420p`;
+    const options = `tonemapx=tonemap=${this.config.tonemap}:desat=0:p=${primaries}:t=${transfer}:m=${matrix}:r=pc:peak=100:format=${format}`;
     return [options];
   }
 
@@ -413,7 +418,7 @@ export class BaseConfig implements VideoCodecSWConfig {
   }
 
   getVideoCodec(): string {
-    return this.config.targetVideoCodec;
+    return SOFTWARE_VIDEO_ENCODER[this.config.targetVideoCodec];
   }
 
   getBFrames() {
@@ -516,19 +521,20 @@ export class ThumbnailConfig extends BaseConfig {
     return options;
   }
 
+  // The first frame, which playback starts on, as an uncompressed 16-bit PNG. Its cICP chunk keeps the frame's light,
+  // so the image pipeline makes HDR previews from it as it does from photos.
   getBaseOutputOptions() {
-    return ['-fps_mode', 'vfr', '-frames:v', '1', '-update', '1'];
+    return ['-frames:v', '1', '-c:v', 'png', '-compression_level', '0', '-f', 'image2pipe'];
   }
 
   getFilterOptions(videoStream: VideoStreamInfo): string[] {
-    return [
-      'fps=12:start_time=0:eof_action=pass:round=down',
-      'thumbnail=12',
-      String.raw`select=gt(scene\,0.1)-eq(prev_selected_n\,n)+isnan(prev_selected_n)+gt(n\,20)`,
-      'trim=end_frame=2',
-      'reverse',
-      ...super.getFilterOptions(videoStream),
-    ];
+    const filters = [];
+    if (videoStream.dvBlSignalCompatibilityId === DvSignalCompatibility.None) {
+      // Without a base layer of its own, the frame needs Dolby Vision's reshaping, which tonemapx applies.
+      filters.push('tonemapx=tonemap=none:p=bt2020:t=smpte2084:m=bt2020:r=pc:format=yuv420p10le');
+    }
+    filters.push('scale=flags=accurate_rnd+full_chroma_int:out_range=pc', 'format=rgb48be');
+    return filters;
   }
 
   getPresetOptions() {
@@ -541,10 +547,6 @@ export class ThumbnailConfig extends BaseConfig {
 
   eligibleForTwoPass() {
     return false;
-  }
-
-  getScaling(videoStream: VideoStreamInfo) {
-    return super.getScaling(videoStream) + ':flags=lanczos+accurate_rnd+full_chroma_int:out_range=pc';
   }
 }
 
@@ -613,10 +615,6 @@ export class VP9Config extends BaseConfig {
 }
 
 export class AV1Config extends BaseConfig {
-  getVideoCodec(): string {
-    return 'libsvtav1';
-  }
-
   getPresetOptions() {
     const speed = this.getPresetIndex() + 4; // Use 4 as slowest, giving us an effective range of 4-12 which is far more useful than 0-8
     if (speed >= 0) {
@@ -817,6 +815,15 @@ export class QsvSwDecodeConfig extends BaseHWConfig {
     return options;
   }
 
+  getToneMapping(videoStream: VideoStreamInfo) {
+    // Output nv12 when tone-mapping instead of having ffmpeg convert from yuv420p
+    const options = super.getToneMapping(videoStream, 'nv12');
+    if (options.length === 0 && videoStream.pixelFormat !== 'nv12') {
+      options.push('format=nv12');
+    }
+    return options;
+  }
+
   getPresetOptions() {
     let presetIndex = this.getPresetIndex();
     if (presetIndex < 0) {
@@ -945,9 +952,18 @@ export class VaapiSwDecodeConfig extends BaseHWConfig {
     const options = this.getToneMapping(videoStream);
     options.push('hwupload=extra_hw_frames=64');
     if (this.shouldScale(videoStream)) {
-      options.push(`scale_vaapi=${this.getScaling(videoStream)}:mode=hq:out_range=pc:format=nv12`);
+      options.push(`scale_vaapi=${this.getScaling(videoStream)}:mode=hq:format=nv12`);
     }
 
+    return options;
+  }
+
+  getToneMapping(videoStream: VideoStreamInfo) {
+    // some drivers (e.g. Mesa radeonsi on AMD) reject yuv420p surfaces and FFmpeg doesn't auto-convert for VAAPI
+    const options = super.getToneMapping(videoStream, 'nv12');
+    if (options.length === 0 && videoStream.pixelFormat !== 'nv12') {
+      options.push('format=nv12');
+    }
     return options;
   }
 
@@ -1025,9 +1041,9 @@ export class VaapiHwDecodeConfig extends VaapiSwDecodeConfig {
     const options = [];
     const tonemapOptions = this.getToneMapping(videoStream);
     if (tonemapOptions.length === 0 && !videoStream.pixelFormat.endsWith('420p')) {
-      options.push(`scale_vaapi=${this.getScaling(videoStream)}:mode=hq:out_range=pc:format=nv12`);
+      options.push(`scale_vaapi=${this.getScaling(videoStream)}:mode=hq:format=nv12`);
     } else if (this.shouldScale(videoStream)) {
-      options.push(`scale_vaapi=${this.getScaling(videoStream)}:mode=hq:out_range=pc`);
+      options.push(`scale_vaapi=${this.getScaling(videoStream)}:mode=hq`);
     }
     options.push(...tonemapOptions);
     return options;

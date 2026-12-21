@@ -1,5 +1,5 @@
-import type { CastMediaSource } from '$lib/managers/cast-manager.svelte';
-import { withCastSession } from '$lib/utils/cast/cast-url';
+import type { CastMediaSource } from '#lib/managers/cast-manager.svelte.ts';
+import { withCastSession } from '#lib/utils/cast/cast-url.ts';
 
 export const PHOTO_NAMESPACE = 'urn:x-cast:app.immich.photos';
 

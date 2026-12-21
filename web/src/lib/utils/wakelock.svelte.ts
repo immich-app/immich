@@ -1,5 +1,5 @@
 import { on } from 'svelte/events';
-import { browser } from '$app/environment';
+import { browser } from '$app/env';
 
 const isSupported = browser && 'wakeLock' in navigator;
 
@@ -10,6 +10,7 @@ export async function acquireWakeLock() {
   if (!isSupported) {
     return;
   }
+
   // eslint-disable-next-line tscompat/tscompat
   if (sentinel && !sentinel.released) {
     return;

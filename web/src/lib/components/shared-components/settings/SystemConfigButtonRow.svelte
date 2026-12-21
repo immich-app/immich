@@ -1,34 +1,53 @@
 <script lang="ts">
-  import { systemConfigManager } from '$lib/managers/system-config-manager.svelte';
-  import { handleSystemConfigSave } from '$lib/services/system-config.service';
+  import { createMutation, createPreloadedQuery, createQuery } from '#lib/queries/client.ts';
+  import {
+    getAdminConfigDefaultsQuery,
+    getAdminConfigFieldsQuery,
+    getAdminConfigQuery,
+    updateAdminConfigMutation,
+  } from '#lib/queries/config-admin.query.ts';
   import type { AdminConfigDto } from '@immich/sdk';
   import { Button, toastManager } from '@immich/ui';
-  import { isEqual, pick } from 'lodash-es';
+  import { cloneDeep, get, has, isEqual, pick, set } from 'lodash-es';
   import { t } from 'svelte-i18n';
 
   type Props = {
-    disabled?: boolean;
     keys: Array<keyof AdminConfigDto>;
     configToEdit: AdminConfigDto;
     onBeforeSave?: () => Promise<boolean>;
   };
 
-  let { disabled, keys, configToEdit = $bindable(), onBeforeSave }: Props = $props();
+  let { keys, configToEdit = $bindable(), onBeforeSave }: Props = $props();
 
-  const showResetToDefault = $derived(
-    !isEqual(pick(systemConfigManager.value, keys), pick(systemConfigManager.defaultValue, keys)),
-  );
+  const queries = {
+    config: createPreloadedQuery(getAdminConfigQuery),
+    defaults: createPreloadedQuery(getAdminConfigDefaultsQuery),
+  };
+
+  const fields = createQuery(getAdminConfigFieldsQuery);
+
+  const config = $derived(queries.config.data);
+  const editableDefaults = $derived.by(() => {
+    const result = cloneDeep(pick(queries.defaults.data, keys));
+    for (const { key, isEditable } of fields.data ?? []) {
+      if (!isEditable && has(result, key)) {
+        set(result, key, cloneDeep(get(config, key)));
+      }
+    }
+
+    return result;
+  });
+  const save = createMutation(updateAdminConfigMutation);
+
+  const showResetToDefault = $derived(!isEqual(pick(config, keys), editableDefaults));
 
   const handleReset = () => {
-    configToEdit = systemConfigManager.cloneValue();
+    configToEdit = cloneDeep(config);
     toastManager.info($t('admin.reset_settings_to_recent_saved'));
   };
 
   const handleResetToDefault = () => {
-    const defaultConfig = systemConfigManager.cloneDefaultValue();
-
-    configToEdit = { ...configToEdit, ...pick(defaultConfig, keys) };
-
+    configToEdit = { ...configToEdit, ...cloneDeep(editableDefaults) };
     toastManager.info($t('admin.reset_settings_to_default'));
   };
 
@@ -36,7 +55,7 @@
     const shouldSave = await onBeforeSave?.();
 
     if (shouldSave ?? true) {
-      await handleSystemConfigSave(pick(configToEdit, keys));
+      save.mutate(pick(configToEdit, keys));
     }
   };
 </script>
@@ -51,7 +70,9 @@
   </div>
 
   <div class="flex gap-1">
-    <Button shape="round" {disabled} size="small" color="secondary" onclick={handleReset}>{$t('reset')}</Button>
-    <Button shape="round" type="submit" {disabled} size="small" onclick={handleSave}>{$t('save')}</Button>
+    <Button shape="round" size="small" color="secondary" onclick={handleReset}>{$t('reset')}</Button>
+    <Button shape="round" type="submit" disabled={save.isPending} size="small" onclick={handleSave}>
+      {$t('save')}
+    </Button>
   </div>
 </div>

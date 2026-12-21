@@ -102,6 +102,7 @@ const _kParamTypeOverrides = <String, String>{
   'backup_controller_page_storage_format.total': 'String',
   'backup_controller_page_storage_format.used': 'String',
   'cleanup_found_assets_with_size.size': 'String',
+  'in_year.year': 'String',
 };
 
 final _usedParamTypeOverrides = <String>{};
@@ -328,7 +329,9 @@ void _generateMethod(
   String indent,
 ) {
   final paramList = params.map((p) => 'required ${p.type} ${_escapeName(p.name)}').join(', ');
-  final argsMap = params.map((p) => '\'${p.name}\': ${_escapeName(p.name)}').join(', ');
+  final argsMap = params
+      .map((p) => '\'${p.name}\': ${_escapeName(p.name)}${p.type == 'bool' ? '.toString()' : ''}')
+      .join(', ');
   buffer.writeln('${indent}String $dartName({$paramList}) => _t(\'$translationKey\', {$argsMap});');
 }
 

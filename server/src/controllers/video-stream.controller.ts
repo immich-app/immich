@@ -13,11 +13,10 @@ import {
   Res,
 } from '@nestjs/common';
 import { ApiExcludeEndpoint, ApiProduces, ApiTags } from '@nestjs/swagger';
-import { ZodValidationException } from 'nestjs-zod';
 import type { NextFunction, Request, Response } from 'express';
-import type { AuthDto } from 'src/dtos/auth.dto.js';
 import { HLS_PLAYLIST_CONTENT_TYPE } from 'src/constants.js';
 import { Endpoint, HistoryBuilder } from 'src/decorators.js';
+import type { AuthDto } from 'src/dtos/auth.dto.js';
 import {
   HlsPlaylistHeaderDto,
   HlsSegmentHeaderDto,
@@ -79,11 +78,6 @@ export class VideoStreamController {
     @Res({ passthrough: true }) res: Response,
   ) {
     allowCrossOriginCastMedia(req, res);
-    try {
-      headers = HlsPlaylistHeaderDto.create(headers);
-    } catch (error) {
-      throw new ZodValidationException(error);
-    }
     return this.service.getMediaPlaylist(auth, id, sessionId, variantIndex, headers[ImmichHeader.HlsPosition]);
   }
 
@@ -104,11 +98,6 @@ export class VideoStreamController {
     @Req() req: Request,
   ) {
     allowCrossOriginCastMedia(req, res);
-    try {
-      headers = HlsSegmentHeaderDto.create(headers);
-    } catch (error) {
-      throw new ZodValidationException(error);
-    }
     await sendFile(
       res,
       next,

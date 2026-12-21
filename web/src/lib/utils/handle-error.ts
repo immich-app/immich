@@ -20,7 +20,7 @@ export function getServerErrorMessage(error: unknown) {
     const details = data.errors
       .map(({ path, message }) => {
         const field = path
-          .map((segment, i) => (typeof segment === 'number' ? `[${segment}]` : i === 0 ? segment : `.${segment}`))
+          .map((segment, i) => (/^\d+$/.test(segment) ? `[${segment}]` : i === 0 ? segment : `.${segment}`))
           .join('');
         return field ? `${field}: ${message}` : message;
       })
@@ -31,7 +31,7 @@ export function getServerErrorMessage(error: unknown) {
   return data?.message || error.message;
 }
 
-export function standardizeError(error: unknown) {
+function standardizeError(error: unknown) {
   return error instanceof Error ? error : new Error(String(error));
 }
 
@@ -45,9 +45,19 @@ export function handleError(error: unknown, localizedMessage: string, options?: 
   console.error(`[handleError]: ${standardizedError}`, error, standardizedError.stack);
 
   try {
+    const MAX_LENGTH = 120;
+
     let serverMessage = getServerErrorMessage(error);
+
     if (serverMessage) {
-      serverMessage = `${serverMessage.slice(0, 75)}\n(Immich Server Error)`;
+      if (serverMessage.length > MAX_LENGTH) {
+        const truncated = serverMessage.slice(0, MAX_LENGTH);
+        const lastSpace = truncated.lastIndexOf(' ');
+
+        serverMessage = `${truncated.slice(0, lastSpace > 0 ? lastSpace : MAX_LENGTH).trimEnd()}…`;
+      }
+
+      serverMessage += '\n(Immich Server Error)';
     }
 
     const errorMessage = serverMessage || localizedMessage;

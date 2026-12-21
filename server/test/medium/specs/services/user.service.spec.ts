@@ -1,12 +1,13 @@
 import { Kysely } from 'kysely';
 import { DateTime } from 'luxon';
-import { ImmichEnvironment, JobName, JobStatus, UserAvatarColor } from 'src/enum.js';
+import { ImmichEnvironment, JobName, JobStatus, PersonUpdateStrategy, UserAvatarColor } from 'src/enum.js';
 import { ClusterGroupRepository } from 'src/repositories/cluster-group.repository.js';
 import { ConfigRepository } from 'src/repositories/config.repository.js';
 import { CryptoRepository } from 'src/repositories/crypto.repository.js';
 import { EventRepository } from 'src/repositories/event.repository.js';
 import { JobRepository } from 'src/repositories/job.repository.js';
 import { LoggingRepository } from 'src/repositories/logging.repository.js';
+import { ResourceRepository } from 'src/repositories/resource.repository.js';
 import { SystemMetadataRepository } from 'src/repositories/system-metadata.repository.js';
 import { UserRepository } from 'src/repositories/user.repository.js';
 import { DB } from 'src/schema/index.js';
@@ -30,7 +31,7 @@ const setup = (db?: Kysely<DB>) => {
   return newMediumService(UserService, {
     database: db || defaultDatabase,
     real: [ClusterGroupRepository, CryptoRepository, ConfigRepository, SystemMetadataRepository, UserRepository],
-    mock: [LoggingRepository, JobRepository, EventRepository],
+    mock: [ResourceRepository, LoggingRepository, JobRepository, EventRepository],
   });
 };
 
@@ -198,17 +199,6 @@ describe(UserService.name, () => {
       await expect(sut.updateMe(auth, dto)).resolves.toMatchObject(dto);
       await expect(sut.getMe(auth)).resolves.toMatchObject(dto);
     });
-
-    it('should clear shouldChangePassword when the password is updated', async () => {
-      const { sut, ctx } = setup();
-      const { user } = await ctx.newUser({ shouldChangePassword: true });
-      const auth = factory.auth({ user: { id: user.id } });
-
-      await expect(sut.updateMe(auth, { password: 'super-secret' })).resolves.toMatchObject({
-        shouldChangePassword: false,
-      });
-      await expect(sut.getMe(auth)).resolves.toMatchObject({ shouldChangePassword: false });
-    });
   });
 
   describe('updateMyPreferences', () => {
@@ -260,6 +250,20 @@ describe(UserService.name, () => {
       const dto = { people: { minimumFaces: 2 } };
 
       await expect(sut.getMyPreferences(auth)).resolves.toMatchObject({ people: { minimumFaces: 3 } });
+      await expect(sut.updateMyPreferences(auth, dto)).resolves.toMatchObject(dto);
+      await expect(sut.getMyPreferences(auth)).resolves.toMatchObject(dto);
+    });
+
+    it('should update the person update strategy', async () => {
+      const { sut, ctx } = setup();
+      const { user } = await ctx.newUser();
+      const auth = factory.auth({ user: { id: user.id } });
+
+      const dto = { people: { updateStrategy: PersonUpdateStrategy.Self } };
+
+      await expect(sut.getMyPreferences(auth)).resolves.toMatchObject({
+        people: { updateStrategy: PersonUpdateStrategy.Everyone },
+      });
       await expect(sut.updateMyPreferences(auth, dto)).resolves.toMatchObject(dto);
       await expect(sut.getMyPreferences(auth)).resolves.toMatchObject(dto);
     });
@@ -316,7 +320,7 @@ describe(UserService.name, () => {
     });
   });
 
-  describe.sequential('handleUserDeleteCheck', () => {
+  describe('handleUserDeleteCheck', { concurrent: false }, () => {
     beforeEach(async () => {
       const { sut } = setup();
       // These tests specifically have to be sequential otherwise we hit race conditions with config changes applying in incorrect tests

@@ -1,5 +1,5 @@
+import { GCastDestination } from '#lib/utils/cast/gcast-destination.svelte.ts';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { GCastDestination } from '$lib/utils/cast/gcast-destination.svelte';
 
 const mocks = vi.hoisted(() => ({
   auth: { authenticated: true, preferences: { cast: { gCastEnabled: true } } },
@@ -8,9 +8,9 @@ const mocks = vi.hoisted(() => ({
   addEventListener: vi.fn(),
 }));
 
-vi.mock('$lib/managers/auth-manager.svelte', () => ({ authManager: mocks.auth }));
-vi.mock('$lib/managers/user-preferences-manager.svelte', () => ({ userPreferencesManager: mocks.local }));
-vi.mock('$lib/managers/cast-manager.svelte', () => ({
+vi.mock('#lib/managers/auth-manager.svelte.ts', () => ({ authManager: mocks.auth }));
+vi.mock('#lib/managers/user-preferences-manager.svelte.ts', () => ({ userPreferencesManager: mocks.local }));
+vi.mock('#lib/managers/cast-manager.svelte.ts', () => ({
   CastDestinationType: { GCAST: 'gcast' },
   CastState: { IDLE: 'IDLE', BUFFERING: 'BUFFERING' },
 }));
@@ -85,14 +85,14 @@ describe('custom receiver selection', () => {
   it('does not load Google scripts or choose a receiver when no ID is configured', async () => {
     mocks.local.castReceiverAppId = ' '.repeat(3);
     expect(await new GCastDestination().initialize()).toBe(false);
-    expect(document.querySelector('script')).toBeNull();
+    expect(document.body.append).not.toHaveBeenCalled();
     expect(mocks.setOptions).not.toHaveBeenCalled();
   });
 
   it('does not initialize when casting is disabled', async () => {
     mocks.auth.preferences.cast.gCastEnabled = false;
     expect(await new GCastDestination().initialize()).toBe(false);
-    expect(document.querySelector('script')).toBeNull();
+    expect(document.body.append).not.toHaveBeenCalled();
     expect(mocks.setOptions).not.toHaveBeenCalled();
   });
 

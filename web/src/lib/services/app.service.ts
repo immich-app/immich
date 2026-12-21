@@ -1,9 +1,9 @@
+import { CastDestinationType, castManager } from '#lib/managers/cast-manager.svelte.ts';
+import { GCastDestination } from '#lib/utils/cast/gcast-destination.svelte.ts';
+import { handleError } from '#lib/utils/handle-error.ts';
 import { toastManager, type ActionItem } from '@immich/ui';
 import { mdiCast, mdiCastConnected } from '@mdi/js';
 import type { MessageFormatter } from 'svelte-i18n';
-import { CastDestinationType, castManager } from '$lib/managers/cast-manager.svelte';
-import { GCastDestination } from '$lib/utils/cast/gcast-destination.svelte';
-import { handleError } from '$lib/utils/handle-error';
 
 export const getGlobalActions = ($t: MessageFormatter) => {
   const Cast: ActionItem = {

@@ -1,15 +1,17 @@
 <script lang="ts">
-  import { shortcuts } from '$lib/actions/shortcut';
-  import AssetViewerEvents from '$lib/components/AssetViewerEvents.svelte';
-  import { assetViewerManager, type Faces } from '$lib/managers/asset-viewer-manager.svelte';
-  import { ocrManager, type OcrBoundingBox } from '$lib/stores/ocr.svelte';
-  import { alwaysLoadOriginalFile } from '$lib/stores/preferences.store';
-  import { calculateBoundingBoxMatrix, getOcrBoundingBoxes, type Point } from '$lib/utils/ocr-utils';
+  import AssetViewerEvents from '#lib/components/AssetViewerEvents.svelte';
+  import { assetViewerManager, type Faces } from '#lib/managers/asset-viewer-manager.svelte.ts';
+  import { ocrManager } from '#lib/stores/ocr.svelte.ts';
+  import { alwaysLoadOriginalFile } from '#lib/stores/preferences.store.ts';
+  import { calculateBoundingBoxMatrix, getOcrBoundingBoxes, type Point } from '#lib/utils/ocr-utils.ts';
+  import type { AssetOcrResponseDto } from '@immich/sdk';
+  import { shortcuts } from '@immich/ui';
   import {
     EquirectangularAdapter,
     Viewer,
     events,
     type AdapterConstructor,
+    type PanoDataProvider,
     type PluginConstructor,
   } from '@photo-sphere-viewer/core';
   import '@photo-sphere-viewer/core/index.css';
@@ -18,7 +20,7 @@
   import { ResolutionPlugin } from '@photo-sphere-viewer/resolution-plugin';
   import { SettingsPlugin } from '@photo-sphere-viewer/settings-plugin';
   import '@photo-sphere-viewer/settings-plugin/index.css';
-  import { escape } from 'lodash-es';
+  import { escape, isNil } from 'lodash-es';
   import { onDestroy, onMount } from 'svelte';
 
   // Adapted as well as possible from classlist 'border-solid border-white border-3 rounded-lg'
@@ -46,9 +48,17 @@
     adapter?: AdapterConstructor | [AdapterConstructor, unknown];
     plugins?: (PluginConstructor | [PluginConstructor, unknown])[];
     navbar?: boolean;
+    ocrData?: AssetOcrResponseDto[];
   };
 
-  let { panorama, originalPanorama, adapter = EquirectangularAdapter, plugins = [], navbar = false }: Props = $props();
+  let {
+    panorama,
+    originalPanorama,
+    adapter = EquirectangularAdapter,
+    plugins = [],
+    navbar = false,
+    ocrData = [],
+  }: Props = $props();
 
   let container: HTMLDivElement | undefined = $state();
   let viewer: Viewer;
@@ -105,11 +115,11 @@
   });
 
   $effect(() => {
-    updateOcrBoxes(ocrManager.showOverlay, ocrManager.data);
+    updateOcrBoxes(ocrManager.showOverlay && ocrData.length > 0);
   });
 
   /** Use updateOnly=true on zoom, pan, or resize. */
-  const updateOcrBoxes = (showOverlay: boolean, ocrData: OcrBoundingBox[], updateOnly = false) => {
+  const updateOcrBoxes = (showOverlay: boolean, updateOnly = false) => {
     if (!viewer || !viewer.state.textureData || !viewer.getPlugin(MarkersPlugin)) {
       return;
     }
@@ -161,6 +171,17 @@
     viewer?.animate({ zoom: assetViewerManager.zoom > 1 ? 50 : 83.3, speed: 250 });
   };
 
+  const getPanoData = <T extends { poseHeading?: number | null; initialHeading?: number | null }>(
+    _: HTMLImageElement,
+    xmpData?: T,
+  ) => {
+    if (!xmpData || isNil(xmpData.initialHeading) || !isNil(xmpData.poseHeading)) {
+      return xmpData;
+    }
+
+    return { ...xmpData, poseHeading: 180 };
+  };
+
   let hasChangedResolution: boolean = false;
   onMount(() => {
     if (!container) {
@@ -197,6 +218,7 @@
         ...plugins,
       ],
       container,
+      panoData: getPanoData as PanoDataProvider,
       touchmoveTwoFingers: false,
       mousewheelCtrlKey: false,
       navbar,
@@ -221,8 +243,8 @@
       viewer.addEventListener(events.ZoomUpdatedEvent.type, zoomHandler, { passive: true });
     }
 
-    const onReadyHandler = () => updateOcrBoxes(ocrManager.showOverlay, ocrManager.data, false);
-    const updateHandler = () => updateOcrBoxes(ocrManager.showOverlay, ocrManager.data, true);
+    const onReadyHandler = () => updateOcrBoxes(ocrManager.showOverlay, false);
+    const updateHandler = () => updateOcrBoxes(ocrManager.showOverlay, true);
     viewer.addEventListener(events.ReadyEvent.type, onReadyHandler);
     viewer.addEventListener(events.PositionUpdatedEvent.type, updateHandler);
     viewer.addEventListener(events.SizeUpdatedEvent.type, updateHandler);
@@ -249,7 +271,7 @@
 
 <AssetViewerEvents {onZoom} />
 
-<svelte:document use:shortcuts={[{ shortcut: { key: 'z' }, onShortcut: onZoom, preventDefault: true }]} />
+<svelte:document {@attach shortcuts([{ shortcut: { key: 'z' }, onShortcut: onZoom, preventDefault: true }])} />
 <div class="mb-0 size-full" bind:this={container}></div>
 
 <style>

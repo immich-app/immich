@@ -1,4 +1,4 @@
-import { LatestLoadQueue } from '$lib/utils/cast/latest-load-queue';
+import { LatestLoadQueue } from '#lib/utils/cast/latest-load-queue.ts';
 
 const deferred = <T>() => {
   let resolve!: (value: T) => void;

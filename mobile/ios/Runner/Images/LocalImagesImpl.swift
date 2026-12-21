@@ -20,7 +20,12 @@ class LocalImageApiImpl: LocalImageApi {
     requestOptions.version = .current
     return requestOptions
   }()
-  private static let maxPixelSize: CGFloat = 16384
+
+  private static let offlineRequestOptions = {
+    let options = requestOptions.copy() as! PHImageRequestOptions
+    options.isNetworkAccessAllowed = false
+    return options
+  }()
 
   private static let registry = RequestRegistry<ImageRequest>()
 
@@ -42,9 +47,10 @@ class LocalImageApiImpl: LocalImageApi {
       guard let data = Data(base64Encoded: thumbhash)
       else { return completion(.failure(PigeonError(code: "", message: "Invalid base64 string: \(thumbhash)", details: nil)))}
 
-      let (width, height, pointer) = thumbHashToRGBA(hash: data)
+      guard let (width, height, pointer) = NativeCore.thumbhash(data)
+      else { return completion(.failure(PigeonError(code: "", message: "invalid thumbhash", details: nil)))}
       completion(.success([
-        "pointer": Int64(Int(bitPattern: pointer.baseAddress)),
+        "pointer": Int64(Int(bitPattern: pointer)),
         "width": Int64(width),
         "height": Int64(height),
         "rowBytes": Int64(width * 4)
@@ -54,6 +60,7 @@ class LocalImageApiImpl: LocalImageApi {
 
   func requestImage(assetId: String, requestId: Int64, width: Int64, height: Int64, isVideo: Bool, preferEncoded: Bool, completion: @escaping (Result<[String: Int64]?, any Error>) -> Void) {
     let request = ImageRequest(completion: completion)
+    let isOriginal = !(width > 0 && height > 0)
     let operation = BlockOperation {
       if request.isCancelled {
         return request.completion(ImageProcessing.cancelledResult)
@@ -109,9 +116,20 @@ class LocalImageApiImpl: LocalImageApi {
         ]))
       }
 
-      let isOriginal = !(width > 0 && height > 0)
+      if isOriginal && asset.pixelWidth * asset.pixelHeight * 4 > ImageProcessing.largeImageThreshold {
+        return ImageProcessing.largeImageQueue.addOperation { render(asset, isLarge: true) }
+      }
+
+      render(asset)
+    }
+
+    @Sendable func render(_ asset: PHAsset, isLarge: Bool = false) {
+      if request.isCancelled {
+        return request.completion(ImageProcessing.cancelledResult)
+      }
+
       let targetSize = isOriginal
-        ? CGSize(width: Self.maxPixelSize, height: Self.maxPixelSize)
+        ? CGSize(width: ImageProcessing.maxPixelSize, height: ImageProcessing.maxPixelSize)
         : CGSize(width: Double(width), height: Double(height))
       let contentMode: PHImageContentMode = isOriginal ? .aspectFit : .aspectFill
       var image: UIImage?
@@ -119,7 +137,7 @@ class LocalImageApiImpl: LocalImageApi {
         for: asset,
         targetSize: targetSize,
         contentMode: contentMode,
-        options: Self.requestOptions,
+        options: isLarge ? Self.offlineRequestOptions : Self.requestOptions,
         resultHandler: { (_image, info) -> Void in
           image = _image
         }
@@ -131,12 +149,16 @@ class LocalImageApiImpl: LocalImageApi {
 
       guard let fastImage = image,
             var cgImage = fastImage.cgImage else {
+        if isLarge {
+          return ImageProcessing.queue.addOperation { render(asset) }
+        }
+
         Self.registry.remove(requestId: requestId)
         return request.completion(.failure(PigeonError(code: "", message: "Could not get pixel data for \(assetId)", details: nil)))
       }
 
       // .fast can return larger than the target, so retry with .exact to guarantee the bound.
-      if max(cgImage.width, cgImage.height) > Int(Self.maxPixelSize) {
+      if max(cgImage.width, cgImage.height) > ImageProcessing.maxPixelSize {
         let exactOptions = Self.requestOptions.copy() as! PHImageRequestOptions
         exactOptions.resizeMode = .exact
         image = nil
@@ -166,11 +188,15 @@ class LocalImageApiImpl: LocalImageApi {
       }
 
       do {
-        let buffer = try vImage_Buffer(cgImage: cgImage, format: Self.rgbaFormat)
+        let buffer = try ImageProcessing.rgbaBuffer(cgImage, format: Self.rgbaFormat)
 
         if request.isCancelled {
           buffer.free()
           return request.completion(ImageProcessing.cancelledResult)
+        }
+
+        if isLarge {
+          ImageProcessing.largeImageQueue.isSuspended = true
         }
 
         Self.registry.remove(requestId: requestId)
@@ -179,6 +205,7 @@ class LocalImageApiImpl: LocalImageApi {
           "width": Int64(buffer.width),
           "height": Int64(buffer.height),
           "rowBytes": Int64(buffer.rowBytes),
+          "held": isLarge ? 1 : 0,
         ]))
       } catch {
         Self.registry.remove(requestId: requestId)
@@ -192,6 +219,10 @@ class LocalImageApiImpl: LocalImageApi {
 
   func cancelRequest(requestId: Int64) {
     Self.registry.remove(requestId: requestId)?.cancel()
+  }
+
+  func releaseHeldImage() {
+    ImageProcessing.largeImageQueue.isSuspended = false
   }
 
   private static func requestAsset(assetId: String) -> PHAsset? {

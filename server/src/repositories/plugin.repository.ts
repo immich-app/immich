@@ -1,9 +1,9 @@
 import { CallContext, Plugin as ExtismPlugin, newPlugin } from '@extism/extism';
 import { Injectable } from '@nestjs/common';
 import { Pool, createPool } from 'generic-pool';
+import type { Insertable, Kysely } from 'kysely';
 import { jsonArrayFrom } from 'kysely/helpers/postgres';
 import { InjectKysely } from 'nestjs-kysely';
-import type { Insertable, Kysely } from 'kysely';
 import { columns } from 'src/database.js';
 import { DummyValue, GenerateSql } from 'src/decorators.js';
 import { PluginMethodSearchDto, PluginSearchDto } from 'src/dtos/plugin.dto.js';
@@ -151,7 +151,7 @@ export class PluginRepository {
         .insertInto('plugin')
         .values(dto)
         .onConflict((oc) =>
-          oc.columns(['name', 'version']).doUpdateSet((eb) => ({
+          oc.column('name').doUpdateSet((eb) => ({
             title: eb.ref('excluded.title'),
             description: eb.ref('excluded.description'),
             author: eb.ref('excluded.author'),

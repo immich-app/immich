@@ -9,7 +9,7 @@ stamp="build/ios_checkout.stamp"
 
 # All tracked files that can invalidate the Xcode + Flutter build state
 inputs_digest() {
-  git ls-files -z ios pubspec.yaml pubspec.lock mise.toml mise.lock \
+  git ls-files -z ios pubspec.yaml pubspec.lock mise.toml ../mise.lock \
     | xargs -0 shasum \
     | shasum \
     | cut -d ' ' -f 1

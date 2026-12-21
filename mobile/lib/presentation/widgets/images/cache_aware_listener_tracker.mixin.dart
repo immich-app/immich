@@ -31,7 +31,7 @@ import 'package:flutter/painting.dart';
 ///   survives until the UI attaches.
 mixin CacheAwareListenerTrackerMixin on ImageStreamCompleter {
   void Function()? _onLastListenerRemoved;
-  int _listenerCount = 0;
+  final _listeners = <ImageStreamListener>[];
   bool _hadInitialImage = false;
   bool _hasIgnoredFirstSyncRemoval = false;
   ImageStreamListener? _cacheListener;
@@ -50,14 +50,14 @@ mixin CacheAwareListenerTrackerMixin on ImageStreamCompleter {
       _cacheListener = listener;
     }
 
-    _listenerCount++;
+    _listeners.add(listener);
     super.addListener(listener);
   }
 
   @override
   void removeListener(ImageStreamListener listener) {
     super.removeListener(listener);
-    _listenerCount--;
+    _listeners.remove(listener);
 
     final bool isCacheListener = listener == _cacheListener;
     if (isCacheListener) {
@@ -69,9 +69,9 @@ mixin CacheAwareListenerTrackerMixin on ImageStreamCompleter {
       return;
     }
 
-    final bool onlyCacheListenerLeft = _listenerCount == 1 && _cacheListener != null;
+    final bool onlyCacheListenerLeft = _listeners.length == 1 && _cacheListener != null;
 
-    final bool completelyAbandoned = _listenerCount == 0;
+    final bool completelyAbandoned = _listeners.isEmpty;
 
     if (onlyCacheListenerLeft || completelyAbandoned) {
       final onLastListenerRemoved = _onLastListenerRemoved;

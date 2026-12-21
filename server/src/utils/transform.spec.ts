@@ -1,7 +1,135 @@
 import { describe, expect, it } from 'vitest';
 import { AssetEditAction, AssetEditActionItem, MirrorAxis } from 'src/dtos/editing.dto.js';
 import { AssetOcrResponseDto } from 'src/dtos/ocr.dto.js';
-import { transformFaceBoundingBox, transformOcrBoundingBox } from 'src/utils/transform.js';
+import {
+  FaceBoundingBox,
+  getOutputDimensions,
+  inverseTransformFaceBoundingBox,
+  transformFaceBoundingBox,
+  transformOcrBoundingBox,
+} from 'src/utils/transform.js';
+
+describe('inverseTransformFaceBoundingBox', () => {
+  const originalDimensions = { width: 400, height: 200 };
+
+  it.each([
+    {
+      name: 'no edits',
+      edits: [],
+      box: {
+        boundingBoxX1: 10,
+        boundingBoxY1: 20,
+        boundingBoxX2: 30,
+        boundingBoxY2: 60,
+        imageWidth: 100,
+        imageHeight: 50,
+      },
+      expected: {
+        boundingBoxX1: 10,
+        boundingBoxY1: 20,
+        boundingBoxX2: 30,
+        boundingBoxY2: 60,
+        imageWidth: 100,
+        imageHeight: 50,
+      },
+    },
+    {
+      name: 'crop',
+      edits: [{ action: AssetEditAction.Crop, parameters: { x: 100, y: 50, width: 200, height: 100 } }],
+      box: {
+        boundingBoxX1: 10,
+        boundingBoxY1: 10,
+        boundingBoxX2: 20,
+        boundingBoxY2: 30,
+        imageWidth: 100,
+        imageHeight: 50,
+      },
+      expected: {
+        boundingBoxX1: 120,
+        boundingBoxY1: 70,
+        boundingBoxX2: 140,
+        boundingBoxY2: 110,
+        imageWidth: 400,
+        imageHeight: 200,
+      },
+    },
+    {
+      name: 'rotate 90',
+      edits: [{ action: AssetEditAction.Rotate, parameters: { angle: 90 } }],
+      box: {
+        boundingBoxX1: 10,
+        boundingBoxY1: 20,
+        boundingBoxX2: 30,
+        boundingBoxY2: 60,
+        imageWidth: 100,
+        imageHeight: 200,
+      },
+      expected: {
+        boundingBoxX1: 40,
+        boundingBoxY1: 140,
+        boundingBoxX2: 120,
+        boundingBoxY2: 180,
+        imageWidth: 400,
+        imageHeight: 200,
+      },
+    },
+    {
+      name: 'horizontal mirror',
+      edits: [{ action: AssetEditAction.Mirror, parameters: { axis: MirrorAxis.Horizontal } }],
+      box: {
+        boundingBoxX1: 10,
+        boundingBoxY1: 20,
+        boundingBoxX2: 50,
+        boundingBoxY2: 60,
+        imageWidth: 400,
+        imageHeight: 200,
+      },
+      expected: {
+        boundingBoxX1: 350,
+        boundingBoxY1: 20,
+        boundingBoxX2: 390,
+        boundingBoxY2: 60,
+        imageWidth: 400,
+        imageHeight: 200,
+      },
+    },
+  ] as { name: string; edits: AssetEditActionItem[]; box: FaceBoundingBox; expected: FaceBoundingBox }[])(
+    'should map a box from the edited image back to the original image with $name',
+    ({ edits, box, expected }) => {
+      expect(
+        inverseTransformFaceBoundingBox(box, edits, {
+          editedDimensions: getOutputDimensions(edits, originalDimensions),
+          originalDimensions,
+        }),
+      ).toEqual(expected);
+    },
+  );
+
+  it('should undo transformFaceBoundingBox for crop, rotate and mirror combined', () => {
+    const edits: AssetEditActionItem[] = [
+      { action: AssetEditAction.Crop, parameters: { x: 40, y: 20, width: 300, height: 160 } },
+      { action: AssetEditAction.Rotate, parameters: { angle: 270 } },
+      { action: AssetEditAction.Mirror, parameters: { axis: MirrorAxis.Vertical } },
+    ];
+    const original = {
+      boundingBoxX1: 100,
+      boundingBoxY1: 60,
+      boundingBoxX2: 180,
+      boundingBoxY2: 140,
+      imageWidth: 400,
+      imageHeight: 200,
+    };
+
+    const edited = transformFaceBoundingBox(original, edits, originalDimensions);
+
+    expect(
+      inverseTransformFaceBoundingBox(edited, edits, {
+        editedDimensions: { width: edited.imageWidth, height: edited.imageHeight },
+        originalDimensions,
+      }),
+    ).toEqual(original);
+  });
+});
 
 describe('transformFaceBoundingBox', () => {
   const baseFace = {

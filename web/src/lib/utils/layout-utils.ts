@@ -1,14 +1,14 @@
+import type { TimelineAsset } from '#lib/managers/timeline-manager/types.ts';
+import { getAssetRatio } from '#lib/utils/asset-utils.ts';
+import { isTimelineAsset, isTimelineAssets } from '#lib/utils/timeline-util.ts';
+import { TUNABLES } from '#lib/utils/tunables.ts';
 import { JustifiedLayout, type LayoutOptions } from '@immich/justified-layout-wasm';
 import type { AssetResponseDto } from '@immich/sdk';
 import createJustifiedLayout from 'justified-layout';
-import type { TimelineAsset } from '$lib/managers/timeline-manager/types';
-import { getAssetRatio } from '$lib/utils/asset-utils';
-import { isTimelineAsset, isTimelineAssets } from '$lib/utils/timeline-util';
-import { TUNABLES } from '$lib/utils/tunables';
 
 const useWasm = TUNABLES.LAYOUT.WASM;
 
-export type CommonJustifiedLayout = {
+type CommonJustifiedLayout = {
   containerWidth: number;
   containerHeight: number;
   getTop(boxIdx: number): number;
@@ -97,7 +97,7 @@ class Adapter {
   }
 }
 
-export function justifiedLayout(assets: (TimelineAsset | AssetResponseDto)[], options: CommonLayoutOptions) {
+function justifiedLayout(assets: (TimelineAsset | AssetResponseDto)[], options: CommonLayoutOptions) {
   const adapter = {
     targetRowHeight: options.rowHeight,
     containerWidth: options.rowWidth,

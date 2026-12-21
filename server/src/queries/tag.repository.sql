@@ -27,6 +27,15 @@ where
   "userId" = $1
   and "value" = $2
 
+-- TagRepository.getAssetIdsByTagId
+select distinct
+  "tag_asset"."assetId"
+from
+  "tag_closure"
+  inner join "tag_asset" on "tag_asset"."tagId" = "tag_closure"."id_descendant"
+where
+  "tag_closure"."id_ancestor" = $1
+
 -- TagRepository.upsertValue
 with
   "created_tag" as (
@@ -76,6 +85,17 @@ where
   "userId" = $1
 order by
   "value"
+
+-- TagRepository.getIdsForAssets
+select
+  "tagId",
+  array_agg("assetId") as "assetIds"
+from
+  "tag_asset"
+where
+  "assetId" in ($1)
+group by
+  "tagId"
 
 -- TagRepository.create
 with
@@ -146,10 +166,18 @@ where
 
 -- TagRepository.upsertAssetIds
 insert into
-  "tag_asset" ("assetId", "tagIds")
+  "tag_asset" ("assetId", "tagId")
 values
   ($1, $2)
 on conflict do nothing
+returning
+  *
+
+-- TagRepository.deleteAssetIds
+delete from "tag_asset"
+where
+  "tagId" = any ($1::uuid[])
+  and "assetId" = any ($2::uuid[])
 returning
   *
 

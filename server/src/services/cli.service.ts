@@ -90,6 +90,26 @@ export class CliService extends BaseService {
     await this.updateConfig(config);
   }
 
+  async enableSetup(): Promise<{ alreadyEnabled: boolean }> {
+    const state = await this.systemMetadataRepository.get(SystemMetadataKey.Setup);
+    if (!state?.isComplete) {
+      return { alreadyEnabled: true };
+    }
+
+    await this.systemMetadataRepository.delete(SystemMetadataKey.Setup);
+    return { alreadyEnabled: false };
+  }
+
+  async disableSetup(): Promise<{ alreadyDisabled: boolean }> {
+    const state = await this.systemMetadataRepository.get(SystemMetadataKey.Setup);
+    if (state?.isComplete) {
+      return { alreadyDisabled: true };
+    }
+
+    await this.systemMetadataRepository.set(SystemMetadataKey.Setup, { isComplete: true });
+    return { alreadyDisabled: false };
+  }
+
   async disableMaintenanceMode(): Promise<{ alreadyDisabled: boolean }> {
     const currentState = (await this.systemMetadataRepository.get(SystemMetadataKey.MaintenanceMode)) ?? {
       isMaintenanceMode: false as const,

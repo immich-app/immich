@@ -1,7 +1,7 @@
 import { get, isEqual, set } from 'lodash-es';
-import type { DeepPartial, UserMetadataItem, UserPreferences } from 'src/types.js';
 import { UserPreferencesUpdateDto } from 'src/dtos/user-preferences.dto.js';
-import { AssetOrder, UserMetadataKey } from 'src/enum.js';
+import { AssetOrder, PersonUpdateStrategy, UserMetadataKey } from 'src/enum.js';
+import type { DeepPartial, UserMetadataItem, UserPreferences } from 'src/types.js';
 import { HumanReadableSize } from 'src/utils/bytes.js';
 import { getKeysDeep } from 'src/utils/misc.js';
 
@@ -23,6 +23,7 @@ const getDefaultPreferences = (): UserPreferences => {
       enabled: true,
       sidebarWeb: false,
       minimumFaces: 3,
+      updateStrategy: PersonUpdateStrategy.Everyone,
     },
     sharedLinks: {
       enabled: true,
@@ -39,6 +40,14 @@ const getDefaultPreferences = (): UserPreferences => {
       enabled: true,
       albumInvite: true,
       albumUpdate: true,
+    },
+    appriseNotifications: {
+      enabled: false,
+      albumInvite: true,
+      albumUpdate: true,
+      urls: [],
+      useServerConfig: false,
+      tag: '',
     },
     download: {
       archiveSize: HumanReadableSize.GiB * 4,

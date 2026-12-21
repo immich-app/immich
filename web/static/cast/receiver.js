@@ -37,8 +37,8 @@ const photo = (value) => {
   return { url, fallbackUrl: mediaUrl(value.fallbackUrl) };
 };
 
-const reply = (senderId, type, requestId, details = {}) => {
-  context.sendCustomMessage(NAMESPACE, senderId, { type, requestId, ...details });
+const reply = (senderId, type, requestId) => {
+  context.sendCustomMessage(NAMESPACE, senderId, { type, requestId });
 };
 
 const createPhotoFrame = (image) => {

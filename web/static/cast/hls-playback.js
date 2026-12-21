@@ -1,12 +1,7 @@
-/**
- * @typedef {{contentUrl?: string, contentId?: string}} Media
- * @typedef {{url: string, timeoutInterval?: number}} NetworkRequest
- * @typedef {{manifestRequestHandler?: (info: NetworkRequest) => void,
- * segmentRequestHandler?: (info: NetworkRequest) => void,
- * manifestHandler?: (manifest: string) => string}} PlaybackConfig
- * @typedef {{url: URL, root: URL, token: string, sessions: Set<string>,
- * segment: string | null, timer: ReturnType<typeof setInterval> | null}} Stream
- */
+/** @typedef {{contentUrl?: string, contentId?: string}} Media */
+/** @typedef {{url: string, timeoutInterval?: number}} NetworkRequest */
+/** @typedef {{manifestRequestHandler?: (info: NetworkRequest) => void, segmentRequestHandler?: (info: NetworkRequest) => void, manifestHandler?: (manifest: string) => string}} PlaybackConfig */
+/** @typedef {{url: URL, root: URL, token: string, sessions: Set<string>, segment: string | null, timer: ReturnType<typeof setInterval> | null}} Stream */
 // HLS playlists use relative URLs, which do not inherit the master URL's token.
 // Keep credentials and cleanup scoped to the load that created each stream.
 export class HlsPlayback {

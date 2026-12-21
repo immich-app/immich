@@ -1,6 +1,7 @@
 import request from 'supertest';
 import { AssetMediaController } from 'src/controllers/asset-media.controller.js';
 import { AssetMediaStatus } from 'src/dtos/asset-media-response.dto.js';
+import { AssetMediaSize } from 'src/dtos/asset-media.dto.js';
 import { AssetMetadataKey } from 'src/enum.js';
 import { LoggingRepository } from 'src/repositories/logging.repository.js';
 import { AssetMediaService } from 'src/services/asset-media.service.js';
@@ -169,16 +170,57 @@ describe(AssetMediaController.name, () => {
 
     // TODO figure out how to deal with `sendFile`
     describe('GET /assets/:id/thumbnail', () => {
-      it('should redirect if size=original is requested', async () => {
+      it('should reject size=original', async () => {
         const { status } = await request(ctx.getHttpServer()).get(`/assets/${factory.uuid()}/thumbnail?size=original`);
-        expect(status).toBe(302);
+        expect(status).toBe(400);
+        expect(service.viewThumbnail).not.toHaveBeenCalled();
       });
 
-      it.each(['original', 'preview'])('should allow Cast to follow a %s redirect', async (size) => {
+      it('should allow cross-origin embedding with a session key', async () => {
+        ctx.authenticate.mockResolvedValue(factory.auth({ session: { explicit: true } }));
+        service.viewThumbnail.mockResolvedValue({ targetSize: AssetMediaSize.PREVIEW });
+
+        const { status, headers } = await request(ctx.getHttpServer()).get(`/assets/${factory.uuid()}/thumbnail`);
+
+        expect(status).toBe(302);
+        expect(headers['cross-origin-resource-policy']).toBe('cross-origin');
+      });
+
+      it('should allow cross-origin embedding with a shared link', async () => {
+        ctx.authenticate.mockResolvedValue(factory.auth({ sharedLink: {} }));
+        service.viewThumbnail.mockResolvedValue({ targetSize: AssetMediaSize.PREVIEW });
+
+        const { status, headers } = await request(ctx.getHttpServer()).get(`/assets/${factory.uuid()}/thumbnail`);
+
+        expect(status).toBe(302);
+        expect(headers['cross-origin-resource-policy']).toBe('cross-origin');
+      });
+
+      it('should allow cross-origin embedding with an api key', async () => {
+        ctx.authenticate.mockResolvedValue(factory.auth({ apiKey: {} }));
+        service.viewThumbnail.mockResolvedValue({ targetSize: AssetMediaSize.PREVIEW });
+
+        const { status, headers } = await request(ctx.getHttpServer()).get(`/assets/${factory.uuid()}/thumbnail`);
+
+        expect(status).toBe(302);
+        expect(headers['cross-origin-resource-policy']).toBe('cross-origin');
+      });
+
+      it('should not allow cross-origin embedding with a session cookie', async () => {
+        ctx.authenticate.mockResolvedValue(factory.auth({ session: { explicit: false } }));
+        service.viewThumbnail.mockResolvedValue({ targetSize: AssetMediaSize.PREVIEW });
+
+        const { status, headers } = await request(ctx.getHttpServer()).get(`/assets/${factory.uuid()}/thumbnail`);
+
+        expect(status).toBe(302);
+        expect(headers['cross-origin-resource-policy']).toBeUndefined();
+      });
+
+      it('should allow Cast to follow a redirect', async () => {
         service.viewThumbnail.mockResolvedValue({ targetSize: 'original' });
         const { status, headers } = await request(ctx.getHttpServer())
           .get(`/assets/${factory.uuid()}/thumbnail`)
-          .query({ size, sessionKey: 'cast-token' });
+          .query({ size: AssetMediaSize.PREVIEW, sessionKey: 'cast-token' });
 
         expect(status).toBe(302);
         expect(headers['access-control-allow-origin']).toBe('*');
@@ -187,7 +229,8 @@ describe(AssetMediaController.name, () => {
       });
 
       it('should not add Cast CORS headers without URL credentials', async () => {
-        const { headers } = await request(ctx.getHttpServer()).get(`/assets/${factory.uuid()}/thumbnail?size=original`);
+        service.viewThumbnail.mockResolvedValue({ targetSize: 'original' });
+        const { headers } = await request(ctx.getHttpServer()).get(`/assets/${factory.uuid()}/thumbnail?size=preview`);
         expect(headers['access-control-allow-origin']).toBeUndefined();
         expect(headers['cross-origin-resource-policy']).toBeUndefined();
       });
