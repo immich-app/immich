@@ -36,6 +36,7 @@ import { mimeTypes } from 'src/utils/mime-types.js';
 import { batched, isFaceImportEnabled } from 'src/utils/misc.js';
 import { upsertTags } from 'src/utils/tag.js';
 import { Tasks } from 'src/utils/tasks.js';
+import { dimensionSchema } from 'src/validation.js';
 
 const POSTGRES_INT_MAX = 2_147_483_647;
 const POSTGRES_INT_MIN = -2_147_483_648;
@@ -112,6 +113,11 @@ const validateRange = (value: number | undefined, min: number, max: number): Non
   }
 
   return Math.round(val);
+};
+
+const getDimension = (value: number | undefined): number | null => {
+  const parsed = dimensionSchema.safeParse(validate(value));
+  return parsed.success ? parsed.data : null;
 };
 
 const getLensModel = (exifTags: ImmichTags): string | null => {
@@ -248,7 +254,9 @@ export class MetadataService extends BaseService {
 
     const dates = this.getDates(asset, exifTags, stats);
 
-    const { width, height } = dimensions ?? { width: exifTags.ImageWidth, height: exifTags.ImageHeight };
+    const extracted = dimensions ?? { width: exifTags.ImageWidth, height: exifTags.ImageHeight };
+    const width = getDimension(extracted.width);
+    const height = getDimension(extracted.height);
     let geo: ReverseGeocodeResult = { country: null, state: null, city: null },
       latitude: number | null = null,
       longitude: number | null = null;
@@ -279,8 +287,8 @@ export class MetadataService extends BaseService {
 
       // image/file
       fileSizeInByte: stats.size,
-      exifImageHeight: validate(height),
-      exifImageWidth: validate(width),
+      exifImageHeight: height,
+      exifImageWidth: width,
       orientation: validate(exifTags.Orientation)?.toString() ?? null,
       projectionType: exifTags.ProjectionType ? exifTags.ProjectionType.toUpperCase() : null,
       bitsPerSample: this.getBitsPerSample(exifTags),
@@ -369,8 +377,8 @@ export class MetadataService extends BaseService {
         : undefined;
 
     const isSidewards = exifTags.Orientation && this.isOrientationSidewards(exifTags.Orientation);
-    const assetWidth = validate(isSidewards ? height : width);
-    const assetHeight = validate(isSidewards ? width : height);
+    const assetWidth = isSidewards ? height : width;
+    const assetHeight = isSidewards ? width : height;
 
     const tasks = new Tasks();
 
