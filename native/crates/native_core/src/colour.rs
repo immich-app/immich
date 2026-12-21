@@ -104,26 +104,29 @@ impl Encoding {
     }
 
     pub(crate) fn within_srgb(&self) -> bool {
-        let to_srgb = match self {
+        match self {
             Self::Cicp(color_primaries, transfer_characteristics) => {
-                ColorProfile::new_from_cicp(CicpProfile {
+                within_srgb(&ColorProfile::new_from_cicp(CicpProfile {
                     color_primaries: *color_primaries,
                     transfer_characteristics: *transfer_characteristics,
                     matrix_coefficients: MatrixCoefficients::Identity,
                     full_range: true,
-                })
-                .transform_matrix(&ColorProfile::new_srgb())
+                }))
             }
-            Self::MatrixShaper(profile) => profile.transform_matrix(&ColorProfile::new_srgb()),
-            Self::Icc => return false,
-            Self::Untagged => return true,
-        };
-        to_srgb
-            .v
-            .iter()
-            .flatten()
-            .all(|&weight| weight > -COLORANT_ROUNDING)
+            Self::MatrixShaper(profile) => within_srgb(profile),
+            Self::Icc => false,
+            Self::Untagged => true,
+        }
     }
+}
+
+pub(crate) fn within_srgb(primaries: &ColorProfile) -> bool {
+    primaries
+        .transform_matrix(&ColorProfile::new_srgb())
+        .v
+        .iter()
+        .flatten()
+        .all(|&weight| weight > -COLORANT_ROUNDING)
 }
 
 /// Linear light with 1.0 at reference white.

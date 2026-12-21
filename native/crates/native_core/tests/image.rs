@@ -1,6 +1,7 @@
 #![cfg(feature = "server")]
 
 use jxl::api::{Event, JxlDecoder, JxlDecoderOptions};
+use moxcms::{display_p3_colorants, srgb_colorants};
 use native_core::colour::{Colour, Encoding, Linear, Profile};
 use native_core::image::{Bitmap, Crop, Decode, Fit, Step, Transform};
 use native_core::io::{Effort, Encode, Format, Source};
@@ -366,7 +367,7 @@ fn assert_close(actual: [[f64; 3]; 2], expected: [[f64; 3]; 2]) {
         .as_flattened()
         .iter()
         .zip(expected.as_flattened())
-        .all(|(actual, expected)| (actual - expected).abs() < 0.04 * expected + 0.005);
+        .all(|(actual, expected)| (actual - expected).abs() < 0.04 * expected.abs() + 0.005);
     assert!(near, "{actual:?} {expected:?}");
 }
 
@@ -649,6 +650,77 @@ fn a_gain_map_is_made_anew_in_either_primaries() {
         }
     }
 
+    std::fs::remove_dir_all(directory).unwrap();
+}
+
+const OFFSET: f64 = 1.0 / 64.0;
+
+fn wide_gain_map(path: &str) {
+    vips::init().unwrap();
+    let to_p3 = display_p3_colorants().inverse().mat_mul(srgb_colorants());
+    let base = [[0u8, 255, 0], [255; 3]];
+    let hdr = [[0.0, 2.0, 0.0], [1.5; 3]];
+    let gains = [0, 1].map(|half| {
+        let sdr = base[half].map(|code| f64::from(code) / 255.0);
+        std::array::from_fn::<f64, 3, _>(|c| {
+            let sdr: f64 = (0..3).map(|i| to_p3.v[c][i] * sdr[i]).sum();
+            (hdr[half][c] + OFFSET) / (sdr + OFFSET)
+        })
+    });
+    let (low, high) = gains
+        .as_flattened()
+        .iter()
+        .fold((f64::MAX, f64::MIN), |(low, high), &gain| {
+            (low.min(gain), high.max(gain))
+        });
+    let codes = gains.map(|gain| {
+        gain.map(|gain| ((gain / low).log2() / (high / low).log2() * 255.0).round() as u8)
+    });
+    let image = |halves: [[u8; 3]; 2], profile: &str| {
+        let pixels: Vec<u8> = (0..64 * 32)
+            .flat_map(|i| halves[usize::from(i % 64 >= 32)])
+            .collect();
+        let mut image = Image::new_from_memory_copy(&pixels, 64, 32, 3, BandFormat::Uchar)
+            .unwrap()
+            .copy_with_opts(VOption::new().set("interpretation", Interpretation::Srgb as i32))
+            .unwrap();
+        image
+            .set_blob_copy("icc-profile-data", &Image::profile_load(profile).unwrap())
+            .unwrap();
+        image
+    };
+    let mut source = image(base, "srgb");
+    for (field, value) in [
+        ("max-content-boost", high),
+        ("min-content-boost", low),
+        ("gamma", 1.0),
+        ("offset-sdr", OFFSET),
+        ("offset-hdr", OFFSET),
+    ] {
+        source
+            .set_array_double(format!("gainmap-{field}"), &[value; 3])
+            .unwrap();
+    }
+    source.set_double("gainmap-hdr-capacity-min", 1.0).unwrap();
+    source.set_double("gainmap-hdr-capacity-max", high).unwrap();
+    source.set_int("gainmap-use-base-cg", 0).unwrap();
+    source.set_image("gainmap", &image(codes, "p3")).unwrap();
+    encode(Format::Jpeg).save(&source, path).unwrap();
+}
+
+#[test]
+fn keeps_a_gain_map_wider_than_its_base() {
+    let directory = tempdir("wide");
+    let (source, output) = (
+        format!("{directory}/source.jpg"),
+        format!("{directory}/out.jpg"),
+    );
+    wide_gain_map(&source);
+    let bitmap = Bitmap::decode(Source::File(&source), &options(Profile::P3)).unwrap();
+    saved_jpeg(&bitmap, None, &output);
+    let to_srgb = srgb_colorants().inverse().mat_mul(display_p3_colorants());
+    let green = to_srgb.v.map(|row| row[1] * 2.0);
+    assert_close(hdr_of_halves(&output), [green, [1.5; 3]]);
     std::fs::remove_dir_all(directory).unwrap();
 }
 

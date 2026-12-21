@@ -148,22 +148,30 @@ impl Bitmap {
             Source::Buffer(_) => source.open(options.strict)?,
         };
         let encoding = Encoding::of(&image)?;
-        let profile = if encoding.within_srgb() {
-            Profile::Srgb
-        } else {
-            options.profile
-        };
-        let colour = Colour::of(&encoding, profile);
+        let base_within_srgb = encoding.within_srgb();
+        let colour = Colour::of(&encoding, options.profile);
         let gained = image.get_typeof("gainmap-data")? != 0;
         let linear = Linear::new(&image, encoding)?;
         let restored = match colour {
             Colour::Sdr(_) if gained => Some(load(gain::restore(&image, &linear)?)?),
             _ => None,
         };
+        let profile = if base_within_srgb
+            && restored
+                .as_ref()
+                .is_none_or(|hdr| colour::within_srgb(hdr.primaries()))
+        {
+            Profile::Srgb
+        } else {
+            options.profile
+        };
         Ok(Self {
             linear: load(linear)?,
             restored,
-            colour,
+            colour: match colour {
+                Colour::Pq => Colour::Pq,
+                Colour::Sdr(_) => Colour::Sdr(profile),
+            },
             profile,
             headroom: Arc::default(),
         })
