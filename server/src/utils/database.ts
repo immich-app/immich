@@ -789,7 +789,7 @@ function branchPredicates(eb: AssetExpressionBuilder, branch: SearchFilterBranch
     ...comparisonPredicates(eb, 'asset.height', branch.height),
     ...comparisonPredicates(
       eb,
-      sql<number>`nullif(${sql.ref('asset.width')}, 0)::float8 / nullif(${sql.ref('asset.height')}, 0)`,
+      sql<number>`${sql.ref('asset.width')}::float8 / ${sql.ref('asset.height')}`,
       branch.aspectRatio,
     ),
     ...stringPatternPredicates(eb, 'asset.originalFileName', branch.originalFileName),

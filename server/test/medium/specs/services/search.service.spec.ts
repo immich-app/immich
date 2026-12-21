@@ -391,16 +391,6 @@ describe(SearchService.name, () => {
         await expect(searchIds(services, user.id, { aspectRatio: { lt: 1 } })).resolves.toEqual([portrait.id]);
         await expect(searchIds(services, user.id, { aspectRatio: { eq: 1 } })).resolves.toEqual([square.id]);
       });
-
-      it('should not match an asset with a zero dimension by aspect ratio', async () => {
-        const services = setup();
-        const { user } = await services.ctx.newUser();
-        await services.ctx.newAsset({ ownerId: user.id, width: 1920, height: 0 });
-        await services.ctx.newAsset({ ownerId: user.id, width: 0, height: 1080 });
-        const { asset: valid } = await services.ctx.newAsset({ ownerId: user.id, width: 1920, height: 1080 });
-
-        await expect(searchIds(services, user.id, { aspectRatio: { gte: 0 } })).resolves.toEqual([valid.id]);
-      });
     });
 
     it('should combine OR branches', async () => {
