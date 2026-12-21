@@ -441,6 +441,32 @@ test.describe('timeline', () => {
       });
     });
 
+    test('change date needs a time zone', async ({ page, data, app }) => {
+      const assets = data.addTimeline({ years: 1 });
+      await page.goto(Route.photos());
+      await app.timeline.select(assets[0]);
+      await app.timeline.selectionBar.changeDate();
+
+      await app.timeline.changeDate.clearTimezoneButton.click();
+
+      await expect(app.timeline.changeDate.confirmButton).toBeDisabled();
+    });
+
+    test('change date by offset without a time zone keeps each zone', async ({ page, data, api, app }) => {
+      const assets = data.addTimeline({ years: 1 });
+      await page.goto(Route.photos());
+      await app.timeline.select(assets[0]);
+      await app.timeline.selectionBar.changeDate();
+      await app.timeline.changeDate.offsetSwitch.click();
+      await app.timeline.changeDate.clearTimezoneButton.click();
+      await app.timeline.changeDate.daysInput.fill('1');
+
+      await app.timeline.changeDate.confirmButton.click();
+
+      await expect(app.timeline.selected).toHaveCount(0);
+      expect(api.updateAssets).toHaveBeenCalledWith({ body: { ids: [assets[0].id], dateTimeRelative: 1440 } });
+    });
+
     test('links a live photo', async ({ page, data, api, app }) => {
       const photo = factory.asset({ fileCreatedAt: '2025-06-01T12:00:00.000Z' });
       const video = factory.asset({ type: AssetTypeEnum.Video, fileCreatedAt: '2025-06-01T12:00:01.000Z' });
