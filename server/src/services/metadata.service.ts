@@ -36,7 +36,7 @@ import { mimeTypes } from 'src/utils/mime-types.js';
 import { batched, isFaceImportEnabled } from 'src/utils/misc.js';
 import { upsertTags } from 'src/utils/tag.js';
 import { Tasks } from 'src/utils/tasks.js';
-import { dimensionSchema } from 'src/validation.js';
+import { latitudeSchema, longitudeSchema, dimensionSchema } from 'src/validation.js';
 
 const POSTGRES_INT_MAX = 2_147_483_647;
 const POSTGRES_INT_MIN = -2_147_483_648;
@@ -260,9 +260,11 @@ export class MetadataService extends BaseService {
     let geo: ReverseGeocodeResult = { country: null, state: null, city: null },
       latitude: number | null = null,
       longitude: number | null = null;
-    if (this.hasGeo(exifTags)) {
-      latitude = Number(exifTags.GPSLatitude);
-      longitude = Number(exifTags.GPSLongitude);
+    const gpsLatitude = latitudeSchema.safeParse(Number(exifTags.GPSLatitude));
+    const gpsLongitude = longitudeSchema.safeParse(Number(exifTags.GPSLongitude));
+    if (gpsLatitude.success && gpsLongitude.success && (gpsLatitude.data !== 0 || gpsLongitude.data !== 0)) {
+      latitude = gpsLatitude.data;
+      longitude = gpsLongitude.data;
       if (reverseGeocoding.enabled) {
         geo = await this.mapRepository.reverseGeocode({ latitude, longitude });
       }
@@ -1075,12 +1077,6 @@ export class MetadataService extends BaseService {
       localDateTime: localDateTime.toJSDate(),
       dateTimeOriginal: dateTimeOriginal.toJSDate(),
     };
-  }
-
-  private hasGeo(tags: ImmichTags) {
-    const lat = Number(tags.GPSLatitude);
-    const lng = Number(tags.GPSLongitude);
-    return !Number.isNaN(lat) && !Number.isNaN(lng) && (lat !== 0 || lng !== 0);
   }
 
   private getAutoStackId(tags: ImmichTags | null): string | null {
