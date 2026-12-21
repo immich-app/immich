@@ -78,7 +78,13 @@ class _ThumbnailTileState extends ConsumerState<ThumbnailTile> with TickerProvid
               // but other solutions have failed thus far.
               key: ValueKey(isCurrentAsset),
               tag: '${asset?.heroTag}_$heroIndex',
-              child: Thumbnail.fromAsset(asset: asset, size: widget.size, remoteSize: widget.remoteSize),
+              // shortcut: square tiles show the whole photo letterboxed; switch to justified layout if upstream adds one
+              child: Thumbnail.fromAsset(
+                asset: asset,
+                fit: BoxFit.contain,
+                size: widget.size,
+                remoteSize: widget.remoteSize,
+              ),
               // Placeholderbuilder used to hide indicators on first hero animation, since flightShuttleBuilder isn't called until both source and destination hero exist in widget tree.
               placeholderBuilder: (context, heroSize, child) {
                 if (!_hideIndicators) {
