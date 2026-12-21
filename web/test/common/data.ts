@@ -522,7 +522,7 @@ export class MockData {
       return;
     }
     this.albums.set(id, { ...album, ...dto, description: dto.description ?? album.description });
-    return this.getAlbum(id);
+    return { ...this.getAlbum(id)!, contributorCounts: undefined };
   }
 
   getAlbum(albumId: string): AlbumResponseDto | undefined {

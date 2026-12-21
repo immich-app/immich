@@ -3,19 +3,19 @@ import { authManager } from '#lib/managers/auth-manager.svelte.ts';
 import AlbumOptionsModal from '#lib/modals/AlbumOptionsModal.svelte';
 import { getAllAlbumsQuery } from '#lib/queries/album.query.ts';
 import { queryClient } from '#lib/queries/client.ts';
+import type { MockData } from '#test/common/data.ts';
 import { factory } from '#test/unit/factories.ts';
 import { test } from '#test/unit/fixtures.ts';
 import { addMessages, init } from 'svelte-i18n';
 import { beforeAll, expect } from 'vitest';
 import { render } from 'vitest-browser-svelte';
-import { page } from 'vitest/browser';
 
 beforeAll(async () => {
   addMessages('en', { items_count: en.items_count });
   await init({ fallbackLocale: 'en', initialLocale: 'en' });
 });
 
-test('shows per-user contribution counts in a shared album', async ({ data, settle, api }) => {
+const setupSharedAlbum = async (data: MockData) => {
   data.user.name = 'Alice';
   await authManager.load();
   const editor = factory.user({ name: 'Bob' });
@@ -31,17 +31,46 @@ test('shows per-user contribution counts in a shared album', async ({ data, sett
   data.addAssets(assets).addAlbums(album).addToAlbum(album.id, assets);
   const [listAlbum] = data.albumList();
   queryClient.setQueryData(getAllAlbumsQuery().queryKey, [listAlbum]);
+  return listAlbum;
+};
 
-  await render(AlbumOptionsModal, { album: listAlbum, onClose: () => {} });
+test('shows per-user contribution counts in a shared album', async ({ data, settle, api, app }) => {
+  const album = await setupSharedAlbum(data);
+
+  await render(AlbumOptionsModal, { album, onClose: () => {} });
   await settle();
 
   expect(api.getAlbumInfo).toHaveBeenCalledWith({ params: { id: album.id } });
-  await expect.element(page.getByText('2 items', { exact: true })).toBeVisible();
-  await expect.element(page.getByText('1 item', { exact: true })).toBeVisible();
-  await expect.element(page.getByText('0 items', { exact: true })).not.toBeInTheDocument();
+  await expect.element(app.albumOptions.text('2 items')).toBeVisible();
+  await expect.element(app.albumOptions.text('1 item')).toBeVisible();
+  await expect.element(app.albumOptions.text('0 items')).not.toBeInTheDocument();
 });
 
-test('does not show contribution counts for a non-shared album', async ({ data, settle }) => {
+test('keeps contribution counts after changing a setting', async ({ data, settle, api, app }) => {
+  const album = await setupSharedAlbum(data);
+  await render(AlbumOptionsModal, { album, onClose: () => {} });
+  await settle();
+  const refetch = Promise.withResolvers<void>();
+  api.on({
+    getAlbumInfo: async () => {
+      await refetch.promise;
+      return { status: 200, json: data.getAlbum(album.id) };
+    },
+  });
+
+  await app.albumOptions.commentsSwitch.click();
+
+  await expect.poll(() => api.getAlbumInfo.calls).toHaveLength(2);
+  await expect.element(app.albumOptions.text('2 items')).toBeVisible();
+  refetch.resolve();
+  await settle();
+  expect(api.updateAlbumInfo).toHaveBeenCalledWith({
+    params: { id: album.id },
+    body: { isActivityEnabled: false },
+  });
+});
+
+test('does not show contribution counts for a non-shared album', async ({ data, settle, app }) => {
   data.user.name = 'Alice';
   await authManager.load();
   const asset = factory.asset({ ownerId: data.user.id });
@@ -51,6 +80,6 @@ test('does not show contribution counts for a non-shared album', async ({ data, 
   await render(AlbumOptionsModal, { album, onClose: () => {} });
   await settle();
 
-  await expect.element(page.getByText('Alice', { exact: true })).toBeVisible();
-  await expect.element(page.getByText('1 item', { exact: true })).not.toBeInTheDocument();
+  await expect.element(app.albumOptions.text('Alice')).toBeVisible();
+  await expect.element(app.albumOptions.text('1 item')).not.toBeInTheDocument();
 });

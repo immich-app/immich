@@ -94,7 +94,10 @@ export const invalidateAlbums = () =>
 export const invalidateAlbum = (id: string) => queryClient.invalidateQueries({ queryKey: QueryKeys.album({ id }) });
 
 const onAlbumChange = async (album: AlbumResponseDto) => {
-  queryClient.setQueryData(getAlbumInfoQuery(album.id).queryKey, album);
+  queryClient.setQueryData(getAlbumInfoQuery(album.id).queryKey, (cached) => ({
+    ...album,
+    contributorCounts: album.contributorCounts ?? cached?.contributorCounts,
+  }));
   await Promise.all([invalidateAlbum(album.id), invalidateAlbums()]);
 };
 
