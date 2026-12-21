@@ -1,5 +1,3 @@
-import { ShallowDehydrateObject } from 'kysely';
-import { Exif } from 'src/database.js';
 import { AssetEditAction } from 'src/dtos/editing.dto.js';
 import {
   AssetFileType,
@@ -423,53 +421,13 @@ describe(MediaService.name, () => {
       });
     });
 
-    it('should generate P3 thumbnails for a wide gamut image', async () => {
-      const asset = AssetFactory.from()
-        .exif({ profileDescription: 'Adobe RGB', bitsPerSample: 14 })
-        .files([AssetFileType.Preview, AssetFileType.Thumbnail])
-        .build();
+    it('should save the thumbhash and files of an image', async () => {
+      const asset = AssetFactory.from().exif().files([AssetFileType.Preview, AssetFileType.Thumbnail]).build();
       mocks.assetJob.getForGenerateThumbnailJob.mockResolvedValue(getForGenerateThumbnail(asset));
       const thumbhashBuffer = Buffer.from('a thumbhash', 'utf8');
       mocks.media.generateThumbhash.mockResolvedValue(thumbhashBuffer);
 
       await sut.handleGenerateThumbnails({ id: asset.id });
-
-      expect(mocks.storage.mkdirSync).toHaveBeenCalledWith(expect.any(String));
-
-      expect(mocks.media.decodeImage).toHaveBeenCalledOnce();
-      expect(mocks.media.decodeImage).toHaveBeenCalledWith(asset.originalPath, {
-        profile: Colorspace.P3,
-        strict: true,
-        size: 1440,
-      });
-
-      expect(mocks.media.generateThumbnail).toHaveBeenCalledTimes(2);
-      expect(mocks.media.generateThumbnail).toHaveBeenCalledWith(
-        rawBuffer,
-        {
-          format: ImageFormat.Jpeg,
-          size: 1440,
-          quality: 80,
-          progressive: false,
-          effort: ImageEffort.Medium,
-          edits: [],
-          decodingTier: 0,
-        },
-        expect.any(String),
-      );
-      expect(mocks.media.generateThumbnail).toHaveBeenCalledWith(
-        rawBuffer,
-        {
-          format: ImageFormat.Webp,
-          size: 360,
-          quality: 80,
-          progressive: false,
-          effort: ImageEffort.Medium,
-          edits: [],
-          decodingTier: 4,
-        },
-        expect.any(String),
-      );
 
       expect(mocks.media.generateThumbhash).toHaveBeenCalledOnce();
       expect(mocks.media.generateThumbhash).toHaveBeenCalledWith(rawBuffer, {
@@ -775,7 +733,7 @@ describe(MediaService.name, () => {
       expect(mocks.storage.mkdirSync).toHaveBeenCalledWith(expect.any(String));
       expect(mocks.media.decodeImage).toHaveBeenCalledOnce();
       expect(mocks.media.decodeImage).toHaveBeenCalledWith(asset.originalPath, {
-        profile: Colorspace.Srgb,
+        profile: Colorspace.P3,
         strict: true,
         size: 1440,
       });
@@ -823,7 +781,7 @@ describe(MediaService.name, () => {
       expect(mocks.storage.mkdirSync).toHaveBeenCalledWith(expect.any(String));
       expect(mocks.media.decodeImage).toHaveBeenCalledOnce();
       expect(mocks.media.decodeImage).toHaveBeenCalledWith(asset.originalPath, {
-        profile: Colorspace.Srgb,
+        profile: Colorspace.P3,
         strict: true,
         size: 1440,
       });
@@ -999,9 +957,7 @@ describe(MediaService.name, () => {
     });
 
     it('should extract embedded image if enabled and available', async () => {
-      const asset = AssetFactory.from({ originalFileName: 'file.dng' })
-        .exif({ fileSizeInByte: 5000, profileDescription: 'Adobe RGB', bitsPerSample: 14, orientation: undefined })
-        .build();
+      const asset = AssetFactory.from({ originalFileName: 'file.dng' }).exif({ orientation: undefined }).build();
       mocks.media.getEmbeddedImages.mockResolvedValue([{ tag: 'JpgFromRaw', buffer: extractedBuffer }]);
       mocks.media.getImageMetadata.mockResolvedValue({ width: 3840, height: 2160 });
       mocks.systemMetadata.get.mockResolvedValue({ image: { extractEmbedded: true } });
@@ -1018,9 +974,7 @@ describe(MediaService.name, () => {
     });
 
     it('should resize original image if embedded image is too small', async () => {
-      const asset = AssetFactory.from({ originalFileName: 'file.dng' })
-        .exif({ fileSizeInByte: 5000, profileDescription: 'Adobe RGB', bitsPerSample: 14, orientation: undefined })
-        .build();
+      const asset = AssetFactory.from({ originalFileName: 'file.dng' }).exif().build();
       mocks.media.getEmbeddedImages.mockResolvedValue([{ tag: 'JpgFromRaw', buffer: extractedBuffer }]);
       mocks.media.getImageMetadata.mockResolvedValue({ width: 1000, height: 1000 });
       mocks.systemMetadata.get.mockResolvedValue({ image: { extractEmbedded: true } });
@@ -1036,9 +990,7 @@ describe(MediaService.name, () => {
     });
 
     it('should resize original image if embedded image not found', async () => {
-      const asset = AssetFactory.from({ originalFileName: 'file.dng' })
-        .exif({ fileSizeInByte: 5000, profileDescription: 'Adobe RGB', bitsPerSample: 14, orientation: undefined })
-        .build();
+      const asset = AssetFactory.from({ originalFileName: 'file.dng' }).exif().build();
       mocks.systemMetadata.get.mockResolvedValue({ image: { extractEmbedded: true } });
       mocks.assetJob.getForGenerateThumbnailJob.mockResolvedValue(getForGenerateThumbnail(asset));
 
@@ -1053,9 +1005,7 @@ describe(MediaService.name, () => {
     });
 
     describe('embedded image selection', () => {
-      const asset = AssetFactory.from({ originalFileName: 'file.dng' })
-        .exif({ fileSizeInByte: 5000, profileDescription: 'Adobe RGB', bitsPerSample: 14, orientation: undefined })
-        .build();
+      const asset = AssetFactory.from({ originalFileName: 'file.dng' }).exif().build();
       const smaller = Buffer.from('smaller');
       const large = Buffer.from('large');
 
@@ -1143,9 +1093,7 @@ describe(MediaService.name, () => {
     });
 
     it('should resize original image if embedded image extraction is not enabled', async () => {
-      const asset = AssetFactory.from({ originalFileName: 'file.dng' })
-        .exif({ fileSizeInByte: 5000, profileDescription: 'Adobe RGB', bitsPerSample: 14, orientation: undefined })
-        .build();
+      const asset = AssetFactory.from({ originalFileName: 'file.dng' }).exif().build();
       mocks.systemMetadata.get.mockResolvedValue({ image: { extractEmbedded: false } });
       mocks.assetJob.getForGenerateThumbnailJob.mockResolvedValue(getForGenerateThumbnail(asset));
 
@@ -1162,9 +1110,7 @@ describe(MediaService.name, () => {
 
     it('should process invalid images if enabled', async () => {
       vi.stubEnv('IMMICH_PROCESS_INVALID_IMAGES', 'true');
-      const asset = AssetFactory.from({ originalFileName: 'file.dng' })
-        .exif({ fileSizeInByte: 5000, profileDescription: 'Adobe RGB', bitsPerSample: 14, orientation: undefined })
-        .build();
+      const asset = AssetFactory.from({ originalFileName: 'file.dng' }).exif().build();
 
       mocks.assetJob.getForGenerateThumbnailJob.mockResolvedValue(getForGenerateThumbnail(asset));
 
@@ -1180,9 +1126,7 @@ describe(MediaService.name, () => {
     });
 
     it('should extract full-size JPEG preview from RAW', async () => {
-      const asset = AssetFactory.from({ originalFileName: 'file.dng' })
-        .exif({ fileSizeInByte: 5000, profileDescription: 'Adobe RGB', bitsPerSample: 14, orientation: undefined })
-        .build();
+      const asset = AssetFactory.from({ originalFileName: 'file.dng' }).exif({ orientation: undefined }).build();
 
       mocks.systemMetadata.get.mockResolvedValue({
         image: { fullsize: { enabled: true, format: ImageFormat.Webp }, extractEmbedded: true },
@@ -1217,9 +1161,7 @@ describe(MediaService.name, () => {
     });
 
     it('should convert full-size WEBP preview from JXL preview of RAW', async () => {
-      const asset = AssetFactory.from({ originalFileName: 'file.dng' })
-        .exif({ fileSizeInByte: 5000, profileDescription: 'Adobe RGB', bitsPerSample: 14, orientation: undefined })
-        .build();
+      const asset = AssetFactory.from({ originalFileName: 'file.dng' }).exif({ orientation: undefined }).build();
 
       mocks.systemMetadata.get.mockResolvedValue({
         image: { fullsize: { enabled: true, format: ImageFormat.Webp }, extractEmbedded: true },
@@ -1267,9 +1209,7 @@ describe(MediaService.name, () => {
     });
 
     it('should generate full-size preview directly from RAW images when extractEmbedded is false', async () => {
-      const asset = AssetFactory.from({ originalFileName: 'file.dng' })
-        .exif({ fileSizeInByte: 5000, profileDescription: 'Adobe RGB', bitsPerSample: 14, orientation: undefined })
-        .build();
+      const asset = AssetFactory.from({ originalFileName: 'file.dng' }).exif().build();
 
       mocks.systemMetadata.get.mockResolvedValue({ image: { fullsize: { enabled: true }, extractEmbedded: false } });
       mocks.media.getEmbeddedImages.mockResolvedValue([{ tag: 'JpgFromRaw', buffer: extractedBuffer }]);
@@ -1318,13 +1258,7 @@ describe(MediaService.name, () => {
       mocks.media.getEmbeddedImages.mockResolvedValue([{ tag: 'JpgFromRaw', buffer: extractedBuffer }]);
       mocks.media.getImageMetadata.mockResolvedValue({ width: 3840, height: 2160 });
       // HEIF/HIF image taken by cameras are not web-friendly, only has limited support on Safari.
-      const asset = AssetFactory.from({ originalFileName: 'image.hif' })
-        .exif({
-          fileSizeInByte: 5000,
-          profileDescription: 'Adobe RGB',
-          bitsPerSample: 14,
-        })
-        .build();
+      const asset = AssetFactory.from({ originalFileName: 'image.hif' }).exif().build();
       mocks.assetJob.getForGenerateThumbnailJob.mockResolvedValue(getForGenerateThumbnail(asset));
 
       await sut.handleGenerateThumbnails({ id: asset.id });
@@ -1362,7 +1296,7 @@ describe(MediaService.name, () => {
 
       expect(mocks.media.decodeImage).toHaveBeenCalledOnce();
       expect(mocks.media.decodeImage).toHaveBeenCalledWith(asset.originalPath, {
-        profile: Colorspace.Srgb,
+        profile: Colorspace.P3,
         strict: true,
         size: 1440,
       });
@@ -1382,10 +1316,7 @@ describe(MediaService.name, () => {
       mocks.media.copyTagGroup.mockResolvedValue(true);
 
       const asset = AssetFactory.from({ originalFileName: 'panorama.tif' })
-        .exif({
-          fileSizeInByte: 5000,
-          projectionType: 'EQUIRECTANGULAR',
-        })
+        .exif({ projectionType: 'EQUIRECTANGULAR' })
         .build();
 
       mocks.assetJob.getForGenerateThumbnailJob.mockResolvedValue(getForGenerateThumbnail(asset));
@@ -1394,7 +1325,7 @@ describe(MediaService.name, () => {
 
       expect(mocks.media.decodeImage).toHaveBeenCalledOnce();
       expect(mocks.media.decodeImage).toHaveBeenCalledWith(asset.originalPath, {
-        profile: Colorspace.Srgb,
+        profile: Colorspace.P3,
         orientation: undefined,
         strict: true,
         size: undefined,
@@ -1426,13 +1357,7 @@ describe(MediaService.name, () => {
       mocks.media.getEmbeddedImages.mockResolvedValue([{ tag: 'JpgFromRaw', buffer: extractedBuffer }]);
       mocks.media.getImageMetadata.mockResolvedValue({ width: 3840, height: 2160 });
       // HEIF/HIF image taken by cameras are not web-friendly, only has limited support on Safari.
-      const asset = AssetFactory.from({ originalFileName: 'image.hif' })
-        .exif({
-          fileSizeInByte: 5000,
-          profileDescription: 'Adobe RGB',
-          bitsPerSample: 14,
-        })
-        .build();
+      const asset = AssetFactory.from({ originalFileName: 'image.hif' }).exif().build();
       mocks.assetJob.getForGenerateThumbnailJob.mockResolvedValue(getForGenerateThumbnail(asset));
 
       await sut.handleGenerateThumbnails({ id: asset.id });
@@ -1466,13 +1391,7 @@ describe(MediaService.name, () => {
       });
       mocks.media.getEmbeddedImages.mockResolvedValue([{ tag: 'JpgFromRaw', buffer: extractedBuffer }]);
       mocks.media.getImageMetadata.mockResolvedValue({ width: 3840, height: 2160 });
-      const asset = AssetFactory.from({ originalFileName: 'image.hif' })
-        .exif({
-          fileSizeInByte: 5000,
-          profileDescription: 'Adobe RGB',
-          bitsPerSample: 14,
-        })
-        .build();
+      const asset = AssetFactory.from({ originalFileName: 'image.hif' }).exif().build();
       mocks.assetJob.getForGenerateThumbnailJob.mockResolvedValue(getForGenerateThumbnail(asset));
 
       await sut.handleGenerateThumbnails({ id: asset.id });
@@ -4228,46 +4147,6 @@ describe(MediaService.name, () => {
           outputOptions: expect.arrayContaining(['-c:a', 'copy']),
           twoPass: false,
         }),
-      );
-    });
-  });
-
-  describe('isSRGB', () => {
-    it('should return true for srgb colorspace', () => {
-      expect(sut.isSRGB({ colorspace: 'sRGB' } as ShallowDehydrateObject<Exif>)).toEqual(true);
-    });
-
-    it('should return true for srgb profile description', () => {
-      expect(sut.isSRGB({ profileDescription: 'sRGB v1.31' } as ShallowDehydrateObject<Exif>)).toEqual(true);
-    });
-
-    it('should return true for 8-bit image with no colorspace metadata', () => {
-      expect(sut.isSRGB({ bitsPerSample: 8 } as ShallowDehydrateObject<Exif>)).toEqual(true);
-    });
-
-    it('should return true for image with no colorspace or bit depth metadata', () => {
-      expect(sut.isSRGB({} as Exif)).toEqual(true);
-    });
-
-    it('should return false for non-srgb colorspace', () => {
-      expect(sut.isSRGB({ colorspace: 'Adobe RGB' } as ShallowDehydrateObject<Exif>)).toEqual(false);
-    });
-
-    it('should return false for non-srgb profile description', () => {
-      expect(sut.isSRGB({ profileDescription: 'sP3C' } as ShallowDehydrateObject<Exif>)).toEqual(false);
-    });
-
-    it('should return false for 16-bit image with no colorspace metadata', () => {
-      expect(sut.isSRGB({ bitsPerSample: 16 } as ShallowDehydrateObject<Exif>)).toEqual(false);
-    });
-
-    it('should return true for 16-bit image with sRGB colorspace', () => {
-      expect(sut.isSRGB({ colorspace: 'sRGB', bitsPerSample: 16 } as ShallowDehydrateObject<Exif>)).toEqual(true);
-    });
-
-    it('should return true for 16-bit image with sRGB profile', () => {
-      expect(sut.isSRGB({ profileDescription: 'sRGB', bitsPerSample: 16 } as ShallowDehydrateObject<Exif>)).toEqual(
-        true,
       );
     });
   });
