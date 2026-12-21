@@ -211,7 +211,7 @@ test('saves a promoted partial tag', async ({ api, settle }) => {
 test('keeps the modal open when saving a promoted partial tag fails', async ({ api, settle, logger }) => {
   const assetIds = ['asset-id', 'asset-id2'];
   const onClose = await setup(api, settle, assetIds, [{ tagId: simpleTag.id, assetIds: ['asset-id'] }]);
-  api.on({ bulkTagAssets: () => ({ status: 500, json: { message: 'Failed', statusCode: 500 } }) });
+  api.on({ bulkTagAssets: () => ({ status: 500, json: { message: 'Failed' } }) });
   await openOptions();
   await options().first().click();
   await saveChanges();
@@ -268,7 +268,7 @@ test('keeps the modal open when untagging fails after tagging', async ({ api, se
   const addedTag = factory.tag({ id: 'tag-id-added', name: 'TagAdded', value: 'TagAdded' });
   const assetIds = ['asset-id'];
   const onClose = await setup(api, settle, assetIds, [{ tagId: simpleTag.id, assetIds }], [...tags, addedTag]);
-  api.on({ bulkUntagAssets: () => ({ status: 500, json: { message: 'Failed', statusCode: 500 } }) });
+  api.on({ bulkUntagAssets: () => ({ status: 500, json: { message: 'Failed' } }) });
   await page.getByTestId('tag-pill-remove-button').nth(0).click();
   await openOptions();
   await page.getByRole('option', { name: addedTag.value }).click();

@@ -96,7 +96,7 @@ checksum = "fca67ba5d317924c02180c576157afd54babe48a76ebc66ce6d34bb8ba08308e"
 dependencies = [
  "byte-slice-cast",
  "bytes",
- "num-derive",
+ "num-derive 0.4.2",
  "num-rational",
  "num-traits",
 ]
@@ -227,9 +227,9 @@ dependencies = [
 name = "codecs"
 version = "0.1.0"
 dependencies = [
- "jxl",
+ "jxl 0.8.0 (git+https://github.com/libjxl/jxl-rs?rev=0ee37c8edbdae88c3d3e523e663f2e864ff1257d)",
  "libc",
- "moxcms 0.9.2",
+ "moxcms 0.9.3",
  "mp4parse",
  "napi",
  "napi-derive",
@@ -720,16 +720,41 @@ dependencies = [
 [[package]]
 name = "jxl"
 version = "0.8.0"
+source = "git+https://github.com/libjxl/jxl-rs?rev=0ee37c8edbdae88c3d3e523e663f2e864ff1257d#0ee37c8edbdae88c3d3e523e663f2e864ff1257d"
+dependencies = [
+ "array-init",
+ "byteorder",
+ "jxl_macros 0.8.0 (git+https://github.com/libjxl/jxl-rs?rev=0ee37c8edbdae88c3d3e523e663f2e864ff1257d)",
+ "jxl_simd 0.8.0 (git+https://github.com/libjxl/jxl-rs?rev=0ee37c8edbdae88c3d3e523e663f2e864ff1257d)",
+ "jxl_transforms 0.8.0 (git+https://github.com/libjxl/jxl-rs?rev=0ee37c8edbdae88c3d3e523e663f2e864ff1257d)",
+ "num-derive 0.5.1",
+ "num-traits",
+ "thiserror",
+]
+
+[[package]]
+name = "jxl"
+version = "0.8.0"
 source = "git+https://github.com/libjxl/jxl-rs?rev=ec28da9a904112d1838a0a838a054c61e8d9cea2#ec28da9a904112d1838a0a838a054c61e8d9cea2"
 dependencies = [
  "array-init",
  "byteorder",
- "jxl_macros",
- "jxl_simd",
- "jxl_transforms",
- "num-derive",
+ "jxl_macros 0.8.0 (git+https://github.com/libjxl/jxl-rs?rev=ec28da9a904112d1838a0a838a054c61e8d9cea2)",
+ "jxl_simd 0.8.0 (git+https://github.com/libjxl/jxl-rs?rev=ec28da9a904112d1838a0a838a054c61e8d9cea2)",
+ "jxl_transforms 0.8.0 (git+https://github.com/libjxl/jxl-rs?rev=ec28da9a904112d1838a0a838a054c61e8d9cea2)",
+ "num-derive 0.4.2",
  "num-traits",
  "thiserror",
+]
+
+[[package]]
+name = "jxl_macros"
+version = "0.8.0"
+source = "git+https://github.com/libjxl/jxl-rs?rev=0ee37c8edbdae88c3d3e523e663f2e864ff1257d#0ee37c8edbdae88c3d3e523e663f2e864ff1257d"
+dependencies = [
+ "proc-macro2",
+ "quote",
+ "syn 3.0.4",
 ]
 
 [[package]]
@@ -745,14 +770,27 @@ dependencies = [
 [[package]]
 name = "jxl_simd"
 version = "0.8.0"
+source = "git+https://github.com/libjxl/jxl-rs?rev=0ee37c8edbdae88c3d3e523e663f2e864ff1257d#0ee37c8edbdae88c3d3e523e663f2e864ff1257d"
+
+[[package]]
+name = "jxl_simd"
+version = "0.8.0"
 source = "git+https://github.com/libjxl/jxl-rs?rev=ec28da9a904112d1838a0a838a054c61e8d9cea2#ec28da9a904112d1838a0a838a054c61e8d9cea2"
+
+[[package]]
+name = "jxl_transforms"
+version = "0.8.0"
+source = "git+https://github.com/libjxl/jxl-rs?rev=0ee37c8edbdae88c3d3e523e663f2e864ff1257d#0ee37c8edbdae88c3d3e523e663f2e864ff1257d"
+dependencies = [
+ "jxl_simd 0.8.0 (git+https://github.com/libjxl/jxl-rs?rev=0ee37c8edbdae88c3d3e523e663f2e864ff1257d)",
+]
 
 [[package]]
 name = "jxl_transforms"
 version = "0.8.0"
 source = "git+https://github.com/libjxl/jxl-rs?rev=ec28da9a904112d1838a0a838a054c61e8d9cea2#ec28da9a904112d1838a0a838a054c61e8d9cea2"
 dependencies = [
- "jxl_simd",
+ "jxl_simd 0.8.0 (git+https://github.com/libjxl/jxl-rs?rev=ec28da9a904112d1838a0a838a054c61e8d9cea2)",
 ]
 
 [[package]]
@@ -878,17 +916,17 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "bb85c154ba489f01b25c0d36ae69a87e4a1c73a72631fc6c0eb6dde34a73e44b"
 dependencies = [
  "num-traits",
- "pxfm",
+ "pxfm 0.1.30",
 ]
 
 [[package]]
 name = "moxcms"
-version = "0.9.2"
+version = "0.9.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "561875e11b3d8618524f974f85e4bbd05a64a112b8f7541ffcc236b5166c0564"
+checksum = "4f3bde630df94effd8757e7c27b9d9871141a5f79f1b39727c7ace2e47c5a0bf"
 dependencies = [
  "num-traits",
- "pxfm",
+ "pxfm 0.2.2",
 ]
 
 [[package]]
@@ -997,8 +1035,8 @@ name = "native_core"
 version = "0.1.0"
 dependencies = [
  "codecs",
- "jxl",
- "moxcms 0.9.2",
+ "jxl 0.8.0 (git+https://github.com/libjxl/jxl-rs?rev=0ee37c8edbdae88c3d3e523e663f2e864ff1257d)",
+ "moxcms 0.9.3",
  "napi",
  "napi-derive",
  "rawler",
@@ -1082,6 +1120,17 @@ dependencies = [
  "proc-macro2",
  "quote",
  "syn 2.0.119",
+]
+
+[[package]]
+name = "num-derive"
+version = "0.5.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "e4e98dc3b890f6c23a0f9d3d491a2823d0dea0fa656302a13dd225fa924112a8"
+dependencies = [
+ "proc-macro2",
+ "quote",
+ "syn 3.0.4",
 ]
 
 [[package]]
@@ -1197,12 +1246,12 @@ checksum = "57c0d7b74b563b49d38dae00a0c37d4d6de9b432382b2892f0574ddcae73fd0a"
 
 [[package]]
 name = "pic-scale"
-version = "0.7.14"
+version = "0.7.16"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "d76fd225dc3b8f089eaac369a74f57f557faffbd5da109ddd4e011010ab3ca10"
+checksum = "6be16df0714c597074c31b3af11047bda1e9ec51a561af389317e05f3f79dd16"
 dependencies = [
  "num-traits",
- "pxfm",
+ "pxfm 0.2.2",
 ]
 
 [[package]]
@@ -1240,6 +1289,12 @@ name = "pxfm"
 version = "0.1.30"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "d55d956fa96f5ec02be2e13af0e20391a5aa83d6a074e3ad368959d0fab299ea"
+
+[[package]]
+name = "pxfm"
+version = "0.2.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "9d5207175643fe365c695fd1305b42d6092df342c55a9e9468fed7f65b6ad54f"
 
 [[package]]
 name = "quick_cache"
@@ -1313,7 +1368,7 @@ dependencies = [
  "hex",
  "image",
  "itertools",
- "jxl",
+ "jxl 0.8.0 (git+https://github.com/libjxl/jxl-rs?rev=ec28da9a904112d1838a0a838a054c61e8d9cea2)",
  "lazy_static",
  "libflate",
  "libloading 0.8.9",
@@ -1384,7 +1439,7 @@ name = "rs-vips"
 version = "0.7.0"
 source = "git+https://github.com/mertalev/rs-vips?rev=9bfc47697b704957fce3514e49acdfa60e312cd2#9bfc47697b704957fce3514e49acdfa60e312cd2"
 dependencies = [
- "num-derive",
+ "num-derive 0.4.2",
  "num-traits",
  "pkg-config",
 ]

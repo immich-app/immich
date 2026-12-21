@@ -1,7 +1,6 @@
 <script lang="ts">
   import { scrollMemoryClearer } from '#lib/actions/scroll-memory.svelte.ts';
   import ActionMenuItem from '#lib/components/ActionMenuItem.svelte';
-  import HeaderActionButton from '#lib/components/HeaderActionButton.svelte';
   import OnEvents from '#lib/components/OnEvents.svelte';
   import AlbumMap from '#lib/components/album-page/AlbumMap.svelte';
   import AlbumSummary from '#lib/components/album-page/AlbumSummary.svelte';
@@ -525,8 +524,8 @@
           {/snippet}
 
           {#snippet trailing()}
-            <HeaderActionButton action={Upload} />
-            <HeaderActionButton action={AddAssets} />
+            <ActionButton action={Upload} type="button" />
+            <ActionButton action={AddAssets} type="button" />
           {/snippet}
         </ControlAppBar>
       {/if}

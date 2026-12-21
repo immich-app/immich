@@ -391,7 +391,7 @@ export type JobItem =
   // Library Management
   | { name: JobName.LibrarySyncFiles; data: ILibraryFileJob }
   | { name: JobName.LibrarySyncFilesQueueAll; data: IEntityJob }
-  | { name: JobName.LibraryRemoveAsset; data: ILibraryFileJob }
+  | { name: JobName.LibraryOfflineAssets; data: ILibraryFileJob }
   | { name: JobName.LibraryDelete; data: IEntityJob }
   | { name: JobName.LibraryScanQueueAll; data?: IBaseJob }
   | { name: JobName.LibraryDeleteCheck; data: IBaseJob }

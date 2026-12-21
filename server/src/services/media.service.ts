@@ -10,7 +10,6 @@ import {
   AssetType,
   AssetVisibility,
   AudioCodec,
-  Colorspace,
   ImageFormat,
   ImmichWorker,
   JobName,
@@ -268,10 +267,10 @@ export class MediaService extends BaseService {
         !mimeTypes.isWebSupportedImage(asset.originalPath)) ||
       useEdits;
     const isConvertFullsize =
-      isGenerateFullsize && (!extracted || !mimeTypes.isWebSupportedImage(` .${extracted.format}`));
+      isGenerateFullsize && (useEdits || !extracted || !mimeTypes.isWebSupportedImage(` .${extracted.format}`));
 
     const bitmap = await this.mediaRepository.decodeImage(extracted ? extracted.buffer : asset.originalPath, {
-      profile: this.isSRGB(asset.exifInfo) ? Colorspace.Srgb : image.colorspace,
+      profile: image.colorspace,
       strict: process.env.IMMICH_PROCESS_INVALID_IMAGES !== 'true',
       size: isConvertFullsize ? undefined : image.preview.size,
       // only specify orientation to extracted images which don't have EXIF orientation data
@@ -284,15 +283,14 @@ export class MediaService extends BaseService {
       bitmap,
       convertFullsize: isConvertFullsize,
       generateFullsize: isGenerateFullsize,
-      isTransparent: bitmap.isTransparent,
     };
   }
 
   private async generateImageThumbnails(asset: ThumbnailAsset, { image }: SystemConfig, useEdits: boolean = false) {
-    // Handle embedded preview extraction for RAW files
     const original = await this.extractOriginalImage(asset, image, useEdits);
     using bitmap = original.bitmap;
-    const { generateFullsize, convertFullsize, extracted, isTransparent } = original;
+    const { generateFullsize, convertFullsize, extracted } = original;
+    const { isTransparent } = bitmap;
 
     const previewFormat = image.preview.format;
     this.warnOnTransparencyLoss(isTransparent, previewFormat, asset.id);
@@ -316,7 +314,6 @@ export class MediaService extends BaseService {
     });
     this.storageCore.ensureFolders(previewFile.path);
 
-    // generate final images
     const baseOptions = { edits: useEdits ? asset.edits : [] };
     const thumbnailOptions = {
       ...image.thumbnail,
@@ -342,7 +339,6 @@ export class MediaService extends BaseService {
     if (convertFullsize) {
       const fullsizeFormat = image.fullsize.format;
       this.warnOnTransparencyLoss(isTransparent, fullsizeFormat, asset.id);
-      // convert a new fullsize image from the same source as the thumbnail
       fullsizeFile = this.getImageFile(asset, {
         fileType: AssetFileType.FullSize,
         format: fullsizeFormat,
@@ -369,17 +365,8 @@ export class MediaService extends BaseService {
         isProgressive: !!image.fullsize.progressive && image.fullsize.format === ImageFormat.Jpeg,
         isTransparent,
       });
-      this.storageCore.ensureFolders(fullsizeFile.path);
-
-      // Write the buffer to disk with essential EXIF data
       await this.storageRepository.createOrOverwriteFile(fullsizeFile.path, extracted.buffer);
-      await this.mediaRepository.writeExif(
-        {
-          orientation: asset.exifInfo.orientation,
-          colorspace: asset.exifInfo.colorspace,
-        },
-        fullsizeFile.path,
-      );
+      await this.mediaRepository.writeExif({ orientation: asset.exifInfo.orientation }, fullsizeFile.path);
     }
 
     const outputs = await Promise.all(promises);
@@ -755,26 +742,6 @@ export class MediaService extends BaseService {
     const name = (formatLongName ? formatLongNameMapping[formatLongName] : undefined) ?? (formatName as VideoContainer);
 
     return isFragmented || (name !== VideoContainer.Mp4 && !ffmpegConfig.acceptedContainers.includes(name));
-  }
-
-  isSRGB({
-    colorspace,
-    profileDescription,
-    bitsPerSample,
-  }: {
-    colorspace: string | null;
-    profileDescription: string | null;
-    bitsPerSample: number | null;
-  }): boolean {
-    if (colorspace || profileDescription) {
-      return [colorspace, profileDescription].some((s) => s?.toLowerCase().includes('srgb'));
-    }
-    if (bitsPerSample) {
-      // assume sRGB for 8-bit images with no color profile or colorspace metadata
-      return bitsPerSample === 8;
-    }
-    // assume sRGB for images with no relevant metadata
-    return true;
   }
 
   private parseBitrateToBps(bitrateString: string) {

@@ -3,8 +3,8 @@
   import WorkflowAddStepModal from '#lib/modals/WorkflowAddStepModal.svelte';
   import WorkflowEditStepModal from '#lib/modals/WorkflowEditStepModal.svelte';
   import WorkflowTriggerPicker from '#lib/modals/WorkflowTriggerPicker.svelte';
-  import { createMutation, createPreloadedQuery } from '#lib/queries/client.ts';
-  import { getWorkflowQuery, updateWorkflowMutation } from '#lib/queries/workflow.query.ts';
+  import { createMutation, createPreloadedQuery, queryClient } from '#lib/queries/client.ts';
+  import { getWorkflowQuery, searchWorkflowsQuery, updateWorkflowMutation } from '#lib/queries/workflow.query.ts';
   import { Route } from '#lib/route.ts';
   import { getWorkflowActions } from '#lib/services/workflow.service.ts';
   import { getTriggerDescription, getTriggerName } from '#lib/utils/workflow.ts';
@@ -218,6 +218,9 @@
     }
   };
 
+  const isDeleted = () =>
+    !(queryClient.getQueryData(searchWorkflowsQuery().queryKey)?.some((workflow) => workflow.id === id) ?? true);
+
   const saveWorkflow = () => {
     if (!hasChanges || updateWorkflow.isPending) {
       return;
@@ -231,7 +234,7 @@
   beforeNavigate(({ cancel, to, willUnload, shallow, type }) => {
     if (shallow && type === 'goto') return;
 
-    if (!hasChanges || allowNavigation) {
+    if (!hasChanges || allowNavigation || isDeleted()) {
       return;
     }
 

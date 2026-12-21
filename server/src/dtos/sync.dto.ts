@@ -14,7 +14,7 @@ import {
   UserAvatarColorSchema,
   UserMetadataKeySchema,
 } from 'src/enum.js';
-import { isoDatetimeToDate } from 'src/validation.js';
+import { dimensionSchema, isoDatetimeToDate } from 'src/validation.js';
 
 const SyncUserV1Schema = z
   .object({
@@ -87,8 +87,8 @@ export class SyncAssetV1 extends createZodDto({
   livePhotoVideoId: z.string().nullable().describe('Live photo video ID'),
   stackId: z.string().nullable().describe('Stack ID'),
   libraryId: z.string().nullable().describe('Library ID'),
-  width: z.int().nullable().describe('Asset width'),
-  height: z.int().nullable().describe('Asset height'),
+  width: dimensionSchema.nullable().describe('Asset width'),
+  height: dimensionSchema.nullable().describe('Asset height'),
   isEdited: z.boolean().describe('Is edited'),
 }) {}
 
@@ -111,8 +111,8 @@ export class SyncAssetV2 extends createZodDto({
   livePhotoVideoId: z.string().nullable().describe('Live photo video ID'),
   stackId: z.string().nullable().describe('Stack ID'),
   libraryId: z.string().nullable().describe('Library ID'),
-  width: z.int().nullable().describe('Asset width'),
-  height: z.int().nullable().describe('Asset height'),
+  width: dimensionSchema.nullable().describe('Asset width'),
+  height: dimensionSchema.nullable().describe('Asset height'),
   isEdited: z.boolean().describe('Is edited'),
 }) {}
 
@@ -123,8 +123,8 @@ class SyncAssetDeleteV1 extends createZodDto({ assetId: z.uuidv4().describe('Ass
 export class SyncAssetExifV1 extends createZodDto({
   assetId: z.uuidv4().describe('Asset ID'),
   description: z.string().nullable().describe('Description'),
-  exifImageWidth: z.int().nullable().describe('Exif image width'),
-  exifImageHeight: z.int().nullable().describe('Exif image height'),
+  exifImageWidth: dimensionSchema.nullable().describe('Exif image width'),
+  exifImageHeight: dimensionSchema.nullable().describe('Exif image height'),
   fileSizeInByte: z.int().nullable().describe('File size in byte'),
   orientation: z.string().nullable().describe('Orientation'),
   dateTimeOriginal: isoDatetimeToDate.nullable().describe('Date time original'),

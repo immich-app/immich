@@ -379,6 +379,7 @@ const createTimeline = (page: Page, data: MockData) => {
       archive: () => menuItem('to_archive'),
       unarchive: () => menuItem('unarchive'),
       trash: () => menuItem('delete'),
+      permanentlyDelete: () => menuItem('permanently_delete'),
       changeDate: () => menuItem('change_date'),
       changeDescription: () => menuItem('change_description'),
       changeLocation: () => menuItem('change_location'),
@@ -410,6 +411,7 @@ const createTimeline = (page: Page, data: MockData) => {
     changeDate: {
       dateInput: page.getByLabel('date_and_time', { exact: true }),
       timezoneInput: page.getByLabel('timezone', { exact: true }),
+      clearTimezoneButton: page.getByRole('dialog').getByRole('button', { name: 'clear_value', exact: true }),
       offsetSwitch: page.getByTestId('edit-by-offset-switch'),
       daysInput: page.getByPlaceholder('days', { exact: true }),
       hoursInput: page.getByPlaceholder('hours', { exact: true }),
