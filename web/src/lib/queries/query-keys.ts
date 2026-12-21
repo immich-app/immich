@@ -64,6 +64,7 @@ export const QueryKeys = {
   albums: (...params: [{ assetId?: string }?]) => ['albums', ...params],
   albumStatistics: () => [...QueryKeys.albums(), 'statistics'],
   album: ({ id }: IdParams) => [...QueryKeys.albums(), id],
+  albumContributions: ({ id }: IdParams) => [...QueryKeys.album({ id }), 'contributions'],
   albumMapMarkers: ({ id }: IdParams) => [...QueryKeys.album({ id }), 'map-markers'],
 
   // api keys
