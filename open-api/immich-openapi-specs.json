@@ -21321,6 +21321,10 @@
       },
       "AdminConfigServerDto": {
         "properties": {
+          "castReceiverAppId": {
+            "description": "Google Cast receiver application ID",
+            "type": "string"
+          },
           "externalDomain": {
             "description": "External domain",
             "type": "string"
@@ -21335,6 +21339,7 @@
           }
         },
         "required": [
+          "castReceiverAppId",
           "externalDomain",
           "loginPageMessage",
           "publicUsers"
@@ -30198,6 +30203,10 @@
       },
       "ServerConfigDto": {
         "properties": {
+          "castReceiverAppId": {
+            "description": "Google Cast receiver application ID",
+            "type": "string"
+          },
           "externalDomain": {
             "description": "External domain URL",
             "type": "string"
@@ -30259,6 +30268,7 @@
           }
         },
         "required": [
+          "castReceiverAppId",
           "externalDomain",
           "isInitialized",
           "isOnboarded",
@@ -36622,6 +36632,10 @@
       },
       "UserConfigServerDto": {
         "properties": {
+          "castReceiverAppId": {
+            "description": "Google Cast receiver application ID",
+            "type": "string"
+          },
           "externalDomain": {
             "description": "External domain",
             "type": "string"
@@ -36636,6 +36650,7 @@
           }
         },
         "required": [
+          "castReceiverAppId",
           "externalDomain",
           "loginPageMessage",
           "publicUsers"

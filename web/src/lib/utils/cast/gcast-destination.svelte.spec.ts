@@ -4,12 +4,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 const mocks = vi.hoisted(() => ({
   auth: { authenticated: true, preferences: { cast: { gCastEnabled: true } } },
   local: { castReceiverAppId: '' },
+  server: { castReceiverAppId: '' },
   setOptions: vi.fn(),
   addEventListener: vi.fn(),
 }));
 
 vi.mock('#lib/managers/auth-manager.svelte.ts', () => ({ authManager: mocks.auth }));
 vi.mock('#lib/managers/user-preferences-manager.svelte.ts', () => ({ userPreferencesManager: mocks.local }));
+vi.mock('#lib/queries/client.ts', () => ({ readPreloadedQuery: () => mocks.server }));
 vi.mock('#lib/managers/cast-manager.svelte.ts', () => ({
   CastDestinationType: { GCAST: 'gcast' },
   CastState: { IDLE: 'IDLE', BUFFERING: 'BUFFERING' },
@@ -30,6 +32,7 @@ describe('custom receiver selection', () => {
     mocks.auth.authenticated = true;
     mocks.auth.preferences.cast.gCastEnabled = true;
     mocks.local.castReceiverAppId = '';
+    mocks.server.castReceiverAppId = '';
     mocks.setOptions.mockClear();
     mocks.addEventListener.mockClear();
     document.body.replaceChildren();
@@ -76,14 +79,22 @@ describe('custom receiver selection', () => {
     vi.useRealTimers();
   });
 
-  it('launches the locally configured receiver', async () => {
-    mocks.local.castReceiverAppId = ' SERVER01 ';
+  it('launches the server-configured receiver', async () => {
+    mocks.server.castReceiverAppId = ' SERVER01 ';
     expect(await initialize()).toBe(true);
     expect(mocks.setOptions).toHaveBeenCalledWith({ receiverApplicationId: 'SERVER01', autoJoinPolicy: 'origin' });
   });
 
+  it('uses the local override before the server setting', async () => {
+    mocks.server.castReceiverAppId = 'SERVER01';
+    mocks.local.castReceiverAppId = ' LOCAL001 ';
+    expect(await initialize()).toBe(true);
+    expect(mocks.setOptions).toHaveBeenCalledWith({ receiverApplicationId: 'LOCAL001', autoJoinPolicy: 'origin' });
+  });
+
   it('does not load Google scripts or choose a receiver when no ID is configured', async () => {
     mocks.local.castReceiverAppId = ' '.repeat(3);
+    mocks.server.castReceiverAppId = ' ';
     expect(await new GCastDestination().initialize()).toBe(false);
     expect(document.body.append).not.toHaveBeenCalled();
     expect(mocks.setOptions).not.toHaveBeenCalled();

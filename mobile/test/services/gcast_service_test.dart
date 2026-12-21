@@ -14,11 +14,13 @@ import 'package:immich_mobile/domain/services/store.service.dart';
 import 'package:immich_mobile/entities/store.entity.dart';
 import 'package:immich_mobile/infrastructure/repositories/settings.repository.dart';
 import 'package:immich_mobile/infrastructure/repositories/store.repository.dart';
+import 'package:immich_mobile/models/server_info/server_config.model.dart';
 import 'package:immich_mobile/models/sessions/session_create_response.model.dart';
 import 'package:immich_mobile/providers/infrastructure/settings.provider.dart';
 import 'package:immich_mobile/repositories/gcast.repository.dart';
 import 'package:immich_mobile/repositories/sessions_api.repository.dart';
 import 'package:immich_mobile/services/gcast.service.dart';
+import 'package:immich_mobile/services/server_info.service.dart';
 import 'package:mocktail/mocktail.dart';
 
 import '../unit/factories/remote_asset_factory.dart';
@@ -42,6 +44,8 @@ class _RecordingCastRepository extends GCastRepository {
 }
 
 class _MockSessionsAPIRepository extends Mock implements SessionsAPIRepository {}
+
+class _MockServerInfoService extends Mock implements ServerInfoService {}
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -314,13 +318,25 @@ void main() {
     expect(repository.launchedAppId, 'A2AE3577');
   });
   group('client configuration', () {
-    Future<void> useConfig(AppConfig config) async {
+    Future<void> useConfig(AppConfig config, {String serverReceiverAppId = ''}) async {
       repository = _RecordingCastRepository();
+      final serverInfo = _MockServerInfoService();
+      when(serverInfo.getServerConfig).thenAnswer(
+        (_) async => ServerConfig(
+          castReceiverAppId: serverReceiverAppId,
+          trashDays: 30,
+          oauthButtonText: '',
+          externalDomain: '',
+          mapDarkStyleUrl: '',
+          mapLightStyleUrl: '',
+        ),
+      );
       final container = ProviderContainer(
         overrides: [
           appConfigProvider.overrideWithValue(config),
           gCastRepositoryProvider.overrideWithValue(repository),
           sessionsAPIRepositoryProvider.overrideWithValue(_MockSessionsAPIRepository()),
+          serverInfoServiceProvider.overrideWithValue(serverInfo),
         ],
       );
       addTearDown(container.dispose);
@@ -328,12 +344,20 @@ void main() {
       await service.connect(device);
     }
 
-    test('uses the local receiver override', () async {
-      await useConfig(const AppConfig(castEnabled: true, castReceiverAppId: ' LOCAL001 '));
+    test('uses the server receiver by default', () async {
+      await useConfig(const AppConfig(castEnabled: true), serverReceiverAppId: ' SERVER01 ');
+      expect(repository.launchedAppId, 'SERVER01');
+    });
+
+    test('local override wins over the server receiver', () async {
+      await useConfig(
+        const AppConfig(castEnabled: true, castReceiverAppId: ' LOCAL001 '),
+        serverReceiverAppId: 'SERVER01',
+      );
       expect(repository.launchedAppId, 'LOCAL001');
     });
 
-    test('requires a local receiver override', () async {
+    test('requires a receiver from the server or a local override', () async {
       await expectLater(useConfig(const AppConfig(castEnabled: true, castReceiverAppId: '   ')), throwsStateError);
       expect(repository.launchedAppId, isNull);
     });

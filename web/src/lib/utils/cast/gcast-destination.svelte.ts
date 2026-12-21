@@ -6,6 +6,8 @@ import {
   type ICastDestination,
 } from '#lib/managers/cast-manager.svelte.ts';
 import { userPreferencesManager } from '#lib/managers/user-preferences-manager.svelte.ts';
+import { readPreloadedQuery } from '#lib/queries/client.ts';
+import { getServerConfigQuery } from '#lib/queries/server-info.query.ts';
 import { getCastHlsUrl, withCastSession } from '#lib/utils/cast/cast-url.ts';
 import { PHOTO_NAMESPACE, createPhotoMessage, isPhotoReceiver } from '#lib/utils/cast/photo-message.ts';
 import 'chromecast-caf-sender';
@@ -15,7 +17,11 @@ const FRAMEWORK_LINK = 'https://www.gstatic.com/cv/js/sender/v1/cast_sender.js?l
 
 export class GCastDestination implements ICastDestination {
   private get customReceiverAppId(): string | undefined {
-    return userPreferencesManager.castReceiverAppId.trim() || undefined;
+    return (
+      userPreferencesManager.castReceiverAppId.trim() ||
+      readPreloadedQuery(getServerConfigQuery()).castReceiverAppId.trim() ||
+      undefined
+    );
   }
   type = CastDestinationType.GCAST;
   isAvailable = $state<boolean>(false);

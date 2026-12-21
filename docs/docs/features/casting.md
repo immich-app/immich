@@ -6,11 +6,11 @@ Immich supports Google's Cast protocol so that photos and videos can be cast to 
 
 Google Cast support is disabled by default. The web UI uses Google-provided scripts and must retrieve them from Google servers when the page loads. This is a privacy concern for some and is thus opt-in.
 
-Casting requires a custom receiver application ID. See [receiver setup](../developer/casting.md#local-development).
+Casting requires a custom receiver application ID. An administrator sets it in `Administration > Settings > Server Settings > Cast receiver application ID`, and the web and mobile apps use it for everyone on the server. See [receiver setup](../developer/casting.md#local-development).
 
 Enable casting on the web through `Account Settings > Features > Cast > Google Cast`, or on mobile through `Settings > Cast > Enable Google Cast on this device`. You need to enable this setting on every client you want to cast from; it does not carry across devices.
 
-The web and mobile settings screens provide local receiver application ID overrides for development and troubleshooting. Set an ID in each client where you want to cast; these overrides are not sent to the server.
+The web and mobile settings screens also provide local receiver application ID overrides for development and troubleshooting. An override applies only to that browser or device, takes precedence over the server setting, and is not sent to the server.
 
 <img src={require('./img/gcast-enable.webp').default} width="70%" title='Enable Google Cast Support' />
 

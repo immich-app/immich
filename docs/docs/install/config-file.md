@@ -251,6 +251,7 @@ The default configuration looks like this:
   },
   "server": {
     "externalDomain": "",
+    "castReceiverAppId": "",
     "loginPageMessage": "",
     "publicUsers": true
   },

@@ -393,6 +393,8 @@ export type AdminConfigReverseGeocodingDto = {
     enabled: boolean;
 };
 export type AdminConfigServerDto = {
+    /** Google Cast receiver application ID */
+    castReceiverAppId: string;
     /** External domain */
     externalDomain: string;
     /** Login page message */
@@ -1776,6 +1778,8 @@ export type UserConfigReverseGeocodingDto = {
     enabled: boolean;
 };
 export type UserConfigServerDto = {
+    /** Google Cast receiver application ID */
+    castReceiverAppId: string;
     /** External domain */
     externalDomain: string;
     /** Login page message */
@@ -2980,6 +2984,8 @@ export type ServerApkLinksDto = {
     x86_64: string;
 };
 export type ServerConfigDto = {
+    /** Google Cast receiver application ID */
+    castReceiverAppId: string;
     /** External domain URL */
     externalDomain: string;
     /** Whether the server has been initialized */

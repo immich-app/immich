@@ -217,7 +217,7 @@
               label={$t('cast_receiver_app_id_override')}
               description={$t('cast_receiver_app_id_override_description')}
             >
-              <Input bind:value={castReceiverAppId} />
+              <Input bind:value={castReceiverAppId} placeholder={config.server.castReceiverAppId} />
             </Field>
           </div>
         </SettingAccordion>
