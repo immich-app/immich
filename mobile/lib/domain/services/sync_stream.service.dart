@@ -3,9 +3,9 @@
 import 'dart:async';
 import 'dart:convert';
 
-import 'package:immich_mobile/domain/models/asset/base_asset.model.dart';
 import 'package:immich_mobile/domain/models/store.model.dart';
 import 'package:immich_mobile/domain/models/sync_event.model.dart';
+import 'package:immich_mobile/domain/utils/trash_local_assets.dart';
 import 'package:immich_mobile/entities/store.entity.dart';
 import 'package:immich_mobile/extensions/platform_extensions.dart';
 import 'package:immich_mobile/infrastructure/repositories/local_asset.repository.dart';
@@ -218,7 +218,7 @@ class SyncStreamService {
       case SyncEntityType.assetDeleteV1:
         final remoteSyncAssets = data.cast<SyncAssetDeleteV1>();
         if (CurrentPlatform.isAndroid && Store.get(StoreKey.manageLocalMediaAndroid, false)) {
-          await _syncAssetDeletion(remoteSyncAssets.map((e) => e.assetId).toList());
+          return _syncAssetDeletion(remoteSyncAssets);
         }
         return _syncStreamRepository.deleteAssetsV1(remoteSyncAssets);
       case SyncEntityType.assetExifV1:
@@ -508,30 +508,19 @@ class SyncStreamService {
     }
   }
 
-  Future<void> _handleRemoteDeleted(Iterable<String> remoteIds) async {
+  Future<bool> _handleRemoteDeleted(Iterable<String> remoteIds) async {
     if (remoteIds.isEmpty) {
-      return Future.value();
-    } else {
-      final localAssetsToTrash = await _localAssetRepository.getAssetsFromBackupAlbums(remoteIds);
-      if (localAssetsToTrash.isNotEmpty) {
-        await _trashLocalAssets(localAssetsToTrash);
-      } else {
-        _logger.info("No assets found in backup-enabled albums for remote assets: $remoteIds");
-      }
+      return true;
     }
-  }
 
-  Future<void> _trashLocalAssets(Map<String, List<LocalAsset>> localAssetsToTrash) async {
-    final localIds = localAssetsToTrash.values.expand((assets) => assets).map((asset) => asset.id).toList();
-    _logger.info("Moving to trash ${localIds.join(", ")} assets");
-    final movedIds = await _assetMediaRepository.deleteAll(localIds);
-    if (movedIds.isNotEmpty) {
-      final movedAssetsByAlbum = localAssetsToTrash.map(
-        (albumId, assets) => MapEntry(albumId, assets.where((asset) => movedIds.contains(asset.id)).toList()),
-      )..removeWhere((_, assets) => assets.isEmpty);
-
-      await _trashedLocalAssetRepository.trashLocalAsset(movedAssetsByAlbum);
-    }
+    final assets = await _localAssetRepository.getAssetsFromBackupAlbums(remoteIds);
+    return trashLocalAssetsInBatches(
+      assets,
+      media: _assetMediaRepository,
+      trash: _trashedLocalAssetRepository,
+      isCancelled: () => isCancelled,
+      log: _logger,
+    );
   }
 
   Future<void> _applyRemoteRestoreToLocal() async {
@@ -550,16 +539,23 @@ class SyncStreamService {
       return;
     }
 
-    await _handleRemoteDeleted(remoteIds);
-    await _applyRemoteRestoreToLocal();
+    await withTrashSyncLock(() async {
+      await _handleRemoteDeleted(remoteIds);
+      await _applyRemoteRestoreToLocal();
+    }, isCancelled: () => isCancelled);
   }
 
-  Future<void> _syncAssetDeletion(List<String> remoteIds) async {
+  Future<void> _syncAssetDeletion(Iterable<SyncAssetDeleteV1> remoteAssets) async {
     if (!(await _permissionRepository.hasManageMediaPermission())) {
       _logger.warning("Syncing asset deletion cannot proceed because MANAGE_MEDIA permission is missing");
-      return;
+      return _syncStreamRepository.deleteAssetsV1(remoteAssets);
     }
 
-    await _handleRemoteDeleted(remoteIds);
+    await withTrashSyncLock(() async {
+      if (!await _handleRemoteDeleted(remoteAssets.map((e) => e.assetId))) {
+        throw StateError('Cannot remove remote assets before device trash completes');
+      }
+      await _syncStreamRepository.deleteAssetsV1(remoteAssets);
+    }, isCancelled: () => isCancelled);
   }
 }

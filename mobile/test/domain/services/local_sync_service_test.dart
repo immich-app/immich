@@ -173,6 +173,33 @@ void main() {
       expect(trashArgs['album-a'], [localAssetToTrash]);
     });
 
+    test('waits for each trash write and keeps album links without repeating a media ID', () async {
+      final assets = List.generate(3597, (i) => LocalAssetStub.image1.copyWith(id: '$i'));
+      when(
+        () => mockTrashedLocalAssetRepository.getToTrash(),
+      ).thenAnswer((_) async => {'a': assets.take(2000).toList(), 'b': assets.skip(1999).toList()});
+      final saved = <Map<String, List<LocalAsset>>>[];
+      when(() => mockTrashedLocalAssetRepository.trashLocalAsset(any())).thenAnswer((call) async {
+        await Future<void>.delayed(Duration.zero);
+        saved.add(call.positionalArguments.first as Map<String, List<LocalAsset>>);
+      });
+      when(() => mockAssetMediaRepository.deleteAll(any())).thenAnswer((call) async {
+        final ids = call.positionalArguments.first as List<String>;
+        expect(ids, assets.skip(saved.length * 2000).take(2000).map((a) => a.id));
+        return ids;
+      });
+
+      await sut.processTrashedAssets({});
+
+      expect(saved, [
+        {
+          'a': assets.take(2000).toList(),
+          'b': [assets[1999]],
+        },
+        {'b': assets.skip(2000).toList()},
+      ]);
+    });
+
     test('records only local assets that were moved to device trash', () async {
       final movedAsset = LocalAssetStub.image1.copyWith(id: 'moved-local', checksum: 'checksum-moved');
       final skippedAsset = LocalAssetStub.image2.copyWith(id: 'skipped-local', checksum: 'checksum-skipped');
