@@ -93,6 +93,15 @@ describe('toZonedDateTime', () => {
     expect(toZonedDateTime(date, 'Europe/Berlin').toISO()).toBe(expected);
   });
 
+  it.each([
+    ['America/St_Johns', '2024-01-01T12:00:00.000', '2024-01-01T12:00:00.000-03:30'],
+    ['America/St_Johns', '2024-07-01T12:00:00.000', '2024-07-01T12:00:00.000-02:30'],
+    ['Pacific/Marquesas', '2024-01-01T12:00:00.000', '2024-01-01T12:00:00.000-09:30'],
+    ['Australia/Darwin', '2024-01-01T12:00:00.000', '2024-01-01T12:00:00.000+09:30'],
+  ])('handles the half-hour offset of %s on %s', (zone, date, expected) => {
+    expect(toZonedDateTime(date, zone).toISO()).toBe(expected);
+  });
+
   it('uses the offset the zone had on that date', () => {
     const date = toZonedDateTime('1990-03-15T15:58:00.000', 'America/Indiana/Vincennes');
     expect(date.toISO()).toBe('1990-03-15T15:58:00.000-05:00');
