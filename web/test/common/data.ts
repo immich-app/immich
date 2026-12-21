@@ -19,6 +19,7 @@ import {
   type ActivityResponseDto,
   type AdminConfigDto,
   type AdminConfigFieldDto,
+  type AlbumContributionResponseDto,
   type AlbumResponseDto,
   type AlbumUserRole,
   type ApiKeyResponseDto,
@@ -532,13 +533,6 @@ export class MockData {
       return;
     }
     const assets = this.timelineAssets({ albumId });
-    const isShared = album.albumUsers.length > 1 || album.hasSharedLink;
-    const counts = new Map<string, number>();
-    if (isShared) {
-      for (const asset of assets) {
-        counts.set(asset.ownerId, (counts.get(asset.ownerId) ?? 0) + 1);
-      }
-    }
     return {
       ...album,
       assetCount: assets.length,
@@ -546,14 +540,17 @@ export class MockData {
       startDate: assets.at(-1)?.fileCreatedAt,
       endDate: assets[0]?.fileCreatedAt,
       lastModifiedAssetTimestamp: assets[0]?.fileCreatedAt,
-      contributorCounts:
-        album.contributorCounts ??
-        (isShared
-          ? Array.from(counts, ([userId, assetCount]) => ({ userId, assetCount })).sort(
-              (a, b) => b.assetCount - a.assetCount,
-            )
-          : undefined),
     };
+  }
+
+  albumContributions(albumId: string): AlbumContributionResponseDto[] {
+    const counts = new Map<string, number>();
+    for (const asset of this.timelineAssets({ albumId })) {
+      counts.set(asset.ownerId, (counts.get(asset.ownerId) ?? 0) + 1);
+    }
+    return Array.from(counts, ([userId, assetCount]) => ({ userId, assetCount })).sort(
+      (a, b) => b.assetCount - a.assetCount,
+    );
   }
 
   timelineAssets(filter: TimelineFilter = {}) {
@@ -1382,7 +1379,7 @@ export class MockData {
   albumList(assetId?: string) {
     return [...this.albums.keys()]
       .filter((albumId) => assetId === undefined || this.albumAssets.get(albumId)?.has(assetId))
-      .map((albumId) => ({ ...this.getAlbum(albumId)!, contributorCounts: undefined }));
+      .map((albumId) => this.getAlbum(albumId)!);
   }
 
   sampleAssets(count: number, seed = 1) {

@@ -2,7 +2,7 @@
   import HeaderActionButton from '#lib/components/HeaderActionButton.svelte';
   import AlbumSharedLink from '#lib/components/album-page/AlbumSharedLink.svelte';
   import UserAvatar from '#lib/components/shared-components/UserAvatar.svelte';
-  import { getAlbumInfoQuery, updateAlbumInfoMutation } from '#lib/queries/album.query.ts';
+  import { getAlbumContributionsQuery, getAlbumQuery, updateAlbumInfoMutation } from '#lib/queries/album.query.ts';
   import { createQuery, executeMutation } from '#lib/queries/client.ts';
   import { getAllSharedLinksQuery } from '#lib/queries/shared-link.query.ts';
   import {
@@ -29,10 +29,14 @@
 
   let { album: initialAlbum, readOnly = false, onClose }: Props = $props();
 
-  const query = createQuery(() => getAlbumInfoQuery(initialAlbum.id));
+  const query = createQuery(() => getAlbumQuery(initialAlbum.id));
   const album = $derived(query.data ?? initialAlbum);
-  const contributorCounts = $derived(
-    Object.fromEntries(album.contributorCounts?.map(({ userId, assetCount }) => [userId, assetCount]) ?? []),
+  const contributionsQuery = createQuery(() => ({
+    ...getAlbumContributionsQuery(initialAlbum.id),
+    enabled: album.shared,
+  }));
+  const contributions = $derived(
+    Object.fromEntries(contributionsQuery.data?.map(({ userId, assetCount }) => [userId, assetCount]) ?? []),
   );
 
   // TODO: migrate the pending values to optimistic query updates
@@ -116,9 +120,9 @@
                 </div>
                 <div>
                   <Text size="small">{user.name}</Text>
-                  {#if contributorCounts[user.id] !== undefined}
+                  {#if contributions[user.id] !== undefined}
                     <Text size="tiny" color="muted">
-                      {$t('items_count', { values: { count: contributorCounts[user.id] } })}
+                      {$t('items_count', { values: { count: contributions[user.id] } })}
                     </Text>
                   {/if}
                 </div>
