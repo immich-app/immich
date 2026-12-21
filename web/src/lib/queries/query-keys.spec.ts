@@ -32,7 +32,7 @@ import {
 import { getPublicConfigQuery } from '#lib/queries/config-public.query.ts';
 import { getUserConfigQuery } from '#lib/queries/config-user.query.ts';
 import { getDatabaseBackupsQuery } from '#lib/queries/database-backup.query.ts';
-import { getAssetDuplicatesQuery } from '#lib/queries/duplicate.query.ts';
+import { getAssetDuplicatesQuery, getDuplicateQuery } from '#lib/queries/duplicate.query.ts';
 import { getFacesQuery } from '#lib/queries/face.query.ts';
 import { getIntegrityReportQuery, getIntegrityReportSummaryQuery } from '#lib/queries/integrity-admin.query.ts';
 import { getAllLibrariesQuery, getLibraryQuery, getLibraryStatisticsQuery } from '#lib/queries/library.query.ts';
@@ -155,6 +155,7 @@ const queries: Record<string, QueryFactory> = {
   getUserConfigQuery: () => getUserConfigQuery(),
   getDatabaseBackupsQuery: () => getDatabaseBackupsQuery(),
   getAssetDuplicatesQuery: () => getAssetDuplicatesQuery(),
+  getDuplicateQuery: () => getDuplicateQuery(id),
   getFacesQuery: () => getFacesQuery('asset-id'),
   getIntegrityReportSummaryQuery: () => getIntegrityReportSummaryQuery(),
   getIntegrityReportQuery: () => getIntegrityReportQuery(IntegrityReport.MissingFile),

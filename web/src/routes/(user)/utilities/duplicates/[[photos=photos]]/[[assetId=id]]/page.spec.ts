@@ -23,6 +23,15 @@ test('stacking puts the asset chosen to keep first', async ({ data, router, rend
   await expect.element(app.duplicates.emptyMessage).toBeVisible();
 });
 
+test('a linked group is shown by its id', async ({ data, router, render, app }) => {
+  data.addDuplicates([factory.asset(), factory.asset()]).addDuplicates([factory.asset(), factory.asset()]);
+  const [, { duplicateId }] = data.duplicateList();
+  await router.goto(Route.duplicatesUtility({ duplicateId }));
+  await render(Page, load);
+
+  await expect.element(app.duplicates.groupPosition(2, 2)).toBeVisible();
+});
+
 test('resolving a group trashes the rest and shows the next', async ({ data, router, render, settle, api, app }) => {
   const first = [factory.asset(), factory.asset()];
   data.addDuplicates(first).addDuplicates([factory.asset(), factory.asset()]);

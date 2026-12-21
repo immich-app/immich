@@ -76,6 +76,11 @@
 
   let duplicatesIndex = $derived(
     (() => {
+      const duplicateId = page.url.searchParams.get('duplicateId');
+      if (duplicateId) {
+        return correctDuplicatesIndex(duplicates.findIndex((group) => group.duplicateId === duplicateId));
+      }
+
       const indexParam = page.url.searchParams.get('index') ?? '0';
       const parsedIndex = Math.trunc(Number(indexParam));
       return correctDuplicatesIndex(Number.isNaN(parsedIndex) ? 0 : parsedIndex);
