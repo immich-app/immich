@@ -208,13 +208,17 @@ export const FormBody = () =>
     },
   });
 
-export const CrossOriginResource = () =>
+export const CrossOriginResource = ({ cors = false }: { cors?: boolean } = {}) =>
   UseInterceptors({
     intercept: (context: ExecutionContext, next: CallHandler) => {
       const http = context.switchToHttp();
       const auth = http.getRequest<AuthRequest>().user;
       if (auth && (!auth.session || auth.session.explicit)) {
-        http.getResponse<Response>().header('Cross-Origin-Resource-Policy', 'cross-origin');
+        const response = http.getResponse<Response>();
+        response.header('Cross-Origin-Resource-Policy', 'cross-origin');
+        if (cors) {
+          response.header('Access-Control-Allow-Origin', '*');
+        }
       }
       return next.handle();
     },

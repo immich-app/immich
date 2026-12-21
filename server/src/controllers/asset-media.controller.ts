@@ -37,7 +37,6 @@ import { FileUploadInterceptor, getFiles } from 'src/middleware/file-upload.inte
 import { LoggingRepository } from 'src/repositories/logging.repository.js';
 import { AssetMediaService } from 'src/services/asset-media.service.js';
 import type { UploadFiles } from 'src/types.js';
-import { allowCrossOriginCastMedia } from 'src/utils/cast.js';
 import { ImmichFileResponse, sendFile } from 'src/utils/file.js';
 import { FileNotEmptyValidator, UUIDParamDto } from 'src/validation.js';
 
@@ -93,7 +92,7 @@ export class AssetMediaController {
   @Get(':id/original')
   @FileResponse()
   @Authenticated({ permission: Permission.AssetDownload, sharedLink: true })
-  @CrossOriginResource()
+  @CrossOriginResource({ cors: true })
   @Endpoint({
     summary: 'Download original asset',
     description: 'Downloads the original file of the specified asset.',
@@ -103,18 +102,16 @@ export class AssetMediaController {
     @Auth() auth: AuthDto,
     @Param() { id }: UUIDParamDto,
     @Query() dto: AssetDownloadOriginalDto,
-    @Req() req: Request,
     @Res() res: Response,
     @Next() next: NextFunction,
   ) {
-    allowCrossOriginCastMedia(req, res);
     await sendFile(res, next, () => this.service.downloadOriginal(auth, id, dto), this.logger);
   }
 
   @Get(':id/thumbnail')
   @FileResponse()
   @Authenticated({ permission: Permission.AssetView, sharedLink: true })
-  @CrossOriginResource()
+  @CrossOriginResource({ cors: true })
   @Endpoint({
     summary: 'View asset thumbnail',
     description:
@@ -129,7 +126,6 @@ export class AssetMediaController {
     @Res() res: Response,
     @Next() next: NextFunction,
   ) {
-    allowCrossOriginCastMedia(req, res);
     const viewThumbnailRes = await this.service.viewThumbnail(auth, id, dto);
 
     if (viewThumbnailRes instanceof ImmichFileResponse) {
@@ -159,7 +155,7 @@ export class AssetMediaController {
   @Get(':id/video/playback')
   @FileResponse()
   @Authenticated({ permission: Permission.AssetView, sharedLink: true })
-  @CrossOriginResource()
+  @CrossOriginResource({ cors: true })
   @Endpoint({
     summary: 'Play asset video',
     description: 'Streams the video file for the specified asset. This endpoint also supports byte range requests.',
@@ -168,11 +164,9 @@ export class AssetMediaController {
   async playAssetVideo(
     @Auth() auth: AuthDto,
     @Param() { id }: UUIDParamDto,
-    @Req() req: Request,
     @Res() res: Response,
     @Next() next: NextFunction,
   ) {
-    allowCrossOriginCastMedia(req, res);
     await sendFile(res, next, () => this.service.playbackVideo(auth, id), this.logger);
   }
 

@@ -43,6 +43,7 @@ describe(VideoStreamController.name, () => {
   });
 
   it('allows the receiver to read authenticated HLS playlists across origins', async () => {
+    ctx.authenticate.mockResolvedValue(factory.auth({ session: { explicit: true } }));
     service.getMainPlaylist.mockResolvedValue('#EXTM3U\n');
     const response = await request(ctx.getHttpServer()).get(`${path}/main.m3u8?sessionKey=cast-token`);
     expect(response.status).toBe(200);
@@ -52,6 +53,7 @@ describe(VideoStreamController.name, () => {
   });
 
   it('does not relax origin policy for normal browser requests', async () => {
+    ctx.authenticate.mockResolvedValue(factory.auth({ session: { explicit: false } }));
     service.getMainPlaylist.mockResolvedValue('#EXTM3U\n');
     const response = await request(ctx.getHttpServer()).get(`${path}/main.m3u8`);
     expect(response.headers['access-control-allow-origin']).toBeUndefined();
@@ -64,9 +66,10 @@ describe(VideoStreamController.name, () => {
     expect(preflight.status).toBe(204);
     expect(preflight.headers['access-control-allow-origin']).toBe('*');
     expect(preflight.headers['access-control-allow-methods']).toContain('DELETE');
+    ctx.authenticate.mockResolvedValue(factory.auth({ session: { explicit: true } }));
     const response = await request(ctx.getHttpServer()).delete(url);
     expect(response.status).toBe(204);
     expect(response.headers['access-control-allow-origin']).toBe('*');
-    expect(service.endSession).toHaveBeenCalledWith(undefined, expect.any(String), sessionId);
+    expect(service.endSession).toHaveBeenCalledWith(expect.anything(), expect.any(String), sessionId);
   });
 });

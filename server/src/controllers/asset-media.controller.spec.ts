@@ -217,6 +217,7 @@ describe(AssetMediaController.name, () => {
       });
 
       it('should allow Cast to follow a redirect', async () => {
+        ctx.authenticate.mockResolvedValue(factory.auth({ session: { explicit: true } }));
         service.viewThumbnail.mockResolvedValue({ targetSize: 'original' });
         const { status, headers } = await request(ctx.getHttpServer())
           .get(`/assets/${factory.uuid()}/thumbnail`)
@@ -228,7 +229,8 @@ describe(AssetMediaController.name, () => {
         expect(headers.location).toBe('original?sessionKey=cast-token');
       });
 
-      it('should not add Cast CORS headers without URL credentials', async () => {
+      it('should not add CORS headers with a session cookie', async () => {
+        ctx.authenticate.mockResolvedValue(factory.auth({ session: { explicit: false } }));
         service.viewThumbnail.mockResolvedValue({ targetSize: 'original' });
         const { headers } = await request(ctx.getHttpServer()).get(`/assets/${factory.uuid()}/thumbnail?size=preview`);
         expect(headers['access-control-allow-origin']).toBeUndefined();
