@@ -48,6 +48,7 @@ from immich_ml.models.facial_recognition.recognition import FaceRecognizer
 from immich_ml.models.ocr.ctc import logits, probabilities
 from immich_ml.models.ocr.detection import TextDetector
 from immich_ml.models.ocr.recognition import TextRecognizer
+from immich_ml.models.transforms import decode_pil
 from immich_ml.schemas import (
     FaceDetectionOptions,
     FaceRecognitionOptions,
@@ -2108,6 +2109,27 @@ class TestOcr:
         text_recognizer = TextRecognizer("PP-OCRv5_mobile", cache_dir="test_cache")
 
         assert {shape.batch for shape in text_recognizer.shape_policy.dims} == {1, 6}
+
+
+class TestDecodePil:
+    @pytest.mark.parametrize(
+        ("jxl", "pixel"),
+        [
+            pytest.param("ff0a4140240800010048004b188b1558bd86abff00a2f9e304806e5701", (200, 100, 100), id="srgb"),
+            pytest.param("ff0a4140402637020800010048004b188b1558bd86abff00a2f9e304806e5701", (215, 93, 97), id="p3"),
+            pytest.param(
+                "ff0a41041090478f381c0000000002080001003c004b188b15805dd6ff0028529e9aa000", (187, 187, 187), id="pq"
+            ),
+            pytest.param(
+                "ff0a410410906720d0630000000008080001003c004b188b15805dd6ff0028529e9aa000", (115, 115, 115), id="hlg"
+            ),
+        ],
+    )
+    def test_converts_to_srgb_once(self, jxl: str, pixel: tuple[int, int, int]) -> None:
+        image = decode_pil(bytes.fromhex(jxl))
+
+        assert image.getpixel((0, 0)) == pixel
+        assert decode_pil(image) is image
 
 
 def stub_model() -> mock.MagicMock:
