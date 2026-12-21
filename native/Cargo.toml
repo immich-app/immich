@@ -21,7 +21,7 @@ jxl = { git = "https://github.com/libjxl/jxl-rs", rev = "ec28da9a904112d1838a0a8
     "neon",
 ] }
 libc = { version = "0.2", default-features = false }
-moxcms = { version = "0.9.2", default-features = false, features = [
+moxcms = { version = "0.9.3", default-features = false, features = [
     "avx_luts",
     "avx_shaper_optimized_paths",
     "avx_shaper_paths",

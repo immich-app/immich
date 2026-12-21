@@ -229,7 +229,7 @@ version = "0.1.0"
 dependencies = [
  "jxl",
  "libc",
- "moxcms 0.9.2",
+ "moxcms 0.9.3",
  "mp4parse",
  "napi",
  "napi-derive",
@@ -883,12 +883,12 @@ dependencies = [
 
 [[package]]
 name = "moxcms"
-version = "0.9.2"
+version = "0.9.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "561875e11b3d8618524f974f85e4bbd05a64a112b8f7541ffcc236b5166c0564"
+checksum = "4f3bde630df94effd8757e7c27b9d9871141a5f79f1b39727c7ace2e47c5a0bf"
 dependencies = [
  "num-traits",
- "pxfm 0.1.30",
+ "pxfm 0.2.2",
 ]
 
 [[package]]
@@ -998,7 +998,7 @@ version = "0.1.0"
 dependencies = [
  "codecs",
  "jxl",
- "moxcms 0.9.2",
+ "moxcms 0.9.3",
  "napi",
  "napi-derive",
  "rawler",
