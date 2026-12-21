@@ -214,7 +214,7 @@ enum ActionButtonType {
             ? null
             : () async {
                 await buildContext.router.navigate(const TabShellRoute(children: [MainTimelineRoute()]));
-                EventStream.shared.emit(ScrollToDateEvent(context.asset.createdAt));
+                EventStream.shared.emit(ScrollToAssetEvent(context.asset));
               },
       ),
       ActionButtonType.cast => const ActionMenuItem(action: CastAction()),

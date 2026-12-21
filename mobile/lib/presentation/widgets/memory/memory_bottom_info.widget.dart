@@ -45,7 +45,7 @@ class MemoryBottomInfo extends StatelessWidget {
               minWidth: 0,
               onPressed: () async {
                 await context.router.navigate(const TabShellRoute(children: [MainTimelineRoute()]));
-                EventStream.shared.emit(ScrollToDateEvent(fileCreatedDate.toLocal()));
+                EventStream.shared.emit(ScrollToAssetEvent(asset));
               },
               shape: const CircleBorder(),
               color: Colors.white.withValues(alpha: 0.2),

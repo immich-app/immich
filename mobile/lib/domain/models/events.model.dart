@@ -10,10 +10,10 @@ class ScrollToTopEvent extends Event {
   const ScrollToTopEvent();
 }
 
-class ScrollToDateEvent extends Event {
-  final DateTime date;
+class ScrollToAssetEvent extends Event {
+  final BaseAsset asset;
 
-  const ScrollToDateEvent(this.date);
+  const ScrollToAssetEvent(this.asset);
 }
 
 // Asset Viewer Events

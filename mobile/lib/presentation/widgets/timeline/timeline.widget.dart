@@ -6,8 +6,10 @@ import 'package:collection/collection.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:immich_mobile/domain/models/asset/base_asset.model.dart';
 import 'package:immich_mobile/domain/models/events.model.dart';
 import 'package:immich_mobile/domain/models/timeline.model.dart';
+import 'package:immich_mobile/domain/services/timeline.service.dart';
 import 'package:immich_mobile/domain/utils/event_stream.dart';
 import 'package:immich_mobile/extensions/asyncvalue_extensions.dart';
 import 'package:immich_mobile/extensions/build_context_extensions.dart';
@@ -193,8 +195,8 @@ class _SliverTimelineState extends ConsumerState<_SliverTimeline> with WidgetsBi
     switch (event) {
       case ScrollToTopEvent():
         _scrollToTop();
-      case final ScrollToDateEvent scrollToDateEvent:
-        _scrollToDate(scrollToDateEvent.date);
+      case ScrollToAssetEvent(:final asset):
+        unawaited(_scrollToAsset(asset));
       case ViewerClosedEvent(:final asset):
         final routeData = context.findAncestorWidgetOfExactType<RouteDataScope>()?.routeData;
         final index = ref.read(timelineServiceProvider).getIndex(asset.heroTag);
@@ -277,18 +279,22 @@ class _SliverTimelineState extends ConsumerState<_SliverTimeline> with WidgetsBi
       return;
     }
 
+    _scrollLayoutOffsetToTop(segment.startOffset);
+  }
+
+  void _scrollLayoutOffsetToTop(double layoutOffset) {
     final list = _segmentedListKey.currentContext?.findRenderObject() as RenderSliver?;
     if (list == null) {
       return;
     }
 
-    final header = Rect.fromLTWH(0, segment.startOffset, 0, 0);
-    final headerBelowPinnedBars = RenderAbstractViewport.of(list).getOffsetToReveal(list, 0, rect: header).offset;
-    final headerTop = list.constraints.precedingScrollExtent + segment.startOffset;
-    final headerBelowTopBars = headerTop - math.max(list.constraints.overlap, context.padding.top);
-    final headerBelowStatusBar = headerTop - context.padding.top;
-    final scrollsUp = headerBelowTopBars < _scrollController.position.pixels;
-    final target = math.min(headerBelowPinnedBars, scrollsUp ? headerBelowTopBars : headerBelowStatusBar);
+    final rect = Rect.fromLTWH(0, layoutOffset, 0, 0);
+    final belowPinnedBars = RenderAbstractViewport.of(list).getOffsetToReveal(list, 0, rect: rect).offset;
+    final top = list.constraints.precedingScrollExtent + layoutOffset;
+    final belowTopBars = top - math.max(list.constraints.overlap, context.padding.top);
+    final belowStatusBar = top - context.padding.top;
+    final scrollsUp = belowTopBars < _scrollController.position.pixels;
+    final target = math.min(belowPinnedBars, scrollsUp ? belowTopBars : belowStatusBar);
     _scrollController.jumpTo(target.clamp(0.0, _scrollController.position.maxScrollExtent));
   }
 
@@ -349,41 +355,58 @@ class _SliverTimelineState extends ConsumerState<_SliverTimeline> with WidgetsBi
     _scrollController.animateTo(0, duration: const Duration(milliseconds: 250), curve: Curves.easeInOut);
   }
 
-  void _scrollToDate(DateTime date) {
-    final asyncSegments = ref.read(timelineSegmentProvider);
-    asyncSegments.whenData((segments) {
-      // Find the segment that contains assets from the target date
-      final targetSegment = segments.firstWhereOrNull((segment) {
-        if (segment.bucket is TimeBucket) {
-          final segmentDate = (segment.bucket as TimeBucket).date;
-          // Check if the segment date matches the target date (year, month, day)
-          return segmentDate.year == date.year && segmentDate.month == date.month && segmentDate.day == date.day;
-        }
-        return false;
-      });
+  Future<void> _scrollToAsset(BaseAsset asset) async {
+    final timelineService = ref.read(timelineServiceProvider);
+    final segments = ref.read(timelineSegmentProvider).valueOrNull;
+    if (timelineService.origin != TimelineOrigin.main || segments == null) {
+      return;
+    }
 
-      // If exact date not found, try to find the closest month
-      final fallbackSegment =
-          targetSegment ??
-          segments.firstWhereOrNull((segment) {
-            if (segment.bucket is TimeBucket) {
-              final segmentDate = (segment.bucket as TimeBucket).date;
-              return segmentDate.year == date.year && segmentDate.month == date.month;
-            }
-            return false;
-          });
+    final createdAt = asset.createdAt.toLocal();
+    final dayBefore = DateTime(createdAt.year, createdAt.month, createdAt.day - 1);
+    final dayAfter = DateTime(createdAt.year, createdAt.month, createdAt.day + 1);
+    final newest = segments.indexWhere((segment) => _startsOnOrBefore(segment, dayAfter));
+    if (newest == -1) {
+      return;
+    }
 
-      if (fallbackSegment != null) {
-        // Scroll to the segment with a small offset to show the header
-        final targetOffset = fallbackSegment.startOffset - 50;
-        _scrollController.animateTo(
-          targetOffset.clamp(0.0, _scrollController.position.maxScrollExtent),
-          duration: const Duration(milliseconds: 500),
-          curve: Curves.easeInOut,
-        );
+    final oldest = segments.indexWhere((segment) => _startsOnOrBefore(segment, dayBefore));
+    final candidates = segments.sublist(newest, oldest == -1 ? segments.length : oldest + 1);
+    final firstAssetIndex = candidates.first.firstAssetIndex;
+    final candidateAssets = await timelineService.loadAssets(
+      firstAssetIndex,
+      candidates.map((segment) => segment.bucket.assetCount).sum,
+    );
+    final indexInCandidates = candidateAssets.indexWhere((candidate) => _showsAsset(candidate, asset));
+
+    await WidgetsBinding.instance.endOfFrame;
+    if (!mounted) {
+      return;
+    }
+
+    final currentSegments = ref.read(timelineSegmentProvider).valueOrNull ?? segments;
+    if (indexInCandidates == -1) {
+      final dateSegment = currentSegments.firstWhereOrNull((segment) => _startsOnOrBefore(segment, createdAt));
+      if (dateSegment != null) {
+        _scrollSegmentToTop(dateSegment);
       }
-    });
+      return;
+    }
+
+    final row = _getAssetRowPosition(currentSegments, firstAssetIndex + indexInCandidates);
+    if (row != null) {
+      _scrollLayoutOffsetToTop(row.top);
+    }
   }
+
+  bool _startsOnOrBefore(Segment segment, DateTime date) => switch (segment.bucket) {
+    TimeBucket(date: final start) => !start.isAfter(date),
+    _ => false,
+  };
+
+  bool _showsAsset(BaseAsset tile, BaseAsset asset) =>
+      tile.refersToSameAsset(asset) ||
+      (tile is RemoteAsset && asset is RemoteAsset && asset.stackId != null && tile.stackId == asset.stackId);
 
   @override
   Widget build(BuildContext _) {
