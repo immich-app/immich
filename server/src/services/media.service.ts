@@ -283,15 +283,14 @@ export class MediaService extends BaseService {
       bitmap,
       convertFullsize: isConvertFullsize,
       generateFullsize: isGenerateFullsize,
-      isTransparent: bitmap.isTransparent,
     };
   }
 
   private async generateImageThumbnails(asset: ThumbnailAsset, { image }: SystemConfig, useEdits: boolean = false) {
-    // Handle embedded preview extraction for RAW files
     const original = await this.extractOriginalImage(asset, image, useEdits);
     using bitmap = original.bitmap;
-    const { generateFullsize, convertFullsize, extracted, isTransparent } = original;
+    const { generateFullsize, convertFullsize, extracted } = original;
+    const { isTransparent } = bitmap;
 
     const previewFormat = image.preview.format;
     this.warnOnTransparencyLoss(isTransparent, previewFormat, asset.id);
@@ -315,7 +314,6 @@ export class MediaService extends BaseService {
     });
     this.storageCore.ensureFolders(previewFile.path);
 
-    // generate final images
     const baseOptions = { edits: useEdits ? asset.edits : [] };
     const thumbnailOptions = {
       ...image.thumbnail,
@@ -341,7 +339,6 @@ export class MediaService extends BaseService {
     if (convertFullsize) {
       const fullsizeFormat = image.fullsize.format;
       this.warnOnTransparencyLoss(isTransparent, fullsizeFormat, asset.id);
-      // convert a new fullsize image from the same source as the thumbnail
       fullsizeFile = this.getImageFile(asset, {
         fileType: AssetFileType.FullSize,
         format: fullsizeFormat,
@@ -368,9 +365,6 @@ export class MediaService extends BaseService {
         isProgressive: !!image.fullsize.progressive && image.fullsize.format === ImageFormat.Jpeg,
         isTransparent,
       });
-      this.storageCore.ensureFolders(fullsizeFile.path);
-
-      // Write the buffer to disk with essential EXIF data
       await this.storageRepository.createOrOverwriteFile(fullsizeFile.path, extracted.buffer);
       await this.mediaRepository.writeExif({ orientation: asset.exifInfo.orientation }, fullsizeFile.path);
     }

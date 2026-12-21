@@ -67,8 +67,7 @@ impl Fit {
 }
 
 impl Transform {
-    fn arrange(&self, image: &Image) -> Result<Image> {
-        let mut image = image.clone();
+    fn arrange(&self, mut image: Image) -> Result<Image> {
         if let Some(crop) = self.crop {
             image = image.extract_area(
                 crop.left as i32,
@@ -90,7 +89,7 @@ impl Transform {
     }
 
     fn apply(&self, linear: &Linear) -> Result<Linear> {
-        let linear = linear.map(|image| self.arrange(image))?;
+        let linear = linear.clone().map(|image| self.arrange(image))?;
         match self.fit.scale(linear.image(), self.size) {
             Some(scale) => linear.resize(scale),
             None => Ok(linear),
@@ -118,8 +117,7 @@ impl Bitmap {
             if let Some(scale) = Fit::Outside.scale(linear.image(), options.size) {
                 linear = linear.resize(scale)?;
             }
-            let linear = linear.map(|image| {
-                let mut image = image.clone();
+            let linear = linear.map(|mut image| {
                 if let Some(orientation) = options.orientation {
                     image = image.copy()?;
                     image.set_int("orientation", orientation)?;
@@ -149,12 +147,14 @@ impl Bitmap {
         };
         let encoding = Encoding::of(&image)?;
         let base_within_srgb = encoding.within_srgb();
-        let colour = Colour::of(&encoding, options.profile);
-        let gained = image.get_typeof("gainmap-data")? != 0;
+        let pq = encoding.is_pq();
+        let gained = !pq && image.get_typeof("gainmap-data")? != 0;
+        let base = gained.then(|| encoding.cicp_primaries()).flatten();
         let linear = Linear::new(&image, encoding)?;
-        let restored = match colour {
-            Colour::Sdr(_) if gained => Some(load(gain::restore(&image, &linear)?)?),
-            _ => None,
+        let restored = if gained {
+            Some(load(gain::restore(&image, &linear, base)?)?)
+        } else {
+            None
         };
         let profile = if base_within_srgb
             && restored
@@ -168,10 +168,7 @@ impl Bitmap {
         Ok(Self {
             linear: load(linear)?,
             restored,
-            colour: match colour {
-                Colour::Pq => Colour::Pq,
-                Colour::Sdr(_) => Colour::Sdr(profile),
-            },
+            colour: if pq { Colour::Pq } else { Colour::Sdr(profile) },
             profile,
             headroom: Arc::default(),
         })
@@ -202,7 +199,7 @@ impl Bitmap {
                     .map(|image| Ok(image.copy_memory()?))?;
                 let sdr =
                     colour::tone_map(&Colour::Pq.encode(&hdr)?, self.profile, self.peak_nits()?)?;
-                gain::with_map(&sdr, &hdr, self.profile, self.headroom()?)?
+                gain::with_map(sdr, &hdr, self.profile, self.headroom()?)?
             }
             (Colour::Pq, _, None) => {
                 colour::tone_map(&pq(&self.linear)?, self.profile, self.peak_nits()?)?
@@ -214,7 +211,7 @@ impl Bitmap {
                 // Both the gain map and the base image read it.
                 let sdr = self.colour.encode(&transform.apply(&self.linear)?)?;
                 gain::with_map(
-                    &sdr.copy_memory()?,
+                    sdr.copy_memory()?,
                     &transform.apply(restored)?,
                     self.profile,
                     self.headroom()?,

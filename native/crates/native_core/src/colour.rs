@@ -112,16 +112,35 @@ impl Encoding {
         })
     }
 
-    pub(crate) fn within_srgb(&self) -> bool {
+    pub fn is_pq(&self) -> bool {
+        matches!(
+            self,
+            Self::Cicp(
+                _,
+                TransferCharacteristics::Smpte2084 | TransferCharacteristics::Hlg
+            )
+        )
+    }
+
+    pub(crate) fn cicp_primaries(&self) -> Option<ColorProfile> {
         match self {
             Self::Cicp(color_primaries, transfer_characteristics) => {
-                within_srgb(&ColorProfile::new_from_cicp(CicpProfile {
+                Some(ColorProfile::new_from_cicp(CicpProfile {
                     color_primaries: *color_primaries,
                     transfer_characteristics: *transfer_characteristics,
                     matrix_coefficients: MatrixCoefficients::Identity,
                     full_range: true,
                 }))
             }
+            _ => None,
+        }
+    }
+
+    pub(crate) fn within_srgb(&self) -> bool {
+        match self {
+            Self::Cicp(..) => self
+                .cicp_primaries()
+                .is_some_and(|profile| within_srgb(&profile)),
             Self::MatrixShaper(profile) => within_srgb(profile),
             Self::Icc => false,
             Self::Untagged => true,
@@ -242,14 +261,14 @@ impl Linear {
     }
 
     /// The same light after `change`, which must not touch the pixels' values.
-    pub fn map(&self, change: impl FnOnce(&Image) -> Result<Image>) -> Result<Self> {
+    pub fn map(self, change: impl FnOnce(Image) -> Result<Image>) -> Result<Self> {
         Ok(Self {
-            image: change(&self.image)?,
-            primaries: self.primaries.clone(),
+            image: change(self.image)?,
+            primaries: self.primaries,
         })
     }
 
-    pub fn resize(&self, scale: f64) -> Result<Self> {
+    pub fn resize(self, scale: f64) -> Result<Self> {
         let image = if self.image.hasalpha() {
             self.image.premultiply()?.resize(scale)?.unpremultiply()?
         } else {
@@ -257,7 +276,7 @@ impl Linear {
         };
         Ok(Self {
             image,
-            primaries: self.primaries.clone(),
+            primaries: self.primaries,
         })
     }
 
@@ -283,21 +302,11 @@ pub enum Colour {
 }
 
 impl Colour {
-    pub fn of(encoding: &Encoding, profile: Profile) -> Self {
-        match encoding {
-            Encoding::Cicp(
-                _,
-                TransferCharacteristics::Smpte2084 | TransferCharacteristics::Hlg,
-            ) => Self::Pq,
-            _ => Self::Sdr(profile),
-        }
-    }
-
     pub fn encode(self, linear: &Linear) -> Result<Image> {
         match self {
             Self::Pq => {
                 let srgb = linear.to(&ColorProfile::new_srgb())?;
-                let mut pq = pq(&srgb, CicpColorPrimaries::Bt2020)?.copy()?;
+                let mut pq = pq(&srgb, CicpColorPrimaries::Bt2020)?;
                 // Whatever profile came with the source describes something else.
                 pq.remove("icc-profile-data")?;
                 Ok(pq)
@@ -306,16 +315,6 @@ impl Colour {
                 let sdr = linear.to(&profile.colorimetry())?;
                 tag(&sdr.colourspace(Interpretation::Rgb16)?, profile)
             }
-        }
-    }
-
-    pub(crate) fn decode(self, image: &Image) -> Result<Linear> {
-        match self {
-            Self::Pq => Linear::new(image, Encoding::of(image)?),
-            Self::Sdr(profile) => Ok(Linear {
-                image: image.colourspace(Interpretation::Scrgb)?,
-                primaries: profile.colorimetry(),
-            }),
         }
     }
 }

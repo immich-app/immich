@@ -283,21 +283,15 @@ fn keeps_hdr_for_the_formats_that_carry_it() {
     bitmap
         .save(&transform(), encode(Format::Jxl), &jxl)
         .unwrap();
-    let colour = |path: &str| {
-        let written = Source::File(path).open(true).unwrap();
-        (
-            Colour::of(&Encoding::of(&written).unwrap(), Profile::Srgb),
-            written,
-        )
-    };
-    assert_eq!(colour(&jxl).0, Colour::Pq);
+    let written = |path: &str| Source::File(path).open(true).unwrap();
+    assert!(Encoding::of(&written(&jxl)).unwrap().is_pq());
 
     let webp = format!("{directory}/out.webp");
     bitmap
         .save(&transform(), encode(Format::Webp), &webp)
         .unwrap();
-    let (sdr, written) = colour(&webp);
-    assert_eq!(sdr, Colour::Sdr(Profile::Srgb));
+    let written = written(&webp);
+    assert!(!Encoding::of(&written).unwrap().is_pq());
     assert_ne!(written.get_typeof("icc-profile-data").unwrap(), 0);
 
     std::fs::remove_dir_all(directory).unwrap();

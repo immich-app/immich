@@ -3,7 +3,7 @@ use rs_vips::VipsImage as Image;
 use rs_vips::enums::{BandFormat, Interpretation, Kernel, OperationMath};
 use rs_vips::voption::{Setter, VOption};
 
-use crate::colour::{self, Colour, Linear, Profile};
+use crate::colour::{self, Linear, Profile};
 use crate::vips::{self, Error, Result};
 
 // What Adobe's gain maps use. It keeps the gain finite where a channel is zero.
@@ -18,7 +18,7 @@ const LOG_GAIN_SPAN: (f64, f64) = (-4.2, 8.6);
 // Finer levels hold noise, which costs more to store than the image.
 const LEAST_LEVEL_RATIO: f64 = 1.005;
 
-pub(crate) fn restore(source: &Image, sdr: &Linear) -> Result<Linear> {
+pub(crate) fn restore(source: &Image, sdr: &Linear, base: Option<ColorProfile>) -> Result<Linear> {
     let map = source
         .get_gainmap()
         .ok_or_else(|| Error("the gain map does not load".into()))?;
@@ -48,13 +48,13 @@ pub(crate) fn restore(source: &Image, sdr: &Linear) -> Result<Linear> {
                 .set("kernel", Kernel::Linear as i32),
         )?
         .maplut(&vips::owned(table, 256, 1, bands, BandFormat::Float)?)?;
-    // One gain for all three channels gives the same light in any primaries.
-    let own = if bands == 3 && source.get_int("gainmap-use-base-cg")? == 0 {
-        primaries(&map)?
-    } else {
-        None
-    };
-    let primaries = own.unwrap_or_else(|| sdr.primaries().clone());
+    let primaries = match bands {
+        3 if source.get_int("gainmap-use-base-cg")? == 0 => primaries(&map)?.or(base),
+        3 => base,
+        // One gain for all three channels gives the same light in any primaries.
+        _ => None,
+    }
+    .unwrap_or_else(|| sdr.primaries().clone());
     let unoffset: Vec<f64> = field("offset-hdr")?.iter().map(|offset| -offset).collect();
     let hdr = colour::bands(&sdr.to(&primaries)?, 0, 3)?
         .linear(&[1.0; 3], &field("offset-sdr")?)?
@@ -90,7 +90,7 @@ pub(crate) fn headroom(hdr: &Linear) -> Result<f64> {
 }
 
 pub(crate) fn with_map(
-    sdr: &Image,
+    mut sdr: Image,
     hdr: &Linear,
     profile: Profile,
     headroom: f64,
@@ -98,10 +98,16 @@ pub(crate) fn with_map(
     // The range must be known before quantising, so the gains are held as 16-bit codes.
     let (least, most) = LOG_GAIN_SPAN;
     let per_code = (most - least) / 65535.0;
-    let codes = log_gains(&Colour::Sdr(profile).decode(sdr)?, hdr)?
-        .linear(&[1.0 / per_code], &[-least / per_code])?
-        .cast(BandFormat::Ushort)?
-        .copy_memory()?;
+    let codes = log_gains(
+        &Linear::with_primaries(
+            sdr.colourspace(Interpretation::Scrgb)?,
+            profile.colorimetry(),
+        ),
+        hdr,
+    )?
+    .linear(&[1.0 / per_code], &[-least / per_code])?
+    .cast(BandFormat::Ushort)?
+    .copy_memory()?;
     let low = least + codes.min()? * per_code;
     let high = (least + codes.max()? * per_code).max(low + 255.0 * LEAST_LEVEL_RATIO.ln());
     let scale = 255.0 / (high - low);
@@ -116,7 +122,6 @@ pub(crate) fn with_map(
     // Its tags, from `hdr` and `sdr`, describe their colour rather than a map's.
     colour::remove_cicp_and_clli(&mut map)?;
     map.remove("icc-profile-data")?;
-    let mut sdr = sdr.copy()?;
     // The source's own map, which this one replaces.
     sdr.remove("gainmap-data")?;
     sdr.set_array_double("gainmap-max-content-boost", &[high.exp(); 3])?;
