@@ -1,5 +1,4 @@
 <script lang="ts">
-  import HeaderActionButton from '#lib/components/HeaderActionButton.svelte';
   import AlbumSharedLink from '#lib/components/album-page/AlbumSharedLink.svelte';
   import UserAvatar from '#lib/components/shared-components/UserAvatar.svelte';
   import { getAlbumContributionsQuery, getAlbumQuery, updateAlbumInfoMutation } from '#lib/queries/album.query.ts';
@@ -17,7 +16,18 @@
     type UpdateAlbumDto,
     type UserResponseDto,
   } from '@immich/sdk';
-  import { Field, HStack, Modal, ModalBody, Select, Stack, Switch, Text, type SelectOption } from '@immich/ui';
+  import {
+    ActionButton,
+    Field,
+    HStack,
+    Modal,
+    ModalBody,
+    Select,
+    Stack,
+    Switch,
+    Text,
+    type SelectOption,
+  } from '@immich/ui';
   import { t } from 'svelte-i18n';
   import { SvelteMap } from 'svelte/reactivity';
 
@@ -108,7 +118,7 @@
         <HStack fullWidth class="mb-2 justify-between">
           <Text size="medium" fontWeight="semi-bold">{$t('users')}</Text>
           {#if !readOnly}
-            <HeaderActionButton action={AddUsers} />
+            <ActionButton action={AddUsers} type="button" />
           {/if}
         </HStack>
         <div class="ps-2">
@@ -146,7 +156,7 @@
         <div class="mb-4">
           <HStack class="mb-2 justify-between">
             <Text size="medium" fontWeight="semi-bold">{$t('shared_links')}</Text>
-            <HeaderActionButton action={CreateSharedLink} />
+            <ActionButton action={CreateSharedLink} type="button" />
           </HStack>
 
           <div class="ps-2">
