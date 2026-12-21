@@ -1,4 +1,4 @@
-use moxcms::ColorProfile;
+use moxcms::{ColorProfile, DataColorSpace, Xyzd};
 use rs_vips::VipsImage as Image;
 use rs_vips::enums::{BandFormat, Interpretation, Kernel, OperationMath};
 use rs_vips::voption::{Setter, VOption};
@@ -50,7 +50,7 @@ pub(crate) fn restore(source: &Image, sdr: &Linear) -> Result<Linear> {
         .maplut(&vips::owned(table, 256, 1, bands, BandFormat::Float)?)?;
     // One gain for all three channels gives the same light in any primaries.
     let own = if bands == 3 && source.get_int("gainmap-use-base-cg")? == 0 {
-        colour::matrix_shaper(&map)?
+        primaries(&map)?
     } else {
         None
     };
@@ -61,6 +61,27 @@ pub(crate) fn restore(source: &Image, sdr: &Linear) -> Result<Linear> {
         .multiply(&gains)?
         .linear(&[1.0; 3], &unoffset)?;
     Ok(Linear::with_primaries(hdr, primaries))
+}
+
+fn primaries(map: &Image) -> Result<Option<ColorProfile>> {
+    if map.get_typeof("icc-profile-data")? == 0 {
+        return Ok(None);
+    }
+    let Ok(profile) = ColorProfile::new_from_slice(&map.get_blob("icc-profile-data")?) else {
+        return Ok(None);
+    };
+    let has_primaries = |profile: &ColorProfile| {
+        let colorants = [
+            profile.red_colorant,
+            profile.green_colorant,
+            profile.blue_colorant,
+        ];
+        profile.color_space == DataColorSpace::Rgb && !colorants.contains(&Xyzd::default())
+    };
+    let named = profile.cicp.map(ColorProfile::new_from_cicp);
+    Ok(named
+        .filter(has_primaries)
+        .or(Some(profile).filter(has_primaries)))
 }
 
 pub(crate) fn headroom(hdr: &Linear) -> Result<f64> {
