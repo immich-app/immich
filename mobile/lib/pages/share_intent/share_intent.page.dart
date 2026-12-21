@@ -28,6 +28,7 @@ class ShareIntentPage extends ConsumerWidget {
         candidates.every(
           (candidate) => candidate.status == UploadStatus.complete || candidate.status == UploadStatus.failed,
         );
+    final hasFailedUploads = isUploaded && candidates.any((candidate) => candidate.status == UploadStatus.failed);
 
     void removeAttachment(ShareIntentAttachment attachment) {
       ref.read(shareIntentUploadProvider.notifier).removeAttachment(attachment);
@@ -40,6 +41,10 @@ class ShareIntentPage extends ConsumerWidget {
     Future<void> upload() async {
       final files = candidates.map((candidate) => candidate.file).toList();
       await ref.read(shareIntentUploadProvider.notifier).uploadAll(files);
+    }
+
+    Future<void> retryFailedUploads() async {
+      await ref.read(shareIntentUploadProvider.notifier).retryFailedUploads();
     }
 
     bool isSelected(ShareIntentAttachment attachment) {
@@ -126,12 +131,25 @@ class ShareIntentPage extends ConsumerWidget {
       bottomNavigationBar: SafeArea(
         child: Padding(
           padding: const EdgeInsets.all(16.0),
-          child: SizedBox(
-            height: 48,
-            child: ElevatedButton(
-              onPressed: (isUploading || isUploaded) ? null : upload,
-              child: (isUploading || isUploaded) ? UploadingText(candidates: candidates) : Text(context.t.upload),
-            ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (hasFailedUploads) ...[
+                SizedBox(
+                  height: 48,
+                  child: ElevatedButton(onPressed: retryFailedUploads, child: Text(context.t.retry_failed_uploads)),
+                ),
+                const SizedBox(height: 12),
+              ],
+              SizedBox(
+                height: 48,
+                child: ElevatedButton(
+                  onPressed: (isUploading || isUploaded) ? null : upload,
+                  child: (isUploading || isUploaded) ? UploadingText(candidates: candidates) : Text(context.t.upload),
+                ),
+              ),
+            ],
           ),
         ),
       ),
