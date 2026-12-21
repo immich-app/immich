@@ -3111,11 +3111,11 @@
         "x-immich-history": [
           {
             "state": "Added",
-            "version": "v4.0.0"
+            "version": "v4.0.1"
           },
           {
             "state": "Alpha",
-            "version": "v4.0.0"
+            "version": "v4.0.1"
           }
         ],
         "x-immich-permission": "album.read",
@@ -21692,7 +21692,7 @@
               },
               {
                 "state": "Deprecated",
-                "version": "v4.0.0"
+                "version": "v4.0.1"
               }
             ],
             "x-immich-state": "Deprecated"

@@ -105,7 +105,7 @@ export class AlbumController {
   @Endpoint({
     summary: 'Retrieve album contributions',
     description: 'Retrieve the number of assets each user added to a specific album.',
-    history: HistoryBuilder.v4().alpha('v4.0.0'),
+    history: new HistoryBuilder().added('v4.0.1').alpha('v4.0.1'),
   })
   getAlbumContributions(@Auth() auth: AuthDto, @Param() { id }: UUIDParamDto): Promise<AlbumContributionResponseDto[]> {
     return this.service.getContributions(auth, id);

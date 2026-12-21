@@ -101,7 +101,7 @@ export const AlbumResponseSchema = z
       .array(ContributorCountResponseSchema)
       .optional()
       .describe('Only returned when retrieving a single album. Use the album contributions endpoint instead.')
-      .meta(new HistoryBuilder().added('v2.2.0').deprecated('v4.0.0').getExtensions()),
+      .meta(new HistoryBuilder().added('v2.2.0').deprecated('v4.0.1').getExtensions()),
   })
   .meta({ id: 'AlbumResponseDto' });
 
