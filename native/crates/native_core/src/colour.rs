@@ -43,12 +43,18 @@ pub fn cicp(image: &Image) -> Result<Option<(CicpColorPrimaries, TransferCharact
     let tag = |name: &str| image.get_int(name).map(|code| u8::try_from(code).ok());
     let primaries = tag("cicp-colour-primaries")?.and_then(|code| code.try_into().ok());
     let transfer = tag("cicp-transfer-characteristics")?.and_then(|code| code.try_into().ok());
-    Ok(match (primaries, transfer) {
-        (Some(CicpColorPrimaries::Unspecified), _)
-        | (_, Some(TransferCharacteristics::Unspecified)) => None,
-        (Some(primaries), Some(transfer)) => Some((primaries, transfer)),
-        _ => None,
-    })
+    Ok(primaries
+        .zip(transfer)
+        .and_then(|(primaries, transfer)| specified(primaries, transfer)))
+}
+
+fn specified(
+    primaries: CicpColorPrimaries,
+    transfer: TransferCharacteristics,
+) -> Option<(CicpColorPrimaries, TransferCharacteristics)> {
+    (primaries != CicpColorPrimaries::Unspecified
+        && transfer != TransferCharacteristics::Unspecified)
+        .then_some((primaries, transfer))
 }
 
 pub(crate) fn pq(scrgb: &Image, primaries: CicpColorPrimaries) -> Result<Image> {
@@ -69,21 +75,6 @@ pub(crate) fn bands(image: &Image, first: i32, count: i32) -> Result<Image> {
     Ok(image.extract_band_with_opts(first, VOption::new().set("n", count))?)
 }
 
-pub(crate) fn matrix_shaper(image: &Image) -> Result<Option<ColorProfile>> {
-    if image.get_typeof("icc-profile-data")? == 0 {
-        return Ok(None);
-    }
-    Ok(
-        ColorProfile::new_from_slice(&image.get_blob("icc-profile-data")?)
-            .ok()
-            .filter(|profile| {
-                profile.is_matrix_shaper()
-                    && profile.lut_a_to_b_perceptual.is_none()
-                    && profile.lut_a_to_b_colorimetric.is_none()
-            }),
-    )
-}
-
 pub enum Encoding {
     Cicp(CicpColorPrimaries, TransferCharacteristics),
     MatrixShaper(Box<ColorProfile>),
@@ -96,10 +87,28 @@ impl Encoding {
         if let Some((primaries, transfer)) = cicp(image)? {
             return Ok(Self::Cicp(primaries, transfer));
         }
-        Ok(match matrix_shaper(image)? {
-            Some(profile) => Self::MatrixShaper(Box::new(profile)),
-            None if image.get_typeof("icc-profile-data")? == 0 => Self::Untagged,
-            None => Self::Icc,
+        if image.get_typeof("icc-profile-data")? == 0 {
+            return Ok(Self::Untagged);
+        }
+        let Ok(profile) = ColorProfile::new_from_slice(&image.get_blob("icc-profile-data")?) else {
+            return Ok(Self::Icc);
+        };
+        let tagged = profile
+            .cicp
+            .filter(|cicp| {
+                cicp.matrix_coefficients == MatrixCoefficients::Identity && cicp.full_range
+            })
+            .and_then(|cicp| specified(cicp.color_primaries, cicp.transfer_characteristics));
+        if let Some((primaries, transfer)) = tagged {
+            return Ok(Self::Cicp(primaries, transfer));
+        }
+        let shaper = profile.is_matrix_shaper()
+            && profile.lut_a_to_b_perceptual.is_none()
+            && profile.lut_a_to_b_colorimetric.is_none();
+        Ok(if shaper {
+            Self::MatrixShaper(Box::new(profile))
+        } else {
+            Self::Icc
         })
     }
 
@@ -146,8 +155,20 @@ impl Linear {
 
     pub fn new(image: &Image, encoding: Encoding) -> Result<Self> {
         let curves = match encoding {
-            Encoding::Cicp(..) => {
-                let options = VOption::new().set("in", image);
+            Encoding::Cicp(primaries, transfer) => {
+                let mut tagged = image.copy()?;
+                for (name, code) in [
+                    ("cicp-colour-primaries", primaries as i32),
+                    ("cicp-transfer-characteristics", transfer as i32),
+                    (
+                        "cicp-matrix-coefficients",
+                        MatrixCoefficients::Identity as i32,
+                    ),
+                    ("cicp-full-range-flag", 1),
+                ] {
+                    tagged.set_int(name, code)?; // TODO: pass as arguments after bumping to 8.19.1
+                }
+                let options = VOption::new().set("in", &tagged);
                 return Ok(Self::scrgb(vips::operation("CICP2scRGB", options)?));
             }
             Encoding::MatrixShaper(profile) => Self::from_curves(image, *profile)?,
