@@ -139,7 +139,12 @@ export class SyncService extends BaseService {
       checkpoints[type] = { sessionId, type, ack };
     }
 
-    await this.syncCheckpointRepository.upsertAll(Object.values(checkpoints));
+    const items = Object.values(checkpoints);
+    if (items.length === 0) {
+      return;
+    }
+
+    await this.syncCheckpointRepository.upsertAll(items);
   }
 
   async deleteAcks(auth: AuthDto, dto: SyncAckDeleteDto) {
