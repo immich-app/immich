@@ -42,6 +42,11 @@ export class SessionCreateDto extends createZodDto({
     .optional()
     .describe('Device OS')
     .meta(new HistoryBuilder().noMoreMrEmptyString().getExtensions()),
+  permissions: z
+    .array(PermissionSchema)
+    .min(1)
+    .optional()
+    .describe('List of permissions, defaults to the permissions of the current session'),
 }) {}
 
 export class SessionUpdateDto extends createZodDto({

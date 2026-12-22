@@ -3150,6 +3150,8 @@ export type SessionCreateDto = {
     deviceType?: string | null;
     /** Session duration in seconds */
     duration?: number;
+    /** List of permissions, defaults to the permissions of the current session */
+    permissions?: Permission[];
 };
 export type SessionCreateResponseDto = {
     /** App version */

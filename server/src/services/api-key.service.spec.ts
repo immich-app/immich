@@ -68,6 +68,18 @@ describe(ApiKeyService.name, () => {
       expect(mocks.resource.send).not.toHaveBeenCalled();
     });
 
+    it('should throw an error if the session does not have sufficient permissions', async () => {
+      const auth = AuthFactory.from()
+        .session({ permissions: [Permission.ApiKeyCreate] })
+        .build();
+
+      await expect(sut.create(auth, { permissions: [Permission.All] })).rejects.toThrow(
+        'Cannot grant permissions you do not have',
+      );
+      expect(mocks.apiKey.create).not.toHaveBeenCalled();
+      expect(mocks.resource.send).not.toHaveBeenCalled();
+    });
+
     it('should tell the user about the new key', async () => {
       const auth = AuthFactory.create();
       mocks.apiKey.create.mockResolvedValue(ApiKeyFactory.create({ userId: auth.user.id }));
@@ -134,6 +146,21 @@ describe(ApiKeyService.name, () => {
         name: apiKey.name,
         permissions: newPermissions,
       });
+    });
+
+    it('should not add permissions the session does not have', async () => {
+      const auth = AuthFactory.from()
+        .session({ permissions: [Permission.ApiKeyUpdate] })
+        .build();
+      const apiKey = ApiKeyFactory.create({ userId: auth.user.id, permissions: [Permission.ApiKeyUpdate] });
+      mocks.apiKey.getById.mockResolvedValue(apiKey);
+
+      await expect(sut.update(auth, apiKey.id, { permissions: [Permission.All] })).rejects.toThrow(
+        'Cannot grant permissions you do not have',
+      );
+
+      expect(mocks.apiKey.update).not.toHaveBeenCalled();
+      expect(mocks.resource.send).not.toHaveBeenCalled();
     });
 
     describe('api key auth', () => {
@@ -252,6 +279,21 @@ describe(ApiKeyService.name, () => {
       await sut.rotate(auth, apiKey.id);
 
       expectResourceEvents(mocks, { userIds: [auth.user.id], changed: [Resource.apiKey(apiKey)] });
+    });
+
+    it('should not rotate a key with permissions the session does not have', async () => {
+      const auth = AuthFactory.from()
+        .session({ permissions: [Permission.ApiKeyRotate] })
+        .build();
+      const apiKey = ApiKeyFactory.create({ userId: auth.user.id, permissions: [Permission.All] });
+      mocks.apiKey.getById.mockResolvedValue(apiKey);
+
+      await expect(sut.rotate(auth, apiKey.id)).rejects.toThrow(
+        'Cannot rotate an API Key with permissions you do not have',
+      );
+
+      expect(mocks.apiKey.update).not.toHaveBeenCalled();
+      expect(mocks.resource.send).not.toHaveBeenCalled();
     });
 
     it('should not rotate a key with permissions the caller does not have', async () => {

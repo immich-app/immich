@@ -31,7 +31,7 @@ import { AuthChallengeType, AuthType, ImmichCookie, ImmichHeader, ImmichQuery, J
 import { OAuthConfig, OAuthRawProfile } from 'src/repositories/oauth.repository.js';
 import { Resource } from 'src/resource-paths.js';
 import { BaseService } from 'src/services/base.service.js';
-import { isGranted } from 'src/utils/access.js';
+import { hasPermissions } from 'src/utils/access.js';
 import { generateProfileImage } from 'src/utils/profile-image.js';
 import { getUserAgentDetails, isCrossOriginRequest } from 'src/utils/request.js';
 
@@ -260,7 +260,6 @@ export class AuthService extends BaseService {
     const { adminRoute, sharedLinkRoute, uri, method } = metadata;
     const authDto = await this.validate({ headers, queryParams, method });
     const requestedPermission = metadata.permission ?? Permission.All;
-    const currentPermissions = authDto.apiKey?.permissions || authDto.session?.permissions;
 
     if (!authDto.user.isAdmin && adminRoute) {
       this.logger.warn(`Denied access to admin only route: ${uri}`);
@@ -272,11 +271,7 @@ export class AuthService extends BaseService {
       throw new ForbiddenException('Forbidden');
     }
 
-    if (
-      requestedPermission !== false &&
-      currentPermissions &&
-      !isGranted({ requested: [requestedPermission], current: currentPermissions })
-    ) {
+    if (requestedPermission !== false && !hasPermissions(authDto, [requestedPermission])) {
       throw new ForbiddenException(`Missing required permission: ${requestedPermission}`);
     }
 

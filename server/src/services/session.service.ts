@@ -13,6 +13,7 @@ import { JobName, JobStatus, Permission, QueueName } from 'src/enum.js';
 import type { ArgOf } from 'src/repositories/event.repository.js';
 import { Resource } from 'src/resource-paths.js';
 import { BaseService } from 'src/services/base.service.js';
+import { hasPermissions } from 'src/utils/access.js';
 
 @Injectable()
 export class SessionService extends BaseService {
@@ -33,21 +34,21 @@ export class SessionService extends BaseService {
       throw new BadRequestException('This endpoint can only be used with a session token');
     }
 
-    const parent = await this.sessionRepository.get(auth.session.id);
-    if (!parent) {
-      throw new BadRequestException('Session not found');
+    const permissions = dto.permissions ?? auth.session.permissions;
+    if (!hasPermissions(auth, permissions)) {
+      throw new BadRequestException('Cannot grant permissions you do not have');
     }
 
     const token = this.cryptoRepository.randomBytesAsText(32);
     const hashed = this.cryptoRepository.hashSha256(token);
     const session = await this.sessionRepository.create({
-      parentId: parent.id,
+      parentId: auth.session.id,
       userId: auth.user.id,
       expiresAt: dto.duration ? DateTime.now().plus({ seconds: dto.duration }).toJSDate() : null,
       deviceType: dto.deviceType,
       deviceOS: dto.deviceOS,
       token: hashed,
-      permissions: parent.permissions,
+      permissions,
     });
     this.resourceRepository.send({ userIds: [auth.user.id], changed: [Resource.sessions()] });
 

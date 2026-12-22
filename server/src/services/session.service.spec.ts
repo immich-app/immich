@@ -30,19 +30,55 @@ describe('SessionService', () => {
   describe('create', () => {
     it('should tell the user about the new session', async () => {
       const auth = AuthFactory.from().session().build();
-      mocks.session.get.mockResolvedValue({
-        id: auth.session!.id,
-        expiresAt: null,
-        oauthBearerToken: null,
-        pinExpiresAt: null,
-        permissions: [Permission.All],
-      });
       mocks.session.create.mockResolvedValue(SessionFactory.create({ userId: auth.user.id }));
 
       await sut.create(auth, {});
 
       expectResourceEvents(mocks, { userIds: [auth.user.id], changed: [Resource.sessions()] });
     });
+
+    it('should inherit the permissions of the current session', async () => {
+      const auth = AuthFactory.from()
+        .session({ permissions: [Permission.SessionCreate, Permission.AssetView] })
+        .build();
+      mocks.session.create.mockResolvedValue(SessionFactory.create({ userId: auth.user.id }));
+
+      await sut.create(auth, {});
+
+      expect(mocks.session.create).toHaveBeenCalledWith(
+        expect.objectContaining({ permissions: [Permission.SessionCreate, Permission.AssetView] }),
+      );
+    });
+
+    it('should create a session with fewer permissions than the current session', async () => {
+      const auth = AuthFactory.from().session().build();
+      const session = SessionFactory.create({ userId: auth.user.id, permissions: [Permission.AssetView] });
+      mocks.session.create.mockResolvedValue(session);
+
+      await expect(sut.create(auth, { permissions: [Permission.AssetView] })).resolves.toEqual(
+        expect.objectContaining({ permissions: [Permission.AssetView] }),
+      );
+
+      expect(mocks.session.create).toHaveBeenCalledWith(
+        expect.objectContaining({ parentId: auth.session!.id, permissions: [Permission.AssetView] }),
+      );
+    });
+
+    it.each([Permission.All, Permission.AssetDownload])(
+      'should not grant %s when the current session does not have it',
+      async (permission) => {
+        const auth = AuthFactory.from()
+          .session({ permissions: [Permission.SessionCreate, Permission.AssetView] })
+          .build();
+
+        await expect(sut.create(auth, { permissions: [permission] })).rejects.toThrow(
+          'Cannot grant permissions you do not have',
+        );
+
+        expect(mocks.session.create).not.toHaveBeenCalled();
+        expect(mocks.resource.send).not.toHaveBeenCalled();
+      },
+    );
 
     it('should require a session', async () => {
       await expect(sut.create(AuthFactory.create(), {})).rejects.toBeInstanceOf(BadRequestException);

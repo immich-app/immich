@@ -5,7 +5,7 @@ import { AuthDto } from 'src/dtos/auth.dto.js';
 import { Permission } from 'src/enum.js';
 import { Resource } from 'src/resource-paths.js';
 import { BaseService } from 'src/services/base.service.js';
-import { isGranted } from 'src/utils/access.js';
+import { hasPermissions } from 'src/utils/access.js';
 import { findOrFail } from 'src/utils/misc.js';
 
 @Injectable()
@@ -14,7 +14,7 @@ export class ApiKeyService extends BaseService {
     const token = this.cryptoRepository.randomBytesAsText(32);
     const hashed = this.cryptoRepository.hashSha256(token);
 
-    if (auth.apiKey && !isGranted({ requested: dto.permissions, current: auth.apiKey.permissions })) {
+    if (!hasPermissions(auth, dto.permissions)) {
       throw new BadRequestException('Cannot grant permissions you do not have');
     }
 
@@ -36,11 +36,7 @@ export class ApiKeyService extends BaseService {
       throw new BadRequestException('API Key not found');
     }
 
-    if (
-      auth.apiKey &&
-      dto.permissions &&
-      !isGranted({ requested: dto.permissions, current: auth.apiKey.permissions })
-    ) {
+    if (dto.permissions && !hasPermissions(auth, dto.permissions)) {
       throw new BadRequestException('Cannot grant permissions you do not have');
     }
 
@@ -53,10 +49,7 @@ export class ApiKeyService extends BaseService {
   async rotate(auth: AuthDto, id: string): Promise<ApiKeyCreateResponseDto> {
     const existing = await findOrFail(() => this.apiKeyRepository.getById(auth.user.id, id), 'API Key not found');
 
-    if (
-      auth.apiKey &&
-      !isGranted({ requested: existing.permissions as Permission[], current: auth.apiKey.permissions })
-    ) {
+    if (!hasPermissions(auth, existing.permissions as Permission[])) {
       throw new BadRequestException('Cannot rotate an API Key with permissions you do not have');
     }
 
