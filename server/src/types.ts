@@ -217,6 +217,7 @@ export interface ILibraryFileJob {
 
 export interface IDeleteFilesJob extends IBaseJob {
   files: Array<string | null | undefined>;
+  libraryId?: string;
 }
 
 export interface IDeferrableJob extends IEntityJob {

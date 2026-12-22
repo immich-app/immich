@@ -247,6 +247,7 @@ export class AssetMediaService extends BaseService {
       fileName: name + extension,
       contentType: mimeTypes.lookup(path),
       cacheControl: CacheControl.PrivateWithCache,
+      opened: await this.openFile(asset.libraryId, path),
     });
   }
 
@@ -302,6 +303,7 @@ export class AssetMediaService extends BaseService {
       path: filepath,
       contentType: mimeTypes.lookup(filepath),
       cacheControl: CacheControl.PrivateWithCache,
+      opened: await this.openFile(asset.libraryId, filepath),
     });
   }
 

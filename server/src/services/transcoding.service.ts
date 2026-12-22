@@ -187,6 +187,16 @@ export class TranscodingService extends BaseService {
       return;
     }
 
+    using resources = new DisposableStack();
+    let input: string;
+    try {
+      input = resources.use(await this.openFile(asset.libraryId, asset.originalPath)).path;
+    } catch (error) {
+      this.logger.error(`Unable to open asset ${session.assetId} for HLS transcoding: ${error}`);
+      await this.failSession(session, 'Asset is not available');
+      return;
+    }
+
     if (session.variantIndex !== variantIndex || session.startSegment !== startSegment) {
       return;
     }
@@ -241,7 +251,7 @@ export class TranscodingService extends BaseService {
     const args = config.getHlsCommand(
       {
         initFilename: 'init.mp4',
-        inputPath: asset.originalPath,
+        inputPath: input,
         packetCount: asset.packets.packetCount,
         playlistFilename: join(variantDir, 'playlist.m3u8'),
         seekSeconds,
@@ -260,6 +270,8 @@ export class TranscodingService extends BaseService {
       `Starting HLS transcode for asset ${session.assetId} variant ${variantIndex} with command: ffmpeg ${args.join(' ')}`,
     );
     const process = this.processRepository.spawn('ffmpeg', args, { stdio: ['ignore', 'ignore', 'pipe'] });
+    const opened = resources.move();
+    process.on('exit', () => opened.dispose());
     this.attachProcessHandlers(process, session, variantIndex);
     return process;
   }

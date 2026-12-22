@@ -109,7 +109,7 @@ export class VideoStreamRepository {
       .leftJoin('asset_audio', 'asset.id', 'asset_audio.assetId')
       .innerJoin('asset_video', 'asset.id', 'asset_video.assetId')
       .innerJoin('asset_keyframe', 'asset.id', 'asset_keyframe.assetId')
-      .select('asset.originalPath')
+      .select(['asset.libraryId', 'asset.originalPath'])
       .select((eb) => withAudioStream(eb).as('audioStream'))
       .select((eb) => withVideoStream(eb).$notNull().as('videoStream'))
       .select((eb) => withVideoFormat(eb).$notNull().as('format'))

@@ -10,6 +10,7 @@ import type { SystemConfig } from 'src/dtos/config.dto.js';
 import { AssetFileType, AssetStatus, AssetType, JobName, JobStatus } from 'src/enum.js';
 import { AssetJobRepository } from 'src/repositories/asset-job.repository.js';
 import { AssetRepository } from 'src/repositories/asset.repository.js';
+import { ConfigRepository } from 'src/repositories/config.repository.js';
 import { CronRepository } from 'src/repositories/cron.repository.js';
 import { CryptoRepository } from 'src/repositories/crypto.repository.js';
 import { DatabaseRepository } from 'src/repositories/database.repository.js';
@@ -66,6 +67,7 @@ class LibraryTestContext extends MediumTestContext<typeof LibraryService> {
       real: [
         AssetRepository,
         AssetJobRepository,
+        ConfigRepository,
         CryptoRepository,
         LibraryRepository,
         StorageRepository,
@@ -97,7 +99,7 @@ class LibraryTestContext extends MediumTestContext<typeof LibraryService> {
 
     this.metadataService = newMediumService(MetadataService, {
       database,
-      real: [AssetRepository, AssetJobRepository, StorageRepository],
+      real: [AssetRepository, AssetJobRepository, ConfigRepository, LibraryRepository, StorageRepository],
       mock: [LoggingRepository],
     }).sut;
   }

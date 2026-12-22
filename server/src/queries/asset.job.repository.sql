@@ -20,6 +20,7 @@ limit
 -- AssetJobRepository.getForSidecarWriteJob
 select
   "id",
+  "libraryId",
   "originalPath",
   (
     select
@@ -88,6 +89,7 @@ limit
 -- AssetJobRepository.getForSidecarCheckJob
 select
   "id",
+  "libraryId",
   "originalPath",
   (
     select
@@ -238,6 +240,7 @@ where
 -- AssetJobRepository.getForGenerateThumbnailJob
 select
   "asset"."id",
+  "asset"."libraryId",
   "asset"."visibility",
   "asset"."originalFileName",
   "asset"."originalPath",
@@ -722,6 +725,7 @@ where
 -- AssetJobRepository.getForVideoConversion
 select
   "asset"."id",
+  "asset"."libraryId",
   "asset"."ownerId",
   "asset"."originalPath",
   (

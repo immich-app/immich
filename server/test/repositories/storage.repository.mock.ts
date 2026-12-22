@@ -60,6 +60,8 @@ export const newStorageRepositoryMock = (): Mocked<RepositoryInterface<StorageRe
     createOrOverwriteFile: vitest.fn(),
     existsSync: vitest.fn(),
     overwriteFile: vitest.fn(),
+    open: vitest.fn().mockImplementation((file: string) => Promise.resolve({ path: file, [Symbol.dispose]: () => {} })),
+    edit: vitest.fn().mockImplementation((file: string, edit: (path: string) => Promise<void>) => edit(file)),
     unlink: vitest.fn(),
     unlinkDir: vitest.fn().mockResolvedValue(true),
     removeEmptyDirs: vitest.fn(),
