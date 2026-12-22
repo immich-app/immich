@@ -18,7 +18,6 @@
     sharedLink?: SharedLinkResponseDto;
     objectFit?: 'contain' | 'cover';
     container: Size;
-    onUrlChange?: (url: string) => void;
     onImageReady?: () => void;
     onError?: () => void;
     ref?: HTMLDivElement;
@@ -35,7 +34,6 @@
     sharedLink,
     objectFit = 'contain',
     container,
-    onUrlChange,
     onImageReady,
     onError,
     backdrop,
@@ -79,7 +77,6 @@
         new AdaptiveImageLoader(buildQualityList(), {
           onImageReady,
           onError,
-          onUrlChange,
         }),
     );
   });

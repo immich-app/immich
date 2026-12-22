@@ -1,6 +1,7 @@
 import { castManager } from '#lib/managers/cast-manager.svelte.ts';
 import { factory } from '#test/unit/factories.ts';
 import { test } from '#test/unit/fixtures.ts';
+import { Permission } from '@immich/sdk';
 import { DateTime } from 'luxon';
 import { afterEach, beforeEach, expect, vi } from 'vitest';
 
@@ -33,13 +34,13 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-test('casts media with a 15 minute cast session', async ({ api }) => {
+test('casts media with a 15 minute cast session that can only view assets', async ({ api }) => {
   api.on(castSessions('cast-token'));
 
   await castManager.loadMedia('/api/assets/1/thumbnail');
 
   expect(api.createSession).toHaveBeenCalledWith({
-    body: { duration: 900, deviceOS: 'Google Cast', deviceType: 'Cast' },
+    body: { duration: 900, deviceOS: 'Google Cast', deviceType: 'Cast', permissions: [Permission.AssetView] },
   });
   expect(connectedDestination.loadMedia).toHaveBeenCalledWith('/api/assets/1/thumbnail', 'cast-token', false);
 });

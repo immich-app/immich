@@ -13,7 +13,6 @@ export type ImageLoaderStatus = {
 };
 
 type ImageLoaderCallbacks = {
-  onUrlChange?: (url: string) => void;
   onImageReady?: () => void;
   onError?: () => void;
 };
@@ -98,7 +97,6 @@ export class AdaptiveImageLoader {
 
     this.highestLoadedQualityIndex = index;
     this.status.quality[quality] = 'success';
-    this.callbacks?.onUrlChange?.(this.qualityConfigs[quality].url);
     this.callbacks?.onImageReady?.();
 
     config.onAfterLoad?.(this);
