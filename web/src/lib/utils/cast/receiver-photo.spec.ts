@@ -8,6 +8,8 @@ type PhotoMessage =
       previous?: { url: string };
       next?: { url: string };
     }
+  | { type: 'SHOW_PHOTO'; requestId: number; current: { localId: string } }
+  | { type: 'PHOTO_CHUNK'; id: string; index: number; total: number; data: string }
   | { type: 'CLEAR_PHOTO' };
 
 const importReceiver = () => import(/* @vite-ignore */ `../../../../static/cast/receiver.js?${crypto.randomUUID()}`);
@@ -149,6 +151,26 @@ describe('Cast receiver photo switching', () => {
     expect(photos.children).toHaveLength(1);
     expect(drawImage).toHaveBeenCalledTimes(preparedCount);
     expect(decode).toHaveBeenCalledTimes(3);
+
+    const showLocal = (requestId: number) =>
+      onMessage({ senderId: 'sender', data: { type: 'SHOW_PHOTO', requestId, current: { localId: 'phone' } } });
+    showLocal(3);
+    expect(context.sendCustomMessage).toHaveBeenLastCalledWith('urn:x-cast:app.immich.photos', 'sender', {
+      type: 'PHOTO_ERROR',
+      requestId: 3,
+    });
+    onMessage({
+      senderId: 'sender',
+      data: { type: 'PHOTO_CHUNK', id: 'phone', index: 0, total: 1, data: btoa('jpeg') },
+    });
+    showLocal(4);
+    await vi.waitFor(() =>
+      expect(context.sendCustomMessage).toHaveBeenLastCalledWith('urn:x-cast:app.immich.photos', 'sender', {
+        type: 'PHOTO_READY',
+        requestId: 4,
+      }),
+    );
+    expect((drawImage.mock.lastCall![0] as HTMLImageElement).src).toMatch(/^blob:/);
 
     const video = document.querySelector<HTMLVideoElement>('#video-player')!;
     video.hidden = false;

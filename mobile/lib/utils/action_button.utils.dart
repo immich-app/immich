@@ -38,7 +38,6 @@ class ActionButtonContext {
   final RemoteAlbum? currentAlbum;
   final bool advancedTroubleshooting;
   final ActionSource source;
-  final bool isCasting;
   final TimelineOrigin timelineOrigin;
   final int selectedCount;
 
@@ -51,7 +50,6 @@ class ActionButtonContext {
     required this.currentAlbum,
     required this.advancedTroubleshooting,
     required this.source,
-    this.isCasting = false,
     this.timelineOrigin = TimelineOrigin.main,
     this.selectedCount = 1,
   });
@@ -157,7 +155,7 @@ enum ActionButtonType {
             context.timelineOrigin != TimelineOrigin.archive &&
             context.timelineOrigin != TimelineOrigin.localAlbum &&
             context.isOwner,
-      ActionButtonType.cast => context.isCasting || context.asset.hasRemote,
+      ActionButtonType.cast => true,
       ActionButtonType.slideshow => true,
     };
   }

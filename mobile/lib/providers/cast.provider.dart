@@ -54,7 +54,7 @@ class CastNotifier extends StateNotifier<CastManagerState> {
     state = state.copyWith(castState: castState);
   }
 
-  void loadMedia(RemoteAsset asset, bool reload) {
+  void loadMedia(BaseAsset asset, bool reload) {
     unawaited(
       _gCastService.loadMedia(asset, reload).catchError((Object error, StackTrace stack) {
         _log.warning('Unable to cast media', error, stack);
@@ -65,7 +65,7 @@ class CastNotifier extends StateNotifier<CastManagerState> {
     );
   }
 
-  void setPhotoNeighbors(RemoteAsset current, RemoteAsset? previous, RemoteAsset? next) {
+  void setPhotoNeighbors(BaseAsset current, BaseAsset? previous, BaseAsset? next) {
     _gCastService.setPhotoNeighbors(current, previous, next);
   }
 

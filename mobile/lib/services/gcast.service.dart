@@ -1,11 +1,15 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
+import 'dart:math';
 
 import 'package:cast/session.dart';
 import 'package:flutter/services.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:http/http.dart' as http;
 import 'package:immich_mobile/domain/models/asset/base_asset.model.dart';
+import 'package:immich_mobile/infrastructure/repositories/cast_media_server.repository.dart';
+import 'package:immich_mobile/infrastructure/repositories/local_cast_media.repository.dart';
 import 'package:immich_mobile/models/cast/cast_manager_state.dart';
 import 'package:immich_mobile/models/sessions/session_create_response.model.dart';
 import 'package:immich_mobile/providers/infrastructure/settings.provider.dart';
@@ -50,10 +54,14 @@ class GCastService {
   static final _log = Logger('GCastService');
   static const _volumeChannel = MethodChannel('app.immich/cast_volume');
   static const photoNamespace = 'urn:x-cast:app.immich.photos';
+  static const photoChunkSize = 42 * 1024;
+  static const _receiverPhotoLimit = 5;
   final GCastRepository _gCastRepository;
   final SessionsAPIRepository _sessionsApiService;
   final Future<String> Function() _getReceiverAppId;
   final CastMimeTypeResolver _mimeTypeResolver;
+  final LocalCastMediaRepository _localMedia;
+  final CastMediaServer _mediaServer;
 
   SessionCreateResponse? sessionKey;
   String? currentAssetId;
@@ -76,9 +84,12 @@ class GCastService {
   bool _hlsAttempted = false;
   double _videoPosition = 0;
   String? _videoPlaybackUrl;
-  RemoteAsset? _selectedPhoto;
-  RemoteAsset? _previousPhoto;
-  RemoteAsset? _nextPhoto;
+  BaseAsset? _selectedPhoto;
+  BaseAsset? _previousPhoto;
+  BaseAsset? _nextPhoto;
+  String _receiverHost = '';
+  final Set<String> _receiverPhotos = {};
+  final Map<String, Future<void>> _photoUploads = {};
   double? _receiverVolumeLevel;
   double _receiverVolumeStep = 0.05;
   bool _receiverVolumeMuted = false;
@@ -102,7 +113,10 @@ class GCastService {
     this._sessionsApiService,
     this._getReceiverAppId, {
     CastMimeTypeResolver? mimeTypeResolver,
-  }) : _mimeTypeResolver = mimeTypeResolver ?? _resolveCastMimeType {
+    this._localMedia = const LocalCastMediaRepository(),
+    CastMediaServer? mediaServer,
+  }) : _mimeTypeResolver = mimeTypeResolver ?? _resolveCastMimeType,
+       _mediaServer = mediaServer ?? CastMediaServer() {
     _gCastRepository.onCastStatus = _onCastStatusCallback;
     _gCastRepository.onCastMessage = _onCastMessageCallback;
     if (Platform.isAndroid) {
@@ -179,6 +193,12 @@ class GCastService {
     _updateHardwareVolumeKeys();
   }
 
+  void _releaseLocalMedia() {
+    _receiverPhotos.clear();
+    _photoUploads.clear();
+    unawaited(_mediaServer.close());
+  }
+
   void _clearPending() {
     _pendingAssetId = null;
     _pendingSourceUrl = null;
@@ -213,6 +233,7 @@ class GCastService {
       _receiverVolumeMuted = false;
       _receiverVolumeFixed = false;
       _lastVolumeKeyAt = null;
+      _releaseLocalMedia();
     }
   }
 
@@ -246,6 +267,7 @@ class GCastService {
         }
       case "PHOTO_ERROR":
         if (_pendingRequestId != null && message['requestId'] == _pendingRequestId) {
+          _receiverPhotos.clear();
           _clearPending();
           _mediaStatusPollingTimer?.cancel();
           onCastState?.call(CastState.idle);
@@ -335,6 +357,7 @@ class GCastService {
       throw StateError('Configure an Immich Cast receiver application ID before casting');
     }
     await _gCastRepository.connect(device, appId);
+    _receiverHost = device.host;
     isConnected = true;
     _updateHardwareVolumeKeys();
     onConnectionState?.call(true);
@@ -367,6 +390,7 @@ class GCastService {
     _receiverVolumeMuted = false;
     _receiverVolumeFixed = false;
     _lastVolumeKeyAt = null;
+    _releaseLocalMedia();
     await _gCastRepository.disconnect();
   }
 
@@ -432,7 +456,14 @@ class GCastService {
     return getThumbnailUrlForRemoteId(asset.id, type: size, edited: asset.isEdited, thumbhash: revision);
   }
 
-  Future<void> loadMedia(RemoteAsset asset, bool reload) => _loadMedia(asset, reload);
+  String _getLocalKey(LocalAsset asset) => 'local:${asset.id}:${asset.updatedAt.millisecondsSinceEpoch}';
+
+  String _getSourceUrl(BaseAsset asset) => switch (asset) {
+    LocalAsset() => _getLocalKey(asset),
+    RemoteAsset() => asset.isVideo ? getPlaybackUrlForRemoteId(asset.id) : _getPhotoUrl(asset, AssetMediaSize.preview),
+  };
+
+  Future<void> loadMedia(BaseAsset asset, bool reload) => _loadMedia(asset, reload);
 
   bool _tryHlsFallback() {
     final asset = _selectedVideo;
@@ -458,7 +489,7 @@ class GCastService {
     return true;
   }
 
-  Future<void> _loadMedia(RemoteAsset asset, bool reload, {bool hls = false}) async {
+  Future<void> _loadMedia(BaseAsset asset, bool reload, {bool hls = false}) async {
     if (!isConnected) {
       return;
     }
@@ -469,11 +500,9 @@ class GCastService {
     }
 
     final selectedAt = DateTime.now();
-    final unauthenticatedUrl = asset.isVideo
-        ? getPlaybackUrlForRemoteId(asset.id)
-        : _getPhotoUrl(asset, AssetMediaSize.preview);
-    if (_selectedSourceUrl == unauthenticatedUrl &&
-        (_currentSourceUrl == unauthenticatedUrl || _pendingSourceUrl == unauthenticatedUrl) &&
+    final sourceUrl = _getSourceUrl(asset);
+    if (_selectedSourceUrl == sourceUrl &&
+        (_currentSourceUrl == sourceUrl || _pendingSourceUrl == sourceUrl) &&
         !reload) {
       return;
     }
@@ -482,61 +511,53 @@ class GCastService {
       _hlsAttempted = false;
       _videoPosition = 0;
     }
-    _selectedVideo = asset.isVideo ? asset : null;
+    _selectedVideo = asset is RemoteAsset && asset.isVideo ? asset : null;
     final generation = ++_selectionGeneration;
-    _selectedSourceUrl = unauthenticatedUrl;
+    _selectedSourceUrl = sourceUrl;
     _clearPending();
     _selectedPhoto = asset.isImage ? asset : null;
     _previousPhoto = null;
     _nextPhoto = null;
 
-    final session = await _getSession(duration: asset.isVideo ? asset.duration : Duration.zero);
-    if (generation != _selectionGeneration || !isConnected) {
-      return;
-    }
-    final (resolvedUrl, mimeType) = asset.isImage
-        ? (unauthenticatedUrl, 'image/*')
-        : (
-            unauthenticatedUrl,
-            hls ? 'application/vnd.apple.mpegurl' : await _getMimeType(unauthenticatedUrl, session.token),
-          );
-    if (generation != _selectionGeneration || !isConnected) {
-      return;
-    }
-    _log.fine('Cast selection to media ready: ${DateTime.now().difference(selectedAt).inMilliseconds} ms');
-    final uri = Uri.parse(resolvedUrl);
-    final authenticatedURL = uri
-        .replace(queryParameters: {...uri.queryParameters, 'sessionKey': session.token})
-        .toString();
-
-    _pendingAssetId = asset.id;
-    _pendingSourceUrl = unauthenticatedUrl;
-    _pendingCastUrl = authenticatedURL;
-    _pendingSelectedAt = selectedAt;
-    try {
-      if (_selectedPhoto != null) {
-        _mediaStatusPollingTimer?.cancel();
-        _sendPhoto(session.token);
+    if (!asset.isVideo) {
+      _mediaStatusPollingTimer?.cancel();
+      _mediaServer.unpublish();
+      await _preparePhoto(asset);
+      if (generation != _selectionGeneration || !isConnected) {
         return;
       }
+      _logMediaReady(selectedAt);
+      _pendingSelectedAt = selectedAt;
+      try {
+        _sendPhoto();
+      } catch (_) {
+        _clearPending();
+        rethrow;
+      }
+      return;
+    }
 
+    final video = await _prepareVideo(asset, sourceUrl, generation, hls: hls);
+    if (video == null) {
+      return;
+    }
+    _logMediaReady(selectedAt);
+
+    _pendingAssetId = asset.id;
+    _pendingSourceUrl = sourceUrl;
+    _pendingCastUrl = video.contentId;
+    _pendingSelectedAt = selectedAt;
+    try {
       _pendingRequestId = ++_nextRequestId;
 
       final media = <String, dynamic>{
-        "contentId": authenticatedURL,
+        "contentId": video.contentId,
         "streamType": "BUFFERED",
-        "contentType": mimeType,
-        "contentUrl": hls
-            ? uri
-                  .replace(
-                    path: uri.path.replaceFirst('/video/playback', '/video/stream/main.m3u8'),
-                    queryParameters: {...uri.queryParameters, 'sessionKey': session.token},
-                  )
-                  .toString()
-            : authenticatedURL,
+        "contentType": video.contentType,
+        "contentUrl": video.contentUrl,
         "customData": {"immichLoop": true},
       };
-      _videoPlaybackUrl = media['contentUrl'] as String;
+      _videoPlaybackUrl = video.contentUrl;
       _gCastRepository.sendMessage(CastSession.kNamespaceMedia, {
         "type": "QUEUE_LOAD",
         "requestId": _pendingRequestId,
@@ -569,43 +590,183 @@ class GCastService {
     });
   }
 
-  Map<String, String> _photoSource(RemoteAsset asset, String token) => {
-    'url': _withSession(_getPhotoUrl(asset, AssetMediaSize.preview), token),
-    'fallbackUrl': _withSession(_getPhotoUrl(asset, AssetMediaSize.thumbnail), token),
-  };
+  void _logMediaReady(DateTime selectedAt) {
+    _log.fine('Cast selection to media ready: ${DateTime.now().difference(selectedAt).inMilliseconds} ms');
+  }
+
+  Future<_CastVideo?> _prepareVideo(BaseAsset asset, String sourceUrl, int generation, {required bool hls}) async {
+    bool isStale() => generation != _selectionGeneration || !isConnected;
+
+    if (asset is LocalAsset) {
+      final (file, contentType) = await _localMedia.getVideo(asset);
+      if (isStale()) {
+        return null;
+      }
+      final uri = await _mediaServer.publish(file, contentType, _receiverHost);
+      if (!isConnected) {
+        await _mediaServer.close();
+      }
+      return isStale() ? null : _CastVideo(uri.toString(), uri.toString(), contentType);
+    }
+
+    _mediaServer.unpublish();
+    final session = await _getSession(duration: asset.duration);
+    if (isStale()) {
+      return null;
+    }
+    final contentId = _withSession(sourceUrl, session.token);
+    if (hls) {
+      final uri = Uri.parse(contentId);
+      final playlist = uri.replace(path: uri.path.replaceFirst('/video/playback', '/video/stream/main.m3u8'));
+      return _CastVideo(contentId, playlist.toString(), 'application/vnd.apple.mpegurl');
+    }
+    final contentType = await _getMimeType(sourceUrl, session.token);
+    return isStale() ? null : _CastVideo(contentId, contentId, contentType);
+  }
 
   String _withSession(String url, String token) {
     final uri = Uri.parse(url);
     return uri.replace(queryParameters: {...uri.queryParameters, 'sessionKey': token}).toString();
   }
 
-  void _sendPhoto(String token) {
-    final photo = _selectedPhoto;
-    if (photo == null) {
+  bool _isPhotoSelected(LocalAsset asset) =>
+      isConnected && [_selectedPhoto, _previousPhoto, _nextPhoto].contains(asset);
+
+  Future<void> _preparePhoto(BaseAsset asset) async {
+    if (asset is LocalAsset) {
+      await _uploadLocalPhoto(asset);
+    } else {
+      await _getSession();
+    }
+  }
+
+  Future<void> _uploadLocalPhoto(LocalAsset asset) async {
+    final key = _getLocalKey(asset);
+    if (_receiverPhotos.contains(key)) {
       return;
     }
+    final upload = _photoUploads[key] ??= _sendPhotoChunks(asset, key);
+    try {
+      await upload;
+    } finally {
+      if (identical(_photoUploads[key], upload)) {
+        unawaited(_photoUploads.remove(key));
+      }
+    }
+  }
+
+  Future<void> _sendPhotoChunks(LocalAsset asset, String key) async {
+    final credentialGeneration = _credentialGeneration;
+    final photo = await _localMedia.getPhoto(asset);
+    final total = (photo.length / photoChunkSize).ceil();
+    for (var index = 0; index < total; index++) {
+      if (credentialGeneration != _credentialGeneration || !_isPhotoSelected(asset)) {
+        return;
+      }
+      final start = index * photoChunkSize;
+      final chunk = Uint8List.sublistView(photo, start, min(start + photoChunkSize, photo.length));
+      _gCastRepository.sendMessage(photoNamespace, {
+        'type': 'PHOTO_CHUNK',
+        'id': key,
+        'index': index,
+        'total': total,
+        'data': base64Encode(chunk),
+      });
+      if (index < total - 1) {
+        await Future<void>.delayed(Duration.zero);
+      }
+    }
+    _markReceiverPhoto(key);
+  }
+
+  void _markReceiverPhoto(String key) {
+    _receiverPhotos
+      ..remove(key)
+      ..add(key);
+    if (_receiverPhotos.length > _receiverPhotoLimit) {
+      _receiverPhotos.remove(_receiverPhotos.first);
+    }
+  }
+
+  Map<String, String>? _photoSource(BaseAsset? asset) {
+    switch (asset) {
+      case LocalAsset():
+        final key = _getLocalKey(asset);
+        if (!_receiverPhotos.contains(key)) {
+          return null;
+        }
+        _markReceiverPhoto(key);
+        return {'localId': key};
+      case RemoteAsset():
+        final token = sessionKey?.token;
+        return token == null
+            ? null
+            : {
+                'url': _withSession(_getPhotoUrl(asset, AssetMediaSize.preview), token),
+                'fallbackUrl': _withSession(_getPhotoUrl(asset, AssetMediaSize.thumbnail), token),
+              };
+      case null:
+        return null;
+    }
+  }
+
+  void _sendPhoto() {
+    final photo = _selectedPhoto;
+    final current = _photoSource(photo);
+    if (photo == null || current == null) {
+      return;
+    }
+    final previous = _photoSource(_previousPhoto);
+    final next = _photoSource(_nextPhoto);
     _pendingAssetId = photo.id;
-    _pendingSourceUrl = _getPhotoUrl(photo, AssetMediaSize.preview);
+    _pendingSourceUrl = _getSourceUrl(photo);
     _pendingRequestId = ++_nextRequestId;
     _gCastRepository.sendMessage(photoNamespace, {
       'type': 'SHOW_PHOTO',
       'requestId': _pendingRequestId,
-      'current': _photoSource(photo, token),
-      if (_previousPhoto != null) 'previous': _photoSource(_previousPhoto!, token),
-      if (_nextPhoto != null) 'next': _photoSource(_nextPhoto!, token),
+      'current': current,
+      'previous': ?previous,
+      'next': ?next,
     });
   }
 
-  void setPhotoNeighbors(RemoteAsset current, RemoteAsset? previous, RemoteAsset? next) {
+  bool _isPhotoReady(BaseAsset? photo) => switch (photo) {
+    LocalAsset() => _receiverPhotos.contains(_getLocalKey(photo)),
+    RemoteAsset() => sessionKey != null,
+    null => true,
+  };
+
+  void setPhotoNeighbors(BaseAsset current, BaseAsset? previous, BaseAsset? next) {
     if (!isConnected || _selectedPhoto?.id != current.id) {
       return;
     }
     _previousPhoto = previous;
     _nextPhoto = next;
-    final token = sessionKey?.token;
-    if (token != null && (_pendingAssetId == current.id || currentAssetId == current.id)) {
-      _sendPhoto(token);
+    if (_isPhotoReady(previous) && _isPhotoReady(next)) {
+      _refreshPhoto(current);
+      return;
     }
+    unawaited(_prepareNeighbors(current, [?next, ?previous], _selectionGeneration));
+  }
+
+  void _refreshPhoto(BaseAsset current) {
+    if (_pendingAssetId == current.id || currentAssetId == current.id) {
+      _sendPhoto();
+    }
+  }
+
+  Future<void> _prepareNeighbors(BaseAsset current, List<BaseAsset> neighbors, int generation) async {
+    for (final photo in [current, ...neighbors]) {
+      try {
+        await _preparePhoto(photo);
+      } catch (error, stack) {
+        _log.fine('Unable to prepare an adjacent photo for casting', error, stack);
+      }
+      if (generation != _selectionGeneration || !isConnected) {
+        return;
+      }
+    }
+    _refreshPhoto(current);
   }
 
   void play() {
@@ -628,6 +789,7 @@ class GCastService {
     _selectedVideo = null;
     _selectionGeneration++;
     _castingVideo = false;
+    _mediaServer.unpublish();
     _updateHardwareVolumeKeys();
     if (_selectedPhoto != null) {
       _gCastRepository.sendMessage(photoNamespace, {'type': 'CLEAR_PHOTO'});
@@ -665,4 +827,12 @@ class GCastService {
         })
         .toList(growable: false);
   }
+}
+
+class _CastVideo {
+  final String contentId;
+  final String contentUrl;
+  final String contentType;
+
+  const _CastVideo(this.contentId, this.contentUrl, this.contentType);
 }

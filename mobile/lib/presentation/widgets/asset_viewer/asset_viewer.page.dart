@@ -12,7 +12,6 @@ import 'package:immich_mobile/domain/utils/event_stream.dart';
 import 'package:immich_mobile/extensions/build_context_extensions.dart';
 import 'package:immich_mobile/extensions/platform_extensions.dart';
 import 'package:immich_mobile/extensions/scroll_extensions.dart';
-import 'package:immich_mobile/generated/translations.g.dart';
 import 'package:immich_mobile/presentation/widgets/action_buttons/download_status_floating_button.widget.dart';
 import 'package:immich_mobile/presentation/widgets/asset_viewer/asset_page.widget.dart';
 import 'package:immich_mobile/presentation/widgets/asset_viewer/asset_preloader.dart';
@@ -204,27 +203,11 @@ class _AssetViewerState extends ConsumerState<AssetViewer> {
       return;
     }
 
-    if (asset is RemoteAsset) {
-      context.scaffoldMessenger.hideCurrentSnackBar();
-      ref.read(castProvider.notifier).loadMedia(asset, false);
-      unawaited(_prepareCastNeighbors(_currentPage, asset));
-      return;
-    }
-
-    context.scaffoldMessenger.clearSnackBars();
-    ref.read(castProvider.notifier).stop();
-    context.scaffoldMessenger.showSnackBar(
-      SnackBar(
-        duration: const Duration(seconds: 2),
-        content: Text(
-          context.t.local_asset_cast_failed,
-          style: context.textTheme.bodyLarge?.copyWith(color: context.primaryColor),
-        ),
-      ),
-    );
+    ref.read(castProvider.notifier).loadMedia(asset, false);
+    unawaited(_prepareCastNeighbors(_currentPage, asset));
   }
 
-  Future<void> _prepareCastNeighbors(int selectedPage, RemoteAsset current) async {
+  Future<void> _prepareCastNeighbors(int selectedPage, BaseAsset current) async {
     await Future<void>.delayed(const Duration(milliseconds: 50));
     if (!mounted) {
       return;
@@ -233,8 +216,8 @@ class _AssetViewerState extends ConsumerState<AssetViewer> {
       return;
     }
 
-    RemoteAsset? previous;
-    RemoteAsset? next;
+    BaseAsset? previous;
+    BaseAsset? next;
     for (final index in [selectedPage - 1, selectedPage + 1]) {
       if (index < 0 || index >= _totalAssets) {
         continue;
@@ -251,7 +234,7 @@ class _AssetViewerState extends ConsumerState<AssetViewer> {
       if (selectedPage != _currentPage || !ref.read(castProvider).isCasting) {
         return;
       }
-      if (neighbor is RemoteAsset && neighbor.isImage) {
+      if (neighbor != null && neighbor.isImage) {
         if (index < selectedPage) {
           previous = neighbor;
         } else {

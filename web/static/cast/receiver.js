@@ -1,6 +1,7 @@
 /* global cast */
 // `cast` is provided by the Cast Application Framework receiver script in receiver.html.
 import { HlsPlayback } from './hls-playback.js';
+import { LocalPhotoStore } from './local-photo-store.js';
 import { PhotoCache } from './photo-cache.js';
 
 const NAMESPACE = 'urn:x-cast:app.immich.photos';
@@ -10,6 +11,7 @@ const video = document.querySelector('#video-player');
 const brand = document.querySelector('#brand');
 const spinner = document.querySelector('#spinner');
 const cache = new PhotoCache();
+const localPhotos = new LocalPhotoStore();
 const preparedFrames = new Map();
 const context = cast.framework.CastReceiverContext.getInstance();
 const playerManager = context.getPlayerManager();
@@ -33,6 +35,10 @@ const mediaUrl = (value, serverOrigin) => {
 };
 
 const photo = (value, serverOrigin) => {
+  if (typeof value?.localId === 'string') {
+    const localUrl = localPhotos.get(value.localId);
+    return localUrl ? { url: localUrl } : null;
+  }
   const url = mediaUrl(value?.url, serverOrigin);
   if (!url) {
     return null;
@@ -104,8 +110,7 @@ const preparePhoto = (item) => {
   return prepared;
 };
 
-const preload = (value, serverOrigin) => {
-  const adjacent = photo(value, serverOrigin);
+const preload = (adjacent) => {
   if (adjacent) {
     void preparePhoto(adjacent).catch(() => {});
   }
@@ -149,6 +154,10 @@ context.addCustomMessageListener(NAMESPACE, (event) => {
     brand.hidden = false;
     return;
   }
+  if (message?.type === 'PHOTO_CHUNK') {
+    localPhotos.add(message);
+    return;
+  }
   if (message?.type !== 'SHOW_PHOTO') {
     return;
   }
@@ -158,6 +167,8 @@ context.addCustomMessageListener(NAMESPACE, (event) => {
     reply(event.senderId, 'PHOTO_ERROR', message.requestId);
     return;
   }
+  const previous = photo(message.previous, current.origin);
+  const next = photo(message.next, current.origin);
 
   hls.release();
   const thisSelection = ++selection;
@@ -175,8 +186,8 @@ context.addCustomMessageListener(NAMESPACE, (event) => {
       video.hidden = true;
       photos.hidden = false;
       brand.hidden = true;
-      preload(message.previous, current.origin);
-      preload(message.next, current.origin);
+      preload(previous);
+      preload(next);
       reply(event.senderId, 'PHOTO_READY', message.requestId);
     })
     .catch(() => {

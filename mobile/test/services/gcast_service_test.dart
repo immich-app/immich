@@ -1,9 +1,12 @@
 import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
 
 import 'package:cast/device.dart';
 import 'package:cast/session.dart';
 import 'package:drift/drift.dart' show DatabaseConnection;
 import 'package:drift/native.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:immich_mobile/data/db/main/database.dart';
@@ -12,6 +15,8 @@ import 'package:immich_mobile/domain/models/config/app_config.dart';
 import 'package:immich_mobile/domain/models/store.model.dart';
 import 'package:immich_mobile/domain/services/store.service.dart';
 import 'package:immich_mobile/entities/store.entity.dart';
+import 'package:immich_mobile/infrastructure/repositories/cast_media_server.repository.dart';
+import 'package:immich_mobile/infrastructure/repositories/local_cast_media.repository.dart';
 import 'package:immich_mobile/infrastructure/repositories/settings.repository.dart';
 import 'package:immich_mobile/infrastructure/repositories/store.repository.dart';
 import 'package:immich_mobile/models/server_info/server_config.model.dart';
@@ -23,6 +28,7 @@ import 'package:immich_mobile/services/gcast.service.dart';
 import 'package:immich_mobile/services/server_info.service.dart';
 import 'package:mocktail/mocktail.dart';
 
+import '../unit/factories/local_asset_factory.dart';
 import '../unit/factories/remote_asset_factory.dart';
 
 class _RecordingCastRepository extends GCastRepository {
@@ -43,6 +49,41 @@ class _RecordingCastRepository extends GCastRepository {
   Future<void> disconnect() async {}
 }
 
+class _FakeLocalCastMedia extends LocalCastMediaRepository {
+  final photos = <String, Completer<Uint8List>>{};
+  final rendered = <String>[];
+
+  @override
+  Future<Uint8List> getPhoto(LocalAsset asset) {
+    rendered.add(asset.id);
+    return photos[asset.id]?.future ?? Future.value(_photo);
+  }
+
+  @override
+  Future<(File, String)> getVideo(LocalAsset asset) async => (File('/videos/${asset.id}.mp4'), 'video/mp4');
+}
+
+final _photo = Uint8List.fromList(List.generate(GCastService.photoChunkSize * 2 + 10, (index) => index % 251));
+
+class _FakeCastMediaServer extends CastMediaServer {
+  String? receiverHost;
+  bool isPublished = false;
+  bool isClosed = false;
+
+  @override
+  Future<Uri> publish(File file, String contentType, String receiverHost) async {
+    this.receiverHost = receiverHost;
+    isPublished = true;
+    return Uri.parse('http://192.168.1.20:4000/token');
+  }
+
+  @override
+  void unpublish() => isPublished = false;
+
+  @override
+  Future<void> close() async => isClosed = true;
+}
+
 class _MockSessionsAPIRepository extends Mock implements SessionsAPIRepository {}
 
 class _MockServerInfoService extends Mock implements ServerInfoService {}
@@ -55,6 +96,8 @@ void main() {
   late _RecordingCastRepository repository;
   late _MockSessionsAPIRepository sessions;
   late GCastService service;
+  late _FakeLocalCastMedia localMedia;
+  late _FakeCastMediaServer mediaServer;
 
   const device = CastDevice(serviceName: 'test', name: 'TV', host: 'localhost', port: 8009, extras: {'fn': 'TV'});
 
@@ -74,11 +117,15 @@ void main() {
   Future<void> connect(String appId) async {
     repository = _RecordingCastRepository();
     sessions = _MockSessionsAPIRepository();
+    localMedia = _FakeLocalCastMedia();
+    mediaServer = _FakeCastMediaServer();
     service = GCastService(
       repository,
       sessions,
       () async => appId,
       mimeTypeResolver: (url, _) async => url.contains('/video/') ? 'video/mp4' : 'image/jpeg',
+      localMedia: localMedia,
+      mediaServer: mediaServer,
     );
     await service.connect(device);
     service.sessionKey = SessionCreateResponse(
@@ -128,6 +175,100 @@ void main() {
     service.stop();
     expect(repository.messages.last.$1, GCastService.photoNamespace);
     expect(repository.messages.last.$2['type'], 'CLEAR_PHOTO');
+  });
+
+  Iterable<Map<String, dynamic>> photoMessages(String type) =>
+      repository.messages.map((entry) => entry.$2).where((message) => message['type'] == type);
+
+  test('local photos are sent over the Cast connection without a server session', () async {
+    await connect('A2AE3577');
+    service.sessionKey = null;
+    final photo = LocalAssetFactory.create(id: 'photo');
+
+    await service.loadMedia(photo, false);
+
+    final chunks = photoMessages('PHOTO_CHUNK').toList();
+    expect(chunks.map((chunk) => chunk['index']), [0, 1, 2]);
+    expect(chunks.map((chunk) => chunk['total']).toSet(), {3});
+    expect(chunks.expand((chunk) => base64Decode(chunk['data'] as String)), _photo);
+    expect(chunks.every((chunk) => jsonEncode(chunk).length < 64 * 1024 - 512), isTrue);
+    final shown = repository.messages.last.$2;
+    expect(shown['type'], 'SHOW_PHOTO');
+    expect(shown['current'], {'localId': chunks.first['id']});
+
+    repository.onCastMessage?.call({'type': 'PHOTO_READY', 'requestId': shown['requestId']});
+    expect(service.currentAssetId, photo.id);
+    verifyNever(() => sessions.createSession(any(), any(), duration: any(named: 'duration')));
+  });
+
+  test('adjacent local photos are uploaded once and mix with remote photos', () async {
+    await connect('A2AE3577');
+    final current = LocalAssetFactory.create(id: 'current');
+    final previous = RemoteAssetFactory.create(id: 'previous');
+    final next = LocalAssetFactory.create(id: 'next');
+
+    await service.loadMedia(current, false);
+    service.setPhotoNeighbors(current, previous, next);
+    await pumpEventQueue();
+
+    final shown = photoMessages('SHOW_PHOTO').last;
+    expect((shown['previous'] as Map)['url'], contains(previous.id));
+    expect((shown['next'] as Map)['localId'], contains(next.id));
+
+    await service.loadMedia(next, false);
+    service.setPhotoNeighbors(next, current, null);
+    await pumpEventQueue();
+    expect(localMedia.rendered, [current.id, next.id]);
+  });
+
+  test('a skipped local photo is neither uploaded nor shown', () async {
+    await connect('A2AE3577');
+    final skipped = LocalAssetFactory.create(id: 'skipped');
+    final selected = LocalAssetFactory.create(id: 'selected');
+    final rendering = localMedia.photos[skipped.id] = Completer();
+
+    final loading = service.loadMedia(skipped, false);
+    await service.loadMedia(selected, false);
+    rendering.complete(_photo);
+    await loading;
+
+    expect(photoMessages('PHOTO_CHUNK').any((chunk) => (chunk['id'] as String).contains(skipped.id)), isFalse);
+    expect((photoMessages('SHOW_PHOTO').single['current'] as Map)['localId'], contains(selected.id));
+  });
+
+  test('a rejected local photo is uploaded again on the next attempt', () async {
+    await connect('A2AE3577');
+    final photo = LocalAssetFactory.create(id: 'photo');
+
+    await service.loadMedia(photo, false);
+    repository.onCastMessage?.call({'type': 'PHOTO_ERROR', 'requestId': repository.messages.last.$2['requestId']});
+    await service.loadMedia(photo, false);
+
+    expect(localMedia.rendered, [photo.id, photo.id]);
+  });
+
+  test('local videos play from the phone and never fall back to HLS', () async {
+    await connect('A2AE3577');
+    service.sessionKey = null;
+    final video = LocalAssetFactory.create(id: 'video', type: AssetType.video);
+
+    await service.loadMedia(video, false);
+
+    final (namespace, message) = repository.messages.single;
+    final media = ((message['items'] as List).single as Map)['media'] as Map;
+    expect(namespace, CastSession.kNamespaceMedia);
+    expect(media['contentUrl'], 'http://192.168.1.20:4000/token');
+    expect(media['contentType'], 'video/mp4');
+    expect(mediaServer.receiverHost, device.host);
+
+    repository.onCastMessage?.call({'type': 'LOAD_FAILED', 'requestId': message['requestId']});
+    await pumpEventQueue();
+    expect(repository.messages, hasLength(1));
+
+    service.stop();
+    expect(mediaServer.isPublished, isFalse);
+    await service.disconnect();
+    expect(mediaServer.isClosed, isTrue);
   });
 
   test('custom receiver gets a repeating video queue with the native loop flag', () async {

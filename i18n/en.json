@@ -1364,7 +1364,6 @@
   "loading": "Loading",
   "loading_search_results_failed": "Loading search results failed",
   "local": "Local",
-  "local_asset_cast_failed": "Unable to cast an asset that is not uploaded to the server",
   "local_assets": "Local Assets",
   "local_id": "Local ID",
   "local_media_summary": "Local Media Summary",
