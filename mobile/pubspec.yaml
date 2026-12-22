@@ -2,7 +2,7 @@ name: immich_mobile
 description: Immich - selfhosted backup media file on mobile phone
 
 publish_to: 'none'
-version: 4.0.1+4000100
+version: 4.0.2+4000101
 
 environment:
   sdk: '>=3.12.0 <4.0.0'

@@ -97,6 +97,7 @@ final timelineSegmentProvider = StreamProvider.autoDispose<List<Segment>>((ref) 
         ratios: aspectRatios,
         maxWidth: maxWidth,
         targetRowHeight: tileExtent,
+        maxRowHeight: maxWidth * 1.6,
         tileHeight: tileExtent,
         spacing: spacing,
         groupBy: groupBy!,
