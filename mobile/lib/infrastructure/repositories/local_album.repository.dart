@@ -382,7 +382,6 @@ class LocalAlbumRepository extends DatabaseAccessor<Drift> with $LocalAlbumRepos
     });
   }
 
-  // Size catches OEM cameras that rewrite the file in place and keep DATE_MODIFIED
   Expression<bool> _fileChanged($LocalAssetEntityTable row, LocalAsset asset) {
     final changed =
         row.updatedAt.isNotValue(asset.updatedAt) |
@@ -397,9 +396,6 @@ class LocalAlbumRepository extends DatabaseAccessor<Drift> with $LocalAlbumRepos
         (row.size.isNull() & _notVerifiedByServer(row, size));
   }
 
-  // Rows synced before the size column existed have nothing to compare against. Instead of re-hashing
-  // all of them, keep the checksum only where the server holds an asset with that checksum and the
-  // same file size as the file on the device now
   Expression<bool> _notVerifiedByServer($LocalAssetEntityTable row, int size) => notExistsQuery(
     _db.remoteAssetEntity.selectOnly()
       ..addColumns([_db.remoteAssetEntity.id])

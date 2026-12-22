@@ -77,9 +77,6 @@ class NativeSyncApiImpl30(context: Context) : NativeSyncApiImplBase(context), Na
 
       hasChanges = true
 
-      // generation_modified >= generation_added on every row, so it alone finds new and changed rows.
-      // The unary + keeps SQLite on generation_modified_index; it also drops the column's affinity,
-      // so the media types are literals: bound as strings they would never match
       val selection =
         "(+${MediaStore.Files.FileColumns.MEDIA_TYPE} = ${MediaStore.Files.FileColumns.MEDIA_TYPE_IMAGE} OR " +
           "+${MediaStore.Files.FileColumns.MEDIA_TYPE} = ${MediaStore.Files.FileColumns.MEDIA_TYPE_VIDEO}) AND " +
