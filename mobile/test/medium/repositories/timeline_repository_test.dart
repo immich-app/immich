@@ -1,7 +1,12 @@
+import 'package:async/async.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:immich_mobile/domain/models/asset/base_asset.model.dart';
+import 'package:immich_mobile/infrastructure/repositories/partner.repository.dart';
+import 'package:immich_mobile/infrastructure/repositories/remote_album.repository.dart';
+import 'package:immich_mobile/infrastructure/repositories/sync_stream.repository.dart';
 import 'package:immich_mobile/infrastructure/repositories/timeline.repository.dart';
 import 'package:intl/date_symbol_data_local.dart';
+import 'package:openapi/api.dart';
 
 import '../repository_context.dart';
 
@@ -163,6 +168,120 @@ void main() {
 
       final assets = await query.assetSource(0, 10);
       expect(assets.map((asset) => (asset as RemoteAsset).id), [shiftedLater.id, shiftedEarlier.id]);
+    });
+  });
+
+  group('place assets', () {
+    const city = 'Paris';
+    late String userId;
+    late String otherUserId;
+
+    setUp(() async {
+      userId = (await ctx.newUser()).id;
+      otherUserId = (await ctx.newUser()).id;
+    });
+
+    Future<String> newPlaceAsset({required String ownerId}) async {
+      final asset = await ctx.newRemoteAsset(ownerId: ownerId);
+      await ctx.newRemoteExif(assetId: asset.id, city: city);
+      return asset.id;
+    }
+
+    Future<String> newSharedAlbum({required String ownerId, required String assetId}) async {
+      final album = await ctx.newRemoteAlbum(ownerId: ownerId);
+      await RemoteAlbumRepository(ctx.db).addUsers(album.id, [userId]);
+      await ctx.newRemoteAlbumAsset(albumId: album.id, assetId: assetId);
+      return album.id;
+    }
+
+    Future<void> leaveAlbum(String albumId) async {
+      await RemoteAlbumRepository(ctx.db).removeUser(albumId, userId: userId);
+      await SyncStreamRepository(ctx.db).deleteAlbumsV1([SyncAlbumDeleteV1(albumId: albumId)]);
+    }
+
+    Future<List<int>> bucketCounts() async {
+      final buckets = await sut.place(userId, city, .day).bucketSource().first;
+      return buckets.map((bucket) => bucket.assetCount).toList();
+    }
+
+    Future<List<String>> assetIds() async {
+      final assets = await sut.place(userId, city, .day).assetSource(0, 10);
+      return assets.map((asset) => (asset as RemoteAsset).id).toList();
+    }
+
+    test('includes own assets', () async {
+      final assetId = await newPlaceAsset(ownerId: userId);
+
+      expect(await bucketCounts(), [1]);
+      expect(await assetIds(), [assetId]);
+    });
+
+    test('includes partner assets even when the partner is not shown in the timeline', () async {
+      await ctx.newPartner(sharedById: otherUserId, sharedWithId: userId, inTimeline: false);
+      final assetId = await newPlaceAsset(ownerId: otherUserId);
+
+      expect(await bucketCounts(), [1]);
+      expect(await assetIds(), [assetId]);
+    });
+
+    test('excludes assets of a former partner', () async {
+      await ctx.newPartner(sharedById: otherUserId, sharedWithId: userId);
+      await newPlaceAsset(ownerId: otherUserId);
+      await PartnerRepository(ctx.db).deletePartner(sharedById: otherUserId, sharedWithId: userId);
+
+      expect(await bucketCounts(), isEmpty);
+      expect(await assetIds(), isEmpty);
+    });
+
+    test('excludes assets of a user the current user only shares to', () async {
+      await ctx.newPartner(sharedById: userId, sharedWithId: otherUserId);
+      await newPlaceAsset(ownerId: otherUserId);
+
+      expect(await bucketCounts(), isEmpty);
+      expect(await assetIds(), isEmpty);
+    });
+
+    test('includes assets in a shared album once', () async {
+      final assetId = await newPlaceAsset(ownerId: otherUserId);
+      for (var i = 0; i < 2; i++) {
+        await newSharedAlbum(ownerId: otherUserId, assetId: assetId);
+      }
+
+      expect(await bucketCounts(), [1]);
+      expect(await assetIds(), [assetId]);
+    });
+
+    test('excludes assets of an album the user left', () async {
+      final assetId = await newPlaceAsset(ownerId: otherUserId);
+      final albumId = await newSharedAlbum(ownerId: otherUserId, assetId: assetId);
+      await leaveAlbum(albumId);
+
+      expect(await bucketCounts(), isEmpty);
+      expect(await assetIds(), isEmpty);
+    });
+
+    test('emits new buckets when a partner or album is removed', () async {
+      await ctx.newPartner(sharedById: otherUserId, sharedWithId: userId);
+      await newPlaceAsset(ownerId: otherUserId);
+      final albumOwner = await ctx.newUser();
+      final albumAssetId = await newPlaceAsset(ownerId: albumOwner.id);
+      final albumId = await newSharedAlbum(ownerId: albumOwner.id, assetId: albumAssetId);
+
+      final queue = StreamQueue(
+        sut
+            .place(userId, city, .day)
+            .bucketSource()
+            .map((buckets) => buckets.fold(0, (total, bucket) => total + bucket.assetCount)),
+      );
+      expect(await queue.next, 2);
+
+      await PartnerRepository(ctx.db).deletePartner(sharedById: otherUserId, sharedWithId: userId);
+      expect(await queue.next, 1);
+
+      await leaveAlbum(albumId);
+      expect(await queue.next, 0);
+
+      await queue.cancel();
     });
   });
 
