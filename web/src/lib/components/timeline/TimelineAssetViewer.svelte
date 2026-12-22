@@ -10,7 +10,7 @@
   import { handlePromiseError } from '#lib/utils.ts';
   import { navigateToAsset } from '#lib/utils/asset-utils.ts';
   import { handleErrorAsync } from '#lib/utils/handle-error.ts';
-  import { navigate } from '#lib/utils/navigation.ts';
+  import { closeAssetViewer, navigate } from '#lib/utils/navigation.ts';
   import { toTimelineAsset } from '#lib/utils/timeline-util.ts';
   import { AssetVisibility, type AlbumResponseDto, type AssetResponseDto, type PersonResponseDto } from '@immich/sdk';
   import { onDestroy, onMount, untrack } from 'svelte';
@@ -89,18 +89,13 @@
       return;
     }
 
-    await navigate({ targetRoute: 'current', assetId: randomAsset.id });
+    await navigate({ assetId: randomAsset.id });
     return { id: randomAsset.id };
   };
 
-  const handleClose = async (assetId: string) => {
+  const handleClose = (assetId: string) => {
     invisible = true;
-    assetViewerManager.gridScrollTarget = { at: assetId };
-    await navigate({
-      targetRoute: 'current',
-      assetId: null,
-      assetGridRouteSearchParams: assetViewerManager.gridScrollTarget,
-    });
+    closeAssetViewer(assetId);
   };
 
   const showNextOrClose = async (assetId: string) => {
@@ -108,7 +103,7 @@
       return;
     }
 
-    await handleClose(assetId);
+    handleClose(assetId);
   };
 
   const onAlbumRemoveAssets = async ({ assetIds, albumIds }: { assetIds: string[]; albumIds: string[] }) => {

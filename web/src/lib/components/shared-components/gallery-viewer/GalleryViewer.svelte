@@ -19,7 +19,7 @@
   import { moveFocus } from '#lib/utils/focus-util.ts';
   import { handleError } from '#lib/utils/handle-error.ts';
   import { getJustifiedLayoutFromAssets } from '#lib/utils/layout-utils.ts';
-  import { navigate } from '#lib/utils/navigation.ts';
+  import { closeAssetViewer } from '#lib/utils/navigation.ts';
   import { isTimelineAsset, toTimelineAsset } from '#lib/utils/timeline-util.ts';
   import { TUNABLES } from '#lib/utils/tunables.ts';
   import { type AssetResponseDto } from '@immich/sdk';
@@ -68,12 +68,21 @@
 
   const navigationAssets = $derived(viewerAssets ?? assets);
 
+  let lastVisibleWidth = 0;
+  const rowWidth = $derived.by(() => {
+    if (viewport.width > 0) {
+      lastVisibleWidth = Math.floor(viewport.width);
+    }
+
+    return lastVisibleWidth;
+  });
+
   const geometry = $derived(
     getJustifiedLayoutFromAssets(assets, {
       spacing: 2,
       heightTolerance: 0.5,
-      rowHeight: Math.floor(viewport.width) < 850 ? 100 : 235,
-      rowWidth: Math.floor(viewport.width),
+      rowHeight: rowWidth < 850 ? 100 : 235,
+      rowWidth,
     }),
   );
 
@@ -292,9 +301,11 @@
     const { current, nextAsset, previousAsset } =
       listedCursor?.current.id === assetCursor.current.id ? listedCursor : assetCursor;
     assets = assets.filter(({ id }) => id !== current.id);
-    await (assets.length === 0
-      ? navigate({ targetRoute: 'current', assetId: null })
-      : navigateToAsset(nextAsset ?? previousAsset));
+    if (assets.length === 0) {
+      closeAssetViewer();
+    } else {
+      await navigateToAsset(nextAsset ?? previousAsset);
+    }
     onAssetRemove?.(current.id);
   };
 
@@ -389,10 +400,7 @@
         cursor={assetCursor}
         onRandom={handleRandom}
         onAssetChange={updateCurrentAsset}
-        onClose={() => {
-          assetViewerManager.showAssetViewer(false);
-          handlePromiseError(navigate({ targetRoute: 'current', assetId: null }));
-        }}
+        onClose={() => closeAssetViewer()}
       />
     {/await}
   </Portal>

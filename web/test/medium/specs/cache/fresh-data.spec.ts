@@ -20,14 +20,16 @@ test('album list shows albums added elsewhere', async ({ page, data, api, app })
 test('album shows changes made elsewhere', async ({ page, data, api, app }) => {
   const album = factory.album({ albumName: 'Original name' });
   data.addAlbums(album);
-  await page.goto(Route.viewAlbum(album));
+  await page.goto(Route.albums());
+  await app.albums.card(album).click();
   await expect(page).toHaveTitle(/Original name/);
 
   await app.album.backButton.click();
   await expect(page).toHaveURL(Route.albums());
+  await expect(app.albums.card(album)).toBeVisible();
   data.updateAlbum(album.id, { albumName: 'Renamed elsewhere' });
   const requests = api.getAlbumInfo.calls.length;
-  await page.goBack();
+  await page.goForward();
 
   await expect(page).toHaveTitle(/Renamed elsewhere/);
   expect(api.getAlbumInfo.calls.length).toBeGreaterThan(requests);

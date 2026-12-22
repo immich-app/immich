@@ -116,7 +116,8 @@ test('swapping the merge direction shows the swapped faces', async ({ page, data
 test('escape on the person details goes back', async ({ page, data, app }) => {
   const alice = factory.person({ name: 'Alice' });
   data.addPeople(alice);
-  await page.goto(Route.viewPerson(alice, { previousRoute: Route.people() }));
+  await page.goto(Route.people());
+  await app.people.thumbnail('Alice').click();
   await expect(app.person.editNameButton).toBeVisible();
 
   await app.person.editNameButton.focus();
@@ -125,7 +126,7 @@ test('escape on the person details goes back', async ({ page, data, app }) => {
   await expect(page).toHaveURL(Route.people());
 });
 
-test('going back from an asset opened by url stays on the person', async ({ page, data, app }) => {
+test('going back from an asset opened by url shows the person, then explore', async ({ page, data, app }) => {
   const alice = factory.person({ name: 'Alice' });
   const asset = factory.personAsset(alice);
   data.addAssets(asset).addPeople(alice);
@@ -136,7 +137,7 @@ test('going back from an asset opened by url stays on the person', async ({ page
 
   await app.person.backButton.click();
 
-  await expect(page).toHaveURL(Route.viewPerson(alice));
+  await expect(page).toHaveURL(Route.explore());
 });
 
 type Seed = { person: PersonResponseDto; asset: AssetResponseDto };

@@ -8,11 +8,12 @@
   import { createMutation } from '#lib/queries/client.ts';
   import { sharedLinkLoginMutation } from '#lib/queries/shared-link.query.ts';
   import { setSharedLink } from '#lib/utils.ts';
-  import { navigate } from '#lib/utils/navigation.ts';
+  import { currentUrlWithoutAsset } from '#lib/utils/navigation.ts';
   import { SharedLinkType, type AssetResponseDto, type SharedLinkResponseDto } from '@immich/sdk';
   import { Button, Logo, PasswordInput } from '@immich/ui';
   import { onDestroy, tick } from 'svelte';
   import { t } from 'svelte-i18n';
+  import { goto } from '$app/navigation';
 
   type Props = {
     data: {
@@ -47,10 +48,7 @@
     passwordRequired = false;
     title = (link.album ? link.album.albumName : $t('public_share')) + ' - Immich';
     await tick();
-    await navigate(
-      { targetRoute: 'current', assetId: null, assetGridRouteSearchParams: assetViewerManager.gridScrollTarget },
-      { forceNavigate: true, replace: true },
-    );
+    await goto(currentUrlWithoutAsset(), { replace: true });
   };
 
   const onsubmit = (event: Event) => {

@@ -4,6 +4,7 @@
   import Timeline from '#lib/components/timeline/Timeline.svelte';
   import DownloadAction from '#lib/components/timeline/actions/DownloadAction.svelte';
   import { assetMultiSelectManager } from '#lib/managers/asset-multi-select-manager.svelte.ts';
+  import { historyManager } from '#lib/managers/history-manager.ts';
   import { createPreloadedQuery } from '#lib/queries/client.ts';
   import { getUserQuery } from '#lib/queries/user.query.ts';
   import { Route } from '#lib/route.ts';
@@ -12,7 +13,6 @@
   import { ActionButton, CommandPaletteDefaultProvider } from '@immich/ui';
   import { mdiArrowLeft } from '@mdi/js';
   import { t } from 'svelte-i18n';
-  import { goto } from '$app/navigation';
   import type { PageProps } from './$types';
 
   let { params }: PageProps = $props();
@@ -41,7 +41,7 @@
     <DownloadAction />
   </AssetSelectControlBar>
 {:else}
-  <ControlAppBar backIcon={mdiArrowLeft} onClose={() => goto(Route.sharing())}>
+  <ControlAppBar backIcon={mdiArrowLeft} onClose={() => historyManager.back(Route.sharing())}>
     {#snippet leading()}
       <p class="whitespace-nowrap text-immich-fg dark:text-immich-dark-fg">
         {$t('partner_list_user_photos', { values: { user: partner.name } })}

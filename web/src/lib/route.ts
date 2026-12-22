@@ -45,7 +45,7 @@ export const Route = {
 
   // albums
   albums: () => '/albums',
-  viewAlbum: ({ id }: { id: string }) => `/albums/${id}`,
+  viewAlbum: ({ id }: { id: string }, params?: { at?: string }) => `/albums/${id}` + asQueryString(params),
   viewAlbumAsset: ({ albumId, assetId }: { albumId: string; assetId: string }) =>
     `/albums/${albumId}/photos/${assetId}`,
 
@@ -85,8 +85,7 @@ export const Route = {
   // people
   people: () => '/people',
   managePeople: () => '/people/manage',
-  viewPerson: ({ id }: { id: string }, params?: { previousRoute?: string; action?: 'merge' }) =>
-    `/people/${id}` + asQueryString(params),
+  viewPerson: ({ id }: { id: string }, params?: { action?: 'merge' }) => `/people/${id}` + asQueryString(params),
 
   // photos
   photos: (params?: { at?: string }) => '/photos' + asQueryString(params),

@@ -6,9 +6,8 @@
   import { assetViewerManager } from '#lib/managers/asset-viewer-manager.svelte.ts';
   import { createPreloadedQuery, queryClient } from '#lib/queries/client.ts';
   import { searchLargeAssetsQuery } from '#lib/queries/search.query.ts';
-  import { handlePromiseError } from '#lib/utils.ts';
   import { getNextAsset, getPreviousAsset, navigateToAsset } from '#lib/utils/asset-utils.ts';
-  import { navigate } from '#lib/utils/navigation.ts';
+  import { closeAssetViewer, navigate } from '#lib/utils/navigation.ts';
   import type { AssetResponseDto } from '@immich/sdk';
   import { t } from 'svelte-i18n';
   import type { PageData } from './$types';
@@ -46,7 +45,7 @@
     }
 
     if (!(await navigateToAsset(assetCursor?.nextAsset)) && !(await navigateToAsset(assetCursor?.previousAsset))) {
-      assetViewerManager.showAssetViewer(false);
+      closeAssetViewer();
     }
   };
 
@@ -56,7 +55,7 @@
   };
 
   const onViewAsset = async (asset: AssetResponseDto) => {
-    await navigate({ targetRoute: 'current', assetId: asset.id });
+    await navigate({ assetId: asset.id });
   };
 
   const assetCursor = $derived({
@@ -90,10 +89,7 @@
         cursor={assetCursor}
         showNavigation={assets.length > 1}
         {onRandom}
-        onClose={() => {
-          assetViewerManager.showAssetViewer(false);
-          handlePromiseError(navigate({ targetRoute: 'current', assetId: null }));
-        }}
+        onClose={() => closeAssetViewer()}
       />
     </Portal>
   {/await}

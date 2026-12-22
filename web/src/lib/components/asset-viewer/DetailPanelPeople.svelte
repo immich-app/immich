@@ -16,10 +16,9 @@
     asset: AssetResponseDto;
     assetFaces: AssetFaceResponseDto[];
     isOwner: boolean;
-    previousRoute: string;
   };
 
-  const { asset, assetFaces, isOwner, previousRoute }: Props = $props();
+  const { asset, assetFaces, isOwner }: Props = $props();
 
   const people = $derived.by(() => {
     // eslint-disable-next-line svelte/prefer-svelte-reactivity
@@ -137,7 +136,7 @@
         )}
         <a
           class="group outline-none"
-          href={Route.viewPerson(person, { previousRoute })}
+          href={Route.viewPerson(person)}
           onfocus={() => assetViewerManager.setHighlightedFaces(personFaces)}
           onblur={() => assetViewerManager.clearHighlightedFaces()}
           onpointerenter={() => assetViewerManager.setHighlightedFaces(personFaces)}

@@ -33,7 +33,7 @@
 </script>
 
 <div id="people-card" class="relative" role="group">
-  <a href={Route.viewPerson(person, { previousRoute: Route.people() })} draggable="false" class="group">
+  <a href={Route.viewPerson(person)} draggable="false" class="group">
     <div class="@container relative size-full rounded-xl brightness-95 filter">
       <ImageThumbnail
         shadow

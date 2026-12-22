@@ -1,5 +1,6 @@
 <script lang="ts">
   import { authManager } from '#lib/managers/auth-manager.svelte.ts';
+  import { historyManager } from '#lib/managers/history-manager.ts';
   import { createPreloadedQuery, createQuery, executeMutation } from '#lib/queries/client.ts';
   import { getStorageQuery } from '#lib/queries/server-info.query.ts';
   import { getUserAdminQuery, updateUserAdminMutation } from '#lib/queries/user-admin.query.ts';
@@ -8,7 +9,6 @@
   import { Field, FormModal, Input, Link, NumberInput, Switch, Text } from '@immich/ui';
   import { mdiAccountEditOutline } from '@mdi/js';
   import { t } from 'svelte-i18n';
-  import { goto } from '$app/navigation';
   import type { PageProps } from './$types';
 
   const { params }: PageProps = $props();
@@ -35,7 +35,7 @@
     previousQuota !== quotaSizeBytes && !!quotaSizeBytes && serverInfo && quotaSizeBytes > serverInfo.diskSizeRaw,
   );
 
-  const onClose = () => void goto(Route.viewUser(user));
+  const onClose = () => historyManager.back(Route.viewUser(user));
 
   const onSubmit = async (event: Event) => {
     event.preventDefault();

@@ -10,9 +10,8 @@
   import { mapSettings } from '#lib/stores/preferences.store.ts';
   import { handlePromiseError } from '#lib/utils.ts';
   import { delay } from '#lib/utils/asset-utils.ts';
-  import { navigate } from '#lib/utils/navigation.ts';
+  import { closeAssetViewer } from '#lib/utils/navigation.ts';
   import { LoadingSpinner } from '@immich/ui';
-  import { onDestroy } from 'svelte';
   import { goto } from '$app/navigation';
   import type { PageData } from './$types';
   import MapTimelinePanel from './MapTimelinePanel.svelte';
@@ -35,10 +34,6 @@
     selectedClusterIds = new Set();
   }
 
-  onDestroy(() => {
-    assetViewerManager.showAssetViewer(false);
-  });
-
   $effect(() => {
     if (!config.map.enabled) {
       handlePromiseError(goto(Route.photos()));
@@ -54,8 +49,6 @@
     selectedClusterIds = new Set(assetIds);
     selectedClusterBBox = bbox;
     isTimelinePanelVisible = true;
-    assetViewerManager.showAssetViewer(false);
-    handlePromiseError(navigate({ targetRoute: 'current', assetId: null }));
   }
 </script>
 
@@ -107,7 +100,7 @@
           showNavigation={false}
           onClose={() => {
             assetViewerManager.showAssetViewer(false);
-            handlePromiseError(navigate({ targetRoute: 'current', assetId: null }));
+            closeAssetViewer();
           }}
           isShared={false}
         />

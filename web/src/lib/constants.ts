@@ -41,7 +41,6 @@ export enum QueryParameter {
   IS_OPEN = 'isOpen',
   IS_SAVED = 'isSaved',
   OPEN_SETTING = 'openSetting',
-  PREVIOUS_ROUTE = 'previousRoute',
   QUERY = 'query',
   SEARCHED_PEOPLE = 'searchedPeople',
   SHARED_BY_ID = 'sharedById',

@@ -88,6 +88,10 @@ export const createHandlers = (data: MockData): Handlers => {
     linkOAuthAccount: () => ({ json: data.setOAuthId('oauth-user') }),
     unlinkOAuthAccount: () => ({ json: data.setOAuthId('') }),
     unlinkAllOAuthAccountsAdmin: () => ({ status: 204 }),
+    getUser: ({ params }) => {
+      const user = data.searchUsers().find(({ id }) => id === params.id);
+      return user ? { json: user } : notFound;
+    },
     searchUsers: () => ({ json: data.searchUsers() }),
     getPartners: ({ params }) => ({ json: data.partnerList(params.direction) }),
     createPartner: ({ body }) => {

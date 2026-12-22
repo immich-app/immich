@@ -12,6 +12,7 @@
   import { assetMultiSelectManager } from '#lib/managers/asset-multi-select-manager.svelte.ts';
   import { assetViewerManager } from '#lib/managers/asset-viewer-manager.svelte.ts';
   import { authManager } from '#lib/managers/auth-manager.svelte.ts';
+  import { historyManager } from '#lib/managers/history-manager.ts';
   import { memoryManager } from '#lib/managers/memory-manager.svelte.ts';
   import { onResourceDelete } from '#lib/managers/resource-manager.svelte.ts';
   import type { TimelineAsset, Viewport } from '#lib/managers/timeline-manager/types.ts';
@@ -50,7 +51,8 @@
   import { t } from 'svelte-i18n';
   import type { Attachment } from 'svelte/attachments';
   import { Tween } from 'svelte/motion';
-  import { goto } from '$app/navigation';
+  import { afterNavigate, goto } from '$app/navigation';
+  import { page } from '$app/state';
   import MemoryPhotoViewer from './MemoryPhotoViewer.svelte';
   import MemoryVideoViewer from './MemoryVideoViewer.svelte';
 
@@ -95,12 +97,12 @@
   const galleryViewport: Viewport = $derived({ height: viewport.height, width: viewport.width - 32 });
   let progressBarController: Tween<number> | undefined = $state(undefined);
   let videoPlayer: HTMLVideoElement | undefined = $state();
-  const handleNavigate = async (href: string | undefined, options?: { replaceState?: boolean }) => {
+  const handleNavigate = async (href: string | undefined) => {
     if (assetViewerManager.isViewing || !href) {
       return;
     }
 
-    await goto(href, { reset: false, ...options });
+    await goto(href, { replace: true, reset: false });
   };
 
   const setProgressDuration = (asset: TimelineAsset) => {
@@ -110,7 +112,7 @@
     });
   };
 
-  const handleEscape = async () => goto(memoryManager.memoriesHref);
+  const goBack = () => historyManager.back(memoryManager.memoriesHref);
   const handleSelectAll = () =>
     assetMultiSelectManager.selectAssets(current?.memory.assets.map((a) => toTimelineAsset(a)) || []);
 
@@ -161,7 +163,7 @@
 
     if (progress === 1 && !paused) {
       if (current?.nextHref) {
-        await handleNavigate(current.nextHref, { replaceState: true });
+        await handleNavigate(current.nextHref);
       } else {
         await handleAction('handleProgressLast', 'pause');
       }
@@ -244,6 +246,12 @@
     playerInitialized = true;
   };
 
+  afterNavigate(({ type }) => {
+    if (type === 'popstate' && page.url.href !== location.href) {
+      void goto(page.url.href, { replace: true, reset: false });
+    }
+  });
+
   $effect(() => {
     // restart playback whenever the current asset changes
     void currentAssetId;
@@ -280,7 +288,7 @@
           { shortcut: { key: 'd' }, onShortcut: () => handleNavigate(current?.nextHref) },
           { shortcut: { key: 'ArrowLeft' }, onShortcut: () => handleNavigate(current?.previousHref) },
           { shortcut: { key: 'a' }, onShortcut: () => handleNavigate(current?.previousHref) },
-          { shortcut: { key: 'Escape' }, onShortcut: () => handleEscape() },
+          { shortcut: { key: 'Escape' }, onShortcut: goBack },
         ],
   )}
 />
@@ -355,7 +363,7 @@
             icon={mdiClose}
             aria-label={$t('close')}
             size="large"
-            href={memoryManager.memoriesHref}
+            onclick={goBack}
           />
           <p class="flex items-center gap-2 text-lg">
             {#if current.memory.type === MemoryType.Birthday}
@@ -377,7 +385,12 @@
         />
 
         {#each current.memory.assets as asset, index (asset.id)}
-          <a class="relative grow py-2" href={current.getAssetHref(asset.id)} aria-label={$t('view')}>
+          <a
+            class="relative grow py-2"
+            href={current.getAssetHref(asset.id)}
+            aria-label={$t('view')}
+            data-sveltekit-replacestate
+          >
             <span class="absolute inset-s-0 h-0.5 w-full bg-gray-500"></span>
             <span class="absolute inset-s-0 h-0.5 bg-white" style:width={`${toProgressPercentage(index)}%`}></span>
           </a>
@@ -455,7 +468,11 @@
         <!-- PREVIOUS MEMORY -->
         <div class="h-1/2 w-[20vw] rounded-2xl {current.previousMemory ? 'opacity-25 hover:opacity-70' : 'opacity-0'}">
           {#if current.previousMemory}
-            <a class="relative block size-full rounded-2xl" href={current.previousMemory.href}>
+            <a
+              class="relative block size-full rounded-2xl"
+              href={current.previousMemory.href}
+              data-sveltekit-replacestate
+            >
               <img
                 class="size-full rounded-2xl object-cover"
                 src={getAssetMediaUrl({ id: current.previousMemory.assetId, size: AssetMediaSize.Preview })}
@@ -553,6 +570,7 @@
                   color="secondary"
                   size="giant"
                   href={current.previousHref}
+                  data-sveltekit-replacestate
                 />
               </div>
             {/if}
@@ -567,6 +585,7 @@
                   color="secondary"
                   size="giant"
                   href={current.nextHref}
+                  data-sveltekit-replacestate
                 />
               </div>
             {/if}
@@ -598,7 +617,7 @@
         <!-- NEXT MEMORY -->
         <div class="h-1/2 w-[20vw] rounded-2xl {current.nextMemory ? 'opacity-25 hover:opacity-70' : 'opacity-0'}">
           {#if current.nextMemory}
-            <a class="relative block size-full rounded-2xl" href={current.nextMemory.href}>
+            <a class="relative block size-full rounded-2xl" href={current.nextMemory.href} data-sveltekit-replacestate>
               <img
                 class="size-full rounded-2xl object-cover"
                 src={getAssetMediaUrl({ id: current.nextMemory.assetId, size: AssetMediaSize.Preview })}

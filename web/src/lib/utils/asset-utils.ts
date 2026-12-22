@@ -274,6 +274,6 @@ export const navigateToAsset = async (targetAsset: AssetResponseDto | undefined 
     return false;
   }
 
-  await navigate({ targetRoute: 'current', assetId: targetAsset.id });
+  await navigate({ assetId: targetAsset.id });
   return true;
 };

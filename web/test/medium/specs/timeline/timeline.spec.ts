@@ -141,9 +141,8 @@ test.describe('timeline', () => {
       await expect(page).toHaveURL(Route.viewAsset({ id: next.id }));
 
       await page.goBack();
-      await app.viewer.waitForAsset(asset);
-      await page.goBack();
-      await page.waitForURL(/\/photos\?at=/);
+      await expect(page).toHaveURL(Route.photos({ at: asset.id }));
+      await expect(app.timeline.thumbnail(next)).toBeInViewport();
       expect(Math.abs((await app.timeline.scrollTop()) - scrollTopBefore)).toBeLessThan(5);
     });
 

@@ -103,7 +103,7 @@
   const onAssetReturn = async (asset: AssetResponseDto) => {
     timelineManager.upsertAssets([toTimelineAsset(asset)]);
     assetViewerManager.setAsset(await queryClient.query(getAssetInfoQuery({ ...authManager.params, id: asset.id })));
-    await navigate({ targetRoute: 'current', assetId: asset.id });
+    await navigate({ assetId: asset.id });
   };
 
   let scrollableElement: HTMLElement | undefined = $state();
@@ -214,7 +214,7 @@
     return true;
   };
 
-  export const scrollAfterNavigate = async () => {
+  const scrollAfterNavigate = async () => {
     if (timelineManager.viewportHeight === 0 || timelineManager.viewportWidth === 0) {
       // this can happen if you do the following navigation order
       // /photos?at=<id>, /photos/<id>, https://example.com, browser back, browser back
@@ -238,10 +238,6 @@
     }
   };
 
-  // note: only modified once in afterNavigate()
-  let initialLoadWasAssetViewer: boolean | null = null;
-  // only modified in beforeNavigate()
-  let hasNavigatedToOrFromAssetViewer: boolean = false;
   // The layout sets `display: none` on this subtree while the viewer is open.
   // Browsers drop the scroll offset of a hidden element.
   let lastVisibleScrollTop = 0;
@@ -255,28 +251,21 @@
   // beforeNavigate is only called AFTER a svelte route has already been loaded
   // and a new route is being navigated to. It will never be called on direct
   // navigations by the browser.
-  beforeNavigate(({ from, to, shallow, type }) => {
+  beforeNavigate(({ shallow, type }) => {
     if (shallow && type === 'goto') return;
 
     timelineManager.suspendTransitions = true;
-    const isNavigatingToAssetViewer = isAssetViewerRoute(to);
-    const isNavigatingFromAssetViewer = isAssetViewerRoute(from);
-    hasNavigatedToOrFromAssetViewer = isNavigatingToAssetViewer !== isNavigatingFromAssetViewer;
   });
 
   // afterNavigate is only called after navigation to a new URL, {complete} will resolve
   // after successful navigation.
-  afterNavigate(({ complete, shallow, type }) => {
+  afterNavigate(({ complete, from, shallow, type }) => {
     if (shallow && type === 'goto') return;
 
     void complete.finally(() => {
-      const isAssetViewerPage = isAssetViewerRoute(page);
-
-      // Set initial load state only once - if initialLoadWasAssetViewer is null, then
-      // this is a direct browser navigation.
-      const isDirectNavigation = initialLoadWasAssetViewer === null;
-      if (isDirectNavigation) {
-        initialLoadWasAssetViewer = isAssetViewerPage && !hasNavigatedToOrFromAssetViewer;
+      const viewed = assetViewerManager.asset;
+      if (type === 'popstate' && isAssetViewerRoute(from) && viewed) {
+        assetViewerManager.gridScrollTarget = { at: viewed.id };
       }
 
       void scrollAfterNavigate();
@@ -575,7 +564,7 @@
       assetSelectHandler(timelineManager, asset, assets, groupTitle);
       return;
     }
-    void navigate({ targetRoute: 'current', assetId: asset.id });
+    void navigate({ assetId: asset.id });
   };
 </script>
 
@@ -710,7 +699,7 @@
                 }}
                 onMouseEvent={() => handleSelectAssetCandidates(asset)}
                 onPreview={isSelectionMode || assetInteraction.selectionActive
-                  ? (asset) => void navigate({ targetRoute: 'current', assetId: asset.id })
+                  ? (asset) => void navigate({ assetId: asset.id })
                   : undefined}
                 selected={isAssetSelected}
                 selectionCandidate={isAssetSelectionCandidate}

@@ -63,17 +63,41 @@ test.describe('memory lane', () => {
     await expect(app.memories.card().first()).toHaveAttribute('href', new RegExp(birthday.id));
   });
 
-  test('closes a memory opened from the lane', async ({ page, data, app }) => {
-    const asset = factory.asset();
-    data.addAssets(asset);
-    data.addMemories(factory.memory({ assets: [asset], memoryAt: DateTime.utc().minus({ years: 1 }).toISO()! }));
-    await page.goto(Route.photos());
-    await app.memories.card().first().click();
-    await expect(app.memory.root).toBeVisible();
+  const closes = [
+    { name: 'escape', close: (page: Page, _: App) => page.keyboard.press('Escape') },
+    { name: 'the close button', close: (_: Page, app: App) => app.memory.closeButton.click() },
+    { name: 'the browser', close: (page: Page, _: App) => page.goBack() },
+  ];
 
-    await page.keyboard.press('Escape');
+  for (const { name, close } of closes) {
+    test(`closes a memory opened from the lane with ${name}`, async ({ page, data, app }) => {
+      const assets = [factory.asset(), factory.asset(), factory.asset(), factory.asset()];
+      const older = factory.asset();
+      data.addAssets([...assets, older]);
+      data.addMemories([
+        factory.memory({ assets, memoryAt: DateTime.utc().minus({ years: 1 }).toISO()! }),
+        factory.memory({ assets: [older], memoryAt: DateTime.utc().minus({ years: 2 }).toISO()! }),
+      ]);
+      await page.goto(Route.photos());
+      await app.memories.card().first().click();
+      await expect(app.memory.root).toBeVisible();
+      await page.keyboard.press('ArrowRight');
+      await expect.poll(() => app.memory.currentAssetId()).toBe(assets[1].id);
+      await app.memory.nextButton.click();
+      await expect.poll(() => app.memory.currentAssetId()).toBe(assets[2].id);
+      await app.memory.previousButton.click();
+      await expect.poll(() => app.memory.currentAssetId()).toBe(assets[1].id);
+      await app.memory.progressSteps.last().click();
+      await expect.poll(() => app.memory.currentAssetId()).toBe(assets[3].id);
+      await app.memory.nextMemoryCard.click();
+      await expect.poll(() => app.memory.currentAssetId()).toBe(older.id);
+      await app.memory.previousMemoryCard.click();
+      await expect.poll(() => app.memory.currentAssetId()).toBe(assets[0].id);
 
-    await expect(page).toHaveURL(Route.memories());
-    await expect(app.memories.card()).toHaveCount(1);
-  });
+      await close(page, app);
+
+      await expect(page).toHaveURL(Route.photos());
+      await expect(app.memories.card()).toHaveCount(2);
+    });
+  }
 });
