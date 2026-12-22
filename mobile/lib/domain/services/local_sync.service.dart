@@ -125,6 +125,12 @@ class LocalSyncService {
     }
   }
 
+  Future<void> resetFullSync() async {
+    _log.info("Resetting local sync state, the next sync will re-read every asset");
+    await _nativeSyncApi.clearSyncCheckpoint();
+    await _localAlbumRepository.resetSync();
+  }
+
   Future<void> fullSync() async {
     try {
       final Stopwatch stopwatch = Stopwatch()..start();
