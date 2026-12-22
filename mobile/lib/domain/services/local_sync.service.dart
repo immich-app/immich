@@ -141,6 +141,17 @@ class LocalSyncService {
         onlySecond: addAlbum,
       );
 
+      if (CurrentPlatform.isAndroid && !await _nativeSyncApi.shouldFullSync()) {
+        final delta = await _nativeSyncApi.getMediaChanges();
+        if (delta.hasChanges) {
+          await _localAlbumRepository.processDelta(
+            updates: delta.updates.toLocalAssets(),
+            deletes: delta.deletes,
+            assetAlbums: delta.assetAlbums,
+          );
+        }
+      }
+
       await _nativeSyncApi.checkpointSync();
       stopwatch.stop();
       _log.info("Full device sync took - ${stopwatch.elapsedMilliseconds}ms");
