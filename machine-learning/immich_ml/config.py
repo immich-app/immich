@@ -136,7 +136,7 @@ class CustomRichHandler(RichHandler):
 
     # hack to exclude certain modules from rich tracebacks
     def emit(self, record: logging.LogRecord) -> None:
-        if record.exc_info is not None:
+        if record.exc_info:
             tb = record.exc_info[2]
             while tb is not None:
                 if any(excluded in tb.tb_frame.f_code.co_filename for excluded in self.excluded):

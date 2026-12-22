@@ -1664,7 +1664,7 @@ def ort_sessions(
 
 def expected_landmarks(cell_x: int, cell_y: int) -> np.ndarray:
     cx, cy = cell_x * 8, cell_y * 8
-    return (np.tile([cx, cy], 5) + np.arange(10) * 8).reshape(5, 2).astype(np.float32)
+    return (np.tile(np.array([cx, cy], dtype=np.int64), 5) + np.arange(10) * 8).reshape(5, 2).astype(np.float32)
 
 
 class TestFaceRecognition:
