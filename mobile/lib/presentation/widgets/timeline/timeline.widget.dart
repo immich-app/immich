@@ -18,6 +18,7 @@ import 'package:immich_mobile/presentation/widgets/timeline/multi_select_status_
 import 'package:immich_mobile/presentation/widgets/timeline/scrubber.widget.dart';
 import 'package:immich_mobile/presentation/widgets/timeline/segment.model.dart';
 import 'package:immich_mobile/presentation/widgets/timeline/sliver_segmented_list.dart';
+import 'package:immich_mobile/presentation/widgets/timeline/sticky_date_pill.dart';
 import 'package:immich_mobile/presentation/widgets/timeline/timeline.state.dart';
 import 'package:immich_mobile/presentation/widgets/timeline/timeline_drag_selection.dart';
 import 'package:immich_mobile/presentation/widgets/timeline/timeline_pinch_zoom.dart';
@@ -145,6 +146,10 @@ class _SliverTimelineState extends ConsumerState<_SliverTimeline> with WidgetsBi
   StreamSubscription? _eventSubscription;
 
   int? _restoreAssetIndex;
+
+  final ValueNotifier<TimeBucket?> _stickyBucket = ValueNotifier(null);
+  final ValueNotifier<bool> _stickyVisible = ValueNotifier(false);
+  Timer? _stickyHideTimer;
 
   final Debouncer _fastScrollDebouncer = Debouncer(interval: const Duration(milliseconds: 100));
 
@@ -316,6 +321,9 @@ class _SliverTimelineState extends ConsumerState<_SliverTimeline> with WidgetsBi
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _fastScrollDebouncer.dispose();
+    _stickyHideTimer?.cancel();
+    _stickyBucket.dispose();
+    _stickyVisible.dispose();
     _scrollController.dispose();
     unawaited(_eventSubscription?.cancel());
     super.dispose();
@@ -337,6 +345,28 @@ class _SliverTimelineState extends ConsumerState<_SliverTimeline> with WidgetsBi
       _fastScrollDebouncer.run(() => ref.read(timelineStateProvider.notifier).setRecommendDeferredLoading(false));
     }
     return false;
+  }
+
+  /// Keeps the sticky date pill in sync with the day bucket under the top edge while scrolling.
+  void _onStickyDateScroll(ScrollNotification notification, List<Segment> segments) {
+    if (notification.depth != 0 || notification is! ScrollUpdateNotification) {
+      return;
+    }
+    final offset = _scrollController.offset.clamp(0.0, _scrollController.position.maxScrollExtent);
+    final bucket = segments.findByOffset(offset)?.bucket;
+    if (bucket is! TimeBucket) {
+      return;
+    }
+    if (_stickyBucket.value != bucket) {
+      _stickyBucket.value = bucket;
+    }
+    _stickyVisible.value = true;
+    _stickyHideTimer?.cancel();
+    _stickyHideTimer = Timer(const Duration(milliseconds: 900), () {
+      if (mounted) {
+        _stickyVisible.value = false;
+      }
+    });
   }
 
   void _scrollToTop() {
@@ -496,9 +526,14 @@ class _SliverTimelineState extends ConsumerState<_SliverTimeline> with WidgetsBi
                         clipBehavior: Clip.none,
                         children: [
                           NotificationListener<ScrollNotification>(
-                            onNotification: _onScrollVelocityNotification,
+                            onNotification: (notification) {
+                              final stop = _onScrollVelocityNotification(notification);
+                              _onStickyDateScroll(notification, segments);
+                              return stop;
+                            },
                             child: timeline,
                           ),
+                          StickyDatePill(bucket: _stickyBucket, visible: _stickyVisible, top: topPadding + 4),
                           if (isBottomWidgetVisible)
                             Positioned(
                               top: MediaQuery.paddingOf(context).top,

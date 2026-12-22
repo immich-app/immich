@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/widgets.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:immich_mobile/presentation/widgets/timeline/timeline_style.dart';
 import 'package:immich_mobile/providers/infrastructure/settings.provider.dart';
 
 /// Mapping of pinch to zoom on the timeline grid to the number of columns displayed. Directly drives the `timelineTilesPerRow` setting
@@ -48,7 +49,7 @@ class _TimelinePinchZoomState extends ConsumerState<TimelinePinchZoom> {
 
             scale.onUpdate = (details) {
               final newScaleFactor = math.max(math.min(5.0, _baseScaleFactor * details.scale), 1.0);
-              final newPerRow = 7 - newScaleFactor.toInt();
+              final newPerRow = TimelineStyleConfig.snapZoomTier(7 - newScaleFactor.toInt());
 
               if (newPerRow != _perRow) {
                 widget.onColumnCountWillChange();

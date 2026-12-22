@@ -24,6 +24,19 @@ class TimelineStyleConfig {
   /// (fully local-only assets), never for assets that are already on the server.
   static const bool backupBadgeOnlyWhenPending = true;
 
+  /// Pinch-to-zoom density tiers: 2 = Day (justified rows), 4 = Month grid, 6 = Year dense grid.
+  static const List<int> zoomTiers = [2, 4, 6];
+
+  static int snapZoomTier(int tilesPerRow) {
+    var best = zoomTiers.first;
+    for (final tier in zoomTiers) {
+      if ((tier - tilesPerRow).abs() < (best - tilesPerRow).abs()) {
+        best = tier;
+      }
+    }
+    return best;
+  }
+
   static int maxTilesPerRow(double maxWidth) =>
       maxWidth >= wideBreakpoint ? maxTilesPerRowWide : maxTilesPerRowPortrait;
 }
