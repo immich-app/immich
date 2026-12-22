@@ -94,7 +94,7 @@ class AlbumSharedLinksSection extends ConsumerWidget {
       children: [
         Padding(
           padding: const EdgeInsets.all(16.0),
-          child: Text(context.t.shared_links, style: context.textTheme.bodySmall),
+          child: Text(context.t.shared_links.toUpperCase(), style: context.textTheme.bodySmall),
         ),
         ListTile(
           leading: const Icon(Icons.add_link_rounded),
@@ -141,7 +141,7 @@ class AlbumSharedLinksSection extends ConsumerWidget {
                           onPressed: () => unawaited(_copyLink(context, ref, link)),
                         ),
                         IconButton(
-                          icon: const Icon(Icons.delete_outline_rounded),
+                          icon: Icon(Icons.delete_outline_rounded, color: context.colorScheme.error),
                           tooltip: context.t.delete,
                           onPressed: () => unawaited(_deleteLink(context, ref, link)),
                         ),
