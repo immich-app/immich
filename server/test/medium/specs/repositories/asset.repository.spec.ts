@@ -74,6 +74,7 @@ const videoRow = (assetId: string, n: number) => ({
   formatLongName: `format long ${n}`,
   pixelFormat: `pixfmt-${n}`,
   isFragmented: n % 2 === 0,
+  fieldOrder: n % 2 === 1 ? 'tt' : 'progressive',
 });
 
 const keyframeRow = (assetId: string, n: number) => ({

@@ -354,6 +354,7 @@ export class MetadataService extends BaseService {
             formatLongName: format.formatLongName,
             isFragmented: format.isFragmented,
             pixelFormat: video.pixelFormat,
+            fieldOrder: video.fieldOrder,
           }
         : undefined;
 

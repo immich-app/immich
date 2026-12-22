@@ -77,6 +77,9 @@ export class AssetVideoTable {
 
   @Column({ type: 'boolean', default: false })
   isFragmented!: Generated<boolean>;
+
+  @Column({ type: 'text', nullable: true })
+  fieldOrder!: string | null;
 }
 
 @Table('asset_keyframe')

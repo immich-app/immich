@@ -231,6 +231,7 @@ export class AssetRepository {
               formatLongName: ref('excluded.formatLongName'),
               pixelFormat: ref('excluded.pixelFormat'),
               isFragmented: ref('excluded.isFragmented'),
+              fieldOrder: ref('excluded.fieldOrder'),
             })),
           ),
       );

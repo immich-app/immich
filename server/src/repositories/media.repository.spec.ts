@@ -269,6 +269,25 @@ describe(MediaRepository.name, () => {
       expect(format.isFragmented).toBe(testCase.isFragmented);
     });
 
+    it.each([
+      { ffprobeFieldOrder: 'tt', fieldOrder: 'tt' },
+      { ffprobeFieldOrder: 'unknown', fieldOrder: 'unknown' },
+      { ffprobeFieldOrder: 'progressive', fieldOrder: 'progressive' },
+      { ffprobeFieldOrder: undefined, fieldOrder: null },
+    ])('should read field order $ffprobeFieldOrder as $fieldOrder', async ({ ffprobeFieldOrder, fieldOrder }) => {
+      const data = {
+        format: { format_name: 'mpegts', format_long_name: 'MPEG-TS (MPEG-2 Transport Stream)' },
+        streams: [{ index: 0, codec_type: 'video', codec_name: 'h264', field_order: ffprobeFieldOrder }],
+      } as FfprobeData;
+      vi.spyOn(ffmpeg, 'ffprobe').mockImplementation((...args: unknown[]) =>
+        (args.at(-1) as (error: null, data: FfprobeData) => void)(null, data),
+      );
+
+      const { videoStreams } = await sut.probe('/path/to/video');
+
+      expect(videoStreams[0].fieldOrder).toBe(fieldOrder);
+    });
+
     it('should keep the numerator and denominator of the video time base', async () => {
       const data = {
         format: { format_name: 'avi', format_long_name: 'AVI (Audio Video Interleaved)' },

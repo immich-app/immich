@@ -68,6 +68,7 @@ export interface VideoStreamInfo {
   timeBaseNum: number | null;
   bitrate: number;
   pixelFormat: string;
+  fieldOrder: string | null;
   colorPrimaries: ColorPrimaries;
   colorMatrix: ColorMatrix;
   colorTransfer: ColorTransfer;
