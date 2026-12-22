@@ -14,9 +14,9 @@ class SharedLinkService {
 
   SharedLinkService(this._apiService);
 
-  Future<AsyncValue<List<SharedLink>>> getAllSharedLinks() async {
+  Future<AsyncValue<List<SharedLink>>> getAllSharedLinks({String? albumId}) async {
     try {
-      final list = await _apiService.sharedLinksApi.getAllSharedLinks();
+      final list = await _apiService.sharedLinksApi.getAllSharedLinks(albumId: albumId);
       return list != null ? AsyncData(list.map(SharedLink.fromDto).toList()) : const AsyncData([]);
     } catch (e, stack) {
       _log.severe("Failed to fetch shared links", e, stack);
