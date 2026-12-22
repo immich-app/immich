@@ -125,5 +125,16 @@ describe(SyncService.name, () => {
 
       expect(mocks.syncCheckpoint.deletePendingReset).not.toHaveBeenCalled();
     });
+
+    it('should not save checkpoints when only a pending reset is acked', async () => {
+      const { sut, mocks } = newTestService(SyncService);
+      const auth = factory.auth({ session: {} });
+      mocks.syncCheckpoint.deletePendingReset.mockResolvedValue([]);
+
+      await sut.setAcks(auth, { acks: ['SyncPendingResetV1|AssetOcrV1'] });
+
+      expect(mocks.syncCheckpoint.deletePendingReset).toHaveBeenCalledWith(auth.session!.id, SyncEntityType.AssetOcrV1);
+      expect(mocks.syncCheckpoint.upsertAll).not.toHaveBeenCalled();
+    });
   });
 });

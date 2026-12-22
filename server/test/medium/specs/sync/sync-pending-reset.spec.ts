@@ -129,6 +129,17 @@ describe(SyncEntityType.SyncPendingResetV1, () => {
     ]);
   });
 
+  it('should accept a reset ack on its own', async () => {
+    const ctx = new SyncTestContext(defaultDatabase);
+    const { auth } = await setupSyncedOcr(ctx);
+    await ctx.get(OcrRepository).deleteAll();
+    const [reset] = await ctx.syncStream(auth, OPTED_IN);
+
+    await ctx.syncAckAll(auth, [reset]);
+
+    await ctx.assertSyncIsComplete(auth, OPTED_IN);
+  });
+
   it('should not reset a session that never synced OCR', async () => {
     const ctx = new SyncTestContext(defaultDatabase);
     const { auth } = await ctx.newSyncAuthUser();
