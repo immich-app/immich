@@ -1375,6 +1375,7 @@ export enum ServerFeatureLevel {
   SyncPendingReset = 3,
   AlbumPinning = 4,
   ResumableUploads = 5,
+  SearchDimensionFilters = 6,
 }
 
 export const ServerFeatureLevelSchema = z

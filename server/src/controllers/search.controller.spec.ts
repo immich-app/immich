@@ -135,6 +135,25 @@ describe(SearchController.name, () => {
       );
     });
 
+    it('should reject a null aspect ratio', async () => {
+      const { status, body } = await request(ctx.getHttpServer())
+        .post('/search/metadata')
+        .send({ filter: { aspectRatio: { eq: null } } });
+      expect(status).toBe(400);
+      expect(body).toEqual(
+        errorDto.validationError([
+          { path: ['filter', 'aspectRatio', 'eq'], message: 'Invalid input: expected number, received null' },
+        ]),
+      );
+    });
+
+    it('should accept a null width', async () => {
+      const { status } = await request(ctx.getHttpServer())
+        .post('/search/metadata')
+        .send({ filter: { width: { eq: null } } });
+      expect(status).not.toBe(400);
+    });
+
     it('should reject a nested or', async () => {
       const { status, body } = await request(ctx.getHttpServer())
         .post('/search/metadata')

@@ -2466,6 +2466,16 @@ export type IdsFilter = {
     "any"?: string[];
     none?: string[];
 };
+export type NumberFilter = {
+    eq?: number;
+    gt?: number;
+    gte?: number;
+    "in"?: number[];
+    lt?: number;
+    lte?: number;
+    ne?: number;
+    notIn?: number[];
+};
 export type StringFilter = {
     eq?: string;
     "in"?: string[];
@@ -2496,18 +2506,18 @@ export type StringPatternFilter = {
     notLike?: string;
     startsWith?: string;
 };
-export type NumberFilter = {
-    eq?: number;
+export type BoolFilter = {
+    eq: boolean;
+};
+export type NumberFilterNullable = {
+    eq?: number | null;
     gt?: number;
     gte?: number;
     "in"?: number[];
     lt?: number;
     lte?: number;
-    ne?: number;
+    ne?: number | null;
     notIn?: number[];
-};
-export type BoolFilter = {
-    eq: boolean;
 };
 export type IdFilter = {
     eq?: string;
@@ -2519,16 +2529,6 @@ export type IdFilterNullable = {
 };
 export type StringSimilarityFilter = {
     matches: string;
-};
-export type NumberFilterNullable = {
-    eq?: number | null;
-    gt?: number;
-    gte?: number;
-    "in"?: number[];
-    lt?: number;
-    lte?: number;
-    ne?: number | null;
-    notIn?: number[];
 };
 export type DateFilterNullable = {
     eq?: string | null;
@@ -2552,6 +2552,7 @@ export type EnumFilterAssetVisibility = {
 };
 export type SearchFilterBranch = {
     albumIds?: IdsFilter;
+    aspectRatio?: NumberFilter;
     checksum?: StringFilter;
     city?: StringFilterNullable;
     country?: StringFilterNullable;
@@ -2562,6 +2563,7 @@ export type SearchFilterBranch = {
     hasAlbums?: BoolFilter;
     hasPeople?: BoolFilter;
     hasTags?: BoolFilter;
+    height?: NumberFilterNullable;
     id?: IdFilter;
     isEncoded?: BoolFilter;
     isFavorite?: BoolFilter;
@@ -2583,9 +2585,11 @@ export type SearchFilterBranch = {
     "type"?: EnumFilterAssetType;
     updatedAt?: DateFilter;
     visibility?: EnumFilterAssetVisibility;
+    width?: NumberFilterNullable;
 };
 export type SearchFilter = {
     albumIds?: IdsFilter;
+    aspectRatio?: NumberFilter;
     checksum?: StringFilter;
     city?: StringFilterNullable;
     country?: StringFilterNullable;
@@ -2596,6 +2600,7 @@ export type SearchFilter = {
     hasAlbums?: BoolFilter;
     hasPeople?: BoolFilter;
     hasTags?: BoolFilter;
+    height?: NumberFilterNullable;
     id?: IdFilter;
     isEncoded?: BoolFilter;
     isFavorite?: BoolFilter;
@@ -2618,6 +2623,7 @@ export type SearchFilter = {
     "type"?: EnumFilterAssetType;
     updatedAt?: DateFilter;
     visibility?: EnumFilterAssetVisibility;
+    width?: NumberFilterNullable;
 };
 export type SearchOrder = {
     direction?: AssetOrder;
@@ -9311,7 +9317,8 @@ export enum ServerFeatureLevel {
     Passkeys = 2,
     SyncPendingReset = 3,
     AlbumPinning = 4,
-    ResumableUploads = 5
+    ResumableUploads = 5,
+    SearchDimensionFilters = 6
 }
 export enum UserMetadataKey {
     Preferences = "preferences",

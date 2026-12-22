@@ -785,6 +785,13 @@ function branchPredicates(eb: AssetExpressionBuilder, branch: SearchFilterBranch
     ...existsPredicates(eb, branch.hasAlbums, () => albumAssets(eb)),
     ...existsPredicates(eb, branch.hasPeople, () => visibleFaces(eb)),
     ...existsPredicates(eb, branch.hasTags, () => tagAssets(eb)),
+    ...comparisonPredicates(eb, 'asset.width', branch.width),
+    ...comparisonPredicates(eb, 'asset.height', branch.height),
+    ...comparisonPredicates(
+      eb,
+      sql<number>`${sql.ref('asset.width')}::float8 / ${sql.ref('asset.height')}`,
+      branch.aspectRatio,
+    ),
     ...stringPatternPredicates(eb, 'asset.originalFileName', branch.originalFileName),
     ...stringPatternPredicates(eb, 'asset.originalPath', branch.originalPath),
     ...(branch.ocr
