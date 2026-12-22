@@ -18,6 +18,9 @@ typedef TimelineBucketSource = Stream<List<Bucket>> Function();
 
 typedef TimelineQuery = ({TimelineAssetSource assetSource, TimelineBucketSource bucketSource, TimelineOrigin origin});
 
+/// Loads one width/height ratio per asset for the whole timeline, in timeline order (optional).
+typedef TimelineAspectSource = Future<List<double>> Function();
+
 enum TimelineOrigin {
   main,
   localAlbum,
@@ -50,7 +53,10 @@ class TimelineFactory {
     return group == GroupAssetsBy.auto ? GroupAssetsBy.day : group;
   }
 
-  TimelineService main(List<String> timelineUsers) => TimelineService(_timelineRepository.main(timelineUsers, groupBy));
+  TimelineService main(List<String> timelineUsers) => TimelineService(
+    _timelineRepository.main(timelineUsers, groupBy),
+    aspectSource: () => _timelineRepository.mainAspectRatios(timelineUsers),
+  );
 
   TimelineService localAlbum({required String albumId}) =>
       TimelineService(_timelineRepository.localAlbum(albumId, groupBy));
@@ -97,6 +103,7 @@ class TimelineFactory {
 class TimelineService {
   final TimelineAssetSource _assetSource;
   final TimelineBucketSource _bucketSource;
+  final TimelineAspectSource? _aspectSource;
   final TimelineOrigin origin;
   final AsyncMutex _mutex = AsyncMutex();
   int _bufferOffset = 0;
@@ -106,10 +113,20 @@ class TimelineService {
   int _totalAssets = 0;
   int get totalAssets => _totalAssets;
 
-  TimelineService(TimelineQuery query)
-    : this._(assetSource: query.assetSource, bucketSource: query.bucketSource, origin: query.origin);
+  TimelineService(TimelineQuery query, {TimelineAspectSource? aspectSource})
+    : this._(
+        assetSource: query.assetSource,
+        bucketSource: query.bucketSource,
+        origin: query.origin,
+        aspectSource: aspectSource,
+      );
 
-  TimelineService._({required this._assetSource, required this._bucketSource, required this.origin}) {
+  TimelineService._({
+    required this._assetSource,
+    required this._bucketSource,
+    required this.origin,
+    TimelineAspectSource? aspectSource,
+  }) : _aspectSource = aspectSource {
     _bucketSubscription = _bucketSource().listen((buckets) {
       unawaited(
         _mutex.run(() async {
@@ -143,6 +160,9 @@ class TimelineService {
   }
 
   Stream<List<Bucket>> Function() get watchBuckets => _bucketSource;
+
+  /// One width/height ratio per asset in timeline order, or null when this timeline has no ratio source.
+  Future<List<double>?> loadAspectRatios() async => _aspectSource?.call();
 
   Future<List<BaseAsset>> loadAssets(int index, int count) => _mutex.run(() => _loadAssets(index, count));
 

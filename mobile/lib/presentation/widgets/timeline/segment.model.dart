@@ -48,6 +48,12 @@ abstract class Segment {
   int getMaxChildIndexForScrollOffset(double scrollOffset);
   double indexToLayoutOffset(int index);
 
+  /// The index of the row (0-based within the segment grid) that contains the asset at [assetIndexInSegment].
+  int rowIndexForAssetIndex(int assetIndexInSegment);
+
+  /// The asset index within the segment of the first asset of the row at [rowIndexInSegment].
+  int assetIndexForRow(int rowIndexInSegment);
+
   Widget builder(BuildContext context, int index);
 
   @override

@@ -16,6 +16,7 @@ import 'package:immich_mobile/presentation/widgets/timeline/segment.model.dart';
 import 'package:immich_mobile/presentation/widgets/timeline/segment_builder.dart';
 import 'package:immich_mobile/presentation/widgets/timeline/timeline.state.dart';
 import 'package:immich_mobile/presentation/widgets/timeline/timeline_drag_region.dart';
+import 'package:immich_mobile/widgets/asset_grid/thumbnail_placeholder.dart';
 import 'package:immich_mobile/providers/asset_viewer/is_motion_video_playing.provider.dart';
 import 'package:immich_mobile/providers/haptic_feedback.provider.dart';
 import 'package:immich_mobile/providers/infrastructure/current_album.provider.dart';
@@ -87,6 +88,12 @@ class FixedSegment extends Segment {
       columnCount: columnCount,
     );
   }
+
+  @override
+  int rowIndexForAssetIndex(int assetIndexInSegment) => assetIndexInSegment ~/ columnCount;
+
+  @override
+  int assetIndexForRow(int rowIndexInSegment) => rowIndexInSegment * columnCount;
 }
 
 class _FixedSegmentRow extends ConsumerWidget {
@@ -316,4 +323,224 @@ class _AssetTileWidget extends ConsumerWidget {
       ),
     );
   }
+}
+
+/// Justified timeline segment: the extra arguments are the row plan computed from the asset aspect
+/// ratios (see [JustifiedSegmentBuilder]). Every row spans the full width of the timeline, while
+/// tile widths follow each photo's ratio and row heights vary from row to row.
+class JustifiedSegment extends Segment {
+  final List<double> rowHeights;
+  final List<int> rowStarts;
+  final List<int> rowCounts;
+  final List<double> _prefix;
+
+  JustifiedSegment({
+    required super.firstIndex,
+    required super.lastIndex,
+    required super.startOffset,
+    required super.endOffset,
+    required super.firstAssetIndex,
+    required super.bucket,
+    required super.headerExtent,
+    required super.spacing,
+    required super.header,
+    required this.rowHeights,
+    required this.rowStarts,
+    required this.rowCounts,
+  });
+
+  late final List<double> _prefix = _buildPrefix(rowHeights, spacing);
+
+  static List<double> _buildPrefix(List<double> heights, double spacing) {
+    final prefix = <double>[];
+    var acc = 0.0;
+    for (final height in heights) {
+      prefix.add(acc);
+      acc += height + spacing;
+    }
+    return prefix;
+  }
+
+  int get rowCount => rowHeights.length;
+
+  @override
+  double indexToLayoutOffset(int index) {
+    if (index <= firstIndex) {
+      return startOffset;
+    }
+    final rowIndex = index - gridIndex;
+    if (rowIndex >= rowCount) {
+      return endOffset + spacing;
+    }
+    return gridOffset + _prefix[rowIndex];
+  }
+
+  @override
+  int getMinChildIndexForScrollOffset(double scrollOffset) {
+    if (scrollOffset <= gridOffset || rowCount == 0) {
+      return firstIndex;
+    }
+    final relative = scrollOffset - gridOffset;
+    var lo = 0;
+    var hi = rowCount - 1;
+    var ans = 0;
+    while (lo <= hi) {
+      final mid = (lo + hi) >> 1;
+      if (_prefix[mid] <= relative) {
+        ans = mid;
+        lo = mid + 1;
+      } else {
+        hi = mid - 1;
+      }
+    }
+    return gridIndex + ans;
+  }
+
+  @override
+  int getMaxChildIndexForScrollOffset(double scrollOffset) => getMinChildIndexForScrollOffset(scrollOffset);
+
+  @override
+  int rowIndexForAssetIndex(int assetIndexInSegment) {
+    if (rowStarts.isEmpty) {
+      return 0;
+    }
+    var lo = 0;
+    var hi = rowStarts.length - 1;
+    var ans = 0;
+    while (lo <= hi) {
+      final mid = (lo + hi) >> 1;
+      if (rowStarts[mid] <= assetIndexInSegment) {
+        ans = mid;
+        lo = mid + 1;
+      } else {
+        hi = mid - 1;
+      }
+    }
+    return ans;
+  }
+
+  @override
+  int assetIndexForRow(int rowIndexInSegment) {
+    if (rowStarts.isEmpty || rowIndexInSegment < 0) {
+      return 0;
+    }
+    if (rowIndexInSegment >= rowStarts.length) {
+      return rowStarts.last;
+    }
+    return rowStarts[rowIndexInSegment];
+  }
+
+  @override
+  Widget builder(BuildContext context, int index) {
+    if (index == firstIndex) {
+      return TimelineHeader(bucket: bucket, header: header, height: headerExtent, assetOffset: firstAssetIndex);
+    }
+    final rowIndex = index - gridIndex;
+    if (rowIndex < 0 || rowIndex >= rowCount) {
+      return const SizedBox.shrink();
+    }
+    return _JustifiedSegmentRow(
+      assetIndex: firstAssetIndex + rowStarts[rowIndex],
+      assetCount: rowCounts[rowIndex],
+      height: rowHeights[rowIndex],
+      spacing: spacing,
+    );
+  }
+}
+
+class _JustifiedSegmentRow extends ConsumerWidget {
+  final int assetIndex;
+  final int assetCount;
+  final double height;
+  final double spacing;
+
+  const _JustifiedSegmentRow({
+    required this.assetIndex,
+    required this.assetCount,
+    required this.height,
+    required this.spacing,
+  });
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final timelineService = ref.watch(timelineServiceProvider);
+
+    if (timelineService.hasRange(assetIndex, assetCount)) {
+      return _buildAssetRow(context, ref, timelineService.getAssets(assetIndex, assetCount), timelineService);
+    }
+
+    // Purposefully created outside of the FutureBuilder so it's created only once
+    late final assets = timelineService.loadAssets(assetIndex, assetCount);
+    return _DeferredRowLoader(
+      key: ValueKey(assetIndex),
+      placeholder: _buildPlaceholder,
+      builder: (context) => FutureBuilder<List<BaseAsset>>(
+        future: assets,
+        builder: (context, snapshot) {
+          if (snapshot.connectionState != ConnectionState.done) {
+            return _buildPlaceholder(context);
+          }
+          return _buildAssetRow(context, ref, snapshot.requireData, timelineService);
+        },
+      ),
+    );
+  }
+
+  Widget _buildPlaceholder(BuildContext context) {
+    final maxWidth = ref.read(timelineArgsProvider).maxWidth;
+    final width = math.max(0.0, (maxWidth - spacing * (assetCount - 1)) / assetCount);
+    return RepaintBoundary(
+      child: TimelineRow(
+        height: height,
+        widths: List.filled(assetCount, width),
+        spacing: spacing,
+        textDirection: Directionality.of(context),
+        children: List.generate(assetCount, (_) => ThumbnailPlaceholder(width: width, height: height)),
+      ),
+    );
+  }
+
+  Widget _buildAssetRow(BuildContext context, WidgetRef ref, List<BaseAsset> assets, TimelineService timelineService) {
+    final maxWidth = ref.read(timelineArgsProvider).maxWidth;
+    final aspects = assets.map(_aspectRatioOf).toList();
+    final sumAspect = aspects.fold<double>(0, (sum, aspect) => sum + aspect);
+    final available = math.max(0.0, maxWidth - spacing * (assets.length - 1));
+    final widths = List<double>.filled(assets.length, 0);
+    for (var i = 0; i < assets.length; i++) {
+      widths[i] = sumAspect > 0 ? available * aspects[i] / sumAspect : available / assets.length;
+    }
+
+    final children = [
+      for (int i = 0; i < assets.length; i++)
+        TimelineAssetIndexWrapper(
+          assetIndex: assetIndex + i,
+          segmentIndex: 0,
+          child: _AssetTileWidget(
+            key: ValueKey(Object.hash(assets[i].heroTag, assetIndex + i, timelineService.hashCode)),
+            asset: assets[i],
+            assetIndex: assetIndex + i,
+            size: Size(widths[i], height),
+          ),
+        ),
+    ];
+
+    return TimelineDragRegion(
+      child: TimelineRow(
+        height: height,
+        widths: widths,
+        spacing: spacing,
+        textDirection: Directionality.of(context),
+        children: children,
+      ),
+    );
+  }
+}
+
+double _aspectRatioOf(BaseAsset asset) {
+  final width = asset.width;
+  final height = asset.height;
+  if (width == null || height == null || width <= 0 || height <= 0) {
+    return 1.0;
+  }
+  return width / height;
 }

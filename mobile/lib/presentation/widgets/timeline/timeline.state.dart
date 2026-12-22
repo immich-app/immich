@@ -80,7 +80,28 @@ final timelineSegmentProvider = StreamProvider.autoDispose<List<Segment>>((ref) 
   final groupBy = groupByArg ?? ref.watch(appConfigProvider.select((config) => config.timeline.groupAssetsBy));
 
   final timelineService = ref.watch(timelineServiceProvider);
+
+  // Justified rows (phone, 1-2 photos per row): row heights and widths come from the asset aspect
+  // ratios when the timeline can supply them; every other timeline keeps the fixed square grid.
+  List<double>? ratios;
+  if (columnCount <= 2) {
+    ratios = await timelineService.loadAspectRatios();
+  }
+
   yield* timelineService.watchBuckets().map((buckets) {
+    final totalAssets = buckets.fold<int>(0, (acc, bucket) => acc + bucket.assetCount);
+    final aspectRatios = ratios;
+    if (aspectRatios != null && aspectRatios.length == totalAssets) {
+      return JustifiedSegmentBuilder(
+        buckets: buckets,
+        ratios: aspectRatios,
+        maxWidth: maxWidth,
+        targetRowHeight: tileExtent / 2,
+        tileHeight: tileExtent,
+        spacing: spacing,
+        groupBy: groupBy!,
+      ).generate();
+    }
     return FixedSegmentBuilder(
       buckets: buckets,
       tileHeight: tileExtent,

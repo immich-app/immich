@@ -98,6 +98,16 @@ class TimelineRepository extends DatabaseAccessor<Drift> with $TimelineRepositor
         .get();
   }
 
+  /// Aspect ratio (width / height) of every main timeline asset, in the same order as [_getMainBucketAssets].
+  Future<List<double>> mainAspectRatios(List<String> userIds) async {
+    final rows = await _db.mergedAssetDrift.mergedAspectRatio(userIds: userIds).get();
+    return rows.map((row) {
+      final width = row.width ?? 1;
+      final height = row.height ?? 1;
+      return width > 0 && height > 0 ? width / height : 1.0;
+    }).toList();
+  }
+
   TimelineQuery localAlbum(String albumId, GroupAssetsBy groupBy) => (
     bucketSource: () => _watchLocalAlbumBucket(albumId, groupBy: groupBy),
     assetSource: (offset, count) => _getLocalAlbumBucketAssets(albumId, offset: offset, count: count),
