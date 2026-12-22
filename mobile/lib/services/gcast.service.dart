@@ -9,7 +9,7 @@ import 'package:immich_mobile/repositories/asset_api.repository.dart';
 import 'package:immich_mobile/repositories/gcast.repository.dart';
 import 'package:immich_mobile/repositories/sessions_api.repository.dart';
 import 'package:immich_mobile/utils/image_url_builder.dart';
-// ignore: import_rule_openapi, we are only using the AssetMediaSize enum
+// ignore: import_rule_openapi, we are only using the AssetMediaSize and Permission enums
 import 'package:openapi/api.dart';
 
 final gCastServiceProvider = Provider(
@@ -145,12 +145,13 @@ class GCastService {
         "Cast",
         "Google Cast",
         duration: const Duration(minutes: 15).inSeconds,
+        permissions: const [Permission.assetPeriodView],
       );
     }
 
     final unauthenticatedUrl = asset.isVideo
         ? getPlaybackUrlForRemoteId(asset.id)
-        : getThumbnailUrlForRemoteId(asset.id, type: AssetMediaSize.fullsize);
+        : getThumbnailUrlForRemoteId(asset.id, type: AssetMediaSize.preview);
 
     final authenticatedURL = "$unauthenticatedUrl&sessionKey=${sessionKey?.token}";
 
