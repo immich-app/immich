@@ -215,6 +215,8 @@ export class PersonRepository {
         .where('asset.ownerId', '=', ownerId)
         .executeTakeFirst();
 
+      await trx.insertInto('person_audit').values({ personGroupId: oldPersonGroupId, ownerId }).execute();
+
       return trx
         .updateTable('person')
         .set({ personGroupId: newPersonGroupId })
@@ -773,6 +775,12 @@ export class PersonRepository {
       }>`(select unnest(${`{${oldIds}}`}::uuid[]) as "oldId", unnest(${`{${newIds}}`}::uuid[]) as "newId")`.as(
         'mapping',
       );
+
+      await trx
+        .insertInto('person_audit')
+        .columns(['personGroupId', 'ownerId'])
+        .expression((eb) => eb.selectFrom(remapped).select(['mapping.oldId', sql.val(userId).as('ownerId')]))
+        .execute();
 
       await trx
         .updateTable('person')
