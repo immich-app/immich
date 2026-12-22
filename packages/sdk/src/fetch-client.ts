@@ -1352,7 +1352,7 @@ export type ExifResponseDto = {
     orientation?: string | null;
     /** Projection type */
     projectionType?: string | null;
-    /** Rating */
+    /** Rating in range [1-5] (starred), -1 (rejected), or null (unrated) */
     rating?: number | null;
     /** State/province name */
     state?: string | null;

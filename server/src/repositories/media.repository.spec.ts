@@ -46,7 +46,7 @@ describe(MediaRepository.name, () => {
 
   const applyEdits = async (input: Buffer, edits: AssetEditActionItem[]) => {
     using decoded = await sut.decodeImage(input, { profile: Colorspace.Srgb, strict: true });
-    return decoded.pixels(sut['transform']({ edits }));
+    return await decoded.pixels(sut['transform']({ edits }));
   };
 
   describe('edit (single actions)', () => {

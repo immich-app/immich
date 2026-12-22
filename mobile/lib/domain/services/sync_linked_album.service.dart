@@ -42,7 +42,7 @@ class SyncLinkedAlbumService {
 
     await Future.wait(
       selectedAlbums.map((localAlbum) async {
-        final linkedRemoteAlbumId = localAlbum.linkedRemoteAlbumId;
+        final linkedRemoteAlbumId = localAlbum.linkedRemoteAlbumId ?? await _relinkByName(localAlbum, userId);
         if (linkedRemoteAlbumId == null) {
           _log.warning("No linked remote album ID found for local album: ${localAlbum.name}");
           return;
@@ -67,6 +67,17 @@ class SyncLinkedAlbumService {
         }
       }),
     );
+  }
+
+  Future<String?> _relinkByName(LocalAlbum localAlbum, String ownerId) async {
+    final remoteAlbums = await _remoteAlbumRepository.getAllByName(localAlbum.name, ownerId);
+    if (remoteAlbums.length != 1) {
+      return null;
+    }
+
+    final remoteAlbum = remoteAlbums.single;
+    await _linkToExistingRemoteAlbum(localAlbum, remoteAlbum);
+    return remoteAlbum.id;
   }
 
   Future<void> manageLinkedAlbums(List<LocalAlbum> localAlbums, String ownerId) async {
@@ -103,7 +114,7 @@ class SyncLinkedAlbumService {
 
   /// Handles albums that are not linked to any remote album
   Future<void> _handleUnlinkedAlbum(LocalAlbum localAlbum, String ownerId) async {
-    final existingRemoteAlbum = await _remoteAlbumRepository.getByName(localAlbum.name, ownerId);
+    final existingRemoteAlbum = (await _remoteAlbumRepository.getAllByName(localAlbum.name, ownerId)).firstOrNull;
 
     if (existingRemoteAlbum != null) {
       return _linkToExistingRemoteAlbum(localAlbum, existingRemoteAlbum);

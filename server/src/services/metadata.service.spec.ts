@@ -701,7 +701,7 @@ describe(MetadataService.name, () => {
       expect(mocks.assetJob.getForMetadataExtraction).toHaveBeenCalledWith(asset.id);
       expect(mocks.asset.upsertExif).toHaveBeenCalledWith(
         expect.objectContaining({
-          exif: expect.objectContaining({ orientation: ExifOrientation.Rotate270CW.toString() }),
+          exif: expect.objectContaining({ orientation: String(ExifOrientation.Rotate270CW) }),
           lockedPropertiesBehavior: 'skip',
         }),
       );
@@ -1688,6 +1688,22 @@ describe(MetadataService.name, () => {
         expect.objectContaining({
           exif: expect.objectContaining({
             rating: 5,
+          }),
+          lockedPropertiesBehavior: 'skip',
+        }),
+      );
+    });
+
+    it('should keep -1 as rejected', async () => {
+      const asset = AssetFactory.create();
+      mocks.assetJob.getForMetadataExtraction.mockResolvedValue(getForMetadataExtraction(asset));
+      mockReadTags({ Rating: -1 });
+
+      await sut.handleMetadataExtraction({ id: asset.id });
+      expect(mocks.asset.upsertExif).toHaveBeenCalledWith(
+        expect.objectContaining({
+          exif: expect.objectContaining({
+            rating: -1,
           }),
           lockedPropertiesBehavior: 'skip',
         }),
