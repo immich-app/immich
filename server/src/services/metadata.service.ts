@@ -36,7 +36,7 @@ import { mimeTypes } from 'src/utils/mime-types.js';
 import { batched, isFaceImportEnabled } from 'src/utils/misc.js';
 import { upsertTags } from 'src/utils/tag.js';
 import { Tasks } from 'src/utils/tasks.js';
-import { latitudeSchema, longitudeSchema, dimensionSchema } from 'src/validation.js';
+import { dimensionSchema, latitudeSchema, longitudeSchema } from 'src/validation.js';
 
 const POSTGRES_INT_MAX = 2_147_483_647;
 const POSTGRES_INT_MIN = -2_147_483_648;
