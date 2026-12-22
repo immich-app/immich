@@ -70,6 +70,8 @@ const SHARED_LINK_ROUTES = new Set([
   'PUT uploads/:id/sidecar',
 ]);
 
+const PERMISSIONLESS_ROUTES = new Set(['GET api-keys/me', 'GET workflows/triggers', 'POST auth/validateToken']);
+
 const isAdminPermission = (permission: AuthenticatedOptions['permission']) =>
   typeof permission === 'string' && permission.startsWith('admin');
 
@@ -131,6 +133,12 @@ describe('controllers', () => {
       .map((route) => route.id);
 
     expect(new Set(adminRoutes)).toEqual(ADMIN_ROUTES);
+  });
+
+  it('should only skip the permission check on expected routes', () => {
+    const permissionlessRoutes = routes.filter((route) => route.auth?.permission === false).map((route) => route.id);
+
+    expect(new Set(permissionlessRoutes)).toEqual(PERMISSIONLESS_ROUTES);
   });
 
   it('should require admin access for routes with an admin permission', () => {

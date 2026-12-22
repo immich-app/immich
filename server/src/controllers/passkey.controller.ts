@@ -38,7 +38,7 @@ export class PasskeyController {
   constructor(private service: PasskeyService) {}
 
   @Post('registration/start')
-  @Authenticated({ permission: false })
+  @Authenticated()
   @HttpCode(HttpStatus.OK)
   @Endpoint({
     summary: 'Start passkey registration',
@@ -50,7 +50,7 @@ export class PasskeyController {
   }
 
   @Post('registration/finish')
-  @Authenticated({ permission: false })
+  @Authenticated()
   @Endpoint({
     summary: 'Finish passkey registration',
     description: 'Verify the response from the authenticator and save the new passkey for the current user.',
