@@ -190,6 +190,14 @@ export const longitudeSchema = z.number().meta({ format: 'double' }).min(-180).m
 
 export const dimensionSchema = z.int().positive();
 
+export const ratingSchema = z
+  .int()
+  .min(-1)
+  .max(5)
+  .refine((value) => value !== 0, {
+    error: 'Rating must be -1 (rejected), 1–5 (starred), or null (unrated); 0 is not valid',
+  });
+
 /**
 Parse string to boolean
 This should be used for boolean query parameters and path parameters, but not for boolean request body parameters, as the first are always string.
