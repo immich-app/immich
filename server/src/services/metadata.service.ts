@@ -257,17 +257,16 @@ export class MetadataService extends BaseService {
     const extracted = dimensions ?? { width: exifTags.ImageWidth, height: exifTags.ImageHeight };
     const width = getDimension(extracted.width);
     const height = getDimension(extracted.height);
-    let geo: ReverseGeocodeResult = { country: null, state: null, city: null },
-      latitude: number | null = null,
-      longitude: number | null = null;
-    const gpsLatitude = latitudeSchema.safeParse(Number(exifTags.GPSLatitude));
-    const gpsLongitude = longitudeSchema.safeParse(Number(exifTags.GPSLongitude));
-    if (gpsLatitude.success && gpsLongitude.success && (gpsLatitude.data !== 0 || gpsLongitude.data !== 0)) {
-      latitude = gpsLatitude.data;
-      longitude = gpsLongitude.data;
+    let geo: ReverseGeocodeResult = { country: null, state: null, city: null };
+    let latitude = latitudeSchema.safeParse(Number(exifTags.GPSLatitude)).data ?? null;
+    let longitude = longitudeSchema.safeParse(Number(exifTags.GPSLongitude)).data ?? null;
+    if (latitude !== null && longitude !== null && (latitude !== 0 || longitude !== 0)) {
       if (reverseGeocoding.enabled) {
         geo = await this.mapRepository.reverseGeocode({ latitude, longitude });
       }
+    } else {
+      latitude = null;
+      longitude = null;
     }
 
     const tags = this.getTagList(exifTags);
