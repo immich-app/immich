@@ -1,5 +1,5 @@
 [tools]
-terragrunt = "1.2.3"
+terragrunt = "1.2.4"
 opentofu = "1.13.10"
 
 [tasks."tg:fmt"]

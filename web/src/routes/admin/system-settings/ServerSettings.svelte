@@ -21,8 +21,8 @@
       <div class="ms-4 mt-4">
         <SettingInputField
           inputType={SettingInputFieldType.TEXT}
-          label={$t('admin.server_external_domain_settings')}
-          description={$t('admin.server_external_domain_settings_description')}
+          label={$t('admin.server_external_domain_url')}
+          description={$t('admin.server_external_domain_url_description')}
           key="server.externalDomain"
           bind:value={configToEdit.server.externalDomain}
           isEdited={configToEdit.server.externalDomain !== config.server.externalDomain}

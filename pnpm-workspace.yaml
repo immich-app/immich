@@ -31,7 +31,7 @@ allowBuilds:
   postman-code-generators: false
   unrs-resolver: false
 overrides:
-  canvas: 3.2.3
+  canvas: 3.2.5
   sharp: ^0.35.3
   # 1.9.3-1.9.5 are confirmed broken
   tsc-alias: 1.9.12
@@ -76,4 +76,7 @@ minimumReleaseAgeExclude:
   - '@nestjs/cli@12.0.1'
   - '@futo-org/*'
   - '@immich/nestjs-standard-schema@0.1.0'
-  - '@immich/walkrs@0.0.17'
+  - '@immich/walkrs'
+  - exiftool-vendored.exe@13.69.0
+  - exiftool-vendored.pl@13.69.0
+  - exiftool-vendored@39.6.0

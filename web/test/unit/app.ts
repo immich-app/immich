@@ -193,6 +193,10 @@ export const createApp = () => {
     assetViewer: {
       descriptionInput: page.getByTestId('autogrow-textarea'),
     },
+    albumOptions: {
+      text: (text: string) => dialog.getByText(text, { exact: true }),
+      commentsSwitch: dialog.getByRole('switch', { name: 'comments_and_likes', exact: true }),
+    },
     sharedLinkForm: {
       slugInput: dialog.getByLabelText('shared_link_custom_url_title', { exact: true }),
       descriptionInput: dialog.getByLabelText('description', { exact: true }),
@@ -230,6 +234,7 @@ export const createApp = () => {
       keepAllButton: button('keep_all').first(),
       groupPosition: (current: number, total: number) => page.getByText(`${current} / ${total}`),
       emptyMessage: page.getByText('no_duplicates_found'),
+      infoRows: (name: string) => page.getByTestId('info-row').filter({ has: page.getByText(name, { exact: true }) }),
     },
     tags: {
       createButton: button('create_tag'),

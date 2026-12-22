@@ -31,6 +31,7 @@
   import { getPersonActions } from '#lib/services/person.service.ts';
   import { locale } from '#lib/stores/preferences.store.ts';
   import { getPeopleThumbnailUrl } from '#lib/utils.ts';
+  import { isLoginRoute } from '#lib/utils/navigation.ts';
   import { withUpdateStrategy } from '#lib/utils/person.ts';
   import { normalizeSearchString } from '#lib/utils/string-utils.ts';
   import { AssetVisibility, type PersonResponseDto } from '@immich/sdk';
@@ -130,7 +131,7 @@
     if (shallow && type === 'goto') return;
 
     // Prevent setting previousRoute to the current page.
-    if (from?.url && from.route.id !== page.route.id) {
+    if (from?.url && from.route.id !== page.route.id && !isLoginRoute(from.route.id)) {
       previousRoute = from.url.href;
     }
   });

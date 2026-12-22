@@ -130,4 +130,27 @@ test.describe('login', () => {
       origin,
     });
   });
+
+  test('back arrow on search goes to explore after logging in', async ({ page, data, api }) => {
+    api.on({
+      login: () => ({
+        status: 201,
+        json: loginResponse(data),
+        headers: { 'Set-Cookie': 'immich_is_authenticated=true; Path=/' },
+      }),
+    });
+
+    await page.goto(Route.search({ query: 'Orchel' }));
+
+    await page.getByLabel('email').fill('admin@example.com');
+    await page.getByLabel('password', { exact: true }).fill('password');
+    await page.getByRole('button', { name: 'to_login', exact: true }).click();
+
+    await page.getByTestId('control-bar').getByLabel('Close').click();
+    await expect(page).toHaveURL(Route.explore());
+
+    expect(api.login).toHaveBeenCalledWith({
+      body: { email: 'admin@example.com', password: 'password' },
+    });
+  });
 });
