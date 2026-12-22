@@ -473,12 +473,12 @@ class _JustifiedSegmentRow extends ConsumerWidget {
     late final assets = timelineService.loadAssets(assetIndex, assetCount);
     return _DeferredRowLoader(
       key: ValueKey(assetIndex),
-      placeholder: _buildPlaceholder,
+      placeholder: (context) => _buildPlaceholder(context, ref),
       builder: (context) => FutureBuilder<List<BaseAsset>>(
         future: assets,
         builder: (context, snapshot) {
           if (snapshot.connectionState != ConnectionState.done) {
-            return _buildPlaceholder(context);
+            return _buildPlaceholder(context, ref);
           }
           return _buildAssetRow(context, ref, snapshot.requireData, timelineService);
         },
@@ -486,7 +486,7 @@ class _JustifiedSegmentRow extends ConsumerWidget {
     );
   }
 
-  Widget _buildPlaceholder(BuildContext context) {
+  Widget _buildPlaceholder(BuildContext context, WidgetRef ref) {
     final maxWidth = ref.read(timelineArgsProvider).maxWidth;
     final width = math.max(0.0, (maxWidth - spacing * (assetCount - 1)) / assetCount);
     return RepaintBoundary(
