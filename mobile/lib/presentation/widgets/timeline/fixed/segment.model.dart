@@ -502,11 +502,16 @@ class _JustifiedSegmentRow extends ConsumerWidget {
   Widget _buildAssetRow(BuildContext context, WidgetRef ref, List<BaseAsset> assets, TimelineService timelineService) {
     final maxWidth = ref.read(timelineArgsProvider).maxWidth;
     final aspects = assets.map(_aspectRatioOf).toList();
-    final sumAspect = aspects.fold<double>(0, (sum, aspect) => sum + aspect);
     final available = math.max(0.0, maxWidth - spacing * (assets.length - 1));
-    final widths = List<double>.filled(assets.length, 0);
-    for (var i = 0; i < assets.length; i++) {
-      widths[i] = sumAspect > 0 ? available * aspects[i] / sumAspect : available / assets.length;
+    // Every tile keeps the photo's own aspect ratio (width = ratio * row height). Complete rows were
+    // solved to fill the width exactly; an unfinished row simply stops short — no letterboxing.
+    final widths = [for (final aspect in aspects) aspect * height];
+    final total = widths.fold<double>(0, (sum, width) => sum + width);
+    if (total > available && total > 0) {
+      final scale = available / total;
+      for (var i = 0; i < widths.length; i++) {
+        widths[i] *= scale;
+      }
     }
 
     final children = [
