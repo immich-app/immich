@@ -18,6 +18,18 @@ where
   "sessionId" = $1
   and "isPendingReset" = true
 
+-- SyncCheckpointRepository.getOldest
+select
+  "createdAt"
+from
+  "session_sync_checkpoint"
+where
+  "sessionId" = $1
+order by
+  "createdAt" asc
+limit
+  $2
+
 -- SyncCheckpointRepository.deleteAll
 delete from "session_sync_checkpoint"
 where

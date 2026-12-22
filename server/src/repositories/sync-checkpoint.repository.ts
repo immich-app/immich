@@ -30,6 +30,18 @@ export class SyncCheckpointRepository {
       .execute();
   }
 
+  @GenerateSql({ params: [DummyValue.UUID, DummyValue.TRANSACTION] })
+  getOldest(sessionId: string, trx: TransactionHandle) {
+    return trx
+      .unwrap()
+      .selectFrom('session_sync_checkpoint')
+      .select('createdAt')
+      .where('sessionId', '=', sessionId)
+      .orderBy('createdAt', 'asc')
+      .limit(1)
+      .executeTakeFirst();
+  }
+
   upsertAll(items: Insertable<SessionSyncCheckpointTable>[], trx?: TransactionHandle) {
     return (trx?.unwrap() ?? this.db)
       .insertInto('session_sync_checkpoint')

@@ -206,7 +206,7 @@ export class SyncService extends BaseService {
     const checkpoints = await this.syncCheckpointRepository.getAll(sessionId, trx);
     const checkpointMap: CheckpointMap = Object.fromEntries(checkpoints.map(({ type, ack }) => [type, fromAck(ack)]));
 
-    if (this.needsFullSync(checkpointMap)) {
+    if (await this.needsFullSync(checkpointMap, sessionId, trx)) {
       await write(stream, { type: SyncEntityType.SyncResetV1, ids: ['reset'], data: {} });
       stream.end();
       return;
@@ -285,10 +285,11 @@ export class SyncService extends BaseService {
     await this.syncRepository.assetOcr.cleanupAuditTable(pruneThreshold);
   }
 
-  private needsFullSync(checkpointMap: CheckpointMap) {
+  private async needsFullSync(checkpointMap: CheckpointMap, sessionId: string, trx: TransactionHandle) {
     const completeAck = checkpointMap[SyncEntityType.SyncCompleteV1];
     if (!completeAck) {
-      return false;
+      const oldest = await this.syncCheckpointRepository.getOldest(sessionId, trx);
+      return !!oldest && DateTime.fromJSDate(oldest.createdAt) < DateTime.now().minus(MAX_DURATION);
     }
 
     const milliseconds = Number.parseInt(completeAck.updateId.replaceAll('-', '').slice(0, 12), 16);
