@@ -2,6 +2,7 @@ import { Kysely } from 'kysely';
 import { SyncEntityType, SyncRequestType } from 'src/enum.js';
 import { OcrRepository } from 'src/repositories/ocr.repository.js';
 import { DB } from 'src/schema/index.js';
+import { fromAck } from 'src/utils/sync.js';
 import { SyncTestContext } from 'test/medium.factory.js';
 import { factory } from 'test/small.factory.js';
 import { getKyselyDB } from 'test/utils.js';
@@ -14,6 +15,11 @@ const setup = async (db?: Kysely<DB>) => {
   const { auth, user, session } = await ctx.newSyncAuthUser();
   return { auth, user, session, ctx };
 };
+
+const getAcks = (response: Array<{ type: string; ack: string }>, type: SyncEntityType) =>
+  response.filter((item) => item.type === type).map(({ ack }) => fromAck(ack).updateId);
+
+const getTime = (id: string) => Number.parseInt(id.replaceAll('-', '').slice(0, 12), 16);
 
 beforeAll(async () => {
   defaultDatabase = await getKyselyDB();
@@ -433,5 +439,21 @@ describe(SyncEntityType.AssetOcrDeleteV1, () => {
       },
       expect.objectContaining({ type: SyncEntityType.SyncCompleteV1 }),
     ]);
+  });
+
+  it('should give replaced OCR a newer id than the delete of the old OCR', async () => {
+    const { auth, user, ctx } = await setup();
+    const { asset } = await ctx.newAsset({ ownerId: user.id });
+    await ctx.newAssetOcr([{ assetId: asset.id, text: 'old', textScore: 1 }]);
+    await ctx.syncAckAll(auth, await ctx.syncStream(auth, [SyncRequestType.AssetOcrV1]));
+
+    const ocr = Array.from({ length: 500 }, () => ({ assetId: asset.id, text: 'new', textScore: 1 }));
+    await ctx.newAssetOcr(ocr);
+
+    const response = await ctx.syncStream(auth, [SyncRequestType.AssetOcrV1]);
+    const [deleteAck] = getAcks(response, SyncEntityType.AssetOcrDeleteV1);
+    const upsertAcks = getAcks(response, SyncEntityType.AssetOcrV1);
+    expect(upsertAcks).toHaveLength(ocr.length);
+    expect(getTime(deleteAck)).toBeLessThanOrEqual(getTime(upsertAcks[0]));
   });
 });
