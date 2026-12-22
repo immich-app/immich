@@ -69,7 +69,7 @@ describe(SessionService.name, () => {
       await expect(ctx.get(SessionRepository).getByUserId(user.id)).resolves.toHaveLength(1);
     });
 
-    it('should delete the session of an asset together with the asset', async () => {
+    it('should store the asset the session is limited to', async () => {
       const { sut, ctx } = setup();
       const { user } = await ctx.newUser();
       const { asset } = await ctx.newAsset({ ownerId: user.id });
@@ -82,12 +82,6 @@ describe(SessionService.name, () => {
       await expect(ctx.get(SessionRepository).getByUserId(user.id)).resolves.toEqual(
         expect.arrayContaining([expect.objectContaining({ id, assetId: asset.id })]),
       );
-
-      await ctx.database.deleteFrom('asset').where('id', '=', asset.id).execute();
-
-      await expect(ctx.get(SessionRepository).getByUserId(user.id)).resolves.toEqual([
-        expect.objectContaining({ id: session.id }),
-      ]);
     });
   });
 });

@@ -10,7 +10,6 @@ import {
 } from '@immich/sql-tools';
 import { UpdateIdColumn, UpdatedAtTrigger } from 'src/decorators.js';
 import { Permission } from 'src/enum.js';
-import { AssetTable } from 'src/schema/tables/asset.table.js';
 import { UserTable } from 'src/schema/tables/user.table.js';
 
 @Table({ name: 'session' })
@@ -64,6 +63,6 @@ export class SessionTable {
   @Column({ array: true, type: 'character varying' })
   permissions!: Permission[];
 
-  @ForeignKeyColumn(() => AssetTable, { onUpdate: 'CASCADE', onDelete: 'CASCADE', nullable: true })
+  @Column({ type: 'uuid', nullable: true })
   assetId!: string | null;
 }
