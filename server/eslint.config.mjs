@@ -57,6 +57,9 @@ export default defineConfig([
       'unicorn/no-unreadable-object-destructuring': 'off',
       'unicorn/single-line-block-comment-style': ['error', 'single-line'],
       'unicorn/prefer-options-parameter': 'off',
+      'unicorn/prefer-string-coercion': 'off',
+      'unicorn/prefer-default-parameters': 'off',
+      'unicorn/no-magic-escape-sequences': 'off',
       // maybe we do want to enable this later. TBD
       'unicorn/prefer-await': 'off',
       'unicorn/consistent-class-member-order': 'off',
