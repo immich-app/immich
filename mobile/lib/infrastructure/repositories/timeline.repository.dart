@@ -400,9 +400,10 @@ class TimelineRepository extends DatabaseAccessor<Drift> with $TimelineRepositor
     groupBy: groupBy,
   );
 
-  TimelineQuery place(String place, GroupAssetsBy groupBy) => (
-    bucketSource: () => _watchPlaceBucket(place, groupBy: groupBy),
-    assetSource: (offset, count) => _getPlaceBucketAssets(place, groupBy: groupBy, offset: offset, count: count),
+  TimelineQuery place(String userId, String place, GroupAssetsBy groupBy) => (
+    bucketSource: () => _watchPlaceBucket(userId, place, groupBy: groupBy),
+    assetSource: (offset, count) =>
+        _getPlaceBucketAssets(userId, place, groupBy: groupBy, offset: offset, count: count),
     origin: TimelineOrigin.place,
   );
 
@@ -413,7 +414,23 @@ class TimelineRepository extends DatabaseAccessor<Drift> with $TimelineRepositor
     origin: TimelineOrigin.person,
   );
 
-  Stream<List<Bucket>> _watchPlaceBucket(String place, {GroupAssetsBy groupBy = GroupAssetsBy.day}) {
+  Expression<bool> _accessibleAssetFilter(String userId) {
+    final partnerIds = _db.partnerEntity.selectOnly()
+      ..addColumns([_db.partnerEntity.sharedById])
+      ..where(_db.partnerEntity.sharedWithId.equals(userId));
+    final albumAssetIds = _db.remoteAlbumAssetEntity.selectOnly()..addColumns([_db.remoteAlbumAssetEntity.assetId]);
+    return _db.remoteAssetEntity.ownerId.equals(userId) |
+        _db.remoteAssetEntity.ownerId.isInQuery(partnerIds) |
+        _db.remoteAssetEntity.id.isInQuery(albumAssetIds);
+  }
+
+  Expression<bool> _placeAssetFilter(String userId, String place) =>
+      _db.remoteExifEntity.city.equals(place) &
+      _accessibleAssetFilter(userId) &
+      _db.remoteAssetEntity.deletedAt.isNull() &
+      _db.remoteAssetEntity.visibility.equalsValue(AssetVisibility.timeline);
+
+  Stream<List<Bucket>> _watchPlaceBucket(String userId, String place, {GroupAssetsBy groupBy = GroupAssetsBy.day}) {
     if (groupBy == GroupAssetsBy.none) {
       // TODO: implement GroupAssetBy for place
       throw UnsupportedError("GroupAssetsBy.none is not supported for watchPlaceBucket");
@@ -431,11 +448,7 @@ class TimelineRepository extends DatabaseAccessor<Drift> with $TimelineRepositor
           useColumns: false,
         ),
       ])
-      ..where(
-        _db.remoteExifEntity.city.equals(place) &
-            _db.remoteAssetEntity.deletedAt.isNull() &
-            _db.remoteAssetEntity.visibility.equalsValue(AssetVisibility.timeline),
-      )
+      ..where(_placeAssetFilter(userId, place))
       ..groupBy([dateExp])
       ..orderBy([OrderingTerm.desc(dateExp)]);
 
@@ -447,6 +460,7 @@ class TimelineRepository extends DatabaseAccessor<Drift> with $TimelineRepositor
   }
 
   Future<List<BaseAsset>> _getPlaceBucketAssets(
+    String userId,
     String place, {
     required int offset,
     required int count,
@@ -460,11 +474,7 @@ class TimelineRepository extends DatabaseAccessor<Drift> with $TimelineRepositor
               useColumns: false,
             ),
           ])
-          ..where(
-            _db.remoteAssetEntity.deletedAt.isNull() &
-                _db.remoteAssetEntity.visibility.equalsValue(AssetVisibility.timeline) &
-                _db.remoteExifEntity.city.equals(place),
-          )
+          ..where(_placeAssetFilter(userId, place))
           ..orderBy(_assetDateOrder(groupBy).map((order) => order(_db.remoteAssetEntity)).toList())
           ..limit(count, offset: offset);
     return query.map((row) => row.readTable(_db.remoteAssetEntity).toDto()).get();
@@ -478,14 +488,8 @@ class TimelineRepository extends DatabaseAccessor<Drift> with $TimelineRepositor
             _db.assetFaceEntity.isVisible.equals(true) &
             _db.assetFaceEntity.deletedAt.isNull(),
       );
-    final partnerIds = _db.partnerEntity.selectOnly()
-      ..addColumns([_db.partnerEntity.sharedById])
-      ..where(_db.partnerEntity.sharedWithId.equals(userId));
-    final albumAssetIds = _db.remoteAlbumAssetEntity.selectOnly()..addColumns([_db.remoteAlbumAssetEntity.assetId]);
     return _db.remoteAssetEntity.id.isInQuery(faceAssetIds) &
-        (_db.remoteAssetEntity.ownerId.equals(userId) |
-            _db.remoteAssetEntity.ownerId.isInQuery(partnerIds) |
-            _db.remoteAssetEntity.id.isInQuery(albumAssetIds)) &
+        _accessibleAssetFilter(userId) &
         _db.remoteAssetEntity.deletedAt.isNull() &
         _db.remoteAssetEntity.visibility.equalsValue(AssetVisibility.timeline);
   }
