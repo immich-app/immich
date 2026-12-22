@@ -43,7 +43,7 @@ export function mapExif(entity: MaybeDehydrated<Exif>): ExifResponseDto {
     model: entity.model,
     exifImageWidth: entity.exifImageWidth,
     exifImageHeight: entity.exifImageHeight,
-    fileSizeInByte: entity.fileSizeInByte ? Number.parseInt(entity.fileSizeInByte.toString()) : null,
+    fileSizeInByte: entity.fileSizeInByte ? Number.parseInt(String(entity.fileSizeInByte)) : null,
     orientation: entity.orientation,
     dateTimeOriginal: asDateTimeString(entity.dateTimeOriginal),
     modifyDate: asDateTimeString(entity.modifyDate),

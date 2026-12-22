@@ -384,7 +384,7 @@ export class BaseConfig implements VideoCodecSWConfig {
 
   getBitrateUnit() {
     const maxBitrate = this.getMaxBitrateValue();
-    return this.config.maxBitrate.trim().slice(maxBitrate.toString().length) || 'k'; // use inputted unit if provided, else default to kbps
+    return this.config.maxBitrate.trim().slice(String(maxBitrate).length) || 'k'; // use inputted unit if provided, else default to kbps
   }
 
   getMaxBitrateValue() {
