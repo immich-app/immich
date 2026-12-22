@@ -525,11 +525,27 @@ export class MetadataService extends BaseService {
       isUndefined,
     );
 
-    if (Object.keys(exif).length === 0) {
+    const comments = await this.assetJobRepository.getCommentsForSidecarWriteJob(id);
+    if (
+      Object.keys(exif).length === 0 &&
+      comments.length === 0 &&
+      !(await this.sidecarHasComments(sidecarFile?.path))
+    ) {
       return JobStatus.Skipped;
     }
 
-    await this.metadataRepository.writeTags(sidecarPath, exif);
+    await this.metadataRepository.writeTags(sidecarPath, exif, {
+      PhotoComments:
+        comments.length > 0
+          ? comments.map((comment) => ({
+              Id: comment.id,
+              Author: comment.userName || comment.userEmail,
+              AuthorEmail: comment.userEmail,
+              Date: new Date(comment.createdAt).toISOString(),
+              Text: comment.comment,
+            }))
+          : null,
+    });
 
     if (asset.files.length === 0) {
       await this.assetRepository.upsertFile({ assetId: id, type: AssetFileType.Sidecar, path: sidecarPath });
@@ -538,6 +554,15 @@ export class MetadataService extends BaseService {
     await this.assetRepository.unlockProperties(asset.id, lockedProperties);
 
     return JobStatus.Success;
+  }
+
+  private async sidecarHasComments(sidecarPath?: string | null) {
+    if (!sidecarPath) {
+      return false;
+    }
+
+    const tags = (await this.metadataRepository.readTags(sidecarPath)) as { PhotoComments?: unknown };
+    return Array.isArray(tags.PhotoComments) && tags.PhotoComments.length > 0;
   }
 
   private getSidecarCandidates({ files, originalPath }: { files: AssetFile[]; originalPath: string }) {

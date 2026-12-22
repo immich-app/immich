@@ -24,6 +24,7 @@ import {
   type AlbumUserRole,
   type ApiKeyResponseDto,
   type AssetBulkUpdateDto,
+  type AssetCommentResponseDto,
   type AssetEditActionItemResponseDto,
   type AssetEditsCreateDto,
   type AssetFaceResponseDto,
@@ -200,6 +201,7 @@ export class MockData {
   private readonly places: PlacesResponseDto[] = [];
   private readonly stacks = new Map<string, StackResponseDto>();
   private readonly ocr = new Map<string, AssetOcrResponseDto[]>();
+  private readonly assetComments = new Map<string, AssetCommentResponseDto[]>();
   private readonly assetEdits = new Map<string, AssetEditActionItemResponseDto[]>();
   private readonly brokenAssetIds = new Set<string>();
   private readonly sharedLinks = new Map<string, SharedLinkResponseDto>();
@@ -575,6 +577,29 @@ export class MockData {
 
   getOcr(assetId: string) {
     return this.ocr.get(assetId) ?? [];
+  }
+
+  getAssetComments(assetId: string) {
+    return this.assetComments.get(assetId) ?? [];
+  }
+
+  addAssetComment(assetId: string, comment: string, user: AssetCommentResponseDto['user'] = this.user) {
+    const created: AssetCommentResponseDto = {
+      id: crypto.randomUUID(),
+      assetId,
+      comment,
+      createdAt: new Date().toISOString(),
+      user,
+    };
+    this.assetComments.set(assetId, [...this.getAssetComments(assetId), created]);
+    return created;
+  }
+
+  deleteAssetComment(assetId: string, commentId: string) {
+    const comments = this.getAssetComments(assetId);
+    const remaining = comments.filter(({ id }) => id !== commentId);
+    this.assetComments.set(assetId, remaining);
+    return remaining.length !== comments.length;
   }
 
   isBroken(assetId: string) {

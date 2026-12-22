@@ -49,6 +49,24 @@ export class AssetJobRepository {
   }
 
   @GenerateSql({ params: [DummyValue.UUID] })
+  getCommentsForSidecarWriteJob(id: string) {
+    return this.db
+      .selectFrom('fork_asset_comment')
+      .innerJoin('user', 'user.id', 'fork_asset_comment.userId')
+      .select([
+        'fork_asset_comment.id',
+        'fork_asset_comment.comment',
+        'fork_asset_comment.createdAt',
+        'user.name as userName',
+        'user.email as userEmail',
+      ])
+      .where('fork_asset_comment.assetId', '=', asUuid(id))
+      .orderBy('fork_asset_comment.createdAt', 'asc')
+      .orderBy('fork_asset_comment.id', 'asc')
+      .execute();
+  }
+
+  @GenerateSql({ params: [DummyValue.UUID] })
   getForSidecarCheckJob(id: string) {
     return this.db
       .selectFrom('asset')

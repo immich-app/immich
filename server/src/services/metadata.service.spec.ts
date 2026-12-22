@@ -2228,6 +2228,10 @@ describe(MetadataService.name, () => {
   });
 
   describe('handleSidecarWrite', () => {
+    beforeEach(() => {
+      mocks.assetJob.getCommentsForSidecarWriteJob.mockResolvedValue([]);
+    });
+
     it('should skip assets that no longer exist', async () => {
       mocks.assetJob.getLockedPropertiesForMetadataExtraction.mockResolvedValue([]);
       mocks.assetJob.getForSidecarWriteJob.mockResolvedValue(void 0);
@@ -2239,7 +2243,75 @@ describe(MetadataService.name, () => {
       mocks.assetJob.getLockedPropertiesForMetadataExtraction.mockResolvedValue([]);
       const asset = AssetFactory.from().file({ type: AssetFileType.Sidecar }).exif().build();
       mocks.assetJob.getForSidecarWriteJob.mockResolvedValue(getForSidecarWrite(asset));
+      mocks.metadata.readTags.mockResolvedValue({});
       await expect(sut.handleSidecarWrite({ id: asset.id })).resolves.toBe(JobStatus.Skipped);
+      expect(mocks.metadata.writeTags).not.toHaveBeenCalled();
+    });
+
+    it('should write comments when no other metadata changed', async () => {
+      mocks.assetJob.getLockedPropertiesForMetadataExtraction.mockResolvedValue([]);
+      const asset = AssetFactory.from().file({ type: AssetFileType.Sidecar }).exif().build();
+      mocks.assetJob.getForSidecarWriteJob.mockResolvedValue(getForSidecarWrite(asset));
+      mocks.assetJob.getCommentsForSidecarWriteJob.mockResolvedValue([
+        {
+          id: 'comment-1',
+          comment: 'Is this Lake Vättern?',
+          createdAt: new Date('2026-12-20T14:02:00.000Z'),
+          userName: 'Anna',
+          userEmail: 'anna@example.com',
+        },
+        {
+          id: 'comment-2',
+          comment: 'Yes',
+          createdAt: new Date('2026-12-21T09:15:00.000Z'),
+          userName: '',
+          userEmail: 'han@example.com',
+        },
+      ]);
+
+      await expect(sut.handleSidecarWrite({ id: asset.id })).resolves.toBe(JobStatus.Success);
+      expect(mocks.metadata.writeTags).toHaveBeenCalledWith(
+        asset.files[0].path,
+        {},
+        {
+          PhotoComments: [
+            {
+              Id: 'comment-1',
+              Author: 'Anna',
+              AuthorEmail: 'anna@example.com',
+              Date: '2026-12-20T14:02:00.000Z',
+              Text: 'Is this Lake Vättern?',
+            },
+            {
+              Id: 'comment-2',
+              Author: 'han@example.com',
+              AuthorEmail: 'han@example.com',
+              Date: '2026-12-21T09:15:00.000Z',
+              Text: 'Yes',
+            },
+          ],
+        },
+      );
+    });
+
+    it('should remove comments from the sidecar after the last comment is deleted', async () => {
+      mocks.assetJob.getLockedPropertiesForMetadataExtraction.mockResolvedValue([]);
+      const asset = AssetFactory.from().file({ type: AssetFileType.Sidecar }).exif().build();
+      mocks.assetJob.getForSidecarWriteJob.mockResolvedValue(getForSidecarWrite(asset));
+      mocks.metadata.readTags.mockReset();
+      mocks.metadata.readTags.mockResolvedValue({ PhotoComments: [{ Text: 'old' }] } as any);
+
+      await expect(sut.handleSidecarWrite({ id: asset.id })).resolves.toBe(JobStatus.Success);
+      expect(mocks.metadata.writeTags).toHaveBeenCalledWith(asset.files[0].path, {}, { PhotoComments: null });
+    });
+
+    it('should not create a sidecar when there is nothing to write', async () => {
+      mocks.assetJob.getLockedPropertiesForMetadataExtraction.mockResolvedValue([]);
+      const asset = AssetFactory.from().exif().build();
+      mocks.assetJob.getForSidecarWriteJob.mockResolvedValue(getForSidecarWrite(asset));
+
+      await expect(sut.handleSidecarWrite({ id: asset.id })).resolves.toBe(JobStatus.Skipped);
+      expect(mocks.metadata.readTags).not.toHaveBeenCalled();
       expect(mocks.metadata.writeTags).not.toHaveBeenCalled();
     });
 
@@ -2265,13 +2337,17 @@ describe(MetadataService.name, () => {
           id: asset.id,
         }),
       ).resolves.toBe(JobStatus.Success);
-      expect(mocks.metadata.writeTags).toHaveBeenCalledWith(asset.files[0].path, {
-        DateTimeOriginal: date,
-        Description: description,
-        ImageDescription: description,
-        GPSLatitude: gps,
-        GPSLongitude: gps,
-      });
+      expect(mocks.metadata.writeTags).toHaveBeenCalledWith(
+        asset.files[0].path,
+        {
+          DateTimeOriginal: date,
+          Description: description,
+          ImageDescription: description,
+          GPSLatitude: gps,
+          GPSLongitude: gps,
+        },
+        { PhotoComments: null },
+      );
       expect(mocks.asset.unlockProperties).toHaveBeenCalledWith(asset.id, [
         'description',
         'latitude',
@@ -2288,7 +2364,11 @@ describe(MetadataService.name, () => {
       mocks.assetJob.getLockedPropertiesForMetadataExtraction.mockResolvedValue(['rating']);
       mocks.assetJob.getForSidecarWriteJob.mockResolvedValue(getForSidecarWrite(asset));
       await expect(sut.handleSidecarWrite({ id: asset.id })).resolves.toBe(JobStatus.Success);
-      expect(mocks.metadata.writeTags).toHaveBeenCalledWith(asset.files[0].path, { Rating: 4 });
+      expect(mocks.metadata.writeTags).toHaveBeenCalledWith(
+        asset.files[0].path,
+        { Rating: 4 },
+        { PhotoComments: null },
+      );
       expect(mocks.asset.unlockProperties).toHaveBeenCalledWith(asset.id, ['rating']);
     });
 
@@ -2299,7 +2379,11 @@ describe(MetadataService.name, () => {
       mocks.assetJob.getLockedPropertiesForMetadataExtraction.mockResolvedValue(['rating']);
       mocks.assetJob.getForSidecarWriteJob.mockResolvedValue(getForSidecarWrite(asset));
       await expect(sut.handleSidecarWrite({ id: asset.id })).resolves.toBe(JobStatus.Success);
-      expect(mocks.metadata.writeTags).toHaveBeenCalledWith(asset.files[0].path, { Rating: 0 });
+      expect(mocks.metadata.writeTags).toHaveBeenCalledWith(
+        asset.files[0].path,
+        { Rating: 0 },
+        { PhotoComments: null },
+      );
       expect(mocks.asset.unlockProperties).toHaveBeenCalledWith(asset.id, ['rating']);
     });
   });

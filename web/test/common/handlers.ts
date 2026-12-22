@@ -233,6 +233,10 @@ export const createHandlers = (data: MockData): Handlers => {
     emptyTrash: () => ({ json: { count: data.emptyTrash() } }),
     restoreTrash: () => ({ json: { count: data.restoreTrash() } }),
     getAssetOcr: ({ params }) => ({ json: data.getOcr(params.id) }),
+    getAssetComments: ({ params }) => ({ json: data.getAssetComments(params.id) }),
+    createAssetComment: ({ params, body }) => ({ status: 201, json: data.addAssetComment(params.id, body.comment) }),
+    deleteAssetComment: ({ params }) =>
+      data.deleteAssetComment(params.id, params.commentId) ? { status: 204 } : notFound,
     runAssetJobs: () => ({ status: 204 }),
     getAssetEdits: ({ params }) => (data.getAsset(params.id) ? { json: data.getAssetEdits(params.id) } : notFound),
     editAsset: ({ params, body }) => {

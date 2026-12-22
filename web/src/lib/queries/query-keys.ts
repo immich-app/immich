@@ -75,6 +75,7 @@ export const QueryKeys = {
   asset: ({ id, ...params }: IdParams & { key?: string; slug?: string }) => ['assets', id, params],
   assetOcr: ({ id }: IdParams) => ['assets', id, 'ocr'],
   assetEdits: ({ id }: IdParams) => ['assets', id, 'edits'],
+  assetComments: ({ id }: IdParams) => ['assets', id, 'comments'],
 
   // auth
   authStatus: () => ['auth', 'status'],

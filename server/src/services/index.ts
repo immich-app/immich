@@ -1,4 +1,5 @@
 import { ActivityService } from 'src/services/activity.service.js';
+import { AssetCommentService } from 'src/services/asset-comment.service.js';
 import { AlbumService } from 'src/services/album.service.js';
 import { ApiKeyService } from 'src/services/api-key.service.js';
 import { ApiService } from 'src/services/api.service.js';
@@ -58,6 +59,7 @@ import { WorkflowService } from 'src/services/workflow.service.js';
 export const services = [
   ApiKeyService,
   ActivityService,
+  AssetCommentService,
   AlbumService,
   ApiService,
   AssetFileService,

@@ -10,6 +10,7 @@ import {
   getRecentAlbumsQuery,
 } from '#lib/queries/album.query.ts';
 import { getApiKeysQuery } from '#lib/queries/api-key.query.ts';
+import { getAssetCommentsQuery } from '#lib/queries/asset-comment.query.ts';
 import {
   getAssetEditsQuery,
   getAssetInfoQuery,
@@ -142,6 +143,7 @@ const queries: Record<string, QueryFactory> = {
   getAssetStatisticsQuery: () => getAssetStatisticsQuery({ isFavorite: true }),
   getAssetInfoQuery: () => getAssetInfoQuery({ id }),
   getAssetOcrQuery: () => getAssetOcrQuery(id),
+  getAssetCommentsQuery: () => getAssetCommentsQuery(id),
   getAssetEditsQuery: () => getAssetEditsQuery(id),
   getAuthStatusQuery: () => getAuthStatusQuery(),
   getClusterGroupRequestsQuery: () => getClusterGroupRequestsQuery(),

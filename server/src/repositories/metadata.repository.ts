@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import {
   BinaryField,
+  DefaultExiftoolArgs,
   DefaultReadTaskOptions,
   ExifDateTime,
   ExifTool,
@@ -9,6 +10,8 @@ import {
   Tags,
 } from 'exiftool-vendored';
 import geotz from 'geo-tz';
+import { existsSync } from 'node:fs';
+import { join } from 'node:path';
 import { LoggingRepository } from 'src/repositories/logging.repository.js';
 import { mimeTypes } from 'src/utils/mime-types.js';
 
@@ -158,7 +161,12 @@ export interface ImmichTags
     Omit<Pick<Tags, Extract<ImmichTag, keyof Tags>>, keyof ImmichTagOverrides>,
     Pick<ImmichTagOverrides, Extract<ImmichTag, keyof ImmichTagOverrides>> {}
 
+export const exiftoolConfigPath = join(import.meta.dirname, '..', '..', 'exiftool.config');
+
 export const exiftoolOptions: Partial<ExifToolOptions> = {
+  exiftoolArgs: existsSync(exiftoolConfigPath)
+    ? ['-config', exiftoolConfigPath, ...DefaultExiftoolArgs]
+    : DefaultExiftoolArgs,
   defaultVideosToUTC: true,
   backfillTimezones: true,
   inferTimezoneFromDatestamps: true,
@@ -215,11 +223,14 @@ export class MetadataRepository {
     return this.exiftool.extractBinaryTagToBuffer(tagName, path);
   }
 
-  async writeTags(path: string, tags: Partial<Tags>): Promise<void> {
+  async writeTags(path: string, tags: Partial<Tags>, customTags: Record<string, unknown> = {}): Promise<void> {
     // If exiftool assigns a field with ^= instead of =, empty values will be written too.
     // Since exiftool-vendored doesn't support an option for this, we append the ^ to the name of the tag instead.
     // https://exiftool.org/exiftool_pod.html#:~:text=is%20used%20to%20write%20an%20empty%20string
-    const tagsToWrite = Object.fromEntries(Object.entries(tags).map(([key, value]) => [`${key}^`, value]));
+    const tagsToWrite = {
+      ...Object.fromEntries(Object.entries(tags).map(([key, value]) => [`${key}^`, value])),
+      ...customTags,
+    } as Partial<Tags>;
     try {
       await this.exiftool.write(path, tagsToWrite);
     } catch (error) {

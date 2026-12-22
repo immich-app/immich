@@ -30,6 +30,7 @@ import {
   user_metadata_audit,
 } from 'src/schema/functions.js';
 import { ActivityTable } from 'src/schema/tables/activity.table.js';
+import { AssetCommentTable } from 'src/schema/tables/asset-comment.table.js';
 import { AlbumAssetAuditTable } from 'src/schema/tables/album-asset-audit.table.js';
 import { AlbumAssetTable } from 'src/schema/tables/album-asset.table.js';
 import { AlbumAuditTable } from 'src/schema/tables/album-audit.table.js';
@@ -228,6 +229,8 @@ export interface DB {
   album_user_audit: AlbumUserAuditTable;
 
   api_key: ApiKeyTable;
+
+  fork_asset_comment: AssetCommentTable;
 
   asset: AssetTable;
   asset_audit: AssetAuditTable;
