@@ -1497,6 +1497,21 @@ export type UpdateAssetDto = {
     rating?: number | null;
     visibility?: AssetVisibility;
 };
+export type AssetCommentResponseDto = {
+    /** Asset ID */
+    assetId: string;
+    /** Comment text */
+    comment: string;
+    /** Creation date */
+    createdAt: string;
+    /** Comment ID */
+    id: string;
+    user: UserResponseDto;
+};
+export type AssetCommentCreateDto = {
+    /** Comment text */
+    comment: string;
+};
 export type CropParameters = {
     /** Height of the crop */
     height: number;
@@ -5238,6 +5253,47 @@ export function updateAsset({ id, updateAssetDto }: {
         method: "PATCH",
         body: updateAssetDto
     })));
+}
+/**
+ * List asset comments
+ */
+export function getAssetComments({ id }: {
+    id: string;
+}, opts?: Oazapfts.RequestOpts) {
+    return oazapfts.ok(oazapfts.fetchJson<{
+        status: 200;
+        data: AssetCommentResponseDto[];
+    }>(`/assets/${encodeURIComponent(id)}/comments`, {
+        ...opts
+    }));
+}
+/**
+ * Add an asset comment
+ */
+export function createAssetComment({ id, assetCommentCreateDto }: {
+    id: string;
+    assetCommentCreateDto: AssetCommentCreateDto;
+}, opts?: Oazapfts.RequestOpts) {
+    return oazapfts.ok(oazapfts.fetchJson<{
+        status: 201;
+        data: AssetCommentResponseDto;
+    }>(`/assets/${encodeURIComponent(id)}/comments`, oazapfts.json({
+        ...opts,
+        method: "POST",
+        body: assetCommentCreateDto
+    })));
+}
+/**
+ * Delete an asset comment
+ */
+export function deleteAssetComment({ commentId, id }: {
+    commentId: string;
+    id: string;
+}, opts?: Oazapfts.RequestOpts) {
+    return oazapfts.ok(oazapfts.fetchText(`/assets/${encodeURIComponent(id)}/comments/${encodeURIComponent(commentId)}`, {
+        ...opts,
+        method: "DELETE"
+    }));
 }
 /**
  * Remove edits from an existing asset
