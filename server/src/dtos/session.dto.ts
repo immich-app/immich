@@ -47,6 +47,10 @@ export class SessionCreateDto extends createZodDto({
     .min(1)
     .optional()
     .describe('List of permissions, defaults to the permissions of the current session'),
+  assetId: z
+    .uuidv4()
+    .optional()
+    .describe('Limit the session to viewing this asset, requires `permissions` to be `asset.view`'),
 }) {}
 
 export class SessionUpdateDto extends createZodDto({

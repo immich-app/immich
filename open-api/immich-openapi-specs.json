@@ -21382,6 +21382,7 @@
       "AdminConfigServerDto": {
         "properties": {
           "castReceiverAppId": {
+            "default": "",
             "description": "Google Cast receiver application ID",
             "type": "string"
           },
@@ -21399,7 +21400,6 @@
           }
         },
         "required": [
-          "castReceiverAppId",
           "externalDomain",
           "loginPageMessage",
           "publicUsers"
@@ -30718,6 +30718,12 @@
       },
       "SessionCreateDto": {
         "properties": {
+          "assetId": {
+            "description": "Limit the session to viewing this asset, requires `permissions` to be `asset.view`",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
+            "type": "string"
+          },
           "deviceOS": {
             "description": "Device OS",
             "type": [
@@ -36758,6 +36764,7 @@
       "UserConfigServerDto": {
         "properties": {
           "castReceiverAppId": {
+            "default": "",
             "description": "Google Cast receiver application ID",
             "type": "string"
           },
@@ -36775,7 +36782,6 @@
           }
         },
         "required": [
-          "castReceiverAppId",
           "externalDomain",
           "loginPageMessage",
           "publicUsers"

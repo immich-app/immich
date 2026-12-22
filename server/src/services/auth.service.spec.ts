@@ -382,6 +382,7 @@ describe(AuthService.name, () => {
         appVersion: null,
         oauthSid: null,
         permissions: [Permission.All],
+        assetId: null,
       };
 
       mocks.session.getByToken.mockResolvedValue(sessionWithToken);
@@ -399,6 +400,7 @@ describe(AuthService.name, () => {
           hasElevatedPermission: false,
           explicit: true,
           permissions: [Permission.All],
+          assetId: null,
         },
       });
     });
@@ -552,6 +554,7 @@ describe(AuthService.name, () => {
         appVersion: null,
         oauthSid: null,
         permissions: [Permission.All],
+        assetId: null,
       };
 
       mocks.session.getByToken.mockResolvedValue(sessionWithToken);
@@ -569,6 +572,7 @@ describe(AuthService.name, () => {
           hasElevatedPermission: false,
           explicit: false,
           permissions: [Permission.All],
+          assetId: null,
         },
       });
     });
@@ -586,6 +590,7 @@ describe(AuthService.name, () => {
           pinExpiresAt: null,
           appVersion: null,
           permissions: [Permission.All],
+          assetId: null,
         });
       });
 
@@ -658,6 +663,7 @@ describe(AuthService.name, () => {
         appVersion: null,
         oauthSid: null,
         permissions: [Permission.All],
+        assetId: null,
       };
 
       mocks.session.getByToken.mockResolvedValue(sessionWithToken);
@@ -682,6 +688,7 @@ describe(AuthService.name, () => {
         appVersion: null,
         oauthSid: null,
         permissions: [Permission.All],
+        assetId: null,
       };
 
       mocks.session.getByToken.mockResolvedValue(sessionWithToken);
@@ -709,6 +716,7 @@ describe(AuthService.name, () => {
         pinExpiresAt: null,
         appVersion: null,
         permissions: session.permissions,
+        assetId: session.assetId,
       });
 
       return sut.authenticate({

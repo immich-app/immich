@@ -26,6 +26,7 @@ select
   "session"."pinExpiresAt",
   "session"."appVersion",
   "session"."permissions",
+  "session"."assetId",
   (
     select
       to_json(obj)

@@ -41,6 +41,7 @@ export class AuthFactory {
       hasElevatedPermission: false,
       explicit: false,
       permissions: [Permission.All],
+      assetId: null,
       ...dto,
     };
     return this;

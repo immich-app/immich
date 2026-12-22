@@ -642,6 +642,7 @@ export class AuthService extends BaseService {
           hasElevatedPermission,
           explicit,
           permissions: session.permissions,
+          assetId: session.assetId,
         },
       };
     }

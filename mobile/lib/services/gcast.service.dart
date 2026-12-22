@@ -15,7 +15,7 @@ import 'package:immich_mobile/services/api.service.dart';
 import 'package:immich_mobile/services/server_info.service.dart';
 import 'package:immich_mobile/utils/image_url_builder.dart';
 import 'package:logging/logging.dart';
-// ignore: import_rule_openapi, we are only using the AssetMediaSize enum
+// ignore: import_rule_openapi, we are only using the AssetMediaSize and Permission enums
 import 'package:openapi/api.dart';
 
 final gCastServiceProvider = Provider(
@@ -46,16 +46,82 @@ Future<String> _resolveCastMimeType(String url, String token) async {
   return contentType;
 }
 
+class _CastSessions {
+  static const _sessionMargin = Duration(minutes: 15);
+  static const _requestMargin = Duration(seconds: 10);
+  static const _receiverCleanupPeriod = Duration(seconds: 10);
+
+  final SessionsAPIRepository _api;
+  final Map<String, Future<SessionCreateResponse>> _sessions = {};
+
+  _CastSessions(this._api);
+
+  Future<String> getToken(String assetId, {Duration mediaDuration = Duration.zero}) async {
+    final existing = _sessions[assetId];
+    if (existing != null) {
+      final session = await existing;
+      if (_outlasts(session, mediaDuration)) {
+        return session.token;
+      }
+      _forget(assetId, existing);
+      return getToken(assetId, mediaDuration: mediaDuration);
+    }
+
+    final created = _api.createSession(
+      "Cast",
+      "Google Cast",
+      duration: (mediaDuration + _sessionMargin).inSeconds,
+      permissions: const [Permission.assetPeriodView],
+      assetId: assetId,
+    );
+    _sessions[assetId] = created;
+    try {
+      return (await created).token;
+    } catch (_) {
+      _forget(assetId, created);
+      rethrow;
+    }
+  }
+
+  void revokeExcept(Set<String> assetIds) {
+    for (final assetId in _sessions.keys.toSet().difference(assetIds)) {
+      final session = _sessions.remove(assetId)!;
+      Timer(_receiverCleanupPeriod, () => unawaited(_revoke(session)));
+    }
+  }
+
+  void clear() => _sessions.clear();
+
+  bool _outlasts(SessionCreateResponse session, Duration mediaDuration) {
+    final expiresAt = session.expiresAt;
+    return expiresAt != null &&
+        DateTime.parse(expiresAt).isAfter(DateTime.now().add(mediaDuration).add(_requestMargin));
+  }
+
+  void _forget(String assetId, Future<SessionCreateResponse> session) {
+    if (identical(_sessions[assetId], session)) {
+      unawaited(_sessions.remove(assetId));
+    }
+  }
+
+  Future<void> _revoke(Future<SessionCreateResponse> session) async {
+    try {
+      await _api.deleteSession((await session).id);
+    } catch (error, stack) {
+      GCastService._log.fine('Unable to revoke Cast session', error, stack);
+    }
+  }
+}
+
 class GCastService {
   static final _log = Logger('GCastService');
   static const _volumeChannel = MethodChannel('app.immich/cast_volume');
   static const photoNamespace = 'urn:x-cast:app.immich.photos';
   final GCastRepository _gCastRepository;
-  final SessionsAPIRepository _sessionsApiService;
+  final _CastSessions _sessions;
   final Future<String> Function() _getReceiverAppId;
   final CastMimeTypeResolver _mimeTypeResolver;
 
-  SessionCreateResponse? sessionKey;
   String? currentAssetId;
   String? _currentSourceUrl;
   String? _selectedSourceUrl;
@@ -68,10 +134,8 @@ class GCastService {
   bool isConnected = false;
   int? _sessionId;
   Timer? _mediaStatusPollingTimer;
-  Future<SessionCreateResponse>? _sessionFuture;
   final Map<String, Future<String>> _mimeTypes = {};
   int _selectionGeneration = 0;
-  int _credentialGeneration = 0;
   RemoteAsset? _selectedVideo;
   bool _hlsAttempted = false;
   double _videoPosition = 0;
@@ -79,6 +143,7 @@ class GCastService {
   RemoteAsset? _selectedPhoto;
   RemoteAsset? _previousPhoto;
   RemoteAsset? _nextPhoto;
+  Map<String, String> _photoTokens = {};
   double? _receiverVolumeLevel;
   double _receiverVolumeStep = 0.05;
   bool _receiverVolumeMuted = false;
@@ -99,10 +164,11 @@ class GCastService {
 
   GCastService(
     this._gCastRepository,
-    this._sessionsApiService,
+    SessionsAPIRepository sessionsApiRepository,
     this._getReceiverAppId, {
     CastMimeTypeResolver? mimeTypeResolver,
-  }) : _mimeTypeResolver = mimeTypeResolver ?? _resolveCastMimeType {
+  }) : _sessions = _CastSessions(sessionsApiRepository),
+       _mimeTypeResolver = mimeTypeResolver ?? _resolveCastMimeType {
     _gCastRepository.onCastStatus = _onCastStatusCallback;
     _gCastRepository.onCastMessage = _onCastMessageCallback;
     if (Platform.isAndroid) {
@@ -199,9 +265,7 @@ class GCastService {
       _clearPending();
       _selectedVideo = null;
       _selectionGeneration++;
-      _credentialGeneration++;
-      sessionKey = null;
-      _sessionFuture = null;
+      _sessions.clear();
       _mediaStatusPollingTimer?.cancel();
       _selectedPhoto = null;
       _previousPhoto = null;
@@ -356,9 +420,7 @@ class GCastService {
     _clearPending();
     _selectedVideo = null;
     _selectionGeneration++;
-    _credentialGeneration++;
-    sessionKey = null;
-    _sessionFuture = null;
+    _sessions.revokeExcept({});
     _selectedPhoto = null;
     _previousPhoto = null;
     _nextPhoto = null;
@@ -368,49 +430,6 @@ class GCastService {
     _receiverVolumeFixed = false;
     _lastVolumeKeyAt = null;
     await _gCastRepository.disconnect();
-  }
-
-  bool isSessionValid({Duration minimumRemaining = const Duration(seconds: 10)}) {
-    // check if we already have a session token
-    // we should always have a expiration date
-    if (sessionKey == null || sessionKey?.expiresAt == null) {
-      return false;
-    }
-
-    final tokenExpiration = DateTime.parse(sessionKey!.expiresAt!);
-
-    // Video streams need credentials for every segment throughout playback.
-    // Callers include the video duration and a buffer for request delays.
-    final bufferedExpiration = tokenExpiration.subtract(minimumRemaining);
-
-    return bufferedExpiration.isAfter(DateTime.now());
-  }
-
-  Future<SessionCreateResponse> _getSession({Duration duration = Duration.zero}) async {
-    if (isSessionValid(minimumRemaining: duration + const Duration(seconds: 10))) {
-      return sessionKey!;
-    }
-    if (_sessionFuture != null) {
-      await _sessionFuture;
-      return _getSession(duration: duration);
-    }
-    final generation = _credentialGeneration;
-    final pending = _sessionFuture ??= _sessionsApiService.createSession(
-      "Cast",
-      "Google Cast",
-      duration: (duration + const Duration(minutes: 15)).inSeconds,
-    );
-    try {
-      final session = await pending;
-      if (generation != _credentialGeneration || !isConnected) {
-        throw StateError('Cast disconnected while preparing credentials');
-      }
-      return sessionKey = session;
-    } finally {
-      if (generation == _credentialGeneration) {
-        _sessionFuture = null;
-      }
-    }
   }
 
   Future<String> _getMimeType(String url, String token) async {
@@ -482,6 +501,7 @@ class GCastService {
       _hlsAttempted = false;
       _videoPosition = 0;
     }
+    _sessions.revokeExcept({asset.id, ..._photoAssetIds});
     _selectedVideo = asset.isVideo ? asset : null;
     final generation = ++_selectionGeneration;
     _selectedSourceUrl = unauthenticatedUrl;
@@ -489,25 +509,21 @@ class GCastService {
     _selectedPhoto = asset.isImage ? asset : null;
     _previousPhoto = null;
     _nextPhoto = null;
+    _photoTokens = {};
 
-    final session = await _getSession(duration: asset.isVideo ? asset.duration : Duration.zero);
+    final token = await _sessions.getToken(asset.id, mediaDuration: asset.isVideo ? asset.duration : Duration.zero);
     if (generation != _selectionGeneration || !isConnected) {
       return;
     }
     final (resolvedUrl, mimeType) = asset.isImage
         ? (unauthenticatedUrl, 'image/*')
-        : (
-            unauthenticatedUrl,
-            hls ? 'application/vnd.apple.mpegurl' : await _getMimeType(unauthenticatedUrl, session.token),
-          );
+        : (unauthenticatedUrl, hls ? 'application/vnd.apple.mpegurl' : await _getMimeType(unauthenticatedUrl, token));
     if (generation != _selectionGeneration || !isConnected) {
       return;
     }
     _log.fine('Cast selection to media ready: ${DateTime.now().difference(selectedAt).inMilliseconds} ms');
     final uri = Uri.parse(resolvedUrl);
-    final authenticatedURL = uri
-        .replace(queryParameters: {...uri.queryParameters, 'sessionKey': session.token})
-        .toString();
+    final authenticatedURL = uri.replace(queryParameters: {...uri.queryParameters, 'sessionKey': token}).toString();
 
     _pendingAssetId = asset.id;
     _pendingSourceUrl = unauthenticatedUrl;
@@ -516,7 +532,8 @@ class GCastService {
     try {
       if (_selectedPhoto != null) {
         _mediaStatusPollingTimer?.cancel();
-        _sendPhoto(session.token);
+        _photoTokens[asset.id] = token;
+        _sendPhoto();
         return;
       }
 
@@ -530,7 +547,7 @@ class GCastService {
             ? uri
                   .replace(
                     path: uri.path.replaceFirst('/video/playback', '/video/stream/main.m3u8'),
-                    queryParameters: {...uri.queryParameters, 'sessionKey': session.token},
+                    queryParameters: {...uri.queryParameters, 'sessionKey': token},
                   )
                   .toString()
             : authenticatedURL,
@@ -579,9 +596,15 @@ class GCastService {
     return uri.replace(queryParameters: {...uri.queryParameters, 'sessionKey': token}).toString();
   }
 
-  void _sendPhoto(String token) {
+  Map<String, String>? _authorizedPhotoSource(RemoteAsset? asset) {
+    final token = _photoTokens[asset?.id];
+    return asset == null || token == null ? null : _photoSource(asset, token);
+  }
+
+  void _sendPhoto() {
     final photo = _selectedPhoto;
-    if (photo == null) {
+    final current = _authorizedPhotoSource(photo);
+    if (photo == null || current == null) {
       return;
     }
     _pendingAssetId = photo.id;
@@ -590,21 +613,36 @@ class GCastService {
     _gCastRepository.sendMessage(photoNamespace, {
       'type': 'SHOW_PHOTO',
       'requestId': _pendingRequestId,
-      'current': _photoSource(photo, token),
-      if (_previousPhoto != null) 'previous': _photoSource(_previousPhoto!, token),
-      if (_nextPhoto != null) 'next': _photoSource(_nextPhoto!, token),
+      'current': current,
+      'previous': ?_authorizedPhotoSource(_previousPhoto),
+      'next': ?_authorizedPhotoSource(_nextPhoto),
     });
   }
 
-  void setPhotoNeighbors(RemoteAsset current, RemoteAsset? previous, RemoteAsset? next) {
+  Set<String> get _photoAssetIds => {?_selectedPhoto?.id, ?_previousPhoto?.id, ?_nextPhoto?.id};
+
+  Future<void> setPhotoNeighbors(RemoteAsset current, RemoteAsset? previous, RemoteAsset? next) async {
     if (!isConnected || _selectedPhoto?.id != current.id) {
       return;
     }
     _previousPhoto = previous;
     _nextPhoto = next;
-    final token = sessionKey?.token;
-    if (token != null && (_pendingAssetId == current.id || currentAssetId == current.id)) {
-      _sendPhoto(token);
+    _sessions.revokeExcept(_photoAssetIds);
+    final generation = _selectionGeneration;
+    await Future.wait([if (previous != null) _authorizeNeighbor(previous), if (next != null) _authorizeNeighbor(next)]);
+    final isLatest =
+        generation == _selectionGeneration && identical(_previousPhoto, previous) && identical(_nextPhoto, next);
+    if (isLatest && (_pendingAssetId == current.id || currentAssetId == current.id)) {
+      _sendPhoto();
+    }
+  }
+
+  Future<void> _authorizeNeighbor(RemoteAsset neighbor) async {
+    final tokens = _photoTokens;
+    try {
+      tokens[neighbor.id] = await _sessions.getToken(neighbor.id);
+    } catch (error, stack) {
+      _log.fine('Unable to prepare adjacent Cast photo', error, stack);
     }
   }
 
@@ -644,6 +682,8 @@ class GCastService {
     _selectedPhoto = null;
     _previousPhoto = null;
     _nextPhoto = null;
+    _photoTokens = {};
+    _sessions.revokeExcept({});
   }
 
   // 0x01 is display capability bitmask

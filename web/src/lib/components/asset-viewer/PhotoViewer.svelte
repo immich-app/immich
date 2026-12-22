@@ -161,7 +161,6 @@
         next: cursor.nextAsset?.type === AssetTypeEnum.Image ? castSource(cursor.nextAsset) : undefined,
       },
     };
-    castManager.prepareSession();
     void castManager.loadMedia(source).catch((error: unknown) => handleError(error, 'Unable to cast'));
   });
 

@@ -28,6 +28,7 @@ const authFactory = ({
     explicit?: boolean;
     oauthBearerToken?: string | null;
     permissions?: Permission[];
+    assetId?: string | null;
   };
   user?: Omit<
     Partial<UserAdmin>,
@@ -51,6 +52,7 @@ const authFactory = ({
       hasElevatedPermission: session.hasElevatedPermission ?? false,
       explicit: session.explicit ?? false,
       permissions: session.permissions ?? [Permission.All],
+      assetId: session.assetId ?? null,
     };
   }
 

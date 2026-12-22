@@ -4,6 +4,14 @@ export const withCastSession = (mediaUrl: string, sessionKey: string): string =>
   return url.href;
 };
 
+export const getCastAssetId = (mediaUrl: string): string => {
+  const assetId = /\/assets\/([^/]+)\//.exec(mediaUrl)?.[1];
+  if (!assetId) {
+    throw new Error('Cast media does not belong to an asset');
+  }
+  return assetId;
+};
+
 // Only asset video URLs have a corresponding HLS endpoint.
 export const getCastHlsUrl = (mediaUrl: string): string | undefined => {
   const url = new URL(mediaUrl);

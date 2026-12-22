@@ -129,8 +129,8 @@ describe('custom receiver selection', () => {
     onSession({ sessionState: 'started', session: { getSessionObj: () => session } });
 
     const source = { key: 'photo', url: 'https://immich.example/api/assets/photo/thumbnail', kind: 'photo' as const };
-    await destination.loadMedia(source, 'token');
-    await destination.loadMedia(source, 'token');
+    await destination.loadMedia(source, { current: 'token' });
+    await destination.loadMedia(source, { current: 'token' });
     expect(session.sendMessage).toHaveBeenCalledTimes(2);
   });
   it('retries a failed direct video once as HLS and preserves its media identity', async () => {
@@ -154,7 +154,7 @@ describe('custom receiver selection', () => {
           url: 'https://immich.example/api/assets/video/video/playback',
           contentType: 'video/mp4',
         },
-        'token',
+        { current: 'token' },
       ),
     ).rejects.toThrow('LOAD_FAILED');
     expect(session.queueLoad).toHaveBeenCalledTimes(2);
@@ -185,7 +185,7 @@ describe('custom receiver selection', () => {
     onSession({ sessionState: 'started', session: { getSessionObj: () => session } });
     await destination.loadMedia(
       { key: 'video', url: 'https://immich.example/api/assets/video/video/playback', contentType: 'video/mp4' },
-      'token',
+      { current: 'token' },
     );
     const onUpdate = media.addUpdateListener.mock.calls[0][0];
     onUpdate(true);

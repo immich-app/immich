@@ -8,7 +8,7 @@ describe('photo cast message', () => {
     expect(isPhotoReceiver('CC1AD845')).toBe(false);
   });
 
-  it('signs the selected photo, fallback, and both adjacent photos', () => {
+  it('signs the selected photo and both adjacent photos with their own session', () => {
     const media = (id: string) => ({
       key: id,
       url: `https://immich.example/api/assets/${id}/thumbnail?size=preview`,
@@ -16,18 +16,30 @@ describe('photo cast message', () => {
     });
     const message = createPhotoMessage(
       { ...media('current'), neighbors: { previous: media('previous'), next: media('next') } },
-      'secret key',
+      { current: 'current key', previous: 'previous key', next: 'next key' },
       42,
     );
 
     expect(PHOTO_NAMESPACE).toBe('urn:x-cast:app.immich.photos');
     expect(message.type).toBe('SHOW_PHOTO');
     expect(message.requestId).toBe(42);
-    for (const item of [message.current, message.previous, message.next]) {
-      expect(item?.url).toContain('sessionKey=secret+key');
-      expect(item?.fallbackUrl).toContain('sessionKey=secret+key');
+    for (const id of ['current', 'previous', 'next'] as const) {
+      expect(message[id]).toEqual({
+        url: `https://immich.example/api/assets/${id}/thumbnail?size=preview&sessionKey=${id}+key`,
+        fallbackUrl: `https://immich.example/api/assets/${id}/thumbnail?size=thumbnail&sessionKey=${id}+key`,
+      });
     }
-    expect(message.previous?.url).toContain('/previous/');
-    expect(message.next?.url).toContain('/next/');
+  });
+
+  it('leaves out an adjacent photo without a session', () => {
+    const media = (id: string) => ({ key: id, url: `https://immich.example/api/assets/${id}/thumbnail` });
+    const message = createPhotoMessage(
+      { ...media('current'), neighbors: { next: media('next') } },
+      { current: 'key' },
+      1,
+    );
+
+    expect(message.current).toBeDefined();
+    expect(message.next).toBeUndefined();
   });
 });

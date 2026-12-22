@@ -14,7 +14,7 @@ Immich's web and mobile apps support casting photos and videos to a Chromecast d
 3. The user selects a Cast device
 4. The sender sends the receiver application ID to the Cast device: the local override if set, otherwise the ID from the server's system config
 5. The Cast device connects to Google's server and queries for the application URL using the application ID
-6. The sender creates a temporary Immich session (15 minutes plus the video duration, when known) and adds its token as the `sessionKey` query parameter to each media URL.
+6. The sender creates a temporary Immich session for each photo or video it casts (15 minutes plus the video duration, when known) and adds its token as the `sessionKey` query parameter to that asset's media URLs. See [Session permissions](#session-permissions).
 7. When the user selects a photo or video on the sender device, the preview URL of this media is sent to the Cast device together with the session key
 8. The receiver requests the media from the Immich server over HTTPS. Asset media responses with a `sessionKey` include headers that allow the receiver's cross-origin request.
 
@@ -27,6 +27,17 @@ For a photo, the sender sends `SHOW_PHOTO` with the current photo's URL, optiona
 Videos use the standard Cast media namespace. The sender loads a one-item queue with repeat enabled and marks the video with `immichLoop` in the media's custom data; the custom receiver uses that flag to loop its video element. Cast first sends a direct playback or original-media URL. If loading or playback fails, the sender retries once using the asset's HLS main playlist, resuming from the last known position. The original `contentId` is retained while `contentUrl` points at HLS, so sender controls continue tracking the same asset. Real-time transcoding must be enabled on the server and the asset must have streaming metadata; otherwise the HLS attempt fails normally.
 
 The receiver uses the Shaka HLS player built into the Cast Application Framework with fragmented MP4 segments. Its manifest and segment request hooks add the Cast session token only to URLs inside the selected asset's streaming path. It releases HLS sessions on media changes, stop, errors, and receiver shutdown. It periodically sends a HEAD request for the last segment to keep the session alive while paused or looping buffered media, without downloading that segment again. Authentication still expires after its allotted duration; a prolonged pause or repeated looping beyond that window requires reloading the video.
+
+## Session permissions
+
+The receiver never gets the user's own session. Each cast asset has its own session, which is limited in two ways:
+
+- It only has the `asset.view` permission. It can load thumbnails, previews, and video streams, but it cannot download originals or read any other part of the API.
+- It only works for the asset it was created for. The server rejects requests for any other asset.
+
+For photos, the previous and next photos are preloaded, so they have their own sessions too. When an asset is no longer selected or adjacent, or when the user disconnects, the sender deletes its session after 10 seconds. The delay gives the receiver time to release its HLS session. If the sender closes before that, the session expires on its own.
+
+Because these sessions cannot download originals, casting always uses the playback URL for videos, even when the web viewer is set to play the original video.
 
 ## Local development
 

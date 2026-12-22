@@ -4,6 +4,7 @@ import 'package:cast/device.dart';
 import 'package:cast/session.dart';
 import 'package:drift/drift.dart' show DatabaseConnection;
 import 'package:drift/native.dart';
+import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:immich_mobile/data/db/main/database.dart';
@@ -22,6 +23,7 @@ import 'package:immich_mobile/repositories/sessions_api.repository.dart';
 import 'package:immich_mobile/services/gcast.service.dart';
 import 'package:immich_mobile/services/server_info.service.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:openapi/api.dart' show Permission;
 
 import '../unit/factories/remote_asset_factory.dart';
 
@@ -71,6 +73,17 @@ void main() {
     await db.close();
   });
 
+  SessionCreateResponse createdSession(String assetId) => SessionCreateResponse(
+    createdAt: DateTime.now().toIso8601String(),
+    current: false,
+    deviceOS: 'Google Cast',
+    deviceType: 'Cast',
+    expiresAt: DateTime.now().add(const Duration(minutes: 15)).toIso8601String(),
+    id: '$assetId-session',
+    token: '$assetId token',
+    updatedAt: DateTime.now().toIso8601String(),
+  );
+
   Future<void> connect(String appId) async {
     repository = _RecordingCastRepository();
     sessions = _MockSessionsAPIRepository();
@@ -80,18 +93,28 @@ void main() {
       () async => appId,
       mimeTypeResolver: (url, _) async => url.contains('/video/') ? 'video/mp4' : 'image/jpeg',
     );
+    when(
+      () => sessions.createSession(
+        any(),
+        any(),
+        duration: any(named: 'duration'),
+        permissions: any(named: 'permissions'),
+        assetId: any(named: 'assetId'),
+      ),
+    ).thenAnswer((invocation) async => createdSession(invocation.namedArguments[#assetId] as String));
+    when(() => sessions.deleteSession(any())).thenAnswer((_) async {});
     await service.connect(device);
-    service.sessionKey = SessionCreateResponse(
-      createdAt: DateTime.now().toIso8601String(),
-      current: true,
-      deviceOS: 'Google Cast',
-      deviceType: 'Cast',
-      expiresAt: DateTime.now().add(const Duration(minutes: 10)).toIso8601String(),
-      id: 'session',
-      token: 'test token',
-      updatedAt: DateTime.now().toIso8601String(),
-    );
   }
+
+  List<String> createdAssetIds() => verify(
+    () => sessions.createSession(
+      'Cast',
+      'Google Cast',
+      duration: any(named: 'duration'),
+      permissions: [Permission.assetPeriodView],
+      assetId: captureAny(named: 'assetId'),
+    ),
+  ).captured.cast<String>();
 
   Future<void> loadVideo(RemoteAsset video) async {
     await service.loadMedia(video, false);
@@ -112,13 +135,14 @@ void main() {
     expect(repository.messages.single.$1, GCastService.photoNamespace);
     final first = repository.messages.single.$2;
     expect(first['type'], 'SHOW_PHOTO');
-    expect((first['current'] as Map)['url'], contains('sessionKey=test+token'));
+    expect((first['current'] as Map)['url'], contains('sessionKey=current+token'));
     expect((first['current'] as Map)['fallbackUrl'], contains('size=thumbnail'));
 
-    service.setPhotoNeighbors(current, previous, next);
+    await service.setPhotoNeighbors(current, previous, next);
     final updated = repository.messages.last.$2;
-    expect((updated['previous'] as Map)['url'], contains(previous.id));
-    expect((updated['next'] as Map)['url'], contains(next.id));
+    expect((updated['current'] as Map)['url'], contains('sessionKey=current+token'));
+    expect((updated['previous'] as Map)['url'], allOf(contains('/previous/'), contains('sessionKey=previous+token')));
+    expect((updated['next'] as Map)['url'], allOf(contains('/next/'), contains('sessionKey=next+token')));
     repository.onCastMessage?.call({'type': 'PHOTO_READY', 'requestId': updated['requestId']});
     expect(service.currentAssetId, current.id);
 
@@ -128,6 +152,62 @@ void main() {
     service.stop();
     expect(repository.messages.last.$1, GCastService.photoNamespace);
     expect(repository.messages.last.$2['type'], 'CLEAR_PHOTO');
+  });
+
+  test('creates one view-only session per photo and reuses it when navigating', () async {
+    await connect('A2AE3577');
+    final a = RemoteAssetFactory.create(id: 'a');
+    final b = RemoteAssetFactory.create(id: 'b');
+    final c = RemoteAssetFactory.create(id: 'c');
+
+    await service.loadMedia(a, false);
+    await service.setPhotoNeighbors(a, null, b);
+    await service.loadMedia(b, false);
+    await service.setPhotoNeighbors(b, a, c);
+
+    expect(createdAssetIds(), ['a', 'b', 'c']);
+  });
+
+  test('sends a photo without an adjacent photo it cannot get a session for', () async {
+    await connect('A2AE3577');
+    when(
+      () => sessions.createSession(
+        any(),
+        any(),
+        duration: any(named: 'duration'),
+        permissions: any(named: 'permissions'),
+        assetId: 'next',
+      ),
+    ).thenThrow(StateError('no access'));
+    final current = RemoteAssetFactory.create(id: 'current');
+
+    await service.loadMedia(current, false);
+    await service.setPhotoNeighbors(current, null, RemoteAssetFactory.create(id: 'next'));
+
+    expect(repository.messages.last.$2, contains('current'));
+    expect(repository.messages.last.$2, isNot(contains('next')));
+  });
+
+  test('revokes sessions of photos that are no longer cast or adjacent', () {
+    fakeAsync((async) {
+      unawaited(connect('A2AE3577'));
+      async.flushMicrotasks();
+      final a = RemoteAssetFactory.create(id: 'a');
+      final b = RemoteAssetFactory.create(id: 'b');
+      unawaited(service.loadMedia(a, false));
+      async.flushMicrotasks();
+      unawaited(service.loadMedia(b, false));
+      async.flushMicrotasks();
+      unawaited(service.setPhotoNeighbors(b, null, null));
+      async.elapse(const Duration(seconds: 10));
+
+      verify(() => sessions.deleteSession('a-session')).called(1);
+      verifyNever(() => sessions.deleteSession('b-session'));
+
+      service.stop();
+      async.elapse(const Duration(seconds: 10));
+      verify(() => sessions.deleteSession('b-session')).called(1);
+    });
   });
 
   test('custom receiver gets a repeating video queue with the native loop flag', () async {
@@ -141,7 +221,7 @@ void main() {
     expect(message['repeatMode'], 'REPEAT_SINGLE');
     final media = ((message['items'] as List).single as Map)['media'] as Map;
     expect(media['customData'], {'immichLoop': true});
-    expect(media['contentId'], contains('sessionKey=test+token'));
+    expect(media['contentId'], contains('sessionKey=video+token'));
   });
 
   test('failed direct video retries HLS once with the original media identity', () async {
@@ -155,7 +235,7 @@ void main() {
     final fallback = repository.messages.last.$2;
     final hlsMedia = (fallback['items'] as List).first['media'] as Map;
     expect(hlsMedia['contentId'], directMedia['contentId']);
-    expect(hlsMedia['contentUrl'], contains('/video/stream/main.m3u8?sessionKey=test+token'));
+    expect(hlsMedia['contentUrl'], contains('/video/stream/main.m3u8?sessionKey=video+token'));
     expect(hlsMedia['contentType'], 'application/vnd.apple.mpegurl');
     final count = repository.messages.length;
     repository.onCastMessage?.call({'type': 'LOAD_FAILED', 'requestId': fallback['requestId']});
@@ -195,15 +275,21 @@ void main() {
 
   test('stopping cancels a video still waiting for credentials', () async {
     await connect('A2AE3577');
-    final session = service.sessionKey!;
-    service.sessionKey = null;
     final pendingSession = Completer<SessionCreateResponse>();
-    when(() => sessions.createSession('Cast', 'Google Cast', duration: 900)).thenAnswer((_) => pendingSession.future);
+    when(
+      () => sessions.createSession(
+        'Cast',
+        'Google Cast',
+        duration: any(named: 'duration'),
+        permissions: any(named: 'permissions'),
+        assetId: 'video',
+      ),
+    ).thenAnswer((_) => pendingSession.future);
 
     final loading = service.loadMedia(RemoteAssetFactory.create(id: 'video', type: AssetType.video), false);
     service.stop();
     final count = repository.messages.length;
-    pendingSession.complete(session);
+    pendingSession.complete(createdSession('video'));
     await loading;
 
     expect(repository.messages, hasLength(count));

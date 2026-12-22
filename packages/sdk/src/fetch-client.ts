@@ -394,7 +394,7 @@ export type AdminConfigReverseGeocodingDto = {
 };
 export type AdminConfigServerDto = {
     /** Google Cast receiver application ID */
-    castReceiverAppId: string;
+    castReceiverAppId?: string;
     /** External domain */
     externalDomain: string;
     /** Login page message */
@@ -1790,7 +1790,7 @@ export type UserConfigReverseGeocodingDto = {
 };
 export type UserConfigServerDto = {
     /** Google Cast receiver application ID */
-    castReceiverAppId: string;
+    castReceiverAppId?: string;
     /** External domain */
     externalDomain: string;
     /** Login page message */
@@ -3150,6 +3150,8 @@ export type ServerVersionHistoryResponseDto = {
     version: string;
 };
 export type SessionCreateDto = {
+    /** Limit the session to viewing this asset, requires `permissions` to be `asset.view` */
+    assetId?: string;
     /** Device OS */
     deviceOS?: string | null;
     /** Device type */

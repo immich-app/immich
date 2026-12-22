@@ -1,8 +1,9 @@
+import { BadRequestException } from '@nestjs/common';
 import { Kysely } from 'kysely';
 import { randomBytes } from 'node:crypto';
 import { AssetMediaStatus } from 'src/dtos/asset-media-response.dto.js';
 import { AssetMediaSize } from 'src/dtos/asset-media.dto.js';
-import { AssetFileType, SharedLinkType } from 'src/enum.js';
+import { AssetFileType, Permission, SharedLinkType } from 'src/enum.js';
 import { AccessRepository } from 'src/repositories/access.repository.js';
 import { AlbumRepository } from 'src/repositories/album.repository.js';
 import { AssetRepository } from 'src/repositories/asset.repository.js';
@@ -264,6 +265,32 @@ describe(AssetService.name, () => {
   });
 
   describe('viewThumbnail', () => {
+    it('should only return the asset the session is limited to', async () => {
+      const { sut, ctx } = setup();
+      const { user } = await ctx.newUser();
+      const { asset } = await ctx.newAsset({ ownerId: user.id });
+      const { asset: otherAsset } = await ctx.newAsset({ ownerId: user.id });
+      for (const { id } of [asset, otherAsset]) {
+        await ctx.newAssetFile({
+          assetId: id,
+          type: AssetFileType.Preview,
+          path: `/${id}/preview.jpg`,
+          isEdited: false,
+        });
+      }
+      const auth = factory.auth({
+        user: { id: user.id },
+        session: { permissions: [Permission.AssetView], assetId: asset.id },
+      });
+
+      await expect(sut.viewThumbnail(auth, asset.id, { size: AssetMediaSize.PREVIEW })).resolves.toBeInstanceOf(
+        ImmichFileResponse,
+      );
+      await expect(sut.viewThumbnail(auth, otherAsset.id, { size: AssetMediaSize.PREVIEW })).rejects.toBeInstanceOf(
+        BadRequestException,
+      );
+    });
+
     it('should return original thumbnail by default when both exist', async () => {
       const { sut, ctx } = setup();
 

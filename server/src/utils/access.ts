@@ -125,7 +125,9 @@ export const checkAccess = async (
   access: AccessRepository,
   { ids, auth, permission }: AccessRequest,
 ): Promise<Set<string>> => {
-  const idSet = Array.isArray(ids) ? new Set(ids) : ids;
+  const requestedIds = Array.isArray(ids) ? new Set(ids) : ids;
+  const assetId = auth.session?.assetId;
+  const idSet = assetId ? requestedIds.intersection(new Set([assetId])) : requestedIds;
   if (idSet.size === 0) {
     return new Set<string>();
   }

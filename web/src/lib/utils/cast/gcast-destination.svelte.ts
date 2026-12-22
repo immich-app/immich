@@ -3,6 +3,7 @@ import {
   CastDestinationType,
   CastState,
   type CastMediaSource,
+  type CastSessionKeys,
   type ICastDestination,
 } from '#lib/managers/cast-manager.svelte.ts';
 import { userPreferencesManager } from '#lib/managers/user-preferences-manager.svelte.ts';
@@ -175,7 +176,7 @@ export class GCastDestination implements ICastDestination {
     return lookup;
   }
 
-  async loadMedia(source: CastMediaSource, sessionKey: string, reload: boolean = false): Promise<boolean> {
+  async loadMedia(source: CastMediaSource, sessionKeys: CastSessionKeys, reload: boolean = false): Promise<boolean> {
     if (!this.isAvailable || !this.isConnected || !this.session) {
       throw new Error('Google Cast session is unavailable');
     }
@@ -210,7 +211,7 @@ export class GCastDestination implements ICastDestination {
         await new Promise<void>((resolve, reject) => {
           activeSession.sendMessage(
             PHOTO_NAMESPACE,
-            createPhotoMessage(source, sessionKey, requestId),
+            createPhotoMessage(source, sessionKeys, requestId),
             resolve,
             (error) => reject(new Error(`Google Cast photo request failed: ${error.code}`)),
           );
@@ -225,7 +226,7 @@ export class GCastDestination implements ICastDestination {
       return true;
     }
 
-    const selection = { source, token: sessionKey, contentType, hls: false, loading: true, position: 0 };
+    const selection = { source, token: sessionKeys.current, contentType, hls: false, loading: true, position: 0 };
     this.videoSelection = selection;
     await this.loadVideo(selection, activeSession);
     return true;

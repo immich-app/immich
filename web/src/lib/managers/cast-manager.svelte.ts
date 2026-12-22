@@ -1,11 +1,8 @@
-import { authManager } from '#lib/managers/auth-manager.svelte.ts';
 import { eventManager } from '#lib/managers/event-manager.svelte.ts';
-import { executeMutation } from '#lib/queries/client.ts';
-import { createSessionMutation } from '#lib/queries/session.query.ts';
+import { CastSessions } from '#lib/utils/cast/cast-sessions.ts';
+import { getCastAssetId } from '#lib/utils/cast/cast-url.ts';
 import { GCastDestination } from '#lib/utils/cast/gcast-destination.svelte.ts';
 import { LatestLoadQueue } from '#lib/utils/cast/latest-load-queue.ts';
-import type { SessionCreateResponseDto } from '@immich/sdk';
-import { DateTime, Duration } from 'luxon';
 
 export type CastMediaSource = {
   key: string;
@@ -16,6 +13,8 @@ export type CastMediaSource = {
   fallback?: CastMediaSource;
   neighbors?: { previous?: CastMediaSource; next?: CastMediaSource };
 };
+
+export type CastSessionKeys = { current: string; previous?: string; next?: string };
 
 // follows chrome.cast.media.PlayerState
 export enum CastState {
@@ -46,7 +45,7 @@ export interface ICastDestination {
   isMuted: boolean | null; // is the cast destination muted
 
   prepareMedia(source: CastMediaSource): Promise<string>;
-  loadMedia(source: CastMediaSource, sessionKey: string, reload: boolean): Promise<boolean>;
+  loadMedia(source: CastMediaSource, sessionKeys: CastSessionKeys, reload: boolean): Promise<boolean>;
 
   // remote player controls
   play(): void;
@@ -72,9 +71,7 @@ class CastManager {
   volumeLevel = $derived<number | null>(this.current?.volumeLevel ?? null);
   isMuted = $derived<boolean>(this.current?.isMuted ?? false);
 
-  private sessionKey: SessionCreateResponseDto | null = null;
-  private sessionPromise: Promise<SessionCreateResponseDto> | null = null;
-  private sessionUserId: string | null = null;
+  private sessions = new CastSessions();
   private loadQueue = new LatestLoadQueue();
 
   constructor() {
@@ -86,12 +83,10 @@ class CastManager {
 
     eventManager.on({
       AppInit: () => void this.initialize(),
+      AuthLogin: () => this.sessions.clear(),
       AuthLogout: () => {
+        this.sessions.clear();
         this.disconnect();
-        this.sessionKey = null;
-        this.sessionPromise = null;
-        this.sessionUserId = null;
-        this.loadQueue.invalidate();
       },
     });
   }
@@ -120,72 +115,17 @@ class CastManager {
     return connectedDest || null;
   }
 
-  private isTokenValid(minimumRemaining = 10) {
-    // check if we already have a session token
-    // we should always have a expiration date
-    if (!this.sessionKey || !this.sessionKey.expiresAt) {
-      return false;
-    }
+  private async getSessionKeys({ url, duration = 0, neighbors }: CastMediaSource): Promise<CastSessionKeys> {
+    const mediaDuration = Number.isFinite(duration) ? Math.max(0, duration) : 0;
+    const getNeighborToken = (neighbor?: CastMediaSource) =>
+      neighbor && this.sessions.getToken(getCastAssetId(neighbor.url)).catch(() => undefined);
 
-    const tokenExpiration = DateTime.fromISO(this.sessionKey.expiresAt);
-
-    // HLS fetches authenticated segments throughout playback, so callers
-    // include the video duration as well as a buffer for request delays.
-    const bufferedExpiration = tokenExpiration.minus({ seconds: minimumRemaining });
-
-    return bufferedExpiration > DateTime.now();
-  }
-
-  private async refreshSessionToken(duration = 0): Promise<SessionCreateResponseDto> {
-    if (!authManager.authenticated) {
-      throw new Error('No authenticated user for Cast');
-    }
-    const userId = authManager.user.id;
-    if (this.sessionUserId !== userId) {
-      this.sessionKey = null;
-      this.sessionPromise = null;
-      this.sessionUserId = userId;
-    }
-    if (this.isTokenValid(duration + 10)) {
-      return this.sessionKey!;
-    }
-
-    if (this.sessionPromise) {
-      await this.sessionPromise;
-      return this.refreshSessionToken(duration);
-    }
-    this.sessionPromise = executeMutation(createSessionMutation, [
-      {
-        sessionCreateDto: {
-          duration: Math.ceil(duration) + Duration.fromObject({ minutes: 15 }).as('seconds'),
-          deviceOS: 'Google Cast',
-          deviceType: 'Cast',
-        },
-      },
-    ]).then((session) => {
-      if (!session) {
-        throw new Error('Unable to create Cast session');
-      }
-      return session;
-    });
-    try {
-      const session = await this.sessionPromise;
-      if (!authManager.authenticated || authManager.user.id !== userId) {
-        throw new Error('Cast user changed while preparing credentials');
-      }
-      this.sessionKey = session;
-      return session;
-    } finally {
-      if (this.sessionUserId === userId) {
-        this.sessionPromise = null;
-      }
-    }
-  }
-
-  prepareSession(): void {
-    if (this.current) {
-      void this.refreshSessionToken().catch(() => {});
-    }
+    const [current, previous, next] = await Promise.all([
+      this.sessions.getToken(getCastAssetId(url), mediaDuration),
+      getNeighborToken(neighbors?.previous),
+      getNeighborToken(neighbors?.next),
+    ]);
+    return { current, previous, next };
   }
 
   prepareMedia(source: CastMediaSource): void {
@@ -213,22 +153,24 @@ class CastManager {
       throw new Error('No active cast destination');
     }
 
+    const { previous, next } = source.neighbors ?? {};
+    this.sessions.revokeExcept(
+      [source, previous, next].filter((media) => media !== undefined).map(({ url }) => getCastAssetId(url)),
+    );
+
     const selectedAt = performance.now();
     await this.loadQueue.run(
       async () => {
-        const prepared = await Promise.all([
-          this.refreshSessionToken(Number.isFinite(source.duration) ? Math.max(0, source.duration!) : 0),
-          this.resolveSource(destination, source),
-        ]);
+        const prepared = await Promise.all([this.getSessionKeys(source), this.resolveSource(destination, source)]);
         return [...prepared, performance.now()] as const;
       },
-      async ([session, resolvedSource, readyAt]) => {
+      async ([sessionKeys, resolvedSource, readyAt]) => {
         if (destination !== this.current || !destination.isConnected) {
           return;
         }
         performance.measure('cast:selection-to-ready', { start: selectedAt, end: readyAt });
         const dispatchedAt = performance.now();
-        if (await destination.loadMedia(resolvedSource, session.token, reload)) {
+        if (await destination.loadMedia(resolvedSource, sessionKeys, reload)) {
           performance.measure('cast:command-to-ack', { start: dispatchedAt, end: performance.now() });
           performance.measure('cast:selection-to-ack', { start: selectedAt, end: performance.now() });
         }
@@ -258,6 +200,7 @@ class CastManager {
 
   disconnect() {
     this.loadQueue.invalidate();
+    this.sessions.revokeExcept([]);
     this.current?.disconnect();
   }
 }
