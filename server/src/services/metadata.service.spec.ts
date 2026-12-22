@@ -701,7 +701,7 @@ describe(MetadataService.name, () => {
       expect(mocks.assetJob.getForMetadataExtraction).toHaveBeenCalledWith(asset.id);
       expect(mocks.asset.upsertExif).toHaveBeenCalledWith(
         expect.objectContaining({
-          exif: expect.objectContaining({ orientation: ExifOrientation.Rotate270CW.toString() }),
+          exif: expect.objectContaining({ orientation: String(ExifOrientation.Rotate270CW) }),
           lockedPropertiesBehavior: 'skip',
         }),
       );

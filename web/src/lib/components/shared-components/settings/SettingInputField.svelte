@@ -129,8 +129,8 @@
           {id}
           name={label}
           type="text"
-          min={min.toString()}
-          max={max.toString()}
+          min={String(min)}
+          max={String(max)}
           {step}
           {required}
           bind:value
@@ -148,8 +148,8 @@
         id={inputType === SettingInputFieldType.COLOR ? `${id}-picker` : id}
         name={label}
         type={inputType}
-        min={min.toString()}
-        max={max.toString()}
+        min={String(min)}
+        max={String(max)}
         {step}
         {required}
         bind:value

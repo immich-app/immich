@@ -158,7 +158,6 @@ export default defineConfig(
       'unicorn/prefer-simple-condition-first': 'off',
       'unicorn/single-line-block-comment-style': ['error', 'single-line'],
       'unicorn/prefer-options-parameter': 'off',
-      'unicorn/prefer-string-coercion': 'off',
       'unicorn/prefer-default-parameters': 'off',
       'unicorn/no-magic-escape-sequences': 'off',
       // prefer the typescript-eslint type-aware version
