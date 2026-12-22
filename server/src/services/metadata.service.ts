@@ -451,7 +451,7 @@ export class MetadataService extends BaseService {
     let sidecarPath = null;
     for (const candidate of this.getSidecarCandidates(asset)) {
       const isExists = await this.storageRepository.checkFileExists(candidate, constants.R_OK);
-      if (!isExists) {
+      if (!isExists || (await this.storageRepository.isSymbolicLink(candidate))) {
         continue;
       }
 

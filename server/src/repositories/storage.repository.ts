@@ -72,6 +72,11 @@ export class StorageRepository {
     return fs.copyFile(source, target);
   }
 
+  async replaceFile(source: string, target: string) {
+    await fs.rm(target, { force: true });
+    await fs.copyFile(source, target, constants.COPYFILE_EXCL);
+  }
+
   stat(filepath: string) {
     return fs.stat(filepath);
   }
@@ -165,6 +170,11 @@ export class StorageRepository {
     } catch {
       return false;
     }
+  }
+
+  async isSymbolicLink(filepath: string) {
+    const stats = await fs.lstat(filepath);
+    return stats.isSymbolicLink();
   }
 
   async unlink(file: string) {

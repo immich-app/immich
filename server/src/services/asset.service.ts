@@ -306,7 +306,7 @@ export class AssetService extends BaseService {
       await this.storageRepository.unlink(targetFile.path);
     }
 
-    await this.storageRepository.copyFile(sourceFile.path, `${targetAsset.originalPath}.xmp`);
+    await this.storageRepository.replaceFile(sourceFile.path, `${targetAsset.originalPath}.xmp`);
     await this.assetRepository.upsertFile({
       assetId: targetAsset.id,
       path: `${targetAsset.originalPath}.xmp`,

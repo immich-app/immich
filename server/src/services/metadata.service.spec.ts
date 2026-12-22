@@ -2057,6 +2057,38 @@ describe(MetadataService.name, () => {
       ]);
     });
 
+    it('should skip a symlinked sidecar', async () => {
+      const asset = forSidecarJob();
+      mocks.assetJob.getForSidecarCheckJob.mockResolvedValue(asset);
+      mocks.storage.checkFileExists.mockResolvedValue(true);
+      mocks.storage.isSymbolicLink.mockImplementation((path) => Promise.resolve(path === '/path/to/IMG_123.jpg.xmp'));
+
+      await sut.handleSidecarCheck({ id: asset.id });
+
+      expect(mocks.asset.upsertFile).toHaveBeenCalledExactlyOnceWith({
+        assetId: asset.id,
+        type: AssetFileType.Sidecar,
+        path: '/path/to/IMG_123.xmp',
+      });
+    });
+
+    it('should remove a stored sidecar that is a symlink', async () => {
+      const asset = forSidecarJob({
+        files: [{ id: 'sidecar', type: AssetFileType.Sidecar, path: '/path/to/IMG_123.jpg.xmp', isEdited: false }],
+      });
+      mocks.assetJob.getForSidecarCheckJob.mockResolvedValue(asset);
+      mocks.storage.checkFileExists.mockImplementation((path) => Promise.resolve(path === '/path/to/IMG_123.jpg.xmp'));
+      mocks.storage.isSymbolicLink.mockResolvedValue(true);
+
+      await sut.handleSidecarCheck({ id: asset.id });
+
+      expect(mocks.asset.upsertFile).not.toHaveBeenCalled();
+      expect(mocks.asset.deleteFile).toHaveBeenCalledExactlyOnceWith({
+        assetId: asset.id,
+        type: AssetFileType.Sidecar,
+      });
+    });
+
     it('should prefer the extended filename when both candidates exist', async () => {
       const asset = forSidecarJob();
       const candidates = new Set(['/path/to/IMG_123.jpg.xmp', '/path/to/IMG_123.xmp']);
