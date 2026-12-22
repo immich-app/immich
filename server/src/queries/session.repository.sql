@@ -5,7 +5,8 @@ select
   "id",
   "expiresAt",
   "pinExpiresAt",
-  "oauthBearerToken"
+  "oauthBearerToken",
+  "permissions"
 from
   "session"
 where
@@ -25,6 +26,7 @@ select
   "session"."updatedAt",
   "session"."pinExpiresAt",
   "session"."appVersion",
+  "session"."permissions",
   (
     select
       to_json(obj)

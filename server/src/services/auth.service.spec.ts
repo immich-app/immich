@@ -85,6 +85,7 @@ describe(AuthService.name, () => {
         isAdmin: user.isAdmin,
         isOnboarded: false,
         shouldChangePassword: user.shouldChangePassword,
+        permissions: [Permission.All],
       });
 
       expect(mocks.user.getByEmail).toHaveBeenCalledTimes(1);
@@ -202,6 +203,7 @@ describe(AuthService.name, () => {
         expiresAt: null,
         oauthBearerToken: 'id-token',
         pinExpiresAt: null,
+        permissions: [Permission.All],
       });
       mocks.session.delete.mockResolvedValue();
 
@@ -253,6 +255,7 @@ describe(AuthService.name, () => {
         expiresAt: null,
         oauthBearerToken: null,
         pinExpiresAt: null,
+        permissions: [Permission.All],
       });
       mocks.session.delete.mockResolvedValue();
 
@@ -379,6 +382,7 @@ describe(AuthService.name, () => {
         pinExpiresAt: null,
         appVersion: null,
         oauthSid: null,
+        permissions: [Permission.All],
       };
 
       mocks.session.getByToken.mockResolvedValue(sessionWithToken);
@@ -395,6 +399,7 @@ describe(AuthService.name, () => {
           id: session.id,
           hasElevatedPermission: false,
           explicit: true,
+          permissions: [Permission.All],
         },
       });
     });
@@ -547,6 +552,7 @@ describe(AuthService.name, () => {
         pinExpiresAt: null,
         appVersion: null,
         oauthSid: null,
+        permissions: [Permission.All],
       };
 
       mocks.session.getByToken.mockResolvedValue(sessionWithToken);
@@ -563,6 +569,7 @@ describe(AuthService.name, () => {
           id: session.id,
           hasElevatedPermission: false,
           explicit: false,
+          permissions: [Permission.All],
         },
       });
     });
@@ -579,6 +586,7 @@ describe(AuthService.name, () => {
           user: UserFactory.create(),
           pinExpiresAt: null,
           appVersion: null,
+          permissions: [Permission.All],
         });
       });
 
@@ -650,6 +658,7 @@ describe(AuthService.name, () => {
         pinExpiresAt: null,
         appVersion: null,
         oauthSid: null,
+        permissions: [Permission.All],
       };
 
       mocks.session.getByToken.mockResolvedValue(sessionWithToken);
@@ -673,6 +682,7 @@ describe(AuthService.name, () => {
         pinExpiresAt: null,
         appVersion: null,
         oauthSid: null,
+        permissions: [Permission.All],
       };
 
       mocks.session.getByToken.mockResolvedValue(sessionWithToken);

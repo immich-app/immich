@@ -9,6 +9,7 @@ import {
   type Generated,
 } from '@immich/sql-tools';
 import { UpdateIdColumn, UpdatedAtTrigger } from 'src/decorators.js';
+import { Permission } from 'src/enum.js';
 import { UserTable } from 'src/schema/tables/user.table.js';
 
 @Table({ name: 'session' })
@@ -58,4 +59,7 @@ export class SessionTable {
 
   @Column({ nullable: true })
   oauthBearerToken!: string | null;
+
+  @Column({ array: true, type: 'character varying' })
+  permissions!: Permission[];
 }

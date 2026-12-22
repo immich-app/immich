@@ -961,6 +961,8 @@ export type SessionResponseDto = {
     id: string;
     /** Is pending sync reset */
     isPendingSyncReset: boolean;
+    /** List of permissions */
+    permissions: Permission[];
     /** Last update date */
     updatedAt: string;
 };
@@ -1615,6 +1617,8 @@ export type LoginResponseDto = {
     isOnboarded: boolean;
     /** User name */
     name: string | null;
+    /** List of permissions */
+    permissions: Permission[];
     /** Profile image path */
     profileImagePath: string | null;
     /** Should change password */
@@ -3164,6 +3168,8 @@ export type SessionCreateResponseDto = {
     id: string;
     /** Is pending sync reset */
     isPendingSyncReset: boolean;
+    /** List of permissions */
+    permissions: Permission[];
     /** Session token */
     token: string;
     /** Last update date */
@@ -8767,24 +8773,6 @@ export enum PersonUpdateStrategy {
     Self = "self",
     Everyone = "everyone"
 }
-export enum AssetVisibility {
-    Archive = "archive",
-    Timeline = "timeline",
-    Hidden = "hidden",
-    Locked = "locked"
-}
-export enum AlbumUserRole {
-    Editor = "editor",
-    Owner = "owner",
-    Viewer = "viewer"
-}
-export enum BulkIdErrorReason {
-    Duplicate = "duplicate",
-    NoPermission = "no_permission",
-    NotFound = "not_found",
-    Unknown = "unknown",
-    Validation = "validation"
-}
 export enum Permission {
     All = "all",
     ActivityCreate = "activity.create",
@@ -8958,6 +8946,24 @@ export enum Permission {
     AdminUserDelete = "adminUser.delete",
     AdminSessionRead = "adminSession.read",
     AdminAuthUnlinkAll = "adminAuth.unlinkAll"
+}
+export enum AssetVisibility {
+    Archive = "archive",
+    Timeline = "timeline",
+    Hidden = "hidden",
+    Locked = "locked"
+}
+export enum AlbumUserRole {
+    Editor = "editor",
+    Owner = "owner",
+    Viewer = "viewer"
+}
+export enum BulkIdErrorReason {
+    Duplicate = "duplicate",
+    NoPermission = "no_permission",
+    NotFound = "not_found",
+    Unknown = "unknown",
+    Validation = "validation"
 }
 export enum AssetFileType {
     Fullsize = "fullsize",

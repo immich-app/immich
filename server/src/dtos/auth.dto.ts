@@ -3,7 +3,7 @@ import sanitize from 'sanitize-filename';
 import z from 'zod';
 import { AuthApiKey, AuthSession, AuthSharedLink, AuthUser, UserAdmin } from 'src/database.js';
 import { HistoryBuilder } from 'src/decorators.js';
-import { ImmichCookie, UserMetadataKey } from 'src/enum.js';
+import { ImmichCookie, Permission, PermissionSchema, UserMetadataKey } from 'src/enum.js';
 import type { UserMetadataItem } from 'src/types.js';
 import { HumanReadableSize } from 'src/utils/bytes.js';
 import { nullAsEmptyString, toEmail } from 'src/validation.js';
@@ -92,7 +92,7 @@ const LoginCredentialSchema = z
   })
   .meta({ id: 'LoginCredentialDto' });
 
-export function mapLoginResponse(entity: UserAdmin, accessToken: string): LoginResponseDto {
+export function mapLoginResponse(entity: UserAdmin, accessToken: string, permissions: Permission[]): LoginResponseDto {
   const onboardingMetadata = entity.metadata.find(
     (item): item is UserMetadataItem<UserMetadataKey.Onboarding> => item.key === UserMetadataKey.Onboarding,
   )?.value;
@@ -106,6 +106,7 @@ export function mapLoginResponse(entity: UserAdmin, accessToken: string): LoginR
     profileImagePath: entity.profileImagePath,
     shouldChangePassword: entity.shouldChangePassword,
     isOnboarded: onboardingMetadata?.isOnboarded ?? false,
+    permissions,
   };
 }
 
@@ -147,6 +148,7 @@ export class LoginResponseDto extends createZodDto({
   isAdmin: z.boolean().describe('Is admin user'),
   shouldChangePassword: z.boolean().describe('Should change password'),
   isOnboarded: z.boolean().describe('Is onboarded'),
+  permissions: z.array(PermissionSchema).describe('List of permissions'),
 }) {}
 
 export class LogoutResponseDto extends createZodDto({

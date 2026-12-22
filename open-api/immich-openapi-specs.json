@@ -25235,6 +25235,13 @@
               }
             ]
           },
+          "permissions": {
+            "description": "List of permissions",
+            "items": {
+              "$ref": "#/components/schemas/Permission"
+            },
+            "type": "array"
+          },
           "profileImagePath": {
             "description": "Profile image path",
             "type": [
@@ -25270,6 +25277,7 @@
           "isAdmin",
           "isOnboarded",
           "name",
+          "permissions",
           "profileImagePath",
           "shouldChangePassword",
           "userEmail",
@@ -30796,6 +30804,13 @@
             "description": "Is pending sync reset",
             "type": "boolean"
           },
+          "permissions": {
+            "description": "List of permissions",
+            "items": {
+              "$ref": "#/components/schemas/Permission"
+            },
+            "type": "array"
+          },
           "token": {
             "description": "Session token",
             "type": "string"
@@ -30813,6 +30828,7 @@
           "deviceType",
           "id",
           "isPendingSyncReset",
+          "permissions",
           "token",
           "updatedAt"
         ],
@@ -30877,6 +30893,13 @@
             "description": "Is pending sync reset",
             "type": "boolean"
           },
+          "permissions": {
+            "description": "List of permissions",
+            "items": {
+              "$ref": "#/components/schemas/Permission"
+            },
+            "type": "array"
+          },
           "updatedAt": {
             "description": "Last update date",
             "type": "string"
@@ -30890,6 +30913,7 @@
           "deviceType",
           "id",
           "isPendingSyncReset",
+          "permissions",
           "updatedAt"
         ],
         "type": "object"

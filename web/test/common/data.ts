@@ -9,6 +9,7 @@ import {
   MaintenanceAction,
   PartnerDirection,
   PeopleUsersUpsertType,
+  Permission,
   PersonUserRole,
   QueueCommand,
   ReactionLevel,
@@ -306,6 +307,7 @@ export class MockData {
       isAdmin,
       shouldChangePassword,
       isOnboarded: this.isOnboarded,
+      permissions: [Permission.All],
     };
   }
 

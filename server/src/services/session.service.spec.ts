@@ -1,5 +1,5 @@
 import { BadRequestException } from '@nestjs/common';
-import { JobStatus } from 'src/enum.js';
+import { JobStatus, Permission } from 'src/enum.js';
 import { Resource } from 'src/resource-paths.js';
 import { SessionService } from 'src/services/session.service.js';
 import { AuthFactory } from 'test/factories/auth.factory.js';
@@ -30,6 +30,13 @@ describe('SessionService', () => {
   describe('create', () => {
     it('should tell the user about the new session', async () => {
       const auth = AuthFactory.from().session().build();
+      mocks.session.get.mockResolvedValue({
+        id: auth.session!.id,
+        expiresAt: null,
+        oauthBearerToken: null,
+        pinExpiresAt: null,
+        permissions: [Permission.All],
+      });
       mocks.session.create.mockResolvedValue(SessionFactory.create({ userId: auth.user.id }));
 
       await sut.create(auth, {});

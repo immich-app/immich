@@ -2,6 +2,7 @@ import { createZodDto } from '@immich/nestjs-standard-schema/zod';
 import z from 'zod';
 import { Session } from 'src/database.js';
 import { HistoryBuilder } from 'src/decorators.js';
+import { PermissionSchema } from 'src/enum.js';
 import { nullAsEmptyString } from 'src/validation.js';
 
 const SessionResponseSchema = z
@@ -23,6 +24,7 @@ const SessionResponseSchema = z
       .meta(new HistoryBuilder().noMoreMrEmptyString().getExtensions()),
     appVersion: z.string().nullable().describe('App version'),
     isPendingSyncReset: z.boolean().describe('Is pending sync reset'),
+    permissions: z.array(PermissionSchema).describe('List of permissions'),
   })
   .meta({ id: 'SessionResponseDto' });
 
@@ -60,4 +62,5 @@ export const mapSession = (entity: Session, currentId?: string): SessionResponse
   deviceOS: entity.deviceOS,
   deviceType: entity.deviceType,
   isPendingSyncReset: entity.isPendingSyncReset,
+  permissions: entity.permissions,
 });

@@ -36,6 +36,7 @@
 1758705774125-CreateAssetOCRTable
 1758705789125-CreateOCRSearchTable
 1758705804128-UpsertOcrAssetJobStatus
+1759858637977-AddSessionPermissions
 1761078763279-AddAppVersionColumnToSession
 1761755618862-FixColumnNames
 1762297277677-AddPluginAndWorkflowTables

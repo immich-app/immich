@@ -22,7 +22,13 @@ const authFactory = ({
   user,
 }: {
   apiKey?: Partial<AuthApiKey>;
-  session?: { id?: string; hasElevatedPermission?: boolean; explicit?: boolean; oauthBearerToken?: string | null };
+  session?: {
+    id?: string;
+    hasElevatedPermission?: boolean;
+    explicit?: boolean;
+    oauthBearerToken?: string | null;
+    permissions?: Permission[];
+  };
   user?: Omit<
     Partial<UserAdmin>,
     'createdAt' | 'updatedAt' | 'deletedAt' | 'fileCreatedAt' | 'fileModifiedAt' | 'localDateTime' | 'profileChangedAt'
@@ -44,6 +50,7 @@ const authFactory = ({
       id: session.id ?? newUuid(),
       hasElevatedPermission: session.hasElevatedPermission ?? false,
       explicit: session.explicit ?? false,
+      permissions: session.permissions ?? [Permission.All],
     };
   }
 

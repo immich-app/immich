@@ -260,6 +260,7 @@ export class AuthService extends BaseService {
     const { adminRoute, sharedLinkRoute, uri, method } = metadata;
     const authDto = await this.validate({ headers, queryParams, method });
     const requestedPermission = metadata.permission ?? Permission.All;
+    const currentPermissions = authDto.apiKey?.permissions || authDto.session?.permissions;
 
     if (!authDto.user.isAdmin && adminRoute) {
       this.logger.warn(`Denied access to admin only route: ${uri}`);
@@ -272,9 +273,9 @@ export class AuthService extends BaseService {
     }
 
     if (
-      authDto.apiKey &&
       requestedPermission !== false &&
-      !isGranted({ requested: [requestedPermission], current: authDto.apiKey.permissions })
+      currentPermissions &&
+      !isGranted({ requested: [requestedPermission], current: currentPermissions })
     ) {
       throw new ForbiddenException(`Missing required permission: ${requestedPermission}`);
     }
@@ -645,6 +646,7 @@ export class AuthService extends BaseService {
           id: session.id,
           hasElevatedPermission,
           explicit,
+          permissions: session.permissions,
         },
       };
     }
