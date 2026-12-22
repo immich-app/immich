@@ -1,4 +1,4 @@
-import { LoginResponseDto, getSessions, login, signUpAdmin } from '@immich/sdk';
+import { LoginResponseDto, Permission, getSessions, login, signUpAdmin } from '@immich/sdk';
 import { loginDto, signupDto, uuidDto } from 'src/fixtures.js';
 import { errorDto } from 'src/responses.js';
 import { app, asBearerAuth, utils } from 'src/utils.js';
@@ -28,6 +28,7 @@ describe('/sessions', () => {
           deviceOS: '',
           deviceType: '',
           appVersion: null,
+          permissions: [Permission.All],
         },
       ]);
     });
