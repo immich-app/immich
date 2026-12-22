@@ -281,7 +281,15 @@ select
         where
           "asset_file"."assetId" = "asset"."id"
       ) as agg
-  ) as "files"
+  ) as "files",
+  (
+    select
+      "library"."importPaths"
+    from
+      "library"
+    where
+      "library"."id" = "asset"."libraryId"
+  ) as "importPaths"
 from
   "asset"
 where
@@ -563,7 +571,15 @@ select
   "asset"."id",
   "originalFileName",
   "asset_file"."path" as "editedPath",
-  "originalPath"
+  "originalPath",
+  (
+    select
+      "library"."importPaths"
+    from
+      "library"
+    where
+      "library"."id" = "asset"."libraryId"
+  ) as "importPaths"
 from
   "asset"
   left join "asset_file" on "asset"."id" = "asset_file"."assetId"
@@ -577,7 +593,15 @@ select
   "asset"."id",
   "originalFileName",
   "asset_file"."path" as "editedPath",
-  "originalPath"
+  "originalPath",
+  (
+    select
+      "library"."importPaths"
+    from
+      "library"
+    where
+      "library"."id" = "asset"."libraryId"
+  ) as "importPaths"
 from
   "asset"
   left join "asset_file" on "asset"."id" = "asset_file"."assetId"
@@ -612,7 +636,15 @@ select
       "asset_file"."assetId" = "asset"."id"
       and "asset_file"."type" = 'encoded_video'
       and "asset_file"."isEdited" = false
-  ) as "encodedVideoPath"
+  ) as "encodedVideoPath",
+  (
+    select
+      "library"."importPaths"
+    from
+      "library"
+    where
+      "library"."id" = "asset"."libraryId"
+  ) as "importPaths"
 from
   "asset"
 where

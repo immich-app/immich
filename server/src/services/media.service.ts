@@ -171,6 +171,8 @@ export class MediaService extends BaseService {
       return JobStatus.Failed;
     }
 
+    await this.requireLibraryPath(asset.originalPath, asset.importPaths);
+
     const generated = await this.generateEditedThumbnails(asset, config);
     await this.syncFiles(
       asset.files.filter((file) => file.isEdited),
@@ -208,6 +210,8 @@ export class MediaService extends BaseService {
       this.logger.verbose(`Thumbnail generation skipped for asset ${id}: not visible`);
       return JobStatus.Skipped;
     }
+
+    await this.requireLibraryPath(asset.originalPath, asset.importPaths);
 
     let generated: Awaited<ReturnType<MediaService['generateImageThumbnails']>>;
     if (asset.type === AssetType.Video || asset.originalFileName.toLowerCase().endsWith('.gif')) {
@@ -405,6 +409,10 @@ export class MediaService extends BaseService {
 
     const { x1, y1, x2, y2, oldWidth, oldHeight, exifOrientation, previewPath, originalPath, edits } = data;
     const orientationEdits = edits.filter((edit) => edit.action !== AssetEditAction.Crop);
+    if (data.type !== AssetType.Video) {
+      await this.requireLibraryPath(originalPath, data.importPaths);
+    }
+
     let inputImage: string | Buffer;
     if (data.type === AssetType.Video) {
       if (!previewPath) {
@@ -569,6 +577,8 @@ export class MediaService extends BaseService {
     }
 
     const input = asset.originalPath;
+    await this.requireLibraryPath(input, asset.importPaths);
+
     const output = StorageCore.getEncodedVideoPath(asset);
     this.storageCore.ensureFolders(output);
 

@@ -154,6 +154,7 @@ export const getForMetadataExtraction = (
   localDateTime: asset.localDateTime,
   originalFileName: asset.originalFileName,
   originalPath: asset.originalPath,
+  importPaths: asset.importPaths,
   ownerId: asset.ownerId,
   type: asset.type,
   isEdited: asset.isEdited,
@@ -168,6 +169,7 @@ export const getForGenerateThumbnail = (asset: ReturnType<AssetFactory['build']>
   visibility: asset.visibility,
   originalFileName: asset.originalFileName,
   originalPath: asset.originalPath,
+  importPaths: asset.importPaths,
   ownerId: asset.ownerId,
   thumbhash: asset.thumbhash,
   type: asset.type,
@@ -199,6 +201,7 @@ export const getForDetectedFaces = (asset: ReturnType<AssetFactory['build']>) =>
 export const getForSidecarWrite = (asset: ReturnType<AssetFactory['build']>) => ({
   id: asset.id,
   originalPath: asset.originalPath,
+  importPaths: asset.importPaths,
   files: asset.files.map((file) => getDehydrated(file)),
   exifInfo: getDehydrated(asset.exifInfo),
 });

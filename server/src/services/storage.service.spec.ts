@@ -2,6 +2,7 @@ import { SystemMetadataKey } from 'src/enum.js';
 import { StorageService } from 'src/services/storage.service.js';
 import { ImmichStartupError } from 'src/utils/misc.js';
 import { mockEnvData } from 'test/repositories/config.repository.mock.js';
+import { factory } from 'test/small.factory.js';
 import { ServiceMocks, newTestService } from 'test/utils.js';
 
 describe(StorageService.name, () => {
@@ -198,6 +199,32 @@ describe(StorageService.name, () => {
       await sut.handleDeleteFiles({ files: ['path/to/something'] });
 
       expect(mocks.storage.unlink).toHaveBeenCalledWith('path/to/something');
+    });
+
+    it('should restrict library files to the import paths, but not generated files', async () => {
+      const library = factory.library({ importPaths: ['/photos'] });
+      mocks.library.get.mockResolvedValue(library);
+
+      await sut.handleDeleteFiles({ files: ['/data/thumbs/a.webp', '/photos/a.jpg'], libraryId: library.id });
+
+      expect(mocks.library.get).toHaveBeenCalledWith(library.id, true);
+      expect(mocks.storage.unlink).toHaveBeenCalledExactlyOnceWith('/data/thumbs/a.webp');
+      expect(mocks.storage.unlinkAllowedFile).toHaveBeenCalledExactlyOnceWith({
+        path: '/photos/a.jpg',
+        allowedFolders: ['/photos'],
+      });
+    });
+
+    it('should not allow any library folder once the library is gone', async () => {
+      mocks.library.get.mockResolvedValue(void 0);
+
+      await sut.handleDeleteFiles({ files: ['/photos/a.jpg'], libraryId: factory.uuid() });
+
+      expect(mocks.storage.unlink).not.toHaveBeenCalled();
+      expect(mocks.storage.unlinkAllowedFile).toHaveBeenCalledExactlyOnceWith({
+        path: '/photos/a.jpg',
+        allowedFolders: [],
+      });
     });
   });
 });

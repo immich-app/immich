@@ -1638,6 +1638,20 @@ describe(MediaService.name, () => {
       expect(mocks.media.generateThumbnail).toHaveBeenCalled();
     });
 
+    it('should not read a library file outside of its import paths', async () => {
+      mocks.person.getDataForThumbnailGenerationJob.mockResolvedValue({
+        ...personThumbnailStub.newThumbnailMiddle,
+        importPaths: ['/original'],
+      });
+      mocks.storage.requireAllowedPath.mockRejectedValue(new Error('outside'));
+
+      await expect(
+        sut.handleGeneratePersonThumbnail({ ownerId: 'owner-1', personGroupId: 'person-group-1' }),
+      ).rejects.toThrow('outside');
+
+      expect(mocks.media.decodeImage).not.toHaveBeenCalled();
+    });
+
     it('should skip a person not found', async () => {
       await sut.handleGeneratePersonThumbnail({ ownerId: 'owner-1', personGroupId: 'person-group-1' });
       expect(mocks.media.generateThumbnail).not.toHaveBeenCalled();
@@ -2196,6 +2210,19 @@ describe(MediaService.name, () => {
 
     it('should skip transcoding if asset not found', async () => {
       await sut.handleVideoConversion({ id: 'video-id' });
+      expect(mocks.media.transcode).not.toHaveBeenCalled();
+    });
+
+    it('should not transcode a library file outside of its import paths', async () => {
+      mocks.assetJob.getForVideoConversion.mockResolvedValue({
+        ...asset,
+        ...probeStub.multipleVideoStreams,
+        importPaths: ['/original'],
+      });
+      mocks.storage.requireAllowedPath.mockRejectedValue(new Error('outside'));
+
+      await expect(sut.handleVideoConversion({ id: 'video-id' })).rejects.toThrow('outside');
+
       expect(mocks.media.transcode).not.toHaveBeenCalled();
     });
 

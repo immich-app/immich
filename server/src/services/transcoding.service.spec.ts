@@ -136,6 +136,23 @@ describe(TranscodingService.name, () => {
       expect(mocks.process.spawn).toHaveBeenCalledWith('ffmpeg', expect.any(Array), expect.any(Object));
     });
 
+    it('fails the session when the original is outside of its library', async () => {
+      mocks.videoStream.getForTranscoding.mockResolvedValue({ ...eiffelTower, importPaths: ['/photos'] });
+      mocks.storage.requireAllowedPath.mockRejectedValue(new Error('outside'));
+
+      await sut.onSegmentRequest({ sessionId, assetId, variantIndex: 0, segmentIndex: 0 });
+
+      expect(mocks.storage.requireAllowedPath).toHaveBeenCalledWith({
+        path: eiffelTower.originalPath,
+        allowedFolders: ['/photos'],
+      });
+      expect(mocks.process.spawn).not.toHaveBeenCalled();
+      expect(mocks.websocket.serverSend).toHaveBeenCalledWith('HlsSessionResult', {
+        sessionId,
+        error: 'Asset is not available',
+      });
+    });
+
     it('kills and respawns when the variant changes', async () => {
       const first = mockSpawn(0, '', '');
       const second = mockSpawn(0, '', '');

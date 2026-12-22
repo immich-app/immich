@@ -242,6 +242,8 @@ export class MetadataService extends BaseService {
       return;
     }
 
+    await this.requireLibraryPath(asset.originalPath, asset.importPaths);
+
     const isRaw = asset.type === AssetType.Image && mimeTypes.isRaw(asset.originalPath);
     const [exifResult, stats, dimensions] = await Promise.all([
       this.getExifTags(asset),
@@ -535,6 +537,15 @@ export class MetadataService extends BaseService {
       return JobStatus.Skipped;
     }
 
+    const { allowedFolders } = StorageCore.asLibraryPath(sidecarPath, asset.importPaths);
+    if (
+      allowedFolders &&
+      !(await this.storageRepository.isAllowedFile(sidecarPath, allowedFolders, { allowMissing: true }))
+    ) {
+      this.logger.warn(`Skipping sidecar write for asset ${id}: ${sidecarPath} is a symlink or outside of its library`);
+      return JobStatus.Failed;
+    }
+
     await this.metadataRepository.writeTags(sidecarPath, exif);
 
     if (asset.files.length === 0) {
@@ -566,13 +577,21 @@ export class MetadataService extends BaseService {
     return candidates;
   }
 
-  private async getExifTags(asset: { originalPath: string; files: AssetFile[]; type: AssetType }) {
+  private async getExifTags(asset: {
+    originalPath: string;
+    files: AssetFile[];
+    type: AssetType;
+    importPaths: string[] | null;
+  }) {
     const { sidecarFile } = getAssetFiles(asset.files);
+    const isSidecarAllowed =
+      !!sidecarFile &&
+      (!asset.importPaths || (await this.storageRepository.isAllowedFile(sidecarFile.path, asset.importPaths)));
     const shouldProbe = asset.type === AssetType.Video || asset.originalPath.toLowerCase().endsWith('.gif');
 
     const [mediaTags, sidecarTags, videoResult] = await Promise.all([
       this.metadataRepository.readTags(asset.originalPath),
-      sidecarFile ? this.metadataRepository.readTags(sidecarFile.path) : null,
+      isSidecarAllowed ? this.metadataRepository.readTags(sidecarFile.path) : null,
       shouldProbe ? this.getVideoTags(asset.originalPath) : null,
     ]);
 

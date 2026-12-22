@@ -187,6 +187,14 @@ export class TranscodingService extends BaseService {
       return;
     }
 
+    try {
+      await this.requireLibraryPath(asset.originalPath, asset.importPaths);
+    } catch (error) {
+      this.logger.error(`Unable to read asset ${session.assetId} for HLS transcoding: ${error}`);
+      await this.failSession(session, 'Asset is not available');
+      return;
+    }
+
     if (session.variantIndex !== variantIndex || session.startSegment !== startSegment) {
       return;
     }

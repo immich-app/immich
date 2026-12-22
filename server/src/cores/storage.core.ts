@@ -1,4 +1,4 @@
-import { dirname, extname, join, resolve } from 'node:path';
+import { dirname, extname, join, resolve, sep } from 'node:path';
 import { StorageAsset } from 'src/database.js';
 import {
   AssetFileType,
@@ -21,6 +21,7 @@ import { SystemMetadataRepository } from 'src/repositories/system-metadata.repos
 import type { VideoInterfaces } from 'src/types.js';
 import { getAssetFile } from 'src/utils/asset.util.js';
 import { getConfig } from 'src/utils/config.js';
+import type { RestrictedPath } from 'src/utils/restricted-path.js';
 
 export interface MoveRequest {
   entityId: string;
@@ -147,6 +148,16 @@ export class StorageCore {
 
   static isAndroidMotionPath(originalPath: string) {
     return originalPath.startsWith(StorageCore.getBaseFolder(StorageFolder.EncodedVideo));
+  }
+
+  static isGeneratedPath(path: string) {
+    return [StorageFolder.Thumbnails, StorageFolder.EncodedVideo].some((folder) =>
+      resolve(path).startsWith(`${resolve(StorageCore.getBaseFolder(folder))}${sep}`),
+    );
+  }
+
+  static asLibraryPath(path: string, importPaths: string[] | null): RestrictedPath {
+    return importPaths && !StorageCore.isGeneratedPath(path) ? { path, allowedFolders: importPaths } : { path };
   }
 
   static isImmichPath(path: string) {

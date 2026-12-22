@@ -356,6 +356,14 @@ export function withLibrary(eb: ExpressionBuilder<DB, 'asset'>) {
   ).as('library');
 }
 
+export function withImportPaths(eb: ExpressionBuilder<DB, 'asset'>) {
+  return eb
+    .selectFrom('library')
+    .select('library.importPaths')
+    .whereRef('library.id', '=', 'asset.libraryId')
+    .as('importPaths');
+}
+
 export function withTags(eb: ExpressionBuilder<DB, 'asset'>) {
   return jsonArrayFrom(
     eb

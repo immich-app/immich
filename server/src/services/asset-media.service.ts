@@ -243,7 +243,7 @@ export class AssetMediaService extends BaseService {
     const { path, name, extension } = getDownloadFile(asset, config);
 
     return new ImmichFileResponse({
-      path,
+      ...StorageCore.asLibraryPath(path, asset.importPaths),
       fileName: name + extension,
       contentType: mimeTypes.lookup(path),
       cacheControl: CacheControl.PrivateWithCache,
@@ -299,7 +299,7 @@ export class AssetMediaService extends BaseService {
     const filepath = asset.encodedVideoPath || asset.originalPath;
 
     return new ImmichFileResponse({
-      path: filepath,
+      ...StorageCore.asLibraryPath(filepath, asset.importPaths),
       contentType: mimeTypes.lookup(filepath),
       cacheControl: CacheControl.PrivateWithCache,
     });

@@ -112,6 +112,12 @@ export class DownloadService extends BaseService {
         filename = `${name}+${count}${extension}`;
       }
 
+      const { allowedFolders } = StorageCore.asLibraryPath(path, asset.importPaths);
+      if (allowedFolders) {
+        zip.addFile(path, filename, allowedFolders);
+        continue;
+      }
+
       let realpath = path;
       try {
         realpath = await this.storageRepository.realpath(path);

@@ -119,7 +119,8 @@ export class StorageService extends BaseService {
 
   @OnJob({ name: JobName.FileDelete, queue: QueueName.BackgroundTask })
   async handleDeleteFiles(job: JobOf<JobName.FileDelete>): Promise<JobStatus> {
-    const { files } = job;
+    const { files, libraryId } = job;
+    const importPaths = libraryId ? await this.getImportPaths(libraryId) : null;
 
     // TODO: one job per file
     for (const file of files) {
@@ -128,13 +129,21 @@ export class StorageService extends BaseService {
       }
 
       try {
-        await this.storageRepository.unlink(file);
+        const libraryFile = StorageCore.asLibraryPath(file, importPaths);
+        await (libraryFile.allowedFolders
+          ? this.storageRepository.unlinkAllowedFile(libraryFile)
+          : this.storageRepository.unlink(file));
       } catch (error: any) {
         this.logger.warn('Unable to remove file from disk', error);
       }
     }
 
     return JobStatus.Success;
+  }
+
+  private async getImportPaths(libraryId: string) {
+    const library = await this.libraryRepository.get(libraryId, true);
+    return library?.importPaths ?? [];
   }
 
   private async verifyReadAccess(folder: StorageFolder) {

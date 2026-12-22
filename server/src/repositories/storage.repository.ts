@@ -15,10 +15,12 @@ import {
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { PassThrough, Readable, Writable } from 'node:stream';
+import { finished } from 'node:stream/promises';
 import { createGunzip, createGzip } from 'node:zlib';
 import { CrawlOptionsDto, MatchOptionsDto, WalkOptionsDto } from 'src/dtos/library.dto.js';
 import { LoggingRepository } from 'src/repositories/logging.repository.js';
 import { mimeTypes } from 'src/utils/mime-types.js';
+import { RestrictedPath, isAllowedFolder, openRestrictedPath } from 'src/utils/restricted-path.js';
 
 export interface WatchEvents {
   onReady(): void;
@@ -40,7 +42,7 @@ export interface ImmichReadStream {
 }
 
 export interface ImmichZipStream extends ImmichReadStream {
-  addFile: (inputPath: string, filename: string) => void;
+  addFile: (inputPath: string, filename: string, allowedFolders?: string[]) => void;
   finalize: () => Promise<void>;
 }
 
@@ -76,6 +78,27 @@ export class StorageRepository {
     return fs.stat(filepath);
   }
 
+  async requireAllowedPath(file: RestrictedPath) {
+    await using _ = await openRestrictedPath(file);
+  }
+
+  async isAllowedFile(
+    filepath: string,
+    allowedFolders: string[],
+    { allowMissing = false }: { allowMissing?: boolean } = {},
+  ) {
+    try {
+      if (!(await isAllowedFolder(path.dirname(filepath), allowedFolders))) {
+        return false;
+      }
+
+      const stats = await fs.lstat(filepath);
+      return stats.isFile() && (await this.checkFileExists(filepath, constants.R_OK));
+    } catch (error) {
+      return allowMissing && (error as NodeJS.ErrnoException).code === 'ENOENT';
+    }
+  }
+
   createFile(filepath: string, buffer: Buffer) {
     return fs.writeFile(filepath, buffer, { flag: 'wx' });
   }
@@ -106,13 +129,59 @@ export class StorageRepository {
   createZipStream(): ImmichZipStream {
     const archive = new ZipArchive({ store: true });
 
-    const addFile = (input: string, filename: string) => {
+    const restrictedFiles: { file: RestrictedPath; filename: string }[] = [];
+
+    const addFile = (input: string, filename: string, allowedFolders?: string[]) => {
+      if (allowedFolders) {
+        restrictedFiles.push({ file: { path: input, allowedFolders }, filename });
+        return;
+      }
+
       archive.file(input, { name: filename, mode: 0o644 });
     };
 
-    const finalize = () => archive.finalize();
+    const finalize = async () => {
+      for (const { file, filename } of restrictedFiles) {
+        try {
+          await this.addRestrictedFile(archive, file, filename);
+        } catch (error) {
+          this.logger.warn(`Unable to add ${file.path} to archive: ${error}`);
+        }
+
+        if (archive.destroyed) {
+          return;
+        }
+      }
+
+      await archive.finalize();
+    };
 
     return { stream: archive, addFile, finalize };
+  }
+
+  private async addRestrictedFile(archive: ZipArchive, file: RestrictedPath, filename: string) {
+    await using opened = await openRestrictedPath(file);
+    const stats = await fs.stat(opened.path);
+    if (!stats.isFile()) {
+      throw new Error('Not a file');
+    }
+
+    if (archive.destroyed) {
+      return;
+    }
+
+    const stream = createReadStream(opened.path);
+    const onClose = () => stream.destroy();
+    archive.once('close', onClose);
+    try {
+      archive.append(stream, { name: filename, mode: 0o644, stats });
+      await finished(stream);
+    } catch (error) {
+      archive.destroy(error as Error);
+      throw error;
+    } finally {
+      archive.off('close', onClose);
+    }
   }
 
   createGzip(): PassThrough {
@@ -177,6 +246,11 @@ export class StorageRepository {
         throw error;
       }
     }
+  }
+
+  async unlinkAllowedFile(file: RestrictedPath) {
+    await using folder = await openRestrictedPath({ ...file, path: path.dirname(file.path) });
+    await fs.unlink(path.join(folder.path, path.basename(file.path)));
   }
 
   async unlinkDir(folder: string, options: { recursive?: boolean; force?: boolean }) {

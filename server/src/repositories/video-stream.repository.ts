@@ -8,7 +8,13 @@ import {
   VideoStreamSessionTable,
   VideoStreamVariantTable,
 } from 'src/schema/tables/video-stream.table.js';
-import { withAudioStream, withVideoFormat, withVideoPackets, withVideoStream } from 'src/utils/database.js';
+import {
+  withAudioStream,
+  withImportPaths,
+  withVideoFormat,
+  withVideoPackets,
+  withVideoStream,
+} from 'src/utils/database.js';
 
 @Injectable()
 export class VideoStreamRepository {
@@ -110,6 +116,7 @@ export class VideoStreamRepository {
       .innerJoin('asset_video', 'asset.id', 'asset_video.assetId')
       .innerJoin('asset_keyframe', 'asset.id', 'asset_keyframe.assetId')
       .select('asset.originalPath')
+      .select(withImportPaths)
       .select((eb) => withAudioStream(eb).as('audioStream'))
       .select((eb) => withVideoStream(eb).$notNull().as('videoStream'))
       .select((eb) => withVideoFormat(eb).$notNull().as('format'))

@@ -196,6 +196,14 @@ select
   "asset"."originalPath",
   (
     select
+      "library"."importPaths"
+    from
+      "library"
+    where
+      "library"."id" = "asset"."libraryId"
+  ) as "importPaths",
+  (
+    select
       to_json(obj)
     from
       (

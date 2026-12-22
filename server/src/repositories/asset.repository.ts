@@ -48,6 +48,7 @@ import {
   withFacesAndPeople,
   withFilePath,
   withFiles,
+  withImportPaths,
   withLibrary,
   withOwner,
   withSmartSearch,
@@ -593,6 +594,7 @@ export class AssetRepository {
       .selectFrom('asset')
       .select(['id', 'stackId', 'originalPath', 'isFavorite'])
       .select(withFiles)
+      .select(withImportPaths)
       .where('id', '=', asUuid(id))
       .limit(1)
       .executeTakeFirst();
@@ -1184,7 +1186,8 @@ export class AssetRepository {
           )
           .select('asset_file.path as editedPath'),
       )
-      .select('originalPath');
+      .select('originalPath')
+      .select(withImportPaths);
   }
 
   @GenerateSql({ params: [DummyValue.UUID, true] })
@@ -1216,6 +1219,7 @@ export class AssetRepository {
       .selectFrom('asset')
       .select(['asset.originalPath'])
       .select((eb) => withFilePath(eb, AssetFileType.EncodedVideo).as('encodedVideoPath'))
+      .select(withImportPaths)
       .where('asset.id', '=', id)
       .where('asset.type', '=', AssetType.Video)
       .executeTakeFirst();

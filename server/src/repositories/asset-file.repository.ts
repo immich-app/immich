@@ -3,6 +3,7 @@ import type { Kysely } from 'kysely';
 import { InjectKysely } from 'nestjs-kysely';
 import { AssetFileSearchDto } from 'src/dtos/asset-file.dto.js';
 import { DB } from 'src/schema/index.js';
+import { withImportPaths } from 'src/utils/database.js';
 
 @Injectable()
 export class AssetFileRepository {
@@ -10,6 +11,16 @@ export class AssetFileRepository {
 
   get(id: string) {
     return this.db.selectFrom('asset_file').where('id', '=', id).selectAll().executeTakeFirst();
+  }
+
+  getForDownload(id: string) {
+    return this.db
+      .selectFrom('asset_file')
+      .innerJoin('asset', 'asset.id', 'asset_file.assetId')
+      .where('asset_file.id', '=', id)
+      .select('asset_file.path')
+      .select(withImportPaths)
+      .executeTakeFirst();
   }
 
   search(dto: AssetFileSearchDto) {

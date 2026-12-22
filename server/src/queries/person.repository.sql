@@ -828,6 +828,14 @@ select
   ) as "previewPath",
   (
     select
+      "library"."importPaths"
+    from
+      "library"
+    where
+      "library"."id" = "asset"."libraryId"
+  ) as "importPaths",
+  (
+    select
       coalesce(json_agg(agg), '[]')
     from
       (

@@ -1,6 +1,7 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { isUndefined, omitBy } from 'lodash-es';
 import { DateTime, Duration } from 'luxon';
+import { dirname } from 'node:path';
 import { ASSET_VISIBILITY_DEPENDENT_PATHS } from 'src/constants.js';
 import type { AssetFile } from 'src/database.js';
 import { OnJob } from 'src/decorators.js';
@@ -293,8 +294,8 @@ export class AssetService extends BaseService {
     sourceAsset,
     targetAsset,
   }: {
-    sourceAsset: { files: AssetFile[] };
-    targetAsset: { id: string; files: AssetFile[]; originalPath: string };
+    sourceAsset: { files: AssetFile[]; importPaths: string[] | null };
+    targetAsset: { id: string; files: AssetFile[]; originalPath: string; importPaths: string[] | null };
   }) {
     const { sidecarFile: sourceFile } = getAssetFiles(sourceAsset.files);
     if (!sourceFile?.path) {
@@ -302,6 +303,13 @@ export class AssetService extends BaseService {
     }
 
     const { sidecarFile: targetFile } = getAssetFiles(targetAsset.files ?? []);
+    await this.requireLibraryPath(sourceFile.path, sourceAsset.importPaths);
+    for (const path of [targetFile?.path, targetAsset.originalPath]) {
+      if (path) {
+        await this.requireLibraryPath(dirname(path), targetAsset.importPaths);
+      }
+    }
+
     if (targetFile?.path) {
       await this.storageRepository.unlink(targetFile.path);
     }
@@ -405,7 +413,10 @@ export class AssetService extends BaseService {
       files.push(assetFiles.sidecarFile?.path, asset.originalPath);
     }
 
-    await this.jobRepository.queue({ name: JobName.FileDelete, data: { files: files.filter(Boolean) } });
+    await this.jobRepository.queue({
+      name: JobName.FileDelete,
+      data: { files: files.filter(Boolean), libraryId: asset.libraryId ?? undefined },
+    });
 
     return JobStatus.Success;
   }

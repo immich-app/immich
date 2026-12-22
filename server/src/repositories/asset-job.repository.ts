@@ -16,6 +16,7 @@ import {
   withFaces,
   withFilePath,
   withFiles,
+  withImportPaths,
   withVideoFormat,
   withVideoStream,
 } from 'src/utils/database.js';
@@ -43,6 +44,7 @@ export class AssetJobRepository {
       .where('asset.id', '=', asUuid(id))
       .select(['id', 'originalPath'])
       .select((eb) => withFiles(eb, AssetFileType.Sidecar))
+      .select(withImportPaths)
       .$call(withExifInner)
       .limit(1)
       .executeTakeFirst();
@@ -55,6 +57,7 @@ export class AssetJobRepository {
       .where('asset.id', '=', asUuid(id))
       .select(['id', 'originalPath'])
       .select((eb) => withFiles(eb, AssetFileType.Sidecar))
+      .select(withImportPaths)
       .limit(1)
       .executeTakeFirst();
   }
@@ -134,6 +137,7 @@ export class AssetJobRepository {
             .where('asset_file.type', 'in', [AssetFileType.Thumbnail, AssetFileType.Preview, AssetFileType.FullSize]),
         ).as('files'),
       )
+      .select(withImportPaths)
       .select(withEdits)
       .$call(withExifInner)
       .leftJoin('asset_video', 'asset_video.assetId', 'asset.id')
@@ -150,6 +154,7 @@ export class AssetJobRepository {
       .select(columns.asset)
       .select(withFaces)
       .select((eb) => withFiles(eb, AssetFileType.Sidecar))
+      .select(withImportPaths)
       .innerJoin('user', 'user.id', 'asset.ownerId')
       .select(['user.clusterGroupId'])
       .where('asset.id', '=', id)
@@ -338,6 +343,7 @@ export class AssetJobRepository {
       .leftJoin('asset_audio', 'asset_audio.assetId', 'asset.id')
       .select(['asset.id', 'asset.ownerId', 'asset.originalPath'])
       .select(withFiles)
+      .select(withImportPaths)
       .select((eb) => withAudioStream(eb).as('audioStream'))
       .select((eb) => withVideoStream(eb).$notNull().as('videoStream'))
       .select((eb) => withVideoFormat(eb).$notNull().as('format'))

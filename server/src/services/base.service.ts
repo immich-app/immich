@@ -343,6 +343,13 @@ export class BaseService {
     return checkPersonAccess(this.accessRepository, request);
   }
 
+  protected async requireLibraryPath(path: string, importPaths: string[] | null) {
+    const file = StorageCore.asLibraryPath(path, importPaths);
+    if (file.allowedFolders) {
+      await this.storageRepository.requireAllowedPath(file);
+    }
+  }
+
   async isSetupAvailable(): Promise<boolean> {
     const { setup } = this.configRepository.getEnv();
     if (!setup.allow) {

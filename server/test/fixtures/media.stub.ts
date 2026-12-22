@@ -516,6 +516,7 @@ export const probeStub = Object.fromEntries(
 
 export const eiffelTower = {
   originalPath: 'eiffel-tower.mp4',
+  importPaths: null,
   videoStream: {
     index: 0,
     width: 1080,
@@ -557,6 +558,7 @@ export const eiffelTower = {
 
 export const waterfall = {
   originalPath: 'waterfall.mp4',
+  importPaths: null,
   videoStream: {
     index: 2,
     width: 3840,
@@ -600,6 +602,7 @@ export const waterfall = {
 
 export const train = {
   originalPath: 'train.mov',
+  importPaths: null,
   videoStream: {
     index: 0,
     width: 1920,
@@ -647,6 +650,7 @@ export const train = {
 
 export const mjpegAvi = {
   originalPath: 'MVI_1361.avi',
+  importPaths: null,
   videoStream: {
     index: 0,
     width: 640,

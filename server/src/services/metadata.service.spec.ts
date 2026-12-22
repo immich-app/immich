@@ -38,6 +38,7 @@ const forSidecarJob = (
   return {
     id: factory.uuid(),
     originalPath: '/path/to/IMG_123.jpg',
+    importPaths: null,
     files: [],
     ...asset,
   };

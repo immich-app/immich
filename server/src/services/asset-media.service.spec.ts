@@ -853,6 +853,7 @@ describe(AssetMediaService.name, () => {
         .build();
       mocks.access.asset.checkOwnerAccess.mockResolvedValue(new Set([asset.id]));
       mocks.asset.getForVideo.mockResolvedValue({
+        importPaths: null,
         originalPath: asset.originalPath,
         encodedVideoPath: asset.files[0].path,
       });
@@ -870,6 +871,7 @@ describe(AssetMediaService.name, () => {
       const asset = AssetFactory.create({ type: AssetType.Video, originalPath: '/original/path.ext' });
       mocks.access.asset.checkOwnerAccess.mockResolvedValue(new Set([asset.id]));
       mocks.asset.getForVideo.mockResolvedValue({
+        importPaths: null,
         originalPath: asset.originalPath,
         encodedVideoPath: null,
       });

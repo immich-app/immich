@@ -147,6 +147,7 @@ export class AssetFactory {
       faces: this.#faces.map((face) => face.build()),
       stack: this.#stack ?? null,
       tags: [],
+      importPaths: null as string[] | null,
     };
   }
 }

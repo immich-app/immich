@@ -385,7 +385,7 @@ export class LibraryService extends BaseService {
     await Promise.all(
       job.paths.map(async (path) => {
         try {
-          const asset = await this.processEntity(path, library.ownerId, job.libraryId);
+          const asset = await this.processEntity(path, library);
           assetImports.push(asset);
         } catch (error) {
           this.logger.error(`Error processing ${path} for library ${job.libraryId}: ${error}`);
@@ -517,8 +517,15 @@ export class LibraryService extends BaseService {
     return JobStatus.Success;
   }
 
-  private async processEntity(filePath: string, ownerId: string, libraryId: string) {
+  private async processEntity(
+    filePath: string,
+    { id: libraryId, ownerId, importPaths }: { id: string; ownerId: string; importPaths: string[] },
+  ) {
     const assetPath = path.normalize(filePath);
+    if (!(await this.storageRepository.isAllowedFile(assetPath, importPaths))) {
+      throw new Error('Not a readable file inside the import paths');
+    }
+
     const stat = await this.storageRepository.stat(assetPath);
 
     return {

@@ -40,6 +40,14 @@ select
   ) as "files",
   (
     select
+      "library"."importPaths"
+    from
+      "library"
+    where
+      "library"."id" = "asset"."libraryId"
+  ) as "importPaths",
+  (
+    select
       to_json(obj)
     from
       (
@@ -105,7 +113,15 @@ select
           "asset_file"."assetId" = "asset"."id"
           and "asset_file"."type" = $1
       ) as agg
-  ) as "files"
+  ) as "files",
+  (
+    select
+      "library"."importPaths"
+    from
+      "library"
+    where
+      "library"."id" = "asset"."libraryId"
+  ) as "importPaths"
 from
   "asset"
 where
@@ -263,6 +279,14 @@ select
           and "asset_file"."type" in ($1, $2, $3)
       ) as agg
   ) as "files",
+  (
+    select
+      "library"."importPaths"
+    from
+      "library"
+    where
+      "library"."id" = "asset"."libraryId"
+  ) as "importPaths",
   (
     select
       coalesce(json_agg(agg), '[]')
@@ -435,6 +459,14 @@ select
           and "asset_file"."type" = $2
       ) as agg
   ) as "files",
+  (
+    select
+      "library"."importPaths"
+    from
+      "library"
+    where
+      "library"."id" = "asset"."libraryId"
+  ) as "importPaths",
   "user"."clusterGroupId"
 from
   "asset"
@@ -740,6 +772,14 @@ select
           "asset_file"."assetId" = "asset"."id"
       ) as agg
   ) as "files",
+  (
+    select
+      "library"."importPaths"
+    from
+      "library"
+    where
+      "library"."id" = "asset"."libraryId"
+  ) as "importPaths",
   (
     select
       to_json(obj)

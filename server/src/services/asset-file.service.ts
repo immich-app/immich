@@ -1,4 +1,5 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
+import { StorageCore } from 'src/cores/storage.core.js';
 import { AssetFileResponseDto, AssetFileSearchDto, mapAssetFile } from 'src/dtos/asset-file.dto.js';
 import { AuthDto } from 'src/dtos/auth.dto.js';
 import { AssetFileType, CacheControl, JobName, Permission } from 'src/enum.js';
@@ -24,10 +25,10 @@ export class AssetFileService extends BaseService {
 
   async download(auth: AuthDto, id: string) {
     await this.requireAccess({ auth, permission: Permission.AssetFileDownload, ids: [id] });
-    const file = await findOrFail(() => this.assetFileRepository.get(id), 'Asset file');
+    const file = await findOrFail(() => this.assetFileRepository.getForDownload(id), 'Asset file');
 
     return new ImmichFileResponse({
-      path: file.path,
+      ...StorageCore.asLibraryPath(file.path, file.importPaths),
       fileName: getFileNameWithoutExtension(file.path) + getFilenameExtension(file.path),
       contentType: mimeTypes.lookup(file.path),
       cacheControl: CacheControl.PrivateWithCache,
