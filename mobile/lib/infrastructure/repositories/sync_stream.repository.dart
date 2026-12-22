@@ -412,12 +412,10 @@ class SyncStreamRepository extends DatabaseAccessor<Drift> with $SyncStreamRepos
             final map = metadata.value;
             final companion = RemoteAssetCloudIdEntityCompanion(
               cloudId: Value(map['iCloudId']?.toString()),
-              createdAt: Value(map['createdAt'] != null ? DateTime.parse(map['createdAt']! as String) : null),
-              adjustmentTime: Value(
-                map['adjustmentTime'] != null ? DateTime.parse(map['adjustmentTime']! as String) : null,
-              ),
-              latitude: Value(map['latitude'] != null ? (double.tryParse(map['latitude']! as String)) : null),
-              longitude: Value(map['longitude'] != null ? (double.tryParse(map['longitude']! as String)) : null),
+              createdAt: Value(DateTime.tryParse('${map['createdAt']}')),
+              adjustmentTime: Value(DateTime.tryParse('${map['adjustmentTime']}')),
+              latitude: Value(double.tryParse('${map['latitude']}')),
+              longitude: Value(double.tryParse('${map['longitude']}')),
             );
             batch.insert(
               _db.remoteAssetCloudIdEntity,
