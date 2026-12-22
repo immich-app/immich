@@ -11,7 +11,8 @@ where
 
 -- SyncCheckpointRepository.getPendingResets
 select
-  "type"
+  "type",
+  "updateId"
 from
   "session_sync_checkpoint"
 where
@@ -41,6 +42,7 @@ where
   "sessionId" = $1
   and "type" = $2
   and "isPendingReset" = true
+  and "updateId" = $3
 
 -- SyncCheckpointRepository.getMaxAck
 select

@@ -4,7 +4,7 @@ import { SyncEntityType } from 'src/enum.js';
 import { SyncService, write } from 'src/services/sync.service.js';
 import { ClientDisconnectedError } from 'src/utils/response.js';
 import { serialize } from 'src/utils/sync.js';
-import { factory } from 'test/small.factory.js';
+import { factory, newUuid } from 'test/small.factory.js';
 import { newTestService } from 'test/utils.js';
 
 type TestStream = {
@@ -133,8 +133,27 @@ describe(SyncService.name, () => {
 
       await sut.setAcks(auth, { acks: ['SyncPendingResetV1|AssetOcrV1'] });
 
-      expect(mocks.syncCheckpoint.deletePendingReset).toHaveBeenCalledWith(auth.session!.id, SyncEntityType.AssetOcrV1);
+      expect(mocks.syncCheckpoint.deletePendingReset).toHaveBeenCalledWith(
+        auth.session!.id,
+        SyncEntityType.AssetOcrV1,
+        undefined,
+      );
       expect(mocks.syncCheckpoint.upsertAll).not.toHaveBeenCalled();
+    });
+
+    it('should only remove the pending reset that was acked', async () => {
+      const { sut, mocks } = newTestService(SyncService);
+      const auth = factory.auth({ session: {} });
+      const updateId = newUuid();
+      mocks.syncCheckpoint.deletePendingReset.mockResolvedValue([]);
+
+      await sut.setAcks(auth, { acks: [`SyncPendingResetV1|AssetFacesV3|${updateId}`] });
+
+      expect(mocks.syncCheckpoint.deletePendingReset).toHaveBeenCalledWith(
+        auth.session!.id,
+        SyncEntityType.AssetFaceV3,
+        updateId,
+      );
     });
   });
 });

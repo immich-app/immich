@@ -65,6 +65,100 @@ order by
   "user"."id" = $2 desc,
   "user"."name" asc
 
+-- ClusterGroupRepository.moveUser
+begin
+select
+  "cluster_group"."id"
+from
+  "cluster_group"
+where
+  (
+    "cluster_group"."id" = $1
+    or "cluster_group"."id" = (
+      select
+        "user"."clusterGroupId"
+      from
+        "user"
+      where
+        "user"."id" = $2
+    )
+  )
+order by
+  "cluster_group"."id"
+for no key update
+select
+  "user"."id"
+from
+  "user"
+where
+  "user"."clusterGroupId" in (
+    select
+      "cluster_group"."id"
+    from
+      "cluster_group"
+    where
+      (
+        "cluster_group"."id" = $1
+        or "cluster_group"."id" = (
+          select
+            "user"."clusterGroupId"
+          from
+            "user"
+          where
+            "user"."id" = $2
+        )
+      )
+  )
+order by
+  "user"."id"
+for update
+insert into
+  "session_sync_checkpoint" ("sessionId", "type", "ack", "isPendingReset")
+select
+  "session"."id",
+  'AssetFaceV3' as "type",
+  'AssetFaceV3|00000000-0000-0000-0000-000000000000' as "ack",
+  true as "isPendingReset"
+from
+  "session"
+where
+  "session"."userId" in (
+    select
+      "user"."id"
+    from
+      "user"
+    where
+      "user"."clusterGroupId" in (
+        select
+          "cluster_group"."id"
+        from
+          "cluster_group"
+        where
+          (
+            "cluster_group"."id" = $1
+            or "cluster_group"."id" = (
+              select
+                "user"."clusterGroupId"
+              from
+                "user"
+              where
+                "user"."id" = $2
+            )
+          )
+      )
+  )
+for key share
+  skip locked
+on conflict ("sessionId", "type") do update
+set
+  "isPendingReset" = $3
+update "user"
+set
+  "clusterGroupId" = $1
+where
+  "user"."id" = $2
+commit
+
 -- ClusterGroupRepository.deleteRequest
 delete from "cluster_group_request"
 where

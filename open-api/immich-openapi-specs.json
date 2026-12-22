@@ -30374,7 +30374,8 @@
           2,
           3,
           4,
-          5
+          5,
+          6
         ],
         "type": "integer",
         "x-enum-varnames": [
@@ -30382,7 +30383,8 @@
           "Passkeys",
           "SyncPendingReset",
           "AlbumPinning",
-          "ResumableUploads"
+          "ResumableUploads",
+          "SyncPendingResetV2"
         ]
       },
       "ServerFeaturesDto": {
@@ -34963,7 +34965,8 @@
           "AssetFacesV2",
           "AssetFacesV3",
           "UserMetadataV1",
-          "PendingResetV1"
+          "PendingResetV1",
+          "PendingResetV2"
         ],
         "type": "string"
       },
