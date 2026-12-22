@@ -474,6 +474,8 @@ const AdminConfigSchemaWithVisibility = z
           .string()
           .trim()
           .describe('Google Cast receiver application ID')
+          .optional()
+          .default('')
           .meta({ visibility: User }),
         loginPageMessage: z.string().describe('Login page message').meta({ visibility: Public }),
         publicUsers: configBool.describe('Public users').meta({ visibility: User }),
