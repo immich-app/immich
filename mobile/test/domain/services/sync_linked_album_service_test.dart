@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:immich_mobile/domain/services/sync_linked_album.service.dart';
@@ -8,6 +10,8 @@ import 'package:mocktail/mocktail.dart';
 
 import '../../infrastructure/repository.mock.dart';
 import '../../service.mocks.dart';
+import '../../unit/factories/local_album_factory.dart';
+import '../../unit/factories/remote_album_factory.dart';
 
 void main() {
   // A container with the service's deps overridden but cancellationProvider left
@@ -43,5 +47,52 @@ void main() {
     final service = rootContainer().read(syncLinkedAlbumServiceProvider);
 
     expect(service.manageLinkedAlbums(const [], 'user-1'), completes);
+  });
+
+  group('syncLinkedAlbums', () {
+    late MockLocalAlbumRepository localAlbums;
+    late MockRemoteAlbumRepository remoteAlbums;
+    late MockAlbumApiRepository albumApi;
+    late SyncLinkedAlbumService sut;
+
+    setUp(() {
+      localAlbums = MockLocalAlbumRepository();
+      remoteAlbums = MockRemoteAlbumRepository();
+      albumApi = MockAlbumApiRepository();
+      sut = SyncLinkedAlbumService(localAlbums, remoteAlbums, albumApi, MockStoreService());
+    });
+
+    test('links an unlinked album to the server album with the same name and adds its missing assets', () async {
+      final cancellation = Completer<void>();
+      final localAlbum = LocalAlbumFactory.create(name: 'Camera');
+      final remoteAlbum = RemoteAlbumFactory.create(name: 'Camera');
+      when(() => localAlbums.getBackupAlbums()).thenAnswer((_) async => [localAlbum]);
+      when(() => localAlbums.linkRemoteAlbum(localAlbum.id, remoteAlbum.id)).thenAnswer((_) async {});
+      when(() => remoteAlbums.getAllByName('Camera', 'user-1')).thenAnswer((_) async => [remoteAlbum]);
+      when(() => remoteAlbums.get(remoteAlbum.id)).thenAnswer((_) async => remoteAlbum);
+      when(
+        () => remoteAlbums.getLinkedAssetIds('user-1', localAlbum.id, remoteAlbum.id),
+      ).thenAnswer((_) async => ['asset-1']);
+      when(() => remoteAlbums.addAssets(remoteAlbum.id, ['asset-1'])).thenAnswer((_) async => 1);
+      when(
+        () => albumApi.addAssets(remoteAlbum.id, ['asset-1'], abortTrigger: cancellation.future),
+      ).thenAnswer((_) async => (added: ['asset-1'], failed: <String>[]));
+
+      await sut.syncLinkedAlbums('user-1', cancellation: cancellation);
+
+      verify(() => localAlbums.linkRemoteAlbum(localAlbum.id, remoteAlbum.id)).called(1);
+      verify(() => remoteAlbums.addAssets(remoteAlbum.id, ['asset-1'])).called(1);
+    });
+
+    test('skips an unlinked album without creating a server album when no name matches', () async {
+      when(() => localAlbums.getBackupAlbums()).thenAnswer((_) async => [LocalAlbumFactory.create(name: 'Camera')]);
+      when(() => remoteAlbums.getAllByName('Camera', 'user-1')).thenAnswer((_) async => []);
+
+      await sut.syncLinkedAlbums('user-1');
+
+      verify(() => remoteAlbums.getAllByName('Camera', 'user-1')).called(1);
+      verifyNever(() => localAlbums.linkRemoteAlbum(any(), any()));
+      verifyZeroInteractions(albumApi);
+    });
   });
 }
