@@ -420,12 +420,47 @@ void main() {
 
     setUp(() {
       when(() => mockSyncStreamRepo.resetAssetOcrV1()).thenAnswer((_) async {});
+      when(() => mockSyncStreamRepo.resetAssetFacesV3()).thenAnswer((_) async {});
     });
 
     test("resets OCR and acks the event", () async {
       await simulateEvents([pendingReset(SyncRequestType.assetOcrV1, "1")]);
 
       verifyInOrder([() => mockSyncStreamRepo.resetAssetOcrV1(), () => mockSyncApiRepo.ack(["1"])]);
+    });
+
+    test("resets faces and acks the event", () async {
+      await simulateEvents([pendingReset(SyncRequestType.assetFacesV3, "1")]);
+
+      verifyInOrder([
+        () => mockSyncStreamRepo.resetAssetFacesV3(),
+        () => mockSyncApiRepo.ack(["1"]),
+      ]);
+      verifyNever(() => mockSyncStreamRepo.resetAssetOcrV1());
+    });
+
+    test("keeps only the faces sent after a reset", () async {
+      addTearDown(db.assetFaceEntity.deleteAll);
+      sut = SyncStreamService(
+        syncApiRepository: mockSyncApiRepo,
+        syncStreamRepository: SyncStreamRepository(db),
+        localAssetRepository: mockLocalAssetRepo,
+        trashedLocalAssetRepository: mockTrashedLocalAssetRepo,
+        assetMediaRepository: mockAssetMediaRepo,
+        permissionRepository: mockPermissionRepo,
+        api: mockApi,
+        syncMigrationRepository: mockSyncMigrationRepo,
+      );
+      await simulateEvents([SyncStreamStub.assetFaceV3("removed"), SyncStreamStub.assetFaceV3("kept")]);
+
+      await simulateEvents([
+        pendingReset(SyncRequestType.assetFacesV3, "reset"),
+        SyncStreamStub.assetFaceV3("kept"),
+        SyncStreamStub.assetFaceV3("added"),
+      ]);
+
+      final faces = await db.assetFaceEntity.select().get();
+      expect(faces.map((face) => face.id), unorderedEquals(["kept", "added"]));
     });
 
     test("acks each reset individually", () async {
