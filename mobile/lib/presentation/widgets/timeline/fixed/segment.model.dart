@@ -332,7 +332,6 @@ class JustifiedSegment extends Segment {
   final List<double> rowHeights;
   final List<int> rowStarts;
   final List<int> rowCounts;
-  final List<double> _prefix;
 
   JustifiedSegment({
     required super.firstIndex,
