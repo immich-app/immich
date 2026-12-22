@@ -728,6 +728,18 @@ fn reads_dimensions_without_decoding() {
 }
 
 #[test]
+fn decodes_a_jpeg_with_dng_extension() {
+    let directory = tempdir("extension");
+    let path = format!("{directory}/photo.dng");
+    srgb(&quadrants(40, 20, None))
+        .save(&transform(), encode(Format::Jpeg), &path)
+        .unwrap();
+    let bitmap = Bitmap::decode(Source::File(&path), &options(Profile::Srgb)).unwrap();
+    assert_eq!((bitmap.width(), bitmap.height()), (40, 20));
+    std::fs::remove_dir_all(directory).unwrap();
+}
+
+#[test]
 fn fails_to_open_a_missing_file() {
     assert!(Source::File("/nonexistent.jpg").open(true).is_err());
 }
