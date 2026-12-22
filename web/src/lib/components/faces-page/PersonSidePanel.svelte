@@ -161,7 +161,6 @@
       confirm: { prompt: $t('confirm_delete_face', { values: { name: person.name } }) },
       onSuccess: () => {
         eventManager.emit('PersonAssetDelete', { id: person.id, assetId });
-        void assetViewerManager.setAssetId(assetId);
       },
     });
   };
