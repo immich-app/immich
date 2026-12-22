@@ -560,6 +560,15 @@ describe(StorageRepository.name, () => {
       await expect(sut.isSymbolicLink(file)).resolves.toBe(false);
       await expect(sut.isSymbolicLink(join(tempDir.path, 'folder-link', 'photo.xmp'))).resolves.toBe(false);
     });
+
+    it('should match a dangling symlink but not a missing file', async () => {
+      await using tempDir = await newRoot();
+      const link = join(tempDir.path, 'link.xmp');
+      await symlink(join(tempDir.path, 'missing.xmp'), link);
+
+      await expect(sut.isSymbolicLink(link)).resolves.toBe(true);
+      await expect(sut.isSymbolicLink(join(tempDir.path, 'missing.xmp'))).resolves.toBe(false);
+    });
   });
 
   describe('checkFileExists', () => {

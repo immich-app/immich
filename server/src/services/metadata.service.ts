@@ -504,6 +504,10 @@ export class MetadataService extends BaseService {
 
     const { sidecarFile } = getAssetFiles(asset.files);
     const sidecarPath = sidecarFile?.path || `${asset.originalPath}.xmp`;
+    if (await this.storageRepository.isSymbolicLink(sidecarPath)) {
+      this.logger.warn(`Skipping sidecar write for asset ${id}: ${sidecarPath} is a symlink`);
+      return JobStatus.Failed;
+    }
 
     const { description, dateTimeOriginal, latitude, longitude, rating, tags, timeZone } = pick(
       {

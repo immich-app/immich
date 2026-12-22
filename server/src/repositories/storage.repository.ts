@@ -173,8 +173,16 @@ export class StorageRepository {
   }
 
   async isSymbolicLink(filepath: string) {
-    const stats = await fs.lstat(filepath);
-    return stats.isSymbolicLink();
+    try {
+      const stats = await fs.lstat(filepath);
+      return stats.isSymbolicLink();
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
+        return false;
+      }
+
+      throw error;
+    }
   }
 
   async unlink(file: string) {

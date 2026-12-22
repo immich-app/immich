@@ -2259,6 +2259,21 @@ describe(MetadataService.name, () => {
       expect(mocks.metadata.writeTags).not.toHaveBeenCalled();
     });
 
+    it.each(['stored', 'new'])('should not write to a %s sidecar that is a symlink', async (state) => {
+      const factory = AssetFactory.from().exif({ description: 'edited' });
+      const asset = (state === 'stored' ? factory.file({ type: AssetFileType.Sidecar }) : factory).build();
+      const sidecarPath = state === 'stored' ? asset.files[0].path : `${asset.originalPath}.xmp`;
+      mocks.assetJob.getLockedPropertiesForMetadataExtraction.mockResolvedValue(['description']);
+      mocks.assetJob.getForSidecarWriteJob.mockResolvedValue(getForSidecarWrite(asset));
+      mocks.storage.isSymbolicLink.mockImplementation((path) => Promise.resolve(path === sidecarPath));
+
+      await expect(sut.handleSidecarWrite({ id: asset.id })).resolves.toBe(JobStatus.Failed);
+
+      expect(mocks.metadata.writeTags).not.toHaveBeenCalled();
+      expect(mocks.asset.upsertFile).not.toHaveBeenCalled();
+      expect(mocks.asset.unlockProperties).not.toHaveBeenCalled();
+    });
+
     it('should write tags', async () => {
       const description = 'this is a description';
       const gps = 12;
