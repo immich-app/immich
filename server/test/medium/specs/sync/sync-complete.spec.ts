@@ -58,4 +58,82 @@ describe(SyncEntityType.SyncCompleteV1, () => {
 
     await ctx.assertSyncIsComplete(auth, [SyncRequestType.AssetsV2]);
   });
+
+  it('should send back a reset if an unfinished sync has an old checkpoint', async () => {
+    const { auth, session, ctx } = await setup();
+
+    await ctx.get(SyncCheckpointRepository).upsertAll([
+      {
+        type: SyncEntityType.UserV1,
+        sessionId: session.id,
+        ack: toAck({ type: SyncEntityType.UserV1, updateId: v7() }),
+        createdAt: DateTime.now().minus({ days: 60 }).toJSDate(),
+      },
+      {
+        type: SyncEntityType.AssetV2,
+        sessionId: session.id,
+        ack: toAck({ type: SyncEntityType.AssetV2, updateId: v7() }),
+        createdAt: DateTime.now().toJSDate(),
+      },
+    ]);
+
+    const response = await ctx.syncStream(auth, [SyncRequestType.AssetsV2]);
+    expect(response).toEqual([{ type: SyncEntityType.SyncResetV1, data: {}, ack: 'SyncResetV1|reset' }]);
+  });
+
+  it('should send back a reset if the old checkpoint of an unfinished sync was acked again', async () => {
+    const { auth, session, ctx } = await setup();
+    const ack = toAck({ type: SyncEntityType.AssetV2, updateId: v7() });
+
+    await ctx.get(SyncCheckpointRepository).upsertAll([
+      {
+        type: SyncEntityType.AssetV2,
+        sessionId: session.id,
+        ack,
+        createdAt: DateTime.now().minus({ days: 60 }).toJSDate(),
+      },
+    ]);
+    await ctx.sut.setAcks(auth, { acks: [ack] });
+
+    const response = await ctx.syncStream(auth, [SyncRequestType.AssetsV2]);
+    expect(response).toEqual([{ type: SyncEntityType.SyncResetV1, data: {}, ack: 'SyncResetV1|reset' }]);
+  });
+
+  it('should not send back a reset if an unfinished sync is recent', async () => {
+    const { auth, session, ctx } = await setup();
+
+    await ctx.get(SyncCheckpointRepository).upsertAll([
+      {
+        type: SyncEntityType.AssetV2,
+        sessionId: session.id,
+        ack: toAck({ type: SyncEntityType.AssetV2, updateId: v7() }),
+        createdAt: DateTime.now().minus({ days: 7 }).toJSDate(),
+      },
+    ]);
+
+    await ctx.assertSyncIsComplete(auth, [SyncRequestType.AssetsV2]);
+  });
+
+  it('should not send back a reset for old checkpoints if the last complete sync is recent', async () => {
+    const { auth, session, ctx } = await setup();
+    const updateId = v7({ msecs: DateTime.now().minus({ days: 7 }).toMillis() });
+    const createdAt = DateTime.now().minus({ days: 60 }).toJSDate();
+
+    await ctx.get(SyncCheckpointRepository).upsertAll([
+      {
+        type: SyncEntityType.AssetV2,
+        sessionId: session.id,
+        ack: toAck({ type: SyncEntityType.AssetV2, updateId }),
+        createdAt,
+      },
+      {
+        type: SyncEntityType.SyncCompleteV1,
+        sessionId: session.id,
+        ack: toAck({ type: SyncEntityType.SyncCompleteV1, updateId }),
+        createdAt,
+      },
+    ]);
+
+    await ctx.assertSyncIsComplete(auth, [SyncRequestType.AssetsV2]);
+  });
 });

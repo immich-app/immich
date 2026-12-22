@@ -1,5 +1,5 @@
 import { createZodDto } from '@immich/nestjs-standard-schema/zod';
-import { FileValidator, Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable, PipeTransform } from '@nestjs/common';
 import { DateTime } from 'luxon';
 import sanitize from 'sanitize-filename';
 import validator from 'validator';
@@ -73,22 +73,15 @@ export function IsNotSiblingOf<
 }
 
 @Injectable()
-export class FileNotEmptyValidator extends FileValidator {
-  constructor(private requiredFields: string[]) {
-    super({});
-    this.requiredFields = requiredFields;
-  }
+export class FileNotEmptyPipe implements PipeTransform<Record<string, unknown> | undefined> {
+  constructor(private requiredFields: string[]) {}
 
-  isValid(files?: any): boolean {
-    if (!files) {
-      return false;
+  transform(files?: Record<string, unknown>) {
+    if (!files || this.requiredFields.some((field) => !files[field])) {
+      throw new BadRequestException(`Field(s) ${this.requiredFields.join(', ')} should not be empty`);
     }
 
-    return this.requiredFields.every((field) => files[field]);
-  }
-
-  buildErrorMessage(): string {
-    return `Field(s) ${this.requiredFields.join(', ')} should not be empty`;
+    return files;
   }
 }
 
@@ -194,6 +187,8 @@ longitudeSchema.optional().describe('Longitude coordinate')
 z.coerce.number().pipe(longitudeSchema).describe('Longitude (-180 to 180)')
 */
 export const longitudeSchema = z.number().meta({ format: 'double' }).min(-180).max(180);
+
+export const dimensionSchema = z.int().positive();
 
 /**
 Parse string to boolean

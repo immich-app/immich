@@ -3,13 +3,14 @@ import z from 'zod';
 import { Exif } from 'src/database.js';
 import type { MaybeDehydrated } from 'src/types.js';
 import { asDateTimeString } from 'src/utils/date.js';
+import { dimensionSchema } from 'src/validation.js';
 
 export const ExifResponseSchema = z
   .object({
     make: z.string().nullish().default(null).describe('Camera make'),
     model: z.string().nullish().default(null).describe('Camera model'),
-    exifImageWidth: z.int().min(0).nullish().default(null).describe('Image width in pixels'),
-    exifImageHeight: z.int().min(0).nullish().default(null).describe('Image height in pixels'),
+    exifImageWidth: dimensionSchema.nullish().default(null).describe('Image width in pixels'),
+    exifImageHeight: dimensionSchema.nullish().default(null).describe('Image height in pixels'),
     fileSizeInByte: z.int().min(0).nullish().default(null).describe('File size in bytes'),
     orientation: z.string().nullish().default(null).describe('Image orientation'),
     // TODO: use `isoDatetimeToDate` when using `ZodSerializerDto` on the controllers.
@@ -42,7 +43,7 @@ export function mapExif(entity: MaybeDehydrated<Exif>): ExifResponseDto {
     model: entity.model,
     exifImageWidth: entity.exifImageWidth,
     exifImageHeight: entity.exifImageHeight,
-    fileSizeInByte: entity.fileSizeInByte ? Number.parseInt(entity.fileSizeInByte.toString()) : null,
+    fileSizeInByte: entity.fileSizeInByte ? Number.parseInt(String(entity.fileSizeInByte)) : null,
     orientation: entity.orientation,
     dateTimeOriginal: asDateTimeString(entity.dateTimeOriginal),
     modifyDate: asDateTimeString(entity.modifyDate),

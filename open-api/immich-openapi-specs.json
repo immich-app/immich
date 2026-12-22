@@ -23293,8 +23293,8 @@
           },
           "height": {
             "description": "Asset height",
+            "exclusiveMinimum": 0,
             "maximum": 9007199254740991,
-            "minimum": 0,
             "type": [
               "integer",
               "null"
@@ -23432,8 +23432,8 @@
           },
           "width": {
             "description": "Asset width",
+            "exclusiveMinimum": 0,
             "maximum": 9007199254740991,
-            "minimum": 0,
             "type": [
               "integer",
               "null"
@@ -24585,8 +24585,8 @@
           "exifImageHeight": {
             "default": null,
             "description": "Image height in pixels",
+            "exclusiveMinimum": 0,
             "maximum": 9007199254740991,
-            "minimum": 0,
             "type": [
               "integer",
               "null"
@@ -24595,8 +24595,8 @@
           "exifImageWidth": {
             "default": null,
             "description": "Image width in pixels",
+            "exclusiveMinimum": 0,
             "maximum": 9007199254740991,
-            "minimum": 0,
             "type": [
               "integer",
               "null"
@@ -33370,8 +33370,8 @@
           },
           "exifImageHeight": {
             "description": "Exif image height",
+            "exclusiveMinimum": 0,
             "maximum": 9007199254740991,
-            "minimum": -9007199254740991,
             "type": [
               "integer",
               "null"
@@ -33379,8 +33379,8 @@
           },
           "exifImageWidth": {
             "description": "Exif image width",
+            "exclusiveMinimum": 0,
             "maximum": 9007199254740991,
-            "minimum": -9007199254740991,
             "type": [
               "integer",
               "null"
@@ -33956,8 +33956,8 @@
           },
           "height": {
             "description": "Asset height",
+            "exclusiveMinimum": 0,
             "maximum": 9007199254740991,
-            "minimum": -9007199254740991,
             "type": [
               "integer",
               "null"
@@ -34033,8 +34033,8 @@
           },
           "width": {
             "description": "Asset width",
+            "exclusiveMinimum": 0,
             "maximum": 9007199254740991,
-            "minimum": -9007199254740991,
             "type": [
               "integer",
               "null"
@@ -34122,8 +34122,8 @@
           },
           "height": {
             "description": "Asset height",
+            "exclusiveMinimum": 0,
             "maximum": 9007199254740991,
-            "minimum": -9007199254740991,
             "type": [
               "integer",
               "null"
@@ -34199,8 +34199,8 @@
           },
           "width": {
             "description": "Asset width",
+            "exclusiveMinimum": 0,
             "maximum": 9007199254740991,
-            "minimum": -9007199254740991,
             "type": [
               "integer",
               "null"
