@@ -1,6 +1,14 @@
 import { Kysely } from 'kysely';
 import { AssetEditAction } from 'src/dtos/editing.dto.js';
-import { AssetFileType, AssetMetadataKey, AssetStatus, JobName, SharedLinkType } from 'src/enum.js';
+import {
+  AssetFileType,
+  AssetMetadataKey,
+  AssetStatus,
+  AssetType,
+  AssetVisibility,
+  JobName,
+  SharedLinkType,
+} from 'src/enum.js';
 import { AccessRepository } from 'src/repositories/access.repository.js';
 import { AlbumRepository } from 'src/repositories/album.repository.js';
 import { AssetEditRepository } from 'src/repositories/asset-edit.repository.js';
@@ -8,6 +16,7 @@ import { AssetJobRepository } from 'src/repositories/asset-job.repository.js';
 import { AssetRepository } from 'src/repositories/asset.repository.js';
 import { EventRepository } from 'src/repositories/event.repository.js';
 import { JobRepository } from 'src/repositories/job.repository.js';
+import { LibraryRepository } from 'src/repositories/library.repository.js';
 import { LoggingRepository } from 'src/repositories/logging.repository.js';
 import { OcrRepository } from 'src/repositories/ocr.repository.js';
 import { ResourceRepository } from 'src/repositories/resource.repository.js';
@@ -18,7 +27,7 @@ import { StorageRepository } from 'src/repositories/storage.repository.js';
 import { UserRepository } from 'src/repositories/user.repository.js';
 import { DB } from 'src/schema/index.js';
 import { AssetService } from 'src/services/asset.service.js';
-import { newMediumService } from 'test/medium.factory.js';
+import { MediumTestContext, newMediumService } from 'test/medium.factory.js';
 import { factory } from 'test/small.factory.js';
 import { getKyselyDB } from 'test/utils.js';
 
@@ -34,6 +43,7 @@ const setup = (db?: Kysely<DB>) => {
       AssetJobRepository,
       AlbumRepository,
       AccessRepository,
+      LibraryRepository,
       SharedLinkAssetRepository,
       StackRepository,
       UserRepository,
@@ -41,6 +51,9 @@ const setup = (db?: Kysely<DB>) => {
     mock: [ResourceRepository, EventRepository, LoggingRepository, JobRepository, StorageRepository, OcrRepository],
   });
 };
+
+const createLibrary = (ctx: MediumTestContext, ownerId: string) =>
+  ctx.get(LibraryRepository).create({ ownerId, name: 'Library', importPaths: [], exclusionPatterns: [] });
 
 beforeAll(async () => {
   defaultDatabase = await getKyselyDB();
@@ -345,6 +358,77 @@ describe(AssetService.name, () => {
         name: JobName.FileDelete,
         data: { files: [thumbnailPath, previewPath] },
       });
+    });
+
+    it('should delete the original and sidecar of a library asset', async () => {
+      const { sut, ctx } = setup();
+      ctx.getMock(EventRepository).emit.mockResolvedValue();
+      ctx.getMock(JobRepository).queue.mockResolvedValue();
+      const { user } = await ctx.newUser();
+      const library = await createLibrary(ctx, user.id);
+      const { asset } = await ctx.newAsset({ ownerId: user.id, libraryId: library.id, isExternal: true });
+      const sidecarPath = '/path/to/sidecar.xmp';
+      await ctx.newAssetFile({ assetId: asset.id, type: AssetFileType.Sidecar, path: sidecarPath });
+
+      await sut.handleAssetDeletion({ id: asset.id, deleteOnDisk: true });
+
+      expect(ctx.getMock(JobRepository).queue).toHaveBeenCalledExactlyOnceWith({
+        name: JobName.FileDelete,
+        data: { files: [sidecarPath, asset.originalPath] },
+      });
+    });
+
+    it('should keep the original and sidecar on disk if the library is being deleted', async () => {
+      const { sut, ctx } = setup();
+      ctx.getMock(EventRepository).emit.mockResolvedValue();
+      ctx.getMock(JobRepository).queue.mockResolvedValue();
+      const { user } = await ctx.newUser();
+      const library = await createLibrary(ctx, user.id);
+      const { asset } = await ctx.newAsset({ ownerId: user.id, libraryId: library.id, isExternal: true });
+      const thumbnailPath = '/path/to/thumbnail.jpg';
+      await Promise.all([
+        ctx.newAssetFile({ assetId: asset.id, type: AssetFileType.Thumbnail, path: thumbnailPath }),
+        ctx.newAssetFile({ assetId: asset.id, type: AssetFileType.Sidecar, path: '/path/to/sidecar.xmp' }),
+      ]);
+      await ctx.get(LibraryRepository).softDelete(library.id);
+
+      await sut.handleAssetDeletion({ id: asset.id, deleteOnDisk: true });
+
+      await expect(ctx.get(AssetRepository).getById(asset.id)).resolves.toBeUndefined();
+      expect(ctx.getMock(JobRepository).queue).toHaveBeenCalledExactlyOnceWith({
+        name: JobName.FileDelete,
+        data: { files: [thumbnailPath] },
+      });
+    });
+
+    it('should keep a motion part on disk if its library is being deleted and the still is an upload', async () => {
+      const { sut, ctx } = setup();
+      ctx.getMock(EventRepository).emit.mockResolvedValue();
+      const jobs = ctx.getMock(JobRepository);
+      jobs.queue.mockResolvedValue();
+      const { user } = await ctx.newUser();
+      const library = await createLibrary(ctx, user.id);
+      const { asset: motion } = await ctx.newAsset({
+        ownerId: user.id,
+        libraryId: library.id,
+        isExternal: true,
+        type: AssetType.Video,
+        visibility: AssetVisibility.Hidden,
+      });
+      const { asset: still } = await ctx.newAsset({ ownerId: user.id, livePhotoVideoId: motion.id });
+      await ctx.get(LibraryRepository).softDelete(library.id);
+
+      await sut.handleAssetDeletion({ id: still.id, deleteOnDisk: true });
+
+      expect(jobs.queue.mock.calls).toEqual([
+        [{ name: JobName.AssetDelete, data: { id: motion.id, deleteOnDisk: true } }],
+        [{ name: JobName.FileDelete, data: { files: [still.originalPath] } }],
+      ]);
+
+      jobs.queue.mockClear();
+      await sut.handleAssetDeletion({ id: motion.id, deleteOnDisk: true });
+
+      expect(jobs.queue).toHaveBeenCalledExactlyOnceWith({ name: JobName.FileDelete, data: { files: [] } });
     });
   });
 

@@ -348,7 +348,7 @@ export class AssetService extends BaseService {
     }
 
     // isOffline is an alias for excluded library assets
-    const deleteOnDisk = isDeleteOnDiskRequest && !asset.isOffline;
+    const deleteOnDisk = isDeleteOnDiskRequest && !asset.isOffline && !asset.libraryDeletedAt;
 
     if (asset.stack) {
       // asset.stack.assets only includes timeline visible assets and excludes the primary asset
