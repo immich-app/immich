@@ -30,6 +30,24 @@ where
   and "type" = $2
   and "isPendingReset" = true
 
+-- SyncCheckpointRepository.getMaxAck
+select
+  left(
+    immich_uuid_v7 (
+      least(now(), min(activity.xact_start)) - interval '1 millisecond'
+    )::text,
+    13
+  ) || '-7000-8000-000000000000' as "maxAckId"
+from
+  pg_locks as locks
+  inner join pg_class as class on class.oid = locks.relation
+  inner join pg_stat_activity as activity on activity.pid = locks.pid
+where
+  locks.mode = 'RowExclusiveLock'
+  and class.relkind = 'r'
+  and class.relname != 'session_sync_checkpoint'
+  and activity.datname = current_database()
+
 -- SyncCheckpointRepository.getNow
 select
   immich_uuid_v7 (now() - interval '1 millisecond') as "nowId"

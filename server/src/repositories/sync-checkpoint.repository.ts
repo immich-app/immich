@@ -61,6 +61,25 @@ export class SyncCheckpointRepository {
       .execute();
   }
 
+  /** Open transactions can still commit changes with older ids, so acks have to stay behind them */
+  @GenerateSql()
+  async getMaxAck() {
+    const { rows } = await sql<{ maxAckId: string }>`
+      select
+        left(immich_uuid_v7(least(now(), min(activity.xact_start)) - interval '1 millisecond')::text, 13)
+          || '-7000-8000-000000000000' as "maxAckId"
+      from pg_locks as locks
+      inner join pg_class as class on class.oid = locks.relation
+      inner join pg_stat_activity as activity on activity.pid = locks.pid
+      where locks.mode = 'RowExclusiveLock'
+        and class.relkind = 'r'
+        and class.relname != 'session_sync_checkpoint'
+        and activity.datname = current_database()
+    `.execute(this.db);
+
+    return rows[0];
+  }
+
   @GenerateSql({ params: [DummyValue.TRANSACTION] })
   getNow(trx: TransactionHandle) {
     return trx
