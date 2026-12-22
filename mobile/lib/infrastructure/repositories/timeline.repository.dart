@@ -108,6 +108,22 @@ class TimelineRepository extends DatabaseAccessor<Drift> with $TimelineRepositor
     }).toList();
   }
 
+  /// Top city names for one timeline day (local yyyy-MM-dd), used by the sticky date pill.
+  Future<List<String>> mainDayCities(List<String> userIds, DateTime day) async {
+    final key = DateFormat('yyyy-MM-dd', 'en_US').format(day);
+    final rows = await _db.mergedAssetDrift.mergedDayCities(userIds: userIds, day: key).get();
+    return rows.map((row) => row.city).whereType<String>().toList();
+  }
+
+  /// Number of assets in each stack for the main timeline (stack count chip).
+  Future<Map<String, int>> mainStackCounts(List<String> userIds) async {
+    final rows = await _db.mergedAssetDrift.mergedStackCounts(userIds: userIds).get();
+    return {
+      for (final row in rows)
+        if (row.stackId != null) row.stackId!: row.assetCount,
+    };
+  }
+
   TimelineQuery localAlbum(String albumId, GroupAssetsBy groupBy) => (
     bucketSource: () => _watchLocalAlbumBucket(albumId, groupBy: groupBy),
     assetSource: (offset, count) => _getLocalAlbumBucketAssets(albumId, offset: offset, count: count),

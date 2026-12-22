@@ -149,6 +149,8 @@ class _SliverTimelineState extends ConsumerState<_SliverTimeline> with WidgetsBi
 
   final ValueNotifier<TimeBucket?> _stickyBucket = ValueNotifier(null);
   final ValueNotifier<bool> _stickyVisible = ValueNotifier(false);
+  final ValueNotifier<String?> _stickyPlace = ValueNotifier(null);
+  final Map<String, String?> _stickyPlaceCache = {};
   Timer? _stickyHideTimer;
 
   final Debouncer _fastScrollDebouncer = Debouncer(interval: const Duration(milliseconds: 100));
@@ -324,6 +326,7 @@ class _SliverTimelineState extends ConsumerState<_SliverTimeline> with WidgetsBi
     _stickyHideTimer?.cancel();
     _stickyBucket.dispose();
     _stickyVisible.dispose();
+    _stickyPlace.dispose();
     _scrollController.dispose();
     unawaited(_eventSubscription?.cancel());
     super.dispose();
@@ -359,6 +362,7 @@ class _SliverTimelineState extends ConsumerState<_SliverTimeline> with WidgetsBi
     }
     if (_stickyBucket.value != bucket) {
       _stickyBucket.value = bucket;
+      unawaited(_loadStickyPlace(bucket));
     }
     _stickyVisible.value = true;
     _stickyHideTimer?.cancel();
@@ -367,6 +371,28 @@ class _SliverTimelineState extends ConsumerState<_SliverTimeline> with WidgetsBi
         _stickyVisible.value = false;
       }
     });
+  }
+
+  /// Loads the top city names of [bucket]'s day for the sticky pill (cached per day).
+  Future<void> _loadStickyPlace(TimeBucket bucket) async {
+    final key = '${bucket.date.year}-${bucket.date.month}-${bucket.date.day}';
+    if (_stickyPlaceCache.containsKey(key)) {
+      _stickyPlace.value = _stickyPlaceCache[key];
+      return;
+    }
+    _stickyPlace.value = null;
+    final cities = await ref.read(timelineServiceProvider).loadDayCities(bucket.date);
+    if (!mounted) {
+      return;
+    }
+    final place = cities.isEmpty ? null : cities.take(2).join(' & ');
+    if (_stickyPlaceCache.length > 256) {
+      _stickyPlaceCache.clear();
+    }
+    _stickyPlaceCache[key] = place;
+    if (_stickyBucket.value == bucket) {
+      _stickyPlace.value = place;
+    }
   }
 
   void _scrollToTop() {
@@ -533,7 +559,12 @@ class _SliverTimelineState extends ConsumerState<_SliverTimeline> with WidgetsBi
                             },
                             child: timeline,
                           ),
-                          StickyDatePill(bucket: _stickyBucket, visible: _stickyVisible, top: topPadding + 4),
+                          StickyDatePill(
+                            bucket: _stickyBucket,
+                            place: _stickyPlace,
+                            visible: _stickyVisible,
+                            top: topPadding + 4,
+                          ),
                           if (isBottomWidgetVisible)
                             Positioned(
                               top: MediaQuery.paddingOf(context).top,

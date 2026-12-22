@@ -21,6 +21,12 @@ typedef TimelineQuery = ({TimelineAssetSource assetSource, TimelineBucketSource 
 /// Loads one width/height ratio per asset for the whole timeline, in timeline order (optional).
 typedef TimelineAspectSource = Future<List<double>> Function();
 
+/// Loads the top city names of one day bucket for the sticky date pill (optional).
+typedef TimelineDayCitiesSource = Future<List<String>> Function(DateTime day);
+
+/// Loads the number of assets in each stack, keyed by stack id (optional).
+typedef TimelineStackCountSource = Future<Map<String, int>> Function();
+
 enum TimelineOrigin {
   main,
   localAlbum,
@@ -56,6 +62,8 @@ class TimelineFactory {
   TimelineService main(List<String> timelineUsers) => TimelineService(
     _timelineRepository.main(timelineUsers, groupBy),
     aspectSource: () => _timelineRepository.mainAspectRatios(timelineUsers),
+    dayCitiesSource: (day) => _timelineRepository.mainDayCities(timelineUsers, day),
+    stackCountSource: () => _timelineRepository.mainStackCounts(timelineUsers),
   );
 
   TimelineService localAlbum({required String albumId}) =>
@@ -104,6 +112,8 @@ class TimelineService {
   final TimelineAssetSource _assetSource;
   final TimelineBucketSource _bucketSource;
   final TimelineAspectSource? _aspectSource;
+  final TimelineDayCitiesSource? _dayCitiesSource;
+  final TimelineStackCountSource? _stackCountSource;
   final TimelineOrigin origin;
   final AsyncMutex _mutex = AsyncMutex();
   int _bufferOffset = 0;
@@ -113,20 +123,30 @@ class TimelineService {
   int _totalAssets = 0;
   int get totalAssets => _totalAssets;
 
-  TimelineService(TimelineQuery query, {TimelineAspectSource? aspectSource})
-    : this._(
-        assetSource: query.assetSource,
-        bucketSource: query.bucketSource,
-        origin: query.origin,
-        aspectSource: aspectSource,
-      );
+  TimelineService(
+    TimelineQuery query, {
+    TimelineAspectSource? aspectSource,
+    TimelineDayCitiesSource? dayCitiesSource,
+    TimelineStackCountSource? stackCountSource,
+  }) : this._(
+         assetSource: query.assetSource,
+         bucketSource: query.bucketSource,
+         origin: query.origin,
+         aspectSource: aspectSource,
+         dayCitiesSource: dayCitiesSource,
+         stackCountSource: stackCountSource,
+       );
 
   TimelineService._({
     required this._assetSource,
     required this._bucketSource,
     required this.origin,
     TimelineAspectSource? aspectSource,
-  }) : _aspectSource = aspectSource {
+    TimelineDayCitiesSource? dayCitiesSource,
+    TimelineStackCountSource? stackCountSource,
+  }) : _aspectSource = aspectSource,
+       _dayCitiesSource = dayCitiesSource,
+       _stackCountSource = stackCountSource {
     _bucketSubscription = _bucketSource().listen((buckets) {
       unawaited(
         _mutex.run(() async {
@@ -163,6 +183,12 @@ class TimelineService {
 
   /// One width/height ratio per asset in timeline order, or null when this timeline has no ratio source.
   Future<List<double>?> loadAspectRatios() async => _aspectSource?.call();
+
+  /// Top city names for one day bucket, or an empty list when this timeline has no city source.
+  Future<List<String>> loadDayCities(DateTime day) async => await _dayCitiesSource?.call(day) ?? const <String>[];
+
+  /// Number of assets in each stack, keyed by stack id, or an empty map when unavailable.
+  Future<Map<String, int>> loadStackCounts() async => await _stackCountSource?.call() ?? const <String, int>{};
 
   Future<List<BaseAsset>> loadAssets(int index, int count) => _mutex.run(() => _loadAssets(index, count));
 

@@ -189,3 +189,37 @@ FROM
 	AND lae.group_date IS NOT NULL
 )
 ORDER BY group_date DESC, created_at DESC;
+
+-- Most common city names for one timeline day (yyyy-MM-dd), used by the sticky date pill
+mergedDayCities(:user_ids, :day AS TEXT):
+SELECT
+	ree.city AS city,
+	COUNT(*) AS asset_count
+FROM
+	remote_exif_entity ree
+INNER JOIN
+	remote_asset_entity rae ON rae.id = ree.asset_id
+WHERE
+	rae.deleted_at IS NULL
+	AND rae.visibility = 0 -- timeline visibility
+	AND rae.owner_id IN :user_ids
+	AND rae.group_date = :day
+	AND ree.city IS NOT NULL
+	AND ree.city <> ''
+GROUP BY ree.city
+ORDER BY asset_count DESC
+LIMIT 2;
+
+-- Number of assets in each stack (stack count chip on timeline tiles)
+mergedStackCounts(:user_ids):
+SELECT
+	rae.stack_id AS stack_id,
+	COUNT(*) AS asset_count
+FROM
+	remote_asset_entity rae
+WHERE
+	rae.deleted_at IS NULL
+	AND rae.visibility = 0 -- timeline visibility
+	AND rae.owner_id IN :user_ids
+	AND rae.stack_id IS NOT NULL
+GROUP BY rae.stack_id;

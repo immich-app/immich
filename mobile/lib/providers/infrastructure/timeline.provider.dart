@@ -29,6 +29,11 @@ final timelineFactoryProvider = Provider<TimelineFactory>(
   ),
 );
 
+/// Number of assets per stack id for the current timeline service (stack count chip).
+final timelineStackCountProvider = FutureProvider<Map<String, int>>((ref) {
+  return ref.watch(timelineServiceProvider).loadStackCounts();
+});
+
 final timelineUsersProvider = StreamProvider<List<String>>((ref) {
   final currentUserId = ref.watch(currentUserProvider.select((u) => u?.id));
   if (currentUserId == null) {

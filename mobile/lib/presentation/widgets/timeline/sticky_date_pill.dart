@@ -5,14 +5,21 @@ import 'package:immich_mobile/domain/models/timeline.model.dart';
 import 'package:immich_mobile/extensions/build_context_extensions.dart';
 import 'package:immich_mobile/extensions/datetime_extensions.dart';
 
-/// Floating date pill that hangs under the timeline top edge while the grid is scrolling.
-/// Reads the current day bucket from [bucket] and fades in/out via [visible].
+/// Floating date (and place) pill that hangs under the timeline top edge while the grid is scrolling.
+/// Reads the current day bucket from [bucket], the day's cities from [place] and fades in/out via [visible].
 class StickyDatePill extends StatelessWidget {
   final ValueListenable<TimeBucket?> bucket;
+  final ValueListenable<String?> place;
   final ValueListenable<bool> visible;
   final double top;
 
-  const StickyDatePill({super.key, required this.bucket, required this.visible, required this.top});
+  const StickyDatePill({
+    super.key,
+    required this.bucket,
+    required this.place,
+    required this.visible,
+    required this.top,
+  });
 
   String _label(DateTime date) {
     return toBeginningOfSentenceCase(DateFormat.yMMMEd(resolvedDateTimeLocale()).format(date)) ?? '';
@@ -39,25 +46,32 @@ class StickyDatePill extends StatelessWidget {
                     if (current == null) {
                       return const SizedBox.shrink();
                     }
-                    return DecoratedBox(
-                      decoration: BoxDecoration(
-                        color: context.colorScheme.surfaceContainerHighest.withValues(alpha: 0.92),
-                        borderRadius: BorderRadius.circular(999),
-                        boxShadow: [
-                          BoxShadow(
-                            color: Colors.black.withValues(alpha: 0.28),
-                            blurRadius: 10,
-                            offset: const Offset(0, 2),
+                    return ValueListenableBuilder<String?>(
+                      valueListenable: place,
+                      builder: (context, city, _) {
+                        final date = _label(current.date);
+                        final label = city == null || city.isEmpty ? date : '$date — $city';
+                        return DecoratedBox(
+                          decoration: BoxDecoration(
+                            color: context.colorScheme.surfaceContainerHighest.withValues(alpha: 0.92),
+                            borderRadius: BorderRadius.circular(999),
+                            boxShadow: [
+                              BoxShadow(
+                                color: Colors.black.withValues(alpha: 0.28),
+                                blurRadius: 10,
+                                offset: const Offset(0, 2),
+                              ),
+                            ],
                           ),
-                        ],
-                      ),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-                        child: Text(
-                          _label(current.date),
-                          style: context.textTheme.labelLarge?.copyWith(fontSize: 13, fontWeight: FontWeight.w600),
-                        ),
-                      ),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+                            child: Text(
+                              label,
+                              style: context.textTheme.labelLarge?.copyWith(fontSize: 13, fontWeight: FontWeight.w600),
+                            ),
+                          ),
+                        );
+                      },
                     );
                   },
                 ),

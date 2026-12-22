@@ -14,6 +14,7 @@ import 'package:immich_mobile/presentation/widgets/timeline/timeline_style.dart'
 import 'package:immich_mobile/providers/asset_viewer/asset_viewer.provider.dart';
 import 'package:immich_mobile/providers/backup/asset_upload_progress.provider.dart';
 import 'package:immich_mobile/providers/infrastructure/settings.provider.dart';
+import 'package:immich_mobile/providers/infrastructure/timeline.provider.dart';
 import 'package:immich_mobile/providers/timeline/multiselect.provider.dart';
 
 class ThumbnailTile extends ConsumerStatefulWidget {
@@ -58,12 +59,13 @@ class _ThumbnailTileState extends ConsumerState<ThumbnailTile> with TickerProvid
     final uploadProgress = asset is LocalAsset
         ? ref.watch(assetUploadProgressProvider.select((map) => map[asset.id]))
         : null;
+    final stackCounts = widget.showStackIndicator ? ref.watch(timelineStackCountProvider).valueOrNull : null;
 
     if (!isCurrentAsset) {
       _hideIndicators = false;
     }
 
-    final overlays = asset == null ? const <Widget>[] : _overlays(asset, storageIndicator);
+    final overlays = asset == null ? const <Widget>[] : _overlays(asset, storageIndicator, stackCounts);
 
     return _SelectionFrame(
       vsync: this,
@@ -133,16 +135,26 @@ class _ThumbnailTileState extends ConsumerState<ThumbnailTile> with TickerProvid
     return context.isDarkTheme ? context.primaryColor.darken(amount: 0.4) : context.primaryColor.lighten(amount: 0.75);
   }
 
-  List<Widget> _overlays(BaseAsset asset, bool storageIndicator) {
+  List<Widget> _overlays(BaseAsset asset, bool storageIndicator, Map<String, int>? stackCounts) {
+    int? stackCount;
+    if (stackCounts != null && asset is RemoteAsset && asset.stackId != null) {
+      stackCount = stackCounts[asset.stackId];
+    }
     final typeIcons = [
       if (asset.isVideo) _VideoIndicator(asset.duration),
       if (asset.isMotionPhoto) const _TileOverlayIcon(Icons.motion_photos_on_rounded),
       if (asset.isAnimatedImage) const _TileOverlayIcon(Icons.gif_rounded),
-      if (widget.showStackIndicator && asset is RemoteAsset && asset.stackId != null)
+      // Fall back to the plain stack icon until the stack counts have loaded.
+      if (widget.showStackIndicator &&
+          asset is RemoteAsset &&
+          asset.stackId != null &&
+          (stackCount == null || stackCount < 2))
         const _TileOverlayIcon(Icons.burst_mode_rounded),
     ];
     final storageBadge = storageIndicator ? _storageBadge(asset) : null;
     return [
+      if (stackCount != null && stackCount >= 2)
+        Positioned(top: 6, left: 10, child: _StackCountChip(count: stackCount)),
       if (typeIcons.isNotEmpty)
         Positioned(
           top: 6,
@@ -348,6 +360,33 @@ class _VideoIndicator extends StatelessWidget {
         child: Text(
           duration.format(),
           style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w600, height: 1.2),
+        ),
+      ),
+    );
+  }
+}
+
+class _StackCountChip extends StatelessWidget {
+  final int count;
+
+  const _StackCountChip({required this.count});
+
+  @override
+  Widget build(BuildContext context) {
+    return DecoratedBox(
+      decoration: BoxDecoration(color: const Color.fromRGBO(0, 0, 0, 0.55), borderRadius: BorderRadius.circular(4)),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(Icons.burst_mode_rounded, color: Colors.white, size: 10),
+            const SizedBox(width: 2),
+            Text(
+              '$count',
+              style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w600, height: 1.2),
+            ),
+          ],
         ),
       ),
     );
