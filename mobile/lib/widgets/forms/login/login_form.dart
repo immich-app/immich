@@ -11,6 +11,7 @@ import 'package:flutter_hooks/flutter_hooks.dart' hide Store;
 import 'package:fluttertoast/fluttertoast.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:immich_mobile/data/store/passkey.dart';
+import 'package:immich_mobile/domain/models/server_capability.model.dart';
 import 'package:immich_mobile/domain/models/store.model.dart';
 import 'package:immich_mobile/entities/store.entity.dart';
 import 'package:immich_mobile/extensions/build_context_extensions.dart';
@@ -112,7 +113,7 @@ class LoginForm extends HookConsumerWidget {
         }
 
         // Fetch and load server config and features
-        await ref.read(serverInfoProvider.notifier).getServerInfo();
+        await ref.read(serverInfoProvider.notifier).getServerInfo(isLoggedIn: false);
         if (!context.mounted) {
           return;
         }
@@ -282,7 +283,11 @@ class LoginForm extends HookConsumerWidget {
     bool isSyncRemoteDeletionsMode() => Platform.isAndroid && Store.get(StoreKey.manageLocalMediaAndroid, false);
 
     Future<void> finishLogin() async {
-      await ref.read(galleryPermissionNotifier.notifier).requestGalleryPermission();
+      await Future.wait([
+        if (ref.read(serverInfoProvider).serverVersion.supports(.configEndpoints))
+          ref.read(serverInfoProvider.notifier).getServerConfig(),
+        ref.read(galleryPermissionNotifier.notifier).requestGalleryPermission(),
+      ]);
       if (isSyncRemoteDeletionsMode()) {
         await getManageMediaPermission();
       }

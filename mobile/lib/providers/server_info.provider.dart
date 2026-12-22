@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:immich_mobile/domain/models/server_capability.model.dart';
 import 'package:immich_mobile/domain/models/user.model.dart';
 import 'package:immich_mobile/models/server_info/server_config.model.dart';
 import 'package:immich_mobile/models/server_info/server_disk_info.model.dart';
@@ -33,10 +34,20 @@ class ServerInfoNotifier extends StateNotifier<ServerInfo> {
   final ServerInfoService _serverInfoService;
   final _log = Logger("ServerInfoNotifier");
 
-  Future<ServerInfo> getServerInfo() async {
+  Future<ServerInfo> getServerInfo({required bool isLoggedIn}) async {
+    if (!isLoggedIn) {
+      // The last server's version must not pick the endpoints for this one
+      state = state.copyWith(serverVersion: const ServerVersion(major: 0, minor: 0, patch: 0));
+    }
+
     await getServerVersion();
-    await getServerFeatures();
-    await getServerConfig();
+    if (!isLoggedIn && state.serverVersion.supports(.configEndpoints)) {
+      await _getPublicConfig();
+    } else {
+      await getServerFeatures();
+      await getServerConfig();
+    }
+
     await _serverInfoService.refreshSupportedFileExtensions();
     return state;
   }
@@ -84,6 +95,10 @@ class ServerInfoNotifier extends StateNotifier<ServerInfo> {
   }
 
   Future<void> getServerFeatures() async {
+    if (state.serverVersion.supports(.configEndpoints)) {
+      return;
+    }
+
     final serverFeatures = await _serverInfoService.getServerFeatures();
     if (serverFeatures == null) {
       return;
@@ -92,11 +107,34 @@ class ServerInfoNotifier extends StateNotifier<ServerInfo> {
   }
 
   Future<void> getServerConfig() async {
+    if (state.serverVersion.supports(.configEndpoints)) {
+      final config = await _serverInfoService.getUserConfig();
+      if (config == null) {
+        return;
+      }
+      state = state.copyWith(serverFeatures: .fromUserConfig(config), serverConfig: .fromUserConfig(config));
+      return;
+    }
+
     final serverConfig = await _serverInfoService.getServerConfig();
     if (serverConfig == null) {
       return;
     }
     state = state.copyWith(serverConfig: serverConfig);
+  }
+
+  Future<void> _getPublicConfig() async {
+    final config = await _serverInfoService.getPublicConfig();
+    if (config == null) {
+      return;
+    }
+    state = state.copyWith(
+      serverFeatures: state.serverFeatures.copyWith(
+        oauthEnabled: config.oauth.enabled,
+        passwordLogin: config.passwordLogin.enabled,
+      ),
+      serverConfig: state.serverConfig.copyWith(oauthButtonText: config.oauth.buttonText),
+    );
   }
 }
 

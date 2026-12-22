@@ -339,7 +339,7 @@ class SplashScreenPageState extends ConsumerState<SplashScreenPage> {
 
                 try {
                   wsProvider.connect();
-                  unawaited(infoProvider.getServerInfo());
+                  unawaited(infoProvider.getServerInfo(isLoggedIn: true));
 
                   bool syncSuccess = false;
                   await Future.wait([
