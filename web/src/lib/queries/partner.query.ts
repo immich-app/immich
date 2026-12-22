@@ -26,5 +26,5 @@ export const removePartnerMutation = () =>
 export const updatePartnerMutation = () =>
   asMutation(updatePartner, {
     onSuccess: invalidatePartners,
-    meta: { error: { toast: 'errors.unable_to_update_timeline_display_status' } },
+    meta: { error: { toast: 'errors.unable_to_update_partner_settings' } },
   });

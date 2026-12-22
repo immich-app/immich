@@ -12,6 +12,8 @@ class PartnerEntity extends Table with DriftDefaultsMixin {
 
   BoolColumn get inTimeline => boolean().withDefault(const Constant(false))();
 
+  BoolColumn get allowDelete => boolean().withDefault(const Constant(false))();
+
   @override
   Set<Column> get primaryKey => {sharedById, sharedWithId};
 }

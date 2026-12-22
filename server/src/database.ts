@@ -244,6 +244,7 @@ export type Partner = {
   updatedAt: Date;
   updateId: string;
   inTimeline: boolean;
+  allowDelete: boolean;
 };
 
 export type Place = {

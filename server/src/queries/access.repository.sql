@@ -124,6 +124,24 @@ where
   )
   and "asset"."id" in ($2)
 
+-- AccessRepository.asset.checkPartnerDeleteAccess
+select
+  "asset"."id"
+from
+  "partner"
+  inner join "user" as "sharedBy" on "sharedBy"."id" = "partner"."sharedById"
+  and "sharedBy"."deletedAt" is null
+  inner join "asset" on "asset"."ownerId" = "sharedBy"."id"
+  and "asset"."deletedAt" is null
+where
+  "partner"."sharedWithId" = $1
+  and "partner"."allowDelete" = $2
+  and (
+    "asset"."visibility" = 'timeline'
+    or "asset"."visibility" = 'hidden'
+  )
+  and "asset"."id" in ($3)
+
 -- AccessRepository.asset.checkSharedLinkAccess
 with
   "target" as (

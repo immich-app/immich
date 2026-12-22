@@ -19,8 +19,16 @@ class PartnerApiRepository extends ApiRepository {
 
   Future<void> delete(String id) => _api.removePartner(id);
 
-  Future<UserDto> update(String id, {required bool inTimeline}) async {
-    final dto = await checkNull(_api.updatePartner(id, PartnerUpdateDto(inTimeline: inTimeline)));
+  Future<UserDto> update(String id, {bool? inTimeline, bool? allowDelete}) async {
+    final dto = await checkNull(
+      _api.updatePartner(
+        id,
+        PartnerUpdateDto(
+          inTimeline: inTimeline == null ? const Optional.absent() : Optional.present(inTimeline),
+          allowDelete: allowDelete == null ? const Optional.absent() : Optional.present(allowDelete),
+        ),
+      ),
+    );
     return UserConverter.fromPartnerDto(dto);
   }
 }

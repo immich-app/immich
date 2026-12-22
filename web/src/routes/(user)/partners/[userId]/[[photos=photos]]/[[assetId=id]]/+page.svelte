@@ -2,6 +2,7 @@
   import ControlAppBar from '#lib/components/shared-components/ControlAppBar.svelte';
   import AssetSelectControlBar from '#lib/components/timeline/AssetSelectControlBar.svelte';
   import Timeline from '#lib/components/timeline/Timeline.svelte';
+  import DeleteAssetsAction from '#lib/components/timeline/actions/DeleteAssetsAction.svelte';
   import DownloadAction from '#lib/components/timeline/actions/DownloadAction.svelte';
   import { assetMultiSelectManager } from '#lib/managers/asset-multi-select-manager.svelte.ts';
   import { createPreloadedQuery } from '#lib/queries/client.ts';
@@ -39,6 +40,7 @@
     <ActionButton action={Actions.CreateSharedLink} />
     <ActionButton action={Actions.AddToAlbum} />
     <DownloadAction />
+    <DeleteAssetsAction includePartnerAssets onAssetDelete={() => assetMultiSelectManager.clear()} />
   </AssetSelectControlBar>
 {:else}
   <ControlAppBar backIcon={mdiArrowLeft} onClose={() => goto(Route.sharing())}>

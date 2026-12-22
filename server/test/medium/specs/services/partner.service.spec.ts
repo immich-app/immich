@@ -104,6 +104,28 @@ describe(PartnerService.name, () => {
         'Not found or no partner.update access',
       );
     });
+
+    it('should let the owner update allowDelete', async () => {
+      const { sut, ctx } = setup();
+      const { user } = await ctx.newUser();
+      const { user: partner } = await ctx.newUser();
+      await ctx.newPartner({ sharedById: user.id, sharedWithId: partner.id });
+
+      await expect(sut.update(factory.auth({ user }), partner.id, { allowDelete: true })).resolves.toEqual(
+        expect.objectContaining({ id: partner.id, allowDelete: true }),
+      );
+    });
+
+    it('should not let the receiver update allowDelete', async () => {
+      const { sut, ctx } = setup();
+      const { user } = await ctx.newUser();
+      const { user: partner } = await ctx.newUser();
+      await ctx.newPartner({ sharedById: partner.id, sharedWithId: user.id });
+
+      await expect(sut.update(factory.auth({ user }), partner.id, { allowDelete: true })).rejects.toThrow(
+        'Only the owner can update allowDelete',
+      );
+    });
   });
 
   describe('remove', () => {

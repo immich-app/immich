@@ -60,6 +60,7 @@ class SyncPartnerV1 extends createZodDto({
   sharedById: z.uuidv4().describe('Shared by ID'),
   sharedWithId: z.uuidv4().describe('Shared with ID'),
   inTimeline: z.boolean().describe('In timeline'),
+  allowDelete: z.boolean().describe('Allow partner to delete assets'),
 }) {}
 
 @ExtraModel()

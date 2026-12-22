@@ -41,6 +41,7 @@ abstract final class UserConverter {
     avatarColor: dto.avatarColor.toAvatarColor(),
     memoryEnabled: false,
     inTimeline: dto.inTimeline.orElse(null) ?? false,
+    allowDelete: dto.allowDelete.orElse(null) ?? false,
     isPartnerSharedBy: false,
     isPartnerSharedWith: false,
     profileChangedAt: dto.profileChangedAt,

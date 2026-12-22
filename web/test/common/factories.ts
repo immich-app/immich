@@ -445,6 +445,7 @@ const partner = (overrides: Partial<PartnerResponseDto> = {}): PartnerResponseDt
     profileImagePath,
     profileChangedAt,
     inTimeline: overrides.inTimeline ?? false,
+    allowDelete: overrides.allowDelete ?? false,
   };
 };
 

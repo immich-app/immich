@@ -237,7 +237,12 @@ const checkOtherAccess = async (access: AccessRepository, request: OtherAccessRe
     }
 
     case Permission.AssetDelete: {
-      return await access.asset.checkOwnerAccess(auth.user.id, ids, auth.session?.hasElevatedPermission);
+      const isOwner = await access.asset.checkOwnerAccess(auth.user.id, ids, auth.session?.hasElevatedPermission);
+      const isPartner = await access.asset.checkPartnerDeleteAccess(
+        auth.user.id,
+        ids.difference(isOwner),
+      );
+      return isOwner.union(isPartner);
     }
 
     case Permission.AssetCopy: {

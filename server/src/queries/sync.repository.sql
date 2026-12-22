@@ -838,6 +838,7 @@ select
   "sharedById",
   "sharedWithId",
   "inTimeline",
+  "allowDelete",
   "updateId"
 from
   "partner" as "partner"

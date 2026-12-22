@@ -153,7 +153,7 @@ describe(PartnerService.name, () => {
   });
 
   describe('update', () => {
-    it('should require access', async () => {
+    it('should require an existing partner', async () => {
       const user2 = UserFactory.create();
       const auth = AuthFactory.create();
 
@@ -162,10 +162,20 @@ describe(PartnerService.name, () => {
       expect(mocks.resource.send).not.toHaveBeenCalled();
     });
 
+    it('should require at least one field', async () => {
+      const user1 = UserFactory.create();
+      const user2 = UserFactory.create();
+      const auth = AuthFactory.create({ id: user1.id });
+
+      await expect(sut.update(auth, user2.id, {})).rejects.toBeInstanceOf(BadRequestException);
+    });
+
     it('should tell both partners', async () => {
       const [user1, user2] = [UserFactory.create(), UserFactory.create()];
       const partner = PartnerFactory.from().sharedBy(user2).sharedWith(user1).build();
-      mocks.access.partner.checkUpdateAccess.mockResolvedValue(new Set([user2.id]));
+      mocks.partner.get.mockImplementation((ids) =>
+        Promise.resolve(ids.sharedById === user2.id && ids.sharedWithId === user1.id ? getForPartner(partner) : undefined),
+      );
       mocks.partner.update.mockResolvedValue(getForPartner(partner));
 
       await sut.update(AuthFactory.create(user1), user2.id, { inTimeline: false });
@@ -177,13 +187,15 @@ describe(PartnerService.name, () => {
       );
     });
 
-    it('should update partner', async () => {
+    it('should let the receiver update inTimeline', async () => {
       const user1 = UserFactory.create();
       const user2 = UserFactory.create();
-      const partner = PartnerFactory.from().sharedBy(user1).sharedWith(user2).build();
+      const partner = PartnerFactory.from().sharedBy(user2).sharedWith(user1).build();
       const auth = AuthFactory.create({ id: user1.id });
 
-      mocks.access.partner.checkUpdateAccess.mockResolvedValue(new Set([user2.id]));
+      mocks.partner.get.mockImplementation((ids) =>
+        Promise.resolve(ids.sharedById === user2.id && ids.sharedWithId === user1.id ? getForPartner(partner) : undefined),
+      );
       mocks.partner.update.mockResolvedValue(getForPartner(partner));
 
       await expect(sut.update(auth, user2.id, { inTimeline: true })).resolves.toBeDefined();
@@ -191,6 +203,52 @@ describe(PartnerService.name, () => {
         { sharedById: user2.id, sharedWithId: user1.id },
         { inTimeline: true },
       );
+    });
+
+    it('should let the owner update allowDelete', async () => {
+      const user1 = UserFactory.create();
+      const user2 = UserFactory.create();
+      const partner = PartnerFactory.from().sharedBy(user1).sharedWith(user2).build();
+      const auth = AuthFactory.create({ id: user1.id });
+
+      mocks.partner.get.mockImplementation((ids) =>
+        Promise.resolve(ids.sharedById === user1.id && ids.sharedWithId === user2.id ? getForPartner(partner) : undefined),
+      );
+      mocks.partner.update.mockResolvedValue(getForPartner(partner));
+
+      await expect(sut.update(auth, user2.id, { allowDelete: true })).resolves.toBeDefined();
+      expect(mocks.partner.update).toHaveBeenCalledWith(
+        { sharedById: user1.id, sharedWithId: user2.id },
+        { allowDelete: true },
+      );
+    });
+
+    it('should not let the receiver update allowDelete', async () => {
+      const user1 = UserFactory.create();
+      const user2 = UserFactory.create();
+      const partner = PartnerFactory.from().sharedBy(user2).sharedWith(user1).build();
+      const auth = AuthFactory.create({ id: user1.id });
+
+      mocks.partner.get.mockImplementation((ids) =>
+        Promise.resolve(ids.sharedById === user2.id && ids.sharedWithId === user1.id ? getForPartner(partner) : undefined),
+      );
+
+      await expect(sut.update(auth, user2.id, { allowDelete: true })).rejects.toBeInstanceOf(BadRequestException);
+      expect(mocks.partner.update).not.toHaveBeenCalled();
+    });
+
+    it('should not let the owner update inTimeline', async () => {
+      const user1 = UserFactory.create();
+      const user2 = UserFactory.create();
+      const partner = PartnerFactory.from().sharedBy(user1).sharedWith(user2).build();
+      const auth = AuthFactory.create({ id: user1.id });
+
+      mocks.partner.get.mockImplementation((ids) =>
+        Promise.resolve(ids.sharedById === user1.id && ids.sharedWithId === user2.id ? getForPartner(partner) : undefined),
+      );
+
+      await expect(sut.update(auth, user2.id, { inTimeline: true })).rejects.toBeInstanceOf(BadRequestException);
+      expect(mocks.partner.update).not.toHaveBeenCalled();
     });
   });
 });

@@ -49,6 +49,7 @@ abstract class UserDto with _$UserDto {
     @Default(AvatarColor.primary) AvatarColor avatarColor,
     @Default(true) bool memoryEnabled,
     @Default(false) bool inTimeline,
+    @Default(false) bool allowDelete,
     @Default(false) bool isPartnerSharedBy,
     @Default(false) bool isPartnerSharedWith,
     @Default(false) bool hasProfileImage,
@@ -77,6 +78,7 @@ abstract class UserDto with _$UserDto {
         other.isAdmin == isAdmin &&
         other.memoryEnabled == memoryEnabled &&
         other.inTimeline == inTimeline &&
+        other.allowDelete == allowDelete &&
         other.hasProfileImage == hasProfileImage &&
         other.profileChangedAt.isAtSameMomentAs(profileChangedAt) &&
         other.quotaSizeInBytes == quotaSizeInBytes &&
@@ -93,6 +95,7 @@ abstract class UserDto with _$UserDto {
       avatarColor.hashCode ^
       memoryEnabled.hashCode ^
       inTimeline.hashCode ^
+      allowDelete.hashCode ^
       isPartnerSharedBy.hashCode ^
       isPartnerSharedWith.hashCode ^
       hasProfileImage.hashCode ^
@@ -143,6 +146,7 @@ class User {
 
 class Partner extends User {
   final bool inTimeline;
+  final bool allowDelete;
 
   @visibleForTesting
   const Partner({
@@ -153,9 +157,10 @@ class Partner extends User {
     required super.hasProfileImage,
     super.avatarColor,
     this.inTimeline = false,
+    this.allowDelete = false,
   });
 
-  Partner.fromUser(User user, {this.inTimeline = false})
+  Partner.fromUser(User user, {this.inTimeline = false, this.allowDelete = false})
     : super(
         id: user.id,
         name: user.name,
@@ -167,7 +172,7 @@ class Partner extends User {
 
   @override
   String toString() {
-    return 'Partner(user: ${super.toString()}, inTimeline: $inTimeline)';
+    return 'Partner(user: ${super.toString()}, inTimeline: $inTimeline, allowDelete: $allowDelete)';
   }
 
   @override
@@ -176,9 +181,9 @@ class Partner extends User {
       return true;
     }
 
-    return super == other && other.inTimeline == inTimeline;
+    return super == other && other.inTimeline == inTimeline && other.allowDelete == allowDelete;
   }
 
   @override
-  int get hashCode => Object.hash(super.hashCode, inTimeline);
+  int get hashCode => Object.hash(super.hashCode, inTimeline, allowDelete);
 }

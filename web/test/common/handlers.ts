@@ -92,7 +92,7 @@ export const createHandlers = (data: MockData): Handlers => {
     },
     removePartner: ({ params }) => (data.removePartner(params.id) ? { status: 204 } : notFound),
     updatePartner: ({ params, body }) => {
-      const partner = data.updatePartner(params.id, body.inTimeline);
+      const partner = data.updatePartner(params.id, body);
       return partner ? { json: partner } : notFound;
     },
     getNotifications: () => ({ json: data.notifications }),

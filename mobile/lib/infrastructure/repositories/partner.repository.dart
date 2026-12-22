@@ -42,18 +42,34 @@ class PartnerRepository extends DatabaseAccessor<Drift> with $PartnerRepositoryM
           .map(_resultToPartner)
           .watch();
 
-  Future<void> create({required String sharedById, required String sharedWithId, bool inTimeline = false}) =>
+  Future<void> create({
+    required String sharedById,
+    required String sharedWithId,
+    bool inTimeline = false,
+    bool allowDelete = false,
+  }) =>
       _db.partnerEntity.insertOnConflictUpdate(
         PartnerEntityCompanion(
           sharedById: Value(sharedById),
           sharedWithId: Value(sharedWithId),
           inTimeline: Value(inTimeline),
+          allowDelete: Value(allowDelete),
         ),
       );
 
-  Future<void> updatePartner({required String sharedById, required String sharedWithId, required bool inTimeline}) =>
+  Future<void> updatePartner({
+    required String sharedById,
+    required String sharedWithId,
+    bool? inTimeline,
+    bool? allowDelete,
+  }) =>
       (_db.partnerEntity.update()..where((t) => t.sharedById.equals(sharedById) & t.sharedWithId.equals(sharedWithId)))
-          .write(PartnerEntityCompanion(inTimeline: Value(inTimeline)));
+          .write(
+            PartnerEntityCompanion(
+              inTimeline: inTimeline != null ? Value(inTimeline) : const Value.absent(),
+              allowDelete: allowDelete != null ? Value(allowDelete) : const Value.absent(),
+            ),
+          );
 
   Future<void> deletePartner({required String sharedById, required String sharedWithId}) =>
       (_db.partnerEntity.delete()..where((t) => t.sharedById.equals(sharedById) & t.sharedWithId.equals(sharedWithId)))

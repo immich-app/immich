@@ -8,6 +8,7 @@ import 'package:immich_mobile/presentation/actions/action.dart';
 import 'package:immich_mobile/providers/infrastructure/asset.provider.dart';
 import 'package:immich_mobile/providers/infrastructure/store.provider.dart';
 import 'package:immich_mobile/providers/infrastructure/toast.provider.dart';
+import 'package:immich_mobile/providers/infrastructure/user.provider.dart';
 import 'package:immich_mobile/providers/server_info.provider.dart';
 import 'package:immich_mobile/providers/user.provider.dart';
 import 'package:immich_mobile/repositories/permission.repository.dart';
@@ -18,9 +19,18 @@ import 'package:immich_mobile/widgets/common/confirm_dialog.dart';
 
 typedef _State = ({List<String> localIds, List<String> remoteIds, bool trash, bool isLocalOnly});
 
+final _allowDeletePartnerIdsProvider = StreamProvider.autoDispose<Set<String>>((ref) {
+  final authUserId = ref.watch(authUserProvider).id;
+  final partnerService = ref.watch(partnerServiceProvider);
+  return partnerService.search(authUserId, .sharedWith).map((partners) {
+    return partners.where((p) => p.allowDelete).map((p) => p.id).toSet();
+  });
+});
+
 final _stateProvider = Provider.family.autoDispose<_State?, ActionSource>((ref, source) {
   final assets = ref.watch(assetsActionProvider(source));
   final authUserId = ref.watch(authUserProvider).id;
+  final allowDeletePartnerIds = ref.watch(_allowDeletePartnerIdsProvider).valueOrNull ?? const <String>{};
 
   final localIds = <String>[];
   final ownedRemote = <RemoteAsset>[];
@@ -28,8 +38,10 @@ final _stateProvider = Provider.family.autoDispose<_State?, ActionSource>((ref, 
     if (asset.localId case final localId?) {
       localIds.add(localId);
     }
-    if (asset case final RemoteAsset remote when remote.ownerId == authUserId) {
-      ownedRemote.add(remote);
+    if (asset case final RemoteAsset remote) {
+      if (remote.ownerId == authUserId || allowDeletePartnerIds.contains(remote.ownerId)) {
+        ownedRemote.add(remote);
+      }
     }
   }
 
@@ -45,7 +57,7 @@ final _stateProvider = Provider.family.autoDispose<_State?, ActionSource>((ref, 
   final isLocalOnly = assets.any((asset) => asset.isLocalOnly);
 
   return (localIds: localIds, remoteIds: remoteIds, trash: trash, isLocalOnly: isLocalOnly);
-}, dependencies: [assetsActionProvider]);
+}, dependencies: [assetsActionProvider, _allowDeletePartnerIdsProvider]);
 
 class DeleteAction extends AssetActionBuilder {
   const DeleteAction({required super.source});

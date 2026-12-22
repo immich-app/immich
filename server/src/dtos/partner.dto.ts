@@ -5,6 +5,7 @@ import { PartnerDirectionSchema } from 'src/enum.js';
 
 const PartnerResponseSchema = UserResponseSchema.extend({
   inTimeline: z.boolean().optional().describe('Show in timeline'),
+  allowDelete: z.boolean().optional().describe('Allow partner to delete assets'),
 })
   .describe('Partner response')
   .meta({ id: 'PartnerResponseDto' });
@@ -14,7 +15,8 @@ export class PartnerCreateDto extends createZodDto({
 }) {}
 
 export class PartnerUpdateDto extends createZodDto({
-  inTimeline: z.boolean().describe('Show partner assets in timeline'),
+  inTimeline: z.boolean().optional().describe('Show partner assets in timeline'),
+  allowDelete: z.boolean().optional().describe('Allow partner to delete assets'),
 }) {}
 
 export class PartnerSearchDto extends createZodDto({

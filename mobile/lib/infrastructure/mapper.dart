@@ -12,4 +12,4 @@ User mapToUser(UserEntityData data) => User(
 );
 
 Partner mapToPartner(UserEntityData user, PartnerEntityData partner) =>
-    Partner.fromUser(mapToUser(user), inTimeline: partner.inTimeline);
+    Partner.fromUser(mapToUser(user), inTimeline: partner.inTimeline, allowDelete: partner.allowDelete);

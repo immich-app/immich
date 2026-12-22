@@ -65,7 +65,16 @@
       partners[user.id] = { user, sharedByMe: true, sharedWithMe: false };
     }
     for (const user of queries.sharedWith.data ?? []) {
-      partners[user.id] = { user, sharedByMe: Object.hasOwn(partners, user.id), sharedWithMe: true };
+      const existing = partners[user.id];
+      if (existing) {
+        partners[user.id] = {
+          user: { ...user, allowDelete: existing.user.allowDelete },
+          sharedByMe: true,
+          sharedWithMe: true,
+        };
+      } else {
+        partners[user.id] = { user, sharedByMe: false, sharedWithMe: true };
+      }
     }
     return Object.values(partners);
   });
@@ -131,6 +140,9 @@
 
   const handleShowOnTimelineChanged = (partner: PartnerSharing, inTimeline: boolean) =>
     executeMutation(updatePartnerMutation, [{ id: partner.user.id, partnerUpdateDto: { inTimeline } }]);
+
+  const handleAllowDeleteChanged = (partner: PartnerSharing, allowDelete: boolean) =>
+    executeMutation(updatePartnerMutation, [{ id: partner.user.id, partnerUpdateDto: { allowDelete } }]);
 
   const handleRerunFacialRecognition = () =>
     executeMutation(clusterGroupRegeneratePeopleMutation, [{ id: authManager.user.clusterGroupId }], {
@@ -281,6 +293,12 @@
                     {$t('partner_can_access_location')}
                   </li>
                 </ul>
+                <SettingSwitch
+                  title={$t('allow_partner_delete')}
+                  subtitle={$t('allow_partner_delete_description')}
+                  checked={partner.user.allowDelete ?? false}
+                  onToggle={(isChecked) => handleAllowDeleteChanged(partner, isChecked)}
+                />
               {/if}
 
               <!-- this user is sharing assets with me -->

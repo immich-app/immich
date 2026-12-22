@@ -69,13 +69,29 @@ class _EmptyPartners extends StatelessWidget {
 }
 
 @visibleForTesting
-class PartnerSharedByList extends StatelessWidget {
+class PartnerSharedByList extends ConsumerWidget {
   const PartnerSharedByList({super.key, required this.partners});
 
   final List<Partner> partners;
 
+  Future<void> _toggleAllowDelete(WidgetRef ref, Partner partner, bool value) async {
+    final currentUser = ref.read(currentUserProvider);
+    if (currentUser == null) {
+      return;
+    }
+
+    await ref
+        .read(partnerServiceProvider)
+        .update(
+          currentUserId: currentUser.id,
+          sharedById: currentUser.id,
+          sharedWithId: partner.id,
+          allowDelete: value,
+        );
+  }
+
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     if (partners.isEmpty) {
       return const _EmptyPartners();
     }
@@ -84,13 +100,27 @@ class PartnerSharedByList extends StatelessWidget {
       itemCount: partners.length,
       itemBuilder: (_, index) {
         final partner = partners[index];
-        return ListTile(
-          leading: PartnerUserAvatar(userId: partner.id, name: partner.name),
-          title: Text(partner.name),
-          subtitle: Text(partner.email),
-          trailing: ActionIconButton(
-            action: PartnerRemoveAction(sharedWithId: partner.id, partnerName: partner.name),
-          ),
+        return Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: PartnerUserAvatar(userId: partner.id, name: partner.name),
+              title: Text(partner.name),
+              subtitle: Text(partner.email),
+              trailing: ActionIconButton(
+                action: PartnerRemoveAction(sharedWithId: partner.id, partnerName: partner.name),
+              ),
+            ),
+            ListTile(
+              dense: true,
+              title: Text(context.t.allow_partner_delete),
+              subtitle: Text(context.t.allow_partner_delete_description),
+              trailing: Switch(
+                value: partner.allowDelete,
+                onChanged: (value) => _toggleAllowDelete(ref, partner, value),
+              ),
+            ),
+          ],
         );
       },
     );

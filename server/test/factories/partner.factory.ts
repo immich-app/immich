@@ -19,6 +19,7 @@ export class PartnerFactory {
     const sharedById = dto.sharedById ?? newUuid();
     const sharedWithId = dto.sharedWithId ?? newUuid();
     return new PartnerFactory({
+      allowDelete: false,
       createdAt: newDate(),
       createId: newUuidV7(),
       inTimeline: true,

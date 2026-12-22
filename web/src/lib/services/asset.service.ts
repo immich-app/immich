@@ -22,6 +22,7 @@ import {
 } from '#lib/queries/asset.query.ts';
 import { executeMutation, queryClient, readPreloadedQuery, type ConfirmOptions } from '#lib/queries/client.ts';
 import { getUserConfigQuery } from '#lib/queries/config-user.query.ts';
+import { getPartnersQuery } from '#lib/queries/partner.query.ts';
 import { restoreAssetsMutation } from '#lib/queries/trash.query.ts';
 import { Route } from '#lib/route.ts';
 import { showDeleteModal } from '#lib/stores/preferences.store.ts';
@@ -36,6 +37,7 @@ import {
   AssetJobName,
   AssetTypeEnum,
   AssetVisibility,
+  PartnerDirection,
   type AlbumResponseDto,
   type AssetJobsDto,
   type AssetResponseDto,
@@ -261,6 +263,7 @@ export const getAssetActions = (
   const sharedLink = getSharedLink();
   const authUser = authManager.authenticated ? authManager.user : undefined;
   const isOwner = !!(authUser && authUser.id === asset.ownerId);
+  const canDelete = canDeleteAsset(asset);
   const isAlbumOwner = !!(authUser && authUser.id === album?.albumUsers.at(0)?.user.id);
   const userConfig = authUser ? readPreloadedQuery(getUserConfigQuery()) : undefined;
   const smartSearchEnabled = !!userConfig?.machineLearning.clip.enabled;
@@ -431,7 +434,7 @@ export const getAssetActions = (
   const Trash: ActionItem = {
     title: $t('delete'),
     icon: mdiDeleteOutline,
-    $if: () => isOwner && !isDeletePermanent,
+    $if: () => canDelete && !isDeletePermanent,
     onAction: ({ event }) => (isShiftDelete(event) ? handlePermanentlyDelete(asset) : handleTrash(asset)),
     shortcuts: [{ key: 'Delete' }, { key: 'Delete', shift: true }],
   };
@@ -439,7 +442,7 @@ export const getAssetActions = (
   const PermanentlyDelete: ActionItem = {
     title: $t('permanently_delete'),
     icon: mdiDeleteForeverOutline,
-    $if: () => isOwner && isDeletePermanent,
+    $if: () => canDelete && isDeletePermanent,
     onAction: () => handlePermanentlyDelete(asset),
     shortcuts: [{ key: 'Delete' }, { key: 'Delete', shift: true }],
   };
@@ -639,6 +642,17 @@ const handleUnfavorite = (asset: AssetResponseDto) =>
   );
 
 const isShiftDelete = (event: Event) => event instanceof KeyboardEvent && event.key === 'Delete' && event.shiftKey;
+
+const canPartnerDelete = (userId: string | undefined, ownerId: string): boolean => {
+  if (!userId || userId === ownerId) return false;
+  const partners = queryClient.getQueryData(getPartnersQuery(PartnerDirection.SharedWith).queryKey);
+  return partners?.some((p) => p.id === ownerId && p.allowDelete === true) ?? false;
+};
+
+export const canDeleteAsset = (asset: Pick<AssetResponseDto, 'ownerId'>): boolean => {
+  const authUser = authManager.authenticated ? authManager.user : undefined;
+  return !!authUser && (authUser.id === asset.ownerId || canPartnerDelete(authUser.id, asset.ownerId));
+};
 
 const handleTrash = async (asset: AssetResponseDto) => {
   assetViewerManager.emit('AssetLeave', { asset, reason: 'trash' });

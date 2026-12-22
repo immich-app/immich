@@ -136,6 +136,11 @@
       </ButtonContextMenu>
     {:else}
       <DownloadAction />
+      <DeleteAssetsAction
+        includePartnerAssets
+        onAssetDelete={(assetIds) => timelineManager.removeAssets(assetIds)}
+        onUndoDelete={(assets) => timelineManager.upsertAssets(assets)}
+      />
     {/if}
   </AssetSelectControlBar>
 {/if}

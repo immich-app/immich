@@ -200,7 +200,7 @@ class SyncStreamRepository extends DatabaseAccessor<Drift> with $SyncStreamRepos
     try {
       await _db.batch((batch) {
         for (final partner in data) {
-          final companion = PartnerEntityCompanion(inTimeline: Value(partner.inTimeline));
+          final companion = PartnerEntityCompanion(inTimeline: Value(partner.inTimeline), allowDelete: Value(partner.allowDelete));
 
           batch.insert(
             _db.partnerEntity,

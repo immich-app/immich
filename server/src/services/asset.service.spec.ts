@@ -583,6 +583,20 @@ describe(AssetService.name, () => {
       expect(mocks.resource.send).not.toHaveBeenCalled();
     });
 
+    it('should allow delete access via partner allowDelete', async () => {
+      const auth = AuthFactory.create();
+      mocks.access.asset.checkOwnerAccess.mockResolvedValue(new Set());
+      mocks.access.asset.checkPartnerDeleteAccess.mockResolvedValue(new Set(['asset-1']));
+
+      await sut.deleteAll(auth, { ids: ['asset-1'], force: false });
+
+      expect(mocks.access.asset.checkPartnerDeleteAccess).toHaveBeenCalledWith(auth.user.id, new Set(['asset-1']));
+      expect(mocks.asset.updateAll).toHaveBeenCalledWith(['asset-1'], {
+        deletedAt: expect.any(Date),
+        status: AssetStatus.Trashed,
+      });
+    });
+
     it('should tell the owner about the trashed assets', async () => {
       const auth = AuthFactory.create();
       const [asset1, asset2] = [AssetFactory.create(), AssetFactory.create()];

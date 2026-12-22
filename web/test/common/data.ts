@@ -48,6 +48,7 @@ import {
   type MemoryUpdateDto,
   type MetadataSearchDto,
   type PartnerResponseDto,
+  type PartnerUpdateDto,
   type PasskeyResponseDto,
   type PeopleUsersUpsertDto,
   type PersonCreateDto,
@@ -705,12 +706,16 @@ export class MockData {
     return this.partners[PartnerDirection.SharedBy].delete(id);
   }
 
-  updatePartner(id: string, inTimeline: boolean) {
+  updatePartner(id: string, dto: PartnerUpdateDto) {
     const partner = this.partners[PartnerDirection.SharedWith].get(id);
     if (!partner) {
       return;
     }
-    const updated = { ...partner, inTimeline };
+    const updated = {
+      ...partner,
+      ...(dto.inTimeline !== undefined && { inTimeline: dto.inTimeline }),
+      ...(dto.allowDelete !== undefined && { allowDelete: dto.allowDelete }),
+    };
     this.partners[PartnerDirection.SharedWith].set(id, updated);
     return updated;
   }

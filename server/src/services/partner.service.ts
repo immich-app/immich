@@ -3,7 +3,7 @@ import { Partner } from 'src/database.js';
 import { AuthDto } from 'src/dtos/auth.dto.js';
 import { PartnerCreateDto, PartnerResponseDto, PartnerSearchDto, PartnerUpdateDto } from 'src/dtos/partner.dto.js';
 import { mapUser } from 'src/dtos/user.dto.js';
-import { Permission, SharingDirection } from 'src/enum.js';
+import { SharingDirection } from 'src/enum.js';
 import { PartnerIds } from 'src/repositories/partner.repository.js';
 import { Resource } from 'src/resource-paths.js';
 import { BaseService } from 'src/services/base.service.js';
@@ -50,14 +50,46 @@ export class PartnerService extends BaseService {
       .map((partner) => this.mapPartner(partner, direction));
   }
 
-  async update(auth: AuthDto, sharedById: string, dto: PartnerUpdateDto): Promise<PartnerResponseDto> {
-    await this.requireAccess({ auth, permission: Permission.PartnerUpdate, ids: [sharedById] });
-    const partnerId: PartnerIds = { sharedById, sharedWithId: auth.user.id };
+  async update(auth: AuthDto, otherUserId: string, dto: PartnerUpdateDto): Promise<PartnerResponseDto> {
+    if (dto.inTimeline === undefined && dto.allowDelete === undefined) {
+      throw new BadRequestException('At least one of inTimeline or allowDelete must be provided');
+    }
 
-    const entity = await this.partnerRepository.update(partnerId, { inTimeline: dto.inTimeline });
+    // A pair of users can share in both directions, so resolve each field against the record it belongs to:
+    // allowDelete lives on the record owned by the auth user, inTimeline on the record owned by the other user.
+    const asOwner = await this.partnerRepository.get({ sharedById: auth.user.id, sharedWithId: otherUserId });
+    const asReceiver = await this.partnerRepository.get({ sharedById: otherUserId, sharedWithId: auth.user.id });
+
+    if (!asOwner && !asReceiver) {
+      throw new BadRequestException('Not found or no partner.update access');
+    }
+
+    if (dto.allowDelete !== undefined && !asOwner) {
+      throw new BadRequestException('Only the owner can update allowDelete');
+    }
+    if (dto.inTimeline !== undefined && !asReceiver) {
+      throw new BadRequestException('Only the receiver can update inTimeline');
+    }
+
+    let entity = asOwner ?? asReceiver!;
+    let direction = asOwner ? SharingDirection.SharedBy : SharingDirection.SharedWith;
+    if (asOwner && dto.allowDelete !== undefined) {
+      entity = await this.partnerRepository.update(
+        { sharedById: auth.user.id, sharedWithId: otherUserId },
+        { allowDelete: dto.allowDelete },
+      );
+    }
+    if (asReceiver && dto.inTimeline !== undefined) {
+      entity = await this.partnerRepository.update(
+        { sharedById: otherUserId, sharedWithId: auth.user.id },
+        { inTimeline: dto.inTimeline },
+      );
+      direction = SharingDirection.SharedWith;
+    }
+
     this.resourceRepository.send({ userIds: [auth.user.id], changed: [Resource.partners()] });
-    this.resourceRepository.send({ userIds: [sharedById], changed: [Resource.partners()] });
-    return this.mapPartner(entity, SharingDirection.SharedWith);
+    this.resourceRepository.send({ userIds: [otherUserId], changed: [Resource.partners()] });
+    return this.mapPartner(entity, direction);
   }
 
   private mapPartner(partner: Partner, direction: SharingDirection): PartnerResponseDto {
@@ -65,6 +97,6 @@ export class PartnerService extends BaseService {
     const sharedUser = direction === SharingDirection.SharedBy ? partner.sharedWith : partner.sharedBy;
     const user = mapUser(sharedUser);
 
-    return { ...user, inTimeline: partner.inTimeline };
+    return { ...user, inTimeline: partner.inTimeline, allowDelete: partner.allowDelete };
   }
 }
