@@ -31,7 +31,7 @@ import { AuthChallengeType, AuthType, ImmichCookie, ImmichHeader, ImmichQuery, J
 import { OAuthConfig, OAuthRawProfile } from 'src/repositories/oauth.repository.js';
 import { Resource } from 'src/resource-paths.js';
 import { BaseService } from 'src/services/base.service.js';
-import { isGranted } from 'src/utils/access.js';
+import { hasPermissions } from 'src/utils/access.js';
 import { generateProfileImage } from 'src/utils/profile-image.js';
 import { getUserAgentDetails, isCrossOriginRequest } from 'src/utils/request.js';
 
@@ -271,11 +271,7 @@ export class AuthService extends BaseService {
       throw new ForbiddenException('Forbidden');
     }
 
-    if (
-      authDto.apiKey &&
-      requestedPermission !== false &&
-      !isGranted({ requested: [requestedPermission], current: authDto.apiKey.permissions })
-    ) {
+    if (requestedPermission !== false && !hasPermissions(authDto, [requestedPermission])) {
       throw new ForbiddenException(`Missing required permission: ${requestedPermission}`);
     }
 
@@ -645,6 +641,7 @@ export class AuthService extends BaseService {
           id: session.id,
           hasElevatedPermission,
           explicit,
+          permissions: session.permissions,
         },
       };
     }

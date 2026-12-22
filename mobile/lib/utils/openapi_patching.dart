@@ -55,7 +55,16 @@ final Map<String, Map<String, Object?>> openApiPatches = {
   'AssetResponseDto': {'visibility': 'timeline', 'createdAt': _now, 'isEdited': false},
   'AlbumResponseDto': {'isPinned': false},
   'UserAdminResponseDto': {'profileChangedAt': _now, 'clusterGroupId': ''},
-  'LoginResponseDto': {'isOnboarded': false},
+  'LoginResponseDto': {
+    'isOnboarded': false,
+    'permissions': const ['all'],
+  },
+  'SessionResponseDto': {
+    'permissions': const ['all'],
+  },
+  'SessionCreateResponseDto': {
+    'permissions': const ['all'],
+  },
   'SyncUserV1': {'profileChangedAt': _now, 'hasProfileImage': false},
   'SyncAssetV1': {'isEdited': false},
   'SyncAlbumV3': {'isPinned': false},

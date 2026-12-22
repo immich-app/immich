@@ -1,7 +1,7 @@
 import { BadRequestException, NotFoundException, UnauthorizedException } from '@nestjs/common';
 import { VerifiedAuthenticationResponse, VerifiedRegistrationResponse } from '@simplewebauthn/server';
 import { InsertResult } from 'kysely';
-import { AuthChallengeType, JobStatus } from 'src/enum.js';
+import { AuthChallengeType, JobStatus, Permission } from 'src/enum.js';
 import { Resource } from 'src/resource-paths.js';
 import { PasskeyService } from 'src/services/passkey.service.js';
 import { AuthFactory } from 'test/factories/auth.factory.js';
@@ -552,6 +552,7 @@ describe(PasskeyService.name, () => {
         isAdmin: user.isAdmin,
         isOnboarded: false,
         shouldChangePassword: user.shouldChangePassword,
+        permissions: [Permission.All],
       });
 
       expect(mocks.webAuthn.verifyAuthenticationResponse).toHaveBeenCalledWith({

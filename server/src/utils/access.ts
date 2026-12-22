@@ -19,6 +19,11 @@ export const isGranted = ({ requested, current }: GrantedRequest) => {
   return new Set(current).isSupersetOf(new Set(requested));
 };
 
+export const hasPermissions = (auth: AuthDto, requested: Permission[]) => {
+  const current = auth.apiKey?.permissions ?? auth.session?.permissions;
+  return !current || isGranted({ requested, current });
+};
+
 export const areSetsEqual = <T>(setA: Set<T>, setB: Set<T>): boolean => {
   return setA.size === setB.size && setA.isSupersetOf(setB);
 };

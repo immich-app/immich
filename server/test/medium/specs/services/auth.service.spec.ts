@@ -1,7 +1,7 @@
-import { BadRequestException, UnauthorizedException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, UnauthorizedException } from '@nestjs/common';
 import { hash } from 'bcrypt';
 import { Kysely } from 'kysely';
-import { AuthType } from 'src/enum.js';
+import { AuthType, Permission } from 'src/enum.js';
 import { AccessRepository } from 'src/repositories/access.repository.js';
 import { AuthChallengeRepository } from 'src/repositories/auth-challenge.repository.js';
 import { ClusterGroupRepository } from 'src/repositories/cluster-group.repository.js';
@@ -103,6 +103,7 @@ describe(AuthService.name, () => {
         userId: user.id,
         userEmail: user.email,
         shouldChangePassword: user.shouldChangePassword,
+        permissions: [Permission.All],
       });
     });
   });
@@ -132,6 +133,29 @@ describe(AuthService.name, () => {
         redirectUri: '/auth/login?autoLaunch=0',
       });
       await expect(sessionRepo.get(session.id)).resolves.toBeUndefined();
+    });
+  });
+
+  describe('authenticate', () => {
+    it('should limit a session to its permissions', async () => {
+      const { sut, ctx } = setup();
+      const { user } = await ctx.newUser();
+      const { session } = await ctx.newSession({ userId: user.id, permissions: [Permission.AssetView] });
+      const authenticate = (permission?: Permission) =>
+        sut.authenticate({
+          headers: {},
+          queryParams: { sessionKey: session.id },
+          metadata: { adminRoute: false, sharedLinkRoute: false, uri: 'test', permission },
+        });
+
+      await expect(authenticate(Permission.AssetView)).resolves.toEqual(
+        expect.objectContaining({
+          user: expect.objectContaining({ id: user.id }),
+          session: expect.objectContaining({ id: session.id, permissions: [Permission.AssetView] }),
+        }),
+      );
+      await expect(authenticate(Permission.AssetDownload)).rejects.toBeInstanceOf(ForbiddenException);
+      await expect(authenticate()).rejects.toBeInstanceOf(ForbiddenException);
     });
   });
 

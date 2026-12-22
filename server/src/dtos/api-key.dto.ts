@@ -1,10 +1,8 @@
 import { createZodDto } from '@immich/nestjs-standard-schema/zod';
 import z from 'zod';
 import { HistoryBuilder } from 'src/decorators.js';
-import { Permission } from 'src/enum.js';
+import { PermissionSchema } from 'src/enum.js';
 import { isoDatetimeToDate } from 'src/validation.js';
-
-const PermissionSchema = z.enum(Permission).describe('List of permissions').meta({ id: 'Permission' });
 
 const ApiKeyResponseSchema = z
   .object({

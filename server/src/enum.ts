@@ -360,6 +360,8 @@ export enum Permission {
   AdminAuthUnlinkAll = 'adminAuth.unlinkAll',
 }
 
+export const PermissionSchema = z.enum(Permission).describe('List of permissions').meta({ id: 'Permission' });
+
 export enum SharedLinkType {
   Album = 'ALBUM',
 

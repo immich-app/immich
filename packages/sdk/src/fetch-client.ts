@@ -963,6 +963,8 @@ export type SessionResponseDto = {
     id: string;
     /** Is pending sync reset */
     isPendingSyncReset: boolean;
+    /** List of permissions */
+    permissions: Permission[];
     /** Last update date */
     updatedAt: string;
 };
@@ -993,6 +995,7 @@ export type AlbumResponseDto = {
     albumUsers: AlbumUserResponseDto[];
     /** Number of assets */
     assetCount: number;
+    /** Only returned when retrieving a single album. Use the album contributions endpoint instead. */
     contributorCounts?: ContributorCountResponseDto[];
     /** Creation date */
     createdAt: string;
@@ -1076,6 +1079,12 @@ export type BulkIdResponseDto = {
     id: string;
     /** Whether operation succeeded */
     success: boolean;
+};
+export type AlbumContributionResponseDto = {
+    /** Number of assets the user added to the album */
+    assetCount: number;
+    /** User ID */
+    userId: string;
 };
 export type MapMarkerResponseDto = {
     /** City name */
@@ -1610,6 +1619,8 @@ export type LoginResponseDto = {
     isOnboarded: boolean;
     /** User name */
     name: string | null;
+    /** List of permissions */
+    permissions: Permission[];
     /** Profile image path */
     profileImagePath: string | null;
     /** Should change password */
@@ -3145,6 +3156,8 @@ export type SessionCreateDto = {
     deviceType?: string | null;
     /** Session duration in seconds */
     duration?: number;
+    /** List of permissions, defaults to the permissions of the current session */
+    permissions?: Permission[];
 };
 export type SessionCreateResponseDto = {
     /** App version */
@@ -3163,6 +3176,8 @@ export type SessionCreateResponseDto = {
     id: string;
     /** Is pending sync reset */
     isPendingSyncReset: boolean;
+    /** List of permissions */
+    permissions: Permission[];
     /** Session token */
     token: string;
     /** Last update date */
@@ -4843,6 +4858,19 @@ export function addAssetsToAlbum({ id, bulkIdsDto }: {
         method: "PUT",
         body: bulkIdsDto
     })));
+}
+/**
+ * Retrieve album contributions
+ */
+export function getAlbumContributions({ id }: {
+    id: string;
+}, opts?: Oazapfts.RequestOpts) {
+    return oazapfts.ok(oazapfts.fetchJson<{
+        status: 200;
+        data: AlbumContributionResponseDto[];
+    }>(`/albums/${encodeURIComponent(id)}/contributions`, {
+        ...opts
+    }));
 }
 /**
  * Retrieve album map markers
@@ -8753,24 +8781,6 @@ export enum PersonUpdateStrategy {
     Self = "self",
     Everyone = "everyone"
 }
-export enum AssetVisibility {
-    Archive = "archive",
-    Timeline = "timeline",
-    Hidden = "hidden",
-    Locked = "locked"
-}
-export enum AlbumUserRole {
-    Editor = "editor",
-    Owner = "owner",
-    Viewer = "viewer"
-}
-export enum BulkIdErrorReason {
-    Duplicate = "duplicate",
-    NoPermission = "no_permission",
-    NotFound = "not_found",
-    Unknown = "unknown",
-    Validation = "validation"
-}
 export enum Permission {
     All = "all",
     ActivityCreate = "activity.create",
@@ -8944,6 +8954,24 @@ export enum Permission {
     AdminUserDelete = "adminUser.delete",
     AdminSessionRead = "adminSession.read",
     AdminAuthUnlinkAll = "adminAuth.unlinkAll"
+}
+export enum AssetVisibility {
+    Archive = "archive",
+    Timeline = "timeline",
+    Hidden = "hidden",
+    Locked = "locked"
+}
+export enum AlbumUserRole {
+    Editor = "editor",
+    Owner = "owner",
+    Viewer = "viewer"
+}
+export enum BulkIdErrorReason {
+    Duplicate = "duplicate",
+    NoPermission = "no_permission",
+    NotFound = "not_found",
+    Unknown = "unknown",
+    Validation = "validation"
 }
 export enum AssetFileType {
     Fullsize = "fullsize",

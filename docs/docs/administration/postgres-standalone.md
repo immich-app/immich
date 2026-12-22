@@ -24,7 +24,7 @@ Immich is known to work with Postgres versions `>= 14, < 20`.
 VectorChord is known to work with pgvector versions `>= 0.7, < 2`.
 
 The Immich server will check the VectorChord version on startup to ensure compatibility, and refuse to start if a compatible version is not found.
-The current accepted range for VectorChord is `>= 0.3, < 2`.
+The current accepted range for VectorChord is `>= 0.4, < 2`.
 :::
 
 ## Specifying the connection URL

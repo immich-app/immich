@@ -25,6 +25,7 @@ select
   "session"."updatedAt",
   "session"."pinExpiresAt",
   "session"."appVersion",
+  "session"."permissions",
   (
     select
       to_json(obj)

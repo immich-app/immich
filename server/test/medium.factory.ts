@@ -20,6 +20,7 @@ import {
   AssetVisibility,
   ChecksumAlgorithm,
   MemoryType,
+  Permission,
   SourceType,
   SyncEntityType,
   SyncRequestType,
@@ -999,6 +1000,7 @@ const sessionInsert = ({
     userId,
     isPendingSyncReset: false,
     token: sha256(id),
+    permissions: [Permission.All],
   };
 
   return {
@@ -1130,6 +1132,7 @@ const loginResponse = (): LoginResponseDto => {
     isAdmin: user.isAdmin,
     shouldChangePassword: user.shouldChangePassword,
     isOnboarded: false,
+    permissions: [Permission.All],
   };
 };
 
