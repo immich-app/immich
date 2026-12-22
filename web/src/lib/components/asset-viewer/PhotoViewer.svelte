@@ -9,18 +9,13 @@
   import { castManager } from '#lib/managers/cast-manager.svelte.ts';
   import { ocrManager } from '#lib/stores/ocr.svelte.ts';
   import { SlideshowLook, SlideshowState, slideshowStore } from '#lib/stores/slideshow.store.ts';
-  import { getAssetMediaUrl, handlePromiseError } from '#lib/utils.ts';
+  import { handlePromiseError } from '#lib/utils.ts';
   import { canCopyImageToClipboard, copyImageToClipboard } from '#lib/utils/asset-utils.ts';
   import { getNaturalSize, scaleToFit, type Size } from '#lib/utils/container-utils.ts';
   import { handleError } from '#lib/utils/handle-error.ts';
   import { getOcrBoundingBoxes } from '#lib/utils/ocr-utils.ts';
   import { getBoundingBox, type BoundingBox } from '#lib/utils/people-utils.ts';
-  import {
-    AssetMediaSize,
-    type AssetFaceResponseDto,
-    type AssetOcrResponseDto,
-    type SharedLinkResponseDto,
-  } from '@immich/sdk';
+  import { type AssetFaceResponseDto, type AssetOcrResponseDto, type SharedLinkResponseDto } from '@immich/sdk';
   import { shortcuts, toastManager } from '@immich/ui';
   import { onDestroy, untrack } from 'svelte';
   import { useSwipe, type SwipeCustomEvent } from 'svelte-gestures';
@@ -139,14 +134,20 @@
     handlePromiseError(onCopy());
   };
 
-  const castUrl = $derived(getAssetMediaUrl({ id: asset.id, size: AssetMediaSize.Preview, cacheKey: asset.thumbhash }));
+  let currentPreviewUrl = $state<string>();
+
+  const onUrlChange = (url: string) => {
+    currentPreviewUrl = url;
+  };
 
   $effect(() => {
-    void cast(castUrl);
+    if (currentPreviewUrl) {
+      void cast(currentPreviewUrl);
+    }
   });
 
   const cast = async (url: string) => {
-    if (!castManager.isCasting) {
+    if (!url || !castManager.isCasting) {
       return;
     }
     const fullUrl = new URL(url, location.href);
@@ -238,6 +239,7 @@
     {sharedLink}
     {container}
     objectFit={$slideshowState !== SlideshowState.None && $slideshowLook === SlideshowLook.Cover ? 'cover' : 'contain'}
+    {onUrlChange}
     onImageReady={() => {
       visibleImageReady = true;
       onReady?.();

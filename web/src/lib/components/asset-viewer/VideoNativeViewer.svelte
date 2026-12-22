@@ -367,7 +367,7 @@
           poster={getAssetMediaUrl({ id: assetId, size: AssetMediaSize.Preview, cacheKey })}
           {onVideoStarted}
           {onVideoEnded}
-          assetFileUrl={getAssetPlaybackUrl({ id: assetId, cacheKey })}
+          {assetFileUrl}
         />
       </div>
     {:else}
