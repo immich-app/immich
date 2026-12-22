@@ -7,6 +7,7 @@ import 'package:immich_mobile/domain/models/timeline.model.dart';
 import 'package:immich_mobile/presentation/widgets/timeline/constants.dart';
 import 'package:immich_mobile/presentation/widgets/timeline/fixed/segment_builder.dart';
 import 'package:immich_mobile/presentation/widgets/timeline/segment.model.dart';
+import 'package:immich_mobile/presentation/widgets/timeline/timeline_style.dart';
 import 'package:immich_mobile/providers/infrastructure/settings.provider.dart';
 import 'package:immich_mobile/providers/infrastructure/timeline.provider.dart';
 
@@ -96,8 +97,10 @@ final timelineSegmentProvider = StreamProvider.autoDispose<List<Segment>>((ref) 
         buckets: buckets,
         ratios: aspectRatios,
         maxWidth: maxWidth,
-        targetRowHeight: tileExtent,
-        maxRowHeight: maxWidth * 1.6,
+        targetRowHeight: tileExtent * TimelineStyleConfig.targetRowHeightFactor,
+        maxRowHeight: maxWidth * TimelineStyleConfig.maxTailRowHeightFactor,
+        minRowHeight: maxWidth * TimelineStyleConfig.minRowHeightFactor,
+        maxItemsPerRow: TimelineStyleConfig.maxTilesPerRow(maxWidth),
         tileHeight: tileExtent,
         spacing: spacing,
         groupBy: groupBy!,

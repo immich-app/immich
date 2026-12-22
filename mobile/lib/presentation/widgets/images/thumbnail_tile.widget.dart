@@ -10,6 +10,7 @@ import 'package:immich_mobile/extensions/duration_extensions.dart';
 import 'package:immich_mobile/extensions/theme_extensions.dart';
 import 'package:immich_mobile/presentation/widgets/images/thumbnail.widget.dart';
 import 'package:immich_mobile/presentation/widgets/timeline/constants.dart';
+import 'package:immich_mobile/presentation/widgets/timeline/timeline_style.dart';
 import 'package:immich_mobile/providers/asset_viewer/asset_viewer.provider.dart';
 import 'package:immich_mobile/providers/backup/asset_upload_progress.provider.dart';
 import 'package:immich_mobile/providers/infrastructure/settings.provider.dart';
@@ -140,6 +141,7 @@ class _ThumbnailTileState extends ConsumerState<ThumbnailTile> with TickerProvid
       if (widget.showStackIndicator && asset is RemoteAsset && asset.stackId != null)
         const _TileOverlayIcon(Icons.burst_mode_rounded),
     ];
+    final storageBadge = storageIndicator ? _storageBadge(asset) : null;
     return [
       if (typeIcons.isNotEmpty)
         Positioned(
@@ -152,18 +154,24 @@ class _ThumbnailTileState extends ConsumerState<ThumbnailTile> with TickerProvid
             children: typeIcons,
           ),
         ),
-      if (storageIndicator)
-        switch (asset.storage) {
-          AssetState.local => const Positioned(right: 10, bottom: 6, child: _TileOverlayIcon(Icons.cloud_off_outlined)),
-          AssetState.remote => const Positioned(right: 10, bottom: 6, child: _TileOverlayIcon(Icons.cloud_outlined)),
-          AssetState.merged => const Positioned(
-            right: 10,
-            bottom: 6,
-            child: _TileOverlayIcon(Icons.cloud_done_outlined),
-          ),
-        },
+      if (storageBadge != null) storageBadge,
       if (asset.isFavorite) const Positioned(left: 10, bottom: 6, child: _TileOverlayIcon(Icons.favorite_rounded)),
     ];
+  }
+
+  /// Cloud/backup badge. Declutter: only the "not uploaded yet" state is shown by default;
+  /// assets that are already on the server stay clean.
+  Widget? _storageBadge(BaseAsset asset) {
+    if (TimelineStyleConfig.backupBadgeOnlyWhenPending) {
+      return asset.storage == AssetState.local
+          ? const Positioned(right: 10, bottom: 6, child: _TileOverlayIcon(Icons.cloud_off_outlined))
+          : null;
+    }
+    return switch (asset.storage) {
+      AssetState.local => const Positioned(right: 10, bottom: 6, child: _TileOverlayIcon(Icons.cloud_off_outlined)),
+      AssetState.remote => const Positioned(right: 10, bottom: 6, child: _TileOverlayIcon(Icons.cloud_outlined)),
+      AssetState.merged => const Positioned(right: 10, bottom: 6, child: _TileOverlayIcon(Icons.cloud_done_outlined)),
+    };
   }
 }
 
@@ -333,24 +341,15 @@ class _VideoIndicator extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      spacing: 3,
-      mainAxisSize: MainAxisSize.min,
-      mainAxisAlignment: MainAxisAlignment.end,
-      // CrossAxisAlignment.start looks more centered vertically than CrossAxisAlignment.center
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
+    return DecoratedBox(
+      decoration: BoxDecoration(color: const Color.fromRGBO(0, 0, 0, 0.55), borderRadius: BorderRadius.circular(4)),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+        child: Text(
           duration.format(),
-          style: const TextStyle(
-            color: Colors.white,
-            fontSize: 12,
-            fontWeight: FontWeight.bold,
-            shadows: [Shadow(blurRadius: 5.0, color: Color.fromRGBO(0, 0, 0, 0.6))],
-          ),
+          style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w600, height: 1.2),
         ),
-        const _TileOverlayIcon(Icons.play_circle_outline_rounded),
-      ],
+      ),
     );
   }
 }

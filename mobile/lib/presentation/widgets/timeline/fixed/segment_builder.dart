@@ -78,6 +78,8 @@ class JustifiedSegmentBuilder extends SegmentBuilder {
   final double maxWidth;
   final double targetRowHeight;
   final double maxRowHeight;
+  final double minRowHeight;
+  final int maxItemsPerRow;
   final double tileHeight;
 
   const JustifiedSegmentBuilder({
@@ -86,6 +88,8 @@ class JustifiedSegmentBuilder extends SegmentBuilder {
     required this.maxWidth,
     required this.targetRowHeight,
     required this.maxRowHeight,
+    required this.minRowHeight,
+    required this.maxItemsPerRow,
     required this.tileHeight,
     super.spacing,
     super.groupBy,
@@ -114,12 +118,15 @@ class JustifiedSegmentBuilder extends SegmentBuilder {
         final count = j - rowStart + 1;
         final widthAtTarget = sumAspect * targetRowHeight + spacing * (count - 1);
         final isLast = j == assetCount - 1;
-        if (widthAtTarget >= maxWidth || isLast) {
+        if (widthAtTarget >= maxWidth || isLast || count >= maxItemsPerRow) {
           // Justify every row to the full width; a lone/short tail row is only capped so a single
           // portrait photo cannot grow to fill more than about a screen.
           var height = (maxWidth - spacing * (count - 1)) / sumAspect;
           if (isLast && height > maxRowHeight) {
             height = maxRowHeight;
+          }
+          if (height < minRowHeight) {
+            height = minRowHeight;
           }
           rowHeights.add(height);
           rowStarts.add(rowStart);
