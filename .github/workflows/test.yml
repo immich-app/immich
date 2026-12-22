@@ -209,6 +209,19 @@ jobs:
           persist-credentials: false
           token: ${{ steps.token.outputs.token }}
 
+      - &restore-native-addon
+        name: Restore native addon
+        id: native-addon
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: native/crates/native_core_node/dist
+          key: native-addon-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('native/**', '.github/workflows/test.yml') }}
+
+      - &skip-native-addon-build
+        name: Skip native addon build
+        if: steps.native-addon.outputs.cache-hit == 'true'
+        run: echo "MISE_TASK_SKIP=//native:node:build" >> "$GITHUB_ENV"
+
       - name: Setup Mise
         uses: immich-app/devtools/actions/use-mise@629baec27565830046eb5b8ae70fbed4724ee3f5 # use-mise-action-v3.2.6
         with:
@@ -513,6 +526,9 @@ jobs:
           persist-credentials: false
           submodules: 'recursive'
           token: ${{ steps.token.outputs.token }}
+
+      - *restore-native-addon
+      - *skip-native-addon-build
 
       - name: Setup Mise
         uses: immich-app/devtools/actions/use-mise@629baec27565830046eb5b8ae70fbed4724ee3f5 # use-mise-action-v3.2.6
@@ -971,6 +987,9 @@ jobs:
       - name: Trust the workspace
         run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
 
+      - *restore-native-addon
+      - *skip-native-addon-build
+
       - name: Setup Mise
         uses: immich-app/devtools/actions/use-mise@629baec27565830046eb5b8ae70fbed4724ee3f5 # use-mise-action-v3.2.6
         with:
@@ -981,6 +1000,13 @@ jobs:
       - name: Run API generation
         run: mise //:open-api
         working-directory: open-api
+
+      - name: Save native addon
+        if: steps.native-addon.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: native/crates/native_core_node/dist
+          key: ${{ steps.native-addon.outputs.cache-primary-key }}
 
       - name: Find file changes
         uses: tj-actions/verify-changed-files@a1c6acee9df209257a246f2cc6ae8cb6581c1edf # v20.0.4
@@ -1040,6 +1066,9 @@ jobs:
 
       - name: Trust the workspace
         run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
+
+      - *restore-native-addon
+      - *skip-native-addon-build
 
       - name: Setup Mise
         uses: immich-app/devtools/actions/use-mise@629baec27565830046eb5b8ae70fbed4724ee3f5 # use-mise-action-v3.2.6
