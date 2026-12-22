@@ -56,3 +56,6 @@ const int kLibraryTabIndex = 3;
 
 // Workaround for SQLite's variable limit (SQLITE_MAX_VARIABLE_NUMBER = 32766)
 const int kDriftMaxChunk = 32000;
+
+// MediaStore accepts at most 2000 URIs per request when targeting Android 16 (API 36) or higher
+const int kMediaStoreMaxRequestSize = 2000;

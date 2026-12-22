@@ -3,11 +3,11 @@ import 'dart:async';
 import 'package:collection/collection.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
+import 'package:immich_mobile/constants/constants.dart';
 import 'package:immich_mobile/domain/models/album/local_album.model.dart';
 import 'package:immich_mobile/domain/models/asset/base_asset.model.dart';
 import 'package:immich_mobile/domain/models/store.model.dart';
 import 'package:immich_mobile/domain/utils/cloud_id_resolver.dart';
-import 'package:immich_mobile/domain/utils/trash_local_assets.dart';
 import 'package:immich_mobile/entities/store.entity.dart';
 import 'package:immich_mobile/extensions/platform_extensions.dart';
 import 'package:immich_mobile/infrastructure/repositories/local_album.repository.dart';
@@ -49,7 +49,7 @@ class LocalSyncService {
       if (CurrentPlatform.isAndroid && Store.get(StoreKey.manageLocalMediaAndroid, false)) {
         final hasPermission = await _permissionRepository.hasManageMediaPermission();
         if (hasPermission) {
-          await withTrashSyncLock(_syncTrashedAssets, isCancelled: () => _isCancelled);
+          await _syncTrashedAssets();
         } else {
           _log.warning("syncTrashedAssets cannot proceed because MANAGE_MEDIA permission is missing");
         }
@@ -382,13 +382,22 @@ class LocalSyncService {
     }
 
     final localAssetsToTrash = await _trashedLocalAssetRepository.getToTrash();
-    await trashLocalAssetsInBatches(
-      localAssetsToTrash,
-      media: _assetMediaRepository,
-      trash: _trashedLocalAssetRepository,
-      isCancelled: () => _isCancelled,
-      log: _log,
-    );
+    if (localAssetsToTrash.isNotEmpty) {
+      final localIds = localAssetsToTrash.values.expand((assets) => assets).map((asset) => asset.id).toSet();
+      _log.info("Moving to trash ${localIds.join(", ")} assets");
+      for (final batch in localIds.slices(kMediaStoreMaxRequestSize)) {
+        final movedIds = (await _assetMediaRepository.deleteAll(batch)).toSet();
+        if (movedIds.isNotEmpty) {
+          final movedAssetsByAlbum = localAssetsToTrash.map(
+            (albumId, assets) => MapEntry(albumId, assets.where((asset) => movedIds.contains(asset.id)).toList()),
+          )..removeWhere((_, assets) => assets.isEmpty);
+
+          await _trashedLocalAssetRepository.trashLocalAsset(movedAssetsByAlbum);
+        }
+      }
+    } else {
+      _log.info("syncTrashedAssets, No assets found in backup-enabled albums for move to trash");
+    }
   }
 }
 

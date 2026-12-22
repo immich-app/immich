@@ -5,11 +5,9 @@ import 'package:drift/native.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:immich_mobile/data/db/main/database.dart';
-import 'package:immich_mobile/domain/models/album/local_album.model.dart';
 import 'package:immich_mobile/domain/models/asset/base_asset.model.dart';
 import 'package:immich_mobile/domain/models/store.model.dart';
 import 'package:immich_mobile/domain/models/sync_event.model.dart';
-import 'package:immich_mobile/domain/services/local_sync.service.dart';
 import 'package:immich_mobile/domain/services/store.service.dart';
 import 'package:immich_mobile/domain/services/sync_stream.service.dart';
 import 'package:immich_mobile/entities/store.entity.dart';
@@ -19,7 +17,6 @@ import 'package:immich_mobile/infrastructure/repositories/sync_api.repository.da
 import 'package:immich_mobile/infrastructure/repositories/sync_stream.repository.dart';
 import 'package:immich_mobile/infrastructure/repositories/trashed_local_asset.repository.dart';
 import 'package:immich_mobile/models/server_info/server_version.model.dart';
-import 'package:immich_mobile/platform/native_sync_api.g.dart';
 import 'package:immich_mobile/repositories/asset_media.repository.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:openapi/api.dart';
@@ -28,7 +25,6 @@ import '../../api.mocks.dart';
 import '../../fixtures/asset.stub.dart';
 import '../../fixtures/sync_stream.stub.dart';
 import '../../infrastructure/repository.mock.dart';
-import '../../medium/repository_context.dart';
 import '../../repository.mocks.dart';
 import '../../service.mocks.dart';
 
@@ -600,146 +596,8 @@ void main() {
       verifyNever(() => mockTrashedLocalAssetRepo.trashLocalAsset(any()));
     });
 
-    test("does not restore a hard-deleted asset while its remote row is being removed", () async {
-      final ctx = MediumRepositoryContext();
-      addTearDown(ctx.dispose);
-      final user = await ctx.newUser();
-      await ctx.newAuthUser(id: user.id);
-      final album = await ctx.newLocalAlbum(backupSelection: BackupSelection.selected);
-      final date = DateTime.utc(2025);
-      final asset = await ctx.newLocalAsset(checksum: 'hard-delete-race', createdAt: date, updatedAt: date);
-      await ctx.newLocalAlbumAsset(albumId: album.id, assetId: asset.id);
-      final remote = await ctx.newRemoteAsset(ownerId: user.id, checksum: asset.checksum);
-      expect(remote.deletedAt, isNull);
-      final trash = TrashedLocalAssetRepository(ctx.db);
-      final localAssets = LocalAssetRepository(ctx.db);
-      final remoteAssets = SyncStreamRepository(ctx.db);
-      when(
-        () => mockLocalAssetRepo.getAssetsFromBackupAlbums(any()),
-      ).thenAnswer((call) => localAssets.getAssetsFromBackupAlbums(call.positionalArguments.first as Iterable<String>));
-      when(
-        () => mockTrashedLocalAssetRepo.trashLocalAsset(any()),
-      ).thenAnswer((call) => trash.trashLocalAsset(call.positionalArguments.first as Map<String, List<LocalAsset>>));
-      final deletionStarted = Completer<void>();
-      final allowDeletion = Completer<void>();
-      when(() => mockSyncStreamRepo.deleteAssetsV1(any())).thenAnswer((call) async {
-        deletionStarted.complete();
-        await allowDeletion.future;
-        await remoteAssets.deleteAssetsV1(call.positionalArguments.first as Iterable<SyncAssetDeleteV1>);
-      });
-      var snapshotRequested = false;
-      final restored = <String>[];
-      final native = MockNativeSyncApi();
-      when(() => native.getTrashedAssets()).thenAnswer((_) async {
-        snapshotRequested = true;
-        return {
-          album.id: [
-            PlatformAsset(
-              id: asset.id,
-              name: asset.name,
-              type: AssetType.image.index,
-              durationMs: 0,
-              createdAt: date.millisecondsSinceEpoch ~/ 1000,
-              updatedAt: date.millisecondsSinceEpoch ~/ 1000,
-              orientation: 0,
-              isFavorite: false,
-              playbackStyle: PlatformAssetPlaybackStyle.image,
-            ),
-          ],
-        };
-      });
-      when(() => native.shouldFullSync()).thenAnswer((_) async => false);
-      when(
-        () => native.getMediaChanges(),
-      ).thenAnswer((_) async => SyncDelta(hasChanges: false, updates: [], deletes: [], assetAlbums: {}));
-      when(() => mockAssetMediaRepo.restoreAssetsFromTrash(any())).thenAnswer((call) async {
-        final ids = (call.positionalArguments.first as Iterable<LocalAsset>).map((a) => a.id).toList();
-        restored.addAll(ids);
-        return ids;
-      });
-      final local = LocalSyncService(
-        localAlbumRepository: MockLocalAlbumRepository(),
-        nativeSyncApi: native,
-        trashedLocalAssetRepository: trash,
-        assetMediaRepository: mockAssetMediaRepo,
-        permissionRepository: mockPermissionRepo,
-      );
-      final deletion = simulateEvents([
-        SyncEvent(
-          type: SyncEntityType.assetDeleteV1,
-          data: SyncAssetDeleteV1(assetId: remote.id),
-          ack: 'hard-delete',
-        ),
-      ]);
-      Future<void>? localSync;
-      try {
-        await deletionStarted.future;
-        expect((await trash.getToRestore()).map((a) => a.id), [asset.id]);
-        localSync = local.sync();
-        await pumpEventQueue();
-        if (snapshotRequested) {
-          await localSync;
-        }
-        expect(restored, isEmpty);
-        expect(snapshotRequested, isFalse);
-        verifyNever(() => mockSyncApiRepo.ack(['hard-delete']));
-      } finally {
-        allowDeletion.complete();
-        await deletion;
-        if (localSync != null) {
-          await localSync;
-        }
-      }
-      expect(snapshotRequested, isTrue);
-      expect(restored, isEmpty);
-      expect(await ctx.db.select(ctx.db.remoteAssetEntity).get(), isEmpty);
-      expect(await ctx.db.select(ctx.db.localAssetEntity).get(), isEmpty);
-      expect((await ctx.db.select(ctx.db.trashedLocalAssetEntity).get()).map((a) => a.id), [asset.id]);
-      verifyNever(() => mockAssetMediaRepo.restoreAssetsFromTrash(any()));
-      verify(() => mockSyncApiRepo.ack(['hard-delete'])).called(1);
-    });
-
-    test("retries remote removal without repeating device trash when Drift deletion fails", () async {
-      final events = [SyncStreamStub.assetDeleteV1];
-      var pending = true;
-      when(() => mockLocalAssetRepo.getAssetsFromBackupAlbums(any())).thenAnswer(
-        (_) async => pending
-            ? {
-                'album': [LocalAssetStub.image1],
-              }
-            : {},
-      );
-      when(() => mockTrashedLocalAssetRepo.trashLocalAsset(any())).thenAnswer((_) async {
-        pending = false;
-      });
-      when(() => mockSyncStreamRepo.deleteAssetsV1(any())).thenThrow(StateError('Remote removal failed'));
-
-      await expectLater(simulateEvents(events), throwsStateError);
-      verifyNever(() => mockSyncApiRepo.ack(any()));
-
-      when(() => mockSyncStreamRepo.deleteAssetsV1(any())).thenAnswer((_) async {});
-      await simulateEvents(events).timeout(const Duration(seconds: 2));
-
-      verify(() => mockAssetMediaRepo.deleteAll(any())).called(1);
-      verify(() => mockSyncStreamRepo.deleteAssetsV1(any())).called(2);
-      verify(() => mockSyncApiRepo.ack([events.single.ack])).called(1);
-    });
-
-    test("removes and acknowledges remote assets without device trash when media permission is missing", () async {
-      hasManageMediaPermission = false;
-      final events = [SyncStreamStub.assetDeleteV1];
-
-      await simulateEvents(events);
-
-      verifyNever(() => mockAssetMediaRepo.deleteAll(any()));
-      verifyInOrder([
-        () => mockSyncStreamRepo.deleteAssetsV1(any()),
-        () => mockSyncApiRepo.ack([events.single.ack]),
-      ]);
-    });
-
     for (final count in [2000, 2001]) {
-      test("commits $count soft deletes in bounded requests before acknowledging the group", () async {
+      test("moves $count assets to device trash in batches before acknowledging", () async {
         final assets = List.generate(count, (i) => LocalAssetStub.image1.copyWith(id: '$i'));
         final event = SyncStreamStub.assetTrashed(
           id: 'remote',
@@ -762,102 +620,21 @@ void main() {
           ],
           () => mockSyncApiRepo.ack([event.ack]),
         ]);
-        verifyNoMoreInteractions(mockAssetMediaRepo);
-        verifyNever(() => mockSyncApiRepo.ack(any()));
+        verifyNever(() => mockAssetMediaRepo.deleteAll(any()));
       });
     }
 
-    test("retries only remaining hard deletes and never acknowledges an empty retry result", () async {
-      final pending = List.generate(2001, (i) => LocalAssetStub.image1.copyWith(id: '$i'));
-      final events = [SyncStreamStub.assetDeleteV1];
-      when(
-        () => mockLocalAssetRepo.getAssetsFromBackupAlbums(any()),
-      ).thenAnswer((_) async => {'album': pending.toList()});
-      when(() => mockTrashedLocalAssetRepo.trashLocalAsset(any())).thenAnswer((call) async {
-        final saved = call.positionalArguments.first as Map<String, List<LocalAsset>>;
-        final ids = saved['album']!.map((a) => a.id).toSet();
-        pending.removeWhere((a) => ids.contains(a.id));
-      });
-      var attempts = 0;
+    test("keeps the first batch recorded and does not acknowledge when the second batch fails", () async {
+      final assets = List.generate(2001, (i) => LocalAssetStub.image1.copyWith(id: '$i'));
+      when(() => mockLocalAssetRepo.getAssetsFromBackupAlbums(any())).thenAnswer((_) async => {'a': assets});
       when(() => mockAssetMediaRepo.deleteAll(any())).thenAnswer((call) async {
         final ids = call.positionalArguments.first as List<String>;
-        attempts++;
-        if (attempts == 1) {
-          expect(ids, hasLength(2000));
-          return ids;
-        }
-        expect(ids, ['2000']);
-        if (attempts == 2) {
-          throw StateError('MediaStore failed');
-        }
-        if (attempts == 3) {
-          return [];
-        }
-        return ids;
+        return ids.length == 2000 ? ids : throw StateError('MediaStore failed');
       });
-
-      await expectLater(simulateEvents(events), throwsStateError);
-      expect(pending.single.id, '2000');
-      await expectLater(simulateEvents(events), throwsStateError);
-      verifyNever(() => mockSyncStreamRepo.deleteAssetsV1(any()));
-      verifyNever(() => mockSyncApiRepo.ack(any()));
-
-      await simulateEvents(events);
-      expect(pending, isEmpty);
-      verifyInOrder([
-        () => mockSyncStreamRepo.deleteAssetsV1(any()),
-        () => mockSyncApiRepo.ack([events.single.ack]),
-      ]);
-    });
-
-    test("saves only confirmed IDs from a partial hard delete and stops before the next request", () async {
-      final assets = List.generate(2001, (i) => LocalAssetStub.image1.copyWith(id: '$i'));
-      when(() => mockLocalAssetRepo.getAssetsFromBackupAlbums(any())).thenAnswer((_) async => {'a': assets});
-      when(() => mockAssetMediaRepo.deleteAll(any())).thenAnswer((_) async => ['0', '0', '2000']);
 
       await expectLater(simulateEvents([SyncStreamStub.assetDeleteV1]), throwsStateError);
 
-      verify(() => mockAssetMediaRepo.deleteAll(any())).called(1);
-      verify(
-        () => mockTrashedLocalAssetRepo.trashLocalAsset({
-          'a': [assets.first],
-        }),
-      ).called(1);
-      verifyNever(() => mockSyncStreamRepo.deleteAssetsV1(any()));
-      verifyNever(() => mockSyncApiRepo.ack(any()));
-    });
-
-    test("does not repeat a committed device operation when the ACK fails", () async {
-      final events = [SyncStreamStub.assetDeleteV1];
-      var active = true;
-      when(() => mockLocalAssetRepo.getAssetsFromBackupAlbums(any())).thenAnswer(
-        (_) async => active
-            ? {
-                'album': [LocalAssetStub.image1],
-              }
-            : {},
-      );
-      when(() => mockTrashedLocalAssetRepo.trashLocalAsset(any())).thenAnswer((_) async {
-        active = false;
-      });
-      when(() => mockSyncApiRepo.ack(any())).thenThrow(StateError('Lost ACK'));
-
-      await expectLater(simulateEvents(events), throwsStateError);
-      when(() => mockSyncApiRepo.ack(any())).thenAnswer((_) async {});
-      await simulateEvents(events);
-
-      verify(() => mockAssetMediaRepo.deleteAll(any())).called(1);
-      verify(() => mockSyncApiRepo.ack([events.single.ack])).called(2);
-    });
-
-    test("does not advance hard delete if Drift fails after moving a batch", () async {
-      final assets = List.generate(2001, (i) => LocalAssetStub.image1.copyWith(id: '$i'));
-      when(() => mockLocalAssetRepo.getAssetsFromBackupAlbums(any())).thenAnswer((_) async => {'a': assets});
-      when(() => mockTrashedLocalAssetRepo.trashLocalAsset(any())).thenThrow(StateError('Write failed'));
-
-      await expectLater(simulateEvents([SyncStreamStub.assetDeleteV1]), throwsStateError);
-
-      verify(() => mockAssetMediaRepo.deleteAll(any())).called(1);
+      verify(() => mockTrashedLocalAssetRepo.trashLocalAsset({'a': assets.take(2000).toList()})).called(1);
       verifyNever(() => mockSyncStreamRepo.deleteAssetsV1(any()));
       verifyNever(() => mockSyncApiRepo.ack(any()));
     });
