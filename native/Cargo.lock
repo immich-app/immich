@@ -227,7 +227,7 @@ dependencies = [
 name = "codecs"
 version = "0.1.0"
 dependencies = [
- "jxl 0.8.0 (git+https://github.com/libjxl/jxl-rs?rev=0ee37c8edbdae88c3d3e523e663f2e864ff1257d)",
+ "jxl 0.8.0 (git+https://github.com/libjxl/jxl-rs?rev=bb59aeef1314b6e79e4e371864a510e8c8ba734c)",
  "libc",
  "moxcms 0.9.3",
  "mp4parse",
@@ -687,13 +687,13 @@ dependencies = [
 [[package]]
 name = "jxl"
 version = "0.8.0"
-source = "git+https://github.com/libjxl/jxl-rs?rev=0ee37c8edbdae88c3d3e523e663f2e864ff1257d#0ee37c8edbdae88c3d3e523e663f2e864ff1257d"
+source = "git+https://github.com/libjxl/jxl-rs?rev=bb59aeef1314b6e79e4e371864a510e8c8ba734c#bb59aeef1314b6e79e4e371864a510e8c8ba734c"
 dependencies = [
  "array-init",
  "byteorder",
- "jxl_macros 0.8.0 (git+https://github.com/libjxl/jxl-rs?rev=0ee37c8edbdae88c3d3e523e663f2e864ff1257d)",
- "jxl_simd 0.8.0 (git+https://github.com/libjxl/jxl-rs?rev=0ee37c8edbdae88c3d3e523e663f2e864ff1257d)",
- "jxl_transforms 0.8.0 (git+https://github.com/libjxl/jxl-rs?rev=0ee37c8edbdae88c3d3e523e663f2e864ff1257d)",
+ "jxl_macros 0.8.0 (git+https://github.com/libjxl/jxl-rs?rev=bb59aeef1314b6e79e4e371864a510e8c8ba734c)",
+ "jxl_simd 0.8.0 (git+https://github.com/libjxl/jxl-rs?rev=bb59aeef1314b6e79e4e371864a510e8c8ba734c)",
+ "jxl_transforms 0.8.0 (git+https://github.com/libjxl/jxl-rs?rev=bb59aeef1314b6e79e4e371864a510e8c8ba734c)",
  "num-derive 0.5.1",
  "num-traits",
  "thiserror",
@@ -717,7 +717,7 @@ dependencies = [
 [[package]]
 name = "jxl_macros"
 version = "0.8.0"
-source = "git+https://github.com/libjxl/jxl-rs?rev=0ee37c8edbdae88c3d3e523e663f2e864ff1257d#0ee37c8edbdae88c3d3e523e663f2e864ff1257d"
+source = "git+https://github.com/libjxl/jxl-rs?rev=bb59aeef1314b6e79e4e371864a510e8c8ba734c#bb59aeef1314b6e79e4e371864a510e8c8ba734c"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -737,7 +737,7 @@ dependencies = [
 [[package]]
 name = "jxl_simd"
 version = "0.8.0"
-source = "git+https://github.com/libjxl/jxl-rs?rev=0ee37c8edbdae88c3d3e523e663f2e864ff1257d#0ee37c8edbdae88c3d3e523e663f2e864ff1257d"
+source = "git+https://github.com/libjxl/jxl-rs?rev=bb59aeef1314b6e79e4e371864a510e8c8ba734c#bb59aeef1314b6e79e4e371864a510e8c8ba734c"
 
 [[package]]
 name = "jxl_simd"
@@ -747,9 +747,9 @@ source = "git+https://github.com/libjxl/jxl-rs?rev=ec28da9a904112d1838a0a838a054
 [[package]]
 name = "jxl_transforms"
 version = "0.8.0"
-source = "git+https://github.com/libjxl/jxl-rs?rev=0ee37c8edbdae88c3d3e523e663f2e864ff1257d#0ee37c8edbdae88c3d3e523e663f2e864ff1257d"
+source = "git+https://github.com/libjxl/jxl-rs?rev=bb59aeef1314b6e79e4e371864a510e8c8ba734c#bb59aeef1314b6e79e4e371864a510e8c8ba734c"
 dependencies = [
- "jxl_simd 0.8.0 (git+https://github.com/libjxl/jxl-rs?rev=0ee37c8edbdae88c3d3e523e663f2e864ff1257d)",
+ "jxl_simd 0.8.0 (git+https://github.com/libjxl/jxl-rs?rev=bb59aeef1314b6e79e4e371864a510e8c8ba734c)",
 ]
 
 [[package]]
@@ -1009,7 +1009,7 @@ name = "native_core"
 version = "0.1.0"
 dependencies = [
  "codecs",
- "jxl 0.8.0 (git+https://github.com/libjxl/jxl-rs?rev=0ee37c8edbdae88c3d3e523e663f2e864ff1257d)",
+ "jxl 0.8.0 (git+https://github.com/libjxl/jxl-rs?rev=bb59aeef1314b6e79e4e371864a510e8c8ba734c)",
  "moxcms 0.9.3",
  "napi",
  "napi-derive",
