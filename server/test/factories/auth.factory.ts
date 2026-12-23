@@ -1,4 +1,5 @@
 import { AuthDto } from 'src/dtos/auth.dto.js';
+import { Permission } from 'src/enum.js';
 import { ApiKeyFactory } from 'test/factories/api-key.factory.js';
 import { build } from 'test/factories/builder.factory.js';
 import { SharedLinkFactory } from 'test/factories/shared-link.factory.js';
@@ -35,7 +36,13 @@ export class AuthFactory {
   }
 
   session(dto: Partial<AuthDto['session']> = {}) {
-    this.#session = { id: newUuid(), hasElevatedPermission: false, explicit: false, ...dto };
+    this.#session = {
+      id: newUuid(),
+      hasElevatedPermission: false,
+      explicit: false,
+      permissions: [Permission.All],
+      ...dto,
+    };
     return this;
   }
 

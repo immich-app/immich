@@ -85,8 +85,10 @@ describe(AuthService.name, () => {
         isAdmin: user.isAdmin,
         isOnboarded: false,
         shouldChangePassword: user.shouldChangePassword,
+        permissions: [Permission.All],
       });
 
+      expect(mocks.session.create).toHaveBeenCalledWith(expect.objectContaining({ permissions: [Permission.All] }));
       expect(mocks.user.getByEmail).toHaveBeenCalledTimes(1);
     });
   });
@@ -379,6 +381,7 @@ describe(AuthService.name, () => {
         pinExpiresAt: null,
         appVersion: null,
         oauthSid: null,
+        permissions: [Permission.All],
       };
 
       mocks.session.getByToken.mockResolvedValue(sessionWithToken);
@@ -395,6 +398,7 @@ describe(AuthService.name, () => {
           id: session.id,
           hasElevatedPermission: false,
           explicit: true,
+          permissions: [Permission.All],
         },
       });
     });
@@ -547,6 +551,7 @@ describe(AuthService.name, () => {
         pinExpiresAt: null,
         appVersion: null,
         oauthSid: null,
+        permissions: [Permission.All],
       };
 
       mocks.session.getByToken.mockResolvedValue(sessionWithToken);
@@ -563,6 +568,7 @@ describe(AuthService.name, () => {
           id: session.id,
           hasElevatedPermission: false,
           explicit: false,
+          permissions: [Permission.All],
         },
       });
     });
@@ -579,6 +585,7 @@ describe(AuthService.name, () => {
           user: UserFactory.create(),
           pinExpiresAt: null,
           appVersion: null,
+          permissions: [Permission.All],
         });
       });
 
@@ -650,6 +657,7 @@ describe(AuthService.name, () => {
         pinExpiresAt: null,
         appVersion: null,
         oauthSid: null,
+        permissions: [Permission.All],
       };
 
       mocks.session.getByToken.mockResolvedValue(sessionWithToken);
@@ -673,6 +681,7 @@ describe(AuthService.name, () => {
         pinExpiresAt: null,
         appVersion: null,
         oauthSid: null,
+        permissions: [Permission.All],
       };
 
       mocks.session.getByToken.mockResolvedValue(sessionWithToken);
@@ -687,6 +696,53 @@ describe(AuthService.name, () => {
       ).resolves.toBeDefined();
 
       expect(mocks.session.update).toHaveBeenCalled();
+    });
+  });
+
+  describe('validate - session permissions', () => {
+    const authenticate = (permissions: Permission[], permission?: Permission | false) => {
+      const session = SessionFactory.create({ permissions });
+      mocks.session.getByToken.mockResolvedValue({
+        id: session.id,
+        updatedAt: session.updatedAt,
+        user: UserFactory.create(),
+        pinExpiresAt: null,
+        appVersion: null,
+        permissions: session.permissions,
+      });
+
+      return sut.authenticate({
+        headers: {},
+        queryParams: { sessionKey: 'auth_token' },
+        metadata: { adminRoute: false, sharedLinkRoute: false, uri: 'test', permission },
+      });
+    };
+
+    it('should allow a route the session has permission for', async () => {
+      await expect(authenticate([Permission.AssetView], Permission.AssetView)).resolves.toEqual(
+        expect.objectContaining({ session: expect.objectContaining({ permissions: [Permission.AssetView] }) }),
+      );
+    });
+
+    it.each([Permission.AssetRead, Permission.AssetDownload, Permission.ApiKeyCreate, Permission.SessionCreate])(
+      'should reject a route that requires %s when the session can only view assets',
+      async (permission) => {
+        const result = authenticate([Permission.AssetView], permission);
+
+        await expect(result).rejects.toBeInstanceOf(ForbiddenException);
+        await expect(result).rejects.toThrow(`Missing required permission: ${permission}`);
+      },
+    );
+
+    it('should require the all permission on routes without a permission', async () => {
+      const result = authenticate([Permission.AssetView]);
+
+      await expect(result).rejects.toBeInstanceOf(ForbiddenException);
+      await expect(result).rejects.toThrow('Missing required permission: all');
+    });
+
+    it('should not require any permission when metadata is set to `false`', async () => {
+      await expect(authenticate([Permission.AssetView], false)).resolves.toBeDefined();
     });
   });
 

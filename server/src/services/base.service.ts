@@ -6,7 +6,7 @@ import { StorageCore } from 'src/cores/storage.core.js';
 import { AuthSharedLink, UserAdmin } from 'src/database.js';
 import { mapLoginResponse } from 'src/dtos/auth.dto.js';
 import { SystemConfig } from 'src/dtos/config.dto.js';
-import { SystemMetadataKey } from 'src/enum.js';
+import { Permission, SystemMetadataKey } from 'src/enum.js';
 import { AccessRepository } from 'src/repositories/access.repository.js';
 import { ActivityRepository } from 'src/repositories/activity.repository.js';
 import { AlbumUserRepository } from 'src/repositories/album-user.repository.js';
@@ -401,6 +401,7 @@ export class BaseService {
   ) {
     const token = this.cryptoRepository.randomBytesAsText(32);
     const hashed = this.cryptoRepository.hashSha256(token);
+    const permissions = [Permission.All];
 
     await this.sessionRepository.create({
       token: hashed,
@@ -410,6 +411,7 @@ export class BaseService {
       userId: user.id,
       oauthSid: oauthSid ?? null,
       oauthBearerToken: oauthBearerToken ?? null,
+      permissions,
     });
 
     this.logger.debug(
@@ -421,7 +423,7 @@ export class BaseService {
       })}`,
     );
 
-    return mapLoginResponse(user, token);
+    return mapLoginResponse(user, token, permissions);
   }
 
   protected async addToSharedLink(sharedLink: AuthSharedLink, assetId: string) {

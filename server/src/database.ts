@@ -232,6 +232,7 @@ export type AuthSession = {
   id: string;
   hasElevatedPermission: boolean;
   explicit: boolean;
+  permissions: Permission[];
 };
 
 export type Partner = {
@@ -270,6 +271,7 @@ export type Session = {
   appVersion: string | null;
   pinExpiresAt: Date | null;
   isPendingSyncReset: boolean;
+  permissions: Permission[];
 };
 
 export type Exif = Omit<
@@ -417,7 +419,7 @@ export const columns = {
   ],
   authUser: ['user.id', 'user.name', 'user.email', 'user.isAdmin', 'user.quotaUsageInBytes', 'user.quotaSizeInBytes'],
   authApiKey: ['api_key.id', 'api_key.permissions'],
-  authSession: ['session.id', 'session.updatedAt', 'session.pinExpiresAt', 'session.appVersion'],
+  authSession: ['session.id', 'session.updatedAt', 'session.pinExpiresAt', 'session.appVersion', 'session.permissions'],
   user: userColumns,
   user2: user2Columns,
   userPrefix: [

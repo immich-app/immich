@@ -1,4 +1,5 @@
 import { Selectable } from 'kysely';
+import { Permission } from 'src/enum.js';
 import { SessionTable } from 'src/schema/tables/session.table.js';
 import { SessionLike } from 'test/factories/types.js';
 import { newDate, newUuid, newUuidV7 } from 'test/small.factory.js';
@@ -27,6 +28,7 @@ export class SessionFactory {
       userId: newUuid(),
       oauthSid: newUuid(),
       oauthBearerToken: 'oauth-bearer-token',
+      permissions: [Permission.All],
       ...dto,
     });
   }
