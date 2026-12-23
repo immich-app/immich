@@ -117,7 +117,7 @@ const SignUpSchema = LoginCredentialSchema.extend({
 }).meta({ id: 'SignUpDto' });
 
 const PinCodeResetSchema = z.object({
-  pinCode: z.string().regex(pinCodeRegex).optional().describe('New PIN code (4-6 digits)').meta({ example: '123456' }),
+  pinCode: z.string().regex(pinCodeRegex).optional().describe('New PIN code (6 digits)').meta({ example: '123456' }),
   password: z
     .string()
     .min(1)
@@ -129,7 +129,7 @@ const PinCodeResetSchema = z.object({
 const SessionUnlockSchema = PinCodeResetSchema.meta({ id: 'SessionUnlockDto' });
 
 const PinCodeChangeSchema = PinCodeResetSchema.extend({
-  newPinCode: z.string().regex(pinCodeRegex).describe('New PIN code (4-6 digits)'),
+  newPinCode: z.string().regex(pinCodeRegex).describe('New PIN code (6 digits)').meta({ example: '123456' }),
 }).meta({ id: 'PinCodeChangeDto' });
 
 export class LoginCredentialDto extends createZodDto(LoginCredentialSchema) {}

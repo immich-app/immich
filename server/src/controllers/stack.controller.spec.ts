@@ -37,8 +37,8 @@ describe(StackController.name, () => {
       expect(status).toBe(400);
       expect(body).toEqual(
         errorDto.validationError([
-          { path: ['assetIds', 0], message: 'Invalid UUID' },
-          { path: ['assetIds', 1], message: 'Invalid UUID' },
+          { path: ['assetIds', '0'], message: 'Invalid UUID' },
+          { path: ['assetIds', '1'], message: 'Invalid UUID' },
         ]),
       );
     });

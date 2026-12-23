@@ -86,7 +86,7 @@ describe('fileUploader error handling', () => {
 
   test('uploads the file when the duplicate check fails', async ({ api, logger }) => {
     authManager.setUser(mockUserObject);
-    api.on({ checkBulkUpload: () => ({ status: 500, json: { message: 'Server error', statusCode: 500 } }) });
+    api.on({ checkBulkUpload: () => ({ status: 500, json: { message: 'Server error' } }) });
     vi.mocked(uploadRequest).mockResolvedValue({ status: 201, data: mockUploadResponse });
 
     await fileUploadHandler({ files: [newFile()] });

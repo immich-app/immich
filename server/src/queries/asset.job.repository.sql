@@ -46,9 +46,7 @@ select
         select
           "asset_exif"."assetId",
           "asset_exif"."autoStackId",
-          "asset_exif"."bitsPerSample",
           "asset_exif"."city",
-          "asset_exif"."colorspace",
           "asset_exif"."country",
           "asset_exif"."dateTimeOriginal",
           "asset_exif"."description",
@@ -68,7 +66,6 @@ select
           "asset_exif"."model",
           "asset_exif"."modifyDate",
           "asset_exif"."orientation",
-          "asset_exif"."profileDescription",
           "asset_exif"."projectionType",
           "asset_exif"."rating",
           "asset_exif"."state",
@@ -290,9 +287,7 @@ select
         select
           "asset_exif"."assetId",
           "asset_exif"."autoStackId",
-          "asset_exif"."bitsPerSample",
           "asset_exif"."city",
-          "asset_exif"."colorspace",
           "asset_exif"."country",
           "asset_exif"."dateTimeOriginal",
           "asset_exif"."description",
@@ -312,7 +307,6 @@ select
           "asset_exif"."model",
           "asset_exif"."modifyDate",
           "asset_exif"."orientation",
-          "asset_exif"."profileDescription",
           "asset_exif"."projectionType",
           "asset_exif"."rating",
           "asset_exif"."state",
@@ -341,6 +335,7 @@ select
           "asset_video"."frameCount",
           "asset_exif"."fps" as "frameRate",
           "asset_video"."timeBase",
+          "asset_video"."timeBaseNum",
           case
             when "asset_exif"."orientation" = '6' then -90
             when "asset_exif"."orientation" = '8' then 90
@@ -542,9 +537,7 @@ select
         select
           "asset_exif"."assetId",
           "asset_exif"."autoStackId",
-          "asset_exif"."bitsPerSample",
           "asset_exif"."city",
-          "asset_exif"."colorspace",
           "asset_exif"."country",
           "asset_exif"."dateTimeOriginal",
           "asset_exif"."description",
@@ -564,7 +557,6 @@ select
           "asset_exif"."model",
           "asset_exif"."modifyDate",
           "asset_exif"."orientation",
-          "asset_exif"."profileDescription",
           "asset_exif"."projectionType",
           "asset_exif"."rating",
           "asset_exif"."state",
@@ -784,6 +776,7 @@ select
           "asset_video"."frameCount",
           "asset_exif"."fps" as "frameRate",
           "asset_video"."timeBase",
+          "asset_video"."timeBaseNum",
           case
             when "asset_exif"."orientation" = '6' then -90
             when "asset_exif"."orientation" = '8' then 90
@@ -992,3 +985,19 @@ from
   "asset"
 where
   "asset"."deletedAt" is null
+
+-- AssetJobRepository.getForAssetUploadCleanupJob
+select
+  "path"
+from
+  "asset_upload"
+where
+  "id" = $1
+
+-- AssetJobRepository.streamForAssetUploadCleanupJob
+select
+  "id"
+from
+  "asset_upload"
+where
+  "createdAt" < $1

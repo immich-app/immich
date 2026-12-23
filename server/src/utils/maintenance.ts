@@ -45,7 +45,7 @@ export async function detectPriorInstall(
           await storageRepository.readFile(filename);
           isReadable = true;
 
-          await storageRepository.overwriteFile(filename, Buffer.from(Date.now().toString()));
+          await storageRepository.overwriteFile(filename, Buffer.from(String(Date.now())));
           isWritable = true;
         } catch {
           // no-op

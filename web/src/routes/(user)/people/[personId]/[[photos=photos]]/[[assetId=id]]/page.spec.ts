@@ -168,7 +168,7 @@ test('unfavorites the person', async ({ data, router, render, settle, api, app }
 
 test('shows an error when favoriting fails', async ({ data, router, render, settle, api, app, logger }) => {
   const person = factory.person({ name: 'Alice' });
-  api.on({ updatePerson: () => ({ status: 500, json: { message: 'Server error', statusCode: 500 } }) });
+  api.on({ updatePerson: () => ({ status: 500, json: { message: 'Server error' } }) });
   await showPerson({ data, router, render, settle }, person);
 
   await app.person.menuButton.click();

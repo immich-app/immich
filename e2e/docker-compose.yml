@@ -1,11 +1,17 @@
 name: immich-e2e
 
+# hash is the sha256 of the build-args in docker.yml
+x-server-build-cache: &server-build-cache
+  - type=registry,ref=ghcr.io/immich-app/immich-server-build-cache:linux-amd64-cc099f297acd18c924b35ece3245215b53d106eb2518e3af6415931d055746cd-main
+  - type=registry,ref=ghcr.io/immich-app/immich-server-build-cache:linux-arm64-cc099f297acd18c924b35ece3245215b53d106eb2518e3af6415931d055746cd-main
+
 services:
   e2e-auth-server:
     container_name: immich-e2e-auth-server
     build:
       context: ../
       dockerfile: packages/e2e-auth-server/Dockerfile
+      cache_from: *server-build-cache
     ports:
       - 2286:2286
 
@@ -15,10 +21,7 @@ services:
     build:
       context: ../
       dockerfile: server/Dockerfile
-      cache_from:
-        # hash is the sha256 of the build-args in docker.yml
-        - type=registry,ref=ghcr.io/immich-app/immich-server-build-cache:linux-amd64-cc099f297acd18c924b35ece3245215b53d106eb2518e3af6415931d055746cd-main
-        - type=registry,ref=ghcr.io/immich-app/immich-server-build-cache:linux-arm64-cc099f297acd18c924b35ece3245215b53d106eb2518e3af6415931d055746cd-main
+      cache_from: *server-build-cache
       args:
         - BUILD_ID=1234567890
         - BUILD_IMAGE=e2e
@@ -46,14 +49,14 @@ services:
 
   redis:
     container_name: immich-e2e-redis
-    image: ghcr.io/valkey-io/valkey:9@sha256:1b0f8bddc9e92cfb06880738844dcfab84133c7b6a4825f5379cfcd7b8d53c70
+    image: ghcr.io/valkey-io/valkey:9@sha256:4f4df4329a2987d49cc51196136f523cbba2f8bd331cca23a7d85ca058e2d28d
     healthcheck:
       test: redis-cli ping || exit 1
 
   database:
     container_name: immich-e2e-postgres
-    image: ghcr.io/immich-app/postgres:14-vectorchord0.4.3-pgvectors0.2.0@sha256:bcf63357191b76a916ae5eb93464d65c07511da41e3bf7a8416db519b40b1c23
-    command: -c fsync=off -c shared_preload_libraries=vchord.so -c config_file=/var/lib/postgresql/data/postgresql.conf
+    image: ghcr.io/immich-app/postgres:19-vectorchord1.5.0@sha256:a1c18549fff597b92a7b7dbe25aac3f0a284195b2ca49d89a5fb15a1a226e0c3
+    command: -c fsync=off -c shared_preload_libraries=vchord.so
     environment:
       POSTGRES_PASSWORD: postgres
       POSTGRES_USER: postgres

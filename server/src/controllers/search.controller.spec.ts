@@ -141,7 +141,7 @@ describe(SearchController.name, () => {
         .send({ filter: { or: [{ or: [{ city: { eq: 'Oslo' } }] }] } });
       expect(status).toBe(400);
       expect(body).toEqual(
-        errorDto.validationError([{ path: ['filter', 'or', 0], message: 'Unrecognized key: "or"' }]),
+        errorDto.validationError([{ path: ['filter', 'or', '0'], message: 'Unrecognized key: "or"' }]),
       );
     });
 
@@ -151,7 +151,9 @@ describe(SearchController.name, () => {
         .send({ filter: { or: [{}] } });
       expect(status).toBe(400);
       expect(body).toEqual(
-        errorDto.validationError([{ path: ['filter', 'or', 0], message: 'At least one filter condition is required' }]),
+        errorDto.validationError([
+          { path: ['filter', 'or', '0'], message: 'At least one filter condition is required' },
+        ]),
       );
     });
 

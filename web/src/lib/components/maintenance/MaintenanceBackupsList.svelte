@@ -1,12 +1,11 @@
 <script lang="ts">
-  import HeaderActionButton from '#lib/components/HeaderActionButton.svelte';
   import OnEvents from '#lib/components/OnEvents.svelte';
   import MaintenanceBackupEntry from '#lib/components/maintenance/MaintenanceBackupEntry.svelte';
   import { createQuery } from '#lib/queries/client.ts';
   import { getDatabaseBackupsQuery } from '#lib/queries/database-backup.query.ts';
   import { getDatabaseBackupDateTime, handleUploadDatabaseBackup } from '#lib/services/database-backups.service.ts';
   import type { DatabaseBackupDto } from '@immich/sdk';
-  import { Card, CardBody, HStack, Icon, ProgressBar, Stack, Text } from '@immich/ui';
+  import { ActionButton, Card, CardBody, HStack, Icon, ProgressBar, Stack, Text } from '@immich/ui';
   import { mdiCalendar, mdiTrayArrowUp } from '@mdi/js';
   import { DateTime } from 'luxon';
   import { t } from 'svelte-i18n';
@@ -80,7 +79,8 @@
             <Icon icon={mdiTrayArrowUp} size="20" class="text-muted"></Icon>
             <Text class="grow">{$t('admin.maintenance_upload_backup')}</Text>
           </div>
-          <HeaderActionButton
+          <ActionButton
+            type="button"
             action={{
               color: 'primary',
               title: $t('select_from_computer'),

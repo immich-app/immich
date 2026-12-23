@@ -1,5 +1,3 @@
-import { ShallowDehydrateObject } from 'kysely';
-import { Exif } from 'src/database.js';
 import { AssetEditAction } from 'src/dtos/editing.dto.js';
 import {
   AssetFileType,
@@ -423,53 +421,13 @@ describe(MediaService.name, () => {
       });
     });
 
-    it('should generate P3 thumbnails for a wide gamut image', async () => {
-      const asset = AssetFactory.from()
-        .exif({ profileDescription: 'Adobe RGB', bitsPerSample: 14 })
-        .files([AssetFileType.Preview, AssetFileType.Thumbnail])
-        .build();
+    it('should save the thumbhash and files of an image', async () => {
+      const asset = AssetFactory.from().exif().files([AssetFileType.Preview, AssetFileType.Thumbnail]).build();
       mocks.assetJob.getForGenerateThumbnailJob.mockResolvedValue(getForGenerateThumbnail(asset));
       const thumbhashBuffer = Buffer.from('a thumbhash', 'utf8');
       mocks.media.generateThumbhash.mockResolvedValue(thumbhashBuffer);
 
       await sut.handleGenerateThumbnails({ id: asset.id });
-
-      expect(mocks.storage.mkdirSync).toHaveBeenCalledWith(expect.any(String));
-
-      expect(mocks.media.decodeImage).toHaveBeenCalledOnce();
-      expect(mocks.media.decodeImage).toHaveBeenCalledWith(asset.originalPath, {
-        profile: Colorspace.P3,
-        strict: true,
-        size: 1440,
-      });
-
-      expect(mocks.media.generateThumbnail).toHaveBeenCalledTimes(2);
-      expect(mocks.media.generateThumbnail).toHaveBeenCalledWith(
-        rawBuffer,
-        {
-          format: ImageFormat.Jpeg,
-          size: 1440,
-          quality: 80,
-          progressive: false,
-          effort: ImageEffort.Medium,
-          edits: [],
-          decodingTier: 0,
-        },
-        expect.any(String),
-      );
-      expect(mocks.media.generateThumbnail).toHaveBeenCalledWith(
-        rawBuffer,
-        {
-          format: ImageFormat.Webp,
-          size: 360,
-          quality: 80,
-          progressive: false,
-          effort: ImageEffort.Medium,
-          edits: [],
-          decodingTier: 4,
-        },
-        expect.any(String),
-      );
 
       expect(mocks.media.generateThumbhash).toHaveBeenCalledOnce();
       expect(mocks.media.generateThumbhash).toHaveBeenCalledWith(rawBuffer, {
@@ -775,7 +733,7 @@ describe(MediaService.name, () => {
       expect(mocks.storage.mkdirSync).toHaveBeenCalledWith(expect.any(String));
       expect(mocks.media.decodeImage).toHaveBeenCalledOnce();
       expect(mocks.media.decodeImage).toHaveBeenCalledWith(asset.originalPath, {
-        profile: Colorspace.Srgb,
+        profile: Colorspace.P3,
         strict: true,
         size: 1440,
       });
@@ -823,7 +781,7 @@ describe(MediaService.name, () => {
       expect(mocks.storage.mkdirSync).toHaveBeenCalledWith(expect.any(String));
       expect(mocks.media.decodeImage).toHaveBeenCalledOnce();
       expect(mocks.media.decodeImage).toHaveBeenCalledWith(asset.originalPath, {
-        profile: Colorspace.Srgb,
+        profile: Colorspace.P3,
         strict: true,
         size: 1440,
       });
@@ -999,9 +957,7 @@ describe(MediaService.name, () => {
     });
 
     it('should extract embedded image if enabled and available', async () => {
-      const asset = AssetFactory.from({ originalFileName: 'file.dng' })
-        .exif({ fileSizeInByte: 5000, profileDescription: 'Adobe RGB', bitsPerSample: 14, orientation: undefined })
-        .build();
+      const asset = AssetFactory.from({ originalFileName: 'file.dng' }).exif({ orientation: undefined }).build();
       mocks.media.getEmbeddedImages.mockResolvedValue([{ tag: 'JpgFromRaw', buffer: extractedBuffer }]);
       mocks.media.getImageMetadata.mockResolvedValue({ width: 3840, height: 2160 });
       mocks.systemMetadata.get.mockResolvedValue({ image: { extractEmbedded: true } });
@@ -1018,9 +974,7 @@ describe(MediaService.name, () => {
     });
 
     it('should resize original image if embedded image is too small', async () => {
-      const asset = AssetFactory.from({ originalFileName: 'file.dng' })
-        .exif({ fileSizeInByte: 5000, profileDescription: 'Adobe RGB', bitsPerSample: 14, orientation: undefined })
-        .build();
+      const asset = AssetFactory.from({ originalFileName: 'file.dng' }).exif().build();
       mocks.media.getEmbeddedImages.mockResolvedValue([{ tag: 'JpgFromRaw', buffer: extractedBuffer }]);
       mocks.media.getImageMetadata.mockResolvedValue({ width: 1000, height: 1000 });
       mocks.systemMetadata.get.mockResolvedValue({ image: { extractEmbedded: true } });
@@ -1036,9 +990,7 @@ describe(MediaService.name, () => {
     });
 
     it('should resize original image if embedded image not found', async () => {
-      const asset = AssetFactory.from({ originalFileName: 'file.dng' })
-        .exif({ fileSizeInByte: 5000, profileDescription: 'Adobe RGB', bitsPerSample: 14, orientation: undefined })
-        .build();
+      const asset = AssetFactory.from({ originalFileName: 'file.dng' }).exif().build();
       mocks.systemMetadata.get.mockResolvedValue({ image: { extractEmbedded: true } });
       mocks.assetJob.getForGenerateThumbnailJob.mockResolvedValue(getForGenerateThumbnail(asset));
 
@@ -1053,9 +1005,7 @@ describe(MediaService.name, () => {
     });
 
     describe('embedded image selection', () => {
-      const asset = AssetFactory.from({ originalFileName: 'file.dng' })
-        .exif({ fileSizeInByte: 5000, profileDescription: 'Adobe RGB', bitsPerSample: 14, orientation: undefined })
-        .build();
+      const asset = AssetFactory.from({ originalFileName: 'file.dng' }).exif().build();
       const smaller = Buffer.from('smaller');
       const large = Buffer.from('large');
 
@@ -1143,9 +1093,7 @@ describe(MediaService.name, () => {
     });
 
     it('should resize original image if embedded image extraction is not enabled', async () => {
-      const asset = AssetFactory.from({ originalFileName: 'file.dng' })
-        .exif({ fileSizeInByte: 5000, profileDescription: 'Adobe RGB', bitsPerSample: 14, orientation: undefined })
-        .build();
+      const asset = AssetFactory.from({ originalFileName: 'file.dng' }).exif().build();
       mocks.systemMetadata.get.mockResolvedValue({ image: { extractEmbedded: false } });
       mocks.assetJob.getForGenerateThumbnailJob.mockResolvedValue(getForGenerateThumbnail(asset));
 
@@ -1162,9 +1110,7 @@ describe(MediaService.name, () => {
 
     it('should process invalid images if enabled', async () => {
       vi.stubEnv('IMMICH_PROCESS_INVALID_IMAGES', 'true');
-      const asset = AssetFactory.from({ originalFileName: 'file.dng' })
-        .exif({ fileSizeInByte: 5000, profileDescription: 'Adobe RGB', bitsPerSample: 14, orientation: undefined })
-        .build();
+      const asset = AssetFactory.from({ originalFileName: 'file.dng' }).exif().build();
 
       mocks.assetJob.getForGenerateThumbnailJob.mockResolvedValue(getForGenerateThumbnail(asset));
 
@@ -1180,9 +1126,7 @@ describe(MediaService.name, () => {
     });
 
     it('should extract full-size JPEG preview from RAW', async () => {
-      const asset = AssetFactory.from({ originalFileName: 'file.dng' })
-        .exif({ fileSizeInByte: 5000, profileDescription: 'Adobe RGB', bitsPerSample: 14, orientation: undefined })
-        .build();
+      const asset = AssetFactory.from({ originalFileName: 'file.dng' }).exif({ orientation: undefined }).build();
 
       mocks.systemMetadata.get.mockResolvedValue({
         image: { fullsize: { enabled: true, format: ImageFormat.Webp }, extractEmbedded: true },
@@ -1217,9 +1161,7 @@ describe(MediaService.name, () => {
     });
 
     it('should convert full-size WEBP preview from JXL preview of RAW', async () => {
-      const asset = AssetFactory.from({ originalFileName: 'file.dng' })
-        .exif({ fileSizeInByte: 5000, profileDescription: 'Adobe RGB', bitsPerSample: 14, orientation: undefined })
-        .build();
+      const asset = AssetFactory.from({ originalFileName: 'file.dng' }).exif({ orientation: undefined }).build();
 
       mocks.systemMetadata.get.mockResolvedValue({
         image: { fullsize: { enabled: true, format: ImageFormat.Webp }, extractEmbedded: true },
@@ -1241,6 +1183,8 @@ describe(MediaService.name, () => {
         fullsizeBuffer,
         {
           format: ImageFormat.Webp,
+          size: 16_383,
+          fit: 'inside',
           quality: 80,
           progressive: false,
           effort: ImageEffort.Medium,
@@ -1265,9 +1209,7 @@ describe(MediaService.name, () => {
     });
 
     it('should generate full-size preview directly from RAW images when extractEmbedded is false', async () => {
-      const asset = AssetFactory.from({ originalFileName: 'file.dng' })
-        .exif({ fileSizeInByte: 5000, profileDescription: 'Adobe RGB', bitsPerSample: 14, orientation: undefined })
-        .build();
+      const asset = AssetFactory.from({ originalFileName: 'file.dng' }).exif().build();
 
       mocks.systemMetadata.get.mockResolvedValue({ image: { fullsize: { enabled: true }, extractEmbedded: false } });
       mocks.media.getEmbeddedImages.mockResolvedValue([{ tag: 'JpgFromRaw', buffer: extractedBuffer }]);
@@ -1287,6 +1229,7 @@ describe(MediaService.name, () => {
         rawBuffer,
         {
           format: ImageFormat.Jpeg,
+          fit: 'inside',
           quality: 80,
           progressive: false,
           effort: ImageEffort.Medium,
@@ -1315,13 +1258,7 @@ describe(MediaService.name, () => {
       mocks.media.getEmbeddedImages.mockResolvedValue([{ tag: 'JpgFromRaw', buffer: extractedBuffer }]);
       mocks.media.getImageMetadata.mockResolvedValue({ width: 3840, height: 2160 });
       // HEIF/HIF image taken by cameras are not web-friendly, only has limited support on Safari.
-      const asset = AssetFactory.from({ originalFileName: 'image.hif' })
-        .exif({
-          fileSizeInByte: 5000,
-          profileDescription: 'Adobe RGB',
-          bitsPerSample: 14,
-        })
-        .build();
+      const asset = AssetFactory.from({ originalFileName: 'image.hif' }).exif().build();
       mocks.assetJob.getForGenerateThumbnailJob.mockResolvedValue(getForGenerateThumbnail(asset));
 
       await sut.handleGenerateThumbnails({ id: asset.id });
@@ -1337,6 +1274,7 @@ describe(MediaService.name, () => {
         rawBuffer,
         {
           format: ImageFormat.Jpeg,
+          fit: 'inside',
           quality: 80,
           progressive: false,
           effort: ImageEffort.Medium,
@@ -1358,7 +1296,7 @@ describe(MediaService.name, () => {
 
       expect(mocks.media.decodeImage).toHaveBeenCalledOnce();
       expect(mocks.media.decodeImage).toHaveBeenCalledWith(asset.originalPath, {
-        profile: Colorspace.Srgb,
+        profile: Colorspace.P3,
         strict: true,
         size: 1440,
       });
@@ -1378,10 +1316,7 @@ describe(MediaService.name, () => {
       mocks.media.copyTagGroup.mockResolvedValue(true);
 
       const asset = AssetFactory.from({ originalFileName: 'panorama.tif' })
-        .exif({
-          fileSizeInByte: 5000,
-          projectionType: 'EQUIRECTANGULAR',
-        })
+        .exif({ projectionType: 'EQUIRECTANGULAR' })
         .build();
 
       mocks.assetJob.getForGenerateThumbnailJob.mockResolvedValue(getForGenerateThumbnail(asset));
@@ -1390,7 +1325,7 @@ describe(MediaService.name, () => {
 
       expect(mocks.media.decodeImage).toHaveBeenCalledOnce();
       expect(mocks.media.decodeImage).toHaveBeenCalledWith(asset.originalPath, {
-        profile: Colorspace.Srgb,
+        profile: Colorspace.P3,
         orientation: undefined,
         strict: true,
         size: undefined,
@@ -1401,6 +1336,7 @@ describe(MediaService.name, () => {
         rawBuffer,
         {
           format: ImageFormat.Jpeg,
+          fit: 'inside',
           quality: 80,
           progressive: false,
           effort: ImageEffort.Medium,
@@ -1421,13 +1357,7 @@ describe(MediaService.name, () => {
       mocks.media.getEmbeddedImages.mockResolvedValue([{ tag: 'JpgFromRaw', buffer: extractedBuffer }]);
       mocks.media.getImageMetadata.mockResolvedValue({ width: 3840, height: 2160 });
       // HEIF/HIF image taken by cameras are not web-friendly, only has limited support on Safari.
-      const asset = AssetFactory.from({ originalFileName: 'image.hif' })
-        .exif({
-          fileSizeInByte: 5000,
-          profileDescription: 'Adobe RGB',
-          bitsPerSample: 14,
-        })
-        .build();
+      const asset = AssetFactory.from({ originalFileName: 'image.hif' }).exif().build();
       mocks.assetJob.getForGenerateThumbnailJob.mockResolvedValue(getForGenerateThumbnail(asset));
 
       await sut.handleGenerateThumbnails({ id: asset.id });
@@ -1443,6 +1373,8 @@ describe(MediaService.name, () => {
         rawBuffer,
         {
           format: ImageFormat.Webp,
+          size: 16_383,
+          fit: 'inside',
           quality: 90,
           progressive: false,
           effort: ImageEffort.Medium,
@@ -1459,13 +1391,7 @@ describe(MediaService.name, () => {
       });
       mocks.media.getEmbeddedImages.mockResolvedValue([{ tag: 'JpgFromRaw', buffer: extractedBuffer }]);
       mocks.media.getImageMetadata.mockResolvedValue({ width: 3840, height: 2160 });
-      const asset = AssetFactory.from({ originalFileName: 'image.hif' })
-        .exif({
-          fileSizeInByte: 5000,
-          profileDescription: 'Adobe RGB',
-          bitsPerSample: 14,
-        })
-        .build();
+      const asset = AssetFactory.from({ originalFileName: 'image.hif' }).exif().build();
       mocks.assetJob.getForGenerateThumbnailJob.mockResolvedValue(getForGenerateThumbnail(asset));
 
       await sut.handleGenerateThumbnails({ id: asset.id });
@@ -1554,6 +1480,29 @@ describe(MediaService.name, () => {
           ],
         }),
         expect.any(String),
+      );
+    });
+
+    it('should decode the embedded image at full size for edited raw images', async () => {
+      const asset = AssetFactory.from({ originalFileName: 'file.dng' })
+        .exif({ orientation: '6' })
+        .edit({ action: AssetEditAction.Crop, parameters: { height: 2230, width: 2230, x: 0, y: 823 } })
+        .build();
+      mocks.media.getEmbeddedImages.mockResolvedValue([{ tag: 'JpgFromRaw', buffer: extractedBuffer }]);
+      mocks.media.getImageMetadata.mockResolvedValue({ width: 4032, height: 3024 });
+      mocks.systemMetadata.get.mockResolvedValue({ image: { extractEmbedded: true } });
+      mocks.assetJob.getForGenerateThumbnailJob.mockResolvedValue(getForGenerateThumbnail(asset));
+
+      await sut.handleAssetEditThumbnailGeneration({ id: asset.id });
+
+      expect(mocks.media.decodeImage).toHaveBeenCalledWith(
+        extractedBuffer,
+        expect.objectContaining({ size: undefined }),
+      );
+      expect(mocks.media.generateThumbnail).toHaveBeenCalledWith(
+        fullsizeBuffer,
+        expect.objectContaining({ fit: 'inside', edits: [expect.objectContaining({ action: AssetEditAction.Crop })] }),
+        expect.stringContaining('fullsize'),
       );
     });
 
@@ -2230,7 +2179,7 @@ describe(MediaService.name, () => {
 
   describe('handleVideoConversion', () => {
     let asset: ReturnType<typeof AssetFactory.create> & {
-      videoStream: VideoStreamInfo & { timeBase: number };
+      videoStream: VideoStreamInfo & { timeBase: number; timeBaseNum: number };
       audioStream: AudioStreamInfo | null;
       format: VideoFormat;
     };
@@ -2442,25 +2391,64 @@ describe(MediaService.name, () => {
       );
     });
 
-    it.each([
-      { accel: TranscodeHardwareAcceleration.Nvenc, scaling: 'scale_cuda=-2:720' },
-      { accel: TranscodeHardwareAcceleration.Qsv, scaling: 'scale_qsv=-1:720' },
-      { accel: TranscodeHardwareAcceleration.Vaapi, scaling: 'scale_vaapi=-2:720' },
-      { accel: TranscodeHardwareAcceleration.Rkmpp, scaling: 'scale_rkrga=-2:720' },
-    ])('should scale rotated video by its stored dimensions when decoding with $accel', async ({ accel, scaling }) => {
-      mocks.assetJob.getForVideoConversion.mockResolvedValue({ ...asset, ...probeStub.videoStreamVertical2160p });
-      mocks.systemMetadata.get.mockResolvedValue({
-        ffmpeg: { accel, accelDecode: true, transcode: TranscodePolicy.Optimal },
+    describe('rotated video with hardware decoding', () => {
+      const { Nvenc, Qsv, Vaapi, Rkmpp } = TranscodeHardwareAcceleration;
+      const sdr = probeStub.videoStreamVertical2160p.videoStream!;
+      const hdr = { ...sdr, pixelFormat: 'yuv420p10le', colorTransfer: ColorTransfer.AribStdB67 };
+
+      const getCommand = async (accel: TranscodeHardwareAcceleration, videoStream: typeof sdr, ffmpeg = {}) => {
+        mocks.assetJob.getForVideoConversion.mockResolvedValue({
+          ...asset,
+          ...probeStub.videoStreamVertical2160p,
+          videoStream,
+        });
+        mocks.systemMetadata.get.mockResolvedValue({
+          ffmpeg: { accel, accelDecode: true, transcode: TranscodePolicy.All, ...ffmpeg },
+        });
+        await sut.handleVideoConversion({ id: 'video-id' });
+        const { inputOptions, outputOptions } = mocks.media.transcode.mock.calls[0][2];
+        return { inputOptions, filters: outputOptions[outputOptions.indexOf('-vf') + 1] };
+      };
+
+      it.each([
+        [Nvenc, 'scale_cuda=w=-2:h=720,transpose_cuda=dir=cclock'],
+        [Qsv, 'vpp_qsv=w=-1:h=720:transpose=cclock:scale_mode=hq'],
+        [Vaapi, 'scale_vaapi=w=-2:h=720:mode=hq,transpose_vaapi=dir=cclock'],
+        [Rkmpp, 'vpp_rkrga=w=-2:h=720:transpose=cclock:afbc=1:async_depth=4'],
+      ])('should scale by the stored dimensions and transpose with %s', async (accel, filters) => {
+        await expect(getCommand(accel, sdr)).resolves.toEqual({
+          inputOptions: expect.arrayContaining(['-display_rotation', '0']),
+          filters,
+        });
       });
-      await sut.handleVideoConversion({ id: 'video-id' });
-      expect(mocks.media.transcode).toHaveBeenCalledWith(
-        '/original/path.ext',
-        expect.any(String),
-        expect.objectContaining({
-          inputOptions: expect.arrayContaining(['-noautorotate']),
-          outputOptions: expect.arrayContaining([expect.stringContaining(scaling)]),
-        }),
-      );
+
+      it.each([
+        [Nvenc, /^scale_cuda=w=-2:h=720,tonemap_cuda=[^,]+,transpose_cuda=dir=cclock$/],
+        [Qsv, /^vpp_qsv=w=-1:h=720:transpose=cclock:[^,]+,hwmap=[^,]+,tonemap_opencl=[^,]+,hwmap=[^,]+,format=qsv$/],
+        [
+          Vaapi,
+          /^scale_vaapi=[^,]+,hwmap=[^,]+,tonemap_opencl=[^,]+,transpose_opencl=dir=cclock,hwmap=[^,]+,format=vaapi$/,
+        ],
+        [Rkmpp, /^vpp_rkrga=w=-2:h=720:transpose=cclock:format=p010:[^,]+,hwmap=[^,]+,tonemap_opencl=/],
+      ])('should transpose once when tone mapping with %s', async (accel, filters) => {
+        await expect(getCommand(accel, hdr)).resolves.toMatchObject({ filters: expect.stringMatching(filters) });
+      });
+
+      it.each([
+        [-90, 'clock'],
+        [180, 'reversal'],
+      ])('should map a rotation of %s to %s', async (rotation, direction) => {
+        const { filters } = await getCommand(Nvenc, { ...sdr, rotation });
+        expect(filters).toContain(`transpose_cuda=dir=${direction}`);
+      });
+
+      it('should keep the rotation when only transcoding audio', async () => {
+        const { inputOptions } = await getCommand(Nvenc, sdr, {
+          transcode: TranscodePolicy.Required,
+          acceptedAudioCodecs: [],
+        });
+        expect(inputOptions).toEqual([]);
+      });
     });
 
     it('should always scale video if height is uneven', async () => {
@@ -2585,7 +2573,7 @@ describe(MediaService.name, () => {
         expect.any(String),
         expect.objectContaining({
           inputOptions: expect.any(Array),
-          outputOptions: expect.arrayContaining(['-c:v', 'h264', '-c:a', 'copy']),
+          outputOptions: expect.arrayContaining(['-c:v', 'libx264', '-c:a', 'copy']),
           twoPass: false,
         }),
       );
@@ -2651,7 +2639,7 @@ describe(MediaService.name, () => {
         expect.any(String),
         expect.objectContaining({
           inputOptions: expect.any(Array),
-          outputOptions: expect.arrayContaining(['-c:v', 'h264', '-maxrate', '4500k', '-bufsize', '9000k']),
+          outputOptions: expect.arrayContaining(['-c:v', 'libx264', '-maxrate', '4500k', '-bufsize', '9000k']),
           twoPass: false,
         }),
       );
@@ -2666,7 +2654,7 @@ describe(MediaService.name, () => {
         expect.any(String),
         expect.objectContaining({
           inputOptions: expect.any(Array),
-          outputOptions: expect.arrayContaining(['-c:v', 'h264', '-maxrate', '4500k', '-bufsize', '9000k']),
+          outputOptions: expect.arrayContaining(['-c:v', 'libx264', '-maxrate', '4500k', '-bufsize', '9000k']),
           twoPass: false,
         }),
       );
@@ -2683,7 +2671,7 @@ describe(MediaService.name, () => {
           inputOptions: expect.any(Array),
           outputOptions: expect.arrayContaining([
             '-c:v',
-            'h264',
+            'libx264',
             '-b:v',
             '3104k',
             '-minrate',
@@ -2705,7 +2693,7 @@ describe(MediaService.name, () => {
         expect.any(String),
         expect.objectContaining({
           inputOptions: expect.any(Array),
-          outputOptions: expect.arrayContaining(['-c:v', 'h264', '-c:a', 'copy']),
+          outputOptions: expect.arrayContaining(['-c:v', 'libx264', '-c:a', 'copy']),
           twoPass: false,
         }),
       );
@@ -2762,7 +2750,7 @@ describe(MediaService.name, () => {
         expect.any(String),
         expect.objectContaining({
           inputOptions: expect.any(Array),
-          outputOptions: expect.arrayContaining(['-cpu-used', '2']),
+          outputOptions: expect.arrayContaining(['-c:v', 'libvpx-vp9', '-cpu-used', '2']),
           twoPass: false,
         }),
       );
@@ -2839,7 +2827,7 @@ describe(MediaService.name, () => {
           inputOptions: expect.any(Array),
           outputOptions: expect.arrayContaining([
             '-c:v',
-            'hevc',
+            'libx265',
             '-threads',
             '1',
             '-x265-params',
@@ -3181,11 +3169,12 @@ describe(MediaService.name, () => {
             'cuda',
             '-hwaccel_output_format',
             'cuda',
-            '-noautorotate',
+            '-display_rotation',
+            '0',
             '-threads',
             '1',
           ]),
-          outputOptions: expect.arrayContaining([expect.stringContaining('scale_cuda=-2:720:format=nv12')]),
+          outputOptions: expect.arrayContaining([expect.stringContaining('scale_cuda=w=-2:h=720')]),
           twoPass: false,
         }),
       );
@@ -3204,7 +3193,7 @@ describe(MediaService.name, () => {
           inputOptions: expect.arrayContaining(['-hwaccel', 'cuda', '-hwaccel_output_format', 'cuda']),
           outputOptions: expect.arrayContaining([
             expect.stringContaining(
-              'tonemap_cuda=desat=0:matrix=bt709:primaries=bt709:range=pc:tonemap=hable:tonemap_mode=lum:transfer=bt709:peak=100:format=nv12',
+              'tonemap_cuda=desat=0:format=nv12:matrix=bt709:primaries=bt709:transfer=bt709:range=pc:tonemap=hable:tonemap_mode=lum:peak=100',
             ),
           ]),
           twoPass: false,
@@ -3212,20 +3201,19 @@ describe(MediaService.name, () => {
       );
     });
 
-    it('should set format to nv12 for nvenc if input is not yuv420p', async () => {
+    it.each([
+      { accel: TranscodeHardwareAcceleration.Nvenc, filters: 'scale_cuda=format=nv12' },
+      { accel: TranscodeHardwareAcceleration.Qsv, filters: 'vpp_qsv=format=nv12:scale_mode=hq' },
+      { accel: TranscodeHardwareAcceleration.Vaapi, filters: 'scale_vaapi=format=nv12:mode=hq' },
+      { accel: TranscodeHardwareAcceleration.Rkmpp, filters: 'vpp_rkrga=format=nv12:afbc=1:async_depth=4' },
+    ])('should convert small 10-bit video to nv12 without scaling with $accel', async ({ accel, filters }) => {
       mocks.assetJob.getForVideoConversion.mockResolvedValue({ ...asset, ...probeStub.videoStream10Bit });
-      mocks.systemMetadata.get.mockResolvedValue({
-        ffmpeg: { accel: TranscodeHardwareAcceleration.Nvenc, accelDecode: true },
-      });
+      mocks.systemMetadata.get.mockResolvedValue({ ffmpeg: { accel, accelDecode: true } });
       await sut.handleVideoConversion({ id: 'video-id' });
       expect(mocks.media.transcode).toHaveBeenCalledWith(
         '/original/path.ext',
         expect.any(String),
-        expect.objectContaining({
-          inputOptions: expect.arrayContaining(['-hwaccel', 'cuda', '-hwaccel_output_format', 'cuda']),
-          outputOptions: expect.arrayContaining([expect.stringContaining('scale_cuda=-2:720:format=nv12')]),
-          twoPass: false,
-        }),
+        expect.objectContaining({ outputOptions: expect.arrayContaining(['-vf', filters]) }),
       );
     });
 
@@ -3410,13 +3398,14 @@ describe(MediaService.name, () => {
             'qsv',
             '-async_depth',
             '4',
-            '-noautorotate',
+            '-display_rotation',
+            '0',
             '-threads',
             '1',
             '-qsv_device',
             '/dev/dri/renderD128',
           ]),
-          outputOptions: expect.arrayContaining([expect.stringContaining('scale_qsv=-1:720:async_depth=4:mode=hq')]),
+          outputOptions: expect.arrayContaining([expect.stringContaining('vpp_qsv=w=-1:h=720:scale_mode=hq')]),
           twoPass: false,
         }),
       );
@@ -3703,13 +3692,14 @@ describe(MediaService.name, () => {
             'vaapi',
             '-hwaccel_output_format',
             'vaapi',
-            '-noautorotate',
+            '-display_rotation',
+            '0',
             '-threads',
             '1',
             '-hwaccel_device',
             '/dev/dri/renderD128',
           ]),
-          outputOptions: expect.arrayContaining([expect.stringContaining('scale_vaapi=-2:720:mode=hq')]),
+          outputOptions: expect.arrayContaining([expect.stringContaining('scale_vaapi=w=-2:h=720:mode=hq')]),
           twoPass: false,
         }),
       );
@@ -3828,7 +3818,7 @@ describe(MediaService.name, () => {
         expect.any(String),
         expect.objectContaining({
           inputOptions: expect.any(Array),
-          outputOptions: expect.arrayContaining(['-c:v', 'h264']),
+          outputOptions: expect.arrayContaining(['-c:v', 'libx264']),
           twoPass: false,
         }),
       );
@@ -3847,7 +3837,7 @@ describe(MediaService.name, () => {
         expect.any(String),
         expect.objectContaining({
           inputOptions: expect.any(Array),
-          outputOptions: expect.arrayContaining(['-c:v', 'h264']),
+          outputOptions: expect.arrayContaining(['-c:v', 'libx264']),
           twoPass: false,
         }),
       );
@@ -3878,7 +3868,8 @@ describe(MediaService.name, () => {
             'drm_prime',
             '-afbc',
             'rga',
-            '-noautorotate',
+            '-display_rotation',
+            '0',
           ]),
           outputOptions: expect.arrayContaining([
             '-c:v',
@@ -3900,7 +3891,7 @@ describe(MediaService.name, () => {
             '-v',
             'verbose',
             '-vf',
-            'scale_rkrga=-2:720:format=nv12:afbc=1:async_depth=4',
+            'vpp_rkrga=w=-2:h=720:afbc=1:async_depth=4',
             '-level',
             '51',
             '-rc_mode',
@@ -4004,7 +3995,7 @@ describe(MediaService.name, () => {
           ]),
           outputOptions: expect.arrayContaining([
             expect.stringContaining(
-              'scale_rkrga=-2:720:format=p010:afbc=1:async_depth=4,hwmap=derive_device=opencl:mode=read,tonemap_opencl=format=nv12:r=pc:p=bt709:t=bt709:m=bt709:tonemap=hable:desat=0:tonemap_mode=lum:peak=100,hwmap=derive_device=rkmpp:mode=write:reverse=1,format=drm_prime',
+              'vpp_rkrga=format=p010:afbc=1:async_depth=4,hwmap=derive_device=opencl:mode=read,tonemap_opencl=desat=0:format=nv12:matrix=bt709:primaries=bt709:transfer=bt709:range=pc:tonemap=hable:tonemap_mode=lum:peak=100,hwmap=derive_device=rkmpp:mode=write:reverse=1,format=drm_prime',
             ),
           ]),
           twoPass: false,
@@ -4031,9 +4022,7 @@ describe(MediaService.name, () => {
             '-afbc',
             'rga',
           ]),
-          outputOptions: expect.arrayContaining([
-            expect.stringContaining('scale_rkrga=-2:720:format=nv12:afbc=1:async_depth=4'),
-          ]),
+          outputOptions: expect.arrayContaining([expect.stringContaining('vpp_rkrga=w=-2:h=720:afbc=1:async_depth=4')]),
           twoPass: false,
         }),
       );
@@ -4093,7 +4082,7 @@ describe(MediaService.name, () => {
           inputOptions: expect.any(Array),
           outputOptions: expect.arrayContaining([
             '-c:v',
-            'h264',
+            'libx264',
             '-c:a',
             'copy',
             '-vf',
@@ -4115,7 +4104,7 @@ describe(MediaService.name, () => {
           inputOptions: expect.any(Array),
           outputOptions: expect.arrayContaining([
             '-c:v',
-            'h264',
+            'libx264',
             '-c:a',
             'copy',
             '-vf',
@@ -4135,7 +4124,7 @@ describe(MediaService.name, () => {
         expect.any(String),
         expect.objectContaining({
           inputOptions: expect.any(Array),
-          outputOptions: expect.arrayContaining(['-c:v', 'h264', '-c:a', 'copy', '-vf', 'format=yuv420p']),
+          outputOptions: expect.arrayContaining(['-c:v', 'libx264', '-c:a', 'copy', '-vf', 'format=yuv420p']),
           twoPass: false,
         }),
       );
@@ -4150,7 +4139,14 @@ describe(MediaService.name, () => {
         expect.any(String),
         expect.objectContaining({
           inputOptions: expect.any(Array),
-          outputOptions: expect.arrayContaining(['-c:v', 'h264', '-c:a', 'copy', '-vf', 'scale=-2:720,format=yuv420p']),
+          outputOptions: expect.arrayContaining([
+            '-c:v',
+            'libx264',
+            '-c:a',
+            'copy',
+            '-vf',
+            'scale=-2:720,format=yuv420p',
+          ]),
           twoPass: false,
         }),
       );
@@ -4191,46 +4187,6 @@ describe(MediaService.name, () => {
           outputOptions: expect.arrayContaining(['-c:a', 'copy']),
           twoPass: false,
         }),
-      );
-    });
-  });
-
-  describe('isSRGB', () => {
-    it('should return true for srgb colorspace', () => {
-      expect(sut.isSRGB({ colorspace: 'sRGB' } as ShallowDehydrateObject<Exif>)).toEqual(true);
-    });
-
-    it('should return true for srgb profile description', () => {
-      expect(sut.isSRGB({ profileDescription: 'sRGB v1.31' } as ShallowDehydrateObject<Exif>)).toEqual(true);
-    });
-
-    it('should return true for 8-bit image with no colorspace metadata', () => {
-      expect(sut.isSRGB({ bitsPerSample: 8 } as ShallowDehydrateObject<Exif>)).toEqual(true);
-    });
-
-    it('should return true for image with no colorspace or bit depth metadata', () => {
-      expect(sut.isSRGB({} as Exif)).toEqual(true);
-    });
-
-    it('should return false for non-srgb colorspace', () => {
-      expect(sut.isSRGB({ colorspace: 'Adobe RGB' } as ShallowDehydrateObject<Exif>)).toEqual(false);
-    });
-
-    it('should return false for non-srgb profile description', () => {
-      expect(sut.isSRGB({ profileDescription: 'sP3C' } as ShallowDehydrateObject<Exif>)).toEqual(false);
-    });
-
-    it('should return false for 16-bit image with no colorspace metadata', () => {
-      expect(sut.isSRGB({ bitsPerSample: 16 } as ShallowDehydrateObject<Exif>)).toEqual(false);
-    });
-
-    it('should return true for 16-bit image with sRGB colorspace', () => {
-      expect(sut.isSRGB({ colorspace: 'sRGB', bitsPerSample: 16 } as ShallowDehydrateObject<Exif>)).toEqual(true);
-    });
-
-    it('should return true for 16-bit image with sRGB profile', () => {
-      expect(sut.isSRGB({ profileDescription: 'sRGB', bitsPerSample: 16 } as ShallowDehydrateObject<Exif>)).toEqual(
-        true,
       );
     });
   });

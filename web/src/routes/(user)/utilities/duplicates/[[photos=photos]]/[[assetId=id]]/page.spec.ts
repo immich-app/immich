@@ -55,7 +55,7 @@ test('a group that fails to resolve stays', async ({ data, router, render, settl
 
 test('a group that fails to stack stays', async ({ data, router, render, settle, api, logger, app }) => {
   data.addDuplicates([factory.asset(), factory.asset()]).addDuplicates([factory.asset(), factory.asset()]);
-  api.on({ updateAssets: () => ({ status: 500, json: { message: 'Unable to update', statusCode: 500 } }) });
+  api.on({ updateAssets: () => ({ status: 500, json: { message: 'Unable to update' } }) });
   await router.goto(Route.duplicatesUtility());
   await render(Page, load);
 
@@ -108,4 +108,18 @@ test('keep all clears every group without trashing', async ({ data, router, rend
   expect(api.deleteDuplicates).toHaveBeenCalledWith({ body: { ids } });
   expect(api.resolveDuplicates).not.toHaveBeenCalled();
   await expect.element(app.duplicates.emptyMessage).toBeVisible();
+});
+
+test('info rows show a tooltip on hover', async ({ data, router, render, app }) => {
+  const assets = [factory.asset(), factory.asset()];
+  data.addDuplicates(assets);
+  await router.goto(Route.duplicatesUtility());
+  await render(Page, load);
+
+  await expect
+    .element(app.duplicates.infoRows('path').first(), { message: 'path row should use full path as tooltip' })
+    .toHaveAttribute('title', 'full_path');
+  await expect
+    .element(app.duplicates.infoRows('file_size').first(), { message: 'other rows should fall back to their label' })
+    .toHaveAttribute('title', 'file_size');
 });
