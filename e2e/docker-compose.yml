@@ -1,11 +1,17 @@
 name: immich-e2e
 
+# hash is the sha256 of the build-args in docker.yml
+x-server-build-cache: &server-build-cache
+  - type=registry,ref=ghcr.io/immich-app/immich-server-build-cache:linux-amd64-cc099f297acd18c924b35ece3245215b53d106eb2518e3af6415931d055746cd-main
+  - type=registry,ref=ghcr.io/immich-app/immich-server-build-cache:linux-arm64-cc099f297acd18c924b35ece3245215b53d106eb2518e3af6415931d055746cd-main
+
 services:
   e2e-auth-server:
     container_name: immich-e2e-auth-server
     build:
       context: ../
       dockerfile: packages/e2e-auth-server/Dockerfile
+      cache_from: *server-build-cache
     ports:
       - 2286:2286
 
@@ -15,10 +21,7 @@ services:
     build:
       context: ../
       dockerfile: server/Dockerfile
-      cache_from:
-        # hash is the sha256 of the build-args in docker.yml
-        - type=registry,ref=ghcr.io/immich-app/immich-server-build-cache:linux-amd64-cc099f297acd18c924b35ece3245215b53d106eb2518e3af6415931d055746cd-main
-        - type=registry,ref=ghcr.io/immich-app/immich-server-build-cache:linux-arm64-cc099f297acd18c924b35ece3245215b53d106eb2518e3af6415931d055746cd-main
+      cache_from: *server-build-cache
       args:
         - BUILD_ID=1234567890
         - BUILD_IMAGE=e2e
