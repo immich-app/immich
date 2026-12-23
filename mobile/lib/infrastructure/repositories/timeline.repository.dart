@@ -101,11 +101,7 @@ class TimelineRepository extends DatabaseAccessor<Drift> with $TimelineRepositor
   /// Aspect ratio (width / height) of every main timeline asset, in the same order as [_getMainBucketAssets].
   Future<List<double>> mainAspectRatios(List<String> userIds) async {
     final rows = await _db.mergedAssetDrift.mergedAspectRatio(userIds: userIds).get();
-    return rows.map((row) {
-      final width = row.width ?? 1;
-      final height = row.height ?? 1;
-      return width > 0 && height > 0 ? width / height : 1.0;
-    }).toList();
+    return rows.map((row) => _aspectRatioFromDims(row.width, row.height)).toList();
   }
 
   /// Top city names for one timeline day (local yyyy-MM-dd), used by the sticky date pill.
@@ -188,6 +184,25 @@ class TimelineRepository extends DatabaseAccessor<Drift> with $TimelineRepositor
     return query
         .map((row) => row.readTable(_db.localAssetEntity).toDto(remoteId: row.read(_db.remoteAssetEntity.id)))
         .get();
+  }
+
+  /// Aspect ratio (width / height) of every local-album asset, in the same order as [_getLocalAlbumBucketAssets].
+  Future<List<double>> localAlbumAspectRatios(String albumId) async {
+    final query = _db.localAssetEntity.selectOnly()
+      ..addColumns([_db.localAssetEntity.width, _db.localAssetEntity.height])
+      ..join([
+        innerJoin(
+          _db.localAlbumAssetEntity,
+          _db.localAlbumAssetEntity.assetId.equalsExp(_db.localAssetEntity.id),
+          useColumns: false,
+        ),
+      ])
+      ..where(_db.localAlbumAssetEntity.albumId.equals(albumId))
+      ..orderBy([OrderingTerm.desc(_db.localAssetEntity.createdAt)]);
+    final rows = await query.get();
+    return rows
+        .map((row) => _aspectRatioFromDims(row.read(_db.localAssetEntity.width), row.read(_db.localAssetEntity.height)))
+        .toList(growable: false);
   }
 
   TimelineQuery remoteAlbum(String albumId, GroupAssetsBy groupBy) => (
@@ -288,6 +303,32 @@ class TimelineRepository extends DatabaseAccessor<Drift> with $TimelineRepositor
     return query.map((row) => row.readTable(_db.remoteAssetEntity).toDto(localId: row.read(localId))).get();
   }
 
+  /// Aspect ratio (width / height) of every remote-album asset, in the same order as [_getRemoteAlbumBucketAssets].
+  Future<List<double>> remoteAlbumAspectRatios(String albumId, GroupAssetsBy groupBy) async {
+    final albumData = await (_db.remoteAlbumEntity.select()..where((row) => row.id.equals(albumId))).getSingleOrNull();
+    if (albumData == null) {
+      return const <double>[];
+    }
+    final isAscending = albumData.order == AlbumAssetOrder.asc;
+    final query = _db.remoteAssetEntity.selectOnly()
+      ..addColumns([_db.remoteAssetEntity.width, _db.remoteAssetEntity.height])
+      ..join([
+        innerJoin(
+          _db.remoteAlbumAssetEntity,
+          _db.remoteAlbumAssetEntity.assetId.equalsExp(_db.remoteAssetEntity.id),
+          useColumns: false,
+        ),
+      ])
+      ..where(_db.remoteAssetEntity.deletedAt.isNull() & _db.remoteAlbumAssetEntity.albumId.equals(albumId))
+      ..orderBy(_assetDateOrder(groupBy, ascending: isAscending).map((order) => order(_db.remoteAssetEntity)).toList());
+    final rows = await query.get();
+    return rows
+        .map(
+          (row) => _aspectRatioFromDims(row.read(_db.remoteAssetEntity.width), row.read(_db.remoteAssetEntity.height)),
+        )
+        .toList(growable: false);
+  }
+
   TimelineQuery fromAssets(List<BaseAsset> assets, TimelineOrigin origin) => (
     bucketSource: () => Stream.value(_generateBuckets(assets.length)),
     assetSource: (offset, count) => Future.value(assets.skip(offset).take(count).toList(growable: false)),
@@ -326,65 +367,98 @@ class TimelineRepository extends DatabaseAccessor<Drift> with $TimelineRepositor
     );
   }
 
+  Expression<bool> _remoteTimelineFilter($RemoteAssetEntityTable row, String ownerId) =>
+      row.deletedAt.isNull() & row.visibility.equalsValue(AssetVisibility.timeline) & row.ownerId.equals(ownerId);
+
   TimelineQuery remote(String ownerId, GroupAssetsBy groupBy) => _remoteQueryBuilder(
-    filter: (row) =>
-        row.deletedAt.isNull() & row.visibility.equalsValue(AssetVisibility.timeline) & row.ownerId.equals(ownerId),
+    filter: (row) => _remoteTimelineFilter(row, ownerId),
     groupBy: groupBy,
     origin: TimelineOrigin.remoteAssets,
   );
 
+  Future<List<double>> remoteAspectRatios(String ownerId) =>
+      _remoteAspectRatios(filter: (row) => _remoteTimelineFilter(row, ownerId));
+
+  Expression<bool> _recentlyAddedFilter($RemoteAssetEntityTable row, String userId) =>
+      row.uploadedAt.isNotNull() &
+      row.deletedAt.isNull() &
+      row.ownerId.equals(userId) &
+      (row.visibility.equalsValue(AssetVisibility.timeline) | row.visibility.equalsValue(AssetVisibility.archive));
+
   TimelineQuery recentlyAdded(String userId, GroupAssetsBy groupBy) => _remoteQueryBuilder(
-    filter: (row) =>
-        row.uploadedAt.isNotNull() &
-        row.deletedAt.isNull() &
-        row.ownerId.equals(userId) &
-        (row.visibility.equalsValue(AssetVisibility.timeline) | row.visibility.equalsValue(AssetVisibility.archive)),
+    filter: (row) => _recentlyAddedFilter(row, userId),
     origin: TimelineOrigin.recentlyAdded,
     groupBy: groupBy,
     sortBy: SortAssetsBy.uploaded,
   );
 
+  Future<List<double>> recentlyAddedAspectRatios(String userId) =>
+      _remoteAspectRatios(filter: (row) => _recentlyAddedFilter(row, userId), sortBy: SortAssetsBy.uploaded);
+
+  Expression<bool> _favoriteFilter($RemoteAssetEntityTable row, String userId) =>
+      row.deletedAt.isNull() &
+      row.isFavorite.equals(true) &
+      row.ownerId.equals(userId) &
+      (row.visibility.equalsValue(AssetVisibility.timeline) | row.visibility.equalsValue(AssetVisibility.archive));
+
   TimelineQuery favorite(String userId, GroupAssetsBy groupBy) => _remoteQueryBuilder(
-    filter: (row) =>
-        row.deletedAt.isNull() &
-        row.isFavorite.equals(true) &
-        row.ownerId.equals(userId) &
-        (row.visibility.equalsValue(AssetVisibility.timeline) | row.visibility.equalsValue(AssetVisibility.archive)),
+    filter: (row) => _favoriteFilter(row, userId),
     groupBy: groupBy,
     origin: TimelineOrigin.favorite,
   );
 
+  Future<List<double>> favoriteAspectRatios(String userId) =>
+      _remoteAspectRatios(filter: (row) => _favoriteFilter(row, userId));
+
+  Expression<bool> _trashFilter($RemoteAssetEntityTable row, String userId) =>
+      row.deletedAt.isNotNull() & row.ownerId.equals(userId);
+
   TimelineQuery trash(String userId, GroupAssetsBy groupBy) => _remoteQueryBuilder(
-    filter: (row) => row.deletedAt.isNotNull() & row.ownerId.equals(userId),
+    filter: (row) => _trashFilter(row, userId),
     groupBy: groupBy,
     origin: TimelineOrigin.trash,
     joinLocal: true,
   );
 
+  Future<List<double>> trashAspectRatios(String userId) =>
+      _remoteAspectRatios(filter: (row) => _trashFilter(row, userId));
+
+  Expression<bool> _archivedFilter($RemoteAssetEntityTable row, String userId) =>
+      row.deletedAt.isNull() & row.ownerId.equals(userId) & row.visibility.equalsValue(AssetVisibility.archive);
+
   TimelineQuery archived(String userId, GroupAssetsBy groupBy) => _remoteQueryBuilder(
-    filter: (row) =>
-        row.deletedAt.isNull() & row.ownerId.equals(userId) & row.visibility.equalsValue(AssetVisibility.archive),
+    filter: (row) => _archivedFilter(row, userId),
     groupBy: groupBy,
     origin: TimelineOrigin.archive,
     joinLocal: true,
   );
 
+  Future<List<double>> archivedAspectRatios(String userId) =>
+      _remoteAspectRatios(filter: (row) => _archivedFilter(row, userId));
+
+  Expression<bool> _lockedFilter($RemoteAssetEntityTable row, String userId) =>
+      row.deletedAt.isNull() & row.visibility.equalsValue(AssetVisibility.locked) & row.ownerId.equals(userId);
+
   TimelineQuery locked(String userId, GroupAssetsBy groupBy) => _remoteQueryBuilder(
-    filter: (row) =>
-        row.deletedAt.isNull() & row.visibility.equalsValue(AssetVisibility.locked) & row.ownerId.equals(userId),
+    filter: (row) => _lockedFilter(row, userId),
     origin: TimelineOrigin.lockedFolder,
     groupBy: groupBy,
   );
 
-  TimelineQuery video(String userId, GroupAssetsBy groupBy) => _remoteQueryBuilder(
-    filter: (row) =>
-        row.deletedAt.isNull() &
-        row.type.equalsValue(AssetType.video) &
-        row.visibility.equalsValue(AssetVisibility.timeline) &
-        row.ownerId.equals(userId),
-    origin: TimelineOrigin.video,
-    groupBy: groupBy,
-  );
+  Future<List<double>> lockedAspectRatios(String userId) =>
+      _remoteAspectRatios(filter: (row) => _lockedFilter(row, userId));
+
+  Expression<bool> _videoFilter($RemoteAssetEntityTable row, String userId) =>
+      row.deletedAt.isNull() &
+      row.type.equalsValue(AssetType.video) &
+      row.visibility.equalsValue(AssetVisibility.timeline) &
+      row.ownerId.equals(userId);
+
+  TimelineQuery video(String userId, GroupAssetsBy groupBy) =>
+      _remoteQueryBuilder(filter: (row) => _videoFilter(row, userId), origin: TimelineOrigin.video, groupBy: groupBy);
+
+  Future<List<double>> videoAspectRatios(String userId) =>
+      _remoteAspectRatios(filter: (row) => _videoFilter(row, userId));
 
   TimelineQuery place(String place, GroupAssetsBy groupBy) => (
     bucketSource: () => _watchPlaceBucket(place, groupBy: groupBy),
@@ -456,6 +530,31 @@ class TimelineRepository extends DatabaseAccessor<Drift> with $TimelineRepositor
     return query.map((row) => row.readTable(_db.remoteAssetEntity).toDto()).get();
   }
 
+  /// Aspect ratio (width / height) of every place-timeline asset, in the same order as [_getPlaceBucketAssets].
+  Future<List<double>> placeAspectRatios(String place, GroupAssetsBy groupBy) async {
+    final query = _db.remoteAssetEntity.selectOnly()
+      ..addColumns([_db.remoteAssetEntity.width, _db.remoteAssetEntity.height])
+      ..join([
+        innerJoin(
+          _db.remoteExifEntity,
+          _db.remoteExifEntity.assetId.equalsExp(_db.remoteAssetEntity.id),
+          useColumns: false,
+        ),
+      ])
+      ..where(
+        _db.remoteAssetEntity.deletedAt.isNull() &
+            _db.remoteAssetEntity.visibility.equalsValue(AssetVisibility.timeline) &
+            _db.remoteExifEntity.city.equals(place),
+      )
+      ..orderBy(_assetDateOrder(groupBy).map((order) => order(_db.remoteAssetEntity)).toList());
+    final rows = await query.get();
+    return rows
+        .map(
+          (row) => _aspectRatioFromDims(row.read(_db.remoteAssetEntity.width), row.read(_db.remoteAssetEntity.height)),
+        )
+        .toList(growable: false);
+  }
+
   Expression<bool> _personAssetFilter(String userId, String personId) {
     final faceAssetIds = _db.assetFaceEntity.selectOnly()
       ..addColumns([_db.assetFaceEntity.assetId])
@@ -517,6 +616,20 @@ class TimelineRepository extends DatabaseAccessor<Drift> with $TimelineRepositor
       ..limit(count, offset: offset);
 
     return query.map((row) => row.toDto()).get();
+  }
+
+  /// Aspect ratio (width / height) of every person-timeline asset, in the same order as [_getPersonBucketAssets].
+  Future<List<double>> personAspectRatios(String userId, String personId, GroupAssetsBy groupBy) async {
+    final query = _db.remoteAssetEntity.selectOnly()
+      ..addColumns([_db.remoteAssetEntity.width, _db.remoteAssetEntity.height])
+      ..where(_personAssetFilter(userId, personId))
+      ..orderBy(_assetDateOrder(groupBy).map((order) => order(_db.remoteAssetEntity)).toList());
+    final rows = await query.get();
+    return rows
+        .map(
+          (row) => _aspectRatioFromDims(row.read(_db.remoteAssetEntity.width), row.read(_db.remoteAssetEntity.height)),
+        )
+        .toList(growable: false);
   }
 
   /// Creates a geographic map query that can dynamically filter on changing [TimelineMapOptions]
@@ -651,6 +764,76 @@ class TimelineRepository extends DatabaseAccessor<Drift> with $TimelineRepositor
     return query.map((row) => row.readTable(_db.remoteAssetEntity).toDto()).get();
   }
 
+  /// Aspect ratio (width / height) of every map-timeline asset for the current options,
+  /// in the same order as [_getMapBucketAssets].
+  Future<List<double>> mapAspectRatios(List<String> userIds, TimelineMapOptions options) async {
+    final query = _db.remoteAssetEntity.selectOnly()
+      ..addColumns([_db.remoteAssetEntity.width, _db.remoteAssetEntity.height])
+      ..join([
+        innerJoin(
+          _db.remoteExifEntity,
+          _db.remoteExifEntity.assetId.equalsExp(_db.remoteAssetEntity.id),
+          useColumns: false,
+        ),
+      ])
+      ..where(
+        _db.remoteAssetEntity.ownerId.isIn(userIds) &
+            _db.remoteExifEntity.inBounds(options.bounds) &
+            _db.remoteAssetEntity.visibility.isIn([
+              AssetVisibility.timeline.index,
+              if (options.includeArchived) AssetVisibility.archive.index,
+            ]) &
+            _db.remoteAssetEntity.deletedAt.isNull(),
+      )
+      ..orderBy([OrderingTerm.desc(_db.remoteAssetEntity.createdAt)]);
+
+    if (options.onlyFavorites) {
+      query.where(_db.remoteAssetEntity.isFavorite.equals(true));
+    }
+
+    final timeRange = options.timeRange;
+    final hasCustomRange = timeRange.from != null || timeRange.to != null;
+
+    if (hasCustomRange) {
+      if (timeRange.from != null) {
+        query.where(_db.remoteAssetEntity.createdAt.isBiggerOrEqualValue(timeRange.from!));
+      }
+      if (timeRange.to != null) {
+        query.where(_db.remoteAssetEntity.createdAt.isSmallerOrEqualValue(timeRange.to!));
+      }
+    } else if (options.relativeDays > 0) {
+      final cutoffDate = DateTime.now().toUtc().subtract(Duration(days: options.relativeDays));
+      query.where(_db.remoteAssetEntity.createdAt.isBiggerOrEqualValue(cutoffDate));
+    }
+
+    final rows = await query.get();
+    return rows
+        .map(
+          (row) => _aspectRatioFromDims(row.read(_db.remoteAssetEntity.width), row.read(_db.remoteAssetEntity.height)),
+        )
+        .toList(growable: false);
+  }
+
+  Future<List<double>> _remoteAspectRatios({
+    required Expression<bool> Function($RemoteAssetEntityTable row) filter,
+    SortAssetsBy sortBy = SortAssetsBy.taken,
+  }) async {
+    final query = _db.remoteAssetEntity.selectOnly()
+      ..addColumns([_db.remoteAssetEntity.width, _db.remoteAssetEntity.height])
+      ..where(filter(_db.remoteAssetEntity))
+      ..orderBy([
+        OrderingTerm.desc(
+          sortBy == SortAssetsBy.uploaded ? _db.remoteAssetEntity.uploadedAt : _db.remoteAssetEntity.createdAt,
+        ),
+      ]);
+    final rows = await query.get();
+    return rows
+        .map(
+          (row) => _aspectRatioFromDims(row.read(_db.remoteAssetEntity.width), row.read(_db.remoteAssetEntity.height)),
+        )
+        .toList(growable: false);
+  }
+
   @pragma('vm:prefer-inline')
   TimelineQuery _remoteQueryBuilder({
     required Expression<bool> Function($RemoteAssetEntityTable row) filter,
@@ -734,6 +917,12 @@ class TimelineRepository extends DatabaseAccessor<Drift> with $TimelineRepositor
 }
 
 List<Bucket> _generateBuckets(int count) => count == 0 ? const [] : [Bucket(assetCount: count)];
+
+double _aspectRatioFromDims(int? width, int? height) {
+  final w = width ?? 1;
+  final h = height ?? 1;
+  return w > 0 && h > 0 ? w / h : 1.0;
+}
 
 List<OrderingTerm Function($RemoteAssetEntityTable)> _assetDateOrder(GroupAssetsBy groupBy, {bool ascending = false}) {
   OrderingTerm order(Expression<Object> exp) => ascending ? OrderingTerm.asc(exp) : OrderingTerm.desc(exp);

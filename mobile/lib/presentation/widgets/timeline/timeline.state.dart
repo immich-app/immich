@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
@@ -82,16 +83,20 @@ final timelineSegmentProvider = StreamProvider.autoDispose<List<Segment>>((ref) 
 
   final timelineService = ref.watch(timelineServiceProvider);
 
-  // Justified rows (phone, 1-2 photos per row): row heights and widths come from the asset aspect
-  // ratios when the timeline can supply them; every other timeline keeps the fixed square grid.
-  List<double>? ratios;
-  if (columnCount <= 2) {
-    ratios = await timelineService.loadAspectRatios();
-  }
-
-  yield* timelineService.watchBuckets().map((buckets) {
+  List<double>? cachedRatios;
+  yield* timelineService.watchBuckets().asyncMap((buckets) async {
     final totalAssets = buckets.fold<int>(0, (acc, bucket) => acc + bucket.assetCount);
-    final aspectRatios = ratios;
+
+    // Justified rows (phone, 1-2 photos per row): row heights and widths come from the asset aspect
+    // ratios when the timeline can supply them; every other timeline keeps the fixed square grid.
+    // Reload when the asset count changes so timelines that grow in place (search results) stay justified.
+    List<double>? aspectRatios;
+    if (columnCount <= 2) {
+      if (cachedRatios == null || cachedRatios!.length != totalAssets) {
+        cachedRatios = await timelineService.loadAspectRatios();
+      }
+      aspectRatios = cachedRatios;
+    }
     if (aspectRatios != null && aspectRatios.length == totalAssets) {
       return JustifiedSegmentBuilder(
         buckets: buckets,

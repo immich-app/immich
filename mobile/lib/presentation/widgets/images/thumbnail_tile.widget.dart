@@ -26,6 +26,7 @@ class ThumbnailTile extends ConsumerStatefulWidget {
     this.lockSelection = false,
     this.heroOffset,
     this.showStackIndicator = false,
+    this.fit = BoxFit.cover,
     super.key,
   });
 
@@ -38,6 +39,10 @@ class ThumbnailTile extends ConsumerStatefulWidget {
   final bool lockSelection;
   final int? heroOffset;
   final bool showStackIndicator;
+
+  /// Justified rows size each tile to the photo's aspect and pass [BoxFit.contain];
+  /// square grids keep the upstream crop ([BoxFit.cover]) so no bars appear.
+  final BoxFit fit;
 
   @override
   ConsumerState<ThumbnailTile> createState() => _ThumbnailTileState();
@@ -81,10 +86,9 @@ class _ThumbnailTileState extends ConsumerState<ThumbnailTile> with TickerProvid
               // but other solutions have failed thus far.
               key: ValueKey(isCurrentAsset),
               tag: '${asset?.heroTag}_$heroIndex',
-              // shortcut: square tiles show the whole photo letterboxed; switch to justified layout if upstream adds one
               child: Thumbnail.fromAsset(
                 asset: asset,
-                fit: BoxFit.contain,
+                fit: widget.fit,
                 size: widget.size,
                 remoteSize: widget.remoteSize,
               ),

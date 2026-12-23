@@ -237,8 +237,15 @@ class _AssetTileWidget extends ConsumerWidget {
   final BaseAsset asset;
   final int assetIndex;
   final Size size;
+  final BoxFit fit;
 
-  const _AssetTileWidget({super.key, required this.asset, required this.assetIndex, required this.size});
+  const _AssetTileWidget({
+    super.key,
+    required this.asset,
+    required this.assetIndex,
+    required this.size,
+    this.fit = BoxFit.cover,
+  });
 
   Future _handleOnTap(
     BuildContext ctx,
@@ -319,6 +326,7 @@ class _AssetTileWidget extends ConsumerWidget {
           showStorageIndicator: showStorageIndicator,
           showStackIndicator: showStackIndicator,
           heroOffset: heroOffset,
+          fit: fit,
         ),
       ),
     );
@@ -524,6 +532,7 @@ class _JustifiedSegmentRow extends ConsumerWidget {
             asset: assets[i],
             assetIndex: assetIndex + i,
             size: Size(widths[i], height),
+            fit: BoxFit.contain,
           ),
         ),
     ];

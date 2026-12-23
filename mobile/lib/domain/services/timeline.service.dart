@@ -66,46 +66,99 @@ class TimelineFactory {
     stackCountSource: () => _timelineRepository.mainStackCounts(timelineUsers),
   );
 
-  TimelineService localAlbum({required String albumId}) =>
-      TimelineService(_timelineRepository.localAlbum(albumId, groupBy));
+  TimelineService localAlbum({required String albumId}) => TimelineService(
+    _timelineRepository.localAlbum(albumId, groupBy),
+    aspectSource: () => _timelineRepository.localAlbumAspectRatios(albumId),
+  );
 
-  TimelineService remoteAlbum({required String albumId}) =>
-      TimelineService(_timelineRepository.remoteAlbum(albumId, groupBy));
+  TimelineService remoteAlbum({required String albumId}) => TimelineService(
+    _timelineRepository.remoteAlbum(albumId, groupBy),
+    aspectSource: () => _timelineRepository.remoteAlbumAspectRatios(albumId, groupBy),
+  );
 
-  TimelineService remoteAssets(String userId) => TimelineService(_timelineRepository.remote(userId, groupBy));
+  TimelineService remoteAssets(String userId) => TimelineService(
+    _timelineRepository.remote(userId, groupBy),
+    aspectSource: () => _timelineRepository.remoteAspectRatios(userId),
+  );
 
-  TimelineService recentlyAdded(String userId) => TimelineService(_timelineRepository.recentlyAdded(userId, groupBy));
+  TimelineService recentlyAdded(String userId) => TimelineService(
+    _timelineRepository.recentlyAdded(userId, groupBy),
+    aspectSource: () => _timelineRepository.recentlyAddedAspectRatios(userId),
+  );
 
-  TimelineService favorite(String userId) => TimelineService(_timelineRepository.favorite(userId, groupBy));
+  TimelineService favorite(String userId) => TimelineService(
+    _timelineRepository.favorite(userId, groupBy),
+    aspectSource: () => _timelineRepository.favoriteAspectRatios(userId),
+  );
 
-  TimelineService trash(String userId) => TimelineService(_timelineRepository.trash(userId, groupBy));
+  TimelineService trash(String userId) => TimelineService(
+    _timelineRepository.trash(userId, groupBy),
+    aspectSource: () => _timelineRepository.trashAspectRatios(userId),
+  );
 
-  TimelineService archive(String userId) => TimelineService(_timelineRepository.archived(userId, groupBy));
+  TimelineService archive(String userId) => TimelineService(
+    _timelineRepository.archived(userId, groupBy),
+    aspectSource: () => _timelineRepository.archivedAspectRatios(userId),
+  );
 
-  TimelineService lockedFolder(String userId) => TimelineService(_timelineRepository.locked(userId, groupBy));
+  TimelineService lockedFolder(String userId) => TimelineService(
+    _timelineRepository.locked(userId, groupBy),
+    aspectSource: () => _timelineRepository.lockedAspectRatios(userId),
+  );
 
-  TimelineService video(String userId) => TimelineService(_timelineRepository.video(userId, groupBy));
+  TimelineService video(String userId) => TimelineService(
+    _timelineRepository.video(userId, groupBy),
+    aspectSource: () => _timelineRepository.videoAspectRatios(userId),
+  );
 
-  TimelineService place(String place) => TimelineService(_timelineRepository.place(place, groupBy));
+  TimelineService place(String place) => TimelineService(
+    _timelineRepository.place(place, groupBy),
+    aspectSource: () => _timelineRepository.placeAspectRatios(place, groupBy),
+  );
 
-  TimelineService person(String userId, String personId) =>
-      TimelineService(_timelineRepository.person(userId, personId, groupBy));
+  TimelineService person(String userId, String personId) => TimelineService(
+    _timelineRepository.person(userId, personId, groupBy),
+    aspectSource: () => _timelineRepository.personAspectRatios(userId, personId, groupBy),
+  );
 
-  TimelineService fromAssets(List<BaseAsset> assets, TimelineOrigin type) =>
-      TimelineService(_timelineRepository.fromAssets(assets, type));
+  TimelineService fromAssets(List<BaseAsset> assets, TimelineOrigin type) => TimelineService(
+    _timelineRepository.fromAssets(assets, type),
+    aspectSource: () async => assets.map(_assetAspectRatio).toList(growable: false),
+  );
 
   TimelineService fromAssetStream(List<BaseAsset> Function() getAssets, Stream<int> assetCount, TimelineOrigin type) =>
-      TimelineService(_timelineRepository.fromAssetStream(getAssets, assetCount, type));
+      TimelineService(
+        _timelineRepository.fromAssetStream(getAssets, assetCount, type),
+        aspectSource: () async => getAssets().map(_assetAspectRatio).toList(growable: false),
+      );
 
-  TimelineService fromAssetsWithBuckets(List<BaseAsset> assets, TimelineOrigin type) =>
-      TimelineService(_timelineRepository.fromAssetsWithBuckets(assets, type));
+  TimelineService fromAssetsWithBuckets(List<BaseAsset> assets, TimelineOrigin type) {
+    // Same sort as TimelineRepository.fromAssetsWithBuckets so the ratio list stays index-aligned.
+    final sorted = List<BaseAsset>.from(assets)..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+    return TimelineService(
+      _timelineRepository.fromAssetsWithBuckets(assets, type),
+      aspectSource: () async => sorted.map(_assetAspectRatio).toList(growable: false),
+    );
+  }
 
   /// Creates a TimelineService for serving geographical map queries, such assets within bounded locations
   TimelineService geographicMap(
     List<String> userIds,
     TimelineMapOptions Function() currentOptions,
     Stream<TimelineMapOptions> optionsStream,
-  ) => TimelineService(_timelineRepository.geographicMap(userIds, currentOptions, optionsStream, groupBy));
+  ) => TimelineService(
+    _timelineRepository.geographicMap(userIds, currentOptions, optionsStream, groupBy),
+    aspectSource: () => _timelineRepository.mapAspectRatios(userIds, currentOptions()),
+  );
+}
+
+double _assetAspectRatio(BaseAsset asset) {
+  final width = asset.width;
+  final height = asset.height;
+  if (width == null || height == null || width <= 0 || height <= 0) {
+    return 1.0;
+  }
+  return width / height;
 }
 
 class TimelineService {
