@@ -1,0 +1,131 @@
+#include 'actions/photos'
+#include 'actions/images'
+#include 'actions/web'
+#include 'actions/text'
+#include 'actions/calendar'
+#define name Immich 回收站同步
+#define version 18
+
+#question serverURL "输入 Immich 服务器地址，不含 /photos 或 /api" ""
+#question apiKey "输入仅有 asset.read 和 user.read 权限的 Immich API 密钥" ""
+
+const link = text(serverURL)
+const key = text(apiKey)
+const validLink = matchText('^https?://[A-Za-z0-9.\[\]:-]+/?$', link)
+if !validLink {
+    alert("请在快捷指令的设置中填写 Immich 服务器地址，包含 http:// 或 https://。")
+    stop()
+}
+if key == "" {
+    alert("请先在快捷指令的设置中填写 Immich API 密钥。")
+    stop()
+}
+
+const base = replaceText('/$', "", link, true, true)
+const profileResponse = downloadURL("{base}/api/users/me", {"x-api-key": "{key}", "Accept": "application/json"})
+const profile = getDictionary(profileResponse)
+const ownerId = getValue(profile, "id")
+if !ownerId {
+    alert("无法确认 Immich 账号，请检查 API 密钥的 user.read 权限。")
+    stop()
+}
+
+const endpoint = text("{base}/api/search/metadata")
+@filenames = "|"
+@remotePhotos = []
+@cursor = ""
+@finished = 0
+repeat page for 50 {
+    if @finished == 0 {
+        @response = if @cursor == "" {
+            jsonRequest(endpoint, "POST", {"filter": {"type": {"eq": "IMAGE"}, "trashedAt": {"gt": "1970-01-01T00:00:00Z"}}, "size": 250}, {"x-api-key": "{key}", "Accept": "application/json"})
+        } else {
+            jsonRequest(endpoint, "POST", {"filter": {"type": {"eq": "IMAGE"}, "trashedAt": {"gt": "1970-01-01T00:00:00Z"}}, "size": 250, "cursor": "{@cursor}"}, {"x-api-key": "{key}", "Accept": "application/json"})
+        }
+        const result = getDictionary(@response)
+        const assets = getValue(result, "assets")
+        const batch = getDictionary(assets)
+        const items = getValue(batch, "items")
+        for asset in items {
+            const assetDetails = getDictionary(asset)
+            const assetOwner = getValue(assetDetails, "ownerId")
+            const owner = text("{assetOwner}")
+            if owner == "{ownerId}" {
+                const filename = getValue(assetDetails, "originalFileName")
+                const timestamp = getValue(assetDetails, "fileCreatedAt")
+                if filename {
+                    if timestamp {
+                        @filenames = "{@filenames}{filename}|"
+                        @remotePhotos += assetDetails
+                    }
+                }
+            }
+        }
+        const nextCursor = getValue(batch, "nextCursor")
+        if nextCursor {
+            @cursor = "{nextCursor}"
+        } else {
+            @finished = 1
+        }
+    }
+}
+if @finished == 0 {
+    alert("回收站照片太多，本次未读取完整。")
+    stop()
+}
+if count(@remotePhotos) == 0 {
+    alert("Immich 回收站里没有属于你的可匹配照片。")
+    stop()
+}
+
+nothing()
+const library = rawAction("is.workflow.actions.filter.photos", {"WFContentItemLimitEnabled": false})
+@candidates = []
+for localPhoto in library {
+    const localFilename = getName(localPhoto)
+    if @filenames contains "|{localFilename}|" {
+        @candidates += localPhoto
+    }
+}
+
+@matches = []
+if count(@candidates) > 0 {
+    for remote in @remotePhotos {
+        const details = getDictionary(remote)
+        const expectedName = getValue(details, "originalFileName")
+        const expectedTimestamp = getValue(details, "fileCreatedAt")
+        const taken = date(expectedTimestamp)
+        const remoteSecond = formatDate(taken, "Custom", "yyyy-MM-dd HH:mm:ss Z")
+        @matchesForPhoto = []
+        for photo in @candidates {
+            const localName = getName(photo)
+            if localName == "{expectedName}" {
+                const localDate = getImageDetail(photo, "Date Taken")
+                if localDate {
+                    const localSecond = formatDate(localDate, "Custom", "yyyy-MM-dd HH:mm:ss Z")
+                    if localSecond == remoteSecond {
+                        @matchesForPhoto += photo
+                    }
+                }
+            }
+        }
+        const matchCount = count(@matchesForPhoto)
+        if matchCount == 1 {
+            const uniquePhoto = getFirstItem(@matchesForPhoto)
+            @matches += uniquePhoto
+        }
+    }
+}
+
+const countMatches = count(@matches)
+if countMatches == 0 {
+    alert("没有找到文件名和拍摄时间都一致的唯一照片。")
+    stop()
+}
+quicklook(@matches)
+const selected = chooseFromList(@matches, "勾选要从 iPhone 删除的照片", true, false)
+const selectedCount = count(selected)
+if selectedCount > 0 {
+    confirm("将 {selectedCount} 张照片移到 iPhone「最近删除」？", "确认删除")
+    deletePhotos(selected)
+}
