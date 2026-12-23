@@ -1495,7 +1495,7 @@ export type UpdateAssetDto = {
     longitude?: number;
     /** Rating in range [1-5] (starred), -1 (rejected), or null (unrated) */
     rating?: number | null;
-    /** Time of the video frame to use as thumbnail in milliseconds, or null for the first frame */
+    /** Timestamp of the video frame to use as thumbnail in milliseconds, or null for the first frame */
     thumbnailTime?: number | null;
     visibility?: AssetVisibility;
 };

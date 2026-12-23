@@ -520,12 +520,8 @@ export class MediaService extends BaseService {
     });
     this.storageCore.ensureFolders(previewFile.path);
 
-    const command = new ThumbnailConfig(ffmpeg, asset.thumbnailTime).getCommand(
-      TranscodeTarget.Video,
-      videoStream,
-      undefined,
-      format,
-    );
+    const config = new ThumbnailConfig(ffmpeg, asset.thumbnailTime, asset.packets?.keyframePts);
+    const command = config.getCommand(TranscodeTarget.Video, videoStream, undefined, format);
     const frame = await this.mediaRepository.getVideoFrame(asset.originalPath, command);
     using bitmap = await this.mediaRepository.decodeImage(frame, {
       profile: image.colorspace,

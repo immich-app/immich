@@ -6,7 +6,7 @@ import { FaceSearchResult } from 'src/repositories/search.repository.js';
 import { ActivityTable } from 'src/schema/tables/activity.table.js';
 import { AssetTable } from 'src/schema/tables/asset.table.js';
 import { PartnerTable } from 'src/schema/tables/partner.table.js';
-import type { AudioStreamInfo, VideoFormat, VideoStreamInfo } from 'src/types.js';
+import type { AudioStreamInfo, VideoFormat, VideoPacketInfo, VideoStreamInfo } from 'src/types.js';
 import { AlbumFactory } from 'test/factories/album.factory.js';
 import { AssetFaceFactory } from 'test/factories/asset-face.factory.js';
 import { AssetFactory } from 'test/factories/asset.factory.js';
@@ -178,6 +178,7 @@ export const getForGenerateThumbnail = (asset: ReturnType<AssetFactory['build']>
   videoStream: null as (VideoStreamInfo & { timeBase: number; timeBaseNum: number }) | null,
   audioStream: null as AudioStreamInfo | null,
   format: null as VideoFormat | null,
+  packets: null as VideoPacketInfo | null,
 });
 
 export const getForAssetFace = (face: ReturnType<AssetFaceFactory['build']>) => ({

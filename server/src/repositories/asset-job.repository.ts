@@ -17,6 +17,7 @@ import {
   withFilePath,
   withFiles,
   withVideoFormat,
+  withVideoPackets,
   withVideoStream,
 } from 'src/utils/database.js';
 import { mimeTypes } from 'src/utils/mime-types.js';
@@ -138,8 +139,10 @@ export class AssetJobRepository {
       .select(withEdits)
       .$call(withExifInner)
       .leftJoin('asset_video', 'asset_video.assetId', 'asset.id')
+      .leftJoin('asset_keyframe', 'asset_keyframe.assetId', 'asset.id')
       .select((eb) => withVideoStream(eb).as('videoStream'))
       .select((eb) => withVideoFormat(eb).as('format'))
+      .select((eb) => withVideoPackets(eb).as('packets'))
       .where('asset.id', '=', id)
       .executeTakeFirst();
   }

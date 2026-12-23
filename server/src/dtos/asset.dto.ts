@@ -60,7 +60,7 @@ const UpdateAssetSchema = UpdateAssetBaseSchema.extend({
     .int()
     .min(0)
     .nullish()
-    .describe('Time of the video frame to use as thumbnail in milliseconds, or null for the first frame'),
+    .describe('Timestamp of the video frame to use as thumbnail in milliseconds, or null for the first frame'),
 }).meta({ id: 'UpdateAssetDto' });
 
 const AssetBulkDeleteSchema = BulkIdsSchema.extend({

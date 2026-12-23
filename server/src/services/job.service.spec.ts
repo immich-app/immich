@@ -82,6 +82,24 @@ describe(JobService.name, () => {
       expect(mocks.job.queueAll).not.toHaveBeenCalled();
     });
 
+    it('should tell the owner about a thumbnail they chose', async () => {
+      const asset = AssetFactory.create({ type: AssetType.Video, isFavorite: true });
+      mocks.asset.getByIdsWithAllRelationsButStacks.mockResolvedValue([asset as never]);
+      mocks.job.run.mockResolvedValue(JobStatus.Success);
+
+      await sut.onJobRun(QueueName.ThumbnailGeneration, {
+        name: JobName.AssetGenerateThumbnails,
+        data: { id: asset.id, source: 'edit' },
+      });
+
+      expect(mocks.websocket.clientSend).toHaveBeenCalledExactlyOnceWith(
+        'on_asset_update',
+        asset.ownerId,
+        expect.objectContaining({ id: asset.id, isFavorite: true }),
+      );
+      expect(mocks.job.queueAll).not.toHaveBeenCalled();
+    });
+
     const tests: Array<{ item: JobItem; jobs: JobName[]; stub?: any }> = [
       {
         item: { name: JobName.StorageTemplateMigrationSingle, data: { id: 'asset-1', source: 'upload' } },
@@ -102,11 +120,6 @@ describe(JobService.name, () => {
       },
       {
         item: { name: JobName.AssetGenerateThumbnails, data: { id: 'asset-1' } },
-        jobs: [],
-        stub: [AssetFactory.create({ id: 'asset-1', type: AssetType.Video })],
-      },
-      {
-        item: { name: JobName.AssetGenerateThumbnails, data: { id: 'asset-1', source: 'edit' } },
         jobs: [],
         stub: [AssetFactory.create({ id: 'asset-1', type: AssetType.Video })],
       },

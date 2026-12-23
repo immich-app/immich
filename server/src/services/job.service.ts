@@ -1,6 +1,7 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { OnEvent } from 'src/decorators.js';
 import { mapAsset } from 'src/dtos/asset-response.dto.js';
+import { AuthDto } from 'src/dtos/auth.dto.js';
 import { JobCreateDto } from 'src/dtos/job.dto.js';
 import { AssetType, AssetVisibility, IntegrityReport, JobName, JobStatus, ManualJobName } from 'src/enum.js';
 import { ArgsOf } from 'src/repositories/event.repository.js';
@@ -164,8 +165,8 @@ export class JobService extends BaseService {
       }
 
       case JobName.AssetGenerateThumbnails: {
-        const isEdit = item.data.source === 'edit';
-        if (!item.data.notify && item.data.source !== 'upload' && !isEdit) {
+        const { notify, source } = item.data;
+        if (!notify && source !== 'upload' && source !== 'edit') {
           break;
         }
 
@@ -175,8 +176,9 @@ export class JobService extends BaseService {
           break;
         }
 
-        if (isEdit) {
-          this.websocketRepository.clientSend('on_asset_update', asset.ownerId, mapAsset(asset));
+        if (source === 'edit') {
+          const auth = { user: { id: asset.ownerId } } as AuthDto;
+          this.websocketRepository.clientSend('on_asset_update', asset.ownerId, mapAsset(asset, { auth }));
           break;
         }
 

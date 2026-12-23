@@ -24,7 +24,7 @@ import type { AudioStreamInfo, Bitmap, JobCounts, VideoFormat, VideoStreamInfo }
 import { AssetFaceFactory } from 'test/factories/asset-face.factory.js';
 import { AssetFactory } from 'test/factories/asset.factory.js';
 import { PersonFactory } from 'test/factories/person.factory.js';
-import { probeStub } from 'test/fixtures/media.stub.js';
+import { eiffelTower, probeStub } from 'test/fixtures/media.stub.js';
 import { personThumbnailStub } from 'test/fixtures/person.stub.js';
 import { systemConfigStub } from 'test/fixtures/system-config.stub.js';
 import { getForGenerateThumbnail } from 'test/mappers.js';
@@ -665,19 +665,19 @@ describe(MediaService.name, () => {
       );
     });
 
-    it('should take the chosen frame of a video', async () => {
+    it('should seek to the keyframe before the chosen frame of a video', async () => {
       const asset = AssetFactory.from({ type: AssetType.Video, thumbnailTime: 12_340 }).exif().build();
       mocks.assetJob.getForGenerateThumbnailJob.mockResolvedValue({
         ...getForGenerateThumbnail(asset),
-        ...probeStub.videoStream2160p,
+        ...eiffelTower,
       });
       await sut.handleGenerateThumbnails({ id: asset.id });
 
       expect(mocks.media.getVideoFrame).toHaveBeenCalledWith(
-        asset.originalPath,
+        eiffelTower.originalPath,
         expect.objectContaining({
-          inputOptions: ['-sws_flags', 'accurate_rnd+full_chroma_int', '-ss', '10340ms'],
-          outputOptions: expect.arrayContaining([expect.stringMatching(/^trim=start=2000ms,scale=/)]),
+          inputOptions: ['-sws_flags', 'accurate_rnd+full_chroma_int', '-ss', '10277ms'],
+          outputOptions: expect.arrayContaining([expect.stringMatching(/^trim=start=2063ms,scale=/)]),
         }),
       );
     });

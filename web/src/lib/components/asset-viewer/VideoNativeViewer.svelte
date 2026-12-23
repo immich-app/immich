@@ -43,7 +43,7 @@
   import 'media-chrome/menu/media-settings-menu';
   import 'media-chrome/menu/media-settings-menu-button';
   import 'media-chrome/menu/media-settings-menu-item';
-  import { onDestroy, onMount, untrack } from 'svelte';
+  import { onDestroy, onMount } from 'svelte';
   import { useSwipe, type SwipeCustomEvent } from 'svelte-gestures';
   import { t } from 'svelte-i18n';
   import { fade } from 'svelte/transition';
@@ -88,17 +88,16 @@
       return getAssetHlsUrl(assetId);
     }
 
-    // A new thumbnail must not restart the video it is taken from
-    const playbackCacheKey = untrack(() => cacheKey);
     if (playOriginalVideo) {
-      return getAssetMediaUrl({ id: assetId, size: 'original', cacheKey: playbackCacheKey });
+      return getAssetMediaUrl({ id: assetId, size: 'original' });
     }
 
-    return getAssetPlaybackUrl({ id: assetId, cacheKey: playbackCacheKey });
+    return getAssetPlaybackUrl({ id: assetId });
   });
   const aspectRatio = $derived(asset.width && asset.height ? `${asset.width} / ${asset.height}` : undefined);
   let showVideo = $state(false);
   let hasFocused = $state(false);
+  let frameTime = 0;
   let activeSession: { assetId: string; id: string } | undefined;
   let rebuildCount = 0;
 
@@ -251,6 +250,7 @@
   $effect(() => {
     // reactive on `assetFileUrl` changes
     hasLoadedMetadata = false;
+    frameTime = 0;
     if (videoPlayer && assetFileUrl) {
       hasFocused = false;
       rebuildCount = 0;
@@ -332,31 +332,27 @@
     }
   });
 
-  // Unlike currentTime, this is the exact time of the frame on screen
-  let frameTime = 0;
   const trackFrameTime = (video: HTMLVideoElement) => {
-    const onFrame: VideoFrameRequestCallback = (_, { mediaTime }) => {
+    video.requestVideoFrameCallback((_, { mediaTime }) => {
       frameTime = mediaTime;
-      handle = video.requestVideoFrameCallback(onFrame);
-    };
-    let handle = video.requestVideoFrameCallback(onFrame);
-    return () => video.cancelVideoFrameCallback(handle);
+      trackFrameTime(video);
+    });
   };
 
-  const onSetThumbnail = async () => {
-    const updateAssetDto = { thumbnailTime: Math.floor(frameTime * 1000) };
-    await executeMutation(
-      () => updateAssetMutation({ success: { toast: 'thumbnail_updated' } }),
-      [{ id: assetId, updateAssetDto }],
+  const onSetThumbnail = () =>
+    executeMutation(
+      () =>
+        updateAssetMutation({
+          success: { toast: 'thumbnail_updated' },
+          error: { toast: 'errors.unable_to_set_thumbnail' },
+        }),
+      [{ id: assetId, updateAssetDto: { thumbnailTime: Math.floor(frameTime * 1000) } }],
     );
-  };
 
   // The time is only refreshed on HLS fragment decode by default,
   // so manually emit events on seek to update it immediately.
   const onSeeking = (event: Event) => event.currentTarget?.dispatchEvent(new Event('timeupdate'));
 </script>
-
-<AssetViewerEvents {onSetThumbnail} />
 
 <svelte:body
   {@attach shortcuts([
@@ -396,6 +392,7 @@
         />
       </div>
     {:else}
+      <AssetViewerEvents {onSetThumbnail} />
       <!-- dir=ltr based on https://github.com/videojs/video.js/issues/949 -->
       <media-controller
         dir="ltr"
