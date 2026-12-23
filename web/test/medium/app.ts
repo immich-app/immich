@@ -30,6 +30,7 @@ export const createApp = (page: Page, data: MockData) => {
   });
 
   return {
+    document: page.locator('html'),
     dialog,
     dialogButton: (name: string) => dialog.getByRole('button', { name, exact: true }),
     dialogCheckbox: (name: string) => dialog.getByLabel(name, { exact: true }),
