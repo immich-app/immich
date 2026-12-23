@@ -2391,6 +2391,68 @@ describe(MediaService.name, () => {
       );
     });
 
+    describe('interlaced video', () => {
+      const { Disabled, Nvenc, Qsv, Vaapi, Rkmpp } = TranscodeHardwareAcceleration;
+      const softwareDeinterlaceFilter = 'bwdif=mode=send_frame:parity=auto:deint=interlaced';
+      const videoStream = probeStub.videoStreamH264.videoStream!;
+
+      const getFilters = async (fieldOrder: string | null, ffmpeg = {}) => {
+        mocks.assetJob.getForVideoConversion.mockResolvedValue({
+          ...asset,
+          ...probeStub.videoStreamH264,
+          videoStream: { ...videoStream, fieldOrder },
+        });
+        mocks.systemMetadata.get.mockResolvedValue({ ffmpeg });
+        await sut.handleVideoConversion({ id: 'video-id' });
+        const outputOptions = mocks.media.transcode.mock.calls[0]?.[2].outputOptions ?? [];
+        return outputOptions[outputOptions.indexOf('-vf') + 1];
+      };
+
+      it.each([
+        [Disabled, false, `${softwareDeinterlaceFilter},scale=-2:720`],
+        [Nvenc, false, `${softwareDeinterlaceFilter},hwupload_cuda,scale_cuda=-2:720:format=nv12`],
+        [Nvenc, true, 'bwdif_cuda=mode=send_frame:parity=auto:deint=interlaced,scale_cuda=w=-2:h=720'],
+        [
+          Qsv,
+          false,
+          `${softwareDeinterlaceFilter},format=nv12,hwupload=extra_hw_frames=64,scale_qsv=-1:720:mode=hq:format=nv12`,
+        ],
+        [Qsv, true, 'vpp_qsv=deinterlace=advanced:rate=frame:w=-1:h=720:scale_mode=hq'],
+        [
+          Vaapi,
+          false,
+          `${softwareDeinterlaceFilter},format=nv12,hwupload=extra_hw_frames=64,scale_vaapi=-2:720:mode=hq:format=nv12`,
+        ],
+        [Vaapi, true, 'deinterlace_vaapi=mode=bob:rate=frame:auto=1,scale_vaapi=w=-2:h=720:mode=hq'],
+        [Rkmpp, false, `${softwareDeinterlaceFilter},scale=-2:720`],
+        [Rkmpp, true, 'vpp_rkrga=w=-2:h=720:afbc=1:async_depth=4'],
+      ])(
+        'should add the deinterlace filter when accel is %s and accelDecode is %s',
+        async (accel, accelDecode, filters) => {
+          await expect(getFilters('tt', { accel, accelDecode })).resolves.toBe(filters);
+        },
+      );
+
+      it.each(['tt', 'bb', 'tb', 'bt'])(
+        'should transcode an h264 video when the field order is %s',
+        async (fieldOrder) => {
+          await expect(getFilters(fieldOrder)).resolves.toContain(softwareDeinterlaceFilter);
+        },
+      );
+
+      it.each(['progressive', null])(
+        'should not transcode an h264 video when the field order is %s',
+        async (fieldOrder) => {
+          await getFilters(fieldOrder);
+          expect(mocks.media.transcode).not.toHaveBeenCalled();
+        },
+      );
+
+      it.each(['progressive', null])('should not add bwdif when the field order is %s', async (fieldOrder) => {
+        await expect(getFilters(fieldOrder, { transcode: TranscodePolicy.All })).resolves.toBe('scale=-2:720');
+      });
+    });
+
     describe('rotated video with hardware decoding', () => {
       const { Nvenc, Qsv, Vaapi, Rkmpp } = TranscodeHardwareAcceleration;
       const sdr = probeStub.videoStreamVertical2160p.videoStream!;

@@ -11,6 +11,7 @@ export const newMediaRepositoryMock = (): Mocked<RepositoryInterface<MediaReposi
     decodeImage: vitest.fn().mockResolvedValue({ [Symbol.dispose]: vitest.fn() }),
     getEmbeddedImages: vitest.fn().mockResolvedValue([]),
     probe: vitest.fn(),
+    probeFirstFrame: vitest.fn(),
     probePackets: vitest.fn().mockResolvedValue({
       totalDuration: 0,
       packetCount: 0,

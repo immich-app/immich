@@ -354,6 +354,7 @@ export class MetadataService extends BaseService {
             formatLongName: format.formatLongName,
             isFragmented: format.isFragmented,
             pixelFormat: video.pixelFormat,
+            fieldOrder: video.fieldOrder,
           }
         : undefined;
 
@@ -1113,6 +1114,12 @@ export class MetadataService extends BaseService {
     const { videoStreams, audioStreams, format } = await this.mediaRepository.probe(originalPath);
     const video = videoStreams[0];
     const audio = audioStreams[0];
+    if (video?.fieldOrder === 'unknown') {
+      video.fieldOrder = await this.getFieldOrderOfFirstFrame(originalPath, video.index);
+      this.logger.debug(
+        `Unknown field order from probe. Field order decoded from first frame as ${video.fieldOrder}: ${originalPath}`,
+      );
+    }
     const packets = video?.timeBase ? await this.mediaRepository.probePackets(originalPath, video.index) : null;
 
     const tags: Pick<ImmichTags, 'Duration' | 'Orientation' | 'ImageWidth' | 'ImageHeight'> = {};
@@ -1150,6 +1157,17 @@ export class MetadataService extends BaseService {
     }
 
     return { tags, audio, video, packets, format };
+  }
+
+  private async getFieldOrderOfFirstFrame(originalPath: string, streamIndex: number): Promise<string | null> {
+    const frame = await this.mediaRepository.probeFirstFrame(originalPath, streamIndex);
+    if (!frame) {
+      return null;
+    }
+    if (!frame.isInterlaced) {
+      return 'progressive';
+    }
+    return frame.isTopFieldFirst ? 'tt' : 'bb';
   }
 
   private getHeifOrientation(exifTags: ImmichTags): ExifOrientation | null {

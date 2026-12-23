@@ -210,6 +210,7 @@ export class MediaRepository {
             rotation: this.parseInt(stream.rotation),
             bitrate: this.parseInt(stream.bit_rate),
             pixelFormat: stream.pix_fmt || 'yuv420p',
+            fieldOrder: stream.field_order ?? null,
             colorPrimaries: this.parseEnum(ColorPrimaries, stream.color_primaries) ?? ColorPrimaries.Unknown,
             colorMatrix: this.parseEnum(ColorMatrix, stream.color_space) ?? ColorMatrix.Unknown,
             colorTransfer: this.parseEnum(ColorTransfer, stream.color_transfer) ?? ColorTransfer.Unknown,
@@ -231,6 +232,45 @@ export class MediaRepository {
           bitrate: this.parseInt(stream.bit_rate),
         })),
     };
+  }
+
+  probeFirstFrame(
+    input: string,
+    streamIndex: number,
+  ): Promise<{ isInterlaced: boolean; isTopFieldFirst: boolean } | null> {
+    const ffprobe = spawn(
+      'ffprobe',
+      [
+        '-v',
+        'error',
+        '-select_streams',
+        String(streamIndex),
+        '-read_intervals',
+        '%+#1',
+        '-show_entries',
+        'frame=interlaced_frame,top_field_first',
+        '-of',
+        'csv=p=0',
+        input,
+      ],
+      { stdio: ['ignore', 'pipe', 'ignore'] },
+    );
+
+    let stdout = '';
+    ffprobe.stdout.setEncoding('utf8');
+    ffprobe.stdout.on('data', (chunk: string) => (stdout += chunk));
+
+    return new Promise((resolve, reject) => {
+      ffprobe.on('error', reject);
+      ffprobe.on('close', () => {
+        const [isInterlaced, isTopFieldFirst] = stdout.split('\n', 1)[0].split(',', 2);
+        if (!isInterlaced || !isTopFieldFirst) {
+          return resolve(null);
+        }
+
+        resolve({ isInterlaced: isInterlaced === '1', isTopFieldFirst: isTopFieldFirst === '1' });
+      });
+    });
   }
 
   /**

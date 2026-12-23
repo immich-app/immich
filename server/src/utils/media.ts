@@ -33,6 +33,9 @@ import type {
 
 export const isVideoRotated = (videoStream: VideoStreamInfo): boolean => Math.abs(videoStream.rotation) === 90;
 
+export const needsDeinterlaceFilter = ({ fieldOrder }: VideoStreamInfo): boolean =>
+  fieldOrder !== null && fieldOrder !== 'progressive';
+
 // whether the video is portrait once its rotation is applied
 export const isVideoVertical = (videoStream: VideoStreamInfo): boolean =>
   videoStream.height > videoStream.width !== isVideoRotated(videoStream);
@@ -272,7 +275,18 @@ export class BaseConfig implements VideoCodecSWConfig {
   }
 
   getFilterOptions(videoStream: VideoStreamInfo): string[] {
-    return [...this.getScaleFilters(videoStream), ...this.getToneMapping(videoStream)];
+    return [
+      ...this.getDeinterlaceFilters(videoStream),
+      ...this.getScaleFilters(videoStream),
+      ...this.getToneMapping(videoStream),
+    ];
+  }
+
+  getDeinterlaceFilters(
+    videoStream: VideoStreamInfo,
+    deinterlaceFilter = 'bwdif=mode=send_frame:parity=auto:deint=interlaced',
+  ): string[] {
+    return needsDeinterlaceFilter(videoStream) ? [deinterlaceFilter] : [];
   }
 
   getScaleFilters(videoStream: VideoStreamInfo): string[] {
@@ -709,7 +723,12 @@ export class NvencSwDecodeConfig extends BaseHWConfig {
   }
 
   getFilterOptions(videoStream: VideoStreamInfo) {
-    return [...this.getToneMapping(videoStream), 'hwupload_cuda', ...this.getScaleFilters(videoStream)];
+    return [
+      ...this.getDeinterlaceFilters(videoStream),
+      ...this.getToneMapping(videoStream),
+      'hwupload_cuda',
+      ...this.getScaleFilters(videoStream),
+    ];
   }
 
   getScaleFilters(videoStream: VideoStreamInfo) {
@@ -775,10 +794,15 @@ export class NvencHwDecodeConfig extends NvencSwDecodeConfig {
 
   getFilterOptions(videoStream: VideoStreamInfo) {
     return [
+      ...this.getDeinterlaceFilters(videoStream),
       ...this.getScaleFilters(videoStream),
       ...this.getToneMapping(videoStream),
       ...this.getTranspose(videoStream, 'transpose_cuda=dir'),
     ];
+  }
+
+  getDeinterlaceFilters(videoStream: VideoStreamInfo) {
+    return super.getDeinterlaceFilters(videoStream, 'bwdif_cuda=mode=send_frame:parity=auto:deint=interlaced');
   }
 
   getScaleFilters(videoStream: VideoStreamInfo) {
@@ -811,7 +835,12 @@ export class QsvSwDecodeConfig extends BaseHWConfig {
 
   getFilterOptions(videoStream: VideoStreamInfo) {
     const format = this.shouldToneMap(videoStream) ? this.getToneMapping(videoStream, 'nv12') : ['format=nv12'];
-    return [...format, 'hwupload=extra_hw_frames=64', ...this.getScaleFilters(videoStream)];
+    return [
+      ...this.getDeinterlaceFilters(videoStream),
+      ...format,
+      'hwupload=extra_hw_frames=64',
+      ...this.getScaleFilters(videoStream),
+    ];
   }
 
   getScaleFilters(videoStream: VideoStreamInfo) {
@@ -897,7 +926,11 @@ export class QsvHwDecodeConfig extends QsvSwDecodeConfig {
   }
 
   getScaleFilters(videoStream: VideoStreamInfo) {
-    const options = [...this.getScaleOptions(videoStream), ...this.getTranspose(videoStream, 'transpose')];
+    const options = [
+      ...(needsDeinterlaceFilter(videoStream) ? ['deinterlace=advanced', 'rate=frame'] : []),
+      ...this.getScaleOptions(videoStream),
+      ...this.getTranspose(videoStream, 'transpose'),
+    ];
     return options.length > 0 ? [`vpp_qsv=${options.join(':')}:scale_mode=hq`] : [];
   }
 
@@ -916,7 +949,12 @@ export class VaapiSwDecodeConfig extends BaseHWConfig {
   getFilterOptions(videoStream: VideoStreamInfo) {
     // some drivers (e.g. Mesa radeonsi on AMD) reject yuv420p surfaces and FFmpeg doesn't auto-convert for VAAPI
     const format = this.shouldToneMap(videoStream) ? this.getToneMapping(videoStream, 'nv12') : ['format=nv12'];
-    return [...format, 'hwupload=extra_hw_frames=64', ...this.getScaleFilters(videoStream)];
+    return [
+      ...this.getDeinterlaceFilters(videoStream),
+      ...format,
+      'hwupload=extra_hw_frames=64',
+      ...this.getScaleFilters(videoStream),
+    ];
   }
 
   getScaleFilters(videoStream: VideoStreamInfo) {
@@ -992,11 +1030,16 @@ export class VaapiHwDecodeConfig extends VaapiSwDecodeConfig {
 
   getFilterOptions(videoStream: VideoStreamInfo) {
     return [
+      ...this.getDeinterlaceFilters(videoStream),
       ...this.getScaleFilters(videoStream),
       ...(this.shouldToneMap(videoStream)
         ? this.getToneMapping(videoStream)
         : this.getTranspose(videoStream, 'transpose_vaapi=dir')),
     ];
+  }
+
+  getDeinterlaceFilters(videoStream: VideoStreamInfo) {
+    return super.getDeinterlaceFilters(videoStream, 'deinterlace_vaapi=mode=bob:rate=frame:auto=1');
   }
 
   getScaleFilters(videoStream: VideoStreamInfo) {
@@ -1046,6 +1089,10 @@ export class RkmppSwDecodeConfig extends BaseHWConfig {
 export class RkmppHwDecodeConfig extends RkmppSwDecodeConfig {
   getBaseInputOptions() {
     return ['-hwaccel', 'rkmpp', '-hwaccel_output_format', 'drm_prime', '-afbc', 'rga', '-display_rotation', '0'];
+  }
+
+  getDeinterlaceFilters(): string[] {
+    return [];
   }
 
   getScaleFilters(videoStream: VideoStreamInfo) {
