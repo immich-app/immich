@@ -2,14 +2,12 @@
   import { authManager } from '#lib/managers/auth-manager.svelte.ts';
   import { dragAndDropFilesStore } from '#lib/stores/drag-and-drop-files.store.ts';
   import { fileUploadHandler } from '#lib/utils/file-uploader.ts';
-  import { isAlbumsRoute, isLockedFolderRoute } from '#lib/utils/navigation.ts';
+  import { isAlbumsRoute, isArchiveRoute, isLockedFolderRoute } from '#lib/utils/navigation.ts';
+  import { AssetVisibility } from '@immich/sdk';
   import { Logo, shouldIgnoreEvent } from '@immich/ui';
   import { t } from 'svelte-i18n';
   import { fade } from 'svelte/transition';
   import { page } from '$app/state';
-
-  let albumId = $derived(isAlbumsRoute(page.route?.id) ? page.params.albumId : undefined);
-  let isInLockedFolder = $derived(isLockedFolderRoute(page.route.id));
 
   let dragStartTarget: EventTarget | null = $state(null);
   let isInternalDrag = false;
@@ -44,8 +42,24 @@
       return;
     }
 
+    const route = page.route.id;
+    const albumId = isAlbumsRoute(route) ? page.params.albumId : undefined;
+    const visibility = isLockedFolderRoute(route)
+      ? AssetVisibility.Locked
+      : isArchiveRoute(route)
+        ? AssetVisibility.Archive
+        : undefined;
+    const files = await getFiles(dataTransfer);
+    if (authManager.isSharedLink) {
+      dragAndDropFilesStore.set({ isDragging: true, files });
+    } else {
+      await fileUploadHandler({ files, albumId, visibility });
+    }
+  };
+
+  const getFiles = async (dataTransfer: DataTransfer): Promise<File[]> => {
     if (!browserSupportsDirectoryUpload()) {
-      return handleFiles(dataTransfer.files);
+      return Array.from(dataTransfer.files);
     }
 
     const entries: FileSystemEntry[] = [];
@@ -64,7 +78,7 @@
     }
 
     const directoryFiles = await getAllFilesFromTransferEntries(entries);
-    return handleFiles([...files, ...directoryFiles]);
+    return [...files, ...directoryFiles];
   };
 
   const browserSupportsDirectoryUpload = () => typeof DataTransferItem.prototype.webkitGetAsEntry === 'function';
@@ -116,19 +130,6 @@
     } while (entries.length > 0);
 
     return files;
-  };
-
-  const handleFiles = async (files?: FileList | File[]) => {
-    if (!files) {
-      return;
-    }
-
-    const filesArray: File[] = Array.from<File>(files);
-    if (authManager.isSharedLink) {
-      dragAndDropFilesStore.set({ isDragging: true, files: filesArray });
-    } else {
-      await fileUploadHandler({ files: filesArray, albumId, isLockedAssets: isInLockedFolder });
-    }
   };
 
   const ondragstart = () => {

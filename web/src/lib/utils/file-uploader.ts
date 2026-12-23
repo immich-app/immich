@@ -11,9 +11,9 @@ import { asQueryString } from '#lib/utils/shared-links.ts';
 import {
   AssetMediaStatus,
   AssetUploadAction,
-  AssetVisibility,
   getBaseUrl,
   type AssetMediaResponseDto,
+  type AssetVisibility,
 } from '@immich/sdk';
 import { toastManager } from '@immich/ui';
 import { tick } from 'svelte';
@@ -84,11 +84,7 @@ type FileUploadHandlerParams = Omit<FileUploaderParams, 'deviceAssetId' | 'asset
   files: File[];
 };
 
-export const fileUploadHandler = async ({
-  files,
-  albumId,
-  isLockedAssets = false,
-}: FileUploadHandlerParams): Promise<string[]> => {
+export const fileUploadHandler = async ({ files, albumId, visibility }: FileUploadHandlerParams): Promise<string[]> => {
   const extensions = uploadManager.getExtensions();
   const promises = [];
   for (const file of files) {
@@ -97,7 +93,7 @@ export const fileUploadHandler = async ({
       const deviceAssetId = getDeviceAssetId(file);
       uploadAssetsStore.addItem({ id: deviceAssetId, file, albumId });
       promises.push(
-        uploadExecutionQueue.addTask(() => fileUploader({ deviceAssetId, assetFile: file, albumId, isLockedAssets })),
+        uploadExecutionQueue.addTask(() => fileUploader({ deviceAssetId, assetFile: file, albumId, visibility })),
       );
     } else {
       toastManager.warning(get(t)('unsupported_file_type', { values: { file: file.name, type: file.type } }), {
@@ -142,7 +138,7 @@ type FileUploaderParams = {
   assetFile: File;
   albumId?: string;
   replaceAssetId?: string;
-  isLockedAssets?: boolean;
+  visibility?: AssetVisibility;
   // TODO rework the asset uploader and remove this
   deviceAssetId: string;
 };
@@ -152,7 +148,7 @@ async function fileUploader({
   assetFile,
   deviceAssetId,
   albumId,
-  isLockedAssets = false,
+  visibility,
 }: FileUploaderParams): Promise<string | undefined> {
   const fileCreatedAt = new Date(assetFile.lastModified).toISOString();
   const $t = get(t);
@@ -171,8 +167,8 @@ async function fileUploader({
       formData.append(key, value);
     }
 
-    if (isLockedAssets) {
-      formData.append('visibility', AssetVisibility.Locked);
+    if (visibility) {
+      formData.append('visibility', visibility);
     }
 
     let responseData: { id: string; status: AssetMediaStatus; isTrashed?: boolean } | undefined;

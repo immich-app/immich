@@ -14,6 +14,7 @@ export const isSharedLinkRoute = (route?: string | null) =>
   !!route?.startsWith('/(user)/share/[key]') || isSharedLinkSlugRoute(route);
 export const isAlbumsRoute = (route?: string | null) => !!route?.startsWith('/(user)/albums/[albumId=id]');
 export const isPeopleRoute = (route?: string | null) => !!route?.startsWith('/(user)/people/[personId]');
+export const isArchiveRoute = (route?: string | null) => !!route?.startsWith('/(user)/archive');
 export const isLockedFolderRoute = (route?: string | null) => !!route?.startsWith('/(user)/locked');
 export const isLoginRoute = (route?: string | null) => !!route?.startsWith('/auth/login');
 
