@@ -72,7 +72,7 @@ Open the docker-compose and .env files in text editors on your computer.
     volumes:
       - type: bind
         source: /share/Container/immich/postgres
-        target: /var/lib/postgresql/data
+        target: /var/lib/postgresql
     ```
   - Make sure the folder is writable by the PostgreSQL container. Set this up before the first start. For an existing installation, migrate the current database files into the folder while PostgreSQL is stopped; mapping an empty folder does not copy the existing database. Keep the same host path when recreating or updating the application; changing it will make PostgreSQL start with a new, empty database.
 
@@ -150,7 +150,7 @@ Edit the Docker Compose text to update versions or just click Update button.
 
 The latest version of the image major version will be downloaded.
 
-If you did not configure a persistent host-folder mapping for `/var/lib/postgresql/data`, the Postgres database may be cleared by this operation. The Immich data and backups will be preserved and can be used to restore the app. If you configured the optional mapping above, Container Station should reuse the database files from that folder when recreating the application, so a restore should not be needed for a routine upgrade. Keep regular backups in either case.
+If you did not configure a persistent host-folder mapping for `/var/lib/postgresql`, the Postgres database may be cleared by this operation. The Immich data and backups will be preserved and can be used to restore the app. If you configured the optional mapping above, Container Station should reuse the database files from that folder when recreating the application, so a restore should not be needed for a routine upgrade. Keep regular backups in either case.
 
 If the database was cleared, or the application asks you to set up or restore, choose Restore From Backup when the Immich website comes back online.
 
