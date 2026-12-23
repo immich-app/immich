@@ -742,8 +742,34 @@ describe(MetadataService.name, () => {
 
       await sut.handleMetadataExtraction({ id: asset.id });
 
+      expect(mocks.media.probeFirstFrame).not.toHaveBeenCalled();
       expect(mocks.asset.upsertExif).toHaveBeenCalledWith(
         expect.objectContaining({ video: expect.objectContaining({ fieldOrder: 'tt' }) }),
+      );
+    });
+
+    it.each([
+      { frame: { isInterlaced: true, isTopFieldFirst: true }, fieldOrder: 'tt' },
+      { frame: { isInterlaced: true, isTopFieldFirst: false }, fieldOrder: 'bb' },
+      { frame: { isInterlaced: false, isTopFieldFirst: false }, fieldOrder: 'progressive' },
+      { frame: null, fieldOrder: null },
+    ])('should persist first frame field order $fieldOrder when ffprobe field order is unknown', async (test) => {
+      const asset = AssetFactory.create({ type: AssetType.Video });
+      const [videoStream] = videoInfoStub.videoStreamInterlaced.videoStreams;
+      mocks.assetJob.getForMetadataExtraction.mockResolvedValue(getForMetadataExtraction(asset));
+      mocks.media.probe.mockResolvedValue({
+        ...videoInfoStub.videoStreamInterlaced,
+        videoStreams: [{ ...videoStream, fieldOrder: 'unknown' }],
+      });
+      mocks.media.probeFirstFrame.mockResolvedValue(test.frame);
+      mocks.media.probePackets.mockResolvedValue(emptyPackets);
+      mockReadTags({});
+
+      await sut.handleMetadataExtraction({ id: asset.id });
+
+      expect(mocks.media.probeFirstFrame).toHaveBeenCalledWith(asset.originalPath, videoStream.index);
+      expect(mocks.asset.upsertExif).toHaveBeenCalledWith(
+        expect.objectContaining({ video: expect.objectContaining({ fieldOrder: test.fieldOrder }) }),
       );
     });
 

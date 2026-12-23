@@ -234,6 +234,45 @@ export class MediaRepository {
     };
   }
 
+  probeFirstFrame(
+    input: string,
+    streamIndex: number,
+  ): Promise<{ isInterlaced: boolean; isTopFieldFirst: boolean } | null> {
+    const ffprobe = spawn(
+      'ffprobe',
+      [
+        '-v',
+        'error',
+        '-select_streams',
+        String(streamIndex),
+        '-read_intervals',
+        '%+#1',
+        '-show_entries',
+        'frame=interlaced_frame,top_field_first',
+        '-of',
+        'csv=p=0',
+        input,
+      ],
+      { stdio: ['ignore', 'pipe', 'ignore'] },
+    );
+
+    let stdout = '';
+    ffprobe.stdout.setEncoding('utf8');
+    ffprobe.stdout.on('data', (chunk: string) => (stdout += chunk));
+
+    return new Promise((resolve, reject) => {
+      ffprobe.on('error', reject);
+      ffprobe.on('close', () => {
+        const [isInterlaced, isTopFieldFirst] = stdout.split('\n', 1)[0].split(',', 2);
+        if (!isInterlaced || !isTopFieldFirst) {
+          return resolve(null);
+        }
+
+        resolve({ isInterlaced: isInterlaced === '1', isTopFieldFirst: isTopFieldFirst === '1' });
+      });
+    });
+  }
+
   /**
   Needed for accurate segments, especially when remuxing, seeking and/or VFR is involved.
   Scanning packets for keyframes in JS is much faster than -skip_frame nokey since it avoids decoding the video.

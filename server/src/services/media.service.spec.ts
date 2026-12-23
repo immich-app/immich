@@ -2433,7 +2433,7 @@ describe(MediaService.name, () => {
         },
       );
 
-      it.each(['tt', 'bb', 'tb', 'bt', 'unknown'])(
+      it.each(['tt', 'bb', 'tb', 'bt'])(
         'should transcode an h264 video when the field order is %s',
         async (fieldOrder) => {
           await expect(getFilters(fieldOrder)).resolves.toContain(softwareDeinterlaceFilter);

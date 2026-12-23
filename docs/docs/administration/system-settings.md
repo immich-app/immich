@@ -268,7 +268,7 @@ Video streams are transcoded when any of the following conditions are met:
 
 - The video is HDR.
 - The video is not in the yuv420p pixel format.
-- The video is interlaced, or its field order is unknown.
+- The video is interlaced.
 - The video codec is not in `acceptedVideoCodecs`.
 
 Audio is transcoded if the audio codec is not in `acceptedAudioCodecs`.
