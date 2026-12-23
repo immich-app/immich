@@ -45,12 +45,6 @@ server {
     # increase body buffer to avoid limiting upload speed
     client_body_buffer_size 1024k;
 
-    # Set headers
-    proxy_set_header Host              $http_host;
-    proxy_set_header X-Real-IP         $remote_addr;
-    proxy_set_header X-Forwarded-For   $proxy_add_x_forwarded_for;
-    proxy_set_header X-Forwarded-Proto $scheme;
-
     # enable websockets: http://nginx.org/en/docs/http/websocket.html
     proxy_http_version 1.1;
     proxy_redirect     off;
@@ -62,8 +56,13 @@ server {
 
     location / {
         proxy_pass http://<backend_url>:2283;
-        proxy_set_header   Upgrade    $http_upgrade;
-        proxy_set_header   Connection "upgrade";
+        # keep all proxy_set_header directives together; nginx stops inheriting them from server {} once any is set here
+        proxy_set_header Host              $http_host;
+        proxy_set_header X-Real-IP         $remote_addr;
+        proxy_set_header X-Forwarded-For   $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header Upgrade           $http_upgrade;
+        proxy_set_header Connection        "upgrade";
     }
 
     # useful when using Let's Encrypt http-01 challenge
