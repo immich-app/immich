@@ -207,6 +207,7 @@ class _RemoteAlbumPageState extends ConsumerState<RemoteAlbumPage> {
   Widget build(BuildContext context) {
     final user = ref.watch(currentUserProvider);
     final isOwner = user != null ? user.id == _album.ownerId : false;
+    final canEdit = ref.watch(canEditAlbumProvider(_album.id)).valueOrNull ?? false;
 
     return ProviderScope(
       overrides: [
@@ -219,31 +220,20 @@ class _RemoteAlbumPageState extends ConsumerState<RemoteAlbumPage> {
       ],
       child: Timeline(
         topSliverWidget: PendingUploadsBanner(albumId: _album.id),
-        appBar: FutureBuilder<bool>(
-          future: ref
-              .watch(remoteAlbumServiceProvider)
-              .getUserRole(_album.id, user?.id ?? '')
-              .then((role) => role == AlbumUserRole.editor),
-          builder: (_, snapshot) {
-            final isEditor = snapshot.data ?? false;
-            final canEdit = isOwner || isEditor;
-
-            return RemoteAlbumSliverAppBar(
-              kebabMenu: _AlbumKebabMenu(
-                album: _album,
-                onDeleteAlbum: () => deleteAlbum(context),
-                onAddUsers: () => addUsers(context),
-                onAddPhotos: isOwner || isEditor ? () => addAssets(context) : null,
-                onToggleAlbumOrder: () => toggleAlbumOrder(),
-                onEditAlbum: canEdit ? () => showEditTitleAndDescription(context) : null,
-                onCreateSharedLink: () => unawaited(context.pushRoute(SharedLinkEditRoute(albumId: _album.id))),
-                onTogglePinned: isOwner ? () => togglePinned() : null,
-                onShowOptions: () => context.pushRoute(AlbumOptionsRoute(album: _album)),
-              ),
-              onEditTitle: canEdit ? () => showEditTitleAndDescription(context) : null,
-              onActivity: () => showActivity(context),
-            );
-          },
+        appBar: RemoteAlbumSliverAppBar(
+          kebabMenu: _AlbumKebabMenu(
+            album: _album,
+            onDeleteAlbum: () => deleteAlbum(context),
+            onAddUsers: () => addUsers(context),
+            onAddPhotos: canEdit ? () => addAssets(context) : null,
+            onToggleAlbumOrder: () => toggleAlbumOrder(),
+            onEditAlbum: canEdit ? () => showEditTitleAndDescription(context) : null,
+            onCreateSharedLink: () => unawaited(context.pushRoute(SharedLinkEditRoute(albumId: _album.id))),
+            onTogglePinned: isOwner ? () => togglePinned() : null,
+            onShowOptions: () => context.pushRoute(AlbumOptionsRoute(album: _album)),
+          ),
+          onEditTitle: canEdit ? () => showEditTitleAndDescription(context) : null,
+          onActivity: () => showActivity(context),
         ),
         bottomSheet: RemoteAlbumBottomSheet(album: _album),
       ),

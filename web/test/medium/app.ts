@@ -394,6 +394,9 @@ const createTimeline = (page: Page, data: MockData) => {
       // TODO: wire the app translations into the @immich/ui ControlBar so this can target the `close` key
       closeButton: page.getByTestId('control-bar').getByLabel('Close'),
 
+      menuButton: page.getByLabel('menu', { exact: true }),
+      menuItem: (name: string) => page.getByRole('menuitem', { name, exact: true }),
+
       archive: () => menuItem('to_archive'),
       unarchive: () => menuItem('unarchive'),
       trash: () => menuItem('delete'),
@@ -649,6 +652,7 @@ const createViewer = (page: Page) => {
 
     openSlideshow: () => moreMenuItem('slideshow'),
     download: () => moreMenuItem('download'),
+    removeFromAlbum: () => moreMenuItem('remove_from_album'),
     viewInTimeline: () => moreMenuItem('view_in_timeline'),
     viewInTimelineWithKeyboard: () => moreMenuItemWithKeyboard('view_in_timeline'),
     archive: () => moreMenuItem('to_archive'),
