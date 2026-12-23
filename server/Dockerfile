@@ -39,12 +39,19 @@ ENV MISE_TRUSTED_CONFIG_PATHS=/usr/src/app/mise.toml:/usr/src/app/native/mise.to
   CARGO_HOME=/usr/local/cargo
 RUN mise --cd /usr/src/app/native install --locked rust conda:nasm
 
+FROM rust AS native-compile
+
+ENV PATH=/usr/local/cargo/bin:$PATH
+COPY ./native /usr/src/app/native/
+WORKDIR /usr/src/app/native/crates/native_core_node
+RUN --mount=type=cache,id=cargo-registry,target=/usr/local/cargo/registry \
+  cargo build --release --locked --target "$(rustc --print host-tuple)" && \
+  cargo clean --release --target "$(rustc --print host-tuple)" --package codecs --package native_core --package native_core_node
+
 FROM builder AS native
 
-ARG TARGETPLATFORM
-
-COPY --from=rust /usr/local/rustup /usr/local/rustup
-COPY --from=rust /usr/local/cargo /usr/local/cargo
+COPY --from=native-compile /usr/local/rustup /usr/local/rustup
+COPY --from=native-compile /usr/local/cargo /usr/local/cargo
 ENV RUSTUP_HOME=/usr/local/rustup \
   CARGO_HOME=/usr/local/cargo \
   PATH=/usr/local/cargo/bin:$PATH
@@ -54,9 +61,9 @@ COPY ./native/crates/native_core_node/package.json ./native/crates/native_core_n
 RUN --mount=type=cache,id=pnpm,target=/buildcache/pnpm-store pnpm --filter @immich/native-core install --frozen-lockfile
 
 COPY ./native ./native/
+COPY --from=native-compile /usr/src/app/native/target ./native/target
 RUN --mount=type=cache,id=pnpm,target=/buildcache/pnpm-store \
   --mount=type=cache,id=cargo-registry,target=/usr/local/cargo/registry \
-  --mount=type=cache,id=native-target-${TARGETPLATFORM},target=/usr/src/app/native/target \
   pnpm --filter @immich/native-core build
 
 FROM plugin-sdk AS server
