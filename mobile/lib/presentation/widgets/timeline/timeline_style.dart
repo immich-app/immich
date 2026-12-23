@@ -20,12 +20,11 @@ class TimelineStyleConfig {
   /// Floor for a justified row height, as a multiple of the timeline width.
   static const double minRowHeightFactor = 0.22;
 
-  /// Cloud/backup badges: only show the "not uploaded yet" state
-  /// (fully local-only assets), never for assets that are already on the server.
-  static const bool backupBadgeOnlyWhenPending = true;
+  /// Cloud/backup badges: the default is to show only the "not uploaded yet" state;
+  /// the Settings toggle `TimelineConfig.backupBadgesAllStates` overrides this per user.
 
-  /// Pinch-to-zoom density tiers: 2 = Day (justified rows), 4 = Month grid, 6 = Year dense grid.
-  static const List<int> zoomTiers = [2, 4, 6];
+  /// Pinch-to-zoom density tiers: 2 = Day (justified rows), 3 = square grid, 4 = Month grid, 6 = Year dense grid.
+  static const List<int> zoomTiers = [2, 3, 4, 6];
 
   static int snapZoomTier(int tilesPerRow) {
     var best = zoomTiers.first;
@@ -37,6 +36,11 @@ class TimelineStyleConfig {
     return best;
   }
 
-  static int maxTilesPerRow(double maxWidth) =>
-      maxWidth >= wideBreakpoint ? maxTilesPerRowWide : maxTilesPerRowPortrait;
+  static int maxTilesPerRow(double maxWidth, {int portraitMax = maxTilesPerRowPortrait}) =>
+      maxWidth >= wideBreakpoint ? maxTilesPerRowWide : portraitMax.clamp(2, maxTilesPerRowPortrait);
+
+  /// Fork build stamp shown in the app info box (Settings -> About). Bump [forkBuiltOn]
+  /// with each published fork build.
+  static const String forkLabel = 'justified';
+  static const String forkBuiltOn = '2026-12-23';
 }

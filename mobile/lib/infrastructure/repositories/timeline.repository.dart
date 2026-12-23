@@ -120,6 +120,162 @@ class TimelineRepository extends DatabaseAccessor<Drift> with $TimelineRepositor
     };
   }
 
+  /// Top city names for one day inside any remote-asset timeline filter.
+  Future<List<String>> _dayCitiesForRemoteFilter({
+    required Expression<bool> Function($RemoteAssetEntityTable row) filter,
+    required DateTime day,
+    SortAssetsBy sortBy = SortAssetsBy.taken,
+  }) async {
+    final key = DateFormat('yyyy-MM-dd', 'en_US').format(day);
+    final city = _db.remoteExifEntity.city;
+    final count = _db.remoteAssetEntity.id.count();
+    final query = _db.remoteAssetEntity.selectOnly()
+      ..addColumns([city, count])
+      ..join([
+        innerJoin(
+          _db.remoteExifEntity,
+          _db.remoteExifEntity.assetId.equalsExp(_db.remoteAssetEntity.id),
+          useColumns: false,
+        ),
+      ])
+      ..where(
+        filter(_db.remoteAssetEntity) &
+            _db.remoteAssetEntity.effectiveCreatedAt(GroupAssetsBy.day, sortBy: sortBy).equals(key) &
+            city.isNotNull() &
+            city.equals('').not(),
+      )
+      ..groupBy([city])
+      ..orderBy([OrderingTerm.desc(count)])
+      ..limit(2);
+    final rows = await query.get();
+    return rows.map((row) => row.read(city)).whereType<String>().toList();
+  }
+
+  /// Number of assets per stack for any remote-asset timeline filter.
+  Future<Map<String, int>> _stackCountsForRemoteFilter({
+    required Expression<bool> Function($RemoteAssetEntityTable row) filter,
+  }) async {
+    final stackId = _db.remoteAssetEntity.stackId;
+    final count = _db.remoteAssetEntity.id.count();
+    final query = _db.remoteAssetEntity.selectOnly()
+      ..addColumns([stackId, count])
+      ..where(filter(_db.remoteAssetEntity) & stackId.isNotNull())
+      ..groupBy([stackId]);
+    final rows = await query.get();
+    return {
+      for (final row in rows)
+        if (row.read(stackId) != null) row.read(stackId)!: row.read(count)!,
+    };
+  }
+
+  Future<List<String>> remoteDayCities(String userId, DateTime day) =>
+      _dayCitiesForRemoteFilter(filter: (row) => _remoteTimelineFilter(row, userId), day: day);
+
+  Future<Map<String, int>> remoteStackCounts(String userId) =>
+      _stackCountsForRemoteFilter(filter: (row) => _remoteTimelineFilter(row, userId));
+
+  Future<List<String>> recentlyAddedDayCities(String userId, DateTime day) => _dayCitiesForRemoteFilter(
+    filter: (row) => _recentlyAddedFilter(row, userId),
+    day: day,
+    sortBy: SortAssetsBy.uploaded,
+  );
+
+  Future<Map<String, int>> recentlyAddedStackCounts(String userId) =>
+      _stackCountsForRemoteFilter(filter: (row) => _recentlyAddedFilter(row, userId));
+
+  Future<List<String>> favoriteDayCities(String userId, DateTime day) =>
+      _dayCitiesForRemoteFilter(filter: (row) => _favoriteFilter(row, userId), day: day);
+
+  Future<Map<String, int>> favoriteStackCounts(String userId) =>
+      _stackCountsForRemoteFilter(filter: (row) => _favoriteFilter(row, userId));
+
+  Future<List<String>> trashDayCities(String userId, DateTime day) =>
+      _dayCitiesForRemoteFilter(filter: (row) => _trashFilter(row, userId), day: day);
+
+  Future<Map<String, int>> trashStackCounts(String userId) =>
+      _stackCountsForRemoteFilter(filter: (row) => _trashFilter(row, userId));
+
+  Future<List<String>> archivedDayCities(String userId, DateTime day) =>
+      _dayCitiesForRemoteFilter(filter: (row) => _archivedFilter(row, userId), day: day);
+
+  Future<Map<String, int>> archivedStackCounts(String userId) =>
+      _stackCountsForRemoteFilter(filter: (row) => _archivedFilter(row, userId));
+
+  Future<List<String>> lockedDayCities(String userId, DateTime day) =>
+      _dayCitiesForRemoteFilter(filter: (row) => _lockedFilter(row, userId), day: day);
+
+  Future<Map<String, int>> lockedStackCounts(String userId) =>
+      _stackCountsForRemoteFilter(filter: (row) => _lockedFilter(row, userId));
+
+  Future<List<String>> videoDayCities(String userId, DateTime day) =>
+      _dayCitiesForRemoteFilter(filter: (row) => _videoFilter(row, userId), day: day);
+
+  Future<Map<String, int>> videoStackCounts(String userId) =>
+      _stackCountsForRemoteFilter(filter: (row) => _videoFilter(row, userId));
+
+  Future<List<String>> personDayCities(String userId, String personId, DateTime day) =>
+      _dayCitiesForRemoteFilter(filter: (row) => _personAssetFilter(userId, personId), day: day);
+
+  Future<Map<String, int>> personStackCounts(String userId, String personId) =>
+      _stackCountsForRemoteFilter(filter: (row) => _personAssetFilter(userId, personId));
+
+  Future<List<String>> remoteAlbumDayCities(String albumId, DateTime day) async {
+    final key = DateFormat('yyyy-MM-dd', 'en_US').format(day);
+    final city = _db.remoteExifEntity.city;
+    final count = _db.remoteAssetEntity.id.count();
+    final query = _db.remoteAssetEntity.selectOnly()
+      ..addColumns([city, count])
+      ..join([
+        innerJoin(
+          _db.remoteAlbumAssetEntity,
+          _db.remoteAlbumAssetEntity.assetId.equalsExp(_db.remoteAssetEntity.id),
+          useColumns: false,
+        ),
+        innerJoin(
+          _db.remoteExifEntity,
+          _db.remoteExifEntity.assetId.equalsExp(_db.remoteAssetEntity.id),
+          useColumns: false,
+        ),
+      ])
+      ..where(
+        _db.remoteAssetEntity.deletedAt.isNull() &
+            _db.remoteAlbumAssetEntity.albumId.equals(albumId) &
+            _db.remoteAssetEntity.effectiveCreatedAt(GroupAssetsBy.day).equals(key) &
+            city.isNotNull() &
+            city.equals('').not(),
+      )
+      ..groupBy([city])
+      ..orderBy([OrderingTerm.desc(count)])
+      ..limit(2);
+    final rows = await query.get();
+    return rows.map((row) => row.read(city)).whereType<String>().toList();
+  }
+
+  Future<Map<String, int>> remoteAlbumStackCounts(String albumId) async {
+    final stackId = _db.remoteAssetEntity.stackId;
+    final count = _db.remoteAssetEntity.id.count();
+    final query = _db.remoteAssetEntity.selectOnly()
+      ..addColumns([stackId, count])
+      ..join([
+        innerJoin(
+          _db.remoteAlbumAssetEntity,
+          _db.remoteAlbumAssetEntity.assetId.equalsExp(_db.remoteAssetEntity.id),
+          useColumns: false,
+        ),
+      ])
+      ..where(
+        _db.remoteAssetEntity.deletedAt.isNull() &
+            _db.remoteAlbumAssetEntity.albumId.equals(albumId) &
+            stackId.isNotNull(),
+      )
+      ..groupBy([stackId]);
+    final rows = await query.get();
+    return {
+      for (final row in rows)
+        if (row.read(stackId) != null) row.read(stackId)!: row.read(count)!,
+    };
+  }
+
   TimelineQuery localAlbum(String albumId, GroupAssetsBy groupBy) => (
     bucketSource: () => _watchLocalAlbumBucket(albumId, groupBy: groupBy),
     assetSource: (offset, count) => _getLocalAlbumBucketAssets(albumId, offset: offset, count: count),

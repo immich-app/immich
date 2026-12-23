@@ -74,51 +74,70 @@ class TimelineFactory {
   TimelineService remoteAlbum({required String albumId}) => TimelineService(
     _timelineRepository.remoteAlbum(albumId, groupBy),
     aspectSource: () => _timelineRepository.remoteAlbumAspectRatios(albumId, groupBy),
+    dayCitiesSource: (day) => _timelineRepository.remoteAlbumDayCities(albumId, day),
+    stackCountSource: () => _timelineRepository.remoteAlbumStackCounts(albumId),
   );
 
   TimelineService remoteAssets(String userId) => TimelineService(
     _timelineRepository.remote(userId, groupBy),
     aspectSource: () => _timelineRepository.remoteAspectRatios(userId),
+    dayCitiesSource: (day) => _timelineRepository.remoteDayCities(userId, day),
+    stackCountSource: () => _timelineRepository.remoteStackCounts(userId),
   );
 
   TimelineService recentlyAdded(String userId) => TimelineService(
     _timelineRepository.recentlyAdded(userId, groupBy),
     aspectSource: () => _timelineRepository.recentlyAddedAspectRatios(userId),
+    dayCitiesSource: (day) => _timelineRepository.recentlyAddedDayCities(userId, day),
+    stackCountSource: () => _timelineRepository.recentlyAddedStackCounts(userId),
   );
 
   TimelineService favorite(String userId) => TimelineService(
     _timelineRepository.favorite(userId, groupBy),
     aspectSource: () => _timelineRepository.favoriteAspectRatios(userId),
+    dayCitiesSource: (day) => _timelineRepository.favoriteDayCities(userId, day),
+    stackCountSource: () => _timelineRepository.favoriteStackCounts(userId),
   );
 
   TimelineService trash(String userId) => TimelineService(
     _timelineRepository.trash(userId, groupBy),
     aspectSource: () => _timelineRepository.trashAspectRatios(userId),
+    dayCitiesSource: (day) => _timelineRepository.trashDayCities(userId, day),
+    stackCountSource: () => _timelineRepository.trashStackCounts(userId),
   );
 
   TimelineService archive(String userId) => TimelineService(
     _timelineRepository.archived(userId, groupBy),
     aspectSource: () => _timelineRepository.archivedAspectRatios(userId),
+    dayCitiesSource: (day) => _timelineRepository.archivedDayCities(userId, day),
+    stackCountSource: () => _timelineRepository.archivedStackCounts(userId),
   );
 
   TimelineService lockedFolder(String userId) => TimelineService(
     _timelineRepository.locked(userId, groupBy),
     aspectSource: () => _timelineRepository.lockedAspectRatios(userId),
+    dayCitiesSource: (day) => _timelineRepository.lockedDayCities(userId, day),
+    stackCountSource: () => _timelineRepository.lockedStackCounts(userId),
   );
 
   TimelineService video(String userId) => TimelineService(
     _timelineRepository.video(userId, groupBy),
     aspectSource: () => _timelineRepository.videoAspectRatios(userId),
+    dayCitiesSource: (day) => _timelineRepository.videoDayCities(userId, day),
+    stackCountSource: () => _timelineRepository.videoStackCounts(userId),
   );
 
   TimelineService place(String place) => TimelineService(
     _timelineRepository.place(place, groupBy),
     aspectSource: () => _timelineRepository.placeAspectRatios(place, groupBy),
+    dayCitiesSource: (day) async => [place],
   );
 
   TimelineService person(String userId, String personId) => TimelineService(
     _timelineRepository.person(userId, personId, groupBy),
     aspectSource: () => _timelineRepository.personAspectRatios(userId, personId, groupBy),
+    dayCitiesSource: (day) => _timelineRepository.personDayCities(userId, personId, day),
+    stackCountSource: () => _timelineRepository.personStackCounts(userId, personId),
   );
 
   TimelineService fromAssets(List<BaseAsset> assets, TimelineOrigin type) => TimelineService(

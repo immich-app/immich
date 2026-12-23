@@ -65,12 +65,13 @@ class _ThumbnailTileState extends ConsumerState<ThumbnailTile> with TickerProvid
         ? ref.watch(assetUploadProgressProvider.select((map) => map[asset.id]))
         : null;
     final stackCounts = widget.showStackIndicator ? ref.watch(timelineStackCountProvider).valueOrNull : null;
+    final backupOnlyPending = !ref.watch(appConfigProvider.select((s) => s.timeline.backupBadgesAllStates));
 
     if (!isCurrentAsset) {
       _hideIndicators = false;
     }
 
-    final overlays = asset == null ? const <Widget>[] : _overlays(asset, storageIndicator, stackCounts);
+    final overlays = asset == null ? const <Widget>[] : _overlays(asset, storageIndicator, stackCounts, backupOnlyPending);
 
     return _SelectionFrame(
       vsync: this,
@@ -139,23 +140,22 @@ class _ThumbnailTileState extends ConsumerState<ThumbnailTile> with TickerProvid
     return context.isDarkTheme ? context.primaryColor.darken(amount: 0.4) : context.primaryColor.lighten(amount: 0.75);
   }
 
-  List<Widget> _overlays(BaseAsset asset, bool storageIndicator, Map<String, int>? stackCounts) {
+  List<Widget> _overlays(BaseAsset asset, bool storageIndicator, Map<String, int>? stackCounts, bool backupOnlyPending) {
     int? stackCount;
     if (stackCounts != null && asset is RemoteAsset && asset.stackId != null) {
       stackCount = stackCounts[asset.stackId];
     }
+    // Cap the top-right type-badge column at 2 icons; duration is always first so it
+    // survives the cap, and the plain stack icon is only a placeholder while the
+    // counts are loading (the count chip replaces it once the map is there).
     final typeIcons = [
       if (asset.isVideo) _VideoIndicator(asset.duration),
       if (asset.isMotionPhoto) const _TileOverlayIcon(Icons.motion_photos_on_rounded),
       if (asset.isAnimatedImage) const _TileOverlayIcon(Icons.gif_rounded),
-      // Fall back to the plain stack icon until the stack counts have loaded.
-      if (widget.showStackIndicator &&
-          asset is RemoteAsset &&
-          asset.stackId != null &&
-          (stackCount == null || stackCount < 2))
+      if (widget.showStackIndicator && asset is RemoteAsset && asset.stackId != null && stackCounts == null)
         const _TileOverlayIcon(Icons.burst_mode_rounded),
-    ];
-    final storageBadge = storageIndicator ? _storageBadge(asset) : null;
+    ].take(2).toList();
+    final storageBadge = storageIndicator ? _storageBadge(asset, backupOnlyPending) : null;
     return [
       if (stackCount != null && stackCount >= 2)
         Positioned(top: 6, left: 10, child: _StackCountChip(count: stackCount)),
@@ -175,10 +175,10 @@ class _ThumbnailTileState extends ConsumerState<ThumbnailTile> with TickerProvid
     ];
   }
 
-  /// Cloud/backup badge. Declutter: only the "not uploaded yet" state is shown by default;
-  /// assets that are already on the server stay clean.
-  Widget? _storageBadge(BaseAsset asset) {
-    if (TimelineStyleConfig.backupBadgeOnlyWhenPending) {
+  /// Cloud/backup badge. Declutter: only the "not uploaded yet" state is shown by default
+  /// (Settings toggle "Show all backup badges" shows every state again).
+  Widget? _storageBadge(BaseAsset asset, bool onlyWhenPending) {
+    if (onlyWhenPending) {
       return asset.storage == AssetState.local
           ? const Positioned(right: 10, bottom: 6, child: _TileOverlayIcon(Icons.cloud_off_outlined))
           : null;

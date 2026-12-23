@@ -17,6 +17,9 @@ class AssetListSettings extends HookConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final storageIndicator = useValueNotifier(ref.watch(appConfigProvider.select((s) => s.timeline.storageIndicator)));
     final smoothScrubbing = useValueNotifier(ref.watch(appConfigProvider.select((s) => s.timeline.smoothScrubbing)));
+    final backupBadgesAllStates = useValueNotifier(
+      ref.watch(appConfigProvider.select((s) => s.timeline.backupBadgesAllStates)),
+    );
 
     final assetListSetting = [
       SettingsSwitchListTile(
@@ -34,6 +37,16 @@ class AssetListSettings extends HookConsumerWidget {
         subtitle: context.t.theme_setting_asset_list_smooth_scrubbing_subtitle,
         onChanged: (value) {
           unawaited(ref.read(settingsProvider).write(.timelineSmoothScrubbing, value));
+          ref.invalidate(appSettingsServiceProvider);
+          ref.invalidate(settingsProvider);
+        },
+      ),
+      SettingsSwitchListTile(
+        valueNotifier: backupBadgesAllStates,
+        title: context.t.theme_setting_asset_list_backup_badges_title,
+        subtitle: context.t.theme_setting_asset_list_backup_badges_subtitle,
+        onChanged: (value) {
+          unawaited(ref.read(settingsProvider).write(.timelineBackupBadgesAllStates, value));
           ref.invalidate(appSettingsServiceProvider);
           ref.invalidate(settingsProvider);
         },

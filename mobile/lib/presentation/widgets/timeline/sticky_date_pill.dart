@@ -12,6 +12,7 @@ class StickyDatePill extends StatelessWidget {
   final ValueListenable<String?> place;
   final ValueListenable<bool> visible;
   final double top;
+  final GroupAssetsBy groupBy;
 
   const StickyDatePill({
     super.key,
@@ -19,9 +20,14 @@ class StickyDatePill extends StatelessWidget {
     required this.place,
     required this.visible,
     required this.top,
+    this.groupBy = GroupAssetsBy.day,
   });
 
   String _label(DateTime date) {
+    if (groupBy == GroupAssetsBy.month) {
+      final month = DateFormat.yMMMM(resolvedDateTimeLocale()).format(date);
+      return toBeginningOfSentenceCase(month) ?? '';
+    }
     return toBeginningOfSentenceCase(DateFormat.yMMMEd(resolvedDateTimeLocale()).format(date)) ?? '';
   }
 
@@ -51,23 +57,28 @@ class StickyDatePill extends StatelessWidget {
                       builder: (context, city, _) {
                         final date = _label(current.date);
                         final label = city == null || city.isEmpty ? date : '$date — $city';
-                        return DecoratedBox(
-                          decoration: BoxDecoration(
-                            color: context.colorScheme.surfaceContainerHighest.withValues(alpha: 0.92),
-                            borderRadius: BorderRadius.circular(999),
-                            boxShadow: [
-                              BoxShadow(
-                                color: Colors.black.withValues(alpha: 0.28),
-                                blurRadius: 10,
-                                offset: const Offset(0, 2),
+                        return ConstrainedBox(
+                          constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width - 32),
+                          child: DecoratedBox(
+                            decoration: BoxDecoration(
+                              color: context.colorScheme.surfaceContainerHighest.withValues(alpha: 0.92),
+                              borderRadius: BorderRadius.circular(999),
+                              boxShadow: [
+                                BoxShadow(
+                                  color: Colors.black.withValues(alpha: 0.28),
+                                  blurRadius: 10,
+                                  offset: const Offset(0, 2),
+                                ),
+                              ],
+                            ),
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+                              child: Text(
+                                label,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: context.textTheme.labelLarge?.copyWith(fontSize: 13, fontWeight: FontWeight.w600),
                               ),
-                            ],
-                          ),
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-                            child: Text(
-                              label,
-                              style: context.textTheme.labelLarge?.copyWith(fontSize: 13, fontWeight: FontWeight.w600),
                             ),
                           ),
                         );

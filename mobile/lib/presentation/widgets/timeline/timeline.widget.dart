@@ -95,6 +95,7 @@ class Timeline extends ConsumerWidget {
             snapToMonth: snapToMonth,
             maxWidth: constraints.maxWidth,
             loadingWidget: loadingWidget,
+            groupBy: groupBy,
           ),
         );
       },
@@ -124,6 +125,7 @@ class _SliverTimeline extends ConsumerStatefulWidget {
     this.snapToMonth = true,
     this.maxWidth,
     this.loadingWidget,
+    this.groupBy,
   });
 
   final Widget? topSliverWidget;
@@ -135,6 +137,7 @@ class _SliverTimeline extends ConsumerStatefulWidget {
   final bool snapToMonth;
   final double? maxWidth;
   final Widget? loadingWidget;
+  final GroupAssetsBy? groupBy;
 
   @override
   ConsumerState createState() => _SliverTimelineState();
@@ -375,6 +378,12 @@ class _SliverTimelineState extends ConsumerState<_SliverTimeline> with WidgetsBi
 
   /// Loads the top city names of [bucket]'s day for the sticky pill (cached per day).
   Future<void> _loadStickyPlace(TimeBucket bucket) async {
+    final groupBy = widget.groupBy ?? ref.read(appConfigProvider.select((c) => c.timeline.groupAssetsBy));
+    if (groupBy != GroupAssetsBy.day && groupBy != GroupAssetsBy.auto) {
+      // Month buckets cover many days, a single day's city list would mislead.
+      _stickyPlace.value = null;
+      return;
+    }
     final key = '${bucket.date.year}-${bucket.date.month}-${bucket.date.day}';
     if (_stickyPlaceCache.containsKey(key)) {
       _stickyPlace.value = _stickyPlaceCache[key];
@@ -564,6 +573,9 @@ class _SliverTimelineState extends ConsumerState<_SliverTimeline> with WidgetsBi
                             place: _stickyPlace,
                             visible: _stickyVisible,
                             top: topPadding + 4,
+                            groupBy:
+                                widget.groupBy ??
+                                ref.watch(appConfigProvider.select((c) => c.timeline.groupAssetsBy)),
                           ),
                           if (isBottomWidgetVisible)
                             Positioned(

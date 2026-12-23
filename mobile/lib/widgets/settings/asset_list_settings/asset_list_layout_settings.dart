@@ -18,6 +18,23 @@ class LayoutSettings extends HookConsumerWidget {
       unawaited(ref.read(settingsProvider).write(.timelineTilesPerRow, tilesPerRow.value));
     });
 
+    final justifiedTiles = useValueNotifier(
+      ref.watch(appConfigProvider.select((s) => s.timeline.justifiedTilesPerRow)),
+    );
+
+    Future<void> updateJustifiedTiles(int value) async {
+      await ref.read(settingsProvider).write(.timelineJustifiedTilesPerRow, value);
+      ref.invalidate(appSettingsServiceProvider);
+      ref.invalidate(settingsProvider);
+    }
+
+    void changeJustifiedTiles(int? value) {
+      if (value != null) {
+        justifiedTiles.value = value;
+        unawaited(updateJustifiedTiles(value));
+      }
+    }
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -32,6 +49,18 @@ class LayoutSettings extends HookConsumerWidget {
           onChangeEnd: (value) {
             ref.invalidate(appSettingsServiceProvider);
           },
+        ),
+        SettingGroupTitle(
+          title: context.t.theme_setting_asset_list_justified_tiles_title,
+          icon: Icons.view_agenda_outlined,
+        ),
+        SettingsRadioListTile<int>(
+          groups: const [
+            SettingsRadioGroup(title: '2', value: 2),
+            SettingsRadioGroup(title: '3', value: 3),
+          ],
+          groupBy: justifiedTiles.value,
+          onRadioChanged: changeJustifiedTiles,
         ),
       ],
     );

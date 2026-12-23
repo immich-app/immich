@@ -11,5 +11,7 @@ abstract class TimelineConfig with _$TimelineConfig {
     @Default(GroupAssetsBy.day) GroupAssetsBy groupAssetsBy,
     @Default(true) bool storageIndicator,
     @Default(false) bool smoothScrubbing,
+    @Default(3) int justifiedTilesPerRow,
+    @Default(false) bool backupBadgesAllStates,
   }) = _TimelineConfig;
 }

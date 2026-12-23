@@ -80,6 +80,7 @@ final timelineSegmentProvider = StreamProvider.autoDispose<List<Segment>>((ref) 
   final tileExtent = math.max(0, availableTileWidth) / columnCount;
 
   final groupBy = groupByArg ?? ref.watch(appConfigProvider.select((config) => config.timeline.groupAssetsBy));
+  final justifiedTiles = ref.watch(appConfigProvider.select((config) => config.timeline.justifiedTilesPerRow));
 
   final timelineService = ref.watch(timelineServiceProvider);
 
@@ -105,7 +106,7 @@ final timelineSegmentProvider = StreamProvider.autoDispose<List<Segment>>((ref) 
         targetRowHeight: tileExtent * TimelineStyleConfig.targetRowHeightFactor,
         maxRowHeight: maxWidth * TimelineStyleConfig.maxTailRowHeightFactor,
         minRowHeight: maxWidth * TimelineStyleConfig.minRowHeightFactor,
-        maxItemsPerRow: TimelineStyleConfig.maxTilesPerRow(maxWidth),
+        maxItemsPerRow: TimelineStyleConfig.maxTilesPerRow(maxWidth, portraitMax: justifiedTiles),
         tileHeight: tileExtent,
         spacing: spacing,
         groupBy: groupBy!,

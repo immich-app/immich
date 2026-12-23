@@ -10,6 +10,7 @@ import 'package:immich_mobile/models/server_info/server_info.model.dart';
 import 'package:immich_mobile/providers/locale_provider.dart';
 import 'package:immich_mobile/providers/server_info.provider.dart';
 import 'package:immich_mobile/providers/user.provider.dart';
+import 'package:immich_mobile/presentation/widgets/timeline/timeline_style.dart';
 import 'package:immich_mobile/utils/url_helper.dart';
 import 'package:immich_mobile/widgets/common/app_bar_dialog/server_update_notification.dart';
 import 'package:package_info_plus/package_info_plus.dart';
@@ -47,7 +48,9 @@ class AppBarServerInfo extends HookConsumerWidget {
           if (showVersionWarning) ...[const ServerUpdateNotification(), divider],
           _ServerInfoItem(
             label: context.t.server_info_box_app_version,
-            text: "${appInfo.value["version"]} build.${appInfo.value["buildNumber"]}",
+            text: appInfo.value.isEmpty
+                ? "--"
+                : "${appInfo.value["version"]} build.${appInfo.value["buildNumber"]} · ${TimelineStyleConfig.forkLabel} ${TimelineStyleConfig.forkBuiltOn}",
           ),
           divider,
           _ServerInfoItem(
