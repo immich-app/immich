@@ -123,6 +123,7 @@ export class AssetJobRepository {
         'asset.originalPath',
         'asset.ownerId',
         'asset.thumbhash',
+        'asset.thumbnailTime',
         'asset.type',
       ])
       .select((eb) =>

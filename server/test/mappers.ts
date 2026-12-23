@@ -170,6 +170,7 @@ export const getForGenerateThumbnail = (asset: ReturnType<AssetFactory['build']>
   originalPath: asset.originalPath,
   ownerId: asset.ownerId,
   thumbhash: asset.thumbhash,
+  thumbnailTime: asset.thumbnailTime,
   type: asset.type,
   files: asset.files.map((file) => getDehydrated(file)),
   exifInfo: getDehydrated(asset.exifInfo),

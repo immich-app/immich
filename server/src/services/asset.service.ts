@@ -102,6 +102,13 @@ export class AssetService extends BaseService {
       }
     }
 
+    if (rest.thumbnailTime) {
+      const { duration } = await this.findOrFail(id);
+      if (!duration || rest.thumbnailTime >= duration) {
+        throw new BadRequestException('Thumbnail time must be within the video');
+      }
+    }
+
     const wroteMetadata = await this.updateExif({ id, description, dateTimeOriginal, latitude, longitude, rating });
 
     const asset = await this.assetRepository.update({ id, ...rest });
@@ -116,6 +123,10 @@ export class AssetService extends BaseService {
 
     if (!asset) {
       throw new BadRequestException('Asset not found');
+    }
+
+    if (rest.thumbnailTime !== undefined) {
+      await this.jobRepository.queue({ name: JobName.AssetGenerateThumbnails, data: { id, source: 'edit' } });
     }
 
     if (Object.values(dto).some((value) => value !== undefined)) {

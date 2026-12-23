@@ -69,6 +69,7 @@ export class AssetFactory {
       ownerId: newUuid(),
       stackId: null,
       thumbhash: null,
+      thumbnailTime: null,
       type: AssetType.Image,
       visibility: AssetVisibility.Timeline,
       width: null,

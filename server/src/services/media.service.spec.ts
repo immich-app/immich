@@ -665,6 +665,23 @@ describe(MediaService.name, () => {
       );
     });
 
+    it('should take the chosen frame of a video', async () => {
+      const asset = AssetFactory.from({ type: AssetType.Video, thumbnailTime: 12_340 }).exif().build();
+      mocks.assetJob.getForGenerateThumbnailJob.mockResolvedValue({
+        ...getForGenerateThumbnail(asset),
+        ...probeStub.videoStream2160p,
+      });
+      await sut.handleGenerateThumbnails({ id: asset.id });
+
+      expect(mocks.media.getVideoFrame).toHaveBeenCalledWith(
+        asset.originalPath,
+        expect.objectContaining({
+          inputOptions: ['-sws_flags', 'accurate_rnd+full_chroma_int', '-ss', '10340ms'],
+          outputOptions: expect.arrayContaining([expect.stringMatching(/^trim=start=2000ms,scale=/)]),
+        }),
+      );
+    });
+
     it('should override reserved color metadata', async () => {
       const asset = AssetFactory.from({ type: AssetType.Video, originalPath: '/original/path.ext' }).exif().build();
       mocks.assetJob.getForGenerateThumbnailJob.mockResolvedValue({

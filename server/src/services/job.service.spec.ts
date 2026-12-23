@@ -106,6 +106,11 @@ describe(JobService.name, () => {
         stub: [AssetFactory.create({ id: 'asset-1', type: AssetType.Video })],
       },
       {
+        item: { name: JobName.AssetGenerateThumbnails, data: { id: 'asset-1', source: 'edit' } },
+        jobs: [],
+        stub: [AssetFactory.create({ id: 'asset-1', type: AssetType.Video })],
+      },
+      {
         item: { name: JobName.AssetGenerateThumbnails, data: { id: 'asset-1', source: 'upload' } },
         jobs: [JobName.SmartSearch, JobName.AssetDetectFaces, JobName.Ocr],
         stub: [AssetFactory.create({ id: 'asset-1', livePhotoVideoId: newUuid() })],

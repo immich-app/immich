@@ -243,6 +243,7 @@ select
   "asset"."originalPath",
   "asset"."ownerId",
   "asset"."thumbhash",
+  "asset"."thumbnailTime",
   "asset"."type",
   (
     select

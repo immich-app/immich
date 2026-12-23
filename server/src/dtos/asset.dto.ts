@@ -56,6 +56,11 @@ const AssetBulkUpdateSchema = AssetBulkUpdateBaseSchema.pipe(
 
 const UpdateAssetSchema = UpdateAssetBaseSchema.extend({
   livePhotoVideoId: z.uuidv4().nullish().describe('Live photo video ID'),
+  thumbnailTime: z
+    .int()
+    .min(0)
+    .nullish()
+    .describe('Time of the video frame to use as thumbnail in milliseconds, or null for the first frame'),
 }).meta({ id: 'UpdateAssetDto' });
 
 const AssetBulkDeleteSchema = BulkIdsSchema.extend({

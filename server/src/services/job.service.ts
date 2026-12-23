@@ -164,13 +164,19 @@ export class JobService extends BaseService {
       }
 
       case JobName.AssetGenerateThumbnails: {
-        if (!item.data.notify && item.data.source !== 'upload') {
+        const isEdit = item.data.source === 'edit';
+        if (!item.data.notify && item.data.source !== 'upload' && !isEdit) {
           break;
         }
 
         const [asset] = await this.assetRepository.getByIdsWithAllRelationsButStacks([item.data.id]);
         if (!asset) {
           this.logger.warn(`Could not find asset ${item.data.id} after generating thumbnails`);
+          break;
+        }
+
+        if (isEdit) {
+          this.websocketRepository.clientSend('on_asset_update', asset.ownerId, mapAsset(asset));
           break;
         }
 

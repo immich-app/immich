@@ -11,6 +11,7 @@ import { MapAsset } from 'src/dtos/asset-response.dto.js';
 import { AssetEditAction } from 'src/dtos/editing.dto.js';
 import { AssetFileType, AssetType, AssetVisibility, CacheControl, JobName } from 'src/enum.js';
 import { AuthRequest } from 'src/middleware/auth.guard.js';
+import type { AssetTable } from 'src/schema/tables/asset.table.js';
 import { AssetMediaService } from 'src/services/asset-media.service.js';
 import type { UploadBody } from 'src/types.js';
 import { ASSET_CHECKSUM_CONSTRAINT } from 'src/utils/database.js';
@@ -168,7 +169,8 @@ const assetEntity = Object.freeze({
     longitude: 10.703075,
   },
   livePhotoVideoId: null,
-} as MapAsset);
+  thumbnailTime: null,
+} as MapAsset & Pick<AssetTable, 'thumbnailTime'>);
 
 describe(AssetMediaService.name, () => {
   let sut: AssetMediaService;

@@ -519,16 +519,24 @@ export class BaseHWConfig extends BaseConfig {
 }
 
 export class ThumbnailConfig extends BaseConfig {
-  static create(config: ConfigFFmpegDto): VideoCodecSWConfig {
-    return new ThumbnailConfig(config);
+  // Seeking straight to a frame can miss it in open GOPs, so decoding starts earlier and trims up to it.
+  private static readonly SEEK_MARGIN_MS = 2000;
+
+  constructor(
+    config: ConfigFFmpegDto,
+    private time: number | null,
+  ) {
+    super(config);
   }
 
   getBaseInputOptions(videoStream: VideoStreamInfo, format?: VideoFormat): string[] {
-    // skip_frame nointra skips all frames for some MPEG-TS files. Look at ffmpeg tickets 7950 and 7895 for more details.
-    const options =
-      format?.formatName === 'mpegts'
-        ? ['-sws_flags', 'accurate_rnd+full_chroma_int']
-        : ['-skip_frame', 'nointra', '-sws_flags', 'accurate_rnd+full_chroma_int'];
+    const options = ['-sws_flags', 'accurate_rnd+full_chroma_int'];
+    if (this.time !== null) {
+      options.push('-ss', `${Math.max(0, this.time - ThumbnailConfig.SEEK_MARGIN_MS)}ms`);
+    } else if (format?.formatName !== 'mpegts') {
+      // skip_frame nointra skips all frames for some MPEG-TS files. Look at ffmpeg tickets 7950 and 7895 for more details.
+      options.unshift('-skip_frame', 'nointra');
+    }
 
     const metadataOverrides = [];
     if (videoStream.colorPrimaries === ColorPrimaries.Reserved) {
@@ -551,14 +559,17 @@ export class ThumbnailConfig extends BaseConfig {
     return options;
   }
 
-  // The first frame, which playback starts on, as an uncompressed 16-bit PNG. Its cICP chunk keeps the frame's light,
-  // so the image pipeline makes HDR previews from it as it does from photos.
+  // The chosen frame, or else the first, which playback starts on, as an uncompressed 16-bit PNG. Its cICP chunk keeps the
+  // frame's light, so the image pipeline makes HDR previews from it as it does from photos.
   getBaseOutputOptions() {
     return ['-frames:v', '1', '-c:v', 'png', '-compression_level', '0', '-f', 'image2pipe'];
   }
 
   getFilterOptions(videoStream: VideoStreamInfo): string[] {
     const filters = [];
+    if (this.time !== null) {
+      filters.push(`trim=start=${Math.min(this.time, ThumbnailConfig.SEEK_MARGIN_MS)}ms`);
+    }
     if (videoStream.dvBlSignalCompatibilityId === DvSignalCompatibility.None) {
       // Without a base layer of its own, the frame needs Dolby Vision's reshaping, which tonemapx applies.
       filters.push('tonemapx=tonemap=none:p=bt2020:t=smpte2084:m=bt2020:r=pc:format=yuv420p10le');

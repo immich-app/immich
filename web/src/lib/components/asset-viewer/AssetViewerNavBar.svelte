@@ -137,6 +137,7 @@
         {/if}
 
         <ActionMenuItem action={Actions.SetProfilePicture} />
+        <ActionMenuItem action={Actions.SetThumbnail} />
         <ActionMenuItem action={Actions.Archive} />
         <ActionMenuItem action={Actions.Unarchive} />
         <ActionMenuItem action={Actions.ViewInTimeline} />

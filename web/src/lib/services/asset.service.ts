@@ -62,6 +62,7 @@ import {
   mdiHeartMinusOutline,
   mdiHeartOutline,
   mdiHistory,
+  mdiImageOutline,
   mdiImageRefreshOutline,
   mdiImageRemoveOutline,
   mdiImageSearch,
@@ -487,6 +488,13 @@ export const getAssetActions = (
     onAction: () => modalManager.show(ProfileImageCropperModal, { asset }),
   };
 
+  const SetThumbnail: ActionItem = {
+    title: $t('set_as_thumbnail'),
+    icon: mdiImageOutline,
+    $if: () => isOwner && asset.type === AssetTypeEnum.Video && assetViewerManager.hasListeners('SetThumbnail'),
+    onAction: () => assetViewerManager.emit('SetThumbnail'),
+  };
+
   const ViewInTimeline: ActionItem = {
     title: $t('view_in_timeline'),
     icon: mdiImageSearch,
@@ -556,6 +564,7 @@ export const getAssetActions = (
     Lock,
     Unlock,
     SetProfilePicture,
+    SetThumbnail,
     ViewInTimeline,
     ViewSimilar,
     RefreshFacesJob,

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import AssetViewerEvents from '#lib/components/AssetViewerEvents.svelte';
   import VideoRemoteViewer from '#lib/components/asset-viewer/VideoRemoteViewer.svelte';
   import FaceEditor from '#lib/components/asset-viewer/face-editor/FaceEditor.svelte';
   import { assetViewerFadeDuration } from '#lib/constants.ts';
@@ -6,7 +7,8 @@
   import { authManager } from '#lib/managers/auth-manager.svelte.ts';
   import { castManager } from '#lib/managers/cast-manager.svelte.ts';
   import { mediaCapabilitiesManager } from '#lib/managers/media-capabilities-manager.svelte.ts';
-  import { createPreloadedQuery } from '#lib/queries/client.ts';
+  import { updateAssetMutation } from '#lib/queries/asset.query.ts';
+  import { createPreloadedQuery, executeMutation } from '#lib/queries/client.ts';
   import { getPublicConfigQuery } from '#lib/queries/config-public.query.ts';
   import { autoPlayVideo, lang, loopVideo as loopVideoPreference } from '#lib/stores/preferences.store.ts';
   import { getAssetHlsSessionUrl, getAssetHlsUrl, getAssetMediaUrl, getAssetPlaybackUrl } from '#lib/utils.ts';
@@ -41,7 +43,7 @@
   import 'media-chrome/menu/media-settings-menu';
   import 'media-chrome/menu/media-settings-menu-button';
   import 'media-chrome/menu/media-settings-menu-item';
-  import { onDestroy, onMount } from 'svelte';
+  import { onDestroy, onMount, untrack } from 'svelte';
   import { useSwipe, type SwipeCustomEvent } from 'svelte-gestures';
   import { t } from 'svelte-i18n';
   import { fade } from 'svelte/transition';
@@ -86,11 +88,13 @@
       return getAssetHlsUrl(assetId);
     }
 
+    // A new thumbnail must not restart the video it is taken from
+    const playbackCacheKey = untrack(() => cacheKey);
     if (playOriginalVideo) {
-      return getAssetMediaUrl({ id: assetId, size: 'original', cacheKey });
+      return getAssetMediaUrl({ id: assetId, size: 'original', cacheKey: playbackCacheKey });
     }
 
-    return getAssetPlaybackUrl({ id: assetId, cacheKey });
+    return getAssetPlaybackUrl({ id: assetId, cacheKey: playbackCacheKey });
   });
   const aspectRatio = $derived(asset.width && asset.height ? `${asset.width} / ${asset.height}` : undefined);
   let showVideo = $state(false);
@@ -328,10 +332,31 @@
     }
   });
 
+  // Unlike currentTime, this is the exact time of the frame on screen
+  let frameTime = 0;
+  const trackFrameTime = (video: HTMLVideoElement) => {
+    const onFrame: VideoFrameRequestCallback = (_, { mediaTime }) => {
+      frameTime = mediaTime;
+      handle = video.requestVideoFrameCallback(onFrame);
+    };
+    let handle = video.requestVideoFrameCallback(onFrame);
+    return () => video.cancelVideoFrameCallback(handle);
+  };
+
+  const onSetThumbnail = async () => {
+    const updateAssetDto = { thumbnailTime: Math.floor(frameTime * 1000) };
+    await executeMutation(
+      () => updateAssetMutation({ success: { toast: 'thumbnail_updated' } }),
+      [{ id: assetId, updateAssetDto }],
+    );
+  };
+
   // The time is only refreshed on HLS fragment decode by default,
   // so manually emit events on seek to update it immediately.
   const onSeeking = (event: Event) => event.currentTarget?.dispatchEvent(new Event('timeupdate'));
 </script>
+
+<AssetViewerEvents {onSetThumbnail} />
 
 <svelte:body
   {@attach shortcuts([
@@ -389,6 +414,7 @@
             disablePictureInPicture
             playsinline
             {...useSwipe(onSwipe)}
+            {@attach trackFrameTime}
             class="h-full object-contain"
             oncanplay={(e: Event) => handleCanPlay(e.currentTarget as HTMLVideoElement)}
             onloadedmetadata={() => (hasLoadedMetadata = true)}
@@ -415,6 +441,7 @@
             disablePictureInPicture
             playsinline
             {...useSwipe(onSwipe)}
+            {@attach trackFrameTime}
             class="h-full object-contain"
             oncanplay={(e) => handleCanPlay(e.currentTarget)}
             onloadedmetadata={() => (hasLoadedMetadata = true)}

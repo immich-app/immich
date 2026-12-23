@@ -155,4 +155,7 @@ export class AssetTable {
 
   @Column({ type: 'boolean', default: false })
   isEdited!: Generated<boolean>;
+
+  @Column({ type: 'integer', nullable: true })
+  thumbnailTime!: number | null;
 }

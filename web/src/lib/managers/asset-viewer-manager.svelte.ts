@@ -32,6 +32,7 @@ export type Events = {
   Zoom: [];
   ZoomChange: [ZoomImageWheelState];
   Copy: [];
+  SetThumbnail: [];
   FaceEditModeChange: [boolean];
   AssetLeave: [{ asset: AssetResponseDto; reason: 'trash' | 'delete' | 'archive' | 'lock' | 'unlock' }];
   AssetReturn: [AssetResponseDto];

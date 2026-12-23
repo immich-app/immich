@@ -35888,6 +35888,15 @@
             ],
             "x-immich-state": "Stable"
           },
+          "thumbnailTime": {
+            "description": "Time of the video frame to use as thumbnail in milliseconds, or null for the first frame",
+            "maximum": 9007199254740991,
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
           "visibility": {
             "$ref": "#/components/schemas/AssetVisibility"
           }

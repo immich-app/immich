@@ -239,6 +239,33 @@ describe(AssetService.name, () => {
       );
     });
 
+    it('should regenerate the thumbnail from the chosen frame', async () => {
+      const asset = AssetFactory.create({ type: AssetType.Video, duration: 5000 });
+      mocks.access.asset.checkOwnerAccess.mockResolvedValue(new Set([asset.id]));
+      mocks.asset.getById.mockResolvedValue(getForAsset(asset));
+      mocks.asset.update.mockResolvedValue(getForAsset(asset));
+
+      await sut.update(authStub.admin, asset.id, { thumbnailTime: 1234 });
+
+      expect(mocks.asset.update).toHaveBeenCalledWith({ id: asset.id, thumbnailTime: 1234 });
+      expect(mocks.job.queue).toHaveBeenCalledWith({
+        name: JobName.AssetGenerateThumbnails,
+        data: { id: asset.id, source: 'edit' },
+      });
+    });
+
+    it('should reject a thumbnail time past the end of the video', async () => {
+      const asset = AssetFactory.create({ type: AssetType.Video, duration: 5000 });
+      mocks.access.asset.checkOwnerAccess.mockResolvedValue(new Set([asset.id]));
+      mocks.asset.getById.mockResolvedValue(getForAsset(asset));
+
+      await expect(sut.update(authStub.admin, asset.id, { thumbnailTime: 5000 })).rejects.toBeInstanceOf(
+        BadRequestException,
+      );
+
+      expect(mocks.asset.update).not.toHaveBeenCalled();
+    });
+
     it('should update the exif description', async () => {
       const asset = AssetFactory.create();
       mocks.access.asset.checkOwnerAccess.mockResolvedValue(new Set([asset.id]));
