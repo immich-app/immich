@@ -224,7 +224,8 @@ describe('external library file access', () => {
   afterEach(async () => {
     vi.unstubAllEnvs();
     clearEnvCache();
-    const [leftovers, opened] = await Promise.all([readdir(temporary), countOpenOutsideOrLibrary()]);
+    const opened = await countOpenOutsideOrLibrary();
+    const leftovers = await readdir(temporary);
     await rm(root, { recursive: true, force: true });
     expect({ leftovers, opened }).toEqual({ leftovers: [], opened: 0 });
   });
