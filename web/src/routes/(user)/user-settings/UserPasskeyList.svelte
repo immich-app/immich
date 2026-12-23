@@ -4,7 +4,17 @@
   import { searchPasskeysQuery } from '#lib/queries/passkey.query.ts';
   import { getPasskeyActions, getPasskeysActions } from '#lib/services/passkey.service.ts';
   import { locale } from '#lib/stores/preferences.store.ts';
-  import { ActionButton, Button, Table, TableBody, TableCell, TableHeader, TableHeading, TableRow } from '@immich/ui';
+  import {
+    ActionButton,
+    Button,
+    Table,
+    TableBody,
+    TableCell,
+    TableHeader,
+    TableHeading,
+    TableRow,
+    Text,
+  } from '@immich/ui';
   import { t } from 'svelte-i18n';
   import { fade } from 'svelte/transition';
 
@@ -17,14 +27,20 @@
 <section class="my-4">
   <div class="flex flex-col gap-2 sm:ms-8" in:fade={{ duration: 500 }}>
     <div class="mb-2 flex justify-end">
-      <Button
-        leadingIcon={Create.icon}
-        shape="round"
-        size="small"
-        onclick={(event: MouseEvent) => Create.onAction({ event, action: Create })}
-      >
-        {Create.title}
-      </Button>
+      {#if Create.$if?.() ?? true}
+        <Button
+          leadingIcon={Create.icon}
+          shape="round"
+          size="small"
+          onclick={(event: MouseEvent) => Create.onAction({ event, action: Create })}
+        >
+          {Create.title}
+        </Button>
+      {:else}
+        <Text size="small" color="muted">
+          {globalThis.isSecureContext ? $t('passkeys_not_supported') : $t('passkeys_require_https')}
+        </Text>
+      {/if}
     </div>
 
     {#if passkeys.length > 0}

@@ -301,6 +301,8 @@ export const createApp = () => {
       apiKeySecretDoneButton: page.getByRole('dialog').getByRole('button', { name: 'done', exact: true }),
       deleteApiKeyButton: button('delete_key'),
       deletePasskeyButton: button('delete_passkey'),
+      newPasskeyButton: button('new_passkey'),
+      text: (text: string) => main.getByText(text, { exact: true }),
       logOutDeviceButton: button('log_out'),
       logOutAllDevicesButton: button('log_out_all_devices'),
       pinCodeTitle: (title: string) => main.getByText(title, { exact: true }),
