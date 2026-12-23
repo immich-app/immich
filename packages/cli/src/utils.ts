@@ -207,12 +207,15 @@ export const crawl = async (options: CrawlOptions): Promise<string[]> => {
   return globbedFiles.toSorted();
 };
 
-export const sha1 = (filepath: string) => {
+export const sha1 = (filepath: string, onProgress?: (bytes: number) => void) => {
   const hash = createHash('sha1');
   return new Promise<string>((resolve, reject) => {
     const rs = createReadStream(filepath);
     rs.on('error', reject);
-    rs.on('data', (chunk) => hash.update(chunk));
+    rs.on('data', (chunk) => {
+      hash.update(chunk);
+      onProgress?.(chunk.length);
+    });
     rs.on('end', () => resolve(hash.digest('hex')));
   });
 };
