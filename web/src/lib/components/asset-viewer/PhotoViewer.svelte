@@ -5,6 +5,7 @@
   import Thumbhash from '#lib/components/Thumbhash.svelte';
   import OcrBoundingBox from '#lib/components/asset-viewer/OcrBoundingBox.svelte';
   import FaceEditor from '#lib/components/asset-viewer/face-editor/FaceEditor.svelte';
+  import { assetViewerFadeDuration } from '#lib/constants.ts';
   import { assetViewerManager, type Faces } from '#lib/managers/asset-viewer-manager.svelte.ts';
   import { castManager } from '#lib/managers/cast-manager.svelte.ts';
   import { ocrManager } from '#lib/stores/ocr.svelte.ts';
@@ -44,19 +45,22 @@
     onSwipe,
   }: Props = $props();
 
-  const { slideshowState, slideshowLook } = slideshowStore;
+  const { slideshowState, slideshowLook, slideshowTransition } = slideshowStore;
   const asset = $derived(cursor.current);
 
   let visibleImageReady: boolean = $state(false);
 
   let previousAssetId: string | undefined;
+  let fadeInOnReady = false;
   $effect.pre(() => {
     const id = asset.id;
     if (id === previousAssetId) {
       return;
     }
+    const isNextAsset = previousAssetId !== undefined;
     previousAssetId = id;
     untrack(() => {
+      fadeInOnReady = isNextAsset && $slideshowState !== SlideshowState.None && $slideshowTransition;
       assetViewerManager.resetZoomState();
       visibleImageReady = false;
       assetViewerManager.clearHighlightedFaces();
@@ -241,6 +245,10 @@
     objectFit={$slideshowState !== SlideshowState.None && $slideshowLook === SlideshowLook.Cover ? 'cover' : 'contain'}
     {onUrlChange}
     onImageReady={() => {
+      if (fadeInOnReady) {
+        fadeInOnReady = false;
+        adaptiveImage?.animate([{ opacity: 0 }, { opacity: 1 }], { duration: assetViewerFadeDuration });
+      }
       visibleImageReady = true;
       onReady?.();
     }}
