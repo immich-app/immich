@@ -10,7 +10,13 @@ import { userPreferencesManager } from '#lib/managers/user-preferences-manager.s
 import { readPreloadedQuery } from '#lib/queries/client.ts';
 import { getServerConfigQuery } from '#lib/queries/server-info.query.ts';
 import { getCastHlsUrl, withCastSession } from '#lib/utils/cast/cast-url.ts';
-import { PHOTO_NAMESPACE, createPhotoMessage, isPhotoReceiver } from '#lib/utils/cast/photo-message.ts';
+import {
+  PHOTO_NAMESPACE,
+  createNearbyMessage,
+  createPhotoMessage,
+  createPreloadMessage,
+  isPhotoReceiver,
+} from '#lib/utils/cast/photo-message.ts';
 import 'chromecast-caf-sender';
 import { Duration } from 'luxon';
 
@@ -186,12 +192,15 @@ export class GCastDestination implements ICastDestination {
       throw new Error('Google Cast session is not using the configured Immich receiver');
     }
     const photoSignature = [source.url, source.neighbors?.previous?.url, source.neighbors?.next?.url].join('|');
-    if (
-      this.loadedUrl === source.url &&
-      !reload &&
-      (!source.neighbors || this.loadedPhotoSignature === photoSignature)
-    ) {
-      return false;
+    if (this.loadedUrl === source.url && !reload) {
+      if (!source.neighbors || this.loadedPhotoSignature === photoSignature) {
+        return false;
+      }
+      if (source.kind !== 'photo') {
+        this.loadedPhotoSignature = photoSignature;
+        this.preloadNeighbors(activeSession, source, sessionKeys);
+        return false;
+      }
     }
 
     this.videoSelection = null;
@@ -208,14 +217,7 @@ export class GCastDestination implements ICastDestination {
       this.loadedUrl = source.url;
       this.loadedPhotoSignature = photoSignature;
       try {
-        await new Promise<void>((resolve, reject) => {
-          activeSession.sendMessage(
-            PHOTO_NAMESPACE,
-            createPhotoMessage(source, sessionKeys, requestId),
-            resolve,
-            (error) => reject(new Error(`Google Cast photo request failed: ${error.code}`)),
-          );
-        });
+        await this.sendPhotoMessage(activeSession, createPhotoMessage(source, sessionKeys, requestId));
       } catch (error) {
         if (this.session === activeSession && this.photoRequestId === requestId) {
           this.loadedUrl = null;
@@ -228,8 +230,40 @@ export class GCastDestination implements ICastDestination {
 
     const selection = { source, token: sessionKeys.current, contentType, hls: false, loading: true, position: 0 };
     this.videoSelection = selection;
-    await this.loadVideo(selection, activeSession);
+    this.loadedUrl = null;
+    this.loadedPhotoSignature = photoSignature;
+    const loading = this.loadVideo(selection, activeSession);
+    this.preloadNeighbors(activeSession, source, sessionKeys);
+    await loading;
     return true;
+  }
+
+  private sendPhotoMessage(session: chrome.cast.Session, message: object): Promise<void> {
+    return new Promise((resolve, reject) => {
+      session.sendMessage(PHOTO_NAMESPACE, message, resolve, (error) =>
+        reject(new Error(`Google Cast photo request failed: ${error.code}`)),
+      );
+    });
+  }
+
+  private preloadNeighbors(session: chrome.cast.Session, source: CastMediaSource, sessionKeys: CastSessionKeys): void {
+    const message = createPreloadMessage(source, sessionKeys);
+    if (message.previous || message.next) {
+      this.sendPreload(session, message);
+    }
+  }
+
+  preloadPhotos(photos: CastMediaSource[], sessionKeys: (string | undefined)[]): void {
+    const message = createNearbyMessage(photos, sessionKeys);
+    if (this.session && this.isConnected && message.nearby.length > 0) {
+      this.sendPreload(this.session, message);
+    }
+  }
+
+  private sendPreload(session: chrome.cast.Session, message: object): void {
+    void this.sendPhotoMessage(session, message).catch((error: unknown) =>
+      console.warn('Google Cast: unable to preload adjacent photos', error),
+    );
   }
 
   private async loadVideo(
@@ -262,7 +296,6 @@ export class GCastDestination implements ICastDestination {
       selection.loading = false;
       this.currentMedia = media;
       this.loadedUrl = selection.source.url;
-      this.loadedPhotoSignature = null;
       media.addUpdateListener(() => {
         if (
           this.videoSelection !== selection ||

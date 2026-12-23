@@ -30,6 +30,7 @@ cast-media-player {
   position: absolute;
   inset: 0;
   background: #000;
+  will-change: transform;
 }
 
 #photos img,
@@ -55,9 +56,9 @@ cast-media-player {
   z-index: 1;
 }
 
-#brand img {
+#brand svg {
   width: clamp(4rem, 8vw, 8rem);
-  height: auto;
+  height: clamp(4rem, 8vw, 8rem);
 }
 
 #spinner {

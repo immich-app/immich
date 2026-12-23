@@ -201,4 +201,63 @@ describe('custom receiver selection', () => {
     expect(session.queueLoad.mock.calls[1][0].items[0].startTime).toBe(42);
     expect(session.queueLoad.mock.calls[1][0].items[0].media.contentType).toBe('application/vnd.apple.mpegurl');
   });
+
+  describe('photos adjacent to a video', () => {
+    const photo = (id: string) => ({
+      key: id,
+      url: `https://immich.example/api/assets/${id}/thumbnail`,
+      kind: 'photo' as const,
+    });
+    const video = {
+      key: 'video',
+      url: 'https://immich.example/api/assets/video/video/playback',
+      contentType: 'video/mp4',
+    };
+
+    const connect = async (queueLoad: (request: unknown, resolve: (media: unknown) => void) => void) => {
+      mocks.local.castReceiverAppId = 'SERVER01';
+      const destination = new GCastDestination();
+      const initialized = destination.initialize();
+      Reflect.get(globalThis, '__onGCastApiAvailable')(true);
+      await initialized;
+      const session = {
+        appId: 'SERVER01',
+        receiver: { friendlyName: 'TV' },
+        addMessageListener: vi.fn(),
+        queueLoad: vi.fn(queueLoad),
+        sendMessage: vi.fn((_namespace: string, _message: unknown, resolve: () => void) => resolve()),
+      };
+      const onSession = mocks.addEventListener.mock.calls.find(([type]) => type === 'session')![1];
+      onSession({ sessionState: 'started', session: { getSessionObj: () => session } });
+      return { destination, session };
+    };
+
+    it('are preloaded, and updated without reloading the video', async () => {
+      const { destination, session } = await connect((_request, resolve) => resolve({ addUpdateListener: vi.fn() }));
+
+      await destination.loadMedia({ ...video, neighbors: { next: photo('b') } }, { current: 'video', next: 'b' });
+      expect(session.sendMessage.mock.lastCall?.[1]).toEqual({
+        type: 'PRELOAD_PHOTOS',
+        previous: undefined,
+        next: { url: 'https://immich.example/api/assets/b/thumbnail?sessionKey=b', fallbackUrl: undefined },
+      });
+
+      const updated = { ...video, neighbors: { previous: photo('a'), next: photo('b') } };
+      await destination.loadMedia(updated, { current: 'video', previous: 'a', next: 'b' });
+      await destination.loadMedia(updated, { current: 'video', previous: 'a', next: 'b' });
+      expect(session.queueLoad).toHaveBeenCalledTimes(1);
+      expect(session.sendMessage).toHaveBeenCalledTimes(2);
+    });
+
+    it('can be shown again while the video is still loading', async () => {
+      const { destination, session } = await connect(() => {});
+
+      await destination.loadMedia(photo('a'), { current: 'a' });
+      void destination.loadMedia(video, { current: 'video' });
+      await vi.waitFor(() => expect(session.queueLoad).toHaveBeenCalledTimes(1));
+      await destination.loadMedia(photo('a'), { current: 'a' });
+
+      expect(session.sendMessage).toHaveBeenCalledTimes(2);
+    });
+  });
 });

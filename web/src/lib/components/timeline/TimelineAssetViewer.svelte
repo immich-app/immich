@@ -5,10 +5,13 @@
   import { assetCacheManager } from '#lib/managers/AssetCacheManager.svelte.ts';
   import { assetViewerManager } from '#lib/managers/asset-viewer-manager.svelte.ts';
   import { authManager } from '#lib/managers/auth-manager.svelte.ts';
+  import { castManager } from '#lib/managers/cast-manager.svelte.ts';
   import { TimelineManager } from '#lib/managers/timeline-manager/timeline-manager.svelte.ts';
+  import type { AssetDescriptor, TimelineAsset } from '#lib/managers/timeline-manager/types.ts';
   import { websocketEvents } from '#lib/stores/websocket.ts';
   import { handlePromiseError } from '#lib/utils.ts';
   import { navigateToAsset } from '#lib/utils/asset-utils.ts';
+  import { NEARBY_PHOTO_COUNT, getNearbyCastSources } from '#lib/utils/cast/photo-source.ts';
   import { handleErrorAsync } from '#lib/utils/handle-error.ts';
   import { navigate } from '#lib/utils/navigation.ts';
   import { toTimelineAsset } from '#lib/utils/timeline-util.ts';
@@ -80,6 +83,37 @@
     void timelineManager.assetCount;
     if (asset) {
       untrack(() => handlePromiseError(loadCloseAssets(asset)));
+    }
+  });
+
+  const getNearbyAssets = async (
+    asset: AssetDescriptor,
+    getAdjacentAsset: (asset: AssetDescriptor) => Promise<TimelineAsset | undefined>,
+  ) => {
+    const nearbyAssets: TimelineAsset[] = [];
+    let adjacentAsset = await getAdjacentAsset(asset);
+    while (adjacentAsset) {
+      nearbyAssets.push(adjacentAsset);
+      adjacentAsset =
+        nearbyAssets.length < NEARBY_PHOTO_COUNT ? await getAdjacentAsset({ id: adjacentAsset.id }) : undefined;
+    }
+    return nearbyAssets;
+  };
+
+  const preloadCastPhotos = async (asset: AssetResponseDto) => {
+    const [previousAssets, nextAssets] = await Promise.all([
+      getNearbyAssets(asset, (asset) => timelineManager.getLaterAsset(asset)),
+      getNearbyAssets(asset, (asset) => timelineManager.getEarlierAsset(asset)),
+    ]);
+    if (assetViewerManager.asset?.id === asset.id) {
+      await castManager.preloadPhotos(getNearbyCastSources(previousAssets, nextAssets));
+    }
+  };
+
+  $effect(() => {
+    const asset = assetViewerManager.asset;
+    if (asset && castManager.isCasting) {
+      untrack(() => handlePromiseError(preloadCastPhotos(asset)));
     }
   });
 

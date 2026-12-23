@@ -40,6 +40,31 @@ test.for([
   expect(getCastPaths()).toEqual([{ pathname: `/api/assets/${asset.id}/thumbnail`, size: 'preview' }]);
 });
 
+test('casts a video together with its adjacent photos', async ({ data, settle }) => {
+  const asset = factory.asset({ type: AssetTypeEnum.Video, duration: 5000 });
+  const previousAsset = factory.asset({ type: AssetTypeEnum.Video, duration: 5000 });
+  const nextAsset = factory.asset({ type: AssetTypeEnum.Image });
+  data.addAssets([asset, previousAsset, nextAsset]);
+
+  await render(TestWrapper, {
+    component: VideoNativeViewer,
+    componentProps: {
+      asset,
+      assetId: asset.id,
+      cacheKey: asset.thumbhash,
+      loopVideo: false,
+      playOriginalVideo: false,
+      previousAsset,
+      nextAsset,
+    },
+  });
+  await settle();
+
+  const { neighbors } = castManager.loadMedia.mock.lastCall![0];
+  expect(neighbors.previous).toBeUndefined();
+  expect(new URL(neighbors.next.url).pathname).toBe(`/api/assets/${nextAsset.id}/thumbnail`);
+});
+
 test('casts the playback file of a video when the viewer plays the original', async ({ data, settle }) => {
   const asset = factory.asset({ type: AssetTypeEnum.Video, duration: 5000 });
   data.addAssets(asset);

@@ -22,7 +22,7 @@ Immich's web and mobile apps support casting photos and videos to a Chromecast d
 
 For performance reasons, Immich uses a Custom Receiver application since the other options did not give us enough control over the receiver application. Performance was an important consideration for this since the custom app allows us to preload next and previous assets, greatly speeding up the navigation.
 
-For a photo, the sender sends `SHOW_PHOTO` with the current photo's URL, optional previous and next photo URLs, and an optional thumbnail fallback URL. The receiver fetches and displays the current photo, preloads its neighbors, and responds with `PHOTO_READY` or `PHOTO_ERROR`. `CLEAR_PHOTO` clears the display. The receiver is hosted centrally and loads media directly from each Immich server, so it does not require photo URLs to match its own origin. It accepts only absolute HTTP or HTTPS URLs whose path starts with `/api/assets/`. The fallback and neighbor URLs must share the current photo's origin.
+For a photo, the sender sends `SHOW_PHOTO` with the current photo's URL, optional previous and next photo URLs, and an optional thumbnail fallback URL. The receiver fetches and displays the current photo, preloads its neighbors, and responds with `PHOTO_READY` or `PHOTO_ERROR`. While a photo loads, the receiver keeps the previous photo or the last video frame on screen. When the new photo is next to the one on screen, it slides in from the right for the next photo and from the left for the previous one. `CLEAR_PHOTO` clears the display. While casting a video, the sender sends `PRELOAD_PHOTOS` with the optional previous and next photo URLs, so the receiver can switch from the video to an adjacent photo immediately. `PRELOAD_PHOTOS` can also carry a `nearby` list with photos up to three steps away in each direction, nearest first. The receiver loads these one at a time once the selected photo is ready, and keeps up to seven prepared photos in memory. The receiver is hosted centrally and loads media directly from each Immich server, so it does not require photo URLs to match its own origin. It accepts only absolute HTTP or HTTPS URLs whose path starts with `/api/assets/`. The fallback and neighbor URLs must share the current photo's origin.
 
 Videos use the standard Cast media namespace. The sender loads a one-item queue with repeat enabled and marks the video with `immichLoop` in the media's custom data; the custom receiver uses that flag to loop its video element. Cast first sends a direct playback or original-media URL. If loading or playback fails, the sender retries once using the asset's HLS main playlist, resuming from the last known position. The original `contentId` is retained while `contentUrl` points at HLS, so sender controls continue tracking the same asset. Real-time transcoding must be enabled on the server and the asset must have streaming metadata; otherwise the HLS attempt fails normally.
 
@@ -35,7 +35,7 @@ The receiver never gets the user's own session. Each cast asset has its own sess
 - It only has the `asset.view` permission. It can load thumbnails, previews, and video streams, but it cannot download originals or read any other part of the API.
 - It only works for the asset it was created for. The server rejects requests for any other asset.
 
-For photos, the previous and next photos are preloaded, so they have their own sessions too. When an asset is no longer selected or adjacent, or when the user disconnects, the sender deletes its session after 10 seconds. The delay gives the receiver time to release its HLS session. If the sender closes before that, the session expires on its own.
+Adjacent photos are preloaded, so they have their own sessions too. When an asset is no longer selected or adjacent, or when the user disconnects, the sender deletes its session after 10 seconds. The delay gives the receiver time to release its HLS session. If the sender closes before that, the session expires on its own.
 
 Because these sessions cannot download originals, casting always uses the playback URL for videos, even when the web viewer is set to play the original video.
 
@@ -59,13 +59,13 @@ When developing the custom receiver app, do the following steps:
 Unfortunately, automated testing is not possible with casting, so we have to do these test scenarios manually. A few acceptance tests are listed here and should be done from both web, Android, and iOS:
 
 - Start casting and confirm the Cast picker opens and launches the custom Immich receiver and it loads the Immich splash screen.
-- Cast a photo. Confirm it loads, then navigate to the previous and next photos using the sender. Navigate quickly across several photos and confirm the receiver ends on the selected photo. There should be no black frames between loading photos.
+- Cast a photo. Confirm it loads, then navigate to the previous and next photos using the sender. Navigate quickly across several photos and confirm the receiver ends on the selected photo. There should be no black frames between loading photos, and photos should slide in from the side the user navigates toward.
 - With real-time transcoding enabled, cast a video the receiver cannot play directly. Confirm it retries as HLS, adapts quality, and supports seeking. Pause for more than five minutes and resume, then switch to a photo and confirm the HLS session is released. Repeat with transcoding disabled and confirm the failure does not cause repeated retries.
 - Cast a video longer than 15 minutes and confirm authenticated segment requests continue for the full video.
 - Cast a video. Confirm it plays, loops at the end, and responds to play, pause, seek, and stop actions from the sender.
 - While playing a video, it should display the video thumbnail on the client device as a static image and not play the video locally.
 - While playing a video from Android, changing the device volume should change the cast volume.
-- Switch between photos and videos during an active session. Confirm the previous media stops and does not replace or interrupt the newly selected asset.
+- Switch between photos and videos during an active session. Confirm the previous media stops and does not replace or interrupt the newly selected asset. Going from a video to a photo should not show the Immich splash screen or a black frame.
 - Disconnect from the sender and from the Cast device, then reconnect. Confirm the receiver name and current casting state recover correctly.
 - Make the Immich server inaccessible for the Cast device, but not the Immich client. When casting, it should not fail silently but show clear error message.
 

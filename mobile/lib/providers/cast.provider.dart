@@ -65,8 +65,13 @@ class CastNotifier extends StateNotifier<CastManagerState> {
     );
   }
 
-  void setPhotoNeighbors(RemoteAsset current, RemoteAsset? previous, RemoteAsset? next) {
-    unawaited(_gCastService.setPhotoNeighbors(current, previous, next));
+  void setPhotoNeighbors(
+    RemoteAsset current,
+    RemoteAsset? previous,
+    RemoteAsset? next, {
+    List<RemoteAsset> nearby = const [],
+  }) {
+    unawaited(_gCastService.setPhotoNeighbors(current, previous, next, nearby: nearby));
   }
 
   Future<void> connect(CastDestinationType type, dynamic device) async {

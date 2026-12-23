@@ -143,6 +143,7 @@ class GCastService {
   RemoteAsset? _selectedPhoto;
   RemoteAsset? _previousPhoto;
   RemoteAsset? _nextPhoto;
+  List<RemoteAsset> _nearbyPhotos = const [];
   Map<String, String> _photoTokens = {};
   double? _receiverVolumeLevel;
   double _receiverVolumeStep = 0.05;
@@ -270,6 +271,7 @@ class GCastService {
       _selectedPhoto = null;
       _previousPhoto = null;
       _nextPhoto = null;
+      _nearbyPhotos = const [];
       _castingVideo = false;
       _updateHardwareVolumeKeys();
       _receiverVolumeLevel = null;
@@ -424,6 +426,7 @@ class GCastService {
     _selectedPhoto = null;
     _previousPhoto = null;
     _nextPhoto = null;
+    _nearbyPhotos = const [];
     _receiverVolumeLevel = null;
     _receiverVolumeStep = 0.05;
     _receiverVolumeMuted = false;
@@ -509,6 +512,7 @@ class GCastService {
     _selectedPhoto = asset.isImage ? asset : null;
     _previousPhoto = null;
     _nextPhoto = null;
+    _nearbyPhotos = const [];
     _photoTokens = {};
 
     final token = await _sessions.getToken(asset.id, mediaDuration: asset.isVideo ? asset.duration : Duration.zero);
@@ -619,22 +623,62 @@ class GCastService {
     });
   }
 
-  Set<String> get _photoAssetIds => {?_selectedPhoto?.id, ?_previousPhoto?.id, ?_nextPhoto?.id};
+  Set<String> get _photoAssetIds => {
+    ?_selectedPhoto?.id,
+    ?_previousPhoto?.id,
+    ?_nextPhoto?.id,
+    for (final photo in _nearbyPhotos) photo.id,
+  };
 
-  Future<void> setPhotoNeighbors(RemoteAsset current, RemoteAsset? previous, RemoteAsset? next) async {
-    if (!isConnected || _selectedPhoto?.id != current.id) {
+  Future<void> setPhotoNeighbors(
+    RemoteAsset current,
+    RemoteAsset? previous,
+    RemoteAsset? next, {
+    List<RemoteAsset> nearby = const [],
+  }) async {
+    if (!isConnected || (_selectedPhoto ?? _selectedVideo)?.id != current.id) {
       return;
     }
     _previousPhoto = previous;
     _nextPhoto = next;
-    _sessions.revokeExcept(_photoAssetIds);
+    _nearbyPhotos = nearby;
+    _sessions.revokeExcept({current.id, ..._photoAssetIds});
     final generation = _selectionGeneration;
     await Future.wait([if (previous != null) _authorizeNeighbor(previous), if (next != null) _authorizeNeighbor(next)]);
-    final isLatest =
-        generation == _selectionGeneration && identical(_previousPhoto, previous) && identical(_nextPhoto, next);
-    if (isLatest && (_pendingAssetId == current.id || currentAssetId == current.id)) {
+    bool isLatest() =>
+        generation == _selectionGeneration &&
+        identical(_previousPhoto, previous) &&
+        identical(_nextPhoto, next) &&
+        identical(_nearbyPhotos, nearby);
+    if (!isLatest()) {
+      return;
+    }
+    if (current.isVideo) {
+      _preloadNeighbors();
+    } else if (_pendingAssetId == current.id || currentAssetId == current.id) {
       _sendPhoto();
     }
+
+    await Future.wait(nearby.map(_authorizeNeighbor));
+    if (isLatest()) {
+      _preloadNearby();
+    }
+  }
+
+  void _preloadNearby() {
+    final photos = [for (final photo in _nearbyPhotos) ?_authorizedPhotoSource(photo)];
+    if (photos.isNotEmpty) {
+      _gCastRepository.sendMessage(photoNamespace, {'type': 'PRELOAD_PHOTOS', 'nearby': photos});
+    }
+  }
+
+  void _preloadNeighbors() {
+    final previous = _authorizedPhotoSource(_previousPhoto);
+    final next = _authorizedPhotoSource(_nextPhoto);
+    if (previous == null && next == null) {
+      return;
+    }
+    _gCastRepository.sendMessage(photoNamespace, {'type': 'PRELOAD_PHOTOS', 'previous': ?previous, 'next': ?next});
   }
 
   Future<void> _authorizeNeighbor(RemoteAsset neighbor) async {
@@ -682,6 +726,7 @@ class GCastService {
     _selectedPhoto = null;
     _previousPhoto = null;
     _nextPhoto = null;
+    _nearbyPhotos = const [];
     _photoTokens = {};
     _sessions.revokeExcept({});
   }

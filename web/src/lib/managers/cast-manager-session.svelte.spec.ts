@@ -6,7 +6,7 @@ import { Permission } from '@immich/sdk';
 import { DateTime } from 'luxon';
 import { afterEach, beforeEach, expect, vi } from 'vitest';
 
-const connectedDestination = vi.hoisted(() => ({ loadMedia: vi.fn() }));
+const connectedDestination = vi.hoisted(() => ({ loadMedia: vi.fn(), preloadPhotos: vi.fn() }));
 
 vi.mock('#lib/utils/cast/gcast-destination.svelte.ts', () => ({
   GCastDestination: class {
@@ -15,6 +15,7 @@ vi.mock('#lib/utils/cast/gcast-destination.svelte.ts', () => ({
     prepareMedia = () => Promise.resolve();
     disconnect = () => {};
     loadMedia = connectedDestination.loadMedia;
+    preloadPhotos = connectedDestination.preloadPhotos;
   },
 }));
 
@@ -101,6 +102,22 @@ test('revokes a session once its asset is no longer cast or adjacent', async ({ 
 
   await vi.waitFor(() => expect(api.deleteSession).toHaveBeenCalledWith({ params: { id: 'session-a-1' } }));
   expect(api.deleteSession.calls).toHaveLength(1);
+});
+
+test('keeps sessions of nearby photos while navigating', async ({ api }) => {
+  api.on(castSessions());
+  await castManager.loadMedia(media('a'));
+  await castManager.preloadPhotos([media('b'), media('c')]);
+  expect(connectedDestination.preloadPhotos).toHaveBeenCalledWith([media('b'), media('c')], ['token-b-1', 'token-c-1']);
+
+  await castManager.loadMedia(media('b'));
+  await castManager.preloadPhotos([media('c')]);
+  await vi.advanceTimersByTimeAsync(10_000);
+
+  await vi.waitFor(() => expect(api.deleteSession).toHaveBeenCalledWith({ params: { id: 'session-a-1' } }));
+  expect(api.deleteSession.calls).toHaveLength(1);
+  expect(api.createSession).toHaveBeenCalled();
+  expect(api.createSession.calls).toHaveLength(3);
 });
 
 test('revokes all sessions after disconnecting', async ({ api }) => {

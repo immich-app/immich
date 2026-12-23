@@ -210,6 +210,60 @@ void main() {
     });
   });
 
+  test('preloads the photos next to a video without reloading it', () async {
+    await connect('A2AE3577');
+    final video = RemoteAssetFactory.create(id: 'video', type: AssetType.video);
+    final next = RemoteAssetFactory.create(id: 'next');
+
+    await loadVideo(video);
+    await service.setPhotoNeighbors(video, null, next);
+
+    expect(repository.messages, hasLength(2));
+    final (namespace, message) = repository.messages.last;
+    expect(namespace, GCastService.photoNamespace);
+    expect(message['type'], 'PRELOAD_PHOTOS');
+    expect(message, isNot(contains('previous')));
+    expect((message['next'] as Map)['url'], allOf(contains('/next/'), contains('sessionKey=next+token')));
+
+    await service.loadMedia(next, false);
+    expect(createdAssetIds(), ['video', 'next']);
+  });
+
+  test('preloads nearby photos after the adjacent ones and keeps their sessions', () async {
+    await connect('A2AE3577');
+    final [a, b, c] = [
+      for (final id in ['a', 'b', 'c']) RemoteAssetFactory.create(id: id),
+    ];
+
+    await service.loadMedia(a, false);
+    await service.setPhotoNeighbors(a, null, b, nearby: [c]);
+
+    expect(repository.messages[1].$2['type'], 'SHOW_PHOTO');
+    final message = repository.messages.last.$2;
+    expect(message['type'], 'PRELOAD_PHOTOS');
+    expect((message['nearby'] as List).map((photo) => (photo as Map)['url']), [contains('/c/')]);
+
+    await service.loadMedia(b, false);
+    await service.setPhotoNeighbors(b, a, c);
+    expect(createdAssetIds(), ['a', 'b', 'c']);
+  });
+
+  test('keeps the session of a video when its adjacent photos are set', () {
+    fakeAsync((async) {
+      unawaited(connect('A2AE3577'));
+      async.flushMicrotasks();
+      final video = RemoteAssetFactory.create(id: 'video', type: AssetType.video);
+      unawaited(loadVideo(video));
+      async.flushMicrotasks();
+      unawaited(service.setPhotoNeighbors(video, null, null));
+      async.elapse(const Duration(seconds: 10));
+
+      verifyNever(() => sessions.deleteSession('video-session'));
+      service.stop();
+      async.elapse(const Duration(seconds: 10));
+    });
+  });
+
   test('custom receiver gets a repeating video queue with the native loop flag', () async {
     await connect('A2AE3577');
     final video = RemoteAssetFactory.create(id: 'video', type: AssetType.video);

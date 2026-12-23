@@ -46,6 +46,7 @@ export interface ICastDestination {
 
   prepareMedia(source: CastMediaSource): Promise<string>;
   loadMedia(source: CastMediaSource, sessionKeys: CastSessionKeys, reload: boolean): Promise<boolean>;
+  preloadPhotos(photos: CastMediaSource[], sessionKeys: (string | undefined)[]): void;
 
   // remote player controls
   play(): void;
@@ -73,6 +74,8 @@ class CastManager {
 
   private sessions = new CastSessions();
   private loadQueue = new LatestLoadQueue();
+  private selectedMedia: CastMediaSource[] = [];
+  private nearbyPhotos: CastMediaSource[] = [];
 
   constructor() {
     // load each cast destination
@@ -115,15 +118,23 @@ class CastManager {
     return connectedDest || null;
   }
 
+  private getPhotoToken(photo?: CastMediaSource): Promise<string | undefined> {
+    return photo
+      ? this.sessions.getToken(getCastAssetId(photo.url)).catch(() => undefined)
+      : Promise.resolve(undefined);
+  }
+
+  private revokeUnusedSessions(): void {
+    this.sessions.revokeExcept([...this.selectedMedia, ...this.nearbyPhotos].map(({ url }) => getCastAssetId(url)));
+  }
+
   private async getSessionKeys({ url, duration = 0, neighbors }: CastMediaSource): Promise<CastSessionKeys> {
     const mediaDuration = Number.isFinite(duration) ? Math.max(0, duration) : 0;
-    const getNeighborToken = (neighbor?: CastMediaSource) =>
-      neighbor && this.sessions.getToken(getCastAssetId(neighbor.url)).catch(() => undefined);
 
     const [current, previous, next] = await Promise.all([
       this.sessions.getToken(getCastAssetId(url), mediaDuration),
-      getNeighborToken(neighbors?.previous),
-      getNeighborToken(neighbors?.next),
+      this.getPhotoToken(neighbors?.previous),
+      this.getPhotoToken(neighbors?.next),
     ]);
     return { current, previous, next };
   }
@@ -154,9 +165,8 @@ class CastManager {
     }
 
     const { previous, next } = source.neighbors ?? {};
-    this.sessions.revokeExcept(
-      [source, previous, next].filter((media) => media !== undefined).map(({ url }) => getCastAssetId(url)),
-    );
+    this.selectedMedia = [source, previous, next].filter((media) => media !== undefined);
+    this.revokeUnusedSessions();
 
     const selectedAt = performance.now();
     await this.loadQueue.run(
@@ -175,7 +185,21 @@ class CastManager {
           performance.measure('cast:selection-to-ack', { start: selectedAt, end: performance.now() });
         }
       },
+      { interrupt: source.kind === 'photo' },
     );
+  }
+
+  async preloadPhotos(photos: CastMediaSource[]): Promise<void> {
+    const destination = this.current;
+    if (!destination) {
+      return;
+    }
+    this.nearbyPhotos = photos;
+    this.revokeUnusedSessions();
+    const sessionKeys = await Promise.all(photos.map((photo) => this.getPhotoToken(photo)));
+    if (this.nearbyPhotos === photos && this.current === destination) {
+      destination.preloadPhotos(photos, sessionKeys);
+    }
   }
 
   play() {
@@ -200,7 +224,9 @@ class CastManager {
 
   disconnect() {
     this.loadQueue.invalidate();
-    this.sessions.revokeExcept([]);
+    this.selectedMedia = [];
+    this.nearbyPhotos = [];
+    this.revokeUnusedSessions();
     this.current?.disconnect();
   }
 }

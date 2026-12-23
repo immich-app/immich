@@ -9,14 +9,14 @@
   import { castManager } from '#lib/managers/cast-manager.svelte.ts';
   import { ocrManager } from '#lib/stores/ocr.svelte.ts';
   import { SlideshowLook, SlideshowState, slideshowStore } from '#lib/stores/slideshow.store.ts';
-  import { getAssetMediaUrl, handlePromiseError } from '#lib/utils.ts';
+  import { handlePromiseError } from '#lib/utils.ts';
   import { canCopyImageToClipboard, copyImageToClipboard } from '#lib/utils/asset-utils.ts';
+  import { getCastNeighbors, getPhotoCastSource } from '#lib/utils/cast/photo-source.ts';
   import { getNaturalSize, scaleToFit, type Size } from '#lib/utils/container-utils.ts';
   import { handleError } from '#lib/utils/handle-error.ts';
   import { getOcrBoundingBoxes } from '#lib/utils/ocr-utils.ts';
   import { getBoundingBox, type BoundingBox } from '#lib/utils/people-utils.ts';
   import {
-    AssetMediaSize,
     AssetTypeEnum,
     type AssetFaceResponseDto,
     type AssetOcrResponseDto,
@@ -141,25 +141,14 @@
     handlePromiseError(onCopy());
   };
 
-  const castSource = (item: AssetResponseDto) => {
-    const source = (size: AssetMediaSize) => {
-      const url = new URL(getAssetMediaUrl({ id: item.id, size, cacheKey: item.thumbhash }), location.href).href;
-      return { key: `${item.id}:${size}:${item.thumbhash}:${url}`, url };
-    };
-    return { ...source(AssetMediaSize.Preview), kind: 'photo' as const, fallback: source(AssetMediaSize.Thumbnail) };
-  };
-
   $effect(() => {
     if (!castManager.isCasting) {
       return;
     }
 
     const source = {
-      ...castSource(asset),
-      neighbors: {
-        previous: cursor.previousAsset?.type === AssetTypeEnum.Image ? castSource(cursor.previousAsset) : undefined,
-        next: cursor.nextAsset?.type === AssetTypeEnum.Image ? castSource(cursor.nextAsset) : undefined,
-      },
+      ...getPhotoCastSource(asset),
+      neighbors: getCastNeighbors(cursor.previousAsset, cursor.nextAsset),
     };
     void castManager.loadMedia(source).catch((error: unknown) => handleError(error, 'Unable to cast'));
   });
@@ -173,7 +162,7 @@
     );
     const prepare = () => {
       for (const neighbor of neighbors) {
-        castManager.prepareMedia(castSource(neighbor));
+        castManager.prepareMedia(getPhotoCastSource(neighbor));
       }
     };
     const timeoutId = setTimeout(prepare, 50);

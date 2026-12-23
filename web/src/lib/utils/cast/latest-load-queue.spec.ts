@@ -49,6 +49,27 @@ describe('LatestLoadQueue', () => {
     expect(started).toEqual(['first', 'third']);
   });
 
+  it('lets an interrupting selection start before an outstanding command finishes', async () => {
+    const queue = new LatestLoadQueue();
+    const videoLoad = deferred<void>();
+    const videoStarted = deferred<void>();
+    const loadPhoto = vi.fn(() => Promise.resolve());
+
+    const video = queue.run(
+      () => Promise.resolve('video'),
+      () => {
+        videoStarted.resolve(undefined);
+        return videoLoad.promise;
+      },
+    );
+    await videoStarted.promise;
+    await queue.run(() => Promise.resolve('photo'), loadPhoto, { interrupt: true });
+
+    expect(loadPhoto).toHaveBeenCalledWith('photo');
+    videoLoad.resolve(undefined);
+    await video;
+  });
+
   it('allows retry after a failed command', async () => {
     const queue = new LatestLoadQueue();
     const load = vi.fn().mockRejectedValueOnce(new Error('receiver unavailable')).mockResolvedValue(undefined);

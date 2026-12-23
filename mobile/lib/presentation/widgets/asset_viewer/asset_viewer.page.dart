@@ -259,9 +259,13 @@ class _AssetViewerState extends ConsumerState<AssetViewer> {
         }
       }
     }
-    if (current.isImage) {
-      ref.read(castProvider.notifier).setPhotoNeighbors(current, previous, next);
-    }
+    final timeline = ref.read(timelineServiceProvider);
+    final nearby = [2, -2, 3, -3]
+        .map((offset) => timeline.getAssetSafe(selectedPage + offset))
+        .whereType<RemoteAsset>()
+        .where((asset) => asset.isImage)
+        .toList(growable: false);
+    ref.read(castProvider.notifier).setPhotoNeighbors(current, previous, next, nearby: nearby);
   }
 
   void _onEvent(Event event) {

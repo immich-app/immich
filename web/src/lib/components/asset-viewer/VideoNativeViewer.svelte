@@ -57,6 +57,8 @@
     cacheKey: string | null;
     playOriginalVideo: boolean;
     extendedControls?: boolean;
+    previousAsset?: AssetResponseDto;
+    nextAsset?: AssetResponseDto;
     onPreviousAsset?: () => void;
     onNextAsset?: () => void;
     onVideoEnded?: () => void;
@@ -71,6 +73,8 @@
     cacheKey,
     playOriginalVideo,
     extendedControls = false,
+    previousAsset,
+    nextAsset,
     onPreviousAsset = () => {},
     onNextAsset = () => {},
     onVideoEnded = () => {},
@@ -369,6 +373,8 @@
           {onVideoEnded}
           assetFileUrl={getAssetPlaybackUrl({ id: assetId, cacheKey })}
           duration={asset.duration! / 1000}
+          {previousAsset}
+          {nextAsset}
         />
       </div>
     {:else}

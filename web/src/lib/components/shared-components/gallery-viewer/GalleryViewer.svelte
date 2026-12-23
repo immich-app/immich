@@ -5,6 +5,7 @@
   import Portal from '#lib/elements/Portal.svelte';
   import type { AssetMultiSelectManager } from '#lib/managers/asset-multi-select-manager.svelte.ts';
   import { assetViewerManager } from '#lib/managers/asset-viewer-manager.svelte.ts';
+  import { castManager } from '#lib/managers/cast-manager.svelte.ts';
   import type { TimelineAsset, Viewport } from '#lib/managers/timeline-manager/types.ts';
   import AssetDeleteConfirmModal from '#lib/modals/AssetDeleteConfirmModal.svelte';
   import ShortcutsModal from '#lib/modals/ShortcutsModal.svelte';
@@ -16,6 +17,7 @@
   import { handlePromiseError } from '#lib/utils.ts';
   import { deleteAssets } from '#lib/utils/actions.ts';
   import { getNextAsset, getPreviousAsset, navigateToAsset } from '#lib/utils/asset-utils.ts';
+  import { NEARBY_PHOTO_COUNT, getNearbyCastSources } from '#lib/utils/cast/photo-source.ts';
   import { moveFocus } from '#lib/utils/focus-util.ts';
   import { handleError } from '#lib/utils/handle-error.ts';
   import { getJustifiedLayoutFromAssets } from '#lib/utils/layout-utils.ts';
@@ -326,6 +328,23 @@
     current: assetViewerManager.asset!,
     nextAsset: getNextAsset(navigationAssets, assetViewerManager.asset),
     previousAsset: getPreviousAsset(navigationAssets, assetViewerManager.asset),
+  });
+
+  $effect(() => {
+    if (!castManager.isCasting) {
+      return;
+    }
+    const index = navigationAssets.findIndex(({ id }) => id === assetViewerManager.asset?.id);
+    if (index === -1) {
+      return;
+    }
+    const previousAssets = navigationAssets.slice(Math.max(0, index - NEARBY_PHOTO_COUNT), index).reverse();
+    const nextAssets = navigationAssets.slice(index + 1, index + 1 + NEARBY_PHOTO_COUNT);
+    const photos = getNearbyCastSources(
+      previousAssets.map((asset) => toTimelineAsset(asset)),
+      nextAssets.map((asset) => toTimelineAsset(asset)),
+    );
+    handlePromiseError(castManager.preloadPhotos(photos));
   });
 
   let listedCursor = $state<AssetCursor>();

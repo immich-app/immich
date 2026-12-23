@@ -1,6 +1,8 @@
 <script lang="ts">
   import { CastState, castManager } from '#lib/managers/cast-manager.svelte.ts';
+  import { getCastNeighbors } from '#lib/utils/cast/photo-source.ts';
   import { handleError } from '#lib/utils/handle-error.ts';
+  import type { AssetResponseDto } from '@immich/sdk';
   import { Icon, LoadingSpinner } from '@immich/ui';
   import { mdiPause, mdiPlay, mdiVolumeHigh, mdiVolumeLow, mdiVolumeMedium, mdiVolumeMute } from '@mdi/js';
   import 'media-chrome/media-control-bar';
@@ -16,11 +18,13 @@
     poster: string;
     assetFileUrl: string;
     duration: number;
+    previousAsset?: AssetResponseDto;
+    nextAsset?: AssetResponseDto;
     onVideoStarted: () => void;
     onVideoEnded: () => void;
   }
 
-  let { poster, assetFileUrl, duration, onVideoEnded, onVideoStarted }: Props = $props();
+  let { poster, assetFileUrl, duration, previousAsset, nextAsset, onVideoEnded, onVideoStarted }: Props = $props();
 
   let previousPlayerState: CastState | null = $state(null);
 
@@ -51,7 +55,10 @@
     const fullUrl = new URL(assetFileUrl, location.href);
 
     try {
-      await castManager.loadMedia({ key: fullUrl.href, url: fullUrl.href, duration }, force);
+      await castManager.loadMedia(
+        { key: fullUrl.href, url: fullUrl.href, duration, neighbors: getCastNeighbors(previousAsset, nextAsset) },
+        force,
+      );
       onVideoStarted();
     } catch (error) {
       handleError(error, 'Unable to cast');
