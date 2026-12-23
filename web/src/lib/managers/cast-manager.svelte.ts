@@ -1,9 +1,20 @@
 import { eventManager } from '#lib/managers/event-manager.svelte.ts';
-import { executeMutation } from '#lib/queries/client.ts';
-import { createSessionMutation } from '#lib/queries/session.query.ts';
+import { CastSessions } from '#lib/utils/cast/cast-sessions.ts';
+import { getCastAssetId } from '#lib/utils/cast/cast-url.ts';
 import { GCastDestination } from '#lib/utils/cast/gcast-destination.svelte.ts';
-import type { SessionCreateResponseDto } from '@immich/sdk';
-import { DateTime, Duration } from 'luxon';
+import { LatestLoadQueue } from '#lib/utils/cast/latest-load-queue.ts';
+
+export type CastMediaSource = {
+  key: string;
+  url: string;
+  duration?: number;
+  kind?: 'photo';
+  contentType?: string;
+  fallback?: CastMediaSource;
+  neighbors?: { previous?: CastMediaSource; next?: CastMediaSource };
+};
+
+export type CastSessionKeys = { current: string; previous?: string; next?: string };
 
 // follows chrome.cast.media.PlayerState
 export enum CastState {
@@ -30,12 +41,19 @@ export interface ICastDestination {
   receiverName: string | null; // name of the cast destination
   castState: CastState; // current state of the cast destination
 
-  loadMedia(mediaUrl: string, sessionKey: string, reload: boolean): Promise<void>; // load media to the cast destination
+  volumeLevel: number | null; // current volume level of the cast destination (0-1)
+  isMuted: boolean | null; // is the cast destination muted
+
+  prepareMedia(source: CastMediaSource): Promise<string>;
+  loadMedia(source: CastMediaSource, sessionKeys: CastSessionKeys, reload: boolean): Promise<boolean>;
+  preloadPhotos(photos: CastMediaSource[], sessionKeys: (string | undefined)[]): void;
 
   // remote player controls
   play(): void;
   pause(): void;
   seekTo(time: number): void;
+  setVolume(level: number): void;
+  toggleMute(): void;
   disconnect(): void;
 }
 
@@ -51,8 +69,13 @@ class CastManager {
   castState = $derived<CastState | null>(this.current?.castState ?? null);
   currentTime = $derived<number | null>(this.current?.currentTime ?? null);
   duration = $derived<number | null>(this.current?.duration ?? null);
+  volumeLevel = $derived<number | null>(this.current?.volumeLevel ?? null);
+  isMuted = $derived<boolean>(this.current?.isMuted ?? false);
 
-  private sessionKey: SessionCreateResponseDto | null = null;
+  private sessions = new CastSessions();
+  private loadQueue = new LatestLoadQueue();
+  private selectedMedia: CastMediaSource[] = [];
+  private nearbyPhotos: CastMediaSource[] = [];
 
   constructor() {
     // load each cast destination
@@ -63,6 +86,11 @@ class CastManager {
 
     eventManager.on({
       AppInit: () => void this.initialize(),
+      AuthLogin: () => this.sessions.clear(),
+      AuthLogout: () => {
+        this.sessions.clear();
+        this.disconnect();
+      },
     });
   }
 
@@ -90,51 +118,88 @@ class CastManager {
     return connectedDest || null;
   }
 
-  private isTokenValid() {
-    // check if we already have a session token
-    // we should always have a expiration date
-    if (!this.sessionKey || !this.sessionKey.expiresAt) {
-      return false;
-    }
-
-    const tokenExpiration = DateTime.fromISO(this.sessionKey.expiresAt);
-
-    // we want to make sure we have at least 10 seconds remaining in the session
-    // this is to account for network latency and other delays when sending the request
-    const bufferedExpiration = tokenExpiration.minus({ seconds: 10 });
-
-    return bufferedExpiration > DateTime.now();
+  private getPhotoToken(photo?: CastMediaSource): Promise<string | undefined> {
+    return photo
+      ? this.sessions.getToken(getCastAssetId(photo.url)).catch(() => undefined)
+      : Promise.resolve(undefined);
   }
 
-  private async refreshSessionToken() {
-    // get session token to authenticate the media url
-    // check and make sure we have at least 10 seconds remaining in the session
-    // before we send the media request, refresh the session if needed
-    if (!this.isTokenValid()) {
-      const session = await executeMutation(createSessionMutation, [
-        {
-          sessionCreateDto: {
-            duration: Duration.fromObject({ minutes: 15 }).as('seconds'),
-            deviceOS: 'Google Cast',
-            deviceType: 'Cast',
-          },
-        },
-      ]);
-      this.sessionKey = session ?? null;
+  private revokeUnusedSessions(): void {
+    this.sessions.revokeExcept([...this.selectedMedia, ...this.nearbyPhotos].map(({ url }) => getCastAssetId(url)));
+  }
+
+  private async getSessionKeys({ url, duration = 0, neighbors }: CastMediaSource): Promise<CastSessionKeys> {
+    const mediaDuration = Number.isFinite(duration) ? Math.max(0, duration) : 0;
+
+    const [current, previous, next] = await Promise.all([
+      this.sessions.getToken(getCastAssetId(url), mediaDuration),
+      this.getPhotoToken(neighbors?.previous),
+      this.getPhotoToken(neighbors?.next),
+    ]);
+    return { current, previous, next };
+  }
+
+  prepareMedia(source: CastMediaSource): void {
+    if (this.current) {
+      void this.resolveSource(this.current, source).catch(() => {});
     }
   }
 
-  async loadMedia(mediaUrl: string, reload: boolean = false) {
-    if (!this.current) {
+  private async resolveSource(destination: ICastDestination, source: CastMediaSource): Promise<CastMediaSource> {
+    try {
+      await destination.prepareMedia(source);
+      return source;
+    } catch (error) {
+      if (!source.fallback) {
+        throw error;
+      }
+      await destination.prepareMedia(source.fallback);
+      return source.fallback;
+    }
+  }
+
+  async loadMedia(source: CastMediaSource, reload: boolean = false) {
+    const destination = this.current;
+    if (!destination) {
       throw new Error('No active cast destination');
     }
 
-    await this.refreshSessionToken();
-    if (!this.sessionKey) {
-      throw new Error('No session key available');
-    }
+    const { previous, next } = source.neighbors ?? {};
+    this.selectedMedia = [source, previous, next].filter((media) => media !== undefined);
+    this.revokeUnusedSessions();
 
-    await this.current.loadMedia(mediaUrl, this.sessionKey.token, reload);
+    const selectedAt = performance.now();
+    await this.loadQueue.run(
+      async () => {
+        const prepared = await Promise.all([this.getSessionKeys(source), this.resolveSource(destination, source)]);
+        return [...prepared, performance.now()] as const;
+      },
+      async ([sessionKeys, resolvedSource, readyAt]) => {
+        if (destination !== this.current || !destination.isConnected) {
+          return;
+        }
+        performance.measure('cast:selection-to-ready', { start: selectedAt, end: readyAt });
+        const dispatchedAt = performance.now();
+        if (await destination.loadMedia(resolvedSource, sessionKeys, reload)) {
+          performance.measure('cast:command-to-ack', { start: dispatchedAt, end: performance.now() });
+          performance.measure('cast:selection-to-ack', { start: selectedAt, end: performance.now() });
+        }
+      },
+      { interrupt: source.kind === 'photo' },
+    );
+  }
+
+  async preloadPhotos(photos: CastMediaSource[]): Promise<void> {
+    const destination = this.current;
+    if (!destination) {
+      return;
+    }
+    this.nearbyPhotos = photos;
+    this.revokeUnusedSessions();
+    const sessionKeys = await Promise.all(photos.map((photo) => this.getPhotoToken(photo)));
+    if (this.nearbyPhotos === photos && this.current === destination) {
+      destination.preloadPhotos(photos, sessionKeys);
+    }
   }
 
   play() {
@@ -149,7 +214,19 @@ class CastManager {
     this.current?.seekTo(time);
   }
 
+  setVolume(level: number) {
+    this.current?.setVolume(level);
+  }
+
+  toggleMute() {
+    this.current?.toggleMute();
+  }
+
   disconnect() {
+    this.loadQueue.invalidate();
+    this.selectedMedia = [];
+    this.nearbyPhotos = [];
+    this.revokeUnusedSessions();
     this.current?.disconnect();
   }
 }

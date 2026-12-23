@@ -54,5 +54,34 @@ describe(SessionService.name, () => {
 
       await expect(ctx.get(SessionRepository).getByUserId(user.id)).resolves.toHaveLength(1);
     });
+
+    it('should not create a session for an asset of another user', async () => {
+      const { sut, ctx } = setup();
+      const { user } = await ctx.newUser();
+      const { user: otherUser } = await ctx.newUser();
+      const { asset } = await ctx.newAsset({ ownerId: otherUser.id });
+      const { session } = await ctx.newSession({ userId: user.id });
+
+      await expect(
+        sut.create(factory.auth({ session, user }), { permissions: [Permission.AssetView], assetId: asset.id }),
+      ).rejects.toBeInstanceOf(BadRequestException);
+
+      await expect(ctx.get(SessionRepository).getByUserId(user.id)).resolves.toHaveLength(1);
+    });
+
+    it('should store the asset the session is limited to', async () => {
+      const { sut, ctx } = setup();
+      const { user } = await ctx.newUser();
+      const { asset } = await ctx.newAsset({ ownerId: user.id });
+      const { session } = await ctx.newSession({ userId: user.id });
+      const { id } = await sut.create(factory.auth({ session, user }), {
+        permissions: [Permission.AssetView],
+        assetId: asset.id,
+      });
+
+      await expect(ctx.get(SessionRepository).getByUserId(user.id)).resolves.toEqual(
+        expect.arrayContaining([expect.objectContaining({ id, assetId: asset.id })]),
+      );
+    });
   });
 });

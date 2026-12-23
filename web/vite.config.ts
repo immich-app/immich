@@ -118,6 +118,40 @@ const proxy: Record<string, string | ProxyOptions> = {
   '/custom.css': upstream,
 };
 
+const castRequestLogger: Plugin = {
+  name: 'cast-request-logger',
+  apply: 'serve',
+  configureServer(server) {
+    if (process.env.CAST_LOG_REQUESTS !== 'true') {
+      return;
+    }
+
+    server.middlewares.use((request, response, next) => {
+      // Cast media URLs carry a sessionKey query parameter; keep it out of logs.
+      const path = request.url?.split('?')[0] ?? '/';
+      if (path !== '/api/sessions' && !path.startsWith('/api/assets/')) {
+        next();
+        return;
+      }
+
+      response.on('finish', () => {
+        console.info('[Cast HTTP]', {
+          method: request.method,
+          path,
+          status: response.statusCode,
+          contentType: response.getHeader('content-type'),
+          contentLength: response.getHeader('content-length'),
+          resourcePolicy: response.getHeader('cross-origin-resource-policy'),
+          allowOrigin: response.getHeader('access-control-allow-origin'),
+          ip: request.headers['cf-connecting-ip'] ?? request.socket.remoteAddress,
+          userAgent: request.headers['user-agent'],
+        });
+      });
+      next();
+    });
+  },
+};
+
 dotenv.config({ quiet: true });
 process.env.PUBLIC_IMMICH_BUY_HOST = process.env.PUBLIC_IMMICH_BUY_HOST || 'https://buy.immich.app';
 process.env.PUBLIC_IMMICH_PAY_HOST = process.env.PUBLIC_IMMICH_PAY_HOST || 'https://pay.futo.org';
@@ -141,6 +175,7 @@ export default defineConfig({
     proxy,
   },
   plugins: [
+    castRequestLogger,
     enhancedImages(),
     tailwindcss(),
     sveltekit({

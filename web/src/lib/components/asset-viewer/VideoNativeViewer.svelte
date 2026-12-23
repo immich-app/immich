@@ -57,6 +57,8 @@
     cacheKey: string | null;
     playOriginalVideo: boolean;
     extendedControls?: boolean;
+    previousAsset?: AssetResponseDto;
+    nextAsset?: AssetResponseDto;
     onPreviousAsset?: () => void;
     onNextAsset?: () => void;
     onVideoEnded?: () => void;
@@ -71,6 +73,8 @@
     cacheKey,
     playOriginalVideo,
     extendedControls = false,
+    previousAsset,
+    nextAsset,
     onPreviousAsset = () => {},
     onNextAsset = () => {},
     onVideoEnded = () => {},
@@ -362,12 +366,15 @@
     bind:clientHeight={containerHeight}
   >
     {#if castManager.isCasting}
-      <div class="h-full place-content-center place-items-center">
+      <div class="size-full">
         <VideoRemoteViewer
           poster={getAssetMediaUrl({ id: assetId, size: AssetMediaSize.Preview, cacheKey })}
           {onVideoStarted}
           {onVideoEnded}
-          {assetFileUrl}
+          assetFileUrl={getAssetPlaybackUrl({ id: assetId, cacheKey })}
+          duration={asset.duration! / 1000}
+          {previousAsset}
+          {nextAsset}
         />
       </div>
     {:else}

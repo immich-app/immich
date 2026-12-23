@@ -60,13 +60,6 @@ class AssetApiRepository extends ApiRepository {
     AssetVisibility.archive => api.AssetVisibility.archive,
   };
 
-  Future<String?> getAssetMIMEType(String assetId) async {
-    final response = await checkNull(_api.getAssetInfo(assetId));
-
-    // we need to get the MIME of the thumbnail once that gets added to the API
-    return response.originalMimeType.orElse(null);
-  }
-
   Future<List<Tag>> getAssetTags(String assetId) async {
     final response = await checkNull(_api.getAssetInfo(assetId));
     return response.tags.orElse(null)?.map((tag) => Tag(id: tag.id, value: tag.value)).toList() ?? const [];

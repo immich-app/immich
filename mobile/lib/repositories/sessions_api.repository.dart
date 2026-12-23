@@ -13,13 +13,21 @@ class SessionsAPIRepository extends ApiRepository {
 
   SessionsAPIRepository(this._api);
 
-  Future<SessionCreateResponse> createSession(String deviceType, String deviceOS, {int? duration}) async {
+  Future<SessionCreateResponse> createSession(
+    String deviceType,
+    String deviceOS, {
+    int? duration,
+    List<Permission>? permissions,
+    String? assetId,
+  }) async {
     final dto = await checkNull(
       _api.createSession(
         SessionCreateDto(
           deviceType: Optional.present(deviceType),
           deviceOS: Optional.present(deviceOS),
           duration: duration == null ? const Optional.absent() : Optional.present(duration),
+          permissions: permissions == null ? const Optional.absent() : Optional.present(permissions),
+          assetId: assetId == null ? const Optional.absent() : Optional.present(assetId),
         ),
       ),
     );
@@ -35,4 +43,6 @@ class SessionsAPIRepository extends ApiRepository {
       token: dto.token,
     );
   }
+
+  Future<void> deleteSession(String id) => _api.deleteSession(id);
 }

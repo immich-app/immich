@@ -201,6 +201,7 @@ const updatedConfig = Object.freeze<SystemConfig>({
   },
   server: {
     externalDomain: '',
+    castReceiverAppId: '',
     loginPageMessage: '',
     publicUsers: true,
   },

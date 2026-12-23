@@ -393,6 +393,8 @@ export type AdminConfigReverseGeocodingDto = {
     enabled: boolean;
 };
 export type AdminConfigServerDto = {
+    /** Google Cast receiver application ID */
+    castReceiverAppId?: string;
     /** External domain */
     externalDomain: string;
     /** Login page message */
@@ -1350,7 +1352,7 @@ export type ExifResponseDto = {
     orientation?: string | null;
     /** Projection type */
     projectionType?: string | null;
-    /** Rating */
+    /** Rating in range [1-5] (starred), -1 (rejected), or null (unrated) */
     rating?: number | null;
     /** State/province name */
     state?: string | null;
@@ -1787,6 +1789,8 @@ export type UserConfigReverseGeocodingDto = {
     enabled: boolean;
 };
 export type UserConfigServerDto = {
+    /** Google Cast receiver application ID */
+    castReceiverAppId?: string;
     /** External domain */
     externalDomain: string;
     /** Login page message */
@@ -2991,6 +2995,8 @@ export type ServerApkLinksDto = {
     x86_64: string;
 };
 export type ServerConfigDto = {
+    /** Google Cast receiver application ID */
+    castReceiverAppId: string;
     /** External domain URL */
     externalDomain: string;
     /** Whether the server has been initialized */
@@ -3144,6 +3150,8 @@ export type ServerVersionHistoryResponseDto = {
     version: string;
 };
 export type SessionCreateDto = {
+    /** Limit the session to viewing this asset, requires `permissions` to be `asset.view` */
+    assetId?: string;
     /** Device OS */
     deviceOS?: string | null;
     /** Device type */

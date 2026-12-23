@@ -470,6 +470,13 @@ const AdminConfigSchemaWithVisibility = z
         externalDomain: emptyOrUrl('External domain must be an empty string or a valid URL')
           .describe('External domain')
           .meta({ visibility: User }),
+        castReceiverAppId: z
+          .string()
+          .trim()
+          .describe('Google Cast receiver application ID')
+          .optional()
+          .default('')
+          .meta({ visibility: User }),
         loginPageMessage: z.string().describe('Login page message').meta({ visibility: Public }),
         publicUsers: configBool.describe('Public users').meta({ visibility: User }),
       })
@@ -905,6 +912,7 @@ export const defaults = Object.freeze<SystemConfig>({
   },
   server: {
     externalDomain: '',
+    castReceiverAppId: '',
     loginPageMessage: '',
     publicUsers: true,
   },

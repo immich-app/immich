@@ -11,11 +11,18 @@
   import { SlideshowLook, SlideshowState, slideshowStore } from '#lib/stores/slideshow.store.ts';
   import { handlePromiseError } from '#lib/utils.ts';
   import { canCopyImageToClipboard, copyImageToClipboard } from '#lib/utils/asset-utils.ts';
+  import { getCastNeighbors, getPhotoCastSource } from '#lib/utils/cast/photo-source.ts';
   import { getNaturalSize, scaleToFit, type Size } from '#lib/utils/container-utils.ts';
   import { handleError } from '#lib/utils/handle-error.ts';
   import { getOcrBoundingBoxes } from '#lib/utils/ocr-utils.ts';
   import { getBoundingBox, type BoundingBox } from '#lib/utils/people-utils.ts';
-  import { type AssetFaceResponseDto, type AssetOcrResponseDto, type SharedLinkResponseDto } from '@immich/sdk';
+  import {
+    AssetTypeEnum,
+    type AssetFaceResponseDto,
+    type AssetOcrResponseDto,
+    type AssetResponseDto,
+    type SharedLinkResponseDto,
+  } from '@immich/sdk';
   import { shortcuts, toastManager } from '@immich/ui';
   import { onDestroy, untrack } from 'svelte';
   import { useSwipe, type SwipeCustomEvent } from 'svelte-gestures';
@@ -134,31 +141,33 @@
     handlePromiseError(onCopy());
   };
 
-  let currentPreviewUrl = $state<string>();
-
-  const onUrlChange = (url: string) => {
-    currentPreviewUrl = url;
-  };
-
   $effect(() => {
-    if (currentPreviewUrl) {
-      void cast(currentPreviewUrl);
+    if (!castManager.isCasting) {
+      return;
     }
+
+    const source = {
+      ...getPhotoCastSource(asset),
+      neighbors: getCastNeighbors(cursor.previousAsset, cursor.nextAsset),
+    };
+    void castManager.loadMedia(source).catch((error: unknown) => handleError(error, 'Unable to cast'));
   });
 
-  const cast = async (url: string) => {
-    if (!url || !castManager.isCasting) {
+  $effect(() => {
+    if (!castManager.isCasting) {
       return;
     }
-    const fullUrl = new URL(url, location.href);
-
-    try {
-      await castManager.loadMedia(fullUrl.href);
-    } catch (error) {
-      handleError(error, 'Unable to cast');
-      return;
-    }
-  };
+    const neighbors = [cursor.previousAsset, cursor.nextAsset].filter(
+      (neighbor): neighbor is AssetResponseDto => neighbor?.type === AssetTypeEnum.Image,
+    );
+    const prepare = () => {
+      for (const neighbor of neighbors) {
+        castManager.prepareMedia(getPhotoCastSource(neighbor));
+      }
+    };
+    const timeoutId = setTimeout(prepare, 50);
+    return () => clearTimeout(timeoutId);
+  });
 
   const blurredSlideshow = $derived(
     $slideshowState !== SlideshowState.None && $slideshowLook === SlideshowLook.BlurredBackground && !!asset.thumbhash,
@@ -239,7 +248,6 @@
     {sharedLink}
     {container}
     objectFit={$slideshowState !== SlideshowState.None && $slideshowLook === SlideshowLook.Cover ? 'cover' : 'contain'}
-    {onUrlChange}
     onImageReady={() => {
       visibleImageReady = true;
       onReady?.();

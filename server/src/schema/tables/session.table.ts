@@ -62,4 +62,7 @@ export class SessionTable {
 
   @Column({ array: true, type: 'character varying' })
   permissions!: Permission[];
+
+  @Column({ type: 'uuid', nullable: true })
+  assetId!: string | null;
 }

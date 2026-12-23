@@ -80,6 +80,42 @@ describe('SessionService', () => {
       },
     );
 
+    it('should create a session that can only view one asset', async () => {
+      const auth = AuthFactory.from().session().build();
+      const assetId = newUuid();
+      mocks.access.asset.checkOwnerAccess.mockResolvedValue(new Set([assetId]));
+      mocks.session.create.mockResolvedValue(SessionFactory.create({ userId: auth.user.id }));
+
+      await sut.create(auth, { permissions: [Permission.AssetView], assetId });
+
+      expect(mocks.session.create).toHaveBeenCalledWith(
+        expect.objectContaining({ permissions: [Permission.AssetView], assetId }),
+      );
+    });
+
+    it.each([{ permissions: undefined }, { permissions: [Permission.AssetView, Permission.AssetDownload] }])(
+      'should not create a session for an asset with permissions $permissions',
+      async ({ permissions }) => {
+        const auth = AuthFactory.from().session().build();
+
+        await expect(sut.create(auth, { permissions, assetId: newUuid() })).rejects.toThrow(
+          'A session for an asset can only have the asset.view permission',
+        );
+
+        expect(mocks.session.create).not.toHaveBeenCalled();
+      },
+    );
+
+    it('should not create a session for an asset without access to it', async () => {
+      const auth = AuthFactory.from().session().build();
+
+      await expect(
+        sut.create(auth, { permissions: [Permission.AssetView], assetId: newUuid() }),
+      ).rejects.toBeInstanceOf(BadRequestException);
+
+      expect(mocks.session.create).not.toHaveBeenCalled();
+    });
+
     it('should require a session', async () => {
       await expect(sut.create(AuthFactory.create(), {})).rejects.toBeInstanceOf(BadRequestException);
 

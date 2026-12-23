@@ -13,7 +13,7 @@ import { JobName, JobStatus, Permission, QueueName } from 'src/enum.js';
 import type { ArgOf } from 'src/repositories/event.repository.js';
 import { Resource } from 'src/resource-paths.js';
 import { BaseService } from 'src/services/base.service.js';
-import { hasPermissions } from 'src/utils/access.js';
+import { hasPermissions, isGranted } from 'src/utils/access.js';
 
 @Injectable()
 export class SessionService extends BaseService {
@@ -39,6 +39,14 @@ export class SessionService extends BaseService {
       throw new BadRequestException('Cannot grant permissions you do not have');
     }
 
+    if (dto.assetId) {
+      if (!isGranted({ requested: permissions, current: [Permission.AssetView] })) {
+        throw new BadRequestException(`A session for an asset can only have the ${Permission.AssetView} permission`);
+      }
+
+      await this.requireAccess({ auth, permission: Permission.AssetView, ids: [dto.assetId] });
+    }
+
     const token = this.cryptoRepository.randomBytesAsText(32);
     const hashed = this.cryptoRepository.hashSha256(token);
     const session = await this.sessionRepository.create({
@@ -49,6 +57,7 @@ export class SessionService extends BaseService {
       deviceOS: dto.deviceOS,
       token: hashed,
       permissions,
+      assetId: dto.assetId ?? null,
     });
     this.resourceRepository.send({ userIds: [auth.user.id], changed: [Resource.sessions()] });
 

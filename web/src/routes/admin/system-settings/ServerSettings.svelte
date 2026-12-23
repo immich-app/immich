@@ -30,6 +30,15 @@
 
         <SettingInputField
           inputType={SettingInputFieldType.TEXT}
+          label={$t('admin.server_cast_receiver_app_id')}
+          description={$t('admin.server_cast_receiver_app_id_description')}
+          key="server.castReceiverAppId"
+          bind:value={configToEdit.server.castReceiverAppId}
+          isEdited={configToEdit.server.castReceiverAppId !== config.server.castReceiverAppId}
+        />
+
+        <SettingInputField
+          inputType={SettingInputFieldType.TEXT}
           label={$t('admin.server_welcome_message')}
           description={$t('admin.server_welcome_message_description')}
           key="server.loginPageMessage"

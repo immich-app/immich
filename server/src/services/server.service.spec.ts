@@ -168,6 +168,7 @@ describe(ServerService.name, () => {
         isInitialized: false,
         isOnboarded: false,
         externalDomain: '',
+        castReceiverAppId: '',
         publicUsers: true,
         mapDarkStyleUrl: 'https://tiles.immich.cloud/v1/style/dark.json',
         mapLightStyleUrl: 'https://tiles.immich.cloud/v1/style/light.json',
@@ -175,6 +176,14 @@ describe(ServerService.name, () => {
         minFaces: 3,
       });
       expect(mocks.systemMetadata.get).toHaveBeenCalled();
+    });
+
+    it('should expose the configured Cast receiver application ID', async () => {
+      mocks.systemMetadata.get.mockImplementation((key) =>
+        Promise.resolve(key === SystemMetadataKey.SystemConfig ? { server: { castReceiverAppId: 'A2AE3577' } } : null),
+      );
+
+      await expect(sut.getSystemConfig()).resolves.toMatchObject({ castReceiverAppId: 'A2AE3577' });
     });
 
     it('should be initialized once setup is complete', async () => {

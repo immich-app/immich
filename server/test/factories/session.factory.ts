@@ -29,6 +29,7 @@ export class SessionFactory {
       oauthSid: newUuid(),
       oauthBearerToken: 'oauth-bearer-token',
       permissions: [Permission.All],
+      assetId: null,
       ...dto,
     });
   }

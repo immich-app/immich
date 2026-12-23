@@ -444,6 +444,14 @@ describe(HlsService.name, () => {
       });
     });
 
+    it('does not serve segments from the streaming session of another asset', async () => {
+      mocks.videoStream.getSession.mockResolvedValue({ id: sessionId, assetId: 'asset-2' } as never);
+      await expect(sut.getSegment(auth, assetId, sessionId, variantIndex, 'seg_5.m4s')).rejects.toBeInstanceOf(
+        NotFoundException,
+      );
+      expect(mocks.websocket.serverSend).not.toHaveBeenCalled();
+    });
+
     it('tracks segment state per session independently', async () => {
       await sut.getSegment(auth, assetId, 'session-a', variantIndex, 'seg_5.m4s');
       await sut.getSegment(auth, assetId, 'session-b', variantIndex, 'seg_2.m4s');
@@ -514,8 +522,17 @@ describe(HlsService.name, () => {
       const auth = factory.auth();
       const assetId = 'asset-1';
       mocks.access.asset.checkOwnerAccess.mockResolvedValue(new Set([assetId]));
+      mocks.videoStream.getSession.mockResolvedValue({ id: sessionId, assetId } as never);
       await sut.endSession(auth, assetId, sessionId);
       expect(mocks.websocket.serverSend).toHaveBeenCalledWith('HlsSessionEnd', { sessionId });
+    });
+
+    it('does not end the streaming session of another asset', async () => {
+      const assetId = 'asset-1';
+      mocks.access.asset.checkOwnerAccess.mockResolvedValue(new Set([assetId]));
+      mocks.videoStream.getSession.mockResolvedValue({ id: sessionId, assetId: 'asset-2' } as never);
+      await sut.endSession(factory.auth(), assetId, sessionId);
+      expect(mocks.websocket.serverSend).not.toHaveBeenCalled();
     });
   });
 });

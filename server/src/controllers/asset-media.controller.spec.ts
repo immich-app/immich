@@ -82,6 +82,16 @@ describe(AssetMediaController.name, () => {
       );
     });
 
+    it('should require `assetData`', async () => {
+      const { status, body } = await request(ctx.getHttpServer())
+        .post('/assets')
+        .attach('sidecarData', assetData, 'example.xmp')
+        .field(makeUploadDto());
+      expect(status).toBe(400);
+      expect(body).toEqual(expect.objectContaining({ message: 'Field(s) assetData should not be empty' }));
+      expect(service.uploadAsset).not.toHaveBeenCalled();
+    });
+
     it('should require `fileCreatedAt`', async () => {
       const { status, body } = await request(ctx.getHttpServer())
         .post('/assets')
@@ -213,6 +223,27 @@ describe(AssetMediaController.name, () => {
         const { status, headers } = await request(ctx.getHttpServer()).get(`/assets/${factory.uuid()}/thumbnail`);
 
         expect(status).toBe(302);
+        expect(headers['cross-origin-resource-policy']).toBeUndefined();
+      });
+
+      it('should allow Cast to follow a redirect', async () => {
+        ctx.authenticate.mockResolvedValue(factory.auth({ session: { explicit: true } }));
+        service.viewThumbnail.mockResolvedValue({ targetSize: 'original' });
+        const { status, headers } = await request(ctx.getHttpServer())
+          .get(`/assets/${factory.uuid()}/thumbnail`)
+          .query({ size: AssetMediaSize.PREVIEW, sessionKey: 'cast-token' });
+
+        expect(status).toBe(302);
+        expect(headers['access-control-allow-origin']).toBe('*');
+        expect(headers['cross-origin-resource-policy']).toBe('cross-origin');
+        expect(headers.location).toBe('original?sessionKey=cast-token');
+      });
+
+      it('should not add CORS headers with a session cookie', async () => {
+        ctx.authenticate.mockResolvedValue(factory.auth({ session: { explicit: false } }));
+        service.viewThumbnail.mockResolvedValue({ targetSize: 'original' });
+        const { headers } = await request(ctx.getHttpServer()).get(`/assets/${factory.uuid()}/thumbnail?size=preview`);
+        expect(headers['access-control-allow-origin']).toBeUndefined();
         expect(headers['cross-origin-resource-policy']).toBeUndefined();
       });
     });

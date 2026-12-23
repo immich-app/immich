@@ -98,7 +98,7 @@ export default defineConfig(
       parserOptions: {
         extraFileExtensions: ['.svelte'],
         tsconfigRootDir: import.meta.dirname,
-        project: ['./tsconfig.json', './test/tsconfig.json'],
+        project: ['./tsconfig.json', './test/tsconfig.json', './static/cast/tsconfig.json'],
       },
     },
 
@@ -158,6 +158,8 @@ export default defineConfig(
       'unicorn/prefer-simple-condition-first': 'off',
       'unicorn/single-line-block-comment-style': ['error', 'single-line'],
       'unicorn/prefer-options-parameter': 'off',
+      'unicorn/prefer-default-parameters': 'off',
+      'unicorn/no-magic-escape-sequences': 'off',
       // prefer the typescript-eslint type-aware version
       'unicorn/require-array-sort-compare': 'off',
       '@typescript-eslint/require-array-sort-compare': 'error',

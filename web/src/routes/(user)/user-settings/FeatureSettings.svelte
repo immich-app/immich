@@ -1,11 +1,13 @@
 <script lang="ts">
   import SettingAccordion from '#lib/components/shared-components/settings/SettingAccordion.svelte';
   import { authManager } from '#lib/managers/auth-manager.svelte.ts';
+  import { castManager } from '#lib/managers/cast-manager.svelte.ts';
+  import { userPreferencesManager } from '#lib/managers/user-preferences-manager.svelte.ts';
   import { createMutation, createPreloadedQuery } from '#lib/queries/client.ts';
   import { getUserConfigQuery } from '#lib/queries/config-user.query.ts';
   import { updateMyPreferencesMutation } from '#lib/queries/user.query.ts';
   import { AssetOrder, PersonUpdateStrategy } from '@immich/sdk';
-  import { Button, Field, NumberInput, Select, Switch } from '@immich/ui';
+  import { Button, Field, Input, NumberInput, Select, Switch } from '@immich/ui';
   import { t } from 'svelte-i18n';
   import { fade } from 'svelte/transition';
 
@@ -46,31 +48,48 @@
 
   // Cast
   let gCastEnabled = $state(authManager.preferences.cast?.gCastEnabled ?? false);
+  let castReceiverAppId = $state(userPreferencesManager.castReceiverAppId);
 
   // Recently added
   let recentlyAddedSidebar = $state(authManager.preferences.recentlyAdded?.sidebarWeb ?? false);
 
-  const handleSave = () =>
-    updatePreferences.mutate([
-      {
-        userPreferencesUpdateDto: {
-          albums: { defaultAssetOrder },
-          folders: { enabled: foldersEnabled, sidebarWeb: foldersSidebar },
-          memories: { enabled: memoriesEnabled, duration: memoriesDuration, sidebarWeb: memoriesSidebar },
-          people: {
-            enabled: peopleEnabled,
-            sidebarWeb: peopleSidebar,
-            minimumFaces: peopleMinFaces,
-            updateStrategy: peopleUpdateStrategy,
+  const handleSave = () => {
+    const castChanged =
+      gCastEnabled !== authManager.preferences.cast.gCastEnabled ||
+      castReceiverAppId.trim() !== userPreferencesManager.castReceiverAppId;
+
+    updatePreferences.mutate(
+      [
+        {
+          userPreferencesUpdateDto: {
+            albums: { defaultAssetOrder },
+            folders: { enabled: foldersEnabled, sidebarWeb: foldersSidebar },
+            memories: { enabled: memoriesEnabled, duration: memoriesDuration, sidebarWeb: memoriesSidebar },
+            people: {
+              enabled: peopleEnabled,
+              sidebarWeb: peopleSidebar,
+              minimumFaces: peopleMinFaces,
+              updateStrategy: peopleUpdateStrategy,
+            },
+            ratings: { enabled: ratingsEnabled },
+            sharedLinks: { enabled: sharedLinksEnabled, sidebarWeb: sharedLinkSidebar },
+            tags: { enabled: tagsEnabled, sidebarWeb: tagsSidebar },
+            cast: { gCastEnabled },
+            recentlyAdded: { sidebarWeb: recentlyAddedSidebar },
           },
-          ratings: { enabled: ratingsEnabled },
-          sharedLinks: { enabled: sharedLinksEnabled, sidebarWeb: sharedLinkSidebar },
-          tags: { enabled: tagsEnabled, sidebarWeb: tagsSidebar },
-          cast: { gCastEnabled },
-          recentlyAdded: { sidebarWeb: recentlyAddedSidebar },
+        },
+      ],
+      {
+        onSuccess: () => {
+          userPreferencesManager.castReceiverAppId = castReceiverAppId;
+          if (castChanged) {
+            castManager.disconnect();
+            location.reload();
+          }
         },
       },
-    ]);
+    );
+  };
 
   const onsubmit = (event: Event) => {
     event.preventDefault();
@@ -193,6 +212,12 @@
           <div class="mt-4 flex flex-col gap-4 sm:ms-4">
             <Field label={$t('gcast_enabled')} description={$t('gcast_enabled_description')}>
               <Switch bind:checked={gCastEnabled} />
+            </Field>
+            <Field
+              label={$t('cast_receiver_app_id_override')}
+              description={$t('cast_receiver_app_id_override_description')}
+            >
+              <Input bind:value={castReceiverAppId} placeholder={config.server.castReceiverAppId} />
             </Field>
           </div>
         </SettingAccordion>

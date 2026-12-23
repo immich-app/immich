@@ -21381,6 +21381,11 @@
       },
       "AdminConfigServerDto": {
         "properties": {
+          "castReceiverAppId": {
+            "default": "",
+            "description": "Google Cast receiver application ID",
+            "type": "string"
+          },
           "externalDomain": {
             "description": "External domain",
             "type": "string"
@@ -24717,9 +24722,9 @@
           },
           "rating": {
             "default": null,
-            "description": "Rating",
+            "description": "Rating in range [1-5] (starred), -1 (rejected), or null (unrated)",
             "maximum": 5,
-            "minimum": 1,
+            "minimum": -1,
             "type": [
               "integer",
               "null"
@@ -30299,6 +30304,10 @@
       },
       "ServerConfigDto": {
         "properties": {
+          "castReceiverAppId": {
+            "description": "Google Cast receiver application ID",
+            "type": "string"
+          },
           "externalDomain": {
             "description": "External domain URL",
             "type": "string"
@@ -30360,6 +30369,7 @@
           }
         },
         "required": [
+          "castReceiverAppId",
           "externalDomain",
           "isInitialized",
           "isOnboarded",
@@ -30708,6 +30718,12 @@
       },
       "SessionCreateDto": {
         "properties": {
+          "assetId": {
+            "description": "Limit the session to viewing this asset, requires `permissions` to be `asset.view`",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
+            "type": "string"
+          },
           "deviceOS": {
             "description": "Device OS",
             "type": [
@@ -33537,8 +33553,8 @@
           },
           "rating": {
             "description": "Rating",
-            "maximum": 9007199254740991,
-            "minimum": -9007199254740991,
+            "maximum": 5,
+            "minimum": -1,
             "type": [
               "integer",
               "null"
@@ -36747,6 +36763,11 @@
       },
       "UserConfigServerDto": {
         "properties": {
+          "castReceiverAppId": {
+            "default": "",
+            "description": "Google Cast receiver application ID",
+            "type": "string"
+          },
           "externalDomain": {
             "description": "External domain",
             "type": "string"

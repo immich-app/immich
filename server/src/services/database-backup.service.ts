@@ -161,14 +161,7 @@ export class DatabaseBackupService {
       databaseUsername = databaseConfig.username;
       databasePassword = databaseConfig.password;
 
-      args.push(
-        '--username',
-        databaseUsername,
-        '--host',
-        databaseConfig.host,
-        '--port',
-        databaseConfig.port.toString(),
-      );
+      args.push('--username', databaseUsername, '--host', databaseConfig.host, '--port', String(databaseConfig.port));
 
       switch (bin) {
         case 'pg_dump': {
@@ -276,7 +269,7 @@ export class DatabaseBackupService {
   private async getCompressionCommand() {
     if (await this.processRepository.isCommandAvailable('pigz')) {
       const processes = Math.min(Math.max(Math.floor(this.processRepository.availableParallelism() * 0.75), 1), 32);
-      return { command: 'pigz', args: ['--rsyncable', '--processes', processes.toString()] };
+      return { command: 'pigz', args: ['--rsyncable', '--processes', String(processes)] };
     }
 
     return { command: 'gzip', args: ['--rsyncable'] };
