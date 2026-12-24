@@ -387,9 +387,11 @@ export const asset_ocr_set_is_pending_reset = registerFunction({
   language: 'PLPGSQL',
   body: `
     BEGIN
-      UPDATE session_sync_checkpoint
-      SET "isPendingReset" = true
-      WHERE type = 'AssetOcrV1';
+      INSERT INTO session_sync_checkpoint ("sessionId", "type", "ack", "isPendingReset")
+      SELECT "id", 'AssetOcrV1', 'AssetOcrV1|00000000-0000-0000-0000-000000000000', true
+      FROM session
+      FOR KEY SHARE SKIP LOCKED
+      ON CONFLICT ("sessionId", "type") DO UPDATE SET "isPendingReset" = true;
       RETURN NULL;
     END`,
 });

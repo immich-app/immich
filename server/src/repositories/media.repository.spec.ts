@@ -4,7 +4,7 @@ import { mkdtempDisposableSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { AssetEditAction, AssetEditActionItem, MirrorAxis } from 'src/dtos/editing.dto.js';
-import { Colorspace, ImageEffort, ImageFormat } from 'src/enum.js';
+import { AacProfile, Colorspace, ImageEffort, ImageFormat } from 'src/enum.js';
 import { LoggingRepository } from 'src/repositories/logging.repository.js';
 import { MediaRepository } from 'src/repositories/media.repository.js';
 import { automock } from 'test/utils.js';
@@ -281,6 +281,24 @@ describe(MediaRepository.name, () => {
       const { videoStreams } = await sut.probe('/path/to/video');
 
       expect(videoStreams[0]).toMatchObject({ timeBase: 1_000_000, timeBaseNum: 33_333 });
+    });
+
+    it.each([
+      { profile: 'LC', expected: AacProfile.Lc },
+      { profile: 'HE-AAC', expected: AacProfile.HeAac },
+      { profile: '-1', expected: null },
+    ])('should map aac profile $profile to $expected', async ({ profile, expected }) => {
+      const data = {
+        format: { format_name: 'mov', format_long_name: 'QuickTime / MOV' },
+        streams: [{ index: 0, codec_type: 'audio', codec_name: 'aac', profile }],
+      } as unknown as FfprobeData;
+      vi.spyOn(ffmpeg, 'ffprobe').mockImplementation((...args: unknown[]) =>
+        (args.at(-1) as (error: null, data: FfprobeData) => void)(null, data),
+      );
+
+      const { audioStreams } = await sut.probe('/path/to/video');
+
+      expect(audioStreams[0].profile).toBe(expected);
     });
   });
 
