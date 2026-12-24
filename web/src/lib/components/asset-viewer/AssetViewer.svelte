@@ -176,7 +176,7 @@
     }
     const restoredAsset = assets[0];
     await assetViewerManager.setAssetId(restoredAsset.id);
-    await navigate({ targetRoute: 'current', assetId: restoredAsset.id });
+    await navigate({ assetId: restoredAsset.id });
   };
 
   const onStackDelete = ({ id }: { id: string }) => {

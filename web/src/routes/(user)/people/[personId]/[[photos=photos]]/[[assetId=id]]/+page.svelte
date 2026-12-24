@@ -18,6 +18,7 @@
   import { PersonPageViewMode, QueryParameter, SessionStorageKey } from '#lib/constants.ts';
   import { assetMultiSelectManager } from '#lib/managers/asset-multi-select-manager.svelte.ts';
   import { assetViewerManager } from '#lib/managers/asset-viewer-manager.svelte.ts';
+  import { historyManager } from '#lib/managers/history-manager.ts';
   import { onResourceDelete } from '#lib/managers/resource-manager.svelte.ts';
   import { TimelineManager } from '#lib/managers/timeline-manager/timeline-manager.svelte.ts';
   import type { TimelineAsset } from '#lib/managers/timeline-manager/types.ts';
@@ -31,7 +32,6 @@
   import { getPersonActions } from '#lib/services/person.service.ts';
   import { locale } from '#lib/stores/preferences.store.ts';
   import { getPeopleThumbnailUrl } from '#lib/utils.ts';
-  import { isLoginRoute } from '#lib/utils/navigation.ts';
   import { withUpdateStrategy } from '#lib/utils/person.ts';
   import { normalizeSearchString } from '#lib/utils/string-utils.ts';
   import { AssetVisibility, type PersonResponseDto } from '@immich/sdk';
@@ -54,7 +54,7 @@
   import { DateTime } from 'luxon';
   import { onMount } from 'svelte';
   import { t } from 'svelte-i18n';
-  import { afterNavigate, goto, refreshAll } from '$app/navigation';
+  import { goto, refreshAll } from '$app/navigation';
   import { page } from '$app/state';
   import type { PageProps } from './$types';
   import EditNameInput from './EditNameInput.svelte';
@@ -83,7 +83,6 @@
 
   let viewMode: PersonPageViewMode = $state(PersonPageViewMode.VIEW_ASSETS);
   let isEditingName = $state(false);
-  let previousRoute = $state<string>(Route.explore());
   let personMerge1: PersonResponseDto | undefined = $state();
   let personMerge2: PersonResponseDto | undefined = $state();
   let potentialMergePeople: PersonResponseDto[] = $state([]);
@@ -104,37 +103,25 @@
 
   onMount(() => {
     const action = page.url.searchParams.get(QueryParameter.ACTION);
-    const fallbackRoute = page.params.assetId ? Route.viewPerson(person) : Route.explore();
-
-    previousRoute = Route.continue(page.url.searchParams.get(QueryParameter.PREVIOUS_ROUTE), fallbackRoute).toString();
-
     if (action === 'merge') {
       viewMode = PersonPageViewMode.MERGE_PEOPLE;
     }
   });
 
-  const handleEscape = async () => {
+  const goBack = () => historyManager.back(Route.explore());
+
+  const handleEscape = () => {
     if (assetMultiSelectManager.selectionActive) {
       assetMultiSelectManager.clear();
       return;
     }
 
-    await goto(previousRoute);
-    return;
+    goBack();
   };
 
   const updateAssetCount = async () => {
     await refreshAll();
   };
-
-  afterNavigate(({ from, shallow, type }) => {
-    if (shallow && type === 'goto') return;
-
-    // Prevent setting previousRoute to the current page.
-    if (from?.url && from.route.id !== page.route.id && !isLoginRoute(from.route.id)) {
-      previousRoute = from.url.href;
-    }
-  });
 
   const handleUnmerge = () => {
     timelineManager.removeAssets(assetMultiSelectManager.assets.map((a) => a.id));
@@ -271,7 +258,7 @@
     if (page.url.searchParams.has(QueryParameter.ACTION)) {
       const url = new URL(page.url.href);
       url.searchParams.delete(QueryParameter.ACTION);
-      await goto(url);
+      await goto(url, { replace: true });
     }
   };
 
@@ -299,7 +286,7 @@
   };
 
   const { Edit, Favorite, Unfavorite, HidePerson, ShowPerson, Access } = $derived(
-    getPersonActions($t, person, { onHide: () => void goto(previousRoute) }),
+    getPersonActions($t, person, { onHide: goBack }),
   );
   const SelectFeaturePhoto: ActionItem = {
     title: $t('select_featured_photo'),
@@ -508,7 +495,7 @@
     </AssetSelectControlBar>
   {:else}
     {#if viewMode === PersonPageViewMode.VIEW_ASSETS}
-      <ControlAppBar backIcon={mdiArrowLeft} onClose={() => goto(previousRoute)}>
+      <ControlAppBar backIcon={mdiArrowLeft} onClose={goBack}>
         {#snippet trailing()}
           <ActionButton action={Access} />
           <ContextMenuButton

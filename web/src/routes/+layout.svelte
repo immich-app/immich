@@ -3,6 +3,7 @@
   import OnEvents from '#lib/components/OnEvents.svelte';
   import { authManager } from '#lib/managers/auth-manager.svelte.ts';
   import { eventManager } from '#lib/managers/event-manager.svelte.ts';
+  import { historyManager } from '#lib/managers/history-manager.ts';
   import ServerRestartingModal from '#lib/modals/ServerRestartingModal.svelte';
   import { queryClient } from '#lib/queries/client.ts';
   import { Route } from '#lib/route.ts';
@@ -170,8 +171,12 @@
     showNavigationLoadingBar = true;
   });
 
-  afterNavigate(({ shallow, type }) => {
-    if (shallow && type === 'goto') return;
+  afterNavigate((navigation) => {
+    historyManager.track(navigation);
+
+    if (navigation.shallow && navigation.type === 'goto') {
+      return;
+    }
 
     showNavigationLoadingBar = false;
   });

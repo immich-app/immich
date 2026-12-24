@@ -4,18 +4,17 @@
   import { authManager } from '#lib/managers/auth-manager.svelte.ts';
   import { getAssetInfoQuery } from '#lib/queries/asset.query.ts';
   import { queryClient } from '#lib/queries/client.ts';
-  import { handlePromiseError } from '#lib/utils.ts';
   import { getNextAsset, getPreviousAsset } from '#lib/utils/asset-utils.ts';
   import {
     computeDifferingMetadataFields,
     countDifferingMetadataItems,
     type DifferingMetadataFields,
   } from '#lib/utils/duplicate-utils.ts';
-  import { navigate } from '#lib/utils/navigation.ts';
+  import { closeAssetViewer, navigate } from '#lib/utils/navigation.ts';
   import { type AssetResponseDto } from '@immich/sdk';
   import { Button, Icon, shortcuts } from '@immich/ui';
   import { mdiCheck, mdiChevronDown, mdiChevronUp, mdiImageMultipleOutline, mdiTrashCanOutline } from '@mdi/js';
-  import { onDestroy, onMount } from 'svelte';
+  import { onMount } from 'svelte';
   import { t } from 'svelte-i18n';
   import { SvelteSet } from 'svelte/reactivity';
   import DuplicateAsset from './DuplicateAsset.svelte';
@@ -52,10 +51,6 @@
     }
   });
 
-  onDestroy(() => {
-    assetViewerManager.showAssetViewer(false);
-  });
-
   const onRandom = async () => {
     if (assets.length === 0) {
       return;
@@ -85,7 +80,7 @@
   const onViewAsset = async ({ id }: AssetResponseDto) => {
     const asset = await queryClient.query(getAssetInfoQuery({ ...authManager.params, id }));
     assetViewerManager.setAsset(asset);
-    await navigate({ targetRoute: 'current', assetId: asset.id });
+    await navigate({ assetId: asset.id });
   };
 
   const handleResolve = () => {
@@ -209,10 +204,7 @@
         cursor={assetCursor}
         showNavigation={assets.length > 1}
         {onRandom}
-        onClose={() => {
-          assetViewerManager.showAssetViewer(false);
-          handlePromiseError(navigate({ targetRoute: 'current', assetId: null }));
-        }}
+        onClose={() => closeAssetViewer()}
       />
     </Portal>
   {/await}

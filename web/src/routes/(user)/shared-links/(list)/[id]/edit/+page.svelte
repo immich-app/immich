@@ -1,5 +1,6 @@
 <script lang="ts">
   import SharedLinkFormFields from '#lib/components/SharedLinkFormFields.svelte';
+  import { historyManager } from '#lib/managers/history-manager.ts';
   import { onResourceDelete } from '#lib/managers/resource-manager.svelte.ts';
   import { createPreloadedQuery, executeMutation } from '#lib/queries/client.ts';
   import { getSharedLinkQuery, updateSharedLinkMutation } from '#lib/queries/shared-link.query.ts';
@@ -25,8 +26,11 @@
   let shareType = sharedLink.album ? SharedLinkType.Album : SharedLinkType.Individual;
   let expiresAt = $state(sharedLink.expiresAt);
 
-  const onClose = () => void goto(Route.sharedLinks());
-  onResourceDelete(() => `/shared-links/${sharedLink.id}`, onClose);
+  const onClose = () => historyManager.back(Route.sharedLinks());
+  onResourceDelete(
+    () => `/shared-links/${sharedLink.id}`,
+    () => void goto(Route.sharedLinks()),
+  );
   const onSubmit = async () => {
     const sharedLinkEditDto = {
       description: description || null,

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { historyManager } from '#lib/managers/history-manager.ts';
   import { createPreloadedQuery, createQuery, executeMutation } from '#lib/queries/client.ts';
   import { getUserConfigQuery } from '#lib/queries/config-user.query.ts';
   import { getStorageQuery } from '#lib/queries/server-info.query.ts';
@@ -37,9 +38,7 @@
   const passwordMismatchMessage = $derived(passwordMismatch ? $t('password_does_not_match') : '');
   const valid = $derived(!passwordMismatch && !isCreatingUser);
 
-  const onClose = async () => {
-    await goto(Route.users());
-  };
+  const onClose = () => historyManager.back(Route.users());
 
   const onSubmit = async (event: Event) => {
     event.preventDefault();

@@ -54,7 +54,6 @@
     })(),
   );
   let previousId: string | undefined = $state();
-  let previousRoute = $derived(currentAlbum?.id ? Route.viewAlbum(currentAlbum) : Route.photos());
 
   const albumsQuery = createQuery(() => ({
     ...getAlbumsByAssetQuery(asset.id),
@@ -140,7 +139,7 @@
 
     <DetailPanelDescription {asset} {isOwner} />
     <DetailPanelStarRating {asset} {isOwner} />
-    <DetailPanelPeople {asset} {assetFaces} {isOwner} {previousRoute} />
+    <DetailPanelPeople {asset} {assetFaces} {isOwner} />
 
     <div class="p-4">
       {#if asset.exifInfo}

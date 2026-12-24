@@ -11,6 +11,7 @@
   import SetVisibilityAction from '#lib/components/timeline/actions/SetVisibilityAction.svelte';
   import { QueryParameter } from '#lib/constants.ts';
   import { assetMultiSelectManager } from '#lib/managers/asset-multi-select-manager.svelte.ts';
+  import { historyManager } from '#lib/managers/history-manager.ts';
   import { searchManager } from '#lib/managers/search-manager.svelte.ts';
   import type { TimelineAsset, Viewport } from '#lib/managers/timeline-manager/types.ts';
   import { createInfiniteQuery, createPreloadedQuery, queryClient } from '#lib/queries/client.ts';
@@ -22,7 +23,6 @@
   import { getAssetBulkActions } from '#lib/services/asset.service.ts';
   import { lang, locale } from '#lib/stores/preferences.store.ts';
   import { parseUtcDate } from '#lib/utils/date-time.ts';
-  import { isAlbumsRoute, isLoginRoute, isPeopleRoute } from '#lib/utils/navigation.ts';
   import { toTimelineAsset } from '#lib/utils/timeline-util.ts';
   import {
     AssetVisibility,
@@ -43,11 +43,6 @@
 
   const viewport: Viewport = $state({ width: 0, height: 0 });
   let searchResultsElement: HTMLElement | undefined = $state();
-
-  // The GalleryViewer pushes it's own history state, which causes weird
-  // behavior for history.back(). To prevent that we store the previous page
-  // manually and navigate back to that.
-  let previousRoute = $state<string>(Route.explore());
 
   let scrollY = $state(0);
   let scrollYHistory = 0;
@@ -100,22 +95,8 @@
     }
   });
 
-  afterNavigate(({ from, shallow, type }) => {
+  afterNavigate(({ shallow, type }) => {
     if (shallow && type === 'goto') return;
-
-    // Prevent setting previousRoute to the current page.
-    if (from?.url && from.route.id !== page.route.id && !isLoginRoute(from.route.id)) {
-      previousRoute = from.url.href;
-    }
-    const route = from?.route?.id;
-
-    if (isPeopleRoute(route)) {
-      previousRoute = Route.photos();
-    }
-
-    if (isAlbumsRoute(route)) {
-      previousRoute = Route.explore();
-    }
 
     tick()
       .then(() => {
@@ -375,7 +356,7 @@
       </div>
     {:else}
       <div class="fixed inset-s-0 top-0 z-2 w-full">
-        <ControlAppBar onClose={() => goto(previousRoute)} backIcon={mdiArrowLeft}>
+        <ControlAppBar onClose={() => historyManager.back(Route.explore())} backIcon={mdiArrowLeft}>
           <div class="mx-auto w-full max-w-2xl pe-2">
             <SearchBar grayTheme={false} />
           </div>

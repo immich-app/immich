@@ -1,4 +1,5 @@
 import { assetCacheManager } from '#lib/managers/AssetCacheManager.svelte.ts';
+import { historyManager } from '#lib/managers/history-manager.ts';
 import { Route } from '#lib/route.ts';
 import { goto } from '$app/navigation';
 import { page } from '$app/state';
@@ -13,9 +14,7 @@ const isSharedLinkSlugRoute = (route?: string | null) => !!route?.startsWith('/(
 export const isSharedLinkRoute = (route?: string | null) =>
   !!route?.startsWith('/(user)/share/[key]') || isSharedLinkSlugRoute(route);
 export const isAlbumsRoute = (route?: string | null) => !!route?.startsWith('/(user)/albums/[albumId=id]');
-export const isPeopleRoute = (route?: string | null) => !!route?.startsWith('/(user)/people/[personId]');
 export const isLockedFolderRoute = (route?: string | null) => !!route?.startsWith('/(user)/locked');
-export const isLoginRoute = (route?: string | null) => !!route?.startsWith('/auth/login');
 
 export const isAssetViewerRoute = (
   target?: { route?: { id?: RouteId | null }; params?: Record<string, string> | null } | null,
@@ -25,7 +24,7 @@ export function getAssetInfoFromParam({ assetId, slug, key }: { assetId?: string
   return assetId ? assetCacheManager.getAsset({ id: assetId, slug, key }, false) : undefined;
 }
 
-function currentUrlWithoutAsset() {
+export function currentUrlWithoutAsset() {
   // This contains special casing for the /photos/:assetId route, which hangs directly
   // off / instead of a subpath, unlike every other asset-containing route.
   if (isPhotosRoute(page.route.id)) {
@@ -49,89 +48,24 @@ export function currentUrlReplaceAssetId(assetId: string) {
     : `${page.url.pathname.replace(/\/photos\/[^/]+$/, '')}/photos/${assetId}${searchparams}`;
 }
 
-function replaceScrollTarget(url: string, searchParams?: AssetGridRouteSearchParams | null) {
-  const parsed = new URL(url, page.url.href);
-
-  const { at: assetId } = searchParams || { at: null };
-
-  if (!assetId) {
-    return parsed.pathname;
-  }
-
-  const params = new URLSearchParams(page.url.search);
-  if (assetId) {
-    params.set('at', assetId);
-  }
-  return parsed.pathname + '?' + params.toString();
-}
-
-function currentUrl() {
-  const current = page.url;
-  return current.pathname + current.search + current.hash;
-}
-
-interface Route {
-  /** The route to target, or 'current' to stay on current route. */
-  targetRoute: string | 'current';
-}
-
-interface AssetRoute extends Route {
-  targetRoute: 'current';
-  assetId: string | null | undefined;
-}
-interface AssetGridRoute extends Route {
-  targetRoute: 'current';
-  assetId: string | null | undefined;
-  assetGridRouteSearchParams: AssetGridRouteSearchParams | null | undefined;
-}
-
-type ImmichRoute = AssetRoute | AssetGridRoute;
-
-type NavOptions = {
-  /* navigate even if url is the same */
-  forceNavigate?: boolean | undefined;
-  replace?: boolean | undefined;
-  reset?: boolean | undefined;
-  refreshAll?: boolean | undefined;
-  state?: App.PageState | undefined;
-};
-
-function isAssetRoute(route: Route): route is AssetRoute {
-  return route.targetRoute === 'current' && 'assetId' in route;
-}
-
-function isAssetGridRoute(route: Route): route is AssetGridRoute {
-  return route.targetRoute === 'current' && 'assetId' in route && 'assetGridRouteSearchParams' in route;
-}
-
-async function navigateAssetRoute(route: AssetRoute, options?: NavOptions) {
-  const { assetId } = route;
-  const next = assetId ? currentUrlReplaceAssetId(assetId) : currentUrlWithoutAsset();
-  const current = currentUrl();
-  if (next !== current || options?.forceNavigate) {
-    await goto(next, options);
+export async function navigate({ assetId }: { assetId: string }) {
+  const next = currentUrlReplaceAssetId(assetId);
+  if (next !== page.url.pathname + page.url.search + page.url.hash) {
+    await goto(next, { replace: isAssetViewerRoute(page) });
   }
 }
 
-async function navigateAssetGridRoute(route: AssetGridRoute, options?: NavOptions) {
-  const { assetId, assetGridRouteSearchParams: assetGridScrollTarget } = route;
-  const assetUrl = assetId ? currentUrlReplaceAssetId(assetId) : currentUrlWithoutAsset();
-  const next = replaceScrollTarget(assetUrl, assetGridScrollTarget);
-  const current = currentUrl();
-  if (next !== current || options?.forceNavigate) {
-    await goto(next, options);
+export function closeAssetViewer(at?: string) {
+  const parent = new URL(currentUrlWithoutAsset(), page.url.href);
+  if (at) {
+    parent.searchParams.set('at', at);
   }
-}
 
-export function navigate(change: ImmichRoute, options?: NavOptions): Promise<void> {
-  if (isAssetGridRoute(change)) {
-    return navigateAssetGridRoute(change, options);
+  if (isAssetViewerRoute(page)) {
+    historyManager.back(parent.href);
+  } else if (at) {
+    void goto(parent, { replace: true });
   }
-  if (isAssetRoute(change)) {
-    return navigateAssetRoute(change, options);
-  }
-  // future navigation requests here
-  throw `Invalid navigation: ${JSON.stringify(change)}`;
 }
 
 export const setQueryValue = async (queryKey: string, queryValue: string) => {

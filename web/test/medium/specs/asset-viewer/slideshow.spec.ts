@@ -76,6 +76,25 @@ test('a slideshow started from an album plays only its assets', async ({ page, d
   await app.viewer.waitForAsset(last);
 });
 
+test('closing an album slideshow on its first photo returns to the album', async ({ page, data, app }) => {
+  const asset = factory.asset();
+  const album = factory.album();
+  data.addAssets(asset).addAlbums(album).addToAlbum(album.id, [asset]);
+  await page.goto(Route.albums());
+  await app.albums.card(album).click();
+  await app.album.slideshowButton.click();
+  await app.viewer.waitForAsset(asset);
+  await app.viewer.exitSlideshowButton.click();
+
+  await app.viewer.backButton.click();
+
+  await expect(app.viewer.root).toHaveCount(0);
+  await expect(page).toHaveURL(Route.viewAlbum(album, { at: asset.id }));
+  await expect(app.timeline.thumbnail(asset)).toBeInViewport();
+  await app.album.backButton.click();
+  await expect(page).toHaveURL(Route.albums());
+});
+
 test('a paused slideshow stays paused after a video', async ({ page, data, app }) => {
   const [first, video, last] = [
     factory.asset({ fileCreatedAt: '2024-01-03T00:00:00.000Z' }),

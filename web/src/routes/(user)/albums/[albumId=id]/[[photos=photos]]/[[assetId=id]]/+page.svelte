@@ -20,6 +20,7 @@
   import { AssetMultiSelectManager, assetMultiSelectManager } from '#lib/managers/asset-multi-select-manager.svelte.ts';
   import { assetViewerManager } from '#lib/managers/asset-viewer-manager.svelte.ts';
   import { authManager } from '#lib/managers/auth-manager.svelte.ts';
+  import { historyManager } from '#lib/managers/history-manager.ts';
   import { onResourceDelete } from '#lib/managers/resource-manager.svelte.ts';
   import { TimelineManager } from '#lib/managers/timeline-manager/timeline-manager.svelte.ts';
   import type { TimelineAsset } from '#lib/managers/timeline-manager/types.ts';
@@ -45,7 +46,7 @@
   import { SlideshowNavigation, SlideshowState, slideshowStore } from '#lib/stores/slideshow.store.ts';
   import { handlePromiseError } from '#lib/utils.ts';
   import { delay } from '#lib/utils/asset-utils.ts';
-  import { isAlbumsRoute, navigate, type AssetGridRouteSearchParams } from '#lib/utils/navigation.ts';
+  import { isAlbumsRoute } from '#lib/utils/navigation.ts';
   import { AlbumUserRole, AssetVisibility, ReactionType } from '@immich/sdk';
   import { ActionButton, CommandPaletteDefaultProvider, Icon, IconButton } from '@immich/ui';
   import {
@@ -91,7 +92,7 @@
   const commentCount = $derived(queries.activityStatistics.data?.comments ?? 0);
   const myLike = $derived(queries.myLike.data ?? null);
   let { slideshowState, slideshowNavigation } = slideshowStore;
-  let oldAt: AssetGridRouteSearchParams | null | undefined = $state();
+  let oldAt: string | undefined;
   let timelineManager = $state<TimelineManager>() as TimelineManager;
   let showAlbumUsers = $derived(timelineManager?.showAssetOwners ?? false);
 
@@ -119,6 +120,8 @@
     }
   };
 
+  const goBack = () => historyManager.back(Route.albums());
+
   const handleEscape = async () => {
     timelineManager.suspendTransitions = true;
     if (viewMode === AlbumPageViewMode.SELECT_THUMBNAIL) {
@@ -136,7 +139,7 @@
       assetMultiSelectManager.clear();
       return;
     }
-    await goto(Route.albums());
+    goBack();
   };
 
   const refreshAlbum = () => invalidateAlbum(album.id);
@@ -144,11 +147,8 @@
   const setModeToView = async () => {
     timelineManager.suspendTransitions = true;
     viewMode = AlbumPageViewMode.VIEW;
-    await navigate(
-      { targetRoute: 'current', assetId: null, assetGridRouteSearchParams: { at: oldAt?.at } },
-      { replace: true, forceNavigate: true },
-    );
-    oldAt = null;
+    await goto(Route.viewAlbum(album, { at: oldAt }), { replace: true });
+    oldAt = undefined;
   };
 
   const handleCloseSelectAssets = async () => {
@@ -438,7 +438,7 @@
       </AssetSelectControlBar>
     {:else}
       {#if viewMode === AlbumPageViewMode.VIEW}
-        <ControlAppBar backIcon={mdiArrowLeft} onClose={() => goto(Route.albums())}>
+        <ControlAppBar backIcon={mdiArrowLeft} onClose={goBack}>
           {#snippet trailing()}
             <ActionButton action={Cast} />
 
@@ -451,11 +451,8 @@
                 onclick={async () => {
                   timelineManager.suspendTransitions = true;
                   viewMode = AlbumPageViewMode.SELECT_ASSETS;
-                  oldAt = { at: assetViewerManager.gridScrollTarget?.at };
-                  await navigate(
-                    { targetRoute: 'current', assetId: null, assetGridRouteSearchParams: { at: null } },
-                    { replace: true },
-                  );
+                  oldAt = assetViewerManager.gridScrollTarget?.at ?? undefined;
+                  await goto(Route.viewAlbum(album), { replace: true });
                 }}
                 icon={mdiImagePlusOutline}
               />

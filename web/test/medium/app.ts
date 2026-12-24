@@ -31,6 +31,7 @@ export const createApp = (page: Page, data: MockData) => {
 
   return {
     dialog,
+    linkTo: (href: string) => page.locator(`a[href="${href}"]`),
     dialogButton: (name: string) => dialog.getByRole('button', { name, exact: true }),
     dialogCheckbox: (name: string) => dialog.getByLabel(name, { exact: true }),
     toast: (text: string | RegExp) => page.getByText(text),
@@ -95,6 +96,7 @@ export const createApp = (page: Page, data: MockData) => {
 
     albums: {
       createAlbumButton: button('create_album'),
+      card: (album: { id: string }) => page.getByRole('main').locator(`a[href="${Route.viewAlbum(album)}"]`),
     },
 
     workflows: {
@@ -202,6 +204,11 @@ export const createApp = (page: Page, data: MockData) => {
 
     memory: {
       root: memoryRoot,
+      closeButton: memoryRoot.getByLabel('close', { exact: true }),
+      nextButton: memoryRoot.getByLabel('next_memory', { exact: true }),
+      previousButton: memoryRoot.getByLabel('previous_memory', { exact: true }),
+      nextMemoryCard: memoryRoot.getByRole('link').filter({ hasText: 'up_next' }),
+      previousMemoryCard: memoryRoot.getByRole('link').filter({ hasText: 'previous' }),
       photo: memoryRoot.locator('.main-view img'),
       progressSteps: memoryRoot.getByRole('link', { name: 'view', exact: true }),
       favoriteButton: memoryRoot.getByRole('button', { name: 'favorite', exact: true }),
@@ -257,6 +264,11 @@ export const createApp = (page: Page, data: MockData) => {
         showMetadataSwitch: page.getByRole('dialog').getByLabel('show_metadata', { exact: true }),
         allowDownloadSwitch: page.getByRole('dialog').getByLabel('allow_public_user_to_download', { exact: true }),
       },
+    },
+
+    partners: {
+      link: (partner: { id: string }) => page.locator(`a[href="${Route.viewPartner(partner)}"]`),
+      backButton: controlBarBackButton,
     },
 
     sidebar: {
@@ -654,6 +666,7 @@ const createViewer = (page: Page) => {
     download: () => moreMenuItem('download'),
     removeFromAlbum: () => moreMenuItem('remove_from_album'),
     viewInTimeline: () => moreMenuItem('view_in_timeline'),
+    viewSimilar: () => moreMenuItem('view_similar_photos'),
     viewInTimelineWithKeyboard: () => moreMenuItemWithKeyboard('view_in_timeline'),
     archive: () => moreMenuItem('to_archive'),
     unarchive: () => moreMenuItem('unarchive'),
@@ -668,6 +681,7 @@ const createViewer = (page: Page) => {
     setFeaturedPhoto: () => moreMenuItem('set_as_featured_photo'),
     personThumbnail: (name: string) => detailPanel.getByRole('img', { name, exact: true }),
     searchLink: (name: string) => detailPanel.getByRole('link', { name, exact: true }),
+    albumLink: (album: { id: string }) => detailPanel.locator(`a[href="${Route.viewAlbum(album)}"]`),
     setProfilePicture: () => moreMenuItem('set_as_profile_picture'),
     runJob: (name: string) => moreMenuItem(name),
 

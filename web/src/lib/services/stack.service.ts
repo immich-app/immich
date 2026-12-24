@@ -151,7 +151,7 @@ export const handleStack = async (assetIds: string[]) => {
         description: $t('stacked_assets_count', { values: { count: stack.assets.length } }),
         button: {
           label: $t('view_stack'),
-          onclick: () => navigate({ targetRoute: 'current', assetId: stack.primaryAssetId }),
+          onclick: () => navigate({ assetId: stack.primaryAssetId }),
         },
       });
       assetMultiSelectManager.clear();

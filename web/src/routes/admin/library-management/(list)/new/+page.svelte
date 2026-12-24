@@ -1,5 +1,6 @@
 <script lang="ts">
   import { authManager } from '#lib/managers/auth-manager.svelte.ts';
+  import { historyManager } from '#lib/managers/history-manager.ts';
   import { createPreloadedQuery, executeMutation } from '#lib/queries/client.ts';
   import { createLibraryMutation } from '#lib/queries/library.query.ts';
   import { searchUsersAdminQuery } from '#lib/queries/user-admin.query.ts';
@@ -13,9 +14,7 @@
   const query = createPreloadedQuery(searchUsersAdminQuery);
   const users = $derived(query.data);
 
-  const onClose = async () => {
-    await goto(Route.libraries());
-  };
+  const onClose = () => historyManager.back(Route.libraries());
 
   const onSubmit = async () => {
     await executeMutation(createLibraryMutation, [{ createLibraryDto: { ownerId } }], {
