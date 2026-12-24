@@ -91,6 +91,7 @@ export const fileUploadHandler = async ({
 }: FileUploadHandlerParams): Promise<string[]> => {
   const extensions = uploadManager.getExtensions();
   const promises = [];
+  const unsupported: File[] = [];
   for (const file of files) {
     const name = file.name.toLowerCase();
     if (extensions.some((extension) => name.endsWith(extension))) {
@@ -100,15 +101,28 @@ export const fileUploadHandler = async ({
         uploadExecutionQueue.addTask(() => fileUploader({ deviceAssetId, assetFile: file, albumId, isLockedAssets })),
       );
     } else {
-      toastManager.warning(get(t)('unsupported_file_type', { values: { file: file.name, type: file.type } }), {
-        timeout: 10_000,
-      });
+      unsupported.push(file);
     }
   }
+
+  warnUnsupported(unsupported);
 
   const results = await Promise.all(promises);
   return results.filter((result): result is string => !!result);
 };
+
+function warnUnsupported(files: File[]) {
+  if (files.length === 0) {
+    return;
+  }
+
+  const [file] = files;
+  const message =
+    files.length === 1
+      ? get(t)('unsupported_file_type', { values: { file: file.name, type: file.type } })
+      : get(t)('upload_skipped_unsupported', { values: { count: files.length } });
+  toastManager.warning(message, { timeout: 10_000 });
+}
 
 function getDeviceAssetId(asset: File) {
   return 'web-' + asset.name + '-' + asset.lastModified;
