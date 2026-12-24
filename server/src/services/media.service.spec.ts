@@ -677,7 +677,9 @@ describe(MediaService.name, () => {
         eiffelTower.originalPath,
         expect.objectContaining({
           inputOptions: ['-sws_flags', 'accurate_rnd+full_chroma_int', '-ss', '10277ms'],
-          outputOptions: expect.arrayContaining([expect.stringMatching(/^trim=start=2063ms,scale=/)]),
+          outputOptions: expect.arrayContaining([
+            expect.stringMatching(/^tpad=stop=-1:stop_mode=clone,trim=start=2063ms,/),
+          ]),
         }),
       );
     });

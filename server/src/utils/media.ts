@@ -574,7 +574,8 @@ export class ThumbnailConfig extends BaseConfig {
   getFilterOptions(videoStream: VideoStreamInfo): string[] {
     const filters = [];
     if (this.time !== null) {
-      filters.push(`trim=start=${this.time - this.getSeekTime(videoStream)}ms`);
+      const start = this.time - this.getSeekTime(videoStream);
+      filters.push('tpad=stop=-1:stop_mode=clone', `trim=start=${start}ms`);
     }
 
     if (videoStream.dvBlSignalCompatibilityId === DvSignalCompatibility.None) {
