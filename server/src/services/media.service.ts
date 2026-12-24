@@ -416,7 +416,7 @@ export class MediaService extends BaseService {
       const extracted = await this.extractImage(originalPath, image.preview.size);
       inputImage = extracted ? extracted.buffer : originalPath;
     } else {
-      inputImage = originalPath;
+      inputImage = previewPath ?? originalPath;
     }
 
     using decoded = await this.mediaRepository.decodeImage(inputImage, {

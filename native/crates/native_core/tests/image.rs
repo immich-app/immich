@@ -743,3 +743,27 @@ fn decodes_a_jpeg_with_dng_extension() {
 fn fails_to_open_a_missing_file() {
     assert!(Source::File("/nonexistent.jpg").open(true).is_err());
 }
+
+#[test]
+fn drops_extra_rgb_channels() {
+    vips::init().unwrap();
+    for bands in [5i32, 6] {
+        let mut pixels = vec![0u16; bands as usize * 16];
+        for pixel in pixels.chunks_exact_mut(bands as usize) {
+            pixel[0] = 65535;
+        }
+        let bytes: Vec<u8> = pixels.iter().flat_map(|sample| sample.to_ne_bytes()).collect();
+        let mut image =
+            Image::new_from_memory_copy(&bytes, 4, 4, bands, BandFormat::Ushort).unwrap();
+        image
+            .set_int("interpretation", Interpretation::Rgb16 as i32)
+            .unwrap();
+        let tiff = image.write_to_buffer(".tif").unwrap();
+        let loaded = Image::new_from_buffer(&tiff, "").unwrap();
+        assert_eq!(loaded.get_bands(), bands);
+        let bitmap = srgb(&tiff);
+        let (pixels, width, height) = bitmap.rgba(&transform()).unwrap();
+        assert_eq!((width, height), (4, 4));
+        assert_eq!(pixels[..4], [255, 0, 0, 255], "{bands}");
+    }
+}

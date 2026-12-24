@@ -1671,7 +1671,7 @@ describe(MediaService.name, () => {
         personGroupId: person.personGroupId,
       });
       expect(mocks.storage.mkdirSync).toHaveBeenCalledWith(expect.any(String));
-      expect(mocks.media.decodeImage).toHaveBeenCalledWith(personThumbnailStub.newThumbnailMiddle.originalPath, {
+      expect(mocks.media.decodeImage).toHaveBeenCalledWith(personThumbnailStub.newThumbnailMiddle.previewPath, {
         profile: Colorspace.P3,
         orientation: undefined,
         strict: true,
@@ -1703,6 +1703,51 @@ describe(MediaService.name, () => {
         ownerId: person.ownerId,
         personGroupId: person.personGroupId,
         thumbnailPath: expect.any(String),
+      });
+    });
+
+    it('should decode the preview image instead of the original image', async () => {
+      const person = PersonFactory.create();
+
+      mocks.person.getDataForThumbnailGenerationJob.mockResolvedValue(personThumbnailStub.newThumbnailMiddle);
+      mocks.media.generateThumbnail.mockResolvedValue();
+      const bitmap = stubBitmap({ width: 400, height: 500 });
+      mocks.media.decodeImage.mockResolvedValue(bitmap);
+
+      await expect(
+        sut.handleGeneratePersonThumbnail({ ownerId: person.ownerId, personGroupId: person.personGroupId }),
+      ).resolves.toBe(JobStatus.Success);
+
+      expect(mocks.media.decodeImage).toHaveBeenCalledWith(personThumbnailStub.newThumbnailMiddle.previewPath, {
+        profile: Colorspace.P3,
+        orientation: undefined,
+        strict: true,
+      });
+      expect(mocks.media.decodeImage).not.toHaveBeenCalledWith(
+        personThumbnailStub.newThumbnailMiddle.originalPath,
+        expect.anything(),
+      );
+    });
+
+    it('should fall back to the original image when the preview is missing', async () => {
+      const person = PersonFactory.create();
+
+      mocks.person.getDataForThumbnailGenerationJob.mockResolvedValue({
+        ...personThumbnailStub.newThumbnailMiddle,
+        previewPath: null,
+      });
+      mocks.media.generateThumbnail.mockResolvedValue();
+      const bitmap = stubBitmap({ width: 400, height: 500 });
+      mocks.media.decodeImage.mockResolvedValue(bitmap);
+
+      await expect(
+        sut.handleGeneratePersonThumbnail({ ownerId: person.ownerId, personGroupId: person.personGroupId }),
+      ).resolves.toBe(JobStatus.Success);
+
+      expect(mocks.media.decodeImage).toHaveBeenCalledWith(personThumbnailStub.newThumbnailMiddle.originalPath, {
+        profile: Colorspace.P3,
+        orientation: undefined,
+        strict: true,
       });
     });
 
@@ -1850,7 +1895,7 @@ describe(MediaService.name, () => {
         sut.handleGeneratePersonThumbnail({ ownerId: person.ownerId, personGroupId: person.personGroupId }),
       ).resolves.toBe(JobStatus.Success);
 
-      expect(mocks.media.decodeImage).toHaveBeenCalledWith(personThumbnailStub.newThumbnailStart.originalPath, {
+      expect(mocks.media.decodeImage).toHaveBeenCalledWith(personThumbnailStub.newThumbnailStart.previewPath, {
         profile: Colorspace.P3,
         orientation: undefined,
         strict: true,
@@ -1893,7 +1938,7 @@ describe(MediaService.name, () => {
         sut.handleGeneratePersonThumbnail({ ownerId: person.ownerId, personGroupId: person.personGroupId }),
       ).resolves.toBe(JobStatus.Success);
 
-      expect(mocks.media.decodeImage).toHaveBeenCalledWith(personThumbnailStub.newThumbnailEnd.originalPath, {
+      expect(mocks.media.decodeImage).toHaveBeenCalledWith(personThumbnailStub.newThumbnailEnd.previewPath, {
         profile: Colorspace.P3,
         orientation: undefined,
         strict: true,
@@ -1936,7 +1981,7 @@ describe(MediaService.name, () => {
         sut.handleGeneratePersonThumbnail({ ownerId: person.ownerId, personGroupId: person.personGroupId }),
       ).resolves.toBe(JobStatus.Success);
 
-      expect(mocks.media.decodeImage).toHaveBeenCalledWith(personThumbnailStub.negativeCoordinate.originalPath, {
+      expect(mocks.media.decodeImage).toHaveBeenCalledWith(personThumbnailStub.negativeCoordinate.previewPath, {
         profile: Colorspace.P3,
         orientation: undefined,
         strict: true,
@@ -1979,7 +2024,7 @@ describe(MediaService.name, () => {
         sut.handleGeneratePersonThumbnail({ ownerId: person.ownerId, personGroupId: person.personGroupId }),
       ).resolves.toBe(JobStatus.Success);
 
-      expect(mocks.media.decodeImage).toHaveBeenCalledWith(personThumbnailStub.overflowingCoordinate.originalPath, {
+      expect(mocks.media.decodeImage).toHaveBeenCalledWith(personThumbnailStub.overflowingCoordinate.previewPath, {
         profile: Colorspace.P3,
         orientation: undefined,
         strict: true,

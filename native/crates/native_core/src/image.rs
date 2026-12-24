@@ -145,6 +145,17 @@ impl Bitmap {
             }
             Source::Buffer(_) => source.open(options.strict)?,
         };
+        let image = match image.get_interpretation()? {
+            Interpretation::Rgb
+            | Interpretation::Srgb
+            | Interpretation::Rgb16
+            | Interpretation::Scrgb
+                if image.get_bands() > 4 =>
+            {
+                colour::bands(&image, 0, 3)?
+            }
+            _ => image,
+        };
         let encoding = Encoding::of(&image)?;
         let base_within_srgb = encoding.within_srgb();
         let pq = encoding.is_pq();
