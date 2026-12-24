@@ -3,6 +3,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:flutter/services.dart';
 import 'package:immich_mobile/domain/models/asset/base_asset.model.dart';
 import 'package:immich_mobile/domain/models/store.model.dart';
 import 'package:immich_mobile/domain/models/sync_event.model.dart';
@@ -549,7 +550,11 @@ class SyncStreamService {
       return;
     }
 
-    await _handleRemoteDeleted(remoteIds);
+    try {
+      await _handleRemoteDeleted(remoteIds);
+    } on PlatformException catch (error, stackTrace) {
+      _logger.severe("Error moving remotely trashed assets to device trash", error, stackTrace);
+    }
     await _applyRemoteRestoreToLocal();
   }
 
