@@ -1034,17 +1034,10 @@ export class MetadataService extends BaseService {
       this.logger.debug(`No timezone information found for asset ${asset.id}: ${asset.originalPath}`);
     }
 
-    let dateTimeOriginal = dateTime?.toDateTime();
+    let dateTimeOriginal = dateTime?.hasZone
+      ? dateTime.toDateTime().setZone(timeZone ?? 'UTC')
+      : dateTime?.toDateTime(timeZone ?? 'UTC');
 
-    // do not let JavaScript use local timezone
-    if (dateTimeOriginal && !dateTime?.hasZone) {
-      dateTimeOriginal = dateTimeOriginal.setZone('UTC', { keepLocalTime: true });
-    }
-
-    // align with whatever timeZone we chose
-    dateTimeOriginal = dateTimeOriginal?.setZone(timeZone ?? 'UTC');
-
-    // store as "local time"
     let localDateTime = dateTimeOriginal?.setZone('UTC', { keepLocalTime: true });
 
     if (!localDateTime || !dateTimeOriginal) {
