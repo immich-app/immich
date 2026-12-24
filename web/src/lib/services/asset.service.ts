@@ -62,7 +62,6 @@ import {
   mdiHeartMinusOutline,
   mdiHeartOutline,
   mdiHistory,
-  mdiImageOutline,
   mdiImageRefreshOutline,
   mdiImageRemoveOutline,
   mdiImageSearch,
@@ -81,6 +80,7 @@ import {
   mdiTagPlusOutline,
   mdiText,
   mdiTune,
+  mdiVideoImage,
 } from '@mdi/js';
 import { DateTime } from 'luxon';
 import { type MessageFormatter } from 'svelte-i18n';
@@ -490,7 +490,7 @@ export const getAssetActions = (
 
   const SetThumbnail: ActionItem = {
     title: $t('set_as_thumbnail'),
-    icon: mdiImageOutline,
+    icon: mdiVideoImage,
     $if: () => isOwner && asset.type === AssetTypeEnum.Video && assetViewerManager.hasListeners('SetThumbnail'),
     onAction: () => assetViewerManager.emit('SetThumbnail'),
   };
