@@ -64,6 +64,33 @@ describe(ApiKeyService.name, () => {
     });
   });
 
+  describe('getAll', () => {
+    it('should only return api keys of the user', async () => {
+      const { sut, ctx } = setup();
+      const { user } = await ctx.newUser();
+      const { user: otherUser } = await ctx.newUser();
+      const { apiKey: apiKey1 } = await sut.create(factory.auth({ user }), { permissions: [Permission.All] });
+      const { apiKey: apiKey2 } = await sut.create(factory.auth({ user }), { permissions: [Permission.AssetRead] });
+      await sut.create(factory.auth({ user: otherUser }), { permissions: [Permission.All] });
+
+      const apiKeys = await sut.getAll(factory.auth({ user }));
+
+      expect(apiKeys.map(({ id }) => id).toSorted()).toEqual([apiKey1.id, apiKey2.id].toSorted());
+    });
+  });
+
+  describe('getMine', () => {
+    it('should return the api key used to authenticate', async () => {
+      const { sut, ctx } = setup();
+      const { user } = await ctx.newUser();
+      const { apiKey } = await sut.create(factory.auth({ user }), { name: 'mine', permissions: [Permission.All] });
+      await sut.create(factory.auth({ user }), { name: 'other', permissions: [Permission.All] });
+      const auth = factory.auth({ user, apiKey: { id: apiKey.id, permissions: [Permission.All] } });
+
+      await expect(sut.getMine(auth)).resolves.toEqual(expect.objectContaining({ id: apiKey.id, name: 'mine' }));
+    });
+  });
+
   describe('rotate', () => {
     it('should not rotate an api key of another user', async () => {
       const { sut, ctx } = setup();
