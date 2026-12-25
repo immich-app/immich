@@ -36,6 +36,7 @@ describe(CliService.name, () => {
 
       mocks.user.getAdmin.mockResolvedValue(admin);
       mocks.user.update.mockResolvedValue(UserFactory.create({ isAdmin: true }));
+      mocks.crypto.randomBytesAsText.mockReturnValue('random-password');
 
       const ask = vitest.fn().mockResolvedValue({ newPassword: undefined, invalidateSessions: false });
 
@@ -46,7 +47,8 @@ describe(CliService.name, () => {
       expect(response.provided).toBe(false);
       expect(ask).toHaveBeenCalled();
       expect(id).toEqual(admin.id);
-      expect(update.password).toBeDefined();
+      expect(update.password).toBe('random-password (hashed)');
+      expect(response.password).toBe('random-password');
       expect(mocks.session.invalidateAll).not.toHaveBeenCalled();
     });
 
@@ -65,7 +67,8 @@ describe(CliService.name, () => {
       expect(response.provided).toBe(true);
       expect(ask).toHaveBeenCalled();
       expect(id).toEqual(admin.id);
-      expect(update.password).toBeDefined();
+      expect(update.password).toBe('new-password (hashed)');
+      expect(response.password).toBe('new-password');
     });
 
     it('should invalidate existing sessions when requested', async () => {

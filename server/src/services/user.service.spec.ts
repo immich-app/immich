@@ -30,10 +30,11 @@ describe(UserService.name, () => {
 
   describe('getAll', () => {
     it('admin should get all users', async () => {
-      const user = UserFactory.create();
+      const user = UserFactory.create({ isAdmin: true });
       const auth = AuthFactory.create(user);
 
       mocks.user.getList.mockResolvedValue([user]);
+      mocks.systemMetadata.get.mockResolvedValue(systemConfigStub.publicUsersDisabled);
 
       await expect(sut.search(auth)).resolves.toEqual([expect.objectContaining({ id: user.id, email: user.email })]);
 
@@ -283,11 +284,14 @@ describe(UserService.name, () => {
 
   describe('handleQueueUserDelete', () => {
     it('should skip users not ready for deletion', async () => {
+      vi.useFakeTimers({ now: new Date('2026-01-15T00:00:00.000Z') });
       mocks.user.getDeletedAfter.mockResolvedValue([]);
 
       await sut.handleUserDeleteCheck();
 
-      expect(mocks.user.getDeletedAfter).toHaveBeenCalled();
+      vi.useRealTimers();
+      const [cutoff] = mocks.user.getDeletedAfter.mock.calls[0];
+      expect(cutoff.toUTC().toISO()).toBe('2026-01-08T00:00:00.000Z');
       expect(mocks.job.queue).not.toHaveBeenCalled();
       expect(mocks.job.queueAll).toHaveBeenCalledWith([]);
     });
@@ -414,10 +418,11 @@ describe(UserService.name, () => {
 
   describe('deleteLicense', () => {
     it('should delete license', async () => {
-      mocks.user.upsertMetadata.mockResolvedValue();
+      mocks.user.deleteMetadata.mockResolvedValue();
 
       await sut.deleteLicense(authStub.admin);
 
+      expect(mocks.user.deleteMetadata).toHaveBeenCalledWith(authStub.admin.user.id, UserMetadataKey.License);
       expect(mocks.user.upsertMetadata).not.toHaveBeenCalled();
     });
 

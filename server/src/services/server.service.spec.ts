@@ -279,13 +279,19 @@ describe(ServerService.name, () => {
 
   describe('setLicense', () => {
     it('should save license if valid', async () => {
+      vi.useFakeTimers({ now: new Date('2026-01-15T00:00:00.000Z') });
       mocks.systemMetadata.set.mockResolvedValue();
       mocks.user.getAdminIds.mockResolvedValue([]);
 
       const license = { licenseKey: 'IMSV-license-key', activationKey: 'activation-key' };
       await sut.setLicense(license);
 
-      expect(mocks.systemMetadata.set).toHaveBeenCalledWith(SystemMetadataKey.License, expect.any(Object));
+      vi.useRealTimers();
+      expect(mocks.systemMetadata.set).toHaveBeenCalledWith(SystemMetadataKey.License, {
+        licenseKey: 'IMSV-license-key',
+        activationKey: 'activation-key',
+        activatedAt: new Date('2026-01-15T00:00:00.000Z'),
+      });
     });
 
     it('should tell every admin about the new license', async () => {
@@ -310,11 +316,12 @@ describe(ServerService.name, () => {
 
   describe('deleteLicense', () => {
     it('should delete license', async () => {
-      mocks.user.upsertMetadata.mockResolvedValue();
+      mocks.systemMetadata.delete.mockResolvedValue();
       mocks.user.getAdminIds.mockResolvedValue([]);
 
       await sut.deleteLicense();
-      expect(mocks.user.upsertMetadata).not.toHaveBeenCalled();
+
+      expect(mocks.systemMetadata.delete).toHaveBeenCalledWith(SystemMetadataKey.License);
     });
 
     it('should tell every admin about the removed license', async () => {
