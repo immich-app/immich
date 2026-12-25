@@ -211,11 +211,29 @@ class TimelineRepository extends DatabaseAccessor<Drift> with $TimelineRepositor
     origin: TimelineOrigin.remoteAlbum,
   );
 
+  // Same visibility rule the server applies to albums. Albums can contain the hidden video part of a live photo,
+  // which must not be shown as a separate asset.
+  Expression<bool> _remoteAlbumAssetFilter(String albumId) =>
+      _db.remoteAlbumAssetEntity.albumId.equals(albumId) &
+      _db.remoteAssetEntity.deletedAt.isNull() &
+      _db.remoteAssetEntity.visibility.isIn([AssetVisibility.timeline.index, AssetVisibility.archive.index]);
+
   Stream<List<Bucket>> _watchRemoteAlbumBucket(String albumId, {GroupAssetsBy groupBy = GroupAssetsBy.day}) {
     if (groupBy == GroupAssetsBy.none) {
-      return _db.remoteAlbumAssetEntity
-          .count(where: (row) => row.albumId.equals(albumId))
-          .map(_generateBuckets)
+      final assetCountExp = _db.remoteAssetEntity.id.count();
+      final query = _db.remoteAssetEntity.selectOnly()
+        ..addColumns([assetCountExp])
+        ..join([
+          innerJoin(
+            _db.remoteAlbumAssetEntity,
+            _db.remoteAlbumAssetEntity.assetId.equalsExp(_db.remoteAssetEntity.id),
+            useColumns: false,
+          ),
+        ])
+        ..where(_remoteAlbumAssetFilter(albumId));
+
+      return query
+          .map((row) => _generateBuckets(row.read(assetCountExp)!))
           .watch()
           .map((results) => results.isNotEmpty ? results.first : const <Bucket>[])
           .handleError((error) => const <Bucket>[]);
@@ -242,7 +260,7 @@ class TimelineRepository extends DatabaseAccessor<Drift> with $TimelineRepositor
                 useColumns: false,
               ),
             ])
-            ..where(_db.remoteAssetEntity.deletedAt.isNull() & _db.remoteAlbumAssetEntity.albumId.equals(albumId))
+            ..where(_remoteAlbumAssetFilter(albumId))
             ..groupBy([dateExp]);
 
           if (isAscending) {
@@ -291,7 +309,7 @@ class TimelineRepository extends DatabaseAccessor<Drift> with $TimelineRepositor
         _db.remoteAlbumAssetEntity.assetId.equalsExp(_db.remoteAssetEntity.id),
         useColumns: false,
       ),
-    ])..where(_db.remoteAssetEntity.deletedAt.isNull() & _db.remoteAlbumAssetEntity.albumId.equals(albumId));
+    ])..where(_remoteAlbumAssetFilter(albumId));
 
     query.orderBy(
       _assetDateOrder(groupBy, ascending: isAscending).map((order) => order(_db.remoteAssetEntity)).toList(),
