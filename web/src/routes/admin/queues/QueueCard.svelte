@@ -70,12 +70,12 @@
               onClose={() => onCommand({ command: QueueCommand.ClearFailed, force: false })}
               translations={{ close: $t('clear_message') }}
             >
-              {$t('admin.jobs_failed', { values: { jobCount: statistics.failed.toLocaleString($locale) } })}
+              {$t('admin.jobs_failed', { values: { jobCount: statistics.failed } })}
             </Badge>
           {/if}
           {#if statistics.delayed > 0}
             <Badge>
-              {$t('admin.jobs_delayed', { values: { jobCount: statistics.delayed.toLocaleString($locale) } })}
+              {$t('admin.jobs_delayed', { values: { jobCount: statistics.delayed } })}
             </Badge>
           {/if}
         </div>
