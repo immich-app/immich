@@ -828,8 +828,9 @@ export class QsvSwDecodeConfig extends BaseHWConfig {
   }
 
   getBitrateOptions() {
-    const options = [`-${this.useCQP() ? 'q:v' : 'global_quality:v'}`, String(this.config.crf)];
     const bitrates = this.getBitrateDistribution();
+    const isAv1Vbr = bitrates.max > 0 && !this.useCQP() && this.config.targetVideoCodec === VideoCodec.Av1;
+    const options = isAv1Vbr ? [] : [`-${this.useCQP() ? 'q:v' : 'global_quality:v'}`, String(this.config.crf)];
     if (bitrates.max > 0) {
       // Workaround for https://github.com/immich-app/immich/issues/29220, to be revisited
       // QSV seems to ignore -maxrate without -b:v

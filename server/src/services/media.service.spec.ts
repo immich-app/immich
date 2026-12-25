@@ -6,6 +6,7 @@ import {
   AssetType,
   AssetVisibility,
   AudioCodec,
+  CQMode,
   ColorTransfer,
   Colorspace,
   DvProfile,
@@ -3272,6 +3273,93 @@ describe(MediaService.name, () => {
           twoPass: false,
         }),
       );
+    });
+
+    it('should use VBR without global_quality for av1_qsv when max bitrate is set', async () => {
+      mocks.assetJob.getForVideoConversion.mockResolvedValue({ ...asset, ...probeStub.matroskaContainer });
+      mocks.systemMetadata.get.mockResolvedValue({
+        ffmpeg: {
+          accel: TranscodeHardwareAcceleration.Qsv,
+          targetVideoCodec: VideoCodec.Av1,
+          maxBitrate: '10000k',
+          accelDecode: false,
+        },
+      });
+      await sut.handleVideoConversion({ id: 'video-id' });
+      expect(mocks.media.transcode).toHaveBeenCalledWith(
+        '/original/path.ext',
+        expect.any(String),
+        expect.objectContaining({
+          outputOptions: expect.arrayContaining([
+            '-c:v',
+            'av1_qsv',
+            '-b:v',
+            '6897k',
+            '-maxrate',
+            '10000k',
+            '-bufsize',
+            '20000k',
+          ]),
+          twoPass: false,
+        }),
+      );
+      expect(mocks.media.transcode.mock.calls[0][2].outputOptions).not.toContain('-global_quality:v');
+    });
+
+    it('should keep global_quality for av1_qsv when max bitrate is disabled', async () => {
+      mocks.assetJob.getForVideoConversion.mockResolvedValue({ ...asset, ...probeStub.matroskaContainer });
+      mocks.systemMetadata.get.mockResolvedValue({
+        ffmpeg: {
+          accel: TranscodeHardwareAcceleration.Qsv,
+          targetVideoCodec: VideoCodec.Av1,
+          maxBitrate: '0',
+          accelDecode: false,
+        },
+      });
+      await sut.handleVideoConversion({ id: 'video-id' });
+      expect(mocks.media.transcode).toHaveBeenCalledWith(
+        '/original/path.ext',
+        expect.any(String),
+        expect.objectContaining({
+          outputOptions: expect.arrayContaining(['-c:v', 'av1_qsv', '-global_quality:v', '23']),
+          twoPass: false,
+        }),
+      );
+      expect(mocks.media.transcode.mock.calls[0][2].outputOptions).not.toContain('-b:v');
+      expect(mocks.media.transcode.mock.calls[0][2].outputOptions).not.toContain('-maxrate');
+    });
+
+    it('should keep CQP options for av1_qsv when cqMode is CQP', async () => {
+      mocks.assetJob.getForVideoConversion.mockResolvedValue({ ...asset, ...probeStub.matroskaContainer });
+      mocks.systemMetadata.get.mockResolvedValue({
+        ffmpeg: {
+          accel: TranscodeHardwareAcceleration.Qsv,
+          targetVideoCodec: VideoCodec.Av1,
+          cqMode: CQMode.Cqp,
+          maxBitrate: '10000k',
+          accelDecode: false,
+        },
+      });
+      await sut.handleVideoConversion({ id: 'video-id' });
+      expect(mocks.media.transcode).toHaveBeenCalledWith(
+        '/original/path.ext',
+        expect.any(String),
+        expect.objectContaining({
+          outputOptions: expect.arrayContaining([
+            '-c:v',
+            'av1_qsv',
+            '-q:v',
+            '23',
+            '-maxrate',
+            '10000k',
+            '-bufsize',
+            '20000k',
+          ]),
+          twoPass: false,
+        }),
+      );
+      expect(mocks.media.transcode.mock.calls[0][2].outputOptions).not.toContain('-b:v');
+      expect(mocks.media.transcode.mock.calls[0][2].outputOptions).not.toContain('-global_quality:v');
     });
 
     it('should tone-map to nv12 before upload for sw decode qsv', async () => {
