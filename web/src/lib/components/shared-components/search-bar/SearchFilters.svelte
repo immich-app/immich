@@ -260,18 +260,19 @@
         >
           {$t('advanced_filters')}
         </Button>
-        <div class="flex-1"></div>
-        <Button
-          size="small"
-          shape="round"
-          variant="outline"
-          color="secondary"
-          class="bg-transparent"
-          onclick={() => clear()}
-        >
-          {$t('clear_all')}
-        </Button>
-        <Button size="small" shape="round" onclick={() => onSearch()}>{$t('search')}</Button>
+        <div class="ms-auto flex gap-2">
+          <Button
+            size="small"
+            shape="round"
+            variant="outline"
+            color="secondary"
+            class="bg-transparent"
+            onclick={() => clear()}
+          >
+            {$t('clear_all')}
+          </Button>
+          <Button size="small" shape="round" onclick={() => onSearch()}>{$t('search')}</Button>
+        </div>
       </div>
     </div>
   {/if}
