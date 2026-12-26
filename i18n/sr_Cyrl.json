@@ -254,8 +254,6 @@
     "scanning_library": "Скенирање библиотеке",
     "search_jobs": "Тражи послове…",
     "send_welcome_email": "Пошаљите е-пошту добродошлице",
-    "server_external_domain_settings": "Екстерни домаин",
-    "server_external_domain_settings_description": "Домен за јавне дељене везе, укључујући https(s)://",
     "server_public_users": "Јавни корисници",
     "server_public_users_description": "Сви корисници (име и адреса е-поште) су наведени приликом додавања корисника у дељене албуме. Када је онемогућен, списак корисника ће бити доступан само администраторима.",
     "server_settings": "Подешавања сервера",

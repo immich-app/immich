@@ -363,8 +363,6 @@
     "scanning_library": "Escaneando la biblioteca",
     "search_jobs": "Buscar trabajos…",
     "send_welcome_email": "Enviar correo de bienvenida",
-    "server_external_domain_settings": "Dominio externo",
-    "server_external_domain_settings_description": "Dominio usado para enlaces externos",
     "server_public_users": "Usuarios públicos",
     "server_public_users_description": "Cuando se añade un usuario a los álbumes compartidos, todos los usuarios aparecen en una lista con su nombre y su correo electrónico. Si deshabilita esta opción, solo los administradores podrán ver la lista de usuarios.",
     "server_settings": "Configuración del servidor",
