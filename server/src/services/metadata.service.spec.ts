@@ -302,6 +302,54 @@ describe(MetadataService.name, () => {
       );
     });
 
+    it.each([
+      {
+        label: 'west of UTC without offset',
+        media: { DateTimeOriginal: ExifDateTime.fromEXIF('2008:08:20 03:29:03') },
+        sidecar: { zone: 'America/New_York' },
+        dateTimeOriginal: new Date('2008-08-20T07:29:03.000Z'),
+        localDateTime: new Date('2008-08-20T03:29:03.000Z'),
+      },
+      {
+        label: 'east of UTC without offset',
+        media: { DateTimeOriginal: ExifDateTime.fromEXIF('2008:08:20 23:00:00') },
+        sidecar: { zone: 'Europe/Kyiv' },
+        dateTimeOriginal: new Date('2008-08-20T20:00:00.000Z'),
+        localDateTime: new Date('2008-08-20T23:00:00.000Z'),
+      },
+      {
+        label: 'explicit offset with different sidecar zone',
+        media: { DateTimeOriginal: ExifDateTime.fromEXIF('2008:08:20 03:29:03+03:00'), zone: 'UTC+3' },
+        sidecar: { zone: 'America/New_York' },
+        dateTimeOriginal: new Date('2008-08-20T00:29:03.000Z'),
+        localDateTime: new Date('2008-08-19T20:29:03.000Z'),
+      },
+      {
+        label: 'server DST gap without offset',
+        tz: 'America/Los_Angeles',
+        media: { DateTimeOriginal: ExifDateTime.fromEXIF('2024:03:10 02:30:00') },
+        sidecar: { zone: 'Asia/Tokyo' },
+        dateTimeOriginal: new Date('2024-03-09T17:30:00.000Z'),
+        localDateTime: new Date('2024-03-10T02:30:00.000Z'),
+      },
+    ])('should apply sidecar timezone for $label', async ({ tz, media, sidecar, dateTimeOriginal, localDateTime }) => {
+      if (tz) {
+        process.env.TZ = tz;
+      }
+      const asset = AssetFactory.from().file({ type: AssetFileType.Sidecar }).build();
+      mocks.assetJob.getForMetadataExtraction.mockResolvedValue(getForMetadataExtraction(asset));
+      mockReadTags(media, sidecar);
+
+      await sut.handleMetadataExtraction({ id: asset.id });
+      expect(mocks.asset.upsertExif).toHaveBeenCalledWith(
+        expect.objectContaining({
+          exif: expect.objectContaining({ dateTimeOriginal, timeZone: sidecar.zone }),
+          lockedPropertiesBehavior: 'skip',
+        }),
+      );
+      expect(mocks.asset.update).toHaveBeenCalledWith(expect.objectContaining({ localDateTime }));
+    });
+
     it('should handle lists of numbers', async () => {
       const asset = AssetFactory.create();
       mocks.assetJob.getForMetadataExtraction.mockResolvedValue(getForMetadataExtraction(asset));
