@@ -183,6 +183,11 @@ jobs:
         with:
           github_token: ${{ steps.token.outputs.token }}
 
+      - name: Verify mise.lock is up to date
+        run: |
+          mise lock
+          git diff --exit-code HEAD -- mise.lock
+
       - name: Run unit tests
         run: pnpm --filter @immich/scripts test
 
