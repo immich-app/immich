@@ -10,8 +10,9 @@ The review duplicates page allows the user to individually select which assets s
 
 When using "Deduplicate All" or viewing suggestions, Immich automatically preselects which assets to keep based on:
 
-1. **Image size in bytes** — larger files are preferred as they typically have higher quality.
-2. **Count of EXIF data** — assets with more metadata are preferred.
+1. **Image resolution** — higher pixel dimensions (`width × height`) are preferred over downscaled copies.
+2. **Count of EXIF data** — assets with more metadata are preferred over metadata-stripped copies.
+3. **Image size in bytes** — larger files are preferred as a tie-breaker when resolution and EXIF count are equal.
 
 ### Synchronizing metadata
 
