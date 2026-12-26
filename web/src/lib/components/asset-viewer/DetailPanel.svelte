@@ -1,6 +1,7 @@
 <script lang="ts">
   import DetailPanelDate from '#lib/components/asset-viewer/DetailPanelDate.svelte';
   import DetailPanelDescription from '#lib/components/asset-viewer/DetailPanelDescription.svelte';
+  import DetailPanelDuplicates from '#lib/components/asset-viewer/DetailPanelDuplicates.svelte';
   import DetailPanelLocation from '#lib/components/asset-viewer/DetailPanelLocation.svelte';
   import DetailPanelPeople from '#lib/components/asset-viewer/DetailPanelPeople.svelte';
   import DetailPanelStarRating from '#lib/components/asset-viewer/DetailPanelStarRating.svelte';
@@ -198,6 +199,8 @@
           {/if}
         </div>
       </div>
+
+      <DetailPanelDuplicates {asset} {isOwner} />
 
       {#if asset.exifInfo?.make || asset.exifInfo?.model || asset.exifInfo?.exposureTime || asset.exifInfo?.iso}
         <div class="flex gap-4 py-4">

@@ -574,6 +574,7 @@ const createViewer = (page: Page) => {
     editDateButton: page.getByTestId('detail-panel-edit-date-button'),
     editLocationButton: page.getByTitle('edit_location'),
     addLocationButton: page.getByTitle('add_location'),
+    duplicatesLink: page.getByTitle('review_duplicates', { exact: true }),
     ratingStar: (count: number) =>
       page
         .getByTestId('star-container')
