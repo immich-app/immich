@@ -149,7 +149,8 @@ export class DatabaseRepository {
     ]);
 
     await sql`ALTER EXTENSION ${sql.raw(extension)} UPDATE TO ${sql.lit(targetVersion)}`.execute(this.db);
-    await Promise.all([this.reindexVectors(VectorIndex.Clip), this.reindexVectors(VectorIndex.Face)]);
+    await this.reindexVectors(VectorIndex.Clip);
+    await this.reindexVectors(VectorIndex.Face);
   }
 
   async prewarm(index: VectorIndex): Promise<void> {
@@ -169,12 +170,11 @@ export class DatabaseRepository {
 
     const vectorExtension = await getVectorExtension(this.db);
 
-    const promises = [];
     for (const indexName of names) {
       const row = rows.find((index) => index.indexname === indexName);
       const table = VECTOR_INDEX_TABLES[indexName];
       if (!row) {
-        promises.push(this.reindexVectors(indexName));
+        await this.reindexVectors(indexName);
         continue;
       }
 
@@ -182,35 +182,29 @@ export class DatabaseRepository {
       switch (vectorExtension) {
         case DatabaseExtension.Vector: {
           if (!includesAll('halfvec', 'using hnsw')) {
-            promises.push(this.reindexVectors(indexName));
+            await this.reindexVectors(indexName);
           }
           break;
         }
         case DatabaseExtension.VectorChord: {
           const matches = row.indexdef.match(/(?<=lists = \[)\d+/g);
           const lists = matches && matches.length > 0 ? Number(matches[0]) : 1;
-          promises.push(
-            this.getRowCount(table).then((count) => {
-              const targetLists = this.targetListCount(count);
-              this.logger.log(`targetLists=${targetLists}, current=${lists} for ${indexName} of ${count} rows`);
-              if (
-                !includesAll('halfvec', 'using vchordrq') ||
-                // slack factor is to avoid frequent reindexing if the count is borderline
-                (lists !== targetLists && lists !== this.targetListCount(count * VECTORCHORD_LIST_SLACK_FACTOR))
-              ) {
-                probes[indexName] = this.targetProbeCount(targetLists);
-                return this.reindexVectors(indexName, { lists: targetLists });
-              }
-              probes[indexName] = this.targetProbeCount(lists);
-            }),
-          );
+          const count = await this.getRowCount(table);
+          const targetLists = this.targetListCount(count);
+          this.logger.log(`targetLists=${targetLists}, current=${lists} for ${indexName} of ${count} rows`);
+          if (
+            !includesAll('halfvec', 'using vchordrq') ||
+            // slack factor is to avoid frequent reindexing if the count is borderline
+            (lists !== targetLists && lists !== this.targetListCount(count * VECTORCHORD_LIST_SLACK_FACTOR))
+          ) {
+            probes[indexName] = this.targetProbeCount(targetLists);
+            await this.reindexVectors(indexName, { lists: targetLists });
+          } else {
+            probes[indexName] = this.targetProbeCount(lists);
+          }
           break;
         }
       }
-    }
-
-    if (promises.length > 0) {
-      await Promise.all(promises);
     }
   }
 
@@ -359,7 +353,7 @@ export class DatabaseRepository {
   }
 
   private targetProbeCount(lists: number) {
-    return Math.ceil(lists / 8);
+    return Math.ceil(lists / 4);
   }
 
   private async getRowCount(table: keyof DB): Promise<number> {
