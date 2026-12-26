@@ -652,6 +652,7 @@ select
   "asset"."livePhotoVideoId",
   "asset"."originalPath",
   "asset"."isOffline",
+  "library"."deletedAt" as "libraryDeletedAt",
   to_json("asset_exif") as "exifInfo",
   (
     select
@@ -672,6 +673,7 @@ select
   to_json("stack_result") as "stack"
 from
   "asset"
+  left join "library" on "library"."id" = "asset"."libraryId"
   left join "asset_exif" on "asset"."id" = "asset_exif"."assetId"
   left join lateral (
     select
