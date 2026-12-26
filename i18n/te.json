@@ -1,5 +1,6 @@
 {
   "about": "గురించి",
+  "accept": "అంగీకరించు",
   "account": "ఖాతా",
   "account_settings": "ఖాతా సెట్టింగ్‌లు",
   "acknowledge": "గుర్తించండి",
@@ -232,8 +233,6 @@
     "scanning_library": "లైబ్రరీని స్కాన్ చేస్తోంది",
     "search_jobs": "ఉద్యోగాల కోసం శోధించండి…",
     "send_welcome_email": "స్వాగత ఇమెయిల్ పంపండి",
-    "server_external_domain_settings": "బాహ్య డొమైన్",
-    "server_external_domain_settings_description": "http(s):// తో సహా పబ్లిక్ షేర్డ్ లింక్‌ల కోసం డొమైన్",
     "server_public_users": "పబ్లిక్ యూజర్లు",
     "server_public_users_description": "షేర్డ్ ఆల్బమ్‌లకు యూజర్‌ను జోడించేటప్పుడు అందరు యూజర్లు (పేరు మరియు ఇమెయిల్) జాబితా చేయబడతారు. డిసేబుల్ చేసినప్పుడు, యూజర్ జాబితా అడ్మిన్ యూజర్‌లకు మాత్రమే అందుబాటులో ఉంటుంది.",
     "server_settings": "సర్వర్ సెట్టింగ్‌లు",

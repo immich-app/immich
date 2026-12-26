@@ -347,8 +347,6 @@
     "scanning_library": "লাইব্রেরি স্ক্যান করা হচ্ছে (Scanning library)",
     "search_jobs": "জব সার্চ করুন…",
     "send_welcome_email": "স্বাগত ইমেল পাঠান",
-    "server_external_domain_settings": "এক্সটার্নাল ডোমেইন (External Domain)",
-    "server_external_domain_settings_description": "বাইরের লিঙ্কের জন্য ব্যবহৃত ডোমেইন",
     "server_public_users": "পাবলিক ইউজার (Public Users)",
     "server_public_users_description": "শেয়ার করা অ্যালবামে কোনো ব্যবহারকারীকে যোগ করার সময় সমস্ত ব্যবহারকারীর (নাম এবং ইমেল) তালিকা দেখানো হয়। এটি নিষ্ক্রিয় (Disabled) করা হলে, ব্যবহারকারীর তালিকা শুধুমাত্র অ্যাডমিনদের জন্য উপলব্ধ হবে।",
     "server_settings": "সার্ভার সেটিংস (Server Settings)",

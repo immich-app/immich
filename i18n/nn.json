@@ -312,8 +312,6 @@
     "scanning_library": "Skann bibliotek",
     "search_jobs": "Søk etter jobbar…",
     "send_welcome_email": "Send velkomst-e-post",
-    "server_external_domain_settings": "Eksternt domene",
-    "server_external_domain_settings_description": "Domene for offentlege delingslenkjer, inkludert http(s)://",
     "server_public_users": "Offentlege brukarar",
     "server_public_users_description": "Alle brukarar (namn og epost) blir vist når ein brukar blir lagt til eit delt album. Når deaktivert, vil brukarane berre bli synlege for administratorar.",
     "server_settings": "Serverinstillingar",

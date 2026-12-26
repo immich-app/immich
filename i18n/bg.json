@@ -361,8 +361,6 @@
     "scanning_library": "Сканиране на библиотеката",
     "search_jobs": "Търсене на задачи…",
     "send_welcome_email": "Изпращане на имейл за добре дошли",
-    "server_external_domain_settings": "Външен домейн",
-    "server_external_domain_settings_description": "Домейн за външни връзки",
     "server_public_users": "Публични потребители",
     "server_public_users_description": "Всички потребители (име и имейл) са изброени при добавяне на потребител в споделени албуми. Когато е деактивирано, списъкът с потребители ще бъде достъпен само за администраторите.",
     "server_settings": "Настройки на сървъра",
