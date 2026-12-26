@@ -107,6 +107,57 @@ void main() {
     });
   });
 
+  group('remoteAlbum visibility', () {
+    late String albumId;
+    late String stillId;
+    late String archivedId;
+
+    setUp(() async {
+      final user = await ctx.newUser();
+      albumId = (await ctx.newRemoteAlbum(ownerId: user.id, order: .desc)).id;
+      final motion = await ctx.newRemoteAsset(
+        ownerId: user.id,
+        type: .video,
+        visibility: .hidden,
+        createdAt: DateTime.utc(2024, 9, 3, 12),
+      );
+      final still = await ctx.newRemoteAsset(
+        ownerId: user.id,
+        livePhotoVideoId: motion.id,
+        createdAt: DateTime.utc(2024, 9, 3, 12),
+      );
+      final archived = await ctx.newRemoteAsset(
+        ownerId: user.id,
+        visibility: .archive,
+        createdAt: DateTime.utc(2024, 9, 2, 12),
+      );
+      stillId = still.id;
+      archivedId = archived.id;
+      for (final asset in [motion, still, archived]) {
+        await ctx.newRemoteAlbumAsset(albumId: albumId, assetId: asset.id);
+      }
+    });
+
+    test('shows a live photo once and keeps archived assets when grouped by day', () async {
+      final query = sut.remoteAlbum(albumId, .day);
+
+      final buckets = await query.bucketSource().first;
+      expect(buckets.map((bucket) => bucket.assetCount), [1, 1]);
+
+      final assets = await query.assetSource(0, 10);
+      expect(assets.map((asset) => (asset as RemoteAsset).id), [stillId, archivedId]);
+    });
+
+    test('bucket count matches the visible assets without grouping', () async {
+      final query = sut.remoteAlbum(albumId, .none);
+
+      final buckets = await query.bucketSource().first;
+      final assets = await query.assetSource(0, 10);
+      expect(assets, hasLength(2));
+      expect(buckets.fold(0, (total, bucket) => total + bucket.assetCount), assets.length);
+    });
+  });
+
   group('person assets', () {
     test('includes partner assets even when the partner is not shown in the timeline', () async {
       final user = await ctx.newUser();
