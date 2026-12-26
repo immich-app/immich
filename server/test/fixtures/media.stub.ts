@@ -515,6 +515,7 @@ export const probeStub = Object.fromEntries(
 ) as Record<keyof typeof videoInfoStub, SelectedStreams>;
 
 export const eiffelTower = {
+  libraryId: null,
   originalPath: 'eiffel-tower.mp4',
   videoStream: {
     index: 0,
@@ -556,6 +557,7 @@ export const eiffelTower = {
 };
 
 export const waterfall = {
+  libraryId: null,
   originalPath: 'waterfall.mp4',
   videoStream: {
     index: 2,
@@ -599,6 +601,7 @@ export const waterfall = {
 };
 
 export const train = {
+  libraryId: null,
   originalPath: 'train.mov',
   videoStream: {
     index: 0,
@@ -646,6 +649,7 @@ export const train = {
 };
 
 export const mjpegAvi = {
+  libraryId: null,
   originalPath: 'MVI_1361.avi',
   videoStream: {
     index: 0,

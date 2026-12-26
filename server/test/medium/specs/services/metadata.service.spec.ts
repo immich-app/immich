@@ -14,7 +14,7 @@ import { SystemMetadataRepository } from 'src/repositories/system-metadata.repos
 import { TagRepository } from 'src/repositories/tag.repository.js';
 import { DB } from 'src/schema/index.js';
 import { MetadataService } from 'src/services/metadata.service.js';
-import { newMediumService } from 'test/medium.factory.js';
+import { newMediumService, openUnconfined } from 'test/medium.factory.js';
 import { getKyselyDB, newRandomImage } from 'test/utils.js';
 
 type TimeZoneTest = {
@@ -53,6 +53,7 @@ const setup = (db?: Kysely<DB>, { realStorage = false } = {}) => {
       mtimeMs: 654_321,
       birthtimeMs: 654_322,
     } as Stats);
+    ctx.getMock(StorageRepository).open.mockImplementation(openUnconfined);
   }
 
   return { sut, ctx };

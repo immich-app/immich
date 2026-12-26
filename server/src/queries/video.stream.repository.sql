@@ -193,6 +193,7 @@ where
 
 -- VideoStreamRepository.getForTranscoding
 select
+  "asset"."libraryId",
   "asset"."originalPath",
   (
     select

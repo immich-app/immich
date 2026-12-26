@@ -119,7 +119,7 @@ export class StorageService extends BaseService {
 
   @OnJob({ name: JobName.FileDelete, queue: QueueName.BackgroundTask })
   async handleDeleteFiles(job: JobOf<JobName.FileDelete>): Promise<JobStatus> {
-    const { files } = job;
+    const { files, libraryId } = job;
 
     // TODO: one job per file
     for (const file of files) {
@@ -128,7 +128,7 @@ export class StorageService extends BaseService {
       }
 
       try {
-        await this.storageRepository.unlink(file);
+        await this.storageRepository.unlink(file, await this.getLibraryRoot(libraryId, file));
       } catch (error: any) {
         this.logger.warn('Unable to remove file from disk', error);
       }

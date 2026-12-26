@@ -41,7 +41,7 @@ export class AssetJobRepository {
     return this.db
       .selectFrom('asset')
       .where('asset.id', '=', asUuid(id))
-      .select(['id', 'originalPath'])
+      .select(['id', 'libraryId', 'originalPath'])
       .select((eb) => withFiles(eb, AssetFileType.Sidecar))
       .$call(withExifInner)
       .limit(1)
@@ -53,7 +53,7 @@ export class AssetJobRepository {
     return this.db
       .selectFrom('asset')
       .where('asset.id', '=', asUuid(id))
-      .select(['id', 'originalPath'])
+      .select(['id', 'libraryId', 'originalPath'])
       .select((eb) => withFiles(eb, AssetFileType.Sidecar))
       .limit(1)
       .executeTakeFirst();
@@ -118,6 +118,7 @@ export class AssetJobRepository {
       .selectFrom('asset')
       .select([
         'asset.id',
+        'asset.libraryId',
         'asset.visibility',
         'asset.originalFileName',
         'asset.originalPath',
@@ -336,7 +337,7 @@ export class AssetJobRepository {
       .innerJoin('asset_exif', 'asset.id', 'asset_exif.assetId')
       .innerJoin('asset_video', 'asset_video.assetId', 'asset.id')
       .leftJoin('asset_audio', 'asset_audio.assetId', 'asset.id')
-      .select(['asset.id', 'asset.ownerId', 'asset.originalPath'])
+      .select(['asset.id', 'asset.libraryId', 'asset.ownerId', 'asset.originalPath'])
       .select(withFiles)
       .select((eb) => withAudioStream(eb).as('audioStream'))
       .select((eb) => withVideoStream(eb).$notNull().as('videoStream'))

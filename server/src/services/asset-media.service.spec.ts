@@ -558,6 +558,7 @@ describe(AssetMediaService.name, () => {
           fileName: asset.originalFileName,
           contentType: 'image/jpeg',
           cacheControl: CacheControl.PrivateWithCache,
+          opened: expect.anything(),
         }),
       );
     });
@@ -578,6 +579,7 @@ describe(AssetMediaService.name, () => {
           fileName: editedAsset.originalFileName,
           contentType: 'image/jpeg',
           cacheControl: CacheControl.PrivateWithCache,
+          opened: expect.anything(),
         }),
       );
     });
@@ -598,6 +600,7 @@ describe(AssetMediaService.name, () => {
           fileName: editedAsset.originalFileName,
           contentType: 'image/jpeg',
           cacheControl: CacheControl.PrivateWithCache,
+          opened: expect.anything(),
         }),
       );
     });
@@ -617,6 +620,7 @@ describe(AssetMediaService.name, () => {
           fileName: 'IMG_1234.jpg',
           contentType: 'image/jpeg',
           cacheControl: CacheControl.PrivateWithCache,
+          opened: expect.anything(),
         }),
       );
     });
@@ -644,6 +648,7 @@ describe(AssetMediaService.name, () => {
           fileName: 'IMG_1234.jpeg',
           contentType: 'image/jpeg',
           cacheControl: CacheControl.PrivateWithCache,
+          opened: expect.anything(),
         }),
       );
     });
@@ -663,6 +668,7 @@ describe(AssetMediaService.name, () => {
           fileName: editedAsset.originalFileName,
           contentType: 'image/jpeg',
           cacheControl: CacheControl.PrivateWithCache,
+          opened: expect.anything(),
         }),
       );
     });
@@ -683,6 +689,7 @@ describe(AssetMediaService.name, () => {
           fileName: editedAsset.originalFileName,
           contentType: 'image/jpeg',
           cacheControl: CacheControl.PrivateWithCache,
+          opened: expect.anything(),
         }),
       );
     });
@@ -853,6 +860,7 @@ describe(AssetMediaService.name, () => {
         .build();
       mocks.access.asset.checkOwnerAccess.mockResolvedValue(new Set([asset.id]));
       mocks.asset.getForVideo.mockResolvedValue({
+        libraryId: asset.libraryId,
         originalPath: asset.originalPath,
         encodedVideoPath: asset.files[0].path,
       });
@@ -862,6 +870,7 @@ describe(AssetMediaService.name, () => {
           path: '/path/to/encoded/video.mp4',
           cacheControl: CacheControl.PrivateWithCache,
           contentType: 'video/mp4',
+          opened: expect.anything(),
         }),
       );
     });
@@ -870,6 +879,7 @@ describe(AssetMediaService.name, () => {
       const asset = AssetFactory.create({ type: AssetType.Video, originalPath: '/original/path.ext' });
       mocks.access.asset.checkOwnerAccess.mockResolvedValue(new Set([asset.id]));
       mocks.asset.getForVideo.mockResolvedValue({
+        libraryId: asset.libraryId,
         originalPath: asset.originalPath,
         encodedVideoPath: null,
       });
@@ -879,6 +889,7 @@ describe(AssetMediaService.name, () => {
           path: asset.originalPath,
           cacheControl: CacheControl.PrivateWithCache,
           contentType: 'application/octet-stream',
+          opened: expect.anything(),
         }),
       );
     });

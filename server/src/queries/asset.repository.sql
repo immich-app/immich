@@ -263,6 +263,7 @@ limit
 -- AssetRepository.getForCopy
 select
   "id",
+  "libraryId",
   "stackId",
   "originalPath",
   "isFavorite",
@@ -561,6 +562,7 @@ where
 -- AssetRepository.getForOriginal
 select
   "asset"."id",
+  "asset"."libraryId",
   "originalFileName",
   "asset_file"."path" as "editedPath",
   "originalPath"
@@ -575,6 +577,7 @@ where
 -- AssetRepository.getForOriginals
 select
   "asset"."id",
+  "asset"."libraryId",
   "originalFileName",
   "asset_file"."path" as "editedPath",
   "originalPath"
@@ -602,6 +605,7 @@ order by
 
 -- AssetRepository.getForVideo
 select
+  "asset"."libraryId",
   "asset"."originalPath",
   (
     select

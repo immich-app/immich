@@ -56,7 +56,7 @@ import { SessionRepository } from 'src/repositories/session.repository.js';
 import { SharedLinkAssetRepository } from 'src/repositories/shared-link-asset.repository.js';
 import { SharedLinkRepository } from 'src/repositories/shared-link.repository.js';
 import { StackRepository } from 'src/repositories/stack.repository.js';
-import { StorageRepository } from 'src/repositories/storage.repository.js';
+import { OpenedFile, StorageRepository } from 'src/repositories/storage.repository.js';
 import { SyncCheckpointRepository } from 'src/repositories/sync-checkpoint.repository.js';
 import { SyncRepository } from 'src/repositories/sync.repository.js';
 import { SystemMetadataRepository } from 'src/repositories/system-metadata.repository.js';
@@ -82,6 +82,7 @@ import {
   requirePersonAccess,
 } from 'src/utils/access.js';
 import { getConfig, getResolvedConfig, updateConfig } from 'src/utils/config.js';
+import { getImportFolder } from 'src/utils/storage.js';
 
 export const BASE_SERVICE_DEPENDENCIES = [
   LoggingRepository,
@@ -422,6 +423,32 @@ export class BaseService {
     );
 
     return mapLoginResponse(user, token);
+  }
+
+  protected async getLibraryRoot(libraryId: string | null | undefined, path: string): Promise<string | undefined> {
+    if (!libraryId || StorageCore.isImmichPath(path)) {
+      return;
+    }
+
+    const library = await this.libraryRepository.get(libraryId, true);
+    return this.getImportRoot(library?.importPaths ?? [], path);
+  }
+
+  protected getImportRoot(importPaths: string[], path: string): string | undefined {
+    if (this.configRepository.getEnv().library.unsafeSymlinks) {
+      return;
+    }
+
+    const root = getImportFolder(path, importPaths);
+    if (!root) {
+      throw new Error(`${path} is not in an import path of its library`);
+    }
+
+    return root;
+  }
+
+  protected async openFile(libraryId: string | null | undefined, path: string): Promise<OpenedFile> {
+    return this.storageRepository.open(path, await this.getLibraryRoot(libraryId, path));
   }
 
   protected async addToSharedLink(sharedLink: AuthSharedLink, assetId: string) {

@@ -11,6 +11,7 @@ const resetEnv = () => {
   for (const env of [
     'IMMICH_ALLOW_EXTERNAL_PLUGINS',
     'IMMICH_ALLOW_SETUP',
+    'IMMICH_UNSAFE_SYMLINKS',
     'IMMICH_ENV',
     'IMMICH_WORKERS_INCLUDE',
     'IMMICH_WORKERS_EXCLUDE',
@@ -186,6 +187,19 @@ describe('getEnv', () => {
     it('should throw an error for invalid value', () => {
       process.env.IMMICH_ALLOW_EXTERNAL_PLUGINS = 'invalid';
       expect(() => getEnv()).toThrowError('[IMMICH_ALLOW_EXTERNAL_PLUGINS] Invalid option: expected one of');
+    });
+  });
+
+  describe('IMMICH_UNSAFE_SYMLINKS', () => {
+    it('should be disabled by default', () => {
+      const { library } = getEnv();
+      expect(library).toEqual({ unsafeSymlinks: false });
+    });
+
+    it('should be enabled when set to true', () => {
+      process.env.IMMICH_UNSAFE_SYMLINKS = 'true';
+      const { library } = getEnv();
+      expect(library).toEqual({ unsafeSymlinks: true });
     });
   });
 

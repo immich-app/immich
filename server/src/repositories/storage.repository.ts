@@ -1,7 +1,8 @@
-import { Matcher, WalkOrderedBatch, walk, walkOrdered } from '@immich/walkrs';
+import { Matcher, WalkOrderedBatch, openFile, walk, walkOrdered } from '@immich/walkrs';
 import { Injectable } from '@nestjs/common';
 import { ZipArchive } from 'archiver';
 import { ChokidarOptions, watch as chokidarWatch } from 'chokidar';
+import { randomUUID } from 'node:crypto';
 import {
   Dirent,
   ReadOptionsWithBuffer,
@@ -10,11 +11,14 @@ import {
   createWriteStream,
   existsSync,
   mkdirSync,
+  rmSync,
   watch,
 } from 'node:fs';
 import fs from 'node:fs/promises';
+import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { PassThrough, Readable, Writable } from 'node:stream';
+import { finished } from 'node:stream/promises';
 import { createGunzip, createGzip } from 'node:zlib';
 import { CrawlOptionsDto, MatchOptionsDto, WalkOptionsDto } from 'src/dtos/library.dto.js';
 import { LoggingRepository } from 'src/repositories/logging.repository.js';
@@ -40,15 +44,23 @@ export interface ImmichReadStream {
 }
 
 export interface ImmichZipStream extends ImmichReadStream {
-  addFile: (inputPath: string, filename: string) => void;
+  addFile: (input: string | OpenFile, filename: string) => void;
   finalize: () => Promise<void>;
 }
+
+export type OpenedFile = { path: string } & Disposable;
+
+export type OpenFile = () => Promise<OpenedFile>;
 
 export interface DiskUsage {
   available: number;
   free: number;
   total: number;
 }
+
+const isConfined = (root?: string): root is string => !!root && process.platform === 'linux';
+
+const getDescriptorPath = (descriptor: number) => `/proc/${process.pid}/fd/${descriptor}`;
 
 @Injectable()
 export class StorageRepository {
@@ -68,8 +80,32 @@ export class StorageRepository {
     return fs.readdir(folder, { withFileTypes: true });
   }
 
-  copyFile(source: string, target: string) {
-    return fs.copyFile(source, target);
+  async copyFile(source: string, target: string, root?: string) {
+    if (!isConfined(root)) {
+      return fs.copyFile(source, target);
+    }
+
+    using opened = await this.openParent(target, root);
+    const temporary = path.join(path.dirname(opened.path), `.immich-${randomUUID()}.tmp`);
+    try {
+      await this.copyToNewFile(source, temporary, opened.path);
+      await fs.rename(temporary, opened.path);
+    } catch (error) {
+      await fs.rm(temporary, { force: true });
+      throw error;
+    }
+  }
+
+  private async copyToNewFile(source: string, target: string, replaced: string) {
+    await using file = await fs.open(target, 'wx');
+    await file.writeFile(createReadStream(source));
+    const stats = await fs.lstat(replaced).catch(() => null);
+    if (!stats?.isFile()) {
+      return;
+    }
+
+    await file.chown(stats.uid, stats.gid).catch(() => {});
+    await file.chmod(stats.mode & 0o777).catch(() => {});
   }
 
   stat(filepath: string) {
@@ -106,13 +142,50 @@ export class StorageRepository {
   createZipStream(): ImmichZipStream {
     const archive = new ZipArchive({ store: true });
 
-    const addFile = (input: string, filename: string) => {
-      archive.file(input, { name: filename, mode: 0o644 });
+    const unopened: { open: OpenFile; filename: string }[] = [];
+
+    const addFile = (input: string | OpenFile, filename: string) => {
+      if (typeof input === 'string') {
+        archive.file(input, { name: filename, mode: 0o644 });
+      } else {
+        unopened.push({ open: input, filename });
+      }
     };
 
-    const finalize = () => archive.finalize();
+    const finalize = async () => {
+      for (const { open, filename } of unopened) {
+        if (archive.destroyed) {
+          return;
+        }
+
+        try {
+          await this.archiveOpenedFile(archive, open, filename);
+        } catch (error) {
+          this.logger.warn(`Unable to add ${filename} to archive: ${error}`);
+        }
+      }
+
+      await archive.finalize();
+    };
 
     return { stream: archive, addFile, finalize };
+  }
+
+  private async archiveOpenedFile(archive: ZipArchive, open: OpenFile, filename: string) {
+    using opened = await open();
+    const stats = await fs.stat(opened.path);
+    const stream = createReadStream(opened.path);
+    const onClose = () => stream.destroy();
+    archive.once('close', onClose);
+    try {
+      archive.append(stream, { name: filename, mode: 0o644, stats });
+      await finished(stream);
+    } catch (error) {
+      archive.destroy(error as Error);
+      throw error;
+    } finally {
+      archive.off('close', onClose);
+    }
   }
 
   createGzip(): PassThrough {
@@ -167,9 +240,65 @@ export class StorageRepository {
     }
   }
 
-  async unlink(file: string) {
+  async open(file: string, root?: string): Promise<OpenedFile> {
+    if (!isConfined(root)) {
+      return { path: file, [Symbol.dispose]: () => {} };
+    }
+
+    using resources = new DisposableStack();
+    const opened = await openFile({ root, path: file });
+    resources.defer(() => opened.close());
+    const link = path.join(tmpdir(), `immich-${randomUUID()}${path.extname(file)}`);
+    resources.defer(() => rmSync(link, { force: true }));
+    await fs.symlink(getDescriptorPath(opened.fd), link);
+
+    const moved = resources.move();
+    return { path: link, [Symbol.dispose]: () => moved.dispose() };
+  }
+
+  private async openParent(file: string, root?: string): Promise<OpenedFile> {
+    if (!isConfined(root)) {
+      return { path: file, [Symbol.dispose]: () => {} };
+    }
+
+    const folder = await openFile({ root, path: path.dirname(file), directory: true });
+    return {
+      path: path.join(getDescriptorPath(folder.fd), path.basename(file)),
+      [Symbol.dispose]: () => folder.close(),
+    };
+  }
+
+  async edit(file: string, edit: (path: string) => Promise<void>, root?: string) {
+    if (!isConfined(root)) {
+      return edit(file);
+    }
+
+    const temporaryFolder = await fs.mkdtemp(path.join(tmpdir(), 'immich-'));
+    const copy = path.join(temporaryFolder, path.basename(file));
     try {
-      await fs.unlink(file);
+      await this.copyExisting(file, copy, root);
+      await edit(copy);
+      await this.copyFile(copy, file, root);
+    } finally {
+      await fs.rm(temporaryFolder, { recursive: true, force: true });
+    }
+  }
+
+  private async copyExisting(file: string, target: string, root: string) {
+    try {
+      using opened = await this.open(file, root);
+      await fs.copyFile(opened.path, target);
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException)?.code !== 'ENOENT') {
+        throw error;
+      }
+    }
+  }
+
+  async unlink(file: string, root?: string) {
+    try {
+      using opened = await this.openParent(file, root);
+      await fs.unlink(opened.path);
     } catch (error) {
       if ((error as NodeJS.ErrnoException)?.code === 'ENOENT') {
         this.logger.warn(`File ${file} does not exist.`);

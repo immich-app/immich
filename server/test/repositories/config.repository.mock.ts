@@ -86,6 +86,10 @@ export const envData: EnvData = {
     allow: true,
   },
 
+  library: {
+    unsafeSymlinks: false,
+  },
+
   storage: {
     ignoreMountCheckErrors: false,
   },

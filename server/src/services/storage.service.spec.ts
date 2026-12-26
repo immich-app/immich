@@ -191,13 +191,13 @@ describe(StorageService.name, () => {
 
       await sut.handleDeleteFiles({ files: ['path/to/something'] });
 
-      expect(mocks.storage.unlink).toHaveBeenCalledWith('path/to/something');
+      expect(mocks.storage.unlink).toHaveBeenCalledWith('path/to/something', undefined);
     });
 
     it('should remove the file', async () => {
       await sut.handleDeleteFiles({ files: ['path/to/something'] });
 
-      expect(mocks.storage.unlink).toHaveBeenCalledWith('path/to/something');
+      expect(mocks.storage.unlink).toHaveBeenCalledWith('path/to/something', undefined);
     });
   });
 });

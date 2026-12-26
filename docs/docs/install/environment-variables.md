@@ -46,11 +46,14 @@ These environment variables are used by the `docker-compose.yml` file and do **N
 | `IMMICH_TRUSTED_PROXIES`            | List of comma-separated IPs set as trusted proxies                                                                                                     |                              | server                   | api                |
 | `IMMICH_IGNORE_MOUNT_CHECK_ERRORS`  | See [System Integrity](/administration/system-integrity)                                                                                               |                              | server                   | api, microservices |
 | `IMMICH_ALLOW_SETUP`                | When `false` disables the `/auth/admin-sign-up` and `/admin/database-backups/start-restore` endpoints                                                  |            `true`            | server                   | api                |
+| `IMMICH_UNSAFE_SYMLINKS`            | ⚠️**Unsafe**⚠️ When `true`, follow symlinks that lead out of an external library<sup>\*3</sup>                                                         |           `false`            | server                   | api, microservices |
 
 \*1: `TZ` should be set to a `TZ identifier` from [this list][tz-list]. For example, `TZ="Etc/UTC"`.
 `TZ` is used by `exiftool` as a fallback in case the timezone cannot be determined from the image metadata. It is also used for logfile timestamps and cron job execution.
 
 \*2: This path is where the Immich code looks for the files, which is internal to the Docker container. Setting it to a path on your host will certainly break things, you should use the `UPLOAD_LOCATION` variable instead.
+
+\*3: Anyone who can create symlinks in an external library can then make Immich read, overwrite and delete any file it can access. Only set this if you trust everyone with access to the files. Systems without `openat2`, such as Linux older than 5.6, always follow these symlinks.
 
 ## System config
 
