@@ -15,7 +15,7 @@ import { CLIP_MODEL_INFO, JOBS_ASSET_PAGINATION_SIZE, endpointTags, serverVersio
 import { extraModels } from 'src/decorators.js';
 import { SystemConfig } from 'src/dtos/config.dto.js';
 import { ValidationErrorResponseDto } from 'src/dtos/validation-error.dto.js';
-import { ApiCustomExtension, ImmichCookie, ImmichHeader, MetadataKey } from 'src/enum.js';
+import { ApiCustomExtension, AssetType, ImmichCookie, ImmichHeader, MetadataKey } from 'src/enum.js';
 import { LoggingRepository } from 'src/repositories/logging.repository.js';
 
 type OperationObject = NonNullable<OpenAPIObject['paths'][string]['get']>;
@@ -139,7 +139,11 @@ export async function* batched<T>(items: AsyncIterable<T>, size = JOBS_ASSET_PAG
 export interface OpenGraphTags {
   title: string;
   description: string;
-  imageUrl?: string;
+  thumbUrl?: string;
+  mediaUrl?: string;
+  type?: AssetType;
+  height?: string;
+  width?: string;
 }
 
 function cleanModelName(modelName: string): string {
