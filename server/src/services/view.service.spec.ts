@@ -44,7 +44,7 @@ describe(ViewService.name, () => {
 
       const result = await sut.getAssetsByOriginalPath(authStub.admin, path);
       expect(result).toEqual(mockAssetReponseDto);
-      await expect(mocks.view.getAssetsByOriginalPath(authStub.admin.user.id, path)).resolves.toEqual(mockAssets);
+      expect(mocks.view.getAssetsByOriginalPath).toHaveBeenCalledWith(authStub.admin.user.id, '/asset');
     });
   });
 });

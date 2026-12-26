@@ -34,7 +34,7 @@ describe(VersionService.name, () => {
 
       await expect(sut.onBootstrap()).resolves.toBeUndefined();
 
-      expect(mocks.versionHistory.create).toHaveBeenCalledWith({ version: expect.any(String) });
+      expect(mocks.versionHistory.create).toHaveBeenCalledWith({ version: '3.0.0' });
     });
 
     it('should skip a duplicate version', async () => {
@@ -197,7 +197,9 @@ describe(VersionService.name, () => {
     });
 
     it('should not send a release notification when the version check is disabled', async () => {
-      mocks.systemMetadata.get.mockResolvedValueOnce({ newVersionCheck: { enabled: false } });
+      mocks.systemMetadata.get
+        .mockResolvedValueOnce({ newVersionCheck: { enabled: false } })
+        .mockResolvedValueOnce({ checkedAt: '2024-01-01', releaseVersion: 'v3.1.0' });
       await sut.onWebsocketConnection({ userId: '42' });
       expect(mocks.websocket.clientSend).toHaveBeenCalledWith('on_server_version', '42', {
         major: 3,

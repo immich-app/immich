@@ -846,8 +846,10 @@ describe(SystemConfigService.name, () => {
   });
 
   describe('getCustomCss', () => {
-    it('should return the default theme', async () => {
-      await expect(sut.getCustomCss()).resolves.toEqual(defaults.theme.customCss);
+    it('should return the saved custom css', async () => {
+      mocks.systemMetadata.get.mockResolvedValue({ theme: { customCss: 'body { color: red; }' } });
+
+      await expect(sut.getCustomCss()).resolves.toEqual('body { color: red; }');
     });
   });
 });
