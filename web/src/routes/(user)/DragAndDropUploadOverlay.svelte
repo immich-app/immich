@@ -52,7 +52,7 @@
     const files: File[] = [];
     for (const item of dataTransfer.items) {
       const entry = item.webkitGetAsEntry();
-      if (entry) {
+      if (entry?.isDirectory) {
         entries.push(entry);
         continue;
       }
@@ -72,6 +72,7 @@
   const getAllFilesFromTransferEntries = async (transferEntries: FileSystemEntry[]): Promise<File[]> => {
     const allFiles: File[] = [];
     let entriesToCheckForSubDirectories = [...transferEntries];
+
     while (entriesToCheckForSubDirectories.length > 0) {
       const currentEntry = entriesToCheckForSubDirectories.pop();
 
