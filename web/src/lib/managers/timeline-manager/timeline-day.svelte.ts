@@ -100,7 +100,9 @@ export class TimelineDay {
 
   sortAssets(sortOrder: AssetOrder = AssetOrder.Desc) {
     const sortFn = plainDateTimeCompare.bind(undefined, sortOrder === AssetOrder.Asc);
-    this.viewerAssets.sort((a, b) => sortFn(a.asset.fileCreatedAt, b.asset.fileCreatedAt));
+    const getSortDate = (asset: TimelineAsset) =>
+      this.orderBy === AssetOrderBy.DeletedAt ? (asset.deletedAt ?? asset.fileCreatedAt) : asset.fileCreatedAt;
+    this.viewerAssets.sort((a, b) => sortFn(getSortDate(a.asset), getSortDate(b.asset)));
   }
 
   getFirstAsset() {

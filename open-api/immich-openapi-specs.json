@@ -17260,7 +17260,7 @@
             }
           },
           {
-            "description": "Date to group and order assets by (takenAt for date taken, createdAt for date added to Immich)",
+            "description": "Date to group and order assets by (takenAt for date taken, createdAt for date added, deletedAt for date deleted)",
             "in": "query",
             "name": "orderBy",
             "required": false,
@@ -17468,7 +17468,7 @@
             }
           },
           {
-            "description": "Date to group and order assets by (takenAt for date taken, createdAt for date added to Immich)",
+            "description": "Date to group and order assets by (takenAt for date taken, createdAt for date added, deletedAt for date deleted)",
             "in": "query",
             "name": "orderBy",
             "required": false,
@@ -23233,7 +23233,8 @@
         "description": "Asset sorting property",
         "enum": [
           "takenAt",
-          "createdAt"
+          "createdAt",
+          "deletedAt"
         ],
         "type": "string"
       },
@@ -35523,6 +35524,16 @@
             "description": "Array of UTC timestamps when each asset was originally uploaded to Immich",
             "items": {
               "type": "string"
+            },
+            "type": "array"
+          },
+          "deletedAt": {
+            "description": "Array of deletion timestamps for each asset",
+            "items": {
+              "type": [
+                "string",
+                "null"
+              ]
             },
             "type": "array"
           },
