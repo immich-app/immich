@@ -2073,6 +2073,38 @@ describe(MetadataService.name, () => {
       ]);
     });
 
+    it('should skip a symlinked sidecar', async () => {
+      const asset = forSidecarJob();
+      mocks.assetJob.getForSidecarCheckJob.mockResolvedValue(asset);
+      mocks.storage.checkFileExists.mockResolvedValue(true);
+      mocks.storage.isSymbolicLink.mockImplementation((path) => Promise.resolve(path === '/path/to/IMG_123.jpg.xmp'));
+
+      await sut.handleSidecarCheck({ id: asset.id });
+
+      expect(mocks.asset.upsertFile).toHaveBeenCalledExactlyOnceWith({
+        assetId: asset.id,
+        type: AssetFileType.Sidecar,
+        path: '/path/to/IMG_123.xmp',
+      });
+    });
+
+    it('should remove a stored sidecar that is a symlink', async () => {
+      const asset = forSidecarJob({
+        files: [{ id: 'sidecar', type: AssetFileType.Sidecar, path: '/path/to/IMG_123.jpg.xmp', isEdited: false }],
+      });
+      mocks.assetJob.getForSidecarCheckJob.mockResolvedValue(asset);
+      mocks.storage.checkFileExists.mockImplementation((path) => Promise.resolve(path === '/path/to/IMG_123.jpg.xmp'));
+      mocks.storage.isSymbolicLink.mockResolvedValue(true);
+
+      await sut.handleSidecarCheck({ id: asset.id });
+
+      expect(mocks.asset.upsertFile).not.toHaveBeenCalled();
+      expect(mocks.asset.deleteFile).toHaveBeenCalledExactlyOnceWith({
+        assetId: asset.id,
+        type: AssetFileType.Sidecar,
+      });
+    });
+
     it('should prefer the extended filename when both candidates exist', async () => {
       const asset = forSidecarJob();
       const candidates = new Set(['/path/to/IMG_123.jpg.xmp', '/path/to/IMG_123.xmp']);
@@ -2241,6 +2273,21 @@ describe(MetadataService.name, () => {
       mocks.assetJob.getForSidecarWriteJob.mockResolvedValue(getForSidecarWrite(asset));
       await expect(sut.handleSidecarWrite({ id: asset.id })).resolves.toBe(JobStatus.Skipped);
       expect(mocks.metadata.writeTags).not.toHaveBeenCalled();
+    });
+
+    it.each(['stored', 'new'])('should not write to a %s sidecar that is a symlink', async (state) => {
+      const factory = AssetFactory.from().exif({ description: 'edited' });
+      const asset = (state === 'stored' ? factory.file({ type: AssetFileType.Sidecar }) : factory).build();
+      const sidecarPath = state === 'stored' ? asset.files[0].path : `${asset.originalPath}.xmp`;
+      mocks.assetJob.getLockedPropertiesForMetadataExtraction.mockResolvedValue(['description']);
+      mocks.assetJob.getForSidecarWriteJob.mockResolvedValue(getForSidecarWrite(asset));
+      mocks.storage.isSymbolicLink.mockImplementation((path) => Promise.resolve(path === sidecarPath));
+
+      await expect(sut.handleSidecarWrite({ id: asset.id })).resolves.toBe(JobStatus.Failed);
+
+      expect(mocks.metadata.writeTags).not.toHaveBeenCalled();
+      expect(mocks.asset.upsertFile).not.toHaveBeenCalled();
+      expect(mocks.asset.unlockProperties).not.toHaveBeenCalled();
     });
 
     it('should write tags', async () => {

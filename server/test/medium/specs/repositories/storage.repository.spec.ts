@@ -1,5 +1,16 @@
 import { R_OK } from 'node:constants';
-import { chmod, mkdir, mkdtemp, mkdtempDisposable, rename, rm, symlink, utimes, writeFile } from 'node:fs/promises';
+import {
+  chmod,
+  mkdir,
+  mkdtemp,
+  mkdtempDisposable,
+  readFile,
+  rename,
+  rm,
+  symlink,
+  utimes,
+  writeFile,
+} from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { setTimeout } from 'node:timers/promises';
@@ -500,6 +511,63 @@ describe(StorageRepository.name, () => {
       expect(vitest.mocked(logger.warn).mock.calls).toEqual([
         [`Unable to walk ${root.path}/lib/locked: Permission denied (os error 13)`],
       ]);
+    });
+  });
+
+  describe('replaceFile', () => {
+    it('should replace a symlink without changing the file it points to', async () => {
+      await using tempDir = await newRoot();
+      const source = join(tempDir.path, 'source.xmp');
+      const target = join(tempDir.path, 'photo.jpg.xmp');
+      const outside = join(tempDir.path, 'outside.txt');
+      await writeFile(source, 'sidecar');
+      await writeFile(outside, 'outside');
+      await symlink(outside, target);
+
+      await sut.replaceFile(source, target);
+
+      await expect(readFile(outside, 'utf8')).resolves.toBe('outside');
+      await expect(readFile(target, 'utf8')).resolves.toBe('sidecar');
+      await expect(sut.isSymbolicLink(target)).resolves.toBe(false);
+    });
+
+    it.each(['existing', 'missing'])('should write the sidecar when the target is %s', async (state) => {
+      await using tempDir = await newRoot();
+      const source = join(tempDir.path, 'source.xmp');
+      const target = join(tempDir.path, 'photo.jpg.xmp');
+      await writeFile(source, 'sidecar');
+      if (state === 'existing') {
+        await writeFile(target, 'a longer previous sidecar');
+      }
+
+      await sut.replaceFile(source, target);
+
+      await expect(readFile(target, 'utf8')).resolves.toBe('sidecar');
+    });
+  });
+
+  describe('isSymbolicLink', () => {
+    it('should only match the file itself, not its parent folder', async () => {
+      await using tempDir = await newRoot();
+      const folder = join(tempDir.path, 'folder');
+      const file = join(folder, 'photo.xmp');
+      await mkdir(folder);
+      await writeFile(file, 'sidecar');
+      await symlink(file, join(folder, 'link.xmp'));
+      await symlink(folder, join(tempDir.path, 'folder-link'));
+
+      await expect(sut.isSymbolicLink(join(folder, 'link.xmp'))).resolves.toBe(true);
+      await expect(sut.isSymbolicLink(file)).resolves.toBe(false);
+      await expect(sut.isSymbolicLink(join(tempDir.path, 'folder-link', 'photo.xmp'))).resolves.toBe(false);
+    });
+
+    it('should match a dangling symlink but not a missing file', async () => {
+      await using tempDir = await newRoot();
+      const link = join(tempDir.path, 'link.xmp');
+      await symlink(join(tempDir.path, 'missing.xmp'), link);
+
+      await expect(sut.isSymbolicLink(link)).resolves.toBe(true);
+      await expect(sut.isSymbolicLink(join(tempDir.path, 'missing.xmp'))).resolves.toBe(false);
     });
   });
 

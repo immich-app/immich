@@ -210,7 +210,7 @@ describe(AssetService.name, () => {
       const storageRepo = ctx.getMock(StorageRepository);
       const jobRepo = ctx.getMock(JobRepository);
 
-      storageRepo.copyFile.mockResolvedValue();
+      storageRepo.replaceFile.mockResolvedValue();
       jobRepo.queue.mockResolvedValue();
 
       const { user } = await ctx.newUser();
@@ -232,7 +232,7 @@ describe(AssetService.name, () => {
 
       await sut.copy(auth, { sourceId: oldAsset.id, targetId: newAsset.id });
 
-      expect(storageRepo.copyFile).toHaveBeenCalledWith('/path/to/my/sidecar.xmp', `${newAsset.originalPath}.xmp`);
+      expect(storageRepo.replaceFile).toHaveBeenCalledWith('/path/to/my/sidecar.xmp', `${newAsset.originalPath}.xmp`);
 
       expect(jobRepo.queue).toHaveBeenCalledWith({
         name: JobName.AssetExtractMetadata,
