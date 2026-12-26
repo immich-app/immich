@@ -20,6 +20,9 @@ class InvalidIsolateUsageException implements Exception {
   String toString() => "IsolateHelper should only be used from the root isolate";
 }
 
+typedef IsolateRunner =
+    Cancelable<T?> Function<T>({required Future<T> Function(ProviderContainer ref) computation, String? debugLabel});
+
 // !! Should be used only from the root isolate
 Cancelable<T?> runInIsolateGentle<T>({
   required Future<T> Function(ProviderContainer ref) computation,
