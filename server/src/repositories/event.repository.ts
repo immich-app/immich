@@ -72,9 +72,9 @@ type EventMap = {
   /** job finishes with error */
   JobError: [JobErrorEvent];
 
-  LibraryCreate: [];
-  LibraryUpdate: [];
-  LibraryDelete: [];
+  LibraryCreate: [{ id: string }];
+  LibraryUpdate: [{ id: string }];
+  LibraryDelete: [{ id: string }];
 
   // queue events
   QueueStart: [QueueStartEvent];

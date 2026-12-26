@@ -223,13 +223,11 @@ pub(crate) fn develop(
     loader: Option<&str>,
     size: Option<u32>,
 ) -> Result<Option<(Linear, Adjust)>> {
-    let raw = if is_dng(path) {
-        rawler(path)
-            .or_else(|cause| libraw(path).map_err(|error| Error(format!("{cause}; {error}"))))?
-    } else if loader == Some("dcrawload") {
-        libraw(path)?
-    } else {
-        return Ok(None);
+    let raw = match loader {
+        Some("dcrawload") if is_dng(path) => rawler(path)
+            .or_else(|cause| libraw(path).map_err(|error| Error(format!("{cause}; {error}"))))?,
+        Some("dcrawload") => libraw(path)?,
+        _ => return Ok(None),
     };
     let gain = GAIN * raw.baseline.exp2() * raw.uniform;
     let adjust = analyse(

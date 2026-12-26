@@ -701,7 +701,7 @@ describe(MetadataService.name, () => {
       expect(mocks.assetJob.getForMetadataExtraction).toHaveBeenCalledWith(asset.id);
       expect(mocks.asset.upsertExif).toHaveBeenCalledWith(
         expect.objectContaining({
-          exif: expect.objectContaining({ orientation: ExifOrientation.Rotate270CW.toString() }),
+          exif: expect.objectContaining({ orientation: String(ExifOrientation.Rotate270CW) }),
           lockedPropertiesBehavior: 'skip',
         }),
       );
@@ -1694,6 +1694,22 @@ describe(MetadataService.name, () => {
       );
     });
 
+    it('should keep -1 as rejected', async () => {
+      const asset = AssetFactory.create();
+      mocks.assetJob.getForMetadataExtraction.mockResolvedValue(getForMetadataExtraction(asset));
+      mockReadTags({ Rating: -1 });
+
+      await sut.handleMetadataExtraction({ id: asset.id });
+      expect(mocks.asset.upsertExif).toHaveBeenCalledWith(
+        expect.objectContaining({
+          exif: expect.objectContaining({
+            rating: -1,
+          }),
+          lockedPropertiesBehavior: 'skip',
+        }),
+      );
+    });
+
     it('should handle 0 as unrated -> null', async () => {
       const asset = AssetFactory.create();
       mocks.assetJob.getForMetadataExtraction.mockResolvedValue(getForMetadataExtraction(asset));
@@ -1888,6 +1904,18 @@ describe(MetadataService.name, () => {
           height: 2000,
         }),
       );
+    });
+
+    it('should store non-positive width/height as unknown', async () => {
+      const asset = AssetFactory.create();
+      mocks.assetJob.getForMetadataExtraction.mockResolvedValue(getForMetadataExtraction(asset));
+      mockReadTags({ ImageWidth: 0, ImageHeight: -1 });
+
+      await sut.handleMetadataExtraction({ id: asset.id });
+      expect(mocks.asset.upsertExif).toHaveBeenCalledWith(
+        expect.objectContaining({ exif: expect.objectContaining({ exifImageWidth: null, exifImageHeight: null }) }),
+      );
+      expect(mocks.asset.update).toHaveBeenCalledWith(expect.objectContaining({ width: null, height: null }));
     });
 
     it('should properly swap asset width/height for rotated images', async () => {

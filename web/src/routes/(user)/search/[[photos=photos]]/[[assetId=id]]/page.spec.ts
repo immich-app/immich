@@ -138,6 +138,35 @@ test('deleting removes the assets from the results', async ({ data, router, rend
   expect(api.deleteAssets).toHaveBeenCalledWith({ body: { ids: [deleted.id], force: false } });
 });
 
+test('keyboard-deleted assets stay gone when the results change', async ({
+  data,
+  router,
+  render,
+  settle,
+  api,
+  app,
+}) => {
+  const album = factory.album({ albumName: 'Trip' });
+  const [kept, deleted, added] = favorites(3);
+  data.addAssets([kept, deleted, added]).addAlbums(album);
+  await router.goto(Route.search({ isFavorite: true, isNotInAlbum: true }));
+  await render(Page, load);
+  await settle();
+  await app.gallery.select(deleted);
+  await userEvent.keyboard('{Delete}');
+  await settle();
+  await expectResults(app, [kept, added]);
+
+  await app.gallery.select(added);
+  await app.gallery.addToAlbumButton.click();
+  await app.gallery.album('Trip').click();
+  await settle();
+
+  await expectResults(app, [kept]);
+  expect(api.deleteAssets).toHaveBeenCalledWith({ body: { ids: [deleted.id], force: false } });
+  expect(api.addAssetsToAlbum).toHaveBeenCalledWith({ params: { id: album.id }, body: { ids: [added.id] } });
+});
+
 test('undoing a delete brings the assets back', async ({ data, router, render, settle, api, app }) => {
   const [kept, deleted] = favorites(2);
   data.addAssets([kept, deleted]);

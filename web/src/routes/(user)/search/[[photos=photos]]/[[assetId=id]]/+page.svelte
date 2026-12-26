@@ -20,9 +20,10 @@
   import { getTagByIdQuery } from '#lib/queries/tag.query.ts';
   import { Route } from '#lib/route.ts';
   import { getAssetBulkActions } from '#lib/services/asset.service.ts';
+  import { mediaQueryManager } from '#lib/stores/media-query-manager.svelte.ts';
   import { lang, locale } from '#lib/stores/preferences.store.ts';
   import { parseUtcDate } from '#lib/utils/date-time.ts';
-  import { isAlbumsRoute, isPeopleRoute } from '#lib/utils/navigation.ts';
+  import { isAlbumsRoute, isLoginRoute, isPeopleRoute } from '#lib/utils/navigation.ts';
   import { toTimelineAsset } from '#lib/utils/timeline-util.ts';
   import {
     AssetVisibility,
@@ -48,6 +49,7 @@
   // behavior for history.back(). To prevent that we store the previous page
   // manually and navigate back to that.
   let previousRoute = $state<string>(Route.explore());
+  const goBack = () => goto(previousRoute);
 
   let scrollY = $state(0);
   let scrollYHistory = 0;
@@ -104,7 +106,7 @@
     if (shallow && type === 'goto') return;
 
     // Prevent setting previousRoute to the current page.
-    if (from?.url && from.route.id !== page.route.id) {
+    if (from?.url && from.route.id !== page.route.id && !isLoginRoute(from.route.id)) {
       previousRoute = from.url.href;
     }
     const route = from?.route?.id;
@@ -240,10 +242,10 @@
 </script>
 
 <svelte:window bind:scrollY />
-<OnEvents {onAlbumAddAssets} {onAssetsArchive} {onAssetsUnarchive} {onAssetsUpdate} />
+<OnEvents {onAlbumAddAssets} {onAssetsArchive} {onAssetsUnarchive} {onAssetsUpdate} onAssetsDelete={removeResults} />
 
 {#if searchTermKeys.length > 0}
-  <section id="search-chips" class="mx-auto mt-24 w-full max-w-7xl px-4 sm:px-8 lg:px-12">
+  <section id="search-chips" class="mx-auto mt-24 w-full max-w-7xl px-4 max-md:mt-18 sm:px-8 lg:px-12">
     <div class="flex w-full flex-wrap place-content-center place-items-center gap-2.5 sm:gap-3">
       {#each searchTermKeys as searchKey (searchKey)}
         {const value = $derived(terms[searchKey])}
@@ -294,7 +296,10 @@
 {/if}
 
 <section
-  class={['m-4 mb-12 max-h-screen bg-immich-bg dark:bg-immich-dark-bg', searchTermKeys.length === 0 && 'mt-24']}
+  class={[
+    'm-4 mb-12 max-h-screen bg-immich-bg dark:bg-immich-dark-bg',
+    searchTermKeys.length === 0 && 'mt-24 max-md:mt-18',
+  ]}
   bind:clientHeight={viewport.height}
   bind:clientWidth={viewport.width}
   bind:this={searchResultsElement}
@@ -375,11 +380,17 @@
       </div>
     {:else}
       <div class="fixed inset-s-0 top-0 z-2 w-full">
-        <ControlAppBar onClose={() => goto(previousRoute)} backIcon={mdiArrowLeft}>
-          <div class="mx-auto w-full max-w-2xl pe-2">
-            <SearchBar grayTheme={false} />
+        {#if mediaQueryManager.maxMd}
+          <div class="p-2">
+            <SearchBar grayTheme onBack={goBack} />
           </div>
-        </ControlAppBar>
+        {:else}
+          <ControlAppBar onClose={goBack} backIcon={mdiArrowLeft}>
+            <div class="mx-auto w-full max-w-2xl pe-2">
+              <SearchBar grayTheme={false} />
+            </div>
+          </ControlAppBar>
+        {/if}
       </div>
     {/if}
   </section>

@@ -144,22 +144,22 @@ describe(NotificationService.name, () => {
 
   describe('onLibraryCreate', () => {
     it('should relay the event to other servers', () => {
-      sut.onLibraryCreate();
-      expect(mocks.websocket.serverSend).toHaveBeenCalledWith('LibraryCreate');
+      sut.onLibraryCreate({ id: 'library-id' });
+      expect(mocks.websocket.serverSend).toHaveBeenCalledWith('LibraryCreate', { id: 'library-id' });
     });
   });
 
   describe('onLibraryUpdate', () => {
     it('should relay the event to other servers', () => {
-      sut.onLibraryUpdate();
-      expect(mocks.websocket.serverSend).toHaveBeenCalledWith('LibraryUpdate');
+      sut.onLibraryUpdate({ id: 'library-id' });
+      expect(mocks.websocket.serverSend).toHaveBeenCalledWith('LibraryUpdate', { id: 'library-id' });
     });
   });
 
   describe('onLibraryDelete', () => {
     it('should relay the event to other servers', () => {
-      sut.onLibraryDelete();
-      expect(mocks.websocket.serverSend).toHaveBeenCalledWith('LibraryDelete');
+      sut.onLibraryDelete({ id: 'library-id' });
+      expect(mocks.websocket.serverSend).toHaveBeenCalledWith('LibraryDelete', { id: 'library-id' });
     });
   });
 
@@ -210,8 +210,10 @@ describe(NotificationService.name, () => {
       const oldConfig = configs.smtpDisabled;
       const newConfig = configs.smtpEnabled;
 
-      mocks.email.verifySmtp.mockRejectedValue(new Error('Failed validating smtp'));
-      await expect(sut.onConfigValidate({ oldConfig, newConfig })).rejects.toBeInstanceOf(Error);
+      mocks.email.verifySmtp.mockRejectedValue(new Error('getaddrinfo ENOTFOUND smtp.example.com'));
+      await expect(sut.onConfigValidate({ oldConfig, newConfig })).rejects.toThrow(
+        'Invalid SMTP configuration: getaddrinfo ENOTFOUND smtp.example.com',
+      );
     });
 
     it('verifies the apprise config when it is enabled', async () => {

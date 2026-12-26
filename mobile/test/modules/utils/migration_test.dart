@@ -5,6 +5,7 @@ import 'package:immich_mobile/domain/models/store.model.dart';
 import 'package:immich_mobile/domain/services/store.service.dart';
 import 'package:immich_mobile/entities/store.entity.dart';
 import 'package:immich_mobile/infrastructure/repositories/store.repository.dart';
+import 'package:immich_mobile/platform/background_worker_api.g.dart';
 import 'package:immich_mobile/platform/native_sync_api.g.dart';
 import 'package:immich_mobile/platform/permission_api.g.dart';
 import 'package:immich_mobile/utils/migration.dart';
@@ -19,6 +20,7 @@ void main() {
   late MediumRepositoryContext ctx;
   late MockNativeSyncApi nativeSyncApi;
   late MockPermissionApi permissionApi;
+  late MockBackgroundWorkerFgHostApi backgroundWorkerApi;
 
   setUpAll(() async {
     debugDefaultTargetPlatformOverride = TargetPlatform.android;
@@ -29,6 +31,7 @@ void main() {
   setUp(() async {
     nativeSyncApi = MockNativeSyncApi();
     permissionApi = MockPermissionApi();
+    backgroundWorkerApi = MockBackgroundWorkerFgHostApi();
     await Store.clear();
     await ctx.db.delete(ctx.db.localAssetEntity).go();
     await ctx.db.delete(ctx.db.trashedLocalAssetEntity).go();
@@ -66,7 +69,7 @@ void main() {
       }.cast<String, List<PlatformAsset>>(),
     );
 
-    await migrateDatabaseIfNeeded(ctx.db, nativeSyncApi, permissionApi);
+    await migrateDatabaseIfNeeded(ctx.db, nativeSyncApi, permissionApi, backgroundWorkerApi);
 
     final local = await (ctx.db.select(ctx.db.localAssetEntity)..where((row) => row.id.equals('local'))).getSingle();
     final trashed = await (ctx.db.select(
@@ -87,7 +90,7 @@ void main() {
     ).thenAnswer((_) async => [_asset('exif', takenAt, updatedAt: modifiedAt)]);
     when(() => permissionApi.hasManageMediaPermission()).thenAnswer((_) async => false);
 
-    await migrateDatabaseIfNeeded(ctx.db, nativeSyncApi, permissionApi);
+    await migrateDatabaseIfNeeded(ctx.db, nativeSyncApi, permissionApi, backgroundWorkerApi);
 
     final asset = await (ctx.db.select(ctx.db.localAssetEntity)..where((row) => row.id.equals('exif'))).getSingle();
     expect(asset.createdAt, takenAt);
@@ -101,7 +104,7 @@ void main() {
     await ctx.newLocalAsset(id: 'local', createdAt: wrongDate);
     when(() => nativeSyncApi.getAlbums()).thenAnswer((_) async => []);
 
-    await migrateDatabaseIfNeeded(ctx.db, nativeSyncApi, permissionApi);
+    await migrateDatabaseIfNeeded(ctx.db, nativeSyncApi, permissionApi, backgroundWorkerApi);
 
     final asset = await (ctx.db.select(ctx.db.localAssetEntity)..where((row) => row.id.equals('local'))).getSingle();
     expect(asset.createdAt, wrongDate);
@@ -115,7 +118,7 @@ void main() {
     await ctx.newLocalAsset(id: 'local', createdAt: wrongDate);
     when(() => nativeSyncApi.getAlbums()).thenThrow(StateError('query failed'));
 
-    await migrateDatabaseIfNeeded(ctx.db, nativeSyncApi, permissionApi);
+    await migrateDatabaseIfNeeded(ctx.db, nativeSyncApi, permissionApi, backgroundWorkerApi);
 
     final asset = await (ctx.db.select(ctx.db.localAssetEntity)..where((row) => row.id.equals('local'))).getSingle();
     expect(asset.createdAt, wrongDate);
@@ -130,7 +133,7 @@ void main() {
       () => nativeSyncApi.getAssetsForAlbum('album'),
     ).thenAnswer((_) async => [_asset('local', DateTime.utc(144769, 11, 18, 12, 38, 32))]);
 
-    await migrateDatabaseIfNeeded(ctx.db, nativeSyncApi, permissionApi);
+    await migrateDatabaseIfNeeded(ctx.db, nativeSyncApi, permissionApi, backgroundWorkerApi);
 
     final asset = await (ctx.db.select(ctx.db.localAssetEntity)..where((row) => row.id.equals('local'))).getSingle();
     expect(asset.createdAt, DateTime.utc(9999, 12, 31));
@@ -139,6 +142,8 @@ void main() {
 }
 
 class MockPermissionApi extends Mock implements PermissionApi {}
+
+class MockBackgroundWorkerFgHostApi extends Mock implements BackgroundWorkerFgHostApi {}
 
 PlatformAsset _asset(String id, DateTime createdAt, {DateTime? updatedAt}) => PlatformAsset(
   id: id,

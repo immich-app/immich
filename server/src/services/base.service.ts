@@ -412,6 +412,15 @@ export class BaseService {
       oauthBearerToken: oauthBearerToken ?? null,
     });
 
+    this.logger.debug(
+      `Successful login with device: ${JSON.stringify({
+        userName: user.name,
+        deviceOS: loginDetails.deviceOS,
+        deviceType: loginDetails.deviceType,
+        appVersion: loginDetails.appVersion,
+      })}`,
+    );
+
     return mapLoginResponse(user, token);
   }
 

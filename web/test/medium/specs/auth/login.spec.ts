@@ -9,6 +9,11 @@ const providerUrl = 'https://oauth.example.com/authorize?state=immich';
 const credentialId = Buffer.from('immich-passkey');
 const challenge = 'c2VydmVyLWNoYWxsZW5nZQ';
 
+const referrerUrl = 'https://referrer.example.com/';
+
+const routeReferrer = (page: Page) =>
+  page.route(referrerUrl, (route) => route.fulfill({ body: '<h1>Referrer</h1>', contentType: 'text/html' }));
+
 const routeProvider = (page: Page) =>
   page.route('https://oauth.example.com/**', (route) =>
     route.fulfill({ body: '<h1>OAuth provider</h1>', contentType: 'text/html' }),
@@ -129,5 +134,18 @@ test.describe('login', () => {
       challenge,
       origin,
     });
+  });
+
+  test('browser back after a login redirect leaves the app', async ({ page, data, api, app }) => {
+    await routeReferrer(page);
+    await page.goto(referrerUrl);
+    await page.goto(Route.search({ query: 'beach' }));
+    await app.login.signIn({ email: data.user.email, password: 'password' });
+    await expect(app.search.backButton).toBeVisible();
+
+    await page.goBack();
+
+    await expect(page).toHaveURL(referrerUrl);
+    expect(api.login).toHaveBeenCalledWith({ body: { email: data.user.email, password: 'password' } });
   });
 });

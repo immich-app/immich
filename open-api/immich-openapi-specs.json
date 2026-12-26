@@ -3062,6 +3062,66 @@
         "x-immich-state": "Stable"
       }
     },
+    "/albums/{id}/contributions": {
+      "get": {
+        "description": "Retrieve the number of assets each user added to a specific album.",
+        "operationId": "getAlbumContributions",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/AlbumContributionResponseDto"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          },
+          {
+            "api_key": []
+          }
+        ],
+        "summary": "Retrieve album contributions",
+        "tags": [
+          "Albums"
+        ],
+        "x-immich-history": [
+          {
+            "state": "Added",
+            "version": "v4.0.1"
+          },
+          {
+            "state": "Alpha",
+            "version": "v4.0.1"
+          }
+        ],
+        "x-immich-permission": "album.read",
+        "x-immich-state": "Alpha"
+      }
+    },
     "/albums/{id}/map-markers": {
       "get": {
         "description": "Retrieve map marker information for a specific album by its ID.",
@@ -17705,7 +17765,21 @@
         "parameters": [],
         "responses": {
           "200": {
-            "description": ""
+            "description": "The upload limits",
+            "headers": {
+              "Accept-Patch": {
+                "description": "Media type accepted when appending to an upload",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Upload-Limit": {
+                "description": "RFC 9651 structured dictionary of upload limits: max-size, min-size, max-append-size and min-append-size in bytes, and max-age as the remaining lifetime in seconds. Unset limits are omitted.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
           }
         },
         "summary": "Get upload options",
@@ -17787,17 +17861,48 @@
             }
           },
           {
-            "description": "RFC 9651 structured dictionary containing asset metadata with the following keys:\n- file-created-at (string, required): ISO 8601 date string\n- file-modified-at (string, required): ISO 8601 date string\n- filename (string or display string, required): Original filename; non-ASCII names must be sent as a display string\n- is-favorite (boolean, optional): Favorite status\n- visibility (token, optional): timeline, archive, hidden or locked\n- live-photo-video-id (string, optional): Live photo ID for assets from iOS devices\n- icloud-id (string, optional): iCloud identifier for assets from iOS devices",
+            "description": "RFC 9651 structured dictionary with the keys of UploadAssetData",
             "in": "header",
             "name": "x-immich-asset-data",
             "required": true,
             "schema": {
-              "example": "filename=\"photo.jpg\", file-created-at=\"2024-01-01T00:00:00Z\", file-modified-at=\"2024-01-01T00:00:00Z\"",
+              "contentSchema": {
+                "$ref": "#/components/schemas/UploadAssetData"
+              },
+              "example": "original-file-name=\"photo.jpg\", file-created-at=\"2024-01-01T00:00:00Z\", file-modified-at=\"2024-01-01T00:00:00Z\"",
               "type": "string"
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/octet-stream": {
+              "schema": {
+                "format": "binary",
+                "type": "string"
+              }
+            }
+          },
+          "required": false
+        },
         "responses": {
+          "104": {
+            "description": "Sent while the request body is received, when the request opts into resumption",
+            "headers": {
+              "Location": {
+                "description": "Path of the upload resource, used to resume the upload",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Upload-Limit": {
+                "description": "RFC 9651 structured dictionary of upload limits: max-size, min-size, max-append-size and min-append-size in bytes, and max-age as the remaining lifetime in seconds. Unset limits are omitted.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
           "200": {
             "content": {
               "application/json": {
@@ -17806,7 +17911,52 @@
                 }
               }
             },
-            "description": ""
+            "description": "The upload is complete, or the file is a duplicate",
+            "headers": {
+              "Upload-Complete": {
+                "description": "Structured boolean indicating whether the upload is complete",
+                "schema": {
+                  "enum": [
+                    "?0",
+                    "?1"
+                  ],
+                  "type": "string"
+                }
+              },
+              "Upload-Limit": {
+                "description": "RFC 9651 structured dictionary of upload limits: max-size, min-size, max-append-size and min-append-size in bytes, and max-age as the remaining lifetime in seconds. Unset limits are omitted.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "The upload was created and is incomplete",
+            "headers": {
+              "Location": {
+                "description": "Path of the upload resource, used to resume the upload",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Upload-Complete": {
+                "description": "Structured boolean indicating whether the upload is complete",
+                "schema": {
+                  "enum": [
+                    "?0",
+                    "?1"
+                  ],
+                  "type": "string"
+                }
+              },
+              "Upload-Limit": {
+                "description": "RFC 9651 structured dictionary of upload limits: max-size, min-size, max-append-size and min-append-size in bytes, and max-age as the remaining lifetime in seconds. Unset limits are omitted.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -17871,8 +18021,8 @@
           }
         ],
         "responses": {
-          "200": {
-            "description": ""
+          "204": {
+            "description": "The upload was cancelled"
           }
         },
         "security": [
@@ -17904,7 +18054,7 @@
         "x-immich-state": "Alpha"
       },
       "get": {
-        "description": "Returns the offset of a resumable upload in the Upload-Offset header.",
+        "description": "Returns the offset of a resumable upload in the Upload-Offset header. HEAD returns the same headers.",
         "operationId": "getUploadStatus",
         "parameters": [
           {
@@ -17935,8 +18085,38 @@
           }
         ],
         "responses": {
-          "200": {
-            "description": ""
+          "204": {
+            "description": "The state of the upload",
+            "headers": {
+              "Upload-Complete": {
+                "description": "Structured boolean indicating whether the upload is complete",
+                "schema": {
+                  "enum": [
+                    "?0",
+                    "?1"
+                  ],
+                  "type": "string"
+                }
+              },
+              "Upload-Length": {
+                "description": "Length of the whole file in bytes",
+                "schema": {
+                  "type": "integer"
+                }
+              },
+              "Upload-Limit": {
+                "description": "RFC 9651 structured dictionary of upload limits: max-size, min-size, max-append-size and min-append-size in bytes, and max-age as the remaining lifetime in seconds. Unset limits are omitted.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Upload-Offset": {
+                "description": "Number of bytes the server has stored",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -18050,7 +18230,51 @@
                 }
               }
             },
-            "description": ""
+            "description": "The upload is complete, or was already complete",
+            "headers": {
+              "Upload-Complete": {
+                "description": "Structured boolean indicating whether the upload is complete",
+                "schema": {
+                  "enum": [
+                    "?0",
+                    "?1"
+                  ],
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "The data was appended",
+            "headers": {
+              "Upload-Complete": {
+                "description": "Structured boolean indicating whether the upload is complete",
+                "schema": {
+                  "enum": [
+                    "?0",
+                    "?1"
+                  ],
+                  "type": "string"
+                }
+              },
+              "Upload-Offset": {
+                "description": "Number of bytes the server has stored",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Upload-Offset does not match the offset of the upload",
+            "headers": {
+              "Upload-Offset": {
+                "description": "Number of bytes the server has stored",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -18126,8 +18350,8 @@
           "required": true
         },
         "responses": {
-          "200": {
-            "description": ""
+          "204": {
+            "description": "The sidecar was stored"
           }
         },
         "security": [
@@ -19859,6 +20083,18 @@
     }
   ],
   "components": {
+    "responses": {
+      "ValidationError": {
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/ValidationErrorResponseDto"
+            }
+          }
+        },
+        "description": "Validation failed"
+      }
+    },
     "schemas": {
       "ActivityCreateDto": {
         "description": "Activity create",
@@ -21393,6 +21629,27 @@
         ],
         "type": "object"
       },
+      "AlbumContributionResponseDto": {
+        "properties": {
+          "assetCount": {
+            "description": "Number of assets the user added to the album",
+            "maximum": 9007199254740991,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "userId": {
+            "description": "User ID",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "assetCount",
+          "userId"
+        ],
+        "type": "object"
+      },
       "AlbumResponseDto": {
         "properties": {
           "albumName": {
@@ -21423,10 +21680,22 @@
             "type": "integer"
           },
           "contributorCounts": {
+            "description": "Only returned when retrieving a single album. Use the album contributions endpoint instead.",
             "items": {
               "$ref": "#/components/schemas/ContributorCountResponseDto"
             },
-            "type": "array"
+            "type": "array",
+            "x-immich-history": [
+              {
+                "state": "Added",
+                "version": "v2.2.0"
+              },
+              {
+                "state": "Deprecated",
+                "version": "v4.0.1"
+              }
+            ],
+            "x-immich-state": "Deprecated"
           },
           "createdAt": {
             "description": "Creation date",
@@ -23024,8 +23293,8 @@
           },
           "height": {
             "description": "Asset height",
+            "exclusiveMinimum": 0,
             "maximum": 9007199254740991,
-            "minimum": 0,
             "type": [
               "integer",
               "null"
@@ -23163,8 +23432,8 @@
           },
           "width": {
             "description": "Asset width",
+            "exclusiveMinimum": 0,
             "maximum": 9007199254740991,
-            "minimum": 0,
             "type": [
               "integer",
               "null"
@@ -24316,8 +24585,8 @@
           "exifImageHeight": {
             "default": null,
             "description": "Image height in pixels",
+            "exclusiveMinimum": 0,
             "maximum": 9007199254740991,
-            "minimum": 0,
             "type": [
               "integer",
               "null"
@@ -24326,8 +24595,8 @@
           "exifImageWidth": {
             "default": null,
             "description": "Image width in pixels",
+            "exclusiveMinimum": 0,
             "maximum": 9007199254740991,
-            "minimum": 0,
             "type": [
               "integer",
               "null"
@@ -24448,9 +24717,9 @@
           },
           "rating": {
             "default": null,
-            "description": "Rating",
+            "description": "Rating in range [1-5] (starred), -1 (rejected), or null (unrated)",
             "maximum": 5,
-            "minimum": 1,
+            "minimum": -1,
             "type": [
               "integer",
               "null"
@@ -24728,7 +24997,7 @@
           "FileMigrationQueueAll",
           "LibraryDeleteCheck",
           "LibraryDelete",
-          "LibraryRemoveAsset",
+          "LibraryOfflineAssets",
           "LibrarySyncFilesQueueAll",
           "LibrarySyncFiles",
           "LibraryScanQueueAll",
@@ -33101,8 +33370,8 @@
           },
           "exifImageHeight": {
             "description": "Exif image height",
+            "exclusiveMinimum": 0,
             "maximum": 9007199254740991,
-            "minimum": -9007199254740991,
             "type": [
               "integer",
               "null"
@@ -33110,8 +33379,8 @@
           },
           "exifImageWidth": {
             "description": "Exif image width",
+            "exclusiveMinimum": 0,
             "maximum": 9007199254740991,
-            "minimum": -9007199254740991,
             "type": [
               "integer",
               "null"
@@ -33236,8 +33505,8 @@
           },
           "rating": {
             "description": "Rating",
-            "maximum": 9007199254740991,
-            "minimum": -9007199254740991,
+            "maximum": 5,
+            "minimum": -1,
             "type": [
               "integer",
               "null"
@@ -33687,8 +33956,8 @@
           },
           "height": {
             "description": "Asset height",
+            "exclusiveMinimum": 0,
             "maximum": 9007199254740991,
-            "minimum": -9007199254740991,
             "type": [
               "integer",
               "null"
@@ -33764,8 +34033,8 @@
           },
           "width": {
             "description": "Asset width",
+            "exclusiveMinimum": 0,
             "maximum": 9007199254740991,
-            "minimum": -9007199254740991,
             "type": [
               "integer",
               "null"
@@ -33853,8 +34122,8 @@
           },
           "height": {
             "description": "Asset height",
+            "exclusiveMinimum": 0,
             "maximum": 9007199254740991,
-            "minimum": -9007199254740991,
             "type": [
               "integer",
               "null"
@@ -33930,8 +34199,8 @@
           },
           "width": {
             "description": "Asset width",
+            "exclusiveMinimum": 0,
             "maximum": 9007199254740991,
-            "minimum": -9007199254740991,
             "type": [
               "integer",
               "null"
@@ -35651,6 +35920,53 @@
         },
         "type": "object"
       },
+      "UploadAssetData": {
+        "properties": {
+          "file-created-at": {
+            "description": "File creation date",
+            "example": "2024-01-01T00:00:00.000Z",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+            "type": "string"
+          },
+          "file-modified-at": {
+            "description": "File modification date",
+            "example": "2024-01-01T00:00:00.000Z",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+            "type": "string"
+          },
+          "i-cloud-id": {
+            "description": "iCloud identifier for assets from iOS devices",
+            "minLength": 1,
+            "type": "string"
+          },
+          "is-favorite": {
+            "description": "Favorite status",
+            "type": "boolean"
+          },
+          "live-photo-video-id": {
+            "description": "Live photo ID for assets from iOS devices",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
+            "type": "string"
+          },
+          "original-file-name": {
+            "description": "Original filename; non-ASCII names must be sent as a display string",
+            "minLength": 1,
+            "type": "string"
+          },
+          "visibility": {
+            "$ref": "#/components/schemas/AssetVisibility"
+          }
+        },
+        "required": [
+          "file-created-at",
+          "file-modified-at",
+          "original-file-name"
+        ],
+        "type": "object"
+      },
       "UsageByUserDto": {
         "properties": {
           "photos": {
@@ -36772,6 +37088,100 @@
             "type": "array"
           }
         },
+        "type": "object"
+      },
+      "ValidationErrorResponseDto": {
+        "properties": {
+          "errors": {
+            "description": "Validation issues",
+            "items": {
+              "$ref": "#/components/schemas/ValidationIssueDto"
+            },
+            "type": "array"
+          },
+          "message": {
+            "description": "Error message",
+            "type": "string"
+          }
+        },
+        "required": [
+          "errors",
+          "message"
+        ],
+        "type": "object"
+      },
+      "ValidationFormat": {
+        "description": "Format that failed, for invalid_format",
+        "enum": [
+          "email",
+          "url",
+          "uuid",
+          "date",
+          "datetime",
+          "regex"
+        ],
+        "type": "string"
+      },
+      "ValidationIssueCode": {
+        "description": "Zod issue code",
+        "enum": [
+          "invalid_type",
+          "invalid_value",
+          "invalid_union",
+          "invalid_element",
+          "invalid_key",
+          "invalid_format",
+          "too_small",
+          "too_big",
+          "not_multiple_of",
+          "unrecognized_keys",
+          "custom"
+        ],
+        "type": "string"
+      },
+      "ValidationIssueDto": {
+        "properties": {
+          "code": {
+            "$ref": "#/components/schemas/ValidationIssueCode"
+          },
+          "exact": {
+            "description": "Whether the value must equal the minimum/maximum (fixed length)",
+            "type": "boolean"
+          },
+          "format": {
+            "$ref": "#/components/schemas/ValidationFormat"
+          },
+          "inclusive": {
+            "description": "Whether the minimum or maximum is allowed itself",
+            "type": "boolean"
+          },
+          "maximum": {
+            "description": "Maximum, for too_big",
+            "format": "double",
+            "type": "number"
+          },
+          "message": {
+            "description": "English error message",
+            "type": "string"
+          },
+          "minimum": {
+            "description": "Minimum, for too_small",
+            "format": "double",
+            "type": "number"
+          },
+          "path": {
+            "description": "Path to the failed field, array indices as strings",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "code",
+          "message",
+          "path"
+        ],
         "type": "object"
       },
       "VersionCheckStateResponseDto": {
