@@ -1,5 +1,5 @@
 import { EXTENSION_NAMES } from 'src/constants.js';
-import { DatabaseExtension, VectorIndex } from 'src/enum.js';
+import { DatabaseExtension, DatabaseLock, VectorIndex } from 'src/enum.js';
 import { DatabaseService } from 'src/services/database.service.js';
 import type { VectorExtension } from 'src/types.js';
 import { envData, mockEnvData } from 'test/repositories/config.repository.mock.js';
@@ -298,6 +298,27 @@ describe(DatabaseService.name, () => {
       await expect(sut.onBootstrap()).resolves.toBeUndefined();
 
       expect(mocks.database.runMigrations).not.toHaveBeenCalled();
+    });
+
+    it('should check for schema drift only while holding the geodata import lock', async () => {
+      const heldLocks = new Set<DatabaseLock>();
+      let locksDuringDriftCheck = new Set<DatabaseLock>();
+      mocks.database.withLock.mockImplementation(async (lock, fn) => {
+        heldLocks.add(lock);
+        try {
+          return await fn();
+        } finally {
+          heldLocks.delete(lock);
+        }
+      });
+      mocks.database.getSchemaDrift.mockImplementation(() => {
+        locksDuringDriftCheck = new Set(heldLocks);
+        return Promise.resolve({ items: [], asSql: () => [], asHuman: () => [] });
+      });
+
+      await sut.onBootstrap();
+
+      expect(locksDuringDriftCheck).toContain(DatabaseLock.GeodataImport);
     });
 
     it(`should throw error if extension could not be created`, async () => {
