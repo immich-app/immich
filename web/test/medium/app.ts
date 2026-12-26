@@ -303,6 +303,7 @@ export const createApp = (page: Page, data: MockData) => {
 
     search: {
       backButton: controlBarBackButton,
+      mobileBackButton: page.getByRole('search').getByRole('button', { name: 'back', exact: true }),
     },
 
     userPicker: {
