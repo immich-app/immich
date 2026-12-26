@@ -36,7 +36,7 @@ import { mimeTypes } from 'src/utils/mime-types.js';
 import { batched, isFaceImportEnabled } from 'src/utils/misc.js';
 import { upsertTags } from 'src/utils/tag.js';
 import { Tasks } from 'src/utils/tasks.js';
-import { dimensionSchema, ratingSchema } from 'src/validation.js';
+import { dimensionSchema, latitudeSchema, longitudeSchema, ratingSchema } from 'src/validation.js';
 
 const POSTGRES_INT_MAX = 2_147_483_647;
 const POSTGRES_INT_MIN = -2_147_483_648;
@@ -251,15 +251,16 @@ export class MetadataService extends BaseService {
     const extracted = dimensions ?? { width: exifTags.ImageWidth, height: exifTags.ImageHeight };
     const width = getDimension(extracted.width);
     const height = getDimension(extracted.height);
-    let geo: ReverseGeocodeResult = { country: null, state: null, city: null },
-      latitude: number | null = null,
-      longitude: number | null = null;
-    if (this.hasGeo(exifTags)) {
-      latitude = Number(exifTags.GPSLatitude);
-      longitude = Number(exifTags.GPSLongitude);
+    let geo: ReverseGeocodeResult = { country: null, state: null, city: null };
+    let latitude = latitudeSchema.safeParse(Number(exifTags.GPSLatitude)).data ?? null;
+    let longitude = longitudeSchema.safeParse(Number(exifTags.GPSLongitude)).data ?? null;
+    if (latitude !== null && longitude !== null && (latitude !== 0 || longitude !== 0)) {
       if (reverseGeocoding.enabled) {
         geo = await this.mapRepository.reverseGeocode({ latitude, longitude });
       }
+    } else {
+      latitude = null;
+      longitude = null;
     }
 
     const tags = this.getTagList(exifTags);
@@ -1069,12 +1070,6 @@ export class MetadataService extends BaseService {
       localDateTime: localDateTime.toJSDate(),
       dateTimeOriginal: dateTimeOriginal.toJSDate(),
     };
-  }
-
-  private hasGeo(tags: ImmichTags) {
-    const lat = Number(tags.GPSLatitude);
-    const lng = Number(tags.GPSLongitude);
-    return !Number.isNaN(lat) && !Number.isNaN(lng) && (lat !== 0 || lng !== 0);
   }
 
   private getAutoStackId(tags: ImmichTags | null): string | null {
