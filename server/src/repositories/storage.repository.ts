@@ -15,6 +15,7 @@ import {
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { PassThrough, Readable, Writable } from 'node:stream';
+import { pipeline } from 'node:stream/promises';
 import { createGunzip, createGzip } from 'node:zlib';
 import { CrawlOptionsDto, MatchOptionsDto, WalkOptionsDto } from 'src/dtos/library.dto.js';
 import { LoggingRepository } from 'src/repositories/logging.repository.js';
@@ -68,8 +69,16 @@ export class StorageRepository {
     return fs.readdir(folder, { withFileTypes: true });
   }
 
-  copyFile(source: string, target: string) {
-    return fs.copyFile(source, target);
+  async copyFile(source: string, target: string) {
+    try {
+      await fs.copyFile(source, target);
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException)?.code !== 'EPERM') {
+        throw error;
+      }
+
+      await pipeline(createReadStream(source), createWriteStream(target));
+    }
   }
 
   stat(filepath: string) {
