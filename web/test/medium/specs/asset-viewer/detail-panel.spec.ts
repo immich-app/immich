@@ -303,13 +303,19 @@ test.describe('detail panel', () => {
     expect(api.updateAsset.calls).toHaveLength(1);
   });
 
-  for (const { name, viewers, visible } of [
-    { name: 'shows the owner in a shared album', viewers: [factory.user()], visible: true },
-    { name: 'hides the owner in an album only the user is in', viewers: [], visible: false },
+  for (const { name, ownAsset, viewers, visible } of [
+    { name: 'shows the owner in a shared album', ownAsset: false, viewers: [factory.user()], visible: true },
+    { name: 'shows the owner in an album only the user is in', ownAsset: false, viewers: [], visible: true },
+    {
+      name: 'hides the owner of the user asset in a shared album',
+      ownAsset: true,
+      viewers: [factory.user()],
+      visible: false,
+    },
   ]) {
     test(name, async ({ page, data, app }) => {
-      const partner = factory.user({ name: 'Partner Name' });
-      const asset = factory.asset({ ownerId: partner.id, owner: partner });
+      const owner = ownAsset ? data.user : factory.user({ name: 'Partner Name' });
+      const asset = factory.asset({ ownerId: owner.id, owner });
       const album = factory.album({ albumUsers: factory.albumUsers({ owner: data.user, viewers }) });
       data.addAssets(asset).addAlbums(album).addToAlbum(album.id, [asset]);
       await page.goto(Route.viewAlbumAsset({ albumId: album.id, assetId: asset.id }));
@@ -317,9 +323,22 @@ test.describe('detail panel', () => {
 
       await app.viewer.openDetailPanel();
 
-      await expect(app.viewer.detailPanel.getByText('Partner Name', { exact: true })).toHaveCount(visible ? 1 : 0);
+      await expect(app.viewer.detailPanel.getByText('shared_by', { exact: true })).toHaveCount(visible ? 1 : 0);
     });
   }
+
+  test('shows the owner of an asset opened outside an album', async ({ page, data, app }) => {
+    const partner = factory.user({ name: 'Partner Name' });
+    const asset = factory.asset({ ownerId: partner.id, owner: partner });
+    data.addAssets(asset);
+    await page.goto(Route.viewAsset({ id: asset.id }));
+    await app.viewer.waitForAsset(asset);
+
+    await app.viewer.openDetailPanel();
+
+    await expect(app.viewer.detailPanel.getByText('shared_by', { exact: true })).toBeVisible();
+    await expect(app.viewer.detailPanel.getByText('Partner Name', { exact: true })).toBeVisible();
+  });
 
   test('an update from another device is kept after moving away and back', async ({ page, data, api, app }) => {
     const [asset, next] = data.addTimeline({ years: 1 });
