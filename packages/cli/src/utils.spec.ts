@@ -1,8 +1,9 @@
+import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { mkdir, mkdtempDisposable, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, isAbsolute, join } from 'node:path';
-import { Batcher, CrawlOptions, crawl } from 'src/utils.js';
+import { Batcher, CrawlOptions, crawl, sha1 } from 'src/utils.js';
 import { Mock } from 'vitest';
 
 interface Test {
@@ -310,6 +311,24 @@ describe('crawl', () => {
         expect(actual.map((path) => readContent(path)).toSorted()).toEqual(expected.toSorted());
       });
     }
+  });
+});
+
+describe('sha1', () => {
+  it('should report progress while hashing', async () => {
+    await using root = await mkdtempDisposable(join(tmpdir(), 'immich-cli-'));
+    const filepath = join(root.path, 'large.bin');
+    const content = Buffer.alloc(1024 * 1024, 1);
+    await writeFile(filepath, content);
+
+    const progress: number[] = [];
+    const checksum = await sha1(filepath, (bytes) => {
+      progress.push(bytes);
+    });
+
+    expect(checksum).toBe(createHash('sha1').update(content).digest('hex'));
+    expect(progress.length).toBeGreaterThan(1);
+    expect(progress.reduce((sum, bytes) => sum + bytes, 0)).toBe(content.length);
   });
 });
 
