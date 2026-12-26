@@ -85,6 +85,11 @@
       return;
     }
 
+    if (terms.isFavorite !== undefined && terms.isFavorite !== isFavorite) {
+      removeResults(ids);
+      return;
+    }
+
     const updatedIds = new Set(ids);
     updateSearchResults(searchOptions.queryKey, (assets) =>
       assets.map((asset) => (updatedIds.has(asset.id) ? { ...asset, isFavorite } : asset)),
