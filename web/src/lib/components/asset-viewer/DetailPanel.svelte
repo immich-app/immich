@@ -14,6 +14,7 @@
   import { getPublicConfigQuery } from '#lib/queries/config-public.query.ts';
   import { QueryKeys } from '#lib/queries/query-keys.ts';
   import { Route } from '#lib/route.ts';
+  import { getAssetActions } from '#lib/services/asset.service.ts';
   import { locale } from '#lib/stores/preferences.store.ts';
   import { getAssetMediaUrl, truncateMiddle } from '#lib/utils.ts';
   import { delay, getDimensions } from '#lib/utils/asset-utils.ts';
@@ -21,7 +22,7 @@
   import { getCameraName } from '#lib/utils/camera-utils.ts';
   import { getParentPath } from '#lib/utils/tree-utils.ts';
   import { AssetMediaSize, type AlbumResponseDto, type AssetFaceResponseDto, type AssetResponseDto } from '@immich/sdk';
-  import { Icon, IconButton, Link, LoadingSpinner, Text } from '@immich/ui';
+  import { ActionButton, Icon, IconButton, Link, LoadingSpinner, Text } from '@immich/ui';
   import { mdiCamera, mdiCameraIris, mdiClose, mdiImageOutline, mdiInformationOutline } from '@mdi/js';
   import { onDestroy } from 'svelte';
   import { t } from 'svelte-i18n';
@@ -336,28 +337,34 @@
         <Text size="small" color="muted">{$t('appears_in')}</Text>
       </div>
       {#each albums as album (album.id)}
-        <a href={Route.viewAlbum(album)}>
-          <div class="flex items-center gap-4 pt-2 hover:cursor-pointer">
-            <div>
-              <img
-                alt={album.albumName}
-                class="size-12.5 rounded-sm object-cover"
-                src={album.albumThumbnailAssetId &&
-                  getAssetMediaUrl({ id: album.albumThumbnailAssetId, size: AssetMediaSize.Preview })}
-                draggable="false"
-              />
-            </div>
+        {@const { RemoveFromAlbum } = getAssetActions($t, asset, album)}
+        <div class="flex items-center justify-between">
+          <a href={Route.viewAlbum(album)}>
+            <div class="flex items-center gap-4 pt-2 hover:cursor-pointer">
+              <div>
+                <img
+                  alt={album.albumName}
+                  class="size-12.5 rounded-sm object-cover"
+                  src={album.albumThumbnailAssetId &&
+                    getAssetMediaUrl({ id: album.albumThumbnailAssetId, size: AssetMediaSize.Preview })}
+                  draggable="false"
+                />
+              </div>
 
-            <div class="my-auto">
-              <p class="dark:text-immich-dark-primary">{album.albumName}</p>
-              <div class="flex flex-col gap-0 text-sm">
-                <div>
-                  <AlbumListItemDetails {album} />
+              <div class="my-auto">
+                <p class="dark:text-immich-dark-primary">{album.albumName}</p>
+                <div class="flex flex-col gap-0 text-sm">
+                  <div>
+                    <AlbumListItemDetails {album} />
+                  </div>
                 </div>
               </div>
             </div>
-          </div>
-        </a>
+          </a>
+          {#if RemoveFromAlbum.$if?.()}
+            <ActionButton action={RemoveFromAlbum} />
+          {/if}
+        </div>
       {/each}
     </section>
   {/if}
