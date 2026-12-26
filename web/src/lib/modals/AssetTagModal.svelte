@@ -144,7 +144,7 @@
         .filter((tag) => !fullTagIds.has(tag.id))
         .map((tag) => ({ id: tag.id, label: tag.value, value: tag.id }))}
       placeholder={$t('search_tags')}
-      forceFocus={isReady && assignedCounts.size === 0}
+      forceFocus={isReady}
     />
   </div>
   <section class="flex flex-wrap gap-1 pt-2">
