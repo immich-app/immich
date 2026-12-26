@@ -9283,7 +9283,8 @@ export enum SyncRequestType {
     AssetFacesV2 = "AssetFacesV2",
     AssetFacesV3 = "AssetFacesV3",
     UserMetadataV1 = "UserMetadataV1",
-    PendingResetV1 = "PendingResetV1"
+    PendingResetV1 = "PendingResetV1",
+    PendingResetV2 = "PendingResetV2"
 }
 export enum AssetOrderBy {
     TakenAt = "takenAt",
@@ -9311,7 +9312,8 @@ export enum ServerFeatureLevel {
     Passkeys = 2,
     SyncPendingReset = 3,
     AlbumPinning = 4,
-    ResumableUploads = 5
+    ResumableUploads = 5,
+    SyncPendingResetV2 = 6
 }
 export enum UserMetadataKey {
     Preferences = "preferences",

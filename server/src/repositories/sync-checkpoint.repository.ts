@@ -24,7 +24,7 @@ export class SyncCheckpointRepository {
   getPendingResets(sessionId: string, trx?: TransactionHandle) {
     return (trx?.unwrap() ?? this.db)
       .selectFrom('session_sync_checkpoint')
-      .select('type')
+      .select(['type', 'updateId'])
       .where('sessionId', '=', sessionId)
       .where('isPendingReset', '=', sql.lit(true))
       .execute();
@@ -63,13 +63,14 @@ export class SyncCheckpointRepository {
       .execute();
   }
 
-  @GenerateSql({ params: [DummyValue.UUID, SyncEntityType.AssetOcrV1] })
-  deletePendingReset(sessionId: string, type: SyncEntityType) {
+  @GenerateSql({ params: [DummyValue.UUID, SyncEntityType.AssetOcrV1, DummyValue.UUID] })
+  deletePendingReset(sessionId: string, type: SyncEntityType, updateId?: string) {
     return this.db
       .deleteFrom('session_sync_checkpoint')
       .where('sessionId', '=', sessionId)
       .where('type', '=', type)
       .where('isPendingReset', '=', sql.lit(true))
+      .$if(!!updateId, (qb) => qb.where('updateId', '=', updateId!))
       .execute();
   }
 

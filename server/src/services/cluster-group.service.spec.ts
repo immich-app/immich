@@ -91,10 +91,15 @@ describe(ClusterGroupService.name, () => {
       mocks.clusterGroup.searchRequests.mockImplementation(({ clusterGroupId } = {}) =>
         Promise.resolve(requests.get(clusterGroupId!)!),
       );
+      mocks.clusterGroup.moveUser.mockResolvedValue();
       mocks.clusterGroup.deleteRequest.mockResolvedValue();
 
       await sut.acceptRequest(AuthFactory.create(user), request.id);
 
+      expect(mocks.clusterGroup.moveUser).toHaveBeenCalledExactlyOnceWith({
+        userId: user.id,
+        clusterGroupId: newGroupId,
+      });
       expectResourceEvents(
         mocks,
         {
@@ -112,6 +117,7 @@ describe(ClusterGroupService.name, () => {
         sut.acceptRequest(AuthFactory.create(), ClusterGroupRequestFactory.create().id),
       ).rejects.toBeInstanceOf(BadRequestException);
 
+      expect(mocks.clusterGroup.moveUser).not.toHaveBeenCalled();
       expect(mocks.resource.send).not.toHaveBeenCalled();
     });
   });
@@ -155,13 +161,20 @@ describe(ClusterGroupService.name, () => {
       const { id: clusterGroupId } = ClusterGroupFactory.create();
       const [user, member] = [UserFactory.create({ clusterGroupId }), UserFactory.create({ clusterGroupId })];
       const request = ClusterGroupRequestFactory.create({ clusterGroupId });
+      const newGroup = ClusterGroupFactory.create();
       mocks.access.clusterGroup.checkOwnerAccess.mockResolvedValue(new Set([clusterGroupId]));
       mocks.clusterGroup.hasOtherMembers.mockResolvedValue(true);
+      mocks.clusterGroup.create.mockResolvedValue(newGroup);
+      mocks.clusterGroup.moveUser.mockResolvedValue();
       mocks.clusterGroup.getUsers.mockResolvedValue([user, member]);
       mocks.clusterGroup.searchRequests.mockResolvedValue([request]);
 
       await sut.leave(AuthFactory.create(user), clusterGroupId);
 
+      expect(mocks.clusterGroup.moveUser).toHaveBeenCalledExactlyOnceWith({
+        userId: user.id,
+        clusterGroupId: newGroup.id,
+      });
       expectResourceEvents(
         mocks,
         { userIds: [user.id, member.id, request.userId], changed: [Resource.clusterGroup({ id: clusterGroupId })] },
@@ -178,6 +191,7 @@ describe(ClusterGroupService.name, () => {
 
       await expect(sut.leave(AuthFactory.create(user), clusterGroupId)).rejects.toBeInstanceOf(BadRequestException);
 
+      expect(mocks.clusterGroup.moveUser).not.toHaveBeenCalled();
       expect(mocks.resource.send).not.toHaveBeenCalled();
     });
   });

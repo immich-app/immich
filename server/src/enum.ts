@@ -1114,6 +1114,7 @@ export enum SyncRequestType {
   AssetFacesV3 = 'AssetFacesV3',
   UserMetadataV1 = 'UserMetadataV1',
   PendingResetV1 = 'PendingResetV1',
+  PendingResetV2 = 'PendingResetV2',
 }
 
 export const SyncRequestTypeSchema = z
@@ -1375,6 +1376,7 @@ export enum ServerFeatureLevel {
   SyncPendingReset = 3,
   AlbumPinning = 4,
   ResumableUploads = 5,
+  SyncPendingResetV2 = 6,
 }
 
 export const ServerFeatureLevelSchema = z
