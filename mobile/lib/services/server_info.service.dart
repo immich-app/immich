@@ -11,6 +11,7 @@ import 'package:immich_mobile/providers/api.provider.dart';
 import 'package:immich_mobile/providers/infrastructure/db.provider.dart';
 import 'package:immich_mobile/services/api.service.dart';
 import 'package:immich_mobile/utils/debug_print.dart';
+import 'package:openapi/api.dart';
 
 final serverInfoServiceProvider = Provider(
   (ref) => ServerInfoService(ref.watch(apiServiceProvider), ref.watch(driftProvider).backupRepository),
@@ -66,6 +67,24 @@ class ServerInfoService {
       }
     } catch (e) {
       dPrint(() => "Error [getServerConfig] $e");
+    }
+    return null;
+  }
+
+  Future<PublicConfigDto?> getPublicConfig() async {
+    try {
+      return await _apiService.configPublicApi.getPublicConfig();
+    } catch (e) {
+      dPrint(() => "Error [getPublicConfig] $e");
+    }
+    return null;
+  }
+
+  Future<UserConfigDto?> getUserConfig() async {
+    try {
+      return await _apiService.configUserApi.getUserConfig();
+    } catch (e) {
+      dPrint(() => "Error [getUserConfig] $e");
     }
     return null;
   }

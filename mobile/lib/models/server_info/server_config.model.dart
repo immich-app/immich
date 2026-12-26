@@ -20,4 +20,12 @@ abstract class ServerConfig with _$ServerConfig {
     mapDarkStyleUrl: dto.mapDarkStyleUrl,
     mapLightStyleUrl: dto.mapLightStyleUrl,
   );
+
+  factory ServerConfig.fromUserConfig(UserConfigDto dto) => ServerConfig(
+    trashDays: dto.trash.days,
+    oauthButtonText: dto.oauth.buttonText,
+    externalDomain: dto.server.externalDomain,
+    mapDarkStyleUrl: dto.map.darkStyle,
+    mapLightStyleUrl: dto.map.lightStyle,
+  );
 }

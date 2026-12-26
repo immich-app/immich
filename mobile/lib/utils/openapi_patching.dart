@@ -42,7 +42,9 @@ final Map<String, Map<String, Object?>> openApiPatches = {
       lightStyle: 'https://tiles.immich.cloud/v1/style/light.json',
       darkStyle: 'https://tiles.immich.cloud/v1/style/dark.json',
     ).toJson(),
-    'ffmpeg': PublicConfigFFmpegDto(realtime: PublicConfigFFmpegRealtimeDto(enabled: false)).toJson(),
+    'ffmpeg': {
+      'realtime': {'enabled': false},
+    },
     'passkey': {'enabled': false},
   },
   'ServerConfigDto': {
@@ -76,10 +78,10 @@ final Map<String, Map<String, Object?>> openApiPatches = {
   },
   'AdminConfigNightlyTasksDto': {'removeStaleUploads': true},
   'UserConfigDto': {
-    'notifications': UserConfigNotificationsDto(
-      smtp: UserConfigSmtpDto(enabled: false),
-      apprise: UserConfigAppriseDto(enabled: false),
-    ).toJson(),
+    'notifications': {
+      'smtp': {'enabled': false},
+      'apprise': {'enabled': false},
+    },
     'passkey': {'enabled': false},
   },
   'UserConfigNotificationsDto': {
