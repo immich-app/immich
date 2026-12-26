@@ -2356,6 +2356,7 @@
   "upload_finished": "Upload finished",
   "upload_progress": "Remaining {remaining, number} - Processed {processed, number}/{total, number}",
   "upload_skipped_duplicates": "Skipped {count, plural, one {# duplicate asset} other {# duplicate assets}}",
+  "upload_skipped_unsupported": "Skipped {count, plural, one {# file} other {# files}} with an unsupported file type",
   "upload_status_duplicates": "Duplicates",
   "upload_status_errors": "Errors",
   "upload_status_uploaded": "Uploaded",

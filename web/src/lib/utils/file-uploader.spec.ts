@@ -8,6 +8,7 @@ import { factory } from '#test/unit/factories.ts';
 import { test } from '#test/unit/fixtures.ts';
 import { setPage } from '#test/unit/mocks/app-state.svelte.ts';
 import { AssetMediaStatus, AssetUploadAction, type AssetMediaResponseDto } from '@immich/sdk';
+import { toastManager } from '@immich/ui';
 import { get } from 'svelte/store';
 import { beforeEach, describe, expect, vi } from 'vitest';
 import { fileUploadHandler, openFilePicker } from './file-uploader';
@@ -108,6 +109,18 @@ describe('fileUploader error handling', () => {
     const [item] = get(uploadAssetsStore);
     expect(item.state).toBe(UploadState.DONE);
     expect(api.checkBulkUpload).not.toHaveBeenCalled();
+  });
+
+  test('warns once for many unsupported files', async () => {
+    const warning = vi.spyOn(toastManager, 'warning');
+    vi.mocked(uploadRequest).mockResolvedValue({ status: 201, data: mockUploadResponse });
+    const sidecars = Array.from({ length: 3 }, (_, i) => new File(['{}'], `${i}.json`, { type: 'application/json' }));
+
+    await fileUploadHandler({ files: [...sidecars, newFile()] });
+
+    expect(warning).toHaveBeenCalledTimes(1);
+    expect(warning).toHaveBeenCalledWith('upload_skipped_unsupported', { timeout: 10_000 });
+    expect(get(uploadAssetsStore).length).toBe(1);
   });
 
   test('should suppress errors on logout', async () => {
