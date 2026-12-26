@@ -341,6 +341,7 @@ class SharedLinkEditPage extends HookConsumerWidget {
         return;
       }
       ref.invalidate(sharedLinksStateProvider);
+      ref.invalidate(albumSharedLinksProvider);
 
       await ref.read(serverInfoProvider.notifier).getServerConfig();
       if (!context.mounted) {
@@ -421,6 +422,7 @@ class SharedLinkEditPage extends HookConsumerWidget {
         return;
       }
       ref.invalidate(sharedLinksStateProvider);
+      ref.invalidate(albumSharedLinksProvider);
       await context.maybePop();
     }
 
@@ -433,6 +435,7 @@ class SharedLinkEditPage extends HookConsumerWidget {
           onOk: () async {
             await ref.read(sharedLinkServiceProvider).deleteSharedLink(existingLink!.id);
             ref.invalidate(sharedLinksStateProvider);
+            ref.invalidate(albumSharedLinksProvider);
             if (context.mounted) {
               await context.maybePop();
             }

@@ -25,3 +25,12 @@ class SharedLinksNotifier extends StateNotifier<AsyncValue<List<SharedLink>>> {
 final sharedLinksStateProvider = StateNotifierProvider<SharedLinksNotifier, AsyncValue<List<SharedLink>>>((ref) {
   return SharedLinksNotifier(ref.watch(sharedLinkServiceProvider));
 });
+
+final albumSharedLinksProvider = FutureProvider.autoDispose.family<List<SharedLink>, String>((ref, albumId) async {
+  final result = await ref.watch(sharedLinkServiceProvider).getAllSharedLinks(albumId: albumId);
+  return result.when(
+    data: (links) => links,
+    error: (error, stackTrace) => Error.throwWithStackTrace(error, stackTrace),
+    loading: () => const [],
+  );
+});
