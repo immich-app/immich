@@ -296,6 +296,7 @@ class SyncStreamService {
         final requestType = data.cast<SyncPendingResetV1>().single.type;
         return switch (requestType) {
           SyncRequestType.assetOcrV1 => _syncStreamRepository.resetAssetOcrV1(),
+          SyncRequestType.assetFacesV3 => _syncStreamRepository.resetAssetFacesV3(),
           _ => throw UnsupportedError("Cannot reset $requestType"),
         };
       case SyncEntityType.memoryV1:

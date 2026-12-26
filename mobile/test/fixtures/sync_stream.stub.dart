@@ -119,6 +119,25 @@ abstract final class SyncStreamStub {
     ack: "sync-complete-ack",
   );
 
+  static SyncEvent assetFaceV3(String id) => SyncEvent(
+    type: SyncEntityType.assetFaceV3,
+    data: SyncAssetFaceV3(
+      assetId: "asset-1",
+      boundingBoxX1: 1,
+      boundingBoxX2: 2,
+      boundingBoxY1: 1,
+      boundingBoxY2: 2,
+      deletedAt: null,
+      id: id,
+      imageHeight: 10,
+      imageWidth: 10,
+      isVisible: true,
+      personId: "person-1",
+      sourceType: "machine-learning",
+    ),
+    ack: id,
+  );
+
   static SyncEvent assetTrashed({
     required String id,
     required String checksum,

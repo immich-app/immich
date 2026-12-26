@@ -291,17 +291,25 @@ void main() {
     expect(onDataCallCount, 0);
   });
 
-  for (final (supported, matcher) in [(true, contains('PendingResetV1')), (false, isNot(contains('PendingResetV1')))]) {
-    test('streamChanges pending reset opt-in when supported is $supported', () async {
+  for (final (featureLevel, expected) in [
+    (2, <String>[]),
+    (3, ['PendingResetV1']),
+    (5, ['PendingResetV1']),
+    (6, ['PendingResetV2']),
+  ]) {
+    test('streamChanges requests $expected from a server with feature level $featureLevel', () async {
       final future = streamChanges(
         (_, _, _) async {},
-        ServerVersion(major: 2, minor: 5, patch: 0, supportsSyncPendingReset: supported),
+        ServerVersion.fromDto(
+          ServerVersionResponseDto(major: 4, minor: 0, patch_: 0, prerelease: null, featureLevel: featureLevel),
+        ),
       );
       await responseStreamController.close();
       await future;
 
       final request = verify(() => mockHttpClient.send(captureAny())).captured.single as http.Request;
-      expect((jsonDecode(request.body) as Map)['types'], matcher);
+      final types = (jsonDecode(request.body) as Map)['types'] as List;
+      expect(types.where((type) => (type as String).startsWith('PendingReset')), expected);
     });
   }
 }
