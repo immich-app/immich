@@ -6,6 +6,7 @@ import { factory } from '#test/unit/factories.ts';
 import { test } from '#test/unit/fixtures.ts';
 import type { Mock } from '#test/unit/mocks/mock.ts';
 import {
+  AssetOrder,
   AssetOrderBy,
   AssetVisibility,
   type AssetResponseDto,
@@ -590,6 +591,104 @@ describe('TimelineManager', () => {
 
       expect(timelineManager.assetCount).toEqual(1);
       expect(timelineManager.months[0].getFirstAsset().isFavorite).toEqual(true);
+    });
+  });
+
+  describe('AssetsUpdate date changes', () => {
+    test('reloads album timeline when dateTimeOriginal changes for a loaded asset', async ({ api }) => {
+      const timelineManager = new TimelineManager();
+      const first = deriveLocalDateTimeFromFileCreatedAt(
+        factory.timelineAsset({
+          fileCreatedAt: { year: 2026, month: 6, day: 20, hour: 12, minute: 0, second: 0, millisecond: 0 },
+        }),
+      );
+      const second = deriveLocalDateTimeFromFileCreatedAt(
+        factory.timelineAsset({
+          fileCreatedAt: { year: 2026, month: 6, day: 10, hour: 12, minute: 0, second: 0, millisecond: 0 },
+        }),
+      );
+
+      let buckets = [{ timeBucket: '2026-06-01T00:00:00.000Z', count: 2 }];
+      let orderedIds = [first.id, second.id];
+      let orderedDates = ['2026-06-20T12:00:00.000Z', '2026-06-10T12:00:00.000Z'];
+
+      api.on({
+        getTimeBuckets: () => ({ json: buckets }),
+        getTimeBucket: () => ({
+          json: {
+            id: orderedIds,
+            ownerId: [first.ownerId, second.ownerId],
+            ratio: [1, 1],
+            thumbhash: [null, null],
+            createdAt: orderedDates,
+            fileCreatedAt: orderedDates,
+            localOffsetHours: [0, 0],
+            isFavorite: [false, false],
+            isTrashed: [false, false],
+            isImage: [true, true],
+            duration: [null, null],
+            projectionType: [null, null],
+            livePhotoVideoId: [null, null],
+            city: [null, null],
+            country: [null, null],
+            visibility: [AssetVisibility.Timeline, AssetVisibility.Timeline],
+            stack: [null, null],
+          },
+        }),
+      });
+
+      await timelineManager.updateViewport({ width: 1588, height: 1000 });
+      await timelineManager.updateOptions({ albumId: 'album-id', order: AssetOrder.Desc });
+      await timelineManager.loadTimelineMonth({ year: 2026, month: 6 }, { cancelable: false });
+
+      expect(timelineManager.months[0].getAssets().map((asset) => asset.id)).toEqual([first.id, second.id]);
+
+      buckets = [{ timeBucket: '2026-06-01T00:00:00.000Z', count: 2 }];
+      orderedIds = [second.id, first.id];
+      orderedDates = ['2026-06-10T12:00:00.000Z', '2026-06-05T12:00:00.000Z'];
+
+      eventManager.emit('AssetsUpdate', { ids: [first.id], dateTimeOriginal: '2026-06-05T12:00:00.000Z' });
+
+      await vi.waitFor(() => {
+        expect(timelineManager.months[0]?.getAssets().map((asset) => asset.id)).toEqual([second.id, first.id]);
+      });
+
+      timelineManager.destroy();
+    });
+
+    test('reloads album timeline when dateTimeRelative or timeZone changes', async ({ api }) => {
+      const timelineManager = new TimelineManager();
+      const asset = deriveLocalDateTimeFromFileCreatedAt(
+        factory.timelineAsset({
+          fileCreatedAt: { year: 2026, month: 6, day: 20, hour: 12, minute: 0, second: 0, millisecond: 0 },
+        }),
+      );
+
+      api.on({ getTimeBuckets: () => ({ json: [] }) });
+
+      await timelineManager.updateViewport({ width: 1588, height: 1000 });
+      await timelineManager.updateOptions({ albumId: 'album-id', order: AssetOrder.Desc });
+      timelineManager.upsertAssets([asset]);
+
+      const refresh = vi.spyOn(timelineManager, 'refresh');
+      eventManager.emit('AssetsUpdate', { ids: [asset.id], dateTimeRelative: 60, timeZone: 'UTC' });
+
+      expect(refresh).toHaveBeenCalledTimes(1);
+      timelineManager.destroy();
+    });
+
+    test('ignores date updates for assets not present in the timeline', async ({ api }) => {
+      const timelineManager = new TimelineManager();
+      api.on({ getTimeBuckets: () => ({ json: [] }) });
+
+      await timelineManager.updateViewport({ width: 1588, height: 1000 });
+      await timelineManager.updateOptions({ albumId: 'album-id', order: AssetOrder.Desc });
+
+      const refresh = vi.spyOn(timelineManager, 'refresh');
+      eventManager.emit('AssetsUpdate', { ids: ['unrelated-asset-id'], dateTimeOriginal: '2026-06-05T12:00:00.000Z' });
+
+      expect(refresh).not.toHaveBeenCalled();
+      timelineManager.destroy();
     });
   });
 
