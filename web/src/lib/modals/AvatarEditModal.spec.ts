@@ -33,7 +33,7 @@ test('removes the profile picture when setting the avatar color', async ({ data,
 });
 
 test('stays open when setting the avatar color fails', async ({ settle, api, app, logger }) => {
-  api.on({ updateMyUser: () => ({ status: 500, json: { message: 'Server error', statusCode: 500 } }) });
+  api.on({ updateMyUser: () => ({ status: 500, json: { message: 'Server error' } }) });
   await authManager.load();
   const onClose = vi.fn();
   await render(AvatarEditModal, { onClose });

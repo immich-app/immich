@@ -27,11 +27,11 @@
   "keywords": [],
   "author": "",
   "license": "GNU Affero General Public License version 3",
-  "packageManager": "pnpm@12.26.0",
+  "packageManager": "pnpm@12.30.1",
   "devDependencies": {
     "@extism/js-pdk": "^1.1.1",
     "@immich/sdk": "workspace:*",
-    "@types/node": "^26.6.11",
+    "@types/node": "^26.6.12",
     "esbuild": "^0.28.0",
     "tsc-alias": "1.9.12",
     "typescript": "^7.0.0"

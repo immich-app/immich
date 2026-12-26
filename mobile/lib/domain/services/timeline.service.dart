@@ -52,6 +52,9 @@ class TimelineFactory {
 
   TimelineService main(List<String> timelineUsers) => TimelineService(_timelineRepository.main(timelineUsers, groupBy));
 
+  TimelineService mainWithAllLocalAssets(List<String> timelineUsers) =>
+      TimelineService(_timelineRepository.mainWithAllLocalAssets(timelineUsers, groupBy));
+
   TimelineService localAlbum({required String albumId}) =>
       TimelineService(_timelineRepository.localAlbum(albumId, groupBy));
 
@@ -72,7 +75,8 @@ class TimelineFactory {
 
   TimelineService video(String userId) => TimelineService(_timelineRepository.video(userId, groupBy));
 
-  TimelineService place(String place) => TimelineService(_timelineRepository.place(place, groupBy));
+  TimelineService place(String userId, String place) =>
+      TimelineService(_timelineRepository.place(userId, place, groupBy));
 
   TimelineService person(String userId, String personId) =>
       TimelineService(_timelineRepository.person(userId, personId, groupBy));

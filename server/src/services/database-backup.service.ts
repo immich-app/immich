@@ -161,14 +161,7 @@ export class DatabaseBackupService {
       databaseUsername = databaseConfig.username;
       databasePassword = databaseConfig.password;
 
-      args.push(
-        '--username',
-        databaseUsername,
-        '--host',
-        databaseConfig.host,
-        '--port',
-        databaseConfig.port.toString(),
-      );
+      args.push('--username', databaseUsername, '--host', databaseConfig.host, '--port', String(databaseConfig.port));
 
       switch (bin) {
         case 'pg_dump': {
@@ -276,7 +269,7 @@ export class DatabaseBackupService {
   private async getCompressionCommand() {
     if (await this.processRepository.isCommandAvailable('pigz')) {
       const processes = Math.min(Math.max(Math.floor(this.processRepository.availableParallelism() * 0.75), 1), 32);
-      return { command: 'pigz', args: ['--rsyncable', '--processes', processes.toString()] };
+      return { command: 'pigz', args: ['--rsyncable', '--processes', String(processes)] };
     }
 
     return { command: 'gzip', args: ['--rsyncable'] };
@@ -607,7 +600,7 @@ function createSqlProgressStreams(cb: (progress: number) => void) {
   return [source, sink] as const;
 }
 
-function createSqlOwnerTransformStream(databaseUsername: string) {
+export function createSqlOwnerTransformStream(databaseUsername: string) {
   const OWNER_MARKER_START = new TextEncoder().encode('OWNER TO ');
   const DATA_MARKER_START = new TextEncoder().encode('FROM stdin');
   const LINE_END = new TextEncoder().encode(';');
@@ -631,15 +624,15 @@ function createSqlOwnerTransformStream(databaseUsername: string) {
           if (replacingOwner) {
             if (result[index] === LINE_END[0]) {
               result = Buffer.concat([result.slice(0, index), owner.slice(replacingOwnerIndex), result.slice(index)]);
-              replacingOwnerIndex = owner.length;
-            } else {
+              replacingOwner = false;
+            } else if (replacingOwnerIndex < owner.length) {
               result[index] = owner[replacingOwnerIndex];
               replacingOwnerIndex++;
+            } else {
+              result = Buffer.concat([result.slice(0, index), result.slice(index + 1)]);
+              index--;
+              continue;
             }
-          }
-
-          if (replacingOwnerIndex === owner.length) {
-            replacingOwner = false;
           }
 
           if (result[index] === OWNER_MARKER_START[ownerSequenceIndex]) {

@@ -255,7 +255,7 @@ test('adds the remaining partners when one fails', async ({ data, router, render
   api.on({
     createPartner: ({ body }) =>
       body.sharedWithId === alice.id
-        ? { status: 400, json: { message: 'Partner failed', statusCode: 400 } }
+        ? { status: 400, json: { message: 'Partner failed' } }
         : { status: 201, json: data.createPartner(body.sharedWithId) },
   });
   await router.goto(Route.userSettings({ isOpen: OpenQueryParam.SHARING }));
@@ -459,7 +459,7 @@ test('saves the profile', async ({ router, render, settle, api, app }) => {
 
 test('keeps the edited profile when saving fails', async ({ data, router, render, settle, api, app, logger }) => {
   data.user.name = 'Alice';
-  api.on({ updateMyUser: () => ({ status: 400, json: { message: 'Email already in use', statusCode: 400 } }) });
+  api.on({ updateMyUser: () => ({ status: 400, json: { message: 'Email already in use' } }) });
   await router.goto(Route.userSettings());
   await render(Page, load);
   await app.settings.section('account').click();
@@ -491,7 +491,7 @@ test('saves the download settings', async ({ router, render, settle, api, app })
 });
 
 test('keeps the download settings when saving fails', async ({ router, render, settle, api, app, logger }) => {
-  api.on({ updateMyPreferences: () => ({ status: 500, json: { message: 'Server error', statusCode: 500 } }) });
+  api.on({ updateMyPreferences: () => ({ status: 500, json: { message: 'Server error' } }) });
   await router.goto(Route.userSettings());
   await render(Page, load);
   await app.settings.section('download_settings').click();
@@ -535,7 +535,7 @@ test('saves the feature settings', async ({ router, render, settle, api, app }) 
 });
 
 test('keeps the feature settings when saving fails', async ({ router, render, settle, api, app, logger }) => {
-  api.on({ updateMyPreferences: () => ({ status: 500, json: { message: 'Server error', statusCode: 500 } }) });
+  api.on({ updateMyPreferences: () => ({ status: 500, json: { message: 'Server error' } }) });
   await router.goto(Route.userSettings());
   await render(Page, load);
   await app.settings.section('features').click();
@@ -579,7 +579,7 @@ test('saves the notification settings', async ({ router, render, settle, api, ap
 });
 
 test('keeps the notification settings when saving fails', async ({ router, render, settle, api, app, logger }) => {
-  api.on({ updateMyPreferences: () => ({ status: 500, json: { message: 'Server error', statusCode: 500 } }) });
+  api.on({ updateMyPreferences: () => ({ status: 500, json: { message: 'Server error' } }) });
   await router.goto(Route.userSettings());
   await render(Page, load);
   await app.settings.section('notifications ').click();
@@ -626,7 +626,7 @@ test('changes the password', async ({ router, render, settle, api, app }) => {
 });
 
 test('keeps the password form when changing fails', async ({ router, render, settle, api, app, logger }) => {
-  api.on({ changePassword: () => ({ status: 400, json: { message: 'Wrong password', statusCode: 400 } }) });
+  api.on({ changePassword: () => ({ status: 400, json: { message: 'Wrong password' } }) });
   await router.goto(Route.userSettings());
   await render(Page, load);
   await app.settings.section('password').click();
@@ -752,7 +752,7 @@ test('shows the supporter badge', async ({ data, router, render, settle, api, ap
 
 test('shows an error when linking the OAuth account fails', async ({ data, router, render, settle, api, logger }) => {
   data.userConfig.oauth.enabled = true;
-  api.on({ linkOAuthAccount: () => ({ status: 400, json: { message: 'Bad request', statusCode: 400 } }) });
+  api.on({ linkOAuthAccount: () => ({ status: 400, json: { message: 'Bad request' } }) });
   const path = location.pathname;
   history.replaceState({}, '', '?code=oauth-code&state=oauth-state');
 
@@ -780,7 +780,7 @@ test('keeps the OAuth account linked when unlinking fails', async ({
 }) => {
   data.user.oauthId = 'oauth-user';
   data.userConfig.oauth.enabled = true;
-  api.on({ unlinkOAuthAccount: () => ({ status: 400, json: { message: 'Bad request', statusCode: 400 } }) });
+  api.on({ unlinkOAuthAccount: () => ({ status: 400, json: { message: 'Bad request' } }) });
   await router.goto(Route.userSettings({ isOpen: OpenQueryParam.OAUTH }));
   await render(Page, load);
 

@@ -13,12 +13,17 @@ export const createApp = (page: Page, data: MockData) => {
   const button = (name: string) => page.getByRole('button', { name, exact: true });
   const labelled = (name: string) => page.getByLabel(name, { exact: true });
 
+  const loginEmailInput = labelled('email');
+  const loginPasswordInput = labelled('password');
+  const loginSubmitButton = button('to_login');
+
   const viewer = createViewer(page);
   const card = (link: { key: string }) => page.locator(`a[href="${Route.viewSharedLink(link)}"]`);
   const memoryRoot = page.getByTestId('memory-viewer');
   const memoryGallery = page.getByTestId('memory-gallery');
   const dialog = page.getByRole('dialog');
   const sidebar = page.getByTestId('sidebar-parent');
+  const controlBarBackButton = page.getByTestId('control-bar').getByLabel('Close');
   const accountButton = page.getByRole('button').and(page.getByTitle(/\(.+@.+\)$/));
   const purchasePanel = dialog.filter({
     has: page.getByRole('heading', { name: 'purchase_panel_title', exact: true }),
@@ -139,7 +144,7 @@ export const createApp = (page: Page, data: MockData) => {
     },
 
     album: {
-      backButton: page.getByTestId('control-bar').getByLabel('Close'),
+      backButton: controlBarBackButton,
       summary: page.getByTestId('album-details'),
       selectPhotosButton: button('select_photos'),
       mapButton: labelled('map'),
@@ -187,7 +192,7 @@ export const createApp = (page: Page, data: MockData) => {
       dialogThumbnail: (name: string) => dialog.getByRole('img', { name, exact: true }),
       face: (name: string) => page.getByRole('button').filter({ has: page.getByText(name, { exact: true }) }),
       swapMergeDirectionButton: button('swap_merge_direction'),
-      backButton: page.getByTestId('control-bar').getByLabel('Close'),
+      backButton: controlBarBackButton,
     },
 
     people: {
@@ -269,6 +274,7 @@ export const createApp = (page: Page, data: MockData) => {
 
     navbar: {
       logoLink: link('Immich logo'),
+      searchInput: labelled('search_your_photos'),
       avatar: accountButton,
       avatarImage: accountButton.getByRole('img'),
       editAvatarButton: button('edit_avatar'),
@@ -285,6 +291,18 @@ export const createApp = (page: Page, data: MockData) => {
     login: {
       oauthButton: button(data.publicConfig.oauth.buttonText),
       passkeyButton: button('login_with_passkey'),
+      emailInput: loginEmailInput,
+      passwordInput: loginPasswordInput,
+      submitButton: loginSubmitButton,
+      signIn: async ({ email, password }: { email: string; password: string }) => {
+        await loginEmailInput.fill(email);
+        await loginPasswordInput.fill(password);
+        await loginSubmitButton.click();
+      },
+    },
+
+    search: {
+      backButton: controlBarBackButton,
     },
 
     userPicker: {
@@ -376,9 +394,13 @@ const createTimeline = (page: Page, data: MockData) => {
       // TODO: wire the app translations into the @immich/ui ControlBar so this can target the `close` key
       closeButton: page.getByTestId('control-bar').getByLabel('Close'),
 
+      menuButton: page.getByLabel('menu', { exact: true }),
+      menuItem: (name: string) => page.getByRole('menuitem', { name, exact: true }),
+
       archive: () => menuItem('to_archive'),
       unarchive: () => menuItem('unarchive'),
       trash: () => menuItem('delete'),
+      permanentlyDelete: () => menuItem('permanently_delete'),
       changeDate: () => menuItem('change_date'),
       changeDescription: () => menuItem('change_description'),
       changeLocation: () => menuItem('change_location'),
@@ -410,6 +432,7 @@ const createTimeline = (page: Page, data: MockData) => {
     changeDate: {
       dateInput: page.getByLabel('date_and_time', { exact: true }),
       timezoneInput: page.getByLabel('timezone', { exact: true }),
+      clearTimezoneButton: page.getByRole('dialog').getByRole('button', { name: 'clear_value', exact: true }),
       offsetSwitch: page.getByTestId('edit-by-offset-switch'),
       daysInput: page.getByPlaceholder('days', { exact: true }),
       hoursInput: page.getByPlaceholder('hours', { exact: true }),
@@ -629,6 +652,7 @@ const createViewer = (page: Page) => {
 
     openSlideshow: () => moreMenuItem('slideshow'),
     download: () => moreMenuItem('download'),
+    removeFromAlbum: () => moreMenuItem('remove_from_album'),
     viewInTimeline: () => moreMenuItem('view_in_timeline'),
     viewInTimelineWithKeyboard: () => moreMenuItemWithKeyboard('view_in_timeline'),
     archive: () => moreMenuItem('to_archive'),
@@ -643,6 +667,7 @@ const createViewer = (page: Page) => {
     restore: () => moreMenuItem('restore'),
     setFeaturedPhoto: () => moreMenuItem('set_as_featured_photo'),
     personThumbnail: (name: string) => detailPanel.getByRole('img', { name, exact: true }),
+    searchLink: (name: string) => detailPanel.getByRole('link', { name, exact: true }),
     setProfilePicture: () => moreMenuItem('set_as_profile_picture'),
     runJob: (name: string) => moreMenuItem(name),
 

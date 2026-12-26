@@ -97,6 +97,19 @@ test.describe('shared link', () => {
     expect(api.getTimeBucket).toHaveBeenCalledWith({ params });
   });
 
+  test('guest pressing Delete on a selection deletes nothing', async ({ page, context, data, api, app }) => {
+    const { link, assets } = setup(data);
+    await context.clearCookies();
+    await page.goto(Route.viewSharedLink({ key: link.key }));
+    await app.timeline.select(assets[0]);
+
+    await page.keyboard.press('Delete');
+    await page.keyboard.press('Shift+Delete');
+
+    await expect(app.timeline.selected).toHaveCount(1);
+    expect(api.deleteAssets).not.toHaveBeenCalled();
+  });
+
   test('password link asks for it and can show or hide it', async ({ page, context, data, api, logger, app }) => {
     const { link } = setup(data, { password: 'test-password' });
     await context.clearCookies();

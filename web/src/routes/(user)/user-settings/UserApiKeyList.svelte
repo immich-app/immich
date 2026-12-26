@@ -1,11 +1,20 @@
 <script lang="ts">
-  import TableButton from '#lib/components/TableButton.svelte';
   import { dateFormats } from '#lib/constants.ts';
   import { getApiKeysQuery } from '#lib/queries/api-key.query.ts';
   import { createPreloadedQuery } from '#lib/queries/client.ts';
   import { getApiKeyActions, getApiKeysActions } from '#lib/services/api-key.service.ts';
   import { locale } from '#lib/stores/preferences.store.ts';
-  import { Button, Table, TableBody, TableCell, TableHeader, TableHeading, TableRow, Text } from '@immich/ui';
+  import {
+    ActionButton,
+    Button,
+    Table,
+    TableBody,
+    TableCell,
+    TableHeader,
+    TableHeading,
+    TableRow,
+    Text,
+  } from '@immich/ui';
   import { t } from 'svelte-i18n';
   import { fade } from 'svelte/transition';
 
@@ -53,9 +62,9 @@
               </TableCell>
               <TableCell>{new Date(key.createdAt).toLocaleDateString($locale, dateFormats.settings)}</TableCell>
               <TableCell class="flex flex-row flex-wrap justify-center gap-x-2 gap-y-1">
-                <TableButton action={Update} size="small" />
-                <TableButton action={Rotate} size="small" />
-                <TableButton action={Delete} size="small" />
+                <ActionButton action={Update} variant="filled" color="primary" size="small" />
+                <ActionButton action={Rotate} variant="filled" color="primary" size="small" />
+                <ActionButton action={Delete} variant="filled" color="primary" size="small" />
               </TableCell>
             </TableRow>
           {/each}
