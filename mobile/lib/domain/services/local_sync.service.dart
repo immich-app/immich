@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:collection/collection.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
+import 'package:immich_mobile/constants/constants.dart';
 import 'package:immich_mobile/domain/models/album/local_album.model.dart';
 import 'package:immich_mobile/domain/models/asset/base_asset.model.dart';
 import 'package:immich_mobile/domain/models/store.model.dart';
@@ -407,15 +408,17 @@ class LocalSyncService {
 
     final localAssetsToTrash = await _trashedLocalAssetRepository.getToTrash();
     if (localAssetsToTrash.isNotEmpty) {
-      final localIds = localAssetsToTrash.values.expand((assets) => assets).map((asset) => asset.id).toList();
+      final localIds = localAssetsToTrash.values.expand((assets) => assets).map((asset) => asset.id).toSet();
       _log.info("Moving to trash ${localIds.join(", ")} assets");
-      final movedIds = await _assetMediaRepository.deleteAll(localIds);
-      if (movedIds.isNotEmpty) {
-        final movedAssetsByAlbum = localAssetsToTrash.map(
-          (albumId, assets) => MapEntry(albumId, assets.where((asset) => movedIds.contains(asset.id)).toList()),
-        )..removeWhere((_, assets) => assets.isEmpty);
+      for (final batch in localIds.slices(kMediaStoreMaxRequestSize)) {
+        final movedIds = (await _assetMediaRepository.deleteAll(batch)).toSet();
+        if (movedIds.isNotEmpty) {
+          final movedAssetsByAlbum = localAssetsToTrash.map(
+            (albumId, assets) => MapEntry(albumId, assets.where((asset) => movedIds.contains(asset.id)).toList()),
+          )..removeWhere((_, assets) => assets.isEmpty);
 
-        await _trashedLocalAssetRepository.trashLocalAsset(movedAssetsByAlbum);
+          await _trashedLocalAssetRepository.trashLocalAsset(movedAssetsByAlbum);
+        }
       }
     } else {
       _log.info("syncTrashedAssets, No assets found in backup-enabled albums for move to trash");
