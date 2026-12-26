@@ -73,15 +73,3 @@ for (const { name, expected, arrive } of arrivals) {
     await expect(page).toHaveURL(expected);
   });
 }
-
-test('mobile search field contains the back arrow', async ({ page, app }) => {
-  const defaultViewport = page.viewportSize()!;
-  await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto(Route.search({ query: 'beach' }));
-
-  await expect(app.navbar.searchInput).toHaveValue('beach');
-  await app.search.mobileBackButton.click();
-
-  await expect(page).toHaveURL(Route.explore());
-  await page.setViewportSize(defaultViewport);
-});

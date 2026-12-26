@@ -213,7 +213,6 @@
           icon={mdiArrowLeft}
           directional
           aria-label={$t('back')}
-          size="medium"
           color="secondary"
           variant="ghost"
           shape="round"

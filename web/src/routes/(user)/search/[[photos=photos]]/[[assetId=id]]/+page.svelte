@@ -49,6 +49,7 @@
   // behavior for history.back(). To prevent that we store the previous page
   // manually and navigate back to that.
   let previousRoute = $state<string>(Route.explore());
+  const goBack = () => goto(previousRoute);
 
   let scrollY = $state(0);
   let scrollYHistory = 0;
@@ -381,10 +382,10 @@
       <div class="fixed inset-s-0 top-0 z-2 w-full">
         {#if mediaQueryManager.maxMd}
           <div class="p-2">
-            <SearchBar grayTheme onBack={() => goto(previousRoute)} />
+            <SearchBar grayTheme onBack={goBack} />
           </div>
         {:else}
-          <ControlAppBar onClose={() => goto(previousRoute)} backIcon={mdiArrowLeft}>
+          <ControlAppBar onClose={goBack} backIcon={mdiArrowLeft}>
             <div class="mx-auto w-full max-w-2xl pe-2">
               <SearchBar grayTheme={false} />
             </div>
