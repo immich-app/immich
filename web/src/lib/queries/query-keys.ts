@@ -64,6 +64,7 @@ export const QueryKeys = {
   albums: (...params: [{ assetId?: string }?]) => ['albums', ...params],
   albumStatistics: () => [...QueryKeys.albums(), 'statistics'],
   album: ({ id }: IdParams) => [...QueryKeys.albums(), id],
+  albumContributions: ({ id }: IdParams) => [...QueryKeys.album({ id }), 'contributions'],
   albumMapMarkers: ({ id }: IdParams) => [...QueryKeys.album({ id }), 'map-markers'],
 
   // api keys
@@ -150,7 +151,6 @@ export const QueryKeys = {
   server: () => ['server'],
   serverAbout: () => [...QueryKeys.server(), 'about'],
   serverConfig: () => [...QueryKeys.server(), 'config'],
-  serverFeatures: () => [...QueryKeys.server(), 'features'],
   serverLicense: () => [...QueryKeys.server(), 'license'],
   serverMediaTypes: () => [...QueryKeys.server(), 'media-types'],
   serverStatistics: () => [...QueryKeys.server(), 'statistics'],

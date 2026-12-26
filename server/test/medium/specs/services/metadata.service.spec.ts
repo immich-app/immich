@@ -108,6 +108,30 @@ describe(MetadataService.name, () => {
     });
   });
 
+  describe('rejected rating', () => {
+    it('should keep a rejected rating through a sidecar write and metadata refresh', async () => {
+      await using tempDir = await mkdtempDisposable(join(tmpdir(), 'immich-sidecar-'));
+      const { sut, ctx } = setup(undefined, { realStorage: true });
+      const originalPath = join(tempDir.path, 'photo.png');
+      await writeFile(originalPath, newRandomImage());
+      const { user } = await ctx.newUser();
+      const { asset } = await ctx.newAsset({ originalPath, ownerId: user.id });
+      await ctx.newExif({ assetId: asset.id, description: '', rating: -1, lockedProperties: ['rating'] });
+      ctx.getMock(EventRepository).emit.mockResolvedValue();
+
+      await sut.handleSidecarWrite({ id: asset.id });
+      await sut.handleMetadataExtraction({ id: asset.id });
+
+      await expect(
+        ctx.database
+          .selectFrom('asset_exif')
+          .where('assetId', '=', asset.id)
+          .select(['rating', 'lockedProperties'])
+          .executeTakeFirstOrThrow(),
+      ).resolves.toEqual({ rating: -1, lockedProperties: null });
+    });
+  });
+
   describe('handleMetadataExtraction', () => {
     const timeZoneTests: TimeZoneTest[] = [
       {

@@ -457,15 +457,33 @@ export class AssetRepository {
     if (assets.length === 0) {
       return [];
     }
-    const ids = await this.db
-      .insertInto('asset')
-      .values(assets)
-      .onConflict((oc) =>
-        oc.columns(['ownerId', 'libraryId', 'checksum']).where('libraryId', 'is not', null).doNothing(),
+    const inserted = await this.db
+      .with('inserted', (qb) =>
+        qb
+          .insertInto('asset')
+          .values(assets)
+          .onConflict((oc) =>
+            oc
+              .columns(['ownerId', 'libraryId', 'checksum'])
+              .where('libraryId', 'is not', null)
+              .doUpdateSet((eb) => ({
+                isOffline: sql.lit(false),
+                deletedAt: eb
+                  .case()
+                  .when('asset.status', '=', sql.lit(AssetStatus.Trashed))
+                  .then(eb.ref('asset.deletedAt'))
+                  .end(),
+              }))
+              .where('asset.isOffline', '=', sql.lit(true))
+              .where('asset.status', '!=', sql.lit(AssetStatus.Deleted)),
+          )
+          .returning(['id', sql<boolean>`xmax = 0`.as('isNew')]),
       )
-      .returning('id')
+      .selectFrom('inserted')
+      .select('id')
+      .where('isNew', '=', sql.lit(true))
       .execute();
-    return ids.map(({ id }) => id);
+    return inserted.map(({ id }) => id);
   }
 
   @GenerateSql({ params: [DummyValue.UUID, { year: 2000, day: 1, month: 1 }] })

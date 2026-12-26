@@ -778,6 +778,29 @@ describe(AlbumService.name, () => {
     });
   });
 
+  describe('getContributions', () => {
+    it('should require album.read access', async () => {
+      const album = AlbumFactory.create();
+
+      await expect(sut.getContributions(AuthFactory.create(), album.id)).rejects.toBeInstanceOf(BadRequestException);
+
+      expect(mocks.album.getContributorCounts).not.toHaveBeenCalled();
+    });
+
+    it('should return the asset count per user', async () => {
+      const album = AlbumFactory.from().albumUser().build();
+      const { user: owner } = album.albumUsers.find(({ role }) => role === AlbumUserRole.Owner)!;
+      mocks.access.album.checkOwnerAccess.mockResolvedValue(new Set([album.id]));
+      mocks.album.getContributorCounts.mockResolvedValue([{ userId: owner.id, assetCount: 2 }]);
+
+      await expect(sut.getContributions(AuthFactory.create(owner), album.id)).resolves.toEqual([
+        { userId: owner.id, assetCount: 2 },
+      ]);
+
+      expect(mocks.album.getContributorCounts).toHaveBeenCalledWith(album.id);
+    });
+  });
+
   describe('getAlbumInfo', () => {
     it('should get a shared album', async () => {
       const album = AlbumFactory.from().albumUser().build();
@@ -1540,12 +1563,11 @@ describe(AlbumService.name, () => {
       expect(mocks.album.removeAssetIds).toHaveBeenCalledWith(album.id, [asset.id]);
     });
 
-    it('should allow a shared user to remove assets shared via album sharing', async () => {
+    it('should allow an editor to remove an asset of another user', async () => {
       const user = UserFactory.create();
       const album = AlbumFactory.from().albumUser({ userId: user.id, role: AlbumUserRole.Editor }).build();
       const asset = AssetFactory.create();
       mocks.access.album.checkSharedAlbumAccess.mockResolvedValue(new Set([album.id]));
-      mocks.access.asset.checkAlbumAccess.mockResolvedValue(new Set([asset.id]));
       mocks.album.getById.mockResolvedValue(getForAlbum(album));
       mocks.album.getAssetIds.mockResolvedValue(new Set([asset.id]));
 
@@ -1554,7 +1576,6 @@ describe(AlbumService.name, () => {
       ]);
 
       expect(mocks.album.removeAssetIds).toHaveBeenCalledWith(album.id, [asset.id]);
-      expect(mocks.access.asset.checkAlbumAccess).toHaveBeenCalledWith(user.id, new Set([asset.id]));
     });
 
     it('should skip assets not in the album', async () => {

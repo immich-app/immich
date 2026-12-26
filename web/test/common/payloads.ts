@@ -1,6 +1,10 @@
 import { emptyMapStyleUrl } from '#test/common/helpers.ts';
 import type { ResponseOf } from '#test/common/types.ts';
-import type { ImmichBackupStatusDto, IntegrationsResponseDto } from '@futo-org/backups-orchestrator-ui/sdk';
+import type {
+  BackendFeaturesResponseDto,
+  ImmichBackupStatusDto,
+  IntegrationsResponseDto,
+} from '@futo-org/backups-orchestrator-ui/sdk';
 import {
   AudioCodec,
   CQMode,
@@ -76,26 +80,6 @@ const userConfig = (overrides: Partial<ResponseOf<'getUserConfig'>> = {}): Respo
 });
 
 const notifications = (): ResponseOf<'getNotifications'> => [];
-
-const serverFeatures = (overrides: Partial<ResponseOf<'getServerFeatures'>> = {}): ResponseOf<'getServerFeatures'> => ({
-  smartSearch: false,
-  facialRecognition: false,
-  duplicateDetection: false,
-  map: true,
-  reverseGeocoding: true,
-  importFaces: false,
-  sidecar: true,
-  search: true,
-  trash: true,
-  oauth: false,
-  oauthAutoLaunch: false,
-  ocr: false,
-  passwordLogin: true,
-  configFile: false,
-  email: false,
-  realtimeTranscoding: false,
-  ...overrides,
-});
 
 const backups = (): ResponseOf<'listDatabaseBackups'> => ({ backups: [] });
 
@@ -347,11 +331,12 @@ const futoBackupsIntegrations = (): IntegrationsResponseDto => ({});
 
 const futoBackupsStatus = (): ImmichBackupStatusDto => ({ resticAvailable: true });
 
+const futoBackupsFeatures = (): BackendFeaturesResponseDto => ({ features: {} });
+
 export const payload = {
   serverConfig,
   publicConfig,
   userConfig,
-  serverFeatures,
   aboutInfo,
   storage,
   versionHistory,
@@ -365,4 +350,5 @@ export const payload = {
   integrityReport,
   futoBackupsIntegrations,
   futoBackupsStatus,
+  futoBackupsFeatures,
 };

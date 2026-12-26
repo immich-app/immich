@@ -22,8 +22,8 @@ export const ErrorMessages = {
 };
 
 export const POSTGRES_VERSION_RANGE = '>=14.0.0';
-export const VECTORCHORD_VERSION_RANGE = '>=0.3 <2';
-export const VECTOR_VERSION_RANGE = '>=0.7 <1';
+export const VECTORCHORD_VERSION_RANGE = '>=0.4 <2';
+export const VECTOR_VERSION_RANGE = '>=0.7 <2';
 
 export const ASSET_VISIBILITY_DEPENDENT_PATHS = [
   Resource.albums(),
@@ -234,6 +234,13 @@ export const AUDIO_ENCODER: Record<AudioCodec, string> = {
   [AudioCodec.Mp3]: 'mp3',
   [AudioCodec.Opus]: 'libopus',
   [AudioCodec.PcmS16le]: 'pcm_s16le',
+};
+
+export const SOFTWARE_VIDEO_ENCODER: Record<VideoCodec, string> = {
+  [VideoCodec.H264]: 'libx264',
+  [VideoCodec.Hevc]: 'libx265',
+  [VideoCodec.Vp9]: 'libvpx-vp9',
+  [VideoCodec.Av1]: 'libsvtav1',
 };
 
 export const SUPPORTED_HWA_CODECS: Record<TranscodeHardwareAcceleration, VideoCodec[]> = {

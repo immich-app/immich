@@ -1,5 +1,4 @@
 <script lang="ts">
-  import HeaderActionButton from '#lib/components/HeaderActionButton.svelte';
   import UserAvatar from '#lib/components/shared-components/UserAvatar.svelte';
   import { authManager } from '#lib/managers/auth-manager.svelte.ts';
   import { createQuery } from '#lib/queries/client.ts';
@@ -58,7 +57,7 @@
 
   <HStack fullWidth class="my-2 justify-between">
     <Text size="medium" fontWeight="semi-bold">{$t('shared_by_me')}</Text>
-    <HeaderActionButton action={AddUsers} />
+    <ActionButton action={AddUsers} type="button" />
   </HStack>
 
   <div class="flex flex-col gap-3">

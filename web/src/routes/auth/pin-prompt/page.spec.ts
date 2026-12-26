@@ -31,7 +31,7 @@ test('continues to the requested page after unlocking', async ({ data, router, r
 
 test('stays on the prompt for a wrong PIN code', async ({ data, router, render, settle, api, logger }) => {
   data.setAuthStatus({ pinCode: true });
-  api.on({ unlockAuthSession: () => ({ status: 400, json: { message: 'Wrong PIN code', statusCode: 400 } }) });
+  api.on({ unlockAuthSession: () => ({ status: 400, json: { message: 'Wrong PIN code' } }) });
   await router.goto(Route.pinPrompt());
   await render(Page, load);
 

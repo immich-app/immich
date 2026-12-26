@@ -1,8 +1,9 @@
 <script lang="ts">
   import MenuOption from '#lib/components/shared-components/context-menu/MenuOption.svelte';
   import { assetMultiSelectManager } from '#lib/managers/asset-multi-select-manager.svelte.ts';
-  import { featureFlagsManager } from '#lib/managers/feature-flags-manager.svelte.ts';
   import AssetDeleteConfirmModal from '#lib/modals/AssetDeleteConfirmModal.svelte';
+  import { createPreloadedQuery } from '#lib/queries/client.ts';
+  import { getUserConfigQuery } from '#lib/queries/config-user.query.ts';
   import { showDeleteModal } from '#lib/stores/preferences.store.ts';
   import { deleteAssets, type OnDelete, type OnUndoDelete } from '#lib/utils/actions.ts';
   import { IconButton, modalManager } from '@immich/ui';
@@ -18,7 +19,8 @@
 
   let { onAssetDelete, onUndoDelete = undefined, menuItem = false, force: forceRequested }: Props = $props();
 
-  const force = $derived(forceRequested || !featureFlagsManager.value.trash);
+  const query = createPreloadedQuery(getUserConfigQuery);
+  const force = $derived(forceRequested || !query.data.trash.enabled);
   let label = $derived(force ? $t('permanently_delete') : $t('delete'));
   let loading = $state(false);
 

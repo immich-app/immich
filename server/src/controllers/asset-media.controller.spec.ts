@@ -82,6 +82,16 @@ describe(AssetMediaController.name, () => {
       );
     });
 
+    it('should require `assetData`', async () => {
+      const { status, body } = await request(ctx.getHttpServer())
+        .post('/assets')
+        .attach('sidecarData', assetData, 'example.xmp')
+        .field(makeUploadDto());
+      expect(status).toBe(400);
+      expect(body).toEqual(expect.objectContaining({ message: 'Field(s) assetData should not be empty' }));
+      expect(service.uploadAsset).not.toHaveBeenCalled();
+    });
+
     it('should require `fileCreatedAt`', async () => {
       const { status, body } = await request(ctx.getHttpServer())
         .post('/assets')
