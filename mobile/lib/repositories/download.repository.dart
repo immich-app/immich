@@ -67,6 +67,10 @@ class DownloadRepository {
     return _downloader.database.deleteRecordsWithIds(ids);
   }
 
+  Future<bool> moveToDownloadsFolder(String filePath) async {
+    return await _downloader.moveFileToSharedStorage(filePath, SharedStorage.downloads, directory: 'Immich') != null;
+  }
+
   Future<List<bool>> downloadAllAssets(List<RemoteAsset> assets) async {
     if (assets.isEmpty) {
       return Future.value(const []);
