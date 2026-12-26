@@ -1920,6 +1920,7 @@
   "resume": "Resume",
   "resume_paused_jobs": "Resume {count, plural, one {# paused job} other {# paused jobs}}",
   "retry": "Retry",
+  "retry_failed_uploads": "Retry failed uploads",
   "review_duplicates": "Review duplicates",
   "review_large_files": "Review large files",
   "role": "Role",
