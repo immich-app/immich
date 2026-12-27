@@ -353,7 +353,7 @@ export class DatabaseRepository {
   }
 
   private targetProbeCount(lists: number) {
-    return Math.ceil(lists / 4);
+    return Math.ceil(lists / 7);
   }
 
   private async getRowCount(table: keyof DB): Promise<number> {
