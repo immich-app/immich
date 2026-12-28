@@ -620,7 +620,7 @@ describe(MemoryService.name, () => {
         const asset = await newPersonAsset(ctx, {
           ownerId: user.id,
           personGroupId: person.personGroupId,
-          localDateTime: `2024-06-13T${hour.toString().padStart(2, '0')}:00:00.000Z`,
+          localDateTime: `2024-06-13T${String(hour).padStart(2, '0')}:00:00.000Z`,
         });
         assetIds.push(asset.id);
       }
@@ -648,7 +648,7 @@ describe(MemoryService.name, () => {
           const asset = await newPersonAsset(ctx, {
             ownerId: user.id,
             personGroupId: person.personGroupId,
-            localDateTime: `${year}-06-13T${hour.toString().padStart(2, '0')}:00:00.000Z`,
+            localDateTime: `${year}-06-13T${String(hour).padStart(2, '0')}:00:00.000Z`,
           });
           assetIdsByYear[year].push(asset.id);
         }

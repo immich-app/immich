@@ -24,6 +24,24 @@ test('deletes a face', async ({ page, data, api, app }) => {
   expect(api.deleteFace).toHaveBeenCalledWith({ params: { id: face.id }, body: { force: false } });
 });
 
+test('deleting the last face closes the panel', async ({ page, data, api, app }) => {
+  const asset = factory.asset({ width: 4000, height: 3000 });
+  const alice = factory.person({ name: 'Alice Johnson' });
+  const face = factory.face({ person: alice });
+  data.addAssets(asset).addPeople(alice).addFaces(asset.id, face);
+  await page.goto(Route.viewAsset({ id: asset.id }));
+  await app.viewer.waitForAsset(asset);
+  await app.viewer.openDetailPanel();
+  await app.viewer.editPeopleButton.click();
+
+  await app.viewer.deleteFaceButton.click();
+  await app.dialogButton('confirm').click();
+
+  await expect(app.viewer.editPeopleHeading).toBeHidden();
+  await expect(app.viewer.personThumbnail(alice.name)).toHaveCount(0);
+  expect(api.deleteFace).toHaveBeenCalledWith({ params: { id: face.id }, body: { force: false } });
+});
+
 test('a deleted face is no longer listed in the detail panel', async ({ page, data, api, app }) => {
   const asset = factory.asset({ width: 4000, height: 3000 });
   const alice = factory.person({ name: 'Alice Johnson' });

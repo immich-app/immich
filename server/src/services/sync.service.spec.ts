@@ -1,7 +1,7 @@
 import { BadRequestException } from '@nestjs/common';
 import { Writable } from 'node:stream';
 import { SyncEntityType } from 'src/enum.js';
-import { SyncService, send } from 'src/services/sync.service.js';
+import { SyncService, write } from 'src/services/sync.service.js';
 import { ClientDisconnectedError } from 'src/utils/response.js';
 import { serialize } from 'src/utils/sync.js';
 import { factory } from 'test/small.factory.js';
@@ -34,7 +34,7 @@ const createTestStream = (highWaterMark: number): TestStream => {
   };
 };
 
-describe('send', () => {
+describe('write', () => {
   const item = {
     type: SyncEntityType.SyncCompleteV1 as const,
     data: {},
@@ -46,7 +46,7 @@ describe('send', () => {
     // single small item.
     const { stream, chunks, flushNext } = createTestStream(1024 * 1024);
 
-    const sendPromise = send(stream, item);
+    const sendPromise = write(stream, item);
     flushNext();
     await sendPromise;
 
@@ -55,17 +55,17 @@ describe('send', () => {
 
   it('should wait for the drain event when the stream signals backpressure', async () => {
     // A tiny highWaterMark means the very first write already exceeds
-    // capacity, so write() returns false and send() must wait for 'drain'.
+    // capacity, so stream.write() returns false and write() must wait for 'drain'.
     const { stream, chunks, flushNext, pendingCount } = createTestStream(1);
 
     let resolved = false;
-    const sendPromise = send(stream, item).then(() => {
+    const sendPromise = write(stream, item).then(() => {
       resolved = true;
     });
 
-    // Let any pending microtasks run; send() should still be waiting on the
+    // Let any pending microtasks run; write() should still be waiting on the
     // underlying write to complete and 'drain' to fire — it must not resolve
-    // just because write() was called.
+    // just because stream.write() was called.
     await Promise.resolve();
     await Promise.resolve();
     expect(resolved).toBe(false);
@@ -85,14 +85,14 @@ describe('send', () => {
 
     stream.destroy();
 
-    await expect(send(stream, item)).rejects.toBeInstanceOf(ClientDisconnectedError);
+    await expect(write(stream, item)).rejects.toBeInstanceOf(ClientDisconnectedError);
     expect(chunks).toEqual([]);
   });
 
   it('should throw a disconnect error when the stream is destroyed after writing some data', async () => {
     const { stream } = createTestStream(1);
 
-    const sendPromise = send(stream, item);
+    const sendPromise = write(stream, item);
 
     await Promise.resolve();
     stream.destroy();
@@ -104,7 +104,7 @@ describe('send', () => {
     const { stream } = createTestStream(1);
     const error = new Error('socket hang up');
 
-    const sendPromise = send(stream, item);
+    const sendPromise = write(stream, item);
 
     await Promise.resolve();
     stream.emit('error', error);
@@ -124,6 +124,17 @@ describe(SyncService.name, () => {
       );
 
       expect(mocks.syncCheckpoint.deletePendingReset).not.toHaveBeenCalled();
+    });
+
+    it('should not save checkpoints when only a pending reset is acked', async () => {
+      const { sut, mocks } = newTestService(SyncService);
+      const auth = factory.auth({ session: {} });
+      mocks.syncCheckpoint.deletePendingReset.mockResolvedValue([]);
+
+      await sut.setAcks(auth, { acks: ['SyncPendingResetV1|AssetOcrV1'] });
+
+      expect(mocks.syncCheckpoint.deletePendingReset).toHaveBeenCalledWith(auth.session!.id, SyncEntityType.AssetOcrV1);
+      expect(mocks.syncCheckpoint.upsertAll).not.toHaveBeenCalled();
     });
   });
 });

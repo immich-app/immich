@@ -48,6 +48,8 @@ export default typescriptEslint.config([
       'unicorn/prefer-simple-condition-first': 'off',
       'unicorn/single-line-block-comment-style': ['error', 'single-line'],
       'unicorn/prefer-options-parameter': 'off',
+      'unicorn/prefer-default-parameters': 'off',
+      'unicorn/no-magic-escape-sequences': 'off',
       curly: 2,
       'prettier/prettier': 0,
       'unicorn/name-replacements': 'off',

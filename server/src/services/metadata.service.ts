@@ -36,7 +36,7 @@ import { mimeTypes } from 'src/utils/mime-types.js';
 import { batched, isFaceImportEnabled } from 'src/utils/misc.js';
 import { upsertTags } from 'src/utils/tag.js';
 import { Tasks } from 'src/utils/tasks.js';
-import { dimensionSchema } from 'src/validation.js';
+import { dimensionSchema, ratingSchema } from 'src/validation.js';
 
 const POSTGRES_INT_MAX = 2_147_483_647;
 const POSTGRES_INT_MIN = -2_147_483_648;
@@ -103,16 +103,10 @@ const validate = <T>(value: T): NonNullable<T> | null => {
   return value ?? null;
 };
 
-const validateRange = (value: number | undefined, min: number, max: number): NonNullable<number> | null => {
-  // reutilizes the validate function
-  const val = validate(value);
-
-  // check if the value is within the range
-  if (val === null || val < min || val > max) {
-    return null;
-  }
-
-  return Math.round(val);
+const getRating = (exifTags: ImmichTags): number | null => {
+  const rating = validate(exifTags.Rating);
+  const parsed = ratingSchema.safeParse(rating === null ? rating : Math.round(rating));
+  return parsed.success ? parsed.data : null;
 };
 
 const getDimension = (value: number | undefined): number | null => {
@@ -318,7 +312,7 @@ export class MetadataService extends BaseService {
       // comments
       description: String(exifTags.ImageDescription || exifTags.Description || '').trim(),
       profileDescription: exifTags.ProfileDescription || null,
-      rating: exifTags.Rating === 0 ? null : validateRange(exifTags.Rating, 1, 5),
+      rating: getRating(exifTags),
 
       // grouping
       livePhotoCID: (exifTags.ContentIdentifier || exifTags.MediaGroupUUID) ?? null,

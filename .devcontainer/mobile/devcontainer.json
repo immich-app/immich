@@ -15,22 +15,24 @@
   "customizations": {
     "vscode": {
       "extensions": [
-        "Dart-Code.dart-code",
-        "Dart-Code.flutter",
-        "dcmdev.dcm-vscode-extension",
-        "esbenp.prettier-vscode",
-        "dbaeumer.vscode-eslint",
-        "esbenp.prettier-vscode",
-        "svelte.svelte-vscode",
-        "ms-vscode-remote.remote-containers",
-        "foxundermoon.shell-format",
-        "timonwong.shellcheck",
-        "rvest.vs-code-prettier-eslint",
         "bluebrown.yamlfmt",
-        "vkrishna04.cspell-sync",
-        "vitest.explorer",
+        "bradlc.vscode-tailwindcss",
+        "dart-code.dart-code",
+        "dart-code.flutter",
+        "dbaeumer.vscode-eslint",
+        "dcmdev.dcm-vscode-extension",
+        "editorconfig.editorconfig",
+        "esbenp.prettier-vscode",
+        "foxundermoon.shell-format",
+        "ms-azuretools.vscode-docker",
         "ms-playwright.playwright",
-        "ms-azuretools.vscode-docker"
+        "ms-vscode-remote.remote-containers",
+        "rvest.vs-code-prettier-eslint",
+        "svelte.svelte-vscode",
+        "timonwong.shellcheck",
+        "typescriptteam.native-preview",
+        "vitest.explorer",
+        "vkrishna04.cspell-sync"
       ]
     }
   },

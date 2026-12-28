@@ -59,7 +59,11 @@ export const createHandlers = (data: MockData): Handlers => {
     getMyPreferences: () => ({ json: data.getPreferences() }),
     updateMyPreferences: ({ body }) => ({ json: data.updatePreferences(body) }),
     getAuthStatus: () => ({ json: data.getAuthStatus() }),
-    login: () => ({ status: 201, json: data.loginResponse() }),
+    login: () => ({
+      status: 201,
+      json: data.loginResponse(),
+      headers: { 'Set-Cookie': 'immich_is_authenticated=true; Path=/' },
+    }),
     logout: () => ({ json: { successful: true, redirectUri: '/auth/login' } }),
     signUpAdmin: ({ body }) => ({ status: 201, json: data.signUpAdmin(body) }),
     changePassword: () => ({ json: data.changePassword() }),

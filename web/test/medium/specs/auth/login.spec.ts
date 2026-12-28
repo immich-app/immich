@@ -9,6 +9,11 @@ const providerUrl = 'https://oauth.example.com/authorize?state=immich';
 const credentialId = Buffer.from('immich-passkey');
 const challenge = 'c2VydmVyLWNoYWxsZW5nZQ';
 
+const referrerUrl = 'https://referrer.example.com/';
+
+const routeReferrer = (page: Page) =>
+  page.route(referrerUrl, (route) => route.fulfill({ body: '<h1>Referrer</h1>', contentType: 'text/html' }));
+
 const routeProvider = (page: Page) =>
   page.route('https://oauth.example.com/**', (route) =>
     route.fulfill({ body: '<h1>OAuth provider</h1>', contentType: 'text/html' }),
@@ -131,26 +136,16 @@ test.describe('login', () => {
     });
   });
 
-  test('back arrow on search goes to explore after logging in', async ({ page, data, api }) => {
-    api.on({
-      login: () => ({
-        status: 201,
-        json: loginResponse(data),
-        headers: { 'Set-Cookie': 'immich_is_authenticated=true; Path=/' },
-      }),
-    });
+  test('browser back after a login redirect leaves the app', async ({ page, data, api, app }) => {
+    await routeReferrer(page);
+    await page.goto(referrerUrl);
+    await page.goto(Route.search({ query: 'beach' }));
+    await app.login.signIn({ email: data.user.email, password: 'password' });
+    await expect(app.search.backButton).toBeVisible();
 
-    await page.goto(Route.search({ query: 'Orchel' }));
+    await page.goBack();
 
-    await page.getByLabel('email').fill('admin@example.com');
-    await page.getByLabel('password', { exact: true }).fill('password');
-    await page.getByRole('button', { name: 'to_login', exact: true }).click();
-
-    await page.getByTestId('control-bar').getByLabel('Close').click();
-    await expect(page).toHaveURL(Route.explore());
-
-    expect(api.login).toHaveBeenCalledWith({
-      body: { email: 'admin@example.com', password: 'password' },
-    });
+    await expect(page).toHaveURL(referrerUrl);
+    expect(api.login).toHaveBeenCalledWith({ body: { email: data.user.email, password: 'password' } });
   });
 });
