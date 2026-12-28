@@ -381,8 +381,35 @@ class LocalSyncService {
   }
 
   Future<void> _syncTrashedAssets() async {
-    final trashedAssetMap = await _nativeSyncApi.getTrashedAssets();
-    await processTrashedAssets(trashedAssetMap);
+    try {
+      final trashedAssetMap = await _nativeSyncApi.getTrashedAssets();
+      await processTrashedAssets(trashedAssetMap);
+    } catch (e, s) {
+      _log.warning("Error syncing trashed assets", e, s);
+    }
+  }
+
+  Future<List<String>> _moveAssetsToTrash(List<String> localIds) async {
+    try {
+      return await _assetMediaRepository.deleteAll(localIds);
+    } catch (e, s) {
+      if (localIds.length == 1) {
+        _log.warning("Error moving asset ${localIds.first} to trash", e, s);
+        return const [];
+      }
+      _log.warning("Error moving ${localIds.length} assets to trash, retrying individually", e, s);
+    }
+
+    final movedIds = <String>[];
+    for (final id in localIds) {
+      try {
+        final result = await _assetMediaRepository.deleteAll([id]);
+        movedIds.addAll(result);
+      } catch (e, s) {
+        _log.warning("Error moving asset $id to trash", e, s);
+      }
+    }
+    return movedIds;
   }
 
   @visibleForTesting
@@ -408,8 +435,8 @@ class LocalSyncService {
     final localAssetsToTrash = await _trashedLocalAssetRepository.getToTrash();
     if (localAssetsToTrash.isNotEmpty) {
       final localIds = localAssetsToTrash.values.expand((assets) => assets).map((asset) => asset.id).toList();
-      _log.info("Moving to trash ${localIds.join(", ")} assets");
-      final movedIds = await _assetMediaRepository.deleteAll(localIds);
+      _log.info("Moving to trash ${localIds.length} assets (${localIds.join(", ")})");
+      final movedIds = await _moveAssetsToTrash(localIds);
       if (movedIds.isNotEmpty) {
         final movedAssetsByAlbum = localAssetsToTrash.map(
           (albumId, assets) => MapEntry(albumId, assets.where((asset) => movedIds.contains(asset.id)).toList()),
