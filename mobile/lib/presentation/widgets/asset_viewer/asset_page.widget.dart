@@ -19,6 +19,7 @@ import 'package:immich_mobile/presentation/widgets/asset_viewer/video_viewer.wid
 import 'package:immich_mobile/presentation/widgets/images/image_provider.dart';
 import 'package:immich_mobile/presentation/widgets/images/progressive_image.widget.dart';
 import 'package:immich_mobile/presentation/widgets/images/thumbnail.widget.dart';
+import 'package:immich_mobile/providers/airplay.provider.dart';
 import 'package:immich_mobile/providers/asset_viewer/asset_viewer.provider.dart';
 import 'package:immich_mobile/providers/asset_viewer/is_motion_video_playing.provider.dart';
 import 'package:immich_mobile/providers/infrastructure/settings.provider.dart';
@@ -399,6 +400,7 @@ class _AssetPageState extends ConsumerState<AssetPage> {
       );
     }
 
+    final image = Image(image: imageProvider, fit: BoxFit.contain, alignment: Alignment.center);
     return PhotoView.customChild(
       key: Key(asset.heroTag),
       childSize: asset.width != null && asset.height != null
@@ -420,13 +422,15 @@ class _AssetPageState extends ConsumerState<AssetPage> {
       tightMode: true,
       onPageBuild: _onPageBuild,
       enablePanAlways: true,
-      child: NativeVideoViewer(
-        key: _NativeVideoViewerKey(asset.heroTag),
-        asset: asset,
-        localFilePath: localFilePath,
-        isCurrent: isCurrent,
-        image: Image(image: imageProvider, fit: BoxFit.contain, alignment: Alignment.center),
-      ),
+      child: ref.watch(isAirPlayActiveProvider) && canUseAirPlay(asset)
+          ? image
+          : NativeVideoViewer(
+              key: _NativeVideoViewerKey(asset.heroTag),
+              asset: asset,
+              localFilePath: localFilePath,
+              isCurrent: isCurrent,
+              image: image,
+            ),
     );
   }
 

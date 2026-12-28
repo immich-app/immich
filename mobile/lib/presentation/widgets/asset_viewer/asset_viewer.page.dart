@@ -14,15 +14,18 @@ import 'package:immich_mobile/extensions/platform_extensions.dart';
 import 'package:immich_mobile/extensions/scroll_extensions.dart';
 import 'package:immich_mobile/generated/translations.g.dart';
 import 'package:immich_mobile/presentation/widgets/action_buttons/download_status_floating_button.widget.dart';
+import 'package:immich_mobile/presentation/widgets/asset_viewer/airplay.widget.dart';
 import 'package:immich_mobile/presentation/widgets/asset_viewer/asset_page.widget.dart';
 import 'package:immich_mobile/presentation/widgets/asset_viewer/asset_preloader.dart';
 import 'package:immich_mobile/presentation/widgets/asset_viewer/asset_stack.provider.dart';
 import 'package:immich_mobile/presentation/widgets/asset_viewer/viewer_bottom_app_bar.widget.dart';
 import 'package:immich_mobile/presentation/widgets/asset_viewer/viewer_top_app_bar.widget.dart';
+import 'package:immich_mobile/providers/airplay.provider.dart';
 import 'package:immich_mobile/providers/asset_viewer/asset_viewer.provider.dart';
 import 'package:immich_mobile/providers/cast.provider.dart';
 import 'package:immich_mobile/providers/infrastructure/current_album.provider.dart';
 import 'package:immich_mobile/providers/infrastructure/timeline.provider.dart';
+import 'package:immich_mobile/providers/routes.provider.dart';
 import 'package:immich_mobile/utils/system_ui.utils.dart';
 import 'package:immich_mobile/widgets/photo_view/photo_view.dart';
 
@@ -69,7 +72,7 @@ class AssetViewer extends ConsumerStatefulWidget {
     ref.read(assetViewerProvider.notifier).reset();
 
     // Hide controls by default for videos
-    if (asset.isVideo) {
+    if (asset.isVideo && !ref.read(isAirPlayActiveProvider)) {
       ref.read(assetViewerProvider.notifier).setControls(false);
     }
 
@@ -91,8 +94,29 @@ class _AssetViewerState extends ConsumerState<AssetViewer> {
   late int _currentPage = widget.initialIndex;
   late int _totalAssets = ref.read(timelineServiceProvider).totalAssets;
 
-  StreamSubscription? _reloadSubscription;
+  StreamSubscription? _eventSubscription;
   KeepAliveLink? _stackChildrenKeepAlive;
+  AppLifecycleListener? _airPlayLifecycle;
+
+  BaseAsset? get _airPlayAsset {
+    if (!mounted ||
+        WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed ||
+        ModalRoute.of(context)?.isCurrent != true ||
+        ref.read(isAirPlayActiveProvider)) {
+      return null;
+    }
+    return ref.read(airPlayAssetProvider);
+  }
+
+  Future<void> _followAirPlay() async {
+    if (_airPlayAsset == null || !await ref.read(airPlayProvider.notifier).canAutoStart()) {
+      return;
+    }
+    final asset = _airPlayAsset;
+    if (asset != null) {
+      startAirPlay(ref, asset);
+    }
+  }
 
   void _onTapNavigate(int direction) {
     final page = _pageController.page?.toInt();
@@ -117,7 +141,10 @@ class _AssetViewerState extends ConsumerState<AssetViewer> {
       _stackChildrenKeepAlive = ref.read(stackChildrenNotifier(asset).notifier).ref.keepAlive();
     }
 
-    _reloadSubscription = EventStream.shared.listen(_onEvent);
+    _eventSubscription = EventStream.shared.listen(_onEvent);
+    if (CurrentPlatform.isIOS) {
+      _airPlayLifecycle = AppLifecycleListener(onResume: () => unawaited(_followAirPlay()));
+    }
 
     WidgetsBinding.instance.addPostFrameCallback(_onAssetInit);
 
@@ -127,9 +154,10 @@ class _AssetViewerState extends ConsumerState<AssetViewer> {
 
   @override
   void dispose() {
+    _airPlayLifecycle?.dispose();
     _pageController.dispose();
     _preloader.dispose();
-    unawaited(_reloadSubscription?.cancel());
+    unawaited(_eventSubscription?.cancel());
     _stackChildrenKeepAlive?.close();
 
     unawaited(restoreEdgeToEdge());
@@ -178,7 +206,7 @@ class _AssetViewerState extends ConsumerState<AssetViewer> {
     _currentPage = index;
 
     final asset = await ref.read(timelineServiceProvider).getAssetAsync(index);
-    if (asset == null) {
+    if (asset == null || index != _currentPage) {
       return;
     }
 
@@ -196,11 +224,25 @@ class _AssetViewerState extends ConsumerState<AssetViewer> {
   }
 
   void _handleCasting() {
-    if (!ref.read(castProvider).isCasting) {
+    if (!mounted) {
       return;
     }
     final asset = ref.read(assetViewerProvider).currentAsset;
     if (asset == null) {
+      return;
+    }
+
+    if (ref.read(isAirPlayActiveProvider)) {
+      if (!ref.read(inLockedViewProvider)) {
+        unawaited(ref.read(airPlayProvider.notifier).show(asset));
+      }
+      return;
+    }
+
+    if (!ref.read(castProvider).isCasting) {
+      if (CurrentPlatform.isIOS) {
+        unawaited(_followAirPlay());
+      }
       return;
     }
 
@@ -227,6 +269,8 @@ class _AssetViewerState extends ConsumerState<AssetViewer> {
     switch (event) {
       case TimelineReloadEvent():
         _onTimelineReloadEvent();
+      case AirPlayRouteAvailableEvent():
+        unawaited(_followAirPlay());
       default:
     }
   }

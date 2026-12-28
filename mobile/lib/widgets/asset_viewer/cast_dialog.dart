@@ -8,7 +8,9 @@ import 'package:immich_mobile/models/cast/cast_manager_state.dart';
 import 'package:immich_mobile/providers/cast.provider.dart';
 
 class CastDialog extends ConsumerWidget {
-  const CastDialog({super.key});
+  const CastDialog({super.key, this.airPlay});
+
+  final Widget? airPlay;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -23,7 +25,14 @@ class CastDialog extends ConsumerWidget {
     }
 
     return AlertDialog(
-      title: Text(context.t.cast, style: const TextStyle(fontWeight: FontWeight.bold)),
+      title: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(context.t.cast, style: const TextStyle(fontWeight: FontWeight.bold)),
+          if (!castManager.isCasting) ?airPlay,
+        ],
+      ),
       content: SizedBox(
         width: 250,
         height: 250,
