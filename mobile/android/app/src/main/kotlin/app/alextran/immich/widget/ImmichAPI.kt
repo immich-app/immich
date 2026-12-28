@@ -7,6 +7,7 @@ import app.alextran.immich.widget.model.*
 import com.google.gson.Gson
 import com.google.gson.reflect.TypeToken
 import es.antonborri.home_widget.HomeWidgetPlugin
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.OutputStreamWriter
@@ -15,6 +16,8 @@ import java.net.URL
 import java.net.URLEncoder
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
+
+private const val FACE_REQUEST_TIMEOUT_MS = 5_000
 
 class ImmichAPI(cfg: ServerConfig) {
 
@@ -106,6 +109,26 @@ class ImmichAPI(cfg: ServerConfig) {
     val data = connection.getInputStream().readBytes()
     BitmapFactory.decodeByteArray(data, 0, data.size)
       ?: throw Exception("Invalid image data")
+  }
+
+  suspend fun fetchFaces(assetId: String): List<Face> = withContext(Dispatchers.IO) {
+    try {
+      val url = buildRequestURL("/faces", listOf("id" to assetId))
+      val connection = (url.openConnection() as HttpURLConnection).apply {
+        requestMethod = "GET"
+        connectTimeout = FACE_REQUEST_TIMEOUT_MS
+        readTimeout = FACE_REQUEST_TIMEOUT_MS
+        applyCustomHeaders()
+      }
+      val response = connection.inputStream.bufferedReader().use { it.readText() }
+      val type = object : TypeToken<List<FaceResponse>>() {}.type
+      val faces: List<FaceResponse>? = gson.fromJson(response, type)
+      faces.orEmpty().mapNotNull { it.toFace() }
+    } catch (e: CancellationException) {
+      throw e
+    } catch (e: Exception) {
+      emptyList()
+    }
   }
 
   suspend fun fetchAlbums(): List<Album> = withContext(Dispatchers.IO) {
