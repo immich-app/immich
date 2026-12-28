@@ -57,6 +57,18 @@ export const scaleToFit = (dimensions: Size, container: Size): Size => {
   };
 };
 
+const ASPECT_RATIO_TOLERANCE = 0.01;
+
+const hasSameAspectRatio = (a: Size, b: Size) =>
+  Math.abs((a.width * b.height) / (a.height * b.width) - 1) <= ASPECT_RATIO_TOLERANCE;
+
+export const resolveImageSize = (metadataSize: Size, naturalSize: Size | undefined): Size => {
+  if (!naturalSize || !isMeasurable(naturalSize)) {
+    return metadataSize;
+  }
+  return isMeasurable(metadataSize) && hasSameAspectRatio(metadataSize, naturalSize) ? metadataSize : naturalSize;
+};
+
 export const getNaturalSize = (element: HTMLImageElement | HTMLVideoElement): Size => {
   if (element instanceof HTMLVideoElement) {
     return { width: element.videoWidth, height: element.videoHeight };
