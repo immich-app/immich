@@ -1,5 +1,6 @@
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:immich_mobile/domain/services/background_worker.service.dart';
+import 'package:immich_mobile/platform/airplay_api.g.dart';
 import 'package:immich_mobile/platform/background_worker_api.g.dart';
 import 'package:immich_mobile/platform/background_worker_lock_api.g.dart';
 import 'package:immich_mobile/platform/connectivity_api.g.dart';
@@ -18,6 +19,8 @@ final backgroundWorkerLockServiceProvider = Provider<BackgroundWorkerLockService
 final nativeSyncApiProvider = Provider<NativeSyncApi>((_) => NativeSyncApi());
 
 final permissionApiProvider = Provider<PermissionApi>((_) => PermissionApi());
+
+final airPlayApiProvider = Provider<AirPlayHostApi>((_) => AirPlayHostApi());
 
 final connectivityApiProvider = Provider<ConnectivityApi>((_) => ConnectivityApi());
 

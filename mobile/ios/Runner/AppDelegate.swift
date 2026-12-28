@@ -21,6 +21,11 @@ import native_video_player
   func didInitializeImplicitFlutterEngine(_ engineBridge: FlutterImplicitEngineBridge) {
     GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)
     let messenger = engineBridge.applicationRegistrar.messenger()
+    let playback = AirPlayPlayback(messenger: messenger)
+    AirPlayHostApiSetup.setUp(binaryMessenger: messenger, api: playback)
+    engineBridge.pluginRegistry.registrar(forPlugin: "AirPlayView")?.register(
+      AirPlayViewFactory(messenger: messenger, playback: playback), withId: "immich/airplay"
+    )
     AppDelegate.registerPlugins(with: engineBridge.pluginRegistry, messenger: messenger)
   }
 
