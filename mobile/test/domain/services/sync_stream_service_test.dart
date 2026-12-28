@@ -643,6 +643,55 @@ void main() {
 
       verify(() => mockTrashedLocalAssetRepo.applyRestoredAssets(restoredIds)).called(1);
     });
+
+    group("when the device trash is unavailable", () {
+      setUp(() {
+        sut = SyncStreamService(
+          syncApiRepository: mockSyncApiRepo,
+          syncStreamRepository: mockSyncStreamRepo,
+          localAssetRepository: mockLocalAssetRepo,
+          trashedLocalAssetRepository: mockTrashedLocalAssetRepo,
+          assetMediaRepository: mockAssetMediaRepo,
+          permissionRepository: mockPermissionRepo,
+          api: mockApi,
+          syncMigrationRepository: mockSyncMigrationRepo,
+          canMoveToDeviceTrash: false,
+        );
+        when(() => mockLocalAssetRepo.getAssetsFromBackupAlbums(any())).thenAnswer(
+          (_) async => {
+            'album-a': [LocalAssetStub.image1],
+          },
+        );
+      });
+
+      test("acks remote trash events without moving local assets", () async {
+        await simulateEvents([
+          SyncStreamStub.assetTrashed(id: 'remote-1', checksum: 'checksum-1', ack: 'asset-trashed-ack'),
+        ]);
+
+        verifyNever(() => mockAssetMediaRepo.deleteAll(any()));
+        verifyNever(() => mockTrashedLocalAssetRepo.trashLocalAsset(any()));
+        verify(() => mockSyncStreamRepo.updateAssetsV1(any())).called(1);
+        verify(() => mockSyncApiRepo.ack(['asset-trashed-ack'])).called(1);
+      });
+
+      test("keeps permanent remote delete events pending while local assets remain", () async {
+        await expectLater(simulateEvents([SyncStreamStub.assetDeleteV1]), throwsStateError);
+
+        verifyNever(() => mockAssetMediaRepo.deleteAll(any()));
+        verifyNever(() => mockSyncStreamRepo.deleteAssetsV1(any()));
+        verifyNever(() => mockSyncApiRepo.ack(any()));
+      });
+
+      test("acks permanent remote delete events without matching local assets", () async {
+        when(() => mockLocalAssetRepo.getAssetsFromBackupAlbums(any())).thenAnswer((_) async => {});
+
+        await simulateEvents([SyncStreamStub.assetDeleteV1]);
+
+        verify(() => mockSyncStreamRepo.deleteAssetsV1(any())).called(1);
+        verify(() => mockSyncApiRepo.ack(['asset-delete-ack'])).called(1);
+      });
+    });
   });
 
   group('SyncStreamService - Sync Migration', () {

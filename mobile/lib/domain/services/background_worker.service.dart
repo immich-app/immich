@@ -79,6 +79,7 @@ class BackgroundWorkerBgService extends BackgroundWorkerFlutterApi {
     final ref = ProviderContainer(
       overrides: [
         cancellationProvider.overrideWithValue(_cancellationToken),
+        canMoveToDeviceTrashProvider.overrideWithValue(false),
         ...Store.overrideWith(dataController: _dataController, apiService: apiService),
         ...overrides,
       ],

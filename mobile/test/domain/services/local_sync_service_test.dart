@@ -256,6 +256,31 @@ void main() {
       verifyNever(() => mockAssetMediaRepository.deleteAll(any()));
       verifyNever(() => mockTrashedLocalAssetRepository.trashLocalAsset(any()));
     });
+
+    test('leaves local assets in place when the device trash is unavailable', () async {
+      await Store.put(StoreKey.manageLocalMediaAndroid, true);
+      when(() => mockPermissionRepository.hasManageMediaPermission()).thenAnswer((_) async => true);
+      when(() => mockTrashedLocalAssetRepository.getToTrash()).thenAnswer(
+        (_) async => {
+          'album-a': [LocalAssetStub.image1],
+        },
+      );
+      sut = LocalSyncService(
+        localAlbumRepository: mockLocalAlbumRepository,
+        trashedLocalAssetRepository: mockTrashedLocalAssetRepository,
+        assetMediaRepository: mockAssetMediaRepository,
+        permissionRepository: mockPermissionRepository,
+        nativeSyncApi: mockNativeSyncApi,
+        canMoveToDeviceTrash: false,
+      );
+
+      await sut.sync();
+
+      verify(() => mockTrashedLocalAssetRepository.processTrashSnapshot(any())).called(1);
+      verifyNever(() => mockAssetMediaRepository.deleteAll(any()));
+      verifyNever(() => mockTrashedLocalAssetRepository.trashLocalAsset(any()));
+      verify(() => mockNativeSyncApi.getMediaChanges()).called(1);
+    });
   });
 
   group('LocalSyncService - PlatformAsset conversion', () {

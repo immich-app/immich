@@ -10,6 +10,8 @@ import 'package:immich_mobile/providers/infrastructure/platform.provider.dart';
 import 'package:immich_mobile/repositories/asset_media.repository.dart';
 import 'package:immich_mobile/repositories/permission.repository.dart';
 
+final canMoveToDeviceTrashProvider = Provider<bool>((ref) => true);
+
 final syncStreamServiceProvider = Provider((ref) {
   final db = ref.watch(driftProvider);
   return SyncStreamService(
@@ -21,6 +23,7 @@ final syncStreamServiceProvider = Provider((ref) {
     permissionRepository: ref.watch(permissionRepositoryProvider),
     syncMigrationRepository: db.syncMigrationRepository,
     api: ref.watch(apiServiceProvider),
+    canMoveToDeviceTrash: ref.watch(canMoveToDeviceTrashProvider),
     cancellation: ref.watch(cancellationProvider),
   );
 });
@@ -35,6 +38,7 @@ final localSyncServiceProvider = Provider((ref) {
     assetMediaRepository: ref.watch(assetMediaRepositoryProvider),
     permissionRepository: ref.watch(permissionRepositoryProvider),
     nativeSyncApi: ref.watch(nativeSyncApiProvider),
+    canMoveToDeviceTrash: ref.watch(canMoveToDeviceTrashProvider),
     cancellation: ref.watch(cancellationProvider),
   );
 });
