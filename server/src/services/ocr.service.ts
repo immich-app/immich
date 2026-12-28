@@ -5,7 +5,12 @@ import { BaseService } from 'src/services/base.service.js';
 import type { JobOf } from 'src/types.js';
 import { tokenizeForSearch } from 'src/utils/database.js';
 import { batched, isOcrEnabled } from 'src/utils/misc.js';
-import { parseOcrResults, type OcrModelResult } from 'src/utils/ocr.js';
+import {
+  getOcrModelNames,
+  getOcrOptionsHash,
+  parseOcrResults,
+  type OcrModelResult,
+} from 'src/utils/ocr.js';
 
 @Injectable()
 export class OcrService extends BaseService {
@@ -20,7 +25,10 @@ export class OcrService extends BaseService {
       await this.ocrRepository.deleteAll();
     }
 
-    for await (const assets of batched(this.assetJobRepository.streamForOcrJob(force))) {
+    const optionsHash = getOcrOptionsHash(machineLearning.ocr);
+    const models = getOcrModelNames(machineLearning.ocr).map((modelName) => ({ modelName, optionsHash }));
+
+    for await (const assets of batched(this.assetJobRepository.streamForOcrJob(force, models))) {
       await this.jobRepository.queueAll(assets.map((asset) => ({ name: JobName.Ocr, data: { id: asset.id } })));
     }
 
@@ -43,19 +51,30 @@ export class OcrService extends BaseService {
       return JobStatus.Skipped;
     }
 
-    const modelNames = [
-      machineLearning.ocr.modelName,
-      ...(machineLearning.ocr.additionalModelNames ?? []).filter(
-        (modelName) => modelName !== machineLearning.ocr.modelName,
-      ),
-    ];
+    const optionsHash = getOcrOptionsHash(machineLearning.ocr);
+    const modelNames = getOcrModelNames(machineLearning.ocr);
+    const cachedResults = (await this.ocrRepository.getModelResults(id)) ?? [];
+    const cachedByModel = new Map(
+      cachedResults
+        .filter((cached) => cached.optionsHash === optionsHash)
+        .map((cached) => [cached.modelName, cached.result]),
+    );
     const results: OcrModelResult[] = [];
+    const newModelResults: Array<OcrModelResult & { optionsHash: string }> = [];
+
     for (const [index, modelName] of modelNames.entries()) {
+      const cached = cachedByModel.get(modelName);
+      if (cached) {
+        results.push({ modelName, result: cached });
+        continue;
+      }
+
       try {
         const result = await this.machineLearningRepository.ocr(asset.previewFile, {
           ...machineLearning.ocr,
           modelName,
         });
+        newModelResults.push({ modelName, optionsHash, result });
         results.push({ modelName, result });
       } catch (error) {
         if (index === 0) {
@@ -66,6 +85,8 @@ export class OcrService extends BaseService {
         );
       }
     }
+
+    await this.ocrRepository.upsertModelResults(id, newModelResults);
 
     const { ocrDataList, searchText } = parseOcrResults(id, results, tokenizeForSearch);
     await this.ocrRepository.upsert(id, ocrDataList, searchText);

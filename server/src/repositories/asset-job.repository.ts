@@ -435,15 +435,32 @@ export class AssetJobRepository {
       .stream();
   }
 
-  @GenerateSql({ params: [], stream: true })
-  streamForOcrJob(force?: boolean) {
+  @GenerateSql({
+    params: [false, [{ modelName: DummyValue.STRING, optionsHash: DummyValue.STRING }]],
+    stream: true,
+  })
+  streamForOcrJob(force: boolean | undefined, models: Array<{ modelName: string; optionsHash: string }>) {
     return this.db
       .selectFrom('asset')
       .select(['asset.id'])
       .$if(!force, (qb) =>
-        qb
-          .innerJoin('asset_job_status', 'asset_job_status.assetId', 'asset.id')
-          .where('asset_job_status.ocrAt', 'is', null),
+        qb.leftJoin('asset_job_status', 'asset_job_status.assetId', 'asset.id').where((eb) =>
+          eb.or([
+            eb('asset_job_status.ocrAt', 'is', null),
+            ...models.map(({ modelName, optionsHash }) =>
+              eb.not(
+                eb.exists(
+                  eb
+                    .selectFrom('asset_ocr_model')
+                    .select('asset_ocr_model.modelName')
+                    .whereRef('asset_ocr_model.assetId', '=', 'asset.id')
+                    .where('asset_ocr_model.modelName', '=', modelName)
+                    .where('asset_ocr_model.optionsHash', '=', optionsHash),
+                ),
+              ),
+            ),
+          ]),
+        ),
       )
       .where('asset.deletedAt', 'is', null)
       .where('asset.visibility', '!=', AssetVisibility.Hidden)

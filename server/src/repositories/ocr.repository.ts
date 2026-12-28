@@ -3,6 +3,7 @@ import { sql, type Insertable, type Kysely } from 'kysely';
 import { InjectKysely } from 'nestjs-kysely';
 import { DummyValue, GenerateSql } from 'src/decorators.js';
 import { AssetOcrResponseDto } from 'src/dtos/ocr.dto.js';
+import type { OCR } from 'src/repositories/machine-learning.repository.js';
 import { DB } from 'src/schema/index.js';
 import { AssetOcrTable } from 'src/schema/tables/asset-ocr.table.js';
 
@@ -32,6 +33,47 @@ export class OcrRepository {
       await sql`truncate ${sql.table('asset_ocr')}`.execute(trx);
       await sql`truncate ${sql.table('ocr_search')}`.execute(trx);
     });
+  }
+
+  @GenerateSql({ params: [DummyValue.UUID] })
+  getModelResults(assetId: string) {
+    return this.db
+      .selectFrom('asset_ocr_model')
+      .select(['modelName', 'optionsHash', 'result'])
+      .where('assetId', '=', assetId)
+      .execute();
+  }
+
+  @GenerateSql({
+    params: [
+      DummyValue.UUID,
+      [
+        {
+          modelName: DummyValue.STRING,
+          optionsHash: DummyValue.STRING,
+          result: { text: [], box: [], boxScore: [], textScore: [] },
+        },
+      ],
+    ],
+  })
+  async upsertModelResults(
+    assetId: string,
+    modelResults: Array<{ modelName: string; optionsHash: string; result: OCR }>,
+  ) {
+    if (modelResults.length === 0) {
+      return;
+    }
+
+    await this.db
+      .insertInto('asset_ocr_model')
+      .values(modelResults.map((modelResult) => ({ assetId, ...modelResult })))
+      .onConflict((oc) =>
+        oc.columns(['assetId', 'modelName']).doUpdateSet((eb) => ({
+          optionsHash: eb.ref('excluded.optionsHash'),
+          result: eb.ref('excluded.result'),
+        })),
+      )
+      .execute();
   }
 
   @GenerateSql({

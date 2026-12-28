@@ -49,6 +49,7 @@ import { AssetJobStatusTable } from 'src/schema/tables/asset-job-status.table.js
 import { AssetMetadataAuditTable } from 'src/schema/tables/asset-metadata-audit.table.js';
 import { AssetMetadataTable } from 'src/schema/tables/asset-metadata.table.js';
 import { AssetOcrAuditTable } from 'src/schema/tables/asset-ocr-audit.table.js';
+import { AssetOcrModelTable } from 'src/schema/tables/asset-ocr-model.table.js';
 import { AssetOcrTable } from 'src/schema/tables/asset-ocr.table.js';
 import { AssetUploadTable } from 'src/schema/tables/asset-upload.table.js';
 import { AssetTable } from 'src/schema/tables/asset.table.js';
@@ -123,6 +124,7 @@ export class ImmichDatabase {
     AssetUploadTable,
     AssetMetadataAuditTable,
     AssetJobStatusTable,
+    AssetOcrModelTable,
     AssetOcrTable,
     AssetOcrAuditTable,
     AssetTable,
@@ -243,6 +245,7 @@ export interface DB {
   asset_job_status: AssetJobStatusTable;
   asset_ocr: AssetOcrTable;
   asset_ocr_audit: AssetOcrAuditTable;
+  asset_ocr_model: AssetOcrModelTable;
   asset_upload: AssetUploadTable;
   asset_audio: AssetAudioTable;
   asset_video: AssetVideoTable;

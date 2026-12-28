@@ -972,11 +972,23 @@ select
   "asset"."id"
 from
   "asset"
-  inner join "asset_job_status" on "asset_job_status"."assetId" = "asset"."id"
+  left join "asset_job_status" on "asset_job_status"."assetId" = "asset"."id"
 where
-  "asset_job_status"."ocrAt" is null
+  (
+    "asset_job_status"."ocrAt" is null
+    or not exists (
+      select
+        "asset_ocr_model"."modelName"
+      from
+        "asset_ocr_model"
+      where
+        "asset_ocr_model"."assetId" = "asset"."id"
+        and "asset_ocr_model"."modelName" = $1
+        and "asset_ocr_model"."optionsHash" = $2
+    )
+  )
   and "asset"."deletedAt" is null
-  and "asset"."visibility" != $1
+  and "asset"."visibility" != $3
 
 -- AssetJobRepository.streamForMigrationJob
 select

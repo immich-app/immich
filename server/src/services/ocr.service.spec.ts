@@ -1,5 +1,6 @@
 import { AssetFileType, AssetVisibility, ImmichWorker, JobName, JobStatus } from 'src/enum.js';
 import { OcrService } from 'src/services/ocr.service.js';
+import { getOcrOptionsHash } from 'src/utils/ocr.js';
 import { AssetFactory } from 'test/factories/asset.factory.js';
 import { systemConfigStub } from 'test/fixtures/system-config.stub.js';
 import { ServiceMocks, makeStream, newTestService } from 'test/utils.js';
@@ -12,6 +13,7 @@ describe(OcrService.name, () => {
     ({ sut, mocks } = newTestService(OcrService));
 
     mocks.config.getWorker.mockReturnValue(ImmichWorker.Microservices);
+    mocks.ocr.getModelResults.mockResolvedValue([]);
     mocks.assetJob.getForOcr.mockResolvedValue({
       ownerId: 'user-id',
       visibility: AssetVisibility.Timeline,
@@ -48,7 +50,9 @@ describe(OcrService.name, () => {
       await sut.handleQueueOcr({ force: false });
 
       expect(mocks.job.queueAll).toHaveBeenCalledWith([{ name: JobName.Ocr, data: { id: asset.id } }]);
-      expect(mocks.assetJob.streamForOcrJob).toHaveBeenCalledWith(false);
+      expect(mocks.assetJob.streamForOcrJob).toHaveBeenCalledWith(false, [
+        { modelName: 'PP-OCRv5_mobile', optionsHash: expect.any(String) },
+      ]);
     });
 
     it('should queue all the assets', async () => {
@@ -58,7 +62,9 @@ describe(OcrService.name, () => {
       await sut.handleQueueOcr({ force: true });
 
       expect(mocks.job.queueAll).toHaveBeenCalledWith([{ name: JobName.Ocr, data: { id: asset.id } }]);
-      expect(mocks.assetJob.streamForOcrJob).toHaveBeenCalledWith(true);
+      expect(mocks.assetJob.streamForOcrJob).toHaveBeenCalledWith(true, [
+        { modelName: 'PP-OCRv5_mobile', optionsHash: expect.any(String) },
+      ]);
     });
   });
 
@@ -223,6 +229,124 @@ describe(OcrService.name, () => {
       expect(await sut.handleOcr({ id: asset.id })).toEqual(JobStatus.Success);
 
       expect(mocks.ocr.upsert).toHaveBeenCalledWith(asset.id, [expect.objectContaining({ text: 'فوري' })], 'فوري');
+    });
+
+    it('should skip cached models and run only missing models', async () => {
+      const asset = AssetFactory.create();
+      const ocrConfig = {
+        enabled: true,
+        modelName: 'ARABIC__PP-OCRv5_mobile',
+        additionalModelNames: ['EN__PP-OCRv5_mobile'],
+        minDetectionScore: 0.5,
+        minRecognitionScore: 0.8,
+        maxResolution: 1632,
+      };
+      const optionsHash = getOcrOptionsHash(ocrConfig);
+      const cachedEnglish = {
+        box: [20, 20, 30, 20, 30, 30, 20, 30],
+        boxScore: [0.9],
+        text: ['cached'],
+        textScore: [0.8],
+      };
+      const arabicResult = {
+        box: [0, 0, 10, 0, 10, 10, 0, 10],
+        boxScore: [0.9],
+        text: ['primary'],
+        textScore: [0.95],
+      };
+      mocks.systemMetadata.get.mockResolvedValue({ machineLearning: { enabled: true, ocr: ocrConfig } });
+      mocks.ocr.getModelResults.mockResolvedValue([
+        { modelName: 'EN__PP-OCRv5_mobile', optionsHash, result: cachedEnglish },
+      ]);
+      mocks.machineLearning.ocr.mockResolvedValueOnce(arabicResult);
+
+      expect(await sut.handleOcr({ id: asset.id })).toEqual(JobStatus.Success);
+
+      expect(mocks.machineLearning.ocr).toHaveBeenCalledTimes(1);
+      expect(mocks.machineLearning.ocr).toHaveBeenCalledWith(
+        '/uploads/user-id/thumbs/path.jpg',
+        expect.objectContaining({ modelName: 'ARABIC__PP-OCRv5_mobile' }),
+      );
+      expect(mocks.ocr.upsertModelResults).toHaveBeenCalledWith(asset.id, [
+        { modelName: 'ARABIC__PP-OCRv5_mobile', optionsHash, result: arabicResult },
+      ]);
+      expect(mocks.ocr.upsert).toHaveBeenCalledWith(
+        asset.id,
+        [expect.objectContaining({ text: 'primary' })],
+        'primary cached',
+      );
+    });
+
+    it('should not run inference when all selected models are cached', async () => {
+      const asset = AssetFactory.create();
+      const ocrConfig = {
+        enabled: true,
+        modelName: 'ARABIC__PP-OCRv5_mobile',
+        additionalModelNames: ['EN__PP-OCRv5_mobile'],
+        minDetectionScore: 0.5,
+        minRecognitionScore: 0.8,
+        maxResolution: 1632,
+      };
+      const optionsHash = getOcrOptionsHash(ocrConfig);
+      const cachedArabic = {
+        box: [0, 0, 10, 0, 10, 10, 0, 10],
+        boxScore: [0.9],
+        text: ['primary'],
+        textScore: [0.95],
+      };
+      const cachedEnglish = {
+        box: [20, 20, 30, 20, 30, 30, 20, 30],
+        boxScore: [0.9],
+        text: ['cached'],
+        textScore: [0.9],
+      };
+      mocks.systemMetadata.get.mockResolvedValue({ machineLearning: { enabled: true, ocr: ocrConfig } });
+      mocks.ocr.getModelResults.mockResolvedValue([
+        { modelName: 'ARABIC__PP-OCRv5_mobile', optionsHash, result: cachedArabic },
+        { modelName: 'EN__PP-OCRv5_mobile', optionsHash, result: cachedEnglish },
+      ]);
+
+      expect(await sut.handleOcr({ id: asset.id })).toEqual(JobStatus.Success);
+
+      expect(mocks.machineLearning.ocr).not.toHaveBeenCalled();
+      expect(mocks.ocr.upsertModelResults).toHaveBeenCalledWith(asset.id, []);
+      expect(mocks.ocr.upsert).toHaveBeenCalledWith(
+        asset.id,
+        [expect.objectContaining({ text: 'primary' })],
+        'primary cached',
+      );
+    });
+
+    it('should rerun a cached model when OCR options change', async () => {
+      const asset = AssetFactory.create();
+      const ocrConfig = {
+        enabled: true,
+        modelName: 'PP-OCRv5_mobile',
+        additionalModelNames: [],
+        minDetectionScore: 0.5,
+        minRecognitionScore: 0.8,
+        maxResolution: 1632,
+      };
+      const oldOptionsHash = getOcrOptionsHash({ ...ocrConfig, maxResolution: 736 });
+      const optionsHash = getOcrOptionsHash(ocrConfig);
+      const result = {
+        box: [0, 0, 10, 0, 10, 10, 0, 10],
+        boxScore: [0.9],
+        text: ['text'],
+        textScore: [0.95],
+      };
+      mocks.systemMetadata.get.mockResolvedValue({ machineLearning: { enabled: true, ocr: ocrConfig } });
+      mocks.ocr.getModelResults.mockResolvedValue([
+        { modelName: 'PP-OCRv5_mobile', optionsHash: oldOptionsHash, result: { ...result, text: ['old'] } },
+      ]);
+      mocks.machineLearning.ocr.mockResolvedValueOnce(result);
+
+      expect(await sut.handleOcr({ id: asset.id })).toEqual(JobStatus.Success);
+
+      expect(mocks.machineLearning.ocr).toHaveBeenCalledTimes(1);
+      expect(mocks.ocr.upsertModelResults).toHaveBeenCalledWith(asset.id, [
+        { modelName: 'PP-OCRv5_mobile', optionsHash, result },
+      ]);
     });
 
     it('should apply config settings', async () => {

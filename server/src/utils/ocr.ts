@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import type { OCR } from 'src/repositories/machine-learning.repository.js';
 
 const ARABIC_SCRIPT = /[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF]/;
@@ -6,6 +7,27 @@ export type OcrModelResult = {
   modelName: string;
   result: OCR;
 };
+
+export const getOcrModelNames = (ocr: { modelName: string; additionalModelNames?: string[] }) => [
+  ocr.modelName,
+  ...(ocr.additionalModelNames ?? []).filter((modelName) => modelName !== ocr.modelName),
+];
+
+export const getOcrOptionsHash = (ocr: {
+  maxResolution: number;
+  minDetectionScore: number;
+  minRecognitionScore: number;
+}) =>
+  createHash('sha256')
+    .update(
+      JSON.stringify({
+        version: 1,
+        maxResolution: ocr.maxResolution,
+        minDetectionScore: ocr.minDetectionScore,
+        minRecognitionScore: ocr.minRecognitionScore,
+      }),
+    )
+    .digest('hex');
 
 type OcrBox = {
   box: number[];

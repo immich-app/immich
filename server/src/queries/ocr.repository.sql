@@ -17,6 +17,26 @@ where
   "asset_ocr"."assetId" = $1
   and "asset_ocr"."isVisible" = $2
 
+-- OcrRepository.getModelResults
+select
+  "modelName",
+  "optionsHash",
+  "result"
+from
+  "asset_ocr_model"
+where
+  "assetId" = $1
+
+-- OcrRepository.upsertModelResults
+insert into
+  "asset_ocr_model" ("assetId", "modelName", "optionsHash", "result")
+values
+  ($1, $2, $3, $4)
+on conflict ("assetId", "modelName") do update
+set
+  "optionsHash" = "excluded"."optionsHash",
+  "result" = "excluded"."result"
+
 -- OcrRepository.upsert
 begin
 delete from "asset_ocr"
