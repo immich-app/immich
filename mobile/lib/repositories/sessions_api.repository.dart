@@ -13,6 +13,8 @@ class SessionsAPIRepository extends ApiRepository {
 
   SessionsAPIRepository(this._api);
 
+  Future<void> deleteSession(String id) => _api.deleteSession(id);
+
   Future<SessionCreateResponse> createSession(String deviceType, String deviceOS, {int? duration}) async {
     final dto = await checkNull(
       _api.createSession(

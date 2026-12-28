@@ -21,6 +21,10 @@ class ViewerShowDetailsEvent extends Event {
   const ViewerShowDetailsEvent();
 }
 
+class AirPlayRouteAvailableEvent extends Event {
+  const AirPlayRouteAvailableEvent();
+}
+
 class ViewerClosedEvent extends Event {
   final BaseAsset asset;
 
