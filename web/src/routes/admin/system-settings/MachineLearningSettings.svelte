@@ -13,12 +13,42 @@
   import { cloneDeep, isEqual } from 'lodash-es';
   import { t } from 'svelte-i18n';
   import { fade } from 'svelte/transition';
+  import SettingCheckboxes from './SettingCheckboxes.svelte';
   import SettingSelect from './SettingSelect.svelte';
 
   const query = createPreloadedQuery(getAdminConfigQuery);
   const config = $derived(query.data);
 
-  let configToEdit = $state(cloneDeep(config));
+  let configToEdit = $state({
+    ...cloneDeep(config),
+    machineLearning: {
+      ...cloneDeep(config.machineLearning),
+      ocr: {
+        ...cloneDeep(config.machineLearning.ocr),
+        additionalModelNames: cloneDeep(config.machineLearning.ocr.additionalModelNames ?? []),
+      },
+    },
+  });
+
+  const ocrModelOptions = [
+    {
+      text: 'PP-OCRv6_medium (Chinese, Japanese, English and other Latin script languages)',
+      value: 'PP-OCRv6_medium',
+    },
+    {
+      text: 'PP-OCRv6_small (Chinese, Japanese, English and other Latin script languages)',
+      value: 'PP-OCRv6_small',
+    },
+    { text: 'PP-OCRv6_tiny (Chinese, English and other Latin script languages)', value: 'PP-OCRv6_tiny' },
+    { text: 'PP-OCRv5_server (Chinese, Japanese and English)', value: 'PP-OCRv5_server' },
+    { text: 'PP-OCRv5_mobile (Chinese, Japanese and English)', value: 'PP-OCRv5_mobile' },
+    { text: 'PP-OCRv5_mobile (English-only)', value: 'EN__PP-OCRv5_mobile' },
+    { text: 'PP-OCRv5_mobile (Greek and English)', value: 'EL__PP-OCRv5_mobile' },
+    { text: 'PP-OCRv5_mobile (Korean and English)', value: 'KOREAN__PP-OCRv5_mobile' },
+    { text: 'PP-OCRv5_mobile (Latin script languages)', value: 'LATIN__PP-OCRv5_mobile' },
+    { text: 'PP-OCRv5_mobile (Russian, Belarusian, Ukrainian and English)', value: 'ESLAV__PP-OCRv5_mobile' },
+    { text: 'PP-OCRv5_mobile (Thai and English)', value: 'TH__PP-OCRv5_mobile' },
+  ];
 
   const urlsField = createAdminConfigField(() => 'machineLearning.urls');
   const urlsDisabled = $derived(!configToEdit.machineLearning.enabled || urlsField.isLocked);
@@ -286,27 +316,24 @@
             name="ocr-model"
             key="machineLearning.ocr.modelName"
             bind:value={configToEdit.machineLearning.ocr.modelName}
-            options={[
-              {
-                text: 'PP-OCRv6_medium (Chinese, Japanese, English and other Latin script languages)',
-                value: 'PP-OCRv6_medium',
-              },
-              {
-                text: 'PP-OCRv6_small (Chinese, Japanese, English and other Latin script languages)',
-                value: 'PP-OCRv6_small',
-              },
-              { text: 'PP-OCRv6_tiny (Chinese, English and other Latin script languages)', value: 'PP-OCRv6_tiny' },
-              { text: 'PP-OCRv5_server (Chinese, Japanese and English)', value: 'PP-OCRv5_server' },
-              { text: 'PP-OCRv5_mobile (Chinese, Japanese and English)', value: 'PP-OCRv5_mobile' },
-              { text: 'PP-OCRv5_mobile (English-only)', value: 'EN__PP-OCRv5_mobile' },
-              { text: 'PP-OCRv5_mobile (Greek and English)', value: 'EL__PP-OCRv5_mobile' },
-              { text: 'PP-OCRv5_mobile (Korean and English)', value: 'KOREAN__PP-OCRv5_mobile' },
-              { text: 'PP-OCRv5_mobile (Latin script languages)', value: 'LATIN__PP-OCRv5_mobile' },
-              { text: 'PP-OCRv5_mobile (Russian, Belarusian, Ukrainian and English)', value: 'ESLAV__PP-OCRv5_mobile' },
-              { text: 'PP-OCRv5_mobile (Thai and English)', value: 'TH__PP-OCRv5_mobile' },
-            ]}
+            options={ocrModelOptions}
             disabled={!configToEdit.machineLearning.enabled || !configToEdit.machineLearning.ocr.enabled}
             isEdited={configToEdit.machineLearning.ocr.modelName !== config.machineLearning.ocr.modelName}
+          />
+
+          <SettingCheckboxes
+            label={$t('admin.machine_learning_ocr_additional_models')}
+            desc={$t('admin.machine_learning_ocr_additional_models_description')}
+            name="ocr-additional-models"
+            key="machineLearning.ocr.additionalModelNames"
+            bind:value={configToEdit.machineLearning.ocr.additionalModelNames}
+            options={ocrModelOptions}
+            lockedOptions={[configToEdit.machineLearning.ocr.modelName]}
+            disabled={!configToEdit.machineLearning.enabled || !configToEdit.machineLearning.ocr.enabled}
+            isEdited={!isEqual(
+              [...(configToEdit.machineLearning.ocr.additionalModelNames ?? [])].sort(),
+              [...(config.machineLearning.ocr.additionalModelNames ?? [])].sort(),
+            )}
           />
 
           <SettingInputField

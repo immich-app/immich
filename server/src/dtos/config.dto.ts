@@ -285,6 +285,7 @@ const AdminConfigSchemaWithVisibility = z
             .meta({ visibility: User }),
         }).meta({ id: 'AdminConfigFacialRecognitionDto' }),
         ocr: AdminConfigMachineLearningModelSchema.extend({
+          additionalModelNames: z.array(z.string()).max(4).default([]).describe('Additional OCR models to run'),
           maxResolution: z.int().min(1).describe('Maximum resolution for OCR processing'),
           minDetectionScore: z
             .number()
@@ -794,6 +795,7 @@ export const defaults = Object.freeze<SystemConfig>({
     ocr: {
       enabled: true,
       modelName: 'PP-OCRv5_mobile',
+      additionalModelNames: [],
       minDetectionScore: 0.5,
       minRecognitionScore: 0.8,
       maxResolution: 736,

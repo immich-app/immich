@@ -144,6 +144,87 @@ describe(OcrService.name, () => {
       );
     });
 
+    it('should run additional OCR models and merge their text', async () => {
+      const asset = AssetFactory.create();
+      mocks.systemMetadata.get.mockResolvedValue({
+        machineLearning: {
+          enabled: true,
+          ocr: {
+            enabled: true,
+            modelName: 'ARABIC__PP-OCRv5_mobile',
+            additionalModelNames: ['EN__PP-OCRv5_mobile'],
+            minDetectionScore: 0.5,
+            minRecognitionScore: 0.8,
+            maxResolution: 736,
+          },
+        },
+      });
+      mocks.machineLearning.ocr
+        .mockResolvedValueOnce({
+          box: [0, 0, 10, 0, 10, 10, 0, 10, 20, 20, 30, 20, 30, 30, 20, 30],
+          boxScore: [0.9, 0.9],
+          text: ['فوري', 'wrong'],
+          textScore: [0.95, 0.5],
+        })
+        .mockResolvedValueOnce({
+          box: [0, 0, 10, 0, 10, 10, 0, 10, 20, 20, 30, 20, 30, 30, 20, 30],
+          boxScore: [0.9, 0.9],
+          text: ['fawry', 'Fawry'],
+          textScore: [0.8, 0.99],
+        });
+
+      expect(await sut.handleOcr({ id: asset.id })).toEqual(JobStatus.Success);
+
+      expect(mocks.machineLearning.ocr).toHaveBeenCalledTimes(2);
+      expect(mocks.machineLearning.ocr).toHaveBeenNthCalledWith(
+        1,
+        '/uploads/user-id/thumbs/path.jpg',
+        expect.objectContaining({ modelName: 'ARABIC__PP-OCRv5_mobile' }),
+      );
+      expect(mocks.machineLearning.ocr).toHaveBeenNthCalledWith(
+        2,
+        '/uploads/user-id/thumbs/path.jpg',
+        expect.objectContaining({ modelName: 'EN__PP-OCRv5_mobile' }),
+      );
+      expect(mocks.ocr.upsert).toHaveBeenCalledWith(
+        asset.id,
+        [
+          expect.objectContaining({ text: 'فوري', textScore: 0.95 }),
+          expect.objectContaining({ text: 'Fawry', textScore: 0.99 }),
+        ],
+        'فوري wrong fawry Fawry',
+      );
+    });
+
+    it('should keep the primary model result if an additional model fails', async () => {
+      const asset = AssetFactory.create();
+      mocks.systemMetadata.get.mockResolvedValue({
+        machineLearning: {
+          enabled: true,
+          ocr: {
+            enabled: true,
+            modelName: 'ARABIC__PP-OCRv5_mobile',
+            additionalModelNames: ['EN__PP-OCRv5_mobile'],
+            minDetectionScore: 0.5,
+            minRecognitionScore: 0.8,
+            maxResolution: 736,
+          },
+        },
+      });
+      mocks.machineLearning.ocr
+        .mockResolvedValueOnce({
+          box: [0, 0, 10, 0, 10, 10, 0, 10],
+          boxScore: [0.9],
+          text: ['فوري'],
+          textScore: [0.95],
+        })
+        .mockRejectedValueOnce(new Error('model failed'));
+
+      expect(await sut.handleOcr({ id: asset.id })).toEqual(JobStatus.Success);
+
+      expect(mocks.ocr.upsert).toHaveBeenCalledWith(asset.id, [expect.objectContaining({ text: 'فوري' })], 'فوري');
+    });
+
     it('should apply config settings', async () => {
       const asset = AssetFactory.create();
       mocks.systemMetadata.get.mockResolvedValue({

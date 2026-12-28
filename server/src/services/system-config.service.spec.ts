@@ -145,6 +145,7 @@ const updatedConfig = Object.freeze<SystemConfig>({
     ocr: {
       enabled: true,
       modelName: 'PP-OCRv5_mobile',
+      additionalModelNames: [],
       minDetectionScore: 0.5,
       minRecognitionScore: 0.8,
       maxResolution: 736,

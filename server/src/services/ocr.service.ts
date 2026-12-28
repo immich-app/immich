@@ -1,11 +1,11 @@
 import { Injectable } from '@nestjs/common';
 import { OnJob } from 'src/decorators.js';
 import { AssetVisibility, JobName, JobStatus, QueueName } from 'src/enum.js';
-import { OCR } from 'src/repositories/machine-learning.repository.js';
 import { BaseService } from 'src/services/base.service.js';
 import type { JobOf } from 'src/types.js';
 import { tokenizeForSearch } from 'src/utils/database.js';
 import { batched, isOcrEnabled } from 'src/utils/misc.js';
+import { parseOcrResults, type OcrModelResult } from 'src/utils/ocr.js';
 
 @Injectable()
 export class OcrService extends BaseService {
@@ -43,8 +43,31 @@ export class OcrService extends BaseService {
       return JobStatus.Skipped;
     }
 
-    const ocrResults = await this.machineLearningRepository.ocr(asset.previewFile, machineLearning.ocr);
-    const { ocrDataList, searchText } = this.parseOcrResults(id, ocrResults);
+    const modelNames = [
+      machineLearning.ocr.modelName,
+      ...(machineLearning.ocr.additionalModelNames ?? []).filter(
+        (modelName) => modelName !== machineLearning.ocr.modelName,
+      ),
+    ];
+    const results: OcrModelResult[] = [];
+    for (const [index, modelName] of modelNames.entries()) {
+      try {
+        const result = await this.machineLearningRepository.ocr(asset.previewFile, {
+          ...machineLearning.ocr,
+          modelName,
+        });
+        results.push({ modelName, result });
+      } catch (error) {
+        if (index === 0) {
+          throw error;
+        }
+        this.logger.warn(
+          `OCR model ${modelName} failed for asset ${id}: ${error instanceof Error ? error.message : error}`,
+        );
+      }
+    }
+
+    const { ocrDataList, searchText } = parseOcrResults(id, results, tokenizeForSearch);
     await this.ocrRepository.upsert(id, ocrDataList, searchText);
 
     await this.assetRepository.upsertJobStatus({ assetId: id, ocrAt: new Date() });
@@ -54,33 +77,7 @@ export class OcrService extends BaseService {
       assetId: id,
     });
 
-    this.logger.debug(`Processed ${ocrResults.text.length} OCR result(s) for ${id}`);
+    this.logger.debug(`Processed ${ocrDataList.length} OCR result(s) for ${id}`);
     return JobStatus.Success;
-  }
-
-  private parseOcrResults(id: string, { box, boxScore, text, textScore }: OCR) {
-    const ocrDataList = [];
-    const searchTokens = [];
-    for (let i = 0; i < text.length; i++) {
-      const rawText = text[i];
-      const boxOffset = i * 8;
-      ocrDataList.push({
-        assetId: id,
-        x1: box[boxOffset],
-        y1: box[boxOffset + 1],
-        x2: box[boxOffset + 2],
-        y2: box[boxOffset + 3],
-        x3: box[boxOffset + 4],
-        y3: box[boxOffset + 5],
-        x4: box[boxOffset + 6],
-        y4: box[boxOffset + 7],
-        boxScore: boxScore[i],
-        textScore: textScore[i],
-        text: rawText,
-      });
-      searchTokens.push(...tokenizeForSearch(rawText));
-    }
-
-    return { ocrDataList, searchText: searchTokens.join(' ') };
   }
 }

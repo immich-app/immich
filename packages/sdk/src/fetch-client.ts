@@ -232,6 +232,8 @@ export type AdminConfigFacialRecognitionDto = {
     modelName: string;
 };
 export type AdminConfigOcrDto = {
+    /** Additional OCR models to run */
+    additionalModelNames?: string[];
     /** Whether the task is enabled */
     enabled: boolean;
     /** Maximum resolution for OCR processing */

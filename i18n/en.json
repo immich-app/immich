@@ -195,6 +195,8 @@
     "machine_learning_min_recognized_faces": "Minimum recognized faces",
     "machine_learning_min_recognized_faces_description": "The minimum number of recognized faces for a person to be created. Increasing this makes Facial Recognition more precise at the cost of increasing the chance that a face is not assigned to a person.",
     "machine_learning_ocr": "OCR",
+    "machine_learning_ocr_additional_models": "Additional OCR models",
+    "machine_learning_ocr_additional_models_description": "Run these OCR models in addition to the primary model and index the recognized text from all of them for search. Slower and uses more memory.",
     "machine_learning_ocr_description": "Use machine learning to recognize text in images",
     "machine_learning_ocr_enabled": "Enable OCR",
     "machine_learning_ocr_enabled_description": "If disabled, images will not undergo text recognition.",

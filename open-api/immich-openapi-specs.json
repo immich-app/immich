@@ -21287,6 +21287,15 @@
       },
       "AdminConfigOcrDto": {
         "properties": {
+          "additionalModelNames": {
+            "default": [],
+            "description": "Additional OCR models to run",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 4,
+            "type": "array"
+          },
           "enabled": {
             "description": "Whether the task is enabled",
             "type": "boolean"
