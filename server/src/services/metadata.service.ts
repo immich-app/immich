@@ -5,7 +5,7 @@ import { isUndefined, omitBy, pick } from 'lodash-es';
 import { DateTime, Duration } from 'luxon';
 import { Stats } from 'node:fs';
 import { constants } from 'node:fs/promises';
-import { join, parse } from 'node:path';
+import { extname, join, parse } from 'node:path';
 import { StorageCore } from 'src/cores/storage.core.js';
 import { Asset, AssetFile } from 'src/database.js';
 import { OnEvent, OnJob } from 'src/decorators.js';
@@ -599,6 +599,10 @@ export class MetadataService extends BaseService {
     // never use duration from sidecar
     delete sidecarTags?.Duration;
 
+    if (sidecarTags && !this.isSidecarOrientationApplicable(asset.originalPath, sidecarTags)) {
+      delete sidecarTags.Orientation;
+    }
+
     // don't use Exif Orientation for HEIF based images, it's usually missing or invalid.
     // prefer irot (ExifTool QuickTime:Rotation) mapped to ExifOrientation.
     if (mimeTypes.isHeifImage(asset.originalPath)) {
@@ -617,6 +621,15 @@ export class MetadataService extends BaseService {
       packets: videoResult?.packets,
       format: videoResult?.format ?? null,
     };
+  }
+
+  private isSidecarOrientationApplicable(originalPath: string, sidecarTags: ImmichTags): boolean {
+    if (!mimeTypes.isRaw(originalPath)) {
+      return false;
+    }
+
+    const sidecarForExtension = String(sidecarTags.SidecarForExtension ?? '').toLowerCase();
+    return !sidecarForExtension || sidecarForExtension === extname(originalPath).slice(1).toLowerCase();
   }
 
   private getTagList(exifTags: ImmichTags): string[] {

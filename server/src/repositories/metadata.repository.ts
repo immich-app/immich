@@ -33,6 +33,7 @@ interface ImmichTagOverrides {
   HierarchicalSubject?: StringOrNumber[];
   Keywords?: StringOrNumber | StringOrNumber[];
   ISO?: number | number[];
+  SidecarForExtension?: StringOrNumber;
   SourceImageCreateTime?: ExifDateTime | string;
 
   // Type is wrong, can also be number.
@@ -139,6 +140,7 @@ export const IMMICH_TAGS = [
   'RegionInfo',
   'Rotation',
   'SamsungModel',
+  'SidecarForExtension',
   'SonyDateTime2',
   'SourceImageCreateTime',
   'StandardOutputSensitivity',
