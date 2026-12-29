@@ -365,7 +365,9 @@ const createTimeline = (page: Page, data: MockData) => {
       const box = (await thumbnail(asset).boundingBox())!;
       const gridBox = (await grid.boundingBox())!;
       if (edge === 'top') {
-        expect(box.y).toBeCloseTo(gridBox.y, 0);
+        const header = page.getByTestId('timeline-day-pinned-header').first();
+        const headerBox = (await header.isVisible()) ? await header.boundingBox() : undefined;
+        expect(box.y).toBeCloseTo(gridBox.y + (headerBox?.height ?? 0), 0);
       } else {
         expect(box.y + box.height).toBeCloseTo(gridBox.y + gridBox.height, 0);
       }
@@ -463,7 +465,13 @@ const createTimeline = (page: Page, data: MockData) => {
         { locale: 'en-US' },
       );
       const day = page.getByTestId('timeline-day').filter({ has: page.getByTitle(title) });
+      const pinnedHeader = page.getByTestId('timeline-day-pinned-header').filter({ has: page.getByTitle(title) });
       await day.hover();
+      if (await pinnedHeader.isVisible()) {
+        await pinnedHeader.hover();
+        await pinnedHeader.getByTestId('select-day').click();
+        return;
+      }
       await day.getByTestId('select-day').click();
     },
 

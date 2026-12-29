@@ -5,7 +5,8 @@ import { adjacentAsset, adjacentYearMonths, yearMonthOf, yearMonthsOf } from '#t
 import type { App } from '#test/medium/app.ts';
 import { expect, test } from '#test/medium/fixtures.ts';
 import { AssetTypeEnum, AssetVisibility, type AssetResponseDto } from '@immich/sdk';
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
+import { DateTime } from 'luxon';
 
 const addLivePhotoCandidates = (data: MockData) => {
   const photo = factory.asset({ fileCreatedAt: '2025-06-01T12:00:00.000Z' });
@@ -368,6 +369,17 @@ test.describe('timeline', () => {
       await expect(app.timeline.selected).toHaveCount(0);
     });
 
+    test('selecting a day keeps timeline keyboard scrolling', async ({ page, data, app }) => {
+      const assets = data.addTimeline({ years: 1 });
+      await page.goto(Route.photos());
+      await app.timeline.selectDay(assets[0]);
+      await expect(app.timeline.selected).not.toHaveCount(0);
+
+      const scrollTop = await app.timeline.currentScrollTop();
+      await page.keyboard.press(' ');
+      await expect.poll(app.timeline.currentScrollTop).toBeGreaterThan(scrollTop);
+    });
+
     test('select and unselect assets', async ({ page, data, app }) => {
       const assets = data.addTimeline({ years: 1 });
       await page.goto(Route.photos());
@@ -606,6 +618,342 @@ test.describe('timeline', () => {
         expect(logger.error).toHaveBeenCalledWith(/Failed/);
       });
     }
+  });
+
+  test.describe('pinned day headers', () => {
+    const dayTitle = (date: string) =>
+      DateTime.fromISO(date, { zone: 'utc' }).toLocaleString(DateTime.DATE_MED_WITH_WEEKDAY, { locale: 'en-US' });
+
+    const addDay = (data: MockData, date: string) => {
+      data.addAssets(
+        factory.many(30, (index) =>
+          factory.asset({
+            fileCreatedAt: `${date}T12:00:${String(index).padStart(2, '0')}.000Z`,
+            width: 4000,
+            height: 3000,
+          }),
+        ),
+      );
+    };
+
+    const firstDayTitle = dayTitle('2025-03-04');
+
+    const dayHeader = (page: Page) =>
+      page.getByTestId('timeline-day-header').filter({ has: page.getByTitle(firstDayTitle) });
+
+    const pinnedHeader = (page: Page, date: string) =>
+      page.getByTestId('timeline-day-pinned-header').filter({ has: page.getByTitle(dayTitle(date)) });
+
+    const scrollOffsetOf = async (timelineDay: Locator) => {
+      const offset = await timelineDay.evaluate((element) => {
+        const grid = document.querySelector<HTMLElement>('#asset-grid')!;
+        return grid.scrollTop + element.getBoundingClientRect().top - grid.getBoundingClientRect().top;
+      });
+      const height = await timelineDay.evaluate((element) => element.getBoundingClientRect().height);
+      return { offset, height };
+    };
+
+    const expectPinned = async (page: Page, date: string) => {
+      const grid = page.locator('#asset-grid');
+      const header = pinnedHeader(page, date);
+      await expect(header).toBeVisible();
+      await expect
+        .poll(async () => {
+          const gridBox = (await grid.boundingBox())!;
+          const headerBox = (await header.boundingBox())!;
+          return Math.abs(headerBox.y - gridBox.y);
+        })
+        .toBeLessThanOrEqual(1);
+    };
+
+    test('stays pinned while scrolling through a day, switching days, and scrolling back up', async ({
+      page,
+      data,
+      app,
+    }) => {
+      addDay(data, '2025-03-04');
+      addDay(data, '2025-03-03');
+      addDay(data, '2025-03-02');
+      await page.goto(Route.photos());
+      await expect(dayHeader(page)).toBeVisible();
+
+      const first = await scrollOffsetOf(dayHeader(page).locator('..'));
+      await app.timeline.grid.evaluate((element, top) => element.scrollTo({ top }), first.offset + 500);
+      await expectPinned(page, '2025-03-04');
+      const header = pinnedHeader(page, '2025-03-04');
+      await expect(header).toBeVisible();
+
+      const headerBox = (await header.boundingBox())!;
+      const scrollBeforeWheel = await app.timeline.currentScrollTop();
+      await page.mouse.move(headerBox.x + headerBox.width / 2, headerBox.y + headerBox.height / 2);
+      await page.mouse.wheel(0, 200);
+      await expect.poll(app.timeline.currentScrollTop).toBeGreaterThan(scrollBeforeWheel);
+      await expectPinned(page, '2025-03-04');
+
+      const boundary = first.offset + first.height;
+      await app.timeline.grid.evaluate((element, top) => element.scrollTo({ top }), boundary);
+      await expectPinned(page, '2025-03-03');
+      await app.timeline.grid.evaluate((element, top) => element.scrollTo({ top }), boundary + 10);
+      await expectPinned(page, '2025-03-03');
+
+      await app.timeline.grid.evaluate((element, top) => element.scrollTo({ top }), first.offset + first.height + 500);
+      await expectPinned(page, '2025-03-03');
+
+      await app.timeline.grid.evaluate((element, top) => element.scrollTo({ top }), first.offset + 500);
+      await expectPinned(page, '2025-03-04');
+
+      await app.timeline.grid.hover();
+      await page.mouse.wheel(0, 400);
+      await expectPinned(page, '2025-03-04');
+    });
+
+    test('upcoming row header pushes the pinned header up during the transition', async ({ page, data, app }) => {
+      addDay(data, '2025-03-04');
+      addDay(data, '2025-03-03');
+      await page.goto(Route.photos());
+      const first = await scrollOffsetOf(dayHeader(page).locator('..'));
+      const boundary = first.offset + first.height;
+
+      for (const offset of [-40, -20, -1]) {
+        await app.timeline.grid.evaluate((element, top) => element.scrollTo({ top }), boundary + offset);
+        const previous = pinnedHeader(page, '2025-03-04');
+        const upcoming = pinnedHeader(page, '2025-03-03');
+        await expect(previous).toBeVisible();
+        await expect(upcoming).toBeVisible();
+
+        const gridBox = (await app.timeline.grid.boundingBox())!;
+        await expect
+          .poll(async () => {
+            const previousBox = await previous.boundingBox();
+            const upcomingBox = await upcoming.boundingBox();
+            if (!previousBox || !upcomingBox) {
+              return false;
+            }
+            return (
+              Math.abs(previousBox.y - gridBox.y - (Math.abs(offset) - upcomingBox.height)) <= 1 &&
+              Math.abs(upcomingBox.y - gridBox.y - Math.abs(offset)) <= 1
+            );
+          })
+          .toBe(true);
+        const upcomingBox = (await upcoming.boundingBox())!;
+        const point = { x: upcomingBox.x + upcomingBox.width / 2, y: upcomingBox.y + upcomingBox.height / 2 };
+        await expect
+          .poll(() =>
+            page.evaluate(
+              ({ x, y, title }) =>
+                document
+                  .elementFromPoint(x, y)
+                  ?.closest('[data-testid="timeline-day-pinned-header"]')
+                  ?.textContent?.includes(title) ?? false,
+              { ...point, title: dayTitle('2025-03-03') },
+            ),
+          )
+          .toBe(true);
+      }
+    });
+
+    test('keeps the select checkbox visible when the header reaches the top', async ({ page, data, app }) => {
+      addDay(data, '2025-03-04');
+      addDay(data, '2025-03-03');
+      await page.goto(Route.photos());
+      const first = await scrollOffsetOf(dayHeader(page).locator('..'));
+      const boundary = first.offset + first.height;
+
+      await app.timeline.grid.evaluate((element, top) => element.scrollTo({ top }), boundary - 10);
+      const nextHeader = pinnedHeader(page, '2025-03-03');
+      await expect(nextHeader).toBeVisible();
+      await nextHeader.hover();
+      const select = nextHeader.getByTestId('select-day');
+      const selectWidth = async () => {
+        const box = await select.boundingBox();
+        return box?.width ?? 0;
+      };
+      await expect.poll(selectWidth).toBeGreaterThan(30);
+
+      await app.timeline.grid.evaluate((element, top) => element.scrollTo({ top }), boundary);
+      await expect.poll(selectWidth).toBeGreaterThan(30);
+    });
+
+    test('shows the select checkbox when hovering the day group', async ({ page, data, app }) => {
+      addDay(data, '2025-03-04');
+      await page.goto(Route.photos());
+      const first = await scrollOffsetOf(dayHeader(page).locator('..'));
+      await app.timeline.grid.evaluate((element, top) => element.scrollTo({ top }), first.offset + 500);
+      const header = pinnedHeader(page, '2025-03-04');
+      await expect(header).toBeVisible();
+
+      const gridBox = (await app.timeline.grid.boundingBox())!;
+      await page.mouse.move(gridBox.x + gridBox.width / 2, gridBox.y + gridBox.height / 2);
+      const select = header.getByTestId('select-day');
+      await expect
+        .poll(async () => {
+          const box = await select.boundingBox();
+          return box?.width ?? 0;
+        })
+        .toBeGreaterThan(30);
+    });
+
+    test('pins multiple day headers in the same row', async ({ page, data, app }) => {
+      data.addAssets(
+        factory.many(2, (index) =>
+          factory.asset({
+            fileCreatedAt: `2025-03-0${4 - index}T12:00:00.000Z`,
+            width: 4000,
+            height: 3000,
+          }),
+        ),
+      );
+      await page.goto(Route.photos());
+      const first = await scrollOffsetOf(dayHeader(page).locator('..'));
+      await app.timeline.grid.evaluate((element, top) => element.scrollTo({ top }), first.offset + 100);
+
+      await expectPinned(page, '2025-03-04');
+      await expectPinned(page, '2025-03-03');
+      const firstBox = (await pinnedHeader(page, '2025-03-04').boundingBox())!;
+      const secondBox = (await pinnedHeader(page, '2025-03-03').boundingBox())!;
+      expect(secondBox.x).toBeGreaterThanOrEqual(firstBox.x + firstBox.width);
+    });
+
+    test('pushes the pinned header across month boundaries and scrubber jumps', async ({ page, data, app }) => {
+      addDay(data, '2025-03-04');
+      addDay(data, '2025-02-15');
+      addDay(data, '2025-01-10');
+      await page.goto(Route.photos());
+      await expectPinned(page, '2025-03-04');
+
+      const march = await scrollOffsetOf(dayHeader(page).locator('..'));
+      const boundary = march.offset + march.height;
+      await app.timeline.grid.evaluate((element, top) => element.scrollTo({ top }), boundary - 10);
+      const upcoming = pinnedHeader(page, '2025-02-15');
+      await expect(upcoming).toBeVisible();
+      const gridBox = (await app.timeline.grid.boundingBox())!;
+      await expect.poll(async () => (await upcoming.boundingBox())!.y - gridBox.y).toBeCloseTo(10, 0);
+
+      await app.timeline.grid.evaluate((element, top) => element.scrollTo({ top }), boundary + 300);
+      await expectPinned(page, '2025-02-15');
+
+      await app.timeline.scrubber('2025-1').click({ force: true });
+      await expectPinned(page, '2025-01-10');
+
+      await app.timeline.scrubber('2025-2').click({ force: true });
+      await expectPinned(page, '2025-02-15');
+
+      await app.timeline.scrubber('2025-3').click({ force: true });
+      await expectPinned(page, '2025-03-04');
+    });
+
+    test('scrubber hover label stays above the pinned header', async ({ page, data, app }) => {
+      addDay(data, '2025-03-04');
+      await page.goto(Route.photos());
+      const first = await scrollOffsetOf(dayHeader(page).locator('..'));
+      await app.timeline.grid.evaluate((element, top) => element.scrollTo({ top }), first.offset + 500);
+      const header = pinnedHeader(page, '2025-03-04');
+      await expect(header).toBeVisible();
+
+      const segment = app.timeline.scrubber('2025-3');
+      await expect(segment).toBeVisible();
+      await segment.hover({ position: { x: 10, y: 5 } });
+      const label = page.locator('#time-label');
+      await expect(label).toBeVisible();
+
+      const headerBox = (await header.boundingBox())!;
+      const labelBox = (await label.boundingBox())!;
+      const left = Math.max(headerBox.x, labelBox.x);
+      const right = Math.min(headerBox.x + headerBox.width, labelBox.x + labelBox.width);
+      const top = Math.max(headerBox.y, labelBox.y);
+      const bottom = Math.min(headerBox.y + headerBox.height, labelBox.y + labelBox.height);
+      expect(right).toBeGreaterThan(left);
+      expect(bottom).toBeGreaterThan(top);
+
+      await label.evaluate((element) => ((element as HTMLElement).style.pointerEvents = 'auto'));
+      const labelOnTop = await page.evaluate(
+        ({ x, y }) => Boolean(document.elementFromPoint(x, y)?.closest('#time-label')),
+        { x: (left + right) / 2, y: (top + bottom) / 2 },
+      );
+      expect(labelOnTop).toBe(true);
+    });
+
+    test('tapping the date title reveals the day select checkbox on touch devices', async ({ page, data, app }) => {
+      await page.addInitScript(() => {
+        if (new URLSearchParams(location.search).get('touch') !== '1') {
+          return;
+        }
+        const original = matchMedia.bind(globalThis);
+        Object.defineProperty(globalThis, 'matchMedia', {
+          configurable: true,
+          value: (query: string) => {
+            const list = original(query);
+            if (!query.includes('pointer:coarse') && !query.includes('pointer: coarse')) {
+              return list;
+            }
+            return new Proxy(list, {
+              get(target, property) {
+                if (property === 'matches') {
+                  return true;
+                }
+                const value = Reflect.get(target, property);
+                return typeof value === 'function' ? value.bind(target) : value;
+              },
+            });
+          },
+        });
+      });
+      data.addAssets(
+        factory.many(2, (index) =>
+          factory.asset({
+            fileCreatedAt: `2025-03-04T12:00:0${index}.000Z`,
+            width: 4000,
+            height: 3000,
+          }),
+        ),
+      );
+      await page.goto(`${Route.photos()}?touch=1`);
+
+      const header = page.getByTestId('timeline-day-pinned-header');
+      await expect(header).toBeVisible();
+      const select = header.getByTestId('select-day');
+      const selectWidth = async () => {
+        const box = await select.boundingBox();
+        return box?.width ?? 0;
+      };
+      await expect.poll(selectWidth).toBe(0);
+
+      const title = header.getByTestId('timeline-day-header-title');
+      await title.click();
+      await expect.poll(selectWidth).toBeGreaterThan(30);
+
+      await title.click();
+      await expect.poll(selectWidth).toBe(0);
+
+      await title.click();
+      await expect.poll(selectWidth).toBeGreaterThan(30);
+
+      await select.click();
+      await expect(app.timeline.selected).toHaveCount(2);
+    });
+
+    test('stays pinned on a mobile viewport', async ({ page, data, app }) => {
+      const viewport = page.viewportSize()!;
+      await page.setViewportSize({ width: 390, height: 844 });
+      try {
+        addDay(data, '2025-03-04');
+        addDay(data, '2025-03-03');
+        await page.goto(Route.photos());
+        await expect(dayHeader(page)).toBeVisible();
+
+        const first = await scrollOffsetOf(dayHeader(page).locator('..'));
+        await app.timeline.grid.evaluate((element, top) => element.scrollTo({ top }), first.offset + 500);
+        await expectPinned(page, '2025-03-04');
+
+        await app.timeline.grid.evaluate(
+          (element, top) => element.scrollTo({ top }),
+          first.offset + first.height + 300,
+        );
+        await expectPinned(page, '2025-03-03');
+      } finally {
+        await page.setViewportSize(viewport);
+      }
+    });
   });
 
   test.describe('scroll', () => {
