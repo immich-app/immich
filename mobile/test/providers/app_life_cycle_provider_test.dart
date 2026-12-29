@@ -283,7 +283,21 @@ void main() {
     await untilCalled(() => backgroundSync.syncRemote());
   }
 
-  test('hashing and backup run when the app is inactive as the sync finishes', () async {
+  test('hashing and backup run on Android when the app is inactive as the sync finishes', () async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.android;
+    final remoteSync = Completer<bool>();
+    await resumeUntilRemoteSync(remoteSync);
+
+    lifeCycle.handleAppInactivity();
+    remoteSync.complete(true);
+    await resume;
+
+    verify(() => backgroundSync.hashAssets()).called(1);
+    verify(() => backgroundSync.syncLinkedAlbum()).called(1);
+    expect(backup.startCount, 2);
+  });
+
+  test('backup waits on iOS until the app is resumed when the sync finishes while inactive', () async {
     final remoteSync = Completer<bool>();
     await resumeUntilRemoteSync(remoteSync);
 
@@ -294,7 +308,50 @@ void main() {
     verify(() => backgroundSync.hashAssets()).called(1);
     verify(() => backgroundSync.syncCloudIds()).called(1);
     verify(() => backgroundSync.syncLinkedAlbum()).called(1);
+    expect(backup.startCount, 0);
+
+    await lifeCycle.handleAppResume();
+    expect(backup.startCount, 1);
+    verify(() => backgroundSync.syncRemote()).called(1);
+
+    lifeCycle.handleAppInactivity();
+    await lifeCycle.handleAppResume();
+    expect(backup.startCount, 1);
+  });
+
+  test('deferred backup starts on iOS while hashing is still running', () async {
+    final remoteSync = Completer<bool>();
+    final hashing = Completer<void>();
+    when(() => backgroundSync.hashAssets()).thenAnswer((_) => hashing.future);
+    await resumeUntilRemoteSync(remoteSync);
+
+    lifeCycle.handleAppInactivity();
+    remoteSync.complete(true);
+    await untilCalled(() => backgroundSync.hashAssets());
+    expect(backup.startCount, 0);
+
+    unawaited(lifeCycle.handleAppResume());
+    await Future<void>.delayed(Duration.zero);
+    expect(backup.startCount, 1);
+
+    hashing.complete();
+    await resume;
     expect(backup.startCount, 2);
+  });
+
+  test('deferred backup is dropped on iOS when the app is paused', () async {
+    final remoteSync = Completer<bool>();
+    await resumeUntilRemoteSync(remoteSync);
+
+    lifeCycle.handleAppInactivity();
+    remoteSync.complete(true);
+    await resume;
+    await lifeCycle.handleAppPause();
+    expect(backup.startCount, 0);
+
+    when(() => backgroundSync.syncRemote()).thenAnswer((_) async => false);
+    await lifeCycle.handleAppResume();
+    expect(backup.startCount, 0);
   });
 
   test('hashing runs when the app is inactive as the sync fails', () async {
