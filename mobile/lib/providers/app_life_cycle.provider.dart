@@ -95,7 +95,7 @@ class AppLifeCycleNotifier extends StateNotifier<AppLifeCycleEnum> {
   }
 
   Future<void> _safeRun(Future<void> Function() action, String debugName) async {
-    if (!_shouldContinueOperation()) {
+    if (!_canRunResumeStep()) {
       return;
     }
 
@@ -195,9 +195,15 @@ class AppLifeCycleNotifier extends StateNotifier<AppLifeCycleEnum> {
 
   // Helper method to check if operations should continue
   bool _shouldContinueOperation() {
-    return [AppLifeCycleEnum.resumed, AppLifeCycleEnum.active].contains(state) &&
-        (_resumeOperation?.isCompleted == false || _resumeOperation == null);
+    return [AppLifeCycleEnum.resumed, AppLifeCycleEnum.active].contains(state) && !_isResumeCancelled;
   }
+
+  bool _canRunResumeStep() {
+    return [AppLifeCycleEnum.resumed, AppLifeCycleEnum.active, AppLifeCycleEnum.inactive].contains(state) &&
+        !_isResumeCancelled;
+  }
+
+  bool get _isResumeCancelled => _resumeOperation?.isCompleted ?? false;
 
   void handleAppInactivity() {
     state = AppLifeCycleEnum.inactive;
