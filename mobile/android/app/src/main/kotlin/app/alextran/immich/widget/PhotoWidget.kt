@@ -36,6 +36,7 @@ class PhotoWidget : GlanceAppWidget() {
       val deeplinkURL = prefs[kDeeplinkURL]?.toUri()
       val widgetState = prefs[kWidgetState]
       val faces = decodeFaces(prefs[kImageFaces])
+      val focusOnFaces = prefs[kFocusOnFaces] != false
       var bitmap: Bitmap? = null
 
       if (imageUUID != null) {
@@ -65,7 +66,7 @@ class PhotoWidget : GlanceAppWidget() {
           } else {
             1f
           }
-          val focused = cropToFocus(bitmap, targetAspect, faces)
+          val focused = if (focusOnFaces) cropToFocus(bitmap, targetAspect, faces) else bitmap
           Image(
             provider = ImageProvider(focused),
             contentDescription = "Widget Image",

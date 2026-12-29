@@ -89,6 +89,7 @@ val kSelectedAlbumName = stringPreferencesKey("albumName")
 val kShowAlbumName = booleanPreferencesKey("showAlbumName")
 val kDeeplinkURL = stringPreferencesKey("deeplink")
 val kImageFaces = stringPreferencesKey("faces")
+val kFocusOnFaces = booleanPreferencesKey("focusOnFaces")
 
 const val kWorkerWidgetType = "widgetType"
 const val kWorkerWidgetID = "widgetId"
