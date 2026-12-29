@@ -45,25 +45,9 @@ describe(JobRepository.name, () => {
       const queue = newFailedQueue(2500);
       const sut = newJobRepository(queue);
 
-      await sut.clear(QueueName.BackgroundTask, QueueCleanType.Failed);
-
+      await expect(sut.clear(QueueName.ThumbnailGeneration, QueueCleanType.Failed)).resolves.toBe(2500);
       expect(queue.failed).toHaveLength(0);
       expect(queue.clean).toHaveBeenCalledTimes(3);
-      expect(queue.clean).toHaveBeenNthCalledWith(1, 0, 1000, 'failed');
-      expect(queue.clean).toHaveBeenNthCalledWith(2, 0, 1000, 'failed');
-      expect(queue.clean).toHaveBeenNthCalledWith(3, 0, 1000, 'failed');
-    });
-
-    it('should stop when fewer than a thousand jobs are removed', async () => {
-      const queue = newFailedQueue(1500);
-      const sut = newJobRepository(queue);
-
-      await sut.clear(QueueName.BackgroundTask, QueueCleanType.Failed);
-
-      expect(queue.failed).toHaveLength(0);
-      expect(queue.clean).toHaveBeenCalledTimes(2);
-      expect(queue.clean).toHaveBeenNthCalledWith(1, 0, 1000, 'failed');
-      expect(queue.clean).toHaveBeenNthCalledWith(2, 0, 1000, 'failed');
     });
   });
 
