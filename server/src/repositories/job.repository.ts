@@ -276,6 +276,10 @@ export class JobRepository {
       case JobName.PersonGenerateThumbnail: {
         return { priority: 1 };
       }
+      case JobName.AssetGenerateThumbnails: {
+        const { id, source, notify } = item.data;
+        return { deduplication: { id: `${JobName.AssetGenerateThumbnails}/${id}/${source ?? ''}/${notify ?? ''}` } };
+      }
       case JobName.FacialRecognitionQueueAll: {
         return { deduplication: { id: JobName.FacialRecognitionQueueAll } };
       }
