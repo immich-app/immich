@@ -62,6 +62,7 @@ import {
   mdiHeartMinusOutline,
   mdiHeartOutline,
   mdiHistory,
+  mdiImageOutline,
   mdiImageRefreshOutline,
   mdiImageRemoveOutline,
   mdiImageSearch,
@@ -286,6 +287,13 @@ export const getAssetActions = (
     icon: mdiDownloadBox,
     $if: () => !!authUser && asset.isEdited,
     onAction: () => handleDownloadAsset(asset, { edited: false }),
+  };
+
+  const DownloadPhotoOnly: ActionItem = {
+    title: $t('download_photo_only'),
+    icon: mdiImageOutline,
+    $if: () => !!authUser && !!asset.livePhotoVideoId,
+    onAction: () => handleDownloadAsset(asset, { edited: true, photoOnly: true }),
   };
 
   const SharedLinkDownload: ActionItem = {
@@ -531,6 +539,7 @@ export const getAssetActions = (
     Share,
     Download,
     DownloadOriginal,
+    DownloadPhotoOnly,
     SharedLinkDownload,
     Offline,
     Info,
@@ -565,7 +574,10 @@ export const getAssetActions = (
   };
 };
 
-export const handleDownloadAsset = async (asset: AssetResponseDto, { edited }: { edited: boolean }) => {
+export const handleDownloadAsset = async (
+  asset: AssetResponseDto,
+  { edited, photoOnly = false }: { edited: boolean; photoOnly?: boolean },
+) => {
   const $t = await getFormatter();
 
   const assets = [
@@ -580,7 +592,7 @@ export const handleDownloadAsset = async (asset: AssetResponseDto, { edited }: {
     return asset.originalPath.includes('encoded-video');
   };
 
-  if (asset.livePhotoVideoId) {
+  if (asset.livePhotoVideoId && !photoOnly) {
     const motionAsset = await queryClient.query(
       getAssetInfoQuery({ ...authManager.params, id: asset.livePhotoVideoId }),
     );
