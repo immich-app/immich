@@ -1,7 +1,7 @@
 Immich allows the admin user to set the uploaded filename pattern at the directory and filename level as well as the [storage label for a user](/administration/user-management/#set-storage-label-for-user).
 
 :::tip
-You can read more about the differences between storage template engine on and off [here](/administration/backup-and-restore#asset-types-and-storage-locations)
+You can read more about the differences between storage template engine on and off [here](/administration/backup-and-restore/#asset-types-and-storage-locations)
 :::
 
 The admin user can set the template by using the template builder in the `Administration -> Settings -> Storage Template`. Immich provides a set of variables that you can use in constructing the template, along with additional custom text. If the template produces [multiple files with the same filename, they won't be overwritten](https://github.com/immich-app/immich/discussions/3324) as a sequence number is appended to the filename.
@@ -14,16 +14,16 @@ Year/Year-Month-Day/Filename.Extension
 
 If you want to change the storage template during the initial setup, first enable the feature.
 
-<img src={require('./img/enable-storage-template.webp').default} width="80%" title="Enable Storage Template Setting" />
+![Enable Storage Template Setting](./img/enable-storage-template.webp)
 
 Then, customize your storage template.
 
-<img src={require('./img/storage-template.webp').default} width="80%" title="Storage Template Setting" />
+![Storage Template Setting](./img/storage-template.webp)
 
-:::info
+:::note[Info]
 The `Storage Template Migration` job can be run after enabling this feature or changing the template, in order to apply the changes to the existing library.
 
-<img src={require('./img/storage-template-migration-job.webp').default} width="80%" title="Storage Template Setting" />
+![Storage Template Setting](./img/storage-template-migration-job.webp)
 
 :::
 

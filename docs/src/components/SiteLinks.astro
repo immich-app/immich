@@ -1,0 +1,21 @@
+---
+import { mdiGithub, mdiHomeOutline } from '@mdi/js';
+
+interface Props {
+  class: string;
+}
+
+const links = [
+  { label: 'Home', href: 'https://immich.app/', icon: mdiHomeOutline },
+  { label: 'GitHub', href: 'https://github.com/immich-app/immich', icon: mdiGithub },
+];
+---
+
+{links.map(({ label, href, icon }) => (
+  <a class={Astro.props.class} href={href}>
+    <svg class="size-[1.35rem] shrink-0 fill-current" viewBox="0 0 24 24" aria-hidden="true">
+      <path d={icon} />
+    </svg>
+    {label}
+  </a>
+))}

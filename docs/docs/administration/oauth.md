@@ -1,4 +1,6 @@
-# OAuth authentication
+---
+title: 'OAuth authentication'
+---
 
 This page contains details about using OAuth in Immich.
 
@@ -29,7 +31,7 @@ Before enabling OAuth in Immich, a new client application needs to be configured
 2. Configure Redirect URIs/Origins
 
    The **Sign-in redirect URIs** should include:
-   - `app.immich:///oauth-callback` - for logging in with OAuth from the [Mobile App](/features/mobile-app.mdx)
+   - `app.immich:///oauth-callback` - for logging in with OAuth from the [Mobile App](/features/mobile-app/)
    - `http://DOMAIN:PORT/auth/login` - for logging in with OAuth from the Web Client
    - `http://DOMAIN:PORT/user-settings` - for manually linking OAuth in the Web Client
 
@@ -79,7 +81,7 @@ Once you have a new OAuth client application configured, Immich can be configure
 | [Auto Launch](#auto-launch)                          | boolean | false                  | When true, will skip the login page and automatically start the OAuth login process     |
 | [Mobile Redirect URI Override](#mobile-redirect-uri) | URL     | (empty)                | Http(s) alternative mobile redirect URI                                                 |
 
-:::note Claim Options [1]
+:::note[Claim Options [1]]
 
 Claims are applied when a user is first registered. On subsequent logins, claims present in the OAuth profile are synchronized to the Immich user profile. Claims that are absent from the profile are left unchanged.
 
@@ -89,7 +91,7 @@ The storage quota claim is a number in GiB: `-1` for unlimited, `0` to block upl
 
 :::
 
-:::info
+:::note[Info]
 The Issuer URL should look something like the following, and return a valid JSON document.
 
 - `https://accounts.google.com/.well-known/openid-configuration`
@@ -111,9 +113,9 @@ The redirect URI for the mobile app is `app.immich:///oauth-callback`, which is 
 2. Whitelist the new endpoint as a valid redirect URI with your provider.
 3. Specify the new endpoint as the `Mobile Redirect URI Override`, in the OAuth settings.
 
-With these steps in place, you should be able to use OAuth from the [Mobile App](/features/mobile-app.mdx) without a custom scheme redirect URI.
+With these steps in place, you should be able to use OAuth from the [Mobile App](/features/mobile-app/) without a custom scheme redirect URI.
 
-:::info
+:::note[Info]
 Immich has a route (`/api/oauth/mobile-redirect`) that is already configured to forward requests to `app.immich:///oauth-callback`, and can be used for step 1.
 :::
 
@@ -213,7 +215,7 @@ Here's an example of OAuth configured for Authentik:
 
 Configuration of Authorised redirect URIs (Authentik OAuth2/OpenID Provider)
 
-<img src={require('./img/authentik-redirect-uris-example.webp').default} width='70%' title="Authentik authorised redirect URIs" />
+![Authentik authorised redirect URIs](./img/authentik-redirect-uris-example.webp)
 
 Configuration of OAuth in Immich System Settings
 
@@ -244,7 +246,7 @@ Here's an example of OAuth configured for Google:
 
 Configuration of Authorised redirect URIs (Google Console)
 
-<img src={require('./img/google-redirect-uris-example.webp').default} width='50%' title="Google authorised redirect URIs" />
+![Google authorised redirect URIs](./img/google-redirect-uris-example.webp)
 
 Configuration of OAuth in Immich System Settings
 
@@ -275,9 +277,9 @@ Here's an example of OAuth configured for Keycloak:
 
 Create your `immich` client on your Keycloak Realm.
 
-<img src={require('./img/keycloak-general-settings.webp').default} width='100%' title="Keycloak Client general Settings" />
-<img src={require('./img/keycloak-access-settings.webp').default} width='100%' title="Keycloak Client Access Settings" />
-<img src={require('./img/keycloak-capability-config.webp').default} width='100%' title="Keycloak Client Capability Configuration" />
+![Keycloak Client general Settings](./img/keycloak-general-settings.webp)
+![Keycloak Client Access Settings](./img/keycloak-access-settings.webp)
+![Keycloak Client Capability Configuration](./img/keycloak-capability-config.webp)
 
 Configuration of OAuth in Immich System Settings
 

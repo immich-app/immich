@@ -1,4 +1,6 @@
-# Python file upload
+---
+title: 'Python file upload'
+---
 
 ```python
 #!/usr/bin/python3

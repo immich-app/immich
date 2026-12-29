@@ -1,8 +1,8 @@
 ---
-sidebar_position: 70
+title: 'All-in-one [Community]'
+sidebar:
+  order: 70
 ---
-
-# All-in-one [Community]
 
 :::note
 This is a community contribution and not officially supported by the Immich team, but included here for convenience.

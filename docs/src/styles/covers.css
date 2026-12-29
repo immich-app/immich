@@ -1,0 +1,114 @@
+.intro {
+  --paper: color-mix(in srgb, var(--wash) 54%, var(--sl-color-bg));
+  @apply relative mt-0 flex items-center gap-6 rounded-[0.85rem] border border-line bg-(--paper);
+  padding: 1.65rem clamp(1.4rem, 2.35vw, 2.5rem);
+
+  &.guide-cover {
+    @apply isolate overflow-hidden;
+  }
+
+  .lead {
+    @apply min-w-0 basis-[55%] shrink-0 phone:contents;
+  }
+
+  h1 {
+    @apply text-balance leading-[1.1] font-heading tracking-[-0.033em] text-heading;
+    font-size: clamp(2rem, 3.2vw, 2.8rem);
+  }
+
+  .guide-summary {
+    @apply mt-[0.65rem] max-w-[47ch] text-[clamp(1rem,1.25vw,1.1rem)];
+  }
+
+  .guide-action {
+    @apply mt-[0.9rem] gap-[0.45rem] rounded-[0.15rem] py-[0.15rem] phone:mt-[0.35rem] phone:min-h-11;
+  }
+
+  @media (width > 39rem) {
+    &:not(.guide-cover) {
+      @apply min-h-36 py-5;
+
+      .lead {
+        flex-basis: 67%;
+      }
+
+      .petals {
+        @apply inset-y-1 right-[4%] w-[26%];
+      }
+
+      .petals svg {
+        @apply max-w-48;
+      }
+    }
+  }
+
+  @variant phone {
+    @apply grid grid-cols-[1fr_clamp(4rem,20vw,5.5rem)] items-center gap-x-2 gap-y-0 px-[1.2rem] pt-[1.1rem] pb-[0.8rem];
+
+    h1 {
+      font-size: clamp(1.75rem, 8vw, 2rem);
+    }
+
+    &:not(.guide-cover) {
+      @apply py-[1.15rem];
+
+      h1 {
+        font-size: clamp(1.3rem, 6.2vw, 1.85rem);
+        overflow-wrap: anywhere;
+      }
+    }
+  }
+
+  @media print {
+    @apply block border-0 bg-transparent p-0;
+
+    :is(h1, .guide-summary, .guide-action) {
+      @apply text-black;
+    }
+  }
+}
+
+.petals {
+  --pale: color-mix(in srgb, var(--sl-color-text-accent) 7%, var(--paper));
+  --base: color-mix(in srgb, var(--sl-color-text-accent) 16%, var(--paper));
+  --shade: color-mix(in srgb, var(--sl-color-text-accent) 34%, var(--paper));
+  --faint: var(--base);
+  --print: var(--paper);
+  color: color-mix(in srgb, var(--sl-color-text-accent) 64%, var(--paper));
+  @apply absolute inset-y-0 right-[6%] w-[32%];
+
+  @variant dark {
+    --shade: color-mix(in srgb, var(--sl-color-text-accent) 25%, var(--paper));
+    --faint: var(--shade);
+    --print: color-mix(in srgb, var(--sl-color-text-accent) 72%, var(--paper));
+  }
+
+  svg {
+    @apply max-w-64;
+  }
+
+  @variant phone {
+    @apply static col-start-2 row-start-1 mx-auto -my-[0.4rem] grid-cols-[100%] grid-rows-[100%] h-[4.1rem] w-full max-w-[4.4rem];
+  }
+
+  @variant motion-safe {
+    .latent-image {
+      animation: develop-negative 1.8s ease-out;
+    }
+    #film-developer path {
+      animation: raise-developer 1.8s ease-out;
+    }
+  }
+}
+
+@keyframes raise-developer {
+  from {
+    transform: translateY(36px);
+  }
+}
+
+@keyframes develop-negative {
+  from {
+    opacity: 0.2;
+  }
+}

@@ -1,4 +1,6 @@
-# Better facial recognition clusters
+---
+title: 'Better facial recognition clusters'
+---
 
 ## Purpose
 
@@ -10,7 +12,7 @@ This guide explains how to optimize facial recognition in systems with large ima
 
 - **Best suited for:** Large image libraries after importing a significant number of images.
 - **Warning:** This method deletes all previously assigned names.
-- **Tip:** **always take a [backup](/administration/backup-and-restore#database) before proceeding!**
+- **Tip:** **always take a [backup](/administration/backup-and-restore/#database) before proceeding!**
 
 ---
 
@@ -65,7 +67,7 @@ Once the reset jobs are complete, refine the recognition as follows:
   Lower the value again to **3**.
   > Run the job: **FACIAL RECOGNITION → MISSING Mode**
 
-:::tip try different values
+:::tip[try different values]
 For certain libraries with a larger or smaller amount of assets, other settings will be better or worse. It is recommended to try different values **​​before assigning names** and see which settings work best for your library.
 :::
 

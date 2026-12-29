@@ -1,6 +1,8 @@
-# Partner sharing
+---
+title: 'Partner sharing'
+---
 
-Immich allows you to share your library with other users. They can then view your library and download the assets. You can manage Partner Sharing from the [User Settings](docs/features/user-settings.md) page on the web.
+Immich allows you to share your library with other users. They can then view your library and download the assets. You can manage Partner Sharing from the [User Settings](/features/user-settings/) page on the web.
 
 Partner sharing includes:
 
@@ -23,17 +25,17 @@ Partner sharing does _not_ include:
 
 ## Sharing with a partner
 
-<img src={require('./img/partner-sharing-1.webp').default} width="70%" title='Add Partner 1' />
+![Add Partner 1](./img/partner-sharing-1.webp)
 
-<img src={require('./img/partner-sharing-2.webp').default} width="70%" title='Add Partner 2' />
+![Add Partner 2](./img/partner-sharing-2.webp)
 
-<img src={require('./img/partner-sharing-4.webp').default} width="70%" title='Add Partner 4' />
+![Add Partner 4](./img/partner-sharing-4.webp)
 
 ## Viewing partner assets
 
 Access partner assets via the Sharing page.
 
-<img src={require('./img/partner-sharing-3.webp').default} width="70%" title='Access to the Shared Library' />
+![Access to the Shared Library](./img/partner-sharing-3.webp)
 
 ## Timeline integration
 
@@ -43,18 +45,18 @@ Partner shared photos can be displayed in the main timeline. This feature can be
 
 The option can be found at [`Account Settings > Partner Sharing > Show in timeline`](https://my.immich.app/user-settings?isOpen=partner-sharing)
 
-<img src={require('./img/partner-sharing-5.webp').default} width="70%" title='Partner Sharing for the web interface' />
+![Partner Sharing for the web interface](./img/partner-sharing-5.webp)
 
 ### Mobile app
 
 From the partner’s view, toggle the button
 
-<img src={require('./img/partner-sharing-6.webp').default} width="30%" title='Partner Sharing for the mobile app' />
+![Partner Sharing for the mobile app](./img/partner-sharing-6.webp)
 
-<img src={require('./img/partner-sharing-8.webp').default} width="30%" title='Partner Sharing for the mobile app' />
+![Partner Sharing for the mobile app](./img/partner-sharing-8.webp)
 
 ## Removing access
 
 In order to remove a partner, you can go to `User > Account Settings > Sharing` and click on the X button.
 
-<img src={require('./img/partner-sharing-7.webp').default} width="70%" title='Remove Partner' />
+![Remove Partner](./img/partner-sharing-7.webp)

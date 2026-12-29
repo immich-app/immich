@@ -1,12 +1,12 @@
-# Hardware transcoding
-
-import ComposeBuilder from '/docs/partials/_compose-builder.mdx';
+---
+title: 'Hardware transcoding'
+---
 
 This feature allows you to use a GPU to accelerate transcoding and reduce CPU load.
 Note that hardware transcoding produces significantly larger videos than software transcoding with similar settings, typically with lower quality. Using slow presets and preferring more efficient codecs can narrow this gap.
 As this is a new feature, it is still experimental and may not work on all systems.
 
-:::info
+:::note[Info]
 You do not need to redo any transcoding jobs after enabling hardware acceleration. The acceleration device will be used for any jobs that run after enabling it.
 :::
 
@@ -59,7 +59,9 @@ For RKMPP to work:
 
 ## Setup
 
-<ComposeBuilder />
+:::tip[Docker Compose Builder]
+You can also use the [Docker Compose Builder](https://immich.app/docker-compose-builder) instead.
+:::
 
 #### Basic setup
 
@@ -78,7 +80,7 @@ For RKMPP to work:
 <details>
 <summary>immich.json</summary>
 
-If you use a [configuration file](/install/config-file.md), use the `accel` option to select the hardware (e.g. `qsv` for Intel or `nvenc` for NVIDIA). Set `accelDecode` to `true` if you want hardware decoding.
+If you use a [configuration file](/install/config-file/), use the `accel` option to select the hardware (e.g. `qsv` for Intel or `nvenc` for NVIDIA). Set `accelDecode` to `true` if you want hardware decoding.
 
 ```json
 {

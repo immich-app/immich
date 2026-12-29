@@ -1,8 +1,8 @@
 ---
-sidebar_position: 65
+title: 'One-click [Cloud]'
+sidebar:
+  order: 65
 ---
-
-# One-click [Cloud]
 
 :::note
 This version of Immich is provided via cloud service providers' one-click marketplaces. Hosting costs are set by the cloud service providers.

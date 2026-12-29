@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 428" role="img" aria-labelledby="title description">
+  <title id="title">Job processing order</title>
+  <desc id="description">After upload, metadata extraction, storage template migration and thumbnail generation run in order. Smart search precedes duplicate detection. Face detection precedes facial recognition. OCR and video transcoding also follow thumbnail generation.</desc>
+  <defs>
+    <marker id="arrow" orient="auto" markerWidth="7" markerHeight="7" refX="6" refY="3"><path d="M0 0 6 3 0 6Z" fill="#6475bd"/></marker>
+  </defs>
+  <rect width="760" height="428" fill="#f5f7ff"/>
+  <g fill="none" stroke="#6475bd" stroke-width="1.5" marker-end="url(#arrow)">
+    <path d="M380 56v24"/><path d="M380 120v24"/><path d="M380 184v24"/>
+    <path d="M380 248v26H101v25"/><path d="M380 274h-93v25"/>
+    <path d="M380 274h93v25"/><path d="M380 274h279v25"/>
+    <path d="M101 339v30"/><path d="M287 339v30"/>
+  </g>
+  <g fill="white" stroke="#9aabe5">
+    <rect x="298" y="16" width="164" height="40" rx="8"/>
+    <rect x="280" y="80" width="200" height="40" rx="8"/>
+    <rect x="252" y="144" width="256" height="40" rx="8"/>
+    <rect x="156" y="208" width="448" height="40" rx="8"/>
+    <rect x="14" y="299" width="174" height="40" rx="8"/>
+    <rect x="200" y="299" width="174" height="40" rx="8"/>
+    <rect x="386" y="299" width="174" height="40" rx="8"/>
+    <rect x="572" y="299" width="174" height="40" rx="8"/>
+    <rect x="14" y="369" width="174" height="40" rx="8"/>
+    <rect x="200" y="369" width="174" height="40" rx="8"/>
+  </g>
+  <g text-anchor="middle" font-family="sans-serif" font-size="15" fill="#223161">
+    <text x="380" y="41">Asset Upload</text>
+    <text x="380" y="105">Metadata Extraction</text>
+    <text x="380" y="169">Storage Template Migration</text>
+    <text x="380" y="233">Thumbnail Generation (Large, small, blurred and person)</text>
+    <text x="101" y="324">Smart Search</text>
+    <text x="287" y="324">Face Detection</text>
+    <text x="473" y="324">OCR</text>
+    <text x="659" y="324">Video Transcoding</text>
+    <text x="101" y="394">Duplicate Detection</text>
+    <text x="287" y="394">Facial Recognition</text>
+  </g>
+</svg>

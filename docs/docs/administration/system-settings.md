@@ -1,4 +1,6 @@
-# System settings
+---
+title: 'System settings'
+---
 
 The admin user can manage settings for the Immich instance here.
 
@@ -12,14 +14,14 @@ Manage password, OAuth, and other authentication settings
 
 ### OAuth authentication
 
-Immich supports OAuth Authentication. Read more about this feature and its configuration [here](/administration/oauth).
+Immich supports OAuth Authentication. Read more about this feature and its configuration [here](/administration/oauth/).
 
 ### Password authentication
 
-The administrator can choose to disable login with username and password for the entire instance. This means that **no one**, including the system administrator, will be able to log using this method. If [OAuth Authentication](/administration/oauth) is also disabled, no users will be able to login using **any** method. Changing this setting does not affect existing sessions, just new login attempts.
+The administrator can choose to disable login with username and password for the entire instance. This means that **no one**, including the system administrator, will be able to log using this method. If [OAuth Authentication](/administration/oauth/) is also disabled, no users will be able to login using **any** method. Changing this setting does not affect existing sessions, just new login attempts.
 
 :::tip
-You can always use the [Server CLI](/administration/server-commands) to re-enable password login.
+You can always use the [Server CLI](/administration/server-commands/) to re-enable password login.
 :::
 
 ## Image settings (thumbnails and previews)
@@ -68,12 +70,12 @@ this advice improves throughput, not latency, for example, it will make Smart Se
 
 It is important to remember that jobs like Smart Search, Face Detection, Facial Recognition, and Transcode Videos require a **lot** of processing power and therefore do not exaggerate the amount of jobs because you're probably thoroughly overloading the server.
 
-:::danger IMPORTANT
+:::danger[IMPORTANT]
 If you increase the concurrency from the defaults we set, especially for thumbnail generation, make sure you do not increase them past the amount of CPU cores you have available.
 Doing so can impact API responsiveness with no gain in thumbnail generation speed.
 :::
 
-:::info Facial Recognition Concurrency
+:::note[Facial Recognition Concurrency]
 The Facial Recognition Concurrency value cannot be changed because
 [DBSCAN](https://www.youtube.com/watch?v=RDZUdRSDOok) is traditionally sequential, but there are parallel implementations of it out there. Our implementation isn't parallel.
 :::
@@ -108,9 +110,9 @@ If more than one URL is provided, each server will be attempted one-at-a-time un
 
 ### Smart search
 
-The [smart search](/features/searching) settings allow you to change the [CLIP model](https://openai.com/research/clip). Larger models will typically provide [more accurate search results](https://github.com/immich-app/immich/discussions/11862) but consume more processing power and RAM. When [changing the CLIP model](/FAQ#can-i-use-a-custom-clip-model) it is mandatory to re-run the Smart Search job on all images to fully apply the change.
+The [smart search](/features/searching/) settings allow you to change the [CLIP model](https://openai.com/research/clip). Larger models will typically provide [more accurate search results](https://github.com/immich-app/immich/discussions/11862) but consume more processing power and RAM. When [changing the CLIP model](/FAQ/#can-i-use-a-custom-clip-model) it is mandatory to re-run the Smart Search job on all images to fully apply the change.
 
-:::info Internet connection
+:::note[Internet connection]
 Changing models requires a connection to the Internet to download the model.
 After downloading, there is no need for Immich to connect to the network
 Unless version checking has been enabled in the settings.
@@ -132,16 +134,16 @@ Editable settings:
 - **Max Recognition Distance**
 - **Min Recognized Faces**
 
-You can learn more about these options on the [facial recognition page](/features/facial-recognition#how-face-detection-works)
+You can learn more about these options on the [facial recognition page](/features/facial-recognition/#how-face-detection-works)
 
-:::info
+:::note[Info]
 When changing the values in Min Detection Score, Max Recognition Distance, and Min Recognized Faces.
 You will have to restart **only** the job FACIAL RECOGNITION - ALL.
 
 If you replace the Facial Recognition Model, you will have to run the job FACE DETECTION - ALL.
 :::
 
-:::tip identical twins
+:::tip[identical twins]
 If you have twins, you might want to lower the Max Recognition Distance value, decreasing this a **bit** can make it distinguish between them.
 :::
 
@@ -154,17 +156,17 @@ The map can be adjusted via [OpenMapTiles](https://openmaptiles.org/styles/) for
 
 ### Reverse geocoding settings
 
-Immich supports [Reverse Geocoding](/features/reverse-geocoding) using data from the [GeoNames](https://www.geonames.org/) geographical database.
+Immich supports [Reverse Geocoding](/features/reverse-geocoding/) using data from the [GeoNames](https://www.geonames.org/) geographical database.
 
 ## Notification settings
 
-SMTP server setup, for user creation notifications, new albums, etc. More information can be found [here](/administration/email-notification)
+SMTP server setup, for user creation notifications, new albums, etc. More information can be found [here](/administration/email-notification/)
 
-Notifications can also be sent through an optional [Apprise API](https://github.com/caronc/apprise-api) server. More information can be found [here](/administration/email-notification#apprise-notifications)
+Notifications can also be sent through an optional [Apprise API](https://github.com/caronc/apprise-api) server. More information can be found [here](/administration/email-notification/#apprise-notifications)
 
 ## Notification templates
 
-Override the default notifications text with notification templates. More information can be found [here](/administration/email-notification)
+Override the default notifications text with notification templates. More information can be found [here](/administration/email-notification/)
 
 ## Server settings
 
@@ -178,7 +180,7 @@ The administrator can set a custom message on the login screen (the message will
 
 ## Storage template
 
-Immich supports a custom [Storage Template](/administration/storage-template). Learn more about this feature and its configuration [here](/administration/storage-template).
+Immich supports a custom [Storage Template](/administration/storage-template/). Learn more about this feature and its configuration [here](/administration/storage-template/).
 
 ## Theme settings
 
@@ -198,7 +200,7 @@ In the system administrator's option to set a trash for deleted files, these fil
 
 The trash can be disabled, however this is not recommended as future files that are deleted will be permanently deleted.
 
-:::tip Keyboard shortcut for permanently deletion
+:::tip[Keyboard shortcut for permanently deletion]
 You can select assets and press Ctrl + Del from the timeline for quick permanent deletion without the trash option.
 :::
 
@@ -218,51 +220,69 @@ The system administrator can configure which video files will be converted to di
 
 Which streams of a video file will be transcoded is determined by the [Transcode Policy](#ffmpeg.transcode). Streams that are transcoded use the following settings (config file name in brackets). Streams that are not transcoded are untouched and preserve their original settings.
 
-### Accepted containers (`ffmpeg.acceptedContainers`) {#ffmpeg.acceptedContainers}
+<span id="ffmpeg.acceptedContainers"></span>
+
+### Accepted containers (`ffmpeg.acceptedContainers`)
 
 If the video asset's container format is not in this list, it will be remuxed to MP4 even if no streams need to be transcoded.
 
 The default set of accepted container formats is `mov`, `ogg` and `webm`.
 
-### Preset (`ffmpeg.preset`) {#ffmpeg.preset}
+<span id="ffmpeg.preset"></span>
+
+### Preset (`ffmpeg.preset`)
 
 The amount of "compute effort" to put into transcoding. These use [the preset names from h264](https://trac.ffmpeg.org/wiki/Encode/H.264#Preset) and will be converted to appropriate values for encoders that configure effort in different ways.
 
 The default value is `ultrafast`.
 
-### Audio codec (`ffmpeg.targetAudioCodec`) {#ffmpeg.targetAudioCodec}
+<span id="ffmpeg.targetAudioCodec"></span>
+
+### Audio codec (`ffmpeg.targetAudioCodec`)
 
 Which audio codec to use when the audio stream is being transcoded. Can be one of `mp3`, `aac`, `opus`.
 
 The default value is `aac`.
 
-### Video codec (`ffmpeg.targetVideoCodec`) {#ffmpeg.targetVideoCodec}
+<span id="ffmpeg.targetVideoCodec"></span>
+
+### Video codec (`ffmpeg.targetVideoCodec`)
 
 Which video codec to use when the video stream is being transcoded. Can be one of `h264`, `hevc`, `vp9` or `av1`.
 
 The default value is `h264`.
 
-### Target resolution (`ffmpeg.targetResolution`) {#ffmpeg.targetResolution}
+<span id="ffmpeg.targetResolution"></span>
+
+### Target resolution (`ffmpeg.targetResolution`)
 
 When transcoding a video stream, downscale the largest dimension to this value while preserving aspect ratio. Videos are never upscaled.
 
 The default value is `720`.
 
-### Transcode policy (`ffmpeg.transcode`) {#ffmpeg.transcode}
+<span id="ffmpeg.transcode"></span>
+
+### Transcode policy (`ffmpeg.transcode`)
 
 The transcoding policy configures which streams of a video asset will be transcoded. The transcoding decision is made independently for video streams and audio streams. This means that if a video stream needs to be transcoded, but an audio stream does not, then the video stream will be transcoded while the audio stream will be copied. If the transcoding policy does not require any stream to be transcoded and does not require the video to be remuxed, then no separate video file will be created.
 
 The default policy is `required`.
 
-#### All videos (`all`) {#ffmpeg.transcode-all}
+<span id="ffmpeg.transcode-all"></span>
+
+#### All videos (`all`)
 
 Videos are always transcoded. This ensures consistency during video playback.
 
-#### Don't transcode any videos (`disabled`) {#ffmpeg.transcode-disabled}
+<span id="ffmpeg.transcode-disabled"></span>
+
+#### Don't transcode any videos (`disabled`)
 
 Videos are never transcoded. This saves space and resources on the server, but may prevent playback on devices that don't support the source format (especially web browsers) or result in high bandwidth usage when playing high-bitrate files.
 
-#### Only videos not in an accepted format (`required`) {#ffmpeg.transcode-required}
+<span id="ffmpeg.transcode-required"></span>
+
+#### Only videos not in an accepted format (`required`)
 
 Video streams are transcoded when any of the following conditions are met:
 
@@ -272,10 +292,14 @@ Video streams are transcoded when any of the following conditions are met:
 
 Audio is transcoded if the audio codec is not in `acceptedAudioCodecs`.
 
-#### Videos higher than max bitrate or not in an accepted format (`bitrate`) {#ffmpeg.transcode-bitrate}
+<span id="ffmpeg.transcode-bitrate"></span>
+
+#### Videos higher than max bitrate or not in an accepted format (`bitrate`)
 
 In addition to the conditions in `required`, video streams are also transcoded if their bitrate is over `maxBitrate`.
 
-#### Videos higher than target resolution or not in an accepted format (`optimal`) {#ffmpeg.transcode-optimal}
+<span id="ffmpeg.transcode-optimal"></span>
+
+#### Videos higher than target resolution or not in an accepted format (`optimal`)
 
 In addition to the conditions in `required`, video streams are also transcoded if the horizontal **and** vertical dimensions are higher than [`targetResolution`](#ffmpeg.targetResolution).

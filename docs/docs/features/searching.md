@@ -1,7 +1,6 @@
-import Tabs from '@theme/Tabs';
-import TabItem from '@theme/TabItem';
-
-# Searching
+---
+title: 'Searching'
+---
 
 Immich uses Postgres as its search database for both metadata and contextual CLIP search.
 
@@ -29,7 +28,7 @@ You can search the following types of content:
 | Display options                     | In Archive, in Favorites or Not in any album          |
 | Star rating                         | User-assigned star rating                             |
 
-<img src={require('./img/advanced-search-filters.webp').default} width="70%" title='Advanced search filters' />
+![Advanced search filters](./img/advanced-search-filters.webp)
 
 ### Full path or folder
 
@@ -91,8 +90,9 @@ Memory and execution time estimates were obtained without acceleration on a 7800
 
 <details>
 <summary>English</summary>
+
 | Model                                                | Memory (MiB) | Execution Time (ms) | Recall (%) | Pareto Optimal |
-|------------------------------------------------------|--------------|---------------------|------------|----------------|
+| ---------------------------------------------------- | ------------ | ------------------- | ---------- | -------------- |
 | ViT-SO400M-16-SigLIP2-384__webli                     | 3854         | 56.57               | 85.99      | ✅             |
 | ViT-SO400M-14-SigLIP2-378__webli                     | 3940         | 72.25               | 85.96      | ❌             |
 | ViT-gopt-16-SigLIP2-384__webli                       | 6585         | 146.84              | 85.96      | ❌             |
@@ -146,11 +146,13 @@ Memory and execution time estimates were obtained without acceleration on a 7800
 | RN50__cc12m                                          | 914          | 2.37                | 64.59      | ✅             |
 | RN101__yfcc15m                                       | 1111         | 3.22                | 55.21      | ❌             |
 | RN50__yfcc15m                                        | 908          | 2.34                | 53.63      | ✅             |
+
 </details>
 <details>
 <summary>Arabic</summary>
+
 | Model                                                | Memory (MiB) | Execution Time (ms) | Recall (%) | Pareto Optimal |
-|------------------------------------------------------|--------------|---------------------|------------|----------------|
+| ---------------------------------------------------- | ------------ | ------------------- | ---------- | -------------- |
 | nllb-clip-large-siglip__mrl                          | 4248         | 75.44               | 77.3       | ✅             |
 | nllb-clip-large-siglip__v1                           | 4226         | 75.05               | 76.44      | ✅             |
 | nllb-clip-base-siglip__mrl                           | 4696         | 16.95               | 74.03      | ✅             |
@@ -170,11 +172,13 @@ Memory and execution time estimates were obtained without acceleration on a 7800
 | ViT-B-16-SigLIP2__webli                              | 3038         | 5.81                | 61.71      | ✅             |
 | ViT-B-32-SigLIP2-256__webli                          | 3061         | 3.31                | 60.7       | ✅             |
 | XLM-Roberta-Base-ViT-B-32__laion5b_s13b_b90k         | 3030         | 3.2                 | 59.66      | ✅             |
+
 </details>
 <details>
 <summary>Bengali</summary>
+
 | Model                            | Memory (MiB) | Execution Time (ms) | Recall (%) | Pareto Optimal |
-|----------------------------------|--------------|---------------------|------------|----------------|
+| -------------------------------- | ------------ | ------------------- | ---------- | -------------- |
 | nllb-clip-large-siglip__v1       | 4226         | 75.05               | 76.16      | ✅             |
 | nllb-clip-large-siglip__mrl      | 4248         | 75.44               | 75.83      | ❌             |
 | nllb-clip-base-siglip__mrl       | 4696         | 16.95               | 73.75      | ✅             |
@@ -190,11 +194,13 @@ Memory and execution time estimates were obtained without acceleration on a 7800
 | ViT-L-16-SigLIP2-384__webli      | 3057         | 51.7                | 21.44      | ❌             |
 | ViT-L-16-SigLIP2-512__webli      | 3358         | 92.59               | 21.11      | ❌             |
 | ViT-L-16-SigLIP2-256__webli      | 2830         | 23.77               | 20.94      | ✅             |
+
 </details>
 <details>
 <summary>Chinese (Simplified)</summary>
+
 | Model                                                | Memory (MiB) | Execution Time (ms) | Recall (%) | Pareto Optimal |
-|------------------------------------------------------|--------------|---------------------|------------|----------------|
+| ---------------------------------------------------- | ------------ | ------------------- | ---------- | -------------- |
 | nllb-clip-large-siglip__v1                           | 4226         | 75.05               | 79.7       | ✅             |
 | nllb-clip-large-siglip__mrl                          | 4248         | 75.44               | 78.94      | ❌             |
 | XLM-Roberta-Large-ViT-H-14__frozen_laion5b_s13b_b90k | 4014         | 39.14               | 75.22      | ✅             |
@@ -214,11 +220,13 @@ Memory and execution time estimates were obtained without acceleration on a 7800
 | ViT-B-16-SigLIP2__webli                              | 3038         | 5.81                | 66.84      | ✅             |
 | XLM-Roberta-Base-ViT-B-32__laion5b_s13b_b90k         | 3030         | 3.2                 | 65.7       | ✅             |
 | ViT-B-32-SigLIP2-256__webli                          | 3061         | 3.31                | 63.38      | ❌             |
+
 </details>
 <details>
 <summary>Croatian</summary>
+
 | Model                                                | Memory (MiB) | Execution Time (ms) | Recall (%) | Pareto Optimal |
-|------------------------------------------------------|--------------|---------------------|------------|----------------|
+| ---------------------------------------------------- | ------------ | ------------------- | ---------- | -------------- |
 | nllb-clip-large-siglip__mrl                          | 4248         | 75.44               | 87.46      | ✅             |
 | nllb-clip-large-siglip__v1                           | 4226         | 75.05               | 87.19      | ✅             |
 | nllb-clip-base-siglip__mrl                           | 4696         | 16.95               | 82.98      | ✅             |
@@ -243,20 +251,24 @@ Memory and execution time estimates were obtained without acceleration on a 7800
 | ViT-L-16-SigLIP-256__webli                           | 3160         | 23.84               | 33.65      | ❌             |
 | ViT-L-16-SigLIP-384__webli                           | 3396         | 47.6                | 33.55      | ❌             |
 | ViT-B-16-SigLIP-256__webli                           | 1102         | 7.11                | 20.05      | ✅             |
+
 </details>
 <details>
 <summary>Cusco Quechua</summary>
+
 | Model                       | Memory (MiB) | Execution Time (ms) | Recall (%) | Pareto Optimal |
-|-----------------------------|--------------|---------------------|------------|----------------|
+| --------------------------- | ------------ | ------------------- | ---------- | -------------- |
 | nllb-clip-large-siglip__mrl | 4248         | 75.44               | 38.08      | ✅             |
 | nllb-clip-large-siglip__v1  | 4226         | 75.05               | 37.87      | ✅             |
 | nllb-clip-base-siglip__mrl  | 4696         | 16.95               | 33.41      | ✅             |
 | nllb-clip-base-siglip__v1   | 4675         | 15.17               | 33.06      | ✅             |
+
 </details>
 <details>
 <summary>Czech</summary>
+
 | Model                                                | Memory (MiB) | Execution Time (ms) | Recall (%) | Pareto Optimal |
-|------------------------------------------------------|--------------|---------------------|------------|----------------|
+| ---------------------------------------------------- | ------------ | ------------------- | ---------- | -------------- |
 | nllb-clip-large-siglip__mrl                          | 4248         | 75.44               | 73.76      | ✅             |
 | nllb-clip-large-siglip__v1                           | 4226         | 75.05               | 71.57      | ✅             |
 | nllb-clip-base-siglip__mrl                           | 4696         | 16.95               | 69.86      | ✅             |
@@ -284,11 +296,13 @@ Memory and execution time estimates were obtained without acceleration on a 7800
 | ViT-B-16-SigLIP-512__webli                           | 1828         | 26.17               | 22.66      | ❌             |
 | ViT-B-16-SigLIP-256__webli                           | 1102         | 7.11                | 22.6       | ❌             |
 | ViT-B-16-SigLIP-384__webli                           | 1128         | 13.53               | 22.25      | ❌             |
+
 </details>
 <details>
 <summary>Danish</summary>
+
 | Model                                                | Memory (MiB) | Execution Time (ms) | Recall (%) | Pareto Optimal |
-|------------------------------------------------------|--------------|---------------------|------------|----------------|
+| ---------------------------------------------------- | ------------ | ------------------- | ---------- | -------------- |
 | nllb-clip-large-siglip__v1                           | 4226         | 75.05               | 87.16      | ✅             |
 | nllb-clip-large-siglip__mrl                          | 4248         | 75.44               | 86.88      | ❌             |
 | nllb-clip-base-siglip__mrl                           | 4696         | 16.95               | 84.18      | ✅             |
@@ -317,11 +331,13 @@ Memory and execution time estimates were obtained without acceleration on a 7800
 | ViT-B-16-SigLIP-256__webli                           | 1102         | 7.11                | 30.97      | ✅             |
 | ViT-B-16-SigLIP__webli                               | 1081         | 5.77                | 30.87      | ✅             |
 | ViT-B-16-SigLIP-384__webli                           | 1128         | 13.53               | 30.51      | ❌             |
+
 </details>
 <details>
 <summary>Dutch</summary>
+
 | Model                                                | Memory (MiB) | Execution Time (ms) | Recall (%) | Pareto Optimal |
-|------------------------------------------------------|--------------|---------------------|------------|----------------|
+| ---------------------------------------------------- | ------------ | ------------------- | ---------- | -------------- |
 | ViT-SO400M-16-SigLIP2-512__webli                     | 4050         | 107.67              | 80.05      | ✅             |
 | ViT-gopt-16-SigLIP2-384__webli                       | 6585         | 146.84              | 79.81      | ❌             |
 | ViT-SO400M-16-SigLIP2-384__webli                     | 3854         | 56.57               | 79.72      | ✅             |
@@ -367,11 +383,13 @@ Memory and execution time estimates were obtained without acceleration on a 7800
 | RN50x64__openai                                      | 5079         | 48.79               | 22.27      | ❌             |
 | ViT-L-14-336__openai                                 | 2616         | 43.45               | 21.8       | ❌             |
 | RN50x16__openai                                      | 2221         | 15.87               | 20.69      | ❌             |
+
 </details>
 <details>
 <summary>Filipino</summary>
+
 | Model                            | Memory (MiB) | Execution Time (ms) | Recall (%) | Pareto Optimal |
-|----------------------------------|--------------|---------------------|------------|----------------|
+| -------------------------------- | ------------ | ------------------- | ---------- | -------------- |
 | nllb-clip-large-siglip__mrl      | 4248         | 75.44               | 67.57      | ✅             |
 | nllb-clip-large-siglip__v1       | 4226         | 75.05               | 65.64      | ✅             |
 | nllb-clip-base-siglip__mrl       | 4696         | 16.95               | 61.21      | ✅             |
@@ -391,11 +409,13 @@ Memory and execution time estimates were obtained without acceleration on a 7800
 | ViT-L-16-SigLIP-256__webli       | 3160         | 23.84               | 24.02      | ❌             |
 | ViT-B-16-SigLIP2__webli          | 3038         | 5.81                | 23.37      | ✅             |
 | ViT-B-32-SigLIP2-256__webli      | 3061         | 3.31                | 22.69      | ✅             |
+
 </details>
 <details>
 <summary>Finnish</summary>
+
 | Model                                                | Memory (MiB) | Execution Time (ms) | Recall (%) | Pareto Optimal |
-|------------------------------------------------------|--------------|---------------------|------------|----------------|
+| ---------------------------------------------------- | ------------ | ------------------- | ---------- | -------------- |
 | nllb-clip-large-siglip__mrl                          | 4248         | 75.44               | 84.27      | ✅             |
 | nllb-clip-large-siglip__v1                           | 4226         | 75.05               | 83.93      | ✅             |
 | nllb-clip-base-siglip__mrl                           | 4696         | 16.95               | 79.41      | ✅             |
@@ -417,11 +437,13 @@ Memory and execution time estimates were obtained without acceleration on a 7800
 | ViT-B-32-SigLIP2-256__webli                          | 3061         | 3.31                | 40.06      | ❌             |
 | ViT-L-16-SigLIP-256__webli                           | 3160         | 23.84               | 31.75      | ❌             |
 | ViT-L-16-SigLIP-384__webli                           | 3396         | 47.6                | 31.74      | ❌             |
+
 </details>
 <details>
 <summary>French</summary>
+
 | Model                                                | Memory (MiB) | Execution Time (ms) | Recall (%) | Pareto Optimal |
-|------------------------------------------------------|--------------|---------------------|------------|----------------|
+| ---------------------------------------------------- | ------------ | ------------------- | ---------- | -------------- |
 | ViT-SO400M-16-SigLIP2-384__webli                     | 3854         | 56.57               | 86.5       | ✅             |
 | ViT-SO400M-16-SigLIP2-512__webli                     | 4050         | 107.67              | 86.5       | ❌             |
 | ViT-SO400M-14-SigLIP2-378__webli                     | 3940         | 72.25               | 86.39      | ❌             |
@@ -472,11 +494,13 @@ Memory and execution time estimates were obtained without acceleration on a 7800
 | ViT-B-16__openai                                     | 985          | 5.03                | 40.1       | ❌             |
 | ViT-B-32__openai                                     | 1004         | 2.26                | 38.27      | ✅             |
 | RN50__openai                                         | 913          | 2.39                | 37.8       | ✅             |
+
 </details>
 <details>
 <summary>German</summary>
+
 | Model                                                | Memory (MiB) | Execution Time (ms) | Recall (%) | Pareto Optimal |
-|------------------------------------------------------|--------------|---------------------|------------|----------------|
+| ---------------------------------------------------- | ------------ | ------------------- | ---------- | -------------- |
 | ViT-SO400M-14-SigLIP2-378__webli                     | 3940         | 72.25               | 87.32      | ✅             |
 | ViT-SO400M-16-SigLIP2-512__webli                     | 4050         | 107.67              | 87.29      | ❌             |
 | ViT-gopt-16-SigLIP2-384__webli                       | 6585         | 146.84              | 87.29      | ❌             |
@@ -527,11 +551,13 @@ Memory and execution time estimates were obtained without acceleration on a 7800
 | RN101__openai                                        | 1111         | 3.21                | 25.46      | ❌             |
 | RN50__openai                                         | 913          | 2.39                | 24.92      | ✅             |
 | ViT-B-32__openai                                     | 1004         | 2.26                | 24.13      | ✅             |
+
 </details>
 <details>
 <summary>Greek</summary>
+
 | Model                                                | Memory (MiB) | Execution Time (ms) | Recall (%) | Pareto Optimal |
-|------------------------------------------------------|--------------|---------------------|------------|----------------|
+| ---------------------------------------------------- | ------------ | ------------------- | ---------- | -------------- |
 | nllb-clip-large-siglip__mrl                          | 4248         | 75.44               | 74.58      | ✅             |
 | nllb-clip-large-siglip__v1                           | 4226         | 75.05               | 73.28      | ✅             |
 | XLM-Roberta-Large-ViT-H-14__frozen_laion5b_s13b_b90k | 4014         | 39.14               | 71.28      | ✅             |
@@ -551,11 +577,13 @@ Memory and execution time estimates were obtained without acceleration on a 7800
 | ViT-B-16-SigLIP-i18n-256__webli                      | 3029         | 6.87                | 58.78      | ✅             |
 | ViT-B-16-SigLIP2__webli                              | 3038         | 5.81                | 53.42      | ❌             |
 | ViT-B-32-SigLIP2-256__webli                          | 3061         | 3.31                | 53.24      | ❌             |
+
 </details>
 <details>
 <summary>Hebrew</summary>
+
 | Model                                                | Memory (MiB) | Execution Time (ms) | Recall (%) | Pareto Optimal |
-|------------------------------------------------------|--------------|---------------------|------------|----------------|
+| ---------------------------------------------------- | ------------ | ------------------- | ---------- | -------------- |
 | nllb-clip-large-siglip__v1                           | 4226         | 75.05               | 88.04      | ✅             |
 | nllb-clip-large-siglip__mrl                          | 4248         | 75.44               | 87.09      | ❌             |
 | nllb-clip-base-siglip__v1                            | 4675         | 15.17               | 83.93      | ✅             |
@@ -575,11 +603,13 @@ Memory and execution time estimates were obtained without acceleration on a 7800
 | ViT-L-16-SigLIP2-256__webli                          | 2830         | 23.77               | 69.34      | ✅             |
 | ViT-B-16-SigLIP2__webli                              | 3038         | 5.81                | 60.33      | ❌             |
 | ViT-B-32-SigLIP2-256__webli                          | 3061         | 3.31                | 58.49      | ❌             |
+
 </details>
 <details>
 <summary>Hindi</summary>
+
 | Model                                                | Memory (MiB) | Execution Time (ms) | Recall (%) | Pareto Optimal |
-|------------------------------------------------------|--------------|---------------------|------------|----------------|
+| ---------------------------------------------------- | ------------ | ------------------- | ---------- | -------------- |
 | nllb-clip-large-siglip__mrl                          | 4248         | 75.44               | 62.02      | ✅             |
 | nllb-clip-large-siglip__v1                           | 4226         | 75.05               | 61.67      | ✅             |
 | nllb-clip-base-siglip__mrl                           | 4696         | 16.95               | 58.68      | ✅             |
@@ -599,11 +629,13 @@ Memory and execution time estimates were obtained without acceleration on a 7800
 | ViT-B-16-SigLIP-i18n-256__webli                      | 3029         | 6.87                | 31.85      | ✅             |
 | ViT-B-16-SigLIP2__webli                              | 3038         | 5.81                | 27.87      | ❌             |
 | ViT-B-32-SigLIP2-256__webli                          | 3061         | 3.31                | 27.08      | ❌             |
+
 </details>
 <details>
 <summary>Hungarian</summary>
+
 | Model                                                | Memory (MiB) | Execution Time (ms) | Recall (%) | Pareto Optimal |
-|------------------------------------------------------|--------------|---------------------|------------|----------------|
+| ---------------------------------------------------- | ------------ | ------------------- | ---------- | -------------- |
 | nllb-clip-large-siglip__mrl                          | 4248         | 75.44               | 85.59      | ✅             |
 | nllb-clip-large-siglip__v1                           | 4226         | 75.05               | 85.25      | ✅             |
 | XLM-Roberta-Large-ViT-H-14__frozen_laion5b_s13b_b90k | 4014         | 39.14               | 81.74      | ✅             |
@@ -631,11 +663,13 @@ Memory and execution time estimates were obtained without acceleration on a 7800
 | ViT-B-16-SigLIP-384__webli                           | 1128         | 13.53               | 24.39      | ✅             |
 | ViT-B-16-SigLIP__webli                               | 1081         | 5.77                | 24.29      | ✅             |
 | ViT-B-16-SigLIP-256__webli                           | 1102         | 7.11                | 24.16      | ❌             |
+
 </details>
 <details>
 <summary>Indonesian</summary>
+
 | Model                                                | Memory (MiB) | Execution Time (ms) | Recall (%) | Pareto Optimal |
-|------------------------------------------------------|--------------|---------------------|------------|----------------|
+| ---------------------------------------------------- | ------------ | ------------------- | ---------- | -------------- |
 | nllb-clip-large-siglip__v1                           | 4226         | 75.05               | 85.46      | ✅             |
 | ViT-SO400M-14-SigLIP2-378__webli                     | 3940         | 72.25               | 85.12      | ✅             |
 | nllb-clip-large-siglip__mrl                          | 4248         | 75.44               | 85.01      | ❌             |
@@ -666,11 +700,13 @@ Memory and execution time estimates were obtained without acceleration on a 7800
 | ViT-SO400M-14-SigLIP-384__webli                      | 4417         | 72.19               | 54.11      | ❌             |
 | ViT-L-14-quickgelu__dfn2b                            | 2212         | 20.49               | 50.02      | ❌             |
 | ViT-H-14__laion2b-s32b-b79k                          | 4676         | 39.06               | 23.25      | ❌             |
+
 </details>
 <details>
 <summary>Italian</summary>
+
 | Model                                                | Memory (MiB) | Execution Time (ms) | Recall (%) | Pareto Optimal |
-|------------------------------------------------------|--------------|---------------------|------------|----------------|
+| ---------------------------------------------------- | ------------ | ------------------- | ---------- | -------------- |
 | ViT-SO400M-16-SigLIP2-512__webli                     | 4050         | 107.67              | 87.17      | ✅             |
 | ViT-SO400M-14-SigLIP2-378__webli                     | 3940         | 72.25               | 86.91      | ✅             |
 | ViT-gopt-16-SigLIP2-384__webli                       | 6585         | 146.84              | 86.83      | ❌             |
@@ -721,11 +757,13 @@ Memory and execution time estimates were obtained without acceleration on a 7800
 | RN101__openai                                        | 1111         | 3.21                | 24.48      | ❌             |
 | RN50__openai                                         | 913          | 2.39                | 23.89      | ✅             |
 | ViT-B-32__openai                                     | 1004         | 2.26                | 23.39      | ✅             |
+
 </details>
 <details>
 <summary>Japanese</summary>
+
 | Model                                                | Memory (MiB) | Execution Time (ms) | Recall (%) | Pareto Optimal |
-|------------------------------------------------------|--------------|---------------------|------------|----------------|
+| ---------------------------------------------------- | ------------ | ------------------- | ---------- | -------------- |
 | XLM-Roberta-Large-ViT-H-14__frozen_laion5b_s13b_b90k | 4014         | 39.14               | 83.95      | ✅             |
 | nllb-clip-large-siglip__v1                           | 4226         | 75.05               | 82.21      | ❌             |
 | nllb-clip-large-siglip__mrl                          | 4248         | 75.44               | 81.55      | ❌             |
@@ -745,11 +783,13 @@ Memory and execution time estimates were obtained without acceleration on a 7800
 | ViT-B-16-SigLIP-i18n-256__webli                      | 3029         | 6.87                | 58.39      | ✅             |
 | ViT-B-16-SigLIP2__webli                              | 3038         | 5.81                | 56.38      | ❌             |
 | ViT-B-32-SigLIP2-256__webli                          | 3061         | 3.31                | 53.16      | ❌             |
+
 </details>
 <details>
 <summary>Korean</summary>
+
 | Model                                                | Memory (MiB) | Execution Time (ms) | Recall (%) | Pareto Optimal |
-|------------------------------------------------------|--------------|---------------------|------------|----------------|
+| ---------------------------------------------------- | ------------ | ------------------- | ---------- | -------------- |
 | nllb-clip-large-siglip__mrl                          | 4248         | 75.44               | 80.56      | ✅             |
 | nllb-clip-large-siglip__v1                           | 4226         | 75.05               | 80.53      | ✅             |
 | nllb-clip-base-siglip__mrl                           | 4696         | 16.95               | 77.09      | ✅             |
@@ -769,20 +809,24 @@ Memory and execution time estimates were obtained without acceleration on a 7800
 | ViT-B-16-SigLIP-i18n-256__webli                      | 3029         | 6.87                | 68.87      | ✅             |
 | ViT-B-32-SigLIP2-256__webli                          | 3061         | 3.31                | 67.94      | ✅             |
 | XLM-Roberta-Base-ViT-B-32__laion5b_s13b_b90k         | 3030         | 3.2                 | 66.39      | ✅             |
+
 </details>
 <details>
 <summary>Maori</summary>
+
 | Model                       | Memory (MiB) | Execution Time (ms) | Recall (%) | Pareto Optimal |
-|-----------------------------|--------------|---------------------|------------|----------------|
+| --------------------------- | ------------ | ------------------- | ---------- | -------------- |
 | nllb-clip-large-siglip__mrl | 4248         | 75.44               | 48.43      | ✅             |
 | nllb-clip-large-siglip__v1  | 4226         | 75.05               | 46.12      | ✅             |
 | nllb-clip-base-siglip__mrl  | 4696         | 16.95               | 42.8       | ✅             |
 | nllb-clip-base-siglip__v1   | 4675         | 15.17               | 40.85      | ✅             |
+
 </details>
 <details>
 <summary>Norwegian</summary>
+
 | Model                                                | Memory (MiB) | Execution Time (ms) | Recall (%) | Pareto Optimal |
-|------------------------------------------------------|--------------|---------------------|------------|----------------|
+| ---------------------------------------------------- | ------------ | ------------------- | ---------- | -------------- |
 | nllb-clip-large-siglip__mrl                          | 4248         | 75.44               | 81.36      | ✅             |
 | nllb-clip-large-siglip__v1                           | 4226         | 75.05               | 80.96      | ✅             |
 | nllb-clip-base-siglip__mrl                           | 4696         | 16.95               | 77.65      | ✅             |
@@ -811,11 +855,13 @@ Memory and execution time estimates were obtained without acceleration on a 7800
 | ViT-B-16-SigLIP__webli                               | 1081         | 5.77                | 35.01      | ✅             |
 | ViT-B-16-SigLIP-384__webli                           | 1128         | 13.53               | 34.94      | ❌             |
 | ViT-B-16-SigLIP-256__webli                           | 1102         | 7.11                | 34.39      | ❌             |
+
 </details>
 <details>
 <summary>Persian</summary>
+
 | Model                                                | Memory (MiB) | Execution Time (ms) | Recall (%) | Pareto Optimal |
-|------------------------------------------------------|--------------|---------------------|------------|----------------|
+| ---------------------------------------------------- | ------------ | ------------------- | ---------- | -------------- |
 | nllb-clip-large-siglip__mrl                          | 4248         | 75.44               | 79.52      | ✅             |
 | nllb-clip-large-siglip__v1                           | 4226         | 75.05               | 78.99      | ✅             |
 | ViT-SO400M-16-SigLIP2-512__webli                     | 4050         | 107.67              | 76.32      | ✅             |
@@ -835,11 +881,13 @@ Memory and execution time estimates were obtained without acceleration on a 7800
 | XLM-Roberta-Base-ViT-B-32__laion5b_s13b_b90k         | 3030         | 3.2                 | 68.55      | ✅             |
 | ViT-B-16-SigLIP2__webli                              | 3038         | 5.81                | 68.26      | ❌             |
 | ViT-B-32-SigLIP2-256__webli                          | 3061         | 3.31                | 65.16      | ❌             |
+
 </details>
 <details>
 <summary>Polish</summary>
+
 | Model                                                | Memory (MiB) | Execution Time (ms) | Recall (%) | Pareto Optimal |
-|------------------------------------------------------|--------------|---------------------|------------|----------------|
+| ---------------------------------------------------- | ------------ | ------------------- | ---------- | -------------- |
 | nllb-clip-large-siglip__mrl                          | 4248         | 75.44               | 83.49      | ✅             |
 | ViT-gopt-16-SigLIP2-384__webli                       | 6585         | 146.84              | 83.45      | ❌             |
 | nllb-clip-large-siglip__v1                           | 4226         | 75.05               | 83.11      | ✅             |
@@ -868,11 +916,13 @@ Memory and execution time estimates were obtained without acceleration on a 7800
 | ViT-B-16-SigLIP-384__webli                           | 1128         | 13.53               | 41.17      | ✅             |
 | ViT-B-16-SigLIP-256__webli                           | 1102         | 7.11                | 40.9       | ✅             |
 | ViT-B-16-SigLIP__webli                               | 1081         | 5.77                | 40.76      | ✅             |
+
 </details>
 <details>
 <summary>Portuguese</summary>
+
 | Model                                                | Memory (MiB) | Execution Time (ms) | Recall (%) | Pareto Optimal |
-|------------------------------------------------------|--------------|---------------------|------------|----------------|
+| ---------------------------------------------------- | ------------ | ------------------- | ---------- | -------------- |
 | ViT-SO400M-14-SigLIP2-378__webli                     | 3940         | 72.25               | 82.12      | ✅             |
 | ViT-SO400M-16-SigLIP2-512__webli                     | 4050         | 107.67              | 81.84      | ❌             |
 | ViT-L-16-SigLIP2-512__webli                          | 3358         | 92.59               | 81.69      | ✅             |
@@ -923,11 +973,13 @@ Memory and execution time estimates were obtained without acceleration on a 7800
 | RN50__openai                                         | 913          | 2.39                | 21.85      | ✅             |
 | ViT-B-32__openai                                     | 1004         | 2.26                | 21.3       | ✅             |
 | RN101__openai                                        | 1111         | 3.21                | 21.14      | ❌             |
+
 </details>
 <details>
 <summary>Romanian</summary>
+
 | Model                                                | Memory (MiB) | Execution Time (ms) | Recall (%) | Pareto Optimal |
-|------------------------------------------------------|--------------|---------------------|------------|----------------|
+| ---------------------------------------------------- | ------------ | ------------------- | ---------- | -------------- |
 | nllb-clip-large-siglip__v1                           | 4226         | 75.05               | 89.38      | ✅             |
 | nllb-clip-large-siglip__mrl                          | 4248         | 75.44               | 88.86      | ❌             |
 | XLM-Roberta-Large-ViT-H-14__frozen_laion5b_s13b_b90k | 4014         | 39.14               | 85.37      | ✅             |
@@ -956,11 +1008,13 @@ Memory and execution time estimates were obtained without acceleration on a 7800
 | ViT-B-16-SigLIP-512__webli                           | 1828         | 26.17               | 21.04      | ❌             |
 | ViT-B-16-SigLIP-384__webli                           | 1128         | 13.53               | 20.76      | ❌             |
 | ViT-B-16-SigLIP__webli                               | 1081         | 5.77                | 20.56      | ✅             |
+
 </details>
 <details>
 <summary>Russian</summary>
+
 | Model                                                | Memory (MiB) | Execution Time (ms) | Recall (%) | Pareto Optimal |
-|------------------------------------------------------|--------------|---------------------|------------|----------------|
+| ---------------------------------------------------- | ------------ | ------------------- | ---------- | -------------- |
 | ViT-SO400M-16-SigLIP2-384__webli                     | 3854         | 56.57               | 84.54      | ✅             |
 | ViT-SO400M-14-SigLIP2-378__webli                     | 3940         | 72.25               | 84.41      | ❌             |
 | ViT-SO400M-16-SigLIP2-512__webli                     | 4050         | 107.67              | 84.36      | ❌             |
@@ -987,11 +1041,13 @@ Memory and execution time estimates were obtained without acceleration on a 7800
 | ViT-B-16-SigLIP-256__webli                           | 1102         | 7.11                | 20.85      | ✅             |
 | ViT-B-16-SigLIP__webli                               | 1081         | 5.77                | 20.44      | ✅             |
 | ViT-B-16-SigLIP-512__webli                           | 1828         | 26.17               | 20.41      | ❌             |
+
 </details>
 <details>
 <summary>Spanish</summary>
+
 | Model                                                | Memory (MiB) | Execution Time (ms) | Recall (%) | Pareto Optimal |
-|------------------------------------------------------|--------------|---------------------|------------|----------------|
+| ---------------------------------------------------- | ------------ | ------------------- | ---------- | -------------- |
 | ViT-SO400M-14-SigLIP2-378__webli                     | 3940         | 72.25               | 85.47      | ✅             |
 | ViT-SO400M-16-SigLIP2-384__webli                     | 3854         | 56.57               | 85.44      | ✅             |
 | ViT-L-16-SigLIP2-512__webli                          | 3358         | 92.59               | 85.32      | ✅             |
@@ -1042,21 +1098,25 @@ Memory and execution time estimates were obtained without acceleration on a 7800
 | RN101__openai                                        | 1111         | 3.21                | 34.62      | ❌             |
 | ViT-B-32__openai                                     | 1004         | 2.26                | 32.6       | ✅             |
 | RN50__openai                                         | 913          | 2.39                | 31.79      | ✅             |
+
 </details>
 <details>
 <summary>Swahili</summary>
+
 | Model                           | Memory (MiB) | Execution Time (ms) | Recall (%) | Pareto Optimal |
-|---------------------------------|--------------|---------------------|------------|----------------|
+| ------------------------------- | ------------ | ------------------- | ---------- | -------------- |
 | nllb-clip-large-siglip__mrl     | 4248         | 75.44               | 69.51      | ✅             |
 | nllb-clip-large-siglip__v1      | 4226         | 75.05               | 68.44      | ✅             |
 | nllb-clip-base-siglip__mrl      | 4696         | 16.95               | 66.09      | ✅             |
 | nllb-clip-base-siglip__v1       | 4675         | 15.17               | 63.98      | ✅             |
 | ViT-B-16-SigLIP-i18n-256__webli | 3029         | 6.87                | 21.64      | ✅             |
+
 </details>
 <details>
 <summary>Swedish</summary>
+
 | Model                                                | Memory (MiB) | Execution Time (ms) | Recall (%) | Pareto Optimal |
-|------------------------------------------------------|--------------|---------------------|------------|----------------|
+| ---------------------------------------------------- | ------------ | ------------------- | ---------- | -------------- |
 | nllb-clip-large-siglip__mrl                          | 4248         | 75.44               | 77.12      | ✅             |
 | nllb-clip-large-siglip__v1                           | 4226         | 75.05               | 76.37      | ✅             |
 | nllb-clip-base-siglip__mrl                           | 4696         | 16.95               | 73.41      | ✅             |
@@ -1086,20 +1146,24 @@ Memory and execution time estimates were obtained without acceleration on a 7800
 | ViT-B-16-SigLIP-384__webli                           | 1128         | 13.53               | 47.99      | ❌             |
 | ViT-L-14-quickgelu__dfn2b                            | 2212         | 20.49               | 47.93      | ❌             |
 | ViT-SO400M-14-SigLIP-384__webli                      | 4417         | 72.19               | 29.98      | ❌             |
+
 </details>
 <details>
 <summary>Telugu</summary>
+
 | Model                       | Memory (MiB) | Execution Time (ms) | Recall (%) | Pareto Optimal |
-|-----------------------------|--------------|---------------------|------------|----------------|
+| --------------------------- | ------------ | ------------------- | ---------- | -------------- |
 | nllb-clip-large-siglip__mrl | 4248         | 75.44               | 64.32      | ✅             |
 | nllb-clip-large-siglip__v1  | 4226         | 75.05               | 62.34      | ✅             |
 | nllb-clip-base-siglip__mrl  | 4696         | 16.95               | 60.72      | ✅             |
 | nllb-clip-base-siglip__v1   | 4675         | 15.17               | 58.8       | ✅             |
+
 </details>
 <details>
 <summary>Thai</summary>
+
 | Model                                                | Memory (MiB) | Execution Time (ms) | Recall (%) | Pareto Optimal |
-|------------------------------------------------------|--------------|---------------------|------------|----------------|
+| ---------------------------------------------------- | ------------ | ------------------- | ---------- | -------------- |
 | nllb-clip-large-siglip__mrl                          | 4248         | 75.44               | 79.99      | ✅             |
 | nllb-clip-large-siglip__v1                           | 4226         | 75.05               | 79.07      | ✅             |
 | nllb-clip-base-siglip__mrl                           | 4696         | 16.95               | 76.13      | ✅             |
@@ -1119,11 +1183,13 @@ Memory and execution time estimates were obtained without acceleration on a 7800
 | ViT-B-16-SigLIP-i18n-256__webli                      | 3029         | 6.87                | 41.1       | ✅             |
 | ViT-B-16-SigLIP2__webli                              | 3038         | 5.81                | 37.35      | ❌             |
 | ViT-B-32-SigLIP2-256__webli                          | 3061         | 3.31                | 35.28      | ❌             |
+
 </details>
 <details>
 <summary>Turkish</summary>
+
 | Model                                                | Memory (MiB) | Execution Time (ms) | Recall (%) | Pareto Optimal |
-|------------------------------------------------------|--------------|---------------------|------------|----------------|
+| ---------------------------------------------------- | ------------ | ------------------- | ---------- | -------------- |
 | nllb-clip-large-siglip__mrl                          | 4248         | 75.44               | 83.91      | ✅             |
 | nllb-clip-large-siglip__v1                           | 4226         | 75.05               | 83.74      | ✅             |
 | nllb-clip-base-siglip__mrl                           | 4696         | 16.95               | 81.26      | ✅             |
@@ -1152,11 +1218,13 @@ Memory and execution time estimates were obtained without acceleration on a 7800
 | ViT-B-16-SigLIP__webli                               | 1081         | 5.77                | 24.13      | ✅             |
 | ViT-B-16-SigLIP-384__webli                           | 1128         | 13.53               | 24.08      | ❌             |
 | ViT-B-16-SigLIP-256__webli                           | 1102         | 7.11                | 23.95      | ❌             |
+
 </details>
 <details>
 <summary>Ukrainian</summary>
+
 | Model                                                | Memory (MiB) | Execution Time (ms) | Recall (%) | Pareto Optimal |
-|------------------------------------------------------|--------------|---------------------|------------|----------------|
+| ---------------------------------------------------- | ------------ | ------------------- | ---------- | -------------- |
 | nllb-clip-large-siglip__v1                           | 4226         | 75.05               | 83.92      | ✅             |
 | nllb-clip-large-siglip__mrl                          | 4248         | 75.44               | 83.88      | ❌             |
 | XLM-Roberta-Large-ViT-H-14__frozen_laion5b_s13b_b90k | 4014         | 39.14               | 83.2       | ✅             |
@@ -1176,11 +1244,13 @@ Memory and execution time estimates were obtained without acceleration on a 7800
 | ViT-B-16-SigLIP-i18n-256__webli                      | 3029         | 6.87                | 73.3       | ✅             |
 | ViT-B-16-SigLIP2__webli                              | 3038         | 5.81                | 65.28      | ❌             |
 | ViT-B-32-SigLIP2-256__webli                          | 3061         | 3.31                | 63.95      | ❌             |
+
 </details>
 <details>
 <summary>Vietnamese</summary>
+
 | Model                                                | Memory (MiB) | Execution Time (ms) | Recall (%) | Pareto Optimal |
-|------------------------------------------------------|--------------|---------------------|------------|----------------|
+| ---------------------------------------------------- | ------------ | ------------------- | ---------- | -------------- |
 | ViT-SO400M-16-SigLIP2-384__webli                     | 3854         | 56.57               | 85.86      | ✅             |
 | ViT-SO400M-14-SigLIP2-378__webli                     | 3940         | 72.25               | 85.73      | ❌             |
 | ViT-SO400M-16-SigLIP2-512__webli                     | 4050         | 107.67              | 85.67      | ❌             |
@@ -1200,6 +1270,7 @@ Memory and execution time estimates were obtained without acceleration on a 7800
 | ViT-B-32-SigLIP2-256__webli                          | 3061         | 3.31                | 77.73      | ✅             |
 | XLM-Roberta-Base-ViT-B-32__laion5b_s13b_b90k         | 3030         | 3.2                 | 75.18      | ✅             |
 | ViT-B-16-SigLIP-i18n-256__webli                      | 3029         | 6.87                | 73.05      | ✅             |
+
 </details>
 
 :::note

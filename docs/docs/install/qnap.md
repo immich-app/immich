@@ -1,10 +1,10 @@
 ---
-sidebar_position: 87
+title: 'QNAP [Community]'
+sidebar:
+  order: 87
 ---
 
-# QNAP [Community]
-
-::: note
+:::note
 This is a community contribution and not officially supported by the Immich team, but included here for convenience.
 
 Community support should be directed to QNAP-specific support platforms.

@@ -1,0 +1,69 @@
+---
+import { Icon } from '@astrojs/starlight/components';
+import SiteLinks from './SiteLinks.astro';
+import {
+  mdiBookOpenPageVariantOutline,
+  mdiTrayArrowDown,
+  mdiViewGridOutline,
+  mdiTuneVariant,
+  mdiCodeTags,
+  mdiFileDocumentMultipleOutline,
+  mdiHelpCircleOutline,
+  mdiApi,
+} from '@mdi/js';
+
+const { sidebar } = Astro.locals.starlightRoute;
+const symbols = [
+  mdiBookOpenPageVariantOutline,
+  mdiTrayArrowDown,
+  mdiViewGridOutline,
+  mdiTuneVariant,
+  mdiCodeTags,
+  mdiFileDocumentMultipleOutline,
+  mdiHelpCircleOutline,
+  mdiApi,
+];
+---
+
+<ul class="sections list-none p-0 [&>li+li]:mt-[0.38rem]">
+  {sidebar.map((item, index) => (
+    <li>
+      {item.type === 'group' ? (
+        <details class="group" open={item.entries.some((page) => page.type === 'link' && page.isCurrent)}>
+          <summary>
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d={symbols[index]} />
+            </svg>
+            {item.label}
+            <Icon class="ml-auto w-4 group-open:rotate-90" name="right-caret" />
+          </summary>
+          <ul class="mt-[0.22rem] mb-[0.65rem] ml-[1.28rem] list-none border-l border-line p-0">
+            {item.entries.map(
+              (page) =>
+                page.type === 'link' && (
+                  <li>
+                    <a href={page.href} aria-current={page.isCurrent ? 'page' : undefined}>
+                      {page.label}
+                    </a>
+                  </li>
+                ),
+            )}
+          </ul>
+        </details>
+      ) : (
+        <a href={item.href} aria-current={item.isCurrent ? 'page' : undefined}>
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d={symbols[index]} />
+          </svg>
+          {item.label}
+        </a>
+      )}
+    </li>
+  ))}
+</ul>
+<div class="external-links hidden border-t border-line pt-4 compact:block">
+  <SiteLinks class="font-[450] text-muted sidebar:hidden" />
+  <a class="font-[450] text-muted" href="https://buy.immich.app">
+    <Icon name="external" size="1.35rem" /> Buy Immich
+  </a>
+</div>

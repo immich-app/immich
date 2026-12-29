@@ -1,4 +1,6 @@
-# Custom map styles
+---
+title: 'Custom map styles'
+---
 
 You may decide that you'd like to modify the style document which is used to
 draw the maps in Immich. In addition to visual customization, this also allows
@@ -28,4 +30,4 @@ Customizing the map style can be done easily using MapTiler, if you do not want 
 
 ## Content security policy
 
-By default, the bundled [helmet](/install/environment-variables.md) policy only lets the map load from Immich's own tile servers. To use a custom style, point `IMMICH_HELMET_FILE` at your own helmet file and add the host of the style, and every host it loads tiles, sprites and fonts from, to `connect-src`.
+By default, the bundled [helmet](/install/environment-variables/) policy only lets the map load from Immich's own tile servers. To use a custom style, point `IMMICH_HELMET_FILE` at your own helmet file and add the host of the style, and every host it loads tiles, sprites and fonts from, to `connect-src`.

@@ -1,4 +1,6 @@
-# Server commands
+---
+title: 'Server commands'
+---
 
 The `immich-server` Docker image comes preinstalled with an administrative CLI (`immich-admin`) that supports the following commands:
 
@@ -23,7 +25,7 @@ The `immich-server` Docker image comes preinstalled with an administrative CLI (
 
 ## How to run a command
 
-To run a command, [connect](/guides/docker-help.md#attach-to-a-container) to the `immich_server` container and then execute the command via `immich-admin <command>`.
+To run a command, [connect](/guides/docker-help/#attach-to-a-container) to the `immich_server` container and then execute the command via `immich-admin <command>`.
 
 ## Examples
 

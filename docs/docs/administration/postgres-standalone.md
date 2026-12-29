@@ -1,6 +1,6 @@
-# Pre-existing Postgres
-
-import ComposeBuilder from '/docs/partials/_compose-builder.mdx';
+---
+title: 'Pre-existing Postgres'
+---
 
 While not officially recommended, it is possible to run Immich using a pre-existing Postgres server. To use this setup, you should have a baseline level of familiarity with Postgres and the Linux command line. If you do not have these, we recommend using the default setup with a dedicated Postgres container.
 
@@ -18,7 +18,7 @@ running `apt install postgresql-NN-pgvector`, where `NN` is your Postgres versio
 
 You must install VectorChord into your instance of Postgres using their [instructions][vchord-install]. After installation, add `shared_preload_libraries = 'vchord.so'` to your `postgresql.conf`. If you already have some `shared_preload_libraries` set, you can separate each extension with a comma. For example, `shared_preload_libraries = 'pg_stat_statements, vchord.so'`.
 
-:::note Supported versions
+:::note[Supported versions]
 Immich is known to work with Postgres versions `>= 14, < 20`.
 
 VectorChord is known to work with pgvector versions `>= 0.7, < 2`.
@@ -29,7 +29,9 @@ The current accepted range for VectorChord is `>= 0.4, < 2`.
 
 ## Specifying the connection URL
 
-<ComposeBuilder query="database.external=true" />
+:::tip[Docker Compose Builder]
+You can also use the [Docker Compose Builder](https://immich.app/docker-compose-builder?database.external=true) instead.
+:::
 
 You can connect to your pre-existing Postgres server by setting the `DB_URL` environment variable in the `.env` file.
 
@@ -91,6 +93,7 @@ The easiest option is to have both extensions installed during the migration:
 
 <details>
 <summary>Migration steps (automatic)</summary>
+
 1. Ensure you still have pgvecto.rs installed
 2. Install `pgvector` (`>= 0.7, < 0.9`). The easiest way to do this is on Debian/Ubuntu by adding the [PostgreSQL Apt repository][pg-apt] and then running `apt install postgresql-NN-pgvector`, where `NN` is your Postgres version (e.g., `16`)
 3. [Install VectorChord][vchord-install]
@@ -110,6 +113,7 @@ If it is not possible to have both VectorChord and pgvecto.rs installed at the s
 
 <details>
 <summary>Migration steps (manual)</summary>
+
 1. While pgvecto.rs is still installed, run the following SQL command using psql or your choice of database client. Take note of the number outputted by this command as you will need it later
 
 ```sql
@@ -148,6 +152,7 @@ ALTER TABLE face_search ALTER COLUMN embedding SET DATA TYPE vector(512);
 
 <details>
 <summary>Migration steps</summary>
+
 1. Ensure you have at least `0.7.0` of pgvector installed. If it is below that, please upgrade it and run the SQL command `ALTER EXTENSION vector UPDATE;` using psql or your choice of database client
 2. Follow the Prerequisites to install VectorChord
 3. If Immich does not have superuser permissions, run the SQL command `CREATE EXTENSION vchord CASCADE;`

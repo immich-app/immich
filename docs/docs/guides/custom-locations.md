@@ -1,12 +1,14 @@
-# Files custom locations
-
-import ComposeBuilder from '/docs/partials/_compose-builder.mdx';
+---
+title: 'Files custom locations'
+---
 
 This guide explains how to store generated and raw files with Docker's volume mount in different locations.
 
-<ComposeBuilder query="storage.customFolders=true" />
+:::tip[Docker Compose Builder]
+You can also use the [Docker Compose Builder](https://immich.app/docker-compose-builder?storage.customFolders=true) instead.
+:::
 
-:::caution Backup
+:::caution[Backup]
 It is important to remember to update the backup settings after following the guide to back up the new backup paths if using automatic backup tools, especially `profile/`.
 :::
 

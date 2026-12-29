@@ -1,17 +1,14 @@
 ---
-sidebar_position: 1
+title: 'Architecture'
+sidebar:
+  order: 1
 ---
-
-import AppArchitecture from './img/app-architecture.webp';
-import MobileArchitecture from './img/immich_mobile_architecture.svg';
-
-# Architecture
 
 Immich uses a traditional client-server design, with a dedicated database for data persistence. The frontend clients communicate with backend services over HTTP using REST APIs. Below is a high level diagram of the architecture.
 
 ## High-level diagram
 
-<img alt="Immich Architecture" src={AppArchitecture} className="p-4 dark:bg-immich-dark-primary my-4" />
+![Immich Architecture](./img/app-architecture.webp)
 
 The diagram shows clients communicating with the server's API via REST. The server communicates with downstream systems (i.e. Redis, Postgres, Machine Learning, file system) through repository interfaces. Not shown in the diagram, is that the server is split into two separate containers `immich-server` and `immich-microservices`. The microservices container does not handle API requests or schedule cron jobs, but primarily handles incoming job requests from Redis.
 
@@ -23,15 +20,15 @@ Immich has three main clients:
 2. Web app - Responsive website
 3. CLI - Command-line utility for bulk upload
 
-:::info
-All three clients use [OpenAPI](/api.md) to auto-generate rest clients for easy integration. For more information about this process, see [OpenAPI](/api.md).
+:::note[Info]
+All three clients use [OpenAPI](/api/) to auto-generate rest clients for easy integration. For more information about this process, see [OpenAPI](/api/).
 :::
 
 ### Mobile app
 
 The mobile app is written in [Dart](https://dart.dev/) using [Flutter](https://flutter.dev/). Below is an architecture overview:
 
-<MobileArchitecture className="p-4 dark:bg-immich-dark-primary my-4" />
+![Mobile architecture](./img/immich_mobile_architecture.svg)
 
 The diagrams shows the target architecture, the current state of the code-base is not always following the architecture yet. New code and contributions should follow this architecture.
 Currently, it uses [Drift](https://drift.simonbinder.eu/) (SQLite) for a local database and [Riverpod](https://riverpod.dev/) for state management (providers).
@@ -44,7 +41,7 @@ The web app is a [TypeScript](https://www.typescriptlang.org/) project that uses
 
 ### CLI
 
-The Immich CLI is an [npm](https://www.npmjs.com/) package that lets users control their Immich instance from the command line. It uses the API to perform various tasks, especially uploading assets. See the [CLI documentation](/features/command-line-interface.md) for more information.
+The Immich CLI is an [npm](https://www.npmjs.com/) package that lets users control their Immich instance from the command line. It uses the API to perform various tasks, especially uploading assets. See the [CLI documentation](/features/command-line-interface/) for more information.
 
 ## Server
 
@@ -71,7 +68,7 @@ An incoming HTTP request is mapped to a controller (`src/controllers`). Controll
 
 ### Domain transfer objects (DTOs)
 
-The server uses [Domain Transfer Objects](https://en.wikipedia.org/wiki/Data_transfer_object) as public interfaces for the inputs (query, params, and body) and outputs (response) for each endpoint. DTOs translate to [OpenAPI](/api.md) schemas and control the generated code used by each client.
+The server uses [Domain Transfer Objects](https://en.wikipedia.org/wiki/Data_transfer_object) as public interfaces for the inputs (query, params, and body) and outputs (response) for each endpoint. DTOs translate to [OpenAPI](/api/) schemas and control the generated code used by each client.
 
 ### Background jobs
 
@@ -83,10 +80,10 @@ Immich uses a [worker](https://github.com/immich-app/immich/blob/main/server/src
 - Smart Search
 - Facial Recognition
 - Storage Template Migration
-- Sidecar (see [XMP Sidecars](/features/xmp-sidecars.md))
+- Sidecar (see [XMP Sidecars](/features/xmp-sidecars/))
 - Background jobs (file deletion, user deletion)
 
-:::info
+:::note[Info]
 This list closely matches what is available on the [Administration > Jobs](/administration/jobs-workers/#jobs) page, which provides some remote queue management capabilities.
 :::
 
@@ -108,8 +105,8 @@ Machine learning models are also quite _large_, requiring _quite a bit_ of memor
 
 Immich persists data in Postgres, which includes information about access and authorization, users, albums, asset, sharing settings, etc.
 
-:::info
-See [Database Migrations](./database-migrations.md) for more information about how to modify the database to create an index, modify a table, add a new column, etc.
+:::note[Info]
+See [Database Migrations](/developer/database-migrations/) for more information about how to modify the database to create an index, modify a table, add a new column, etc.
 :::
 
 ### Redis

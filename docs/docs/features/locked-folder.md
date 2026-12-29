@@ -1,4 +1,6 @@
-# Locked folder
+---
+title: 'Locked folder'
+---
 
 The locked folder keeps selected photos and videos out of normal library views and protects access to them with a PIN.
 

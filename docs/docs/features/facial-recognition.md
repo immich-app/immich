@@ -1,4 +1,6 @@
-# Facial recognition
+---
+title: 'Facial recognition'
+---
 
 ## Overview
 
@@ -6,15 +8,15 @@ Immich recognizes faces in your photos and videos and groups them together into 
 
 The list of people is shown in the Explore page.
 
-<img src={require('./img/facial-recognition-1.webp').default} title='Facial Recognition 1' />
+![Facial Recognition 1](./img/facial-recognition-1.webp)
 
 Upon clicking on a person, a list of assets that contain their face will be shown.
 
-<img src={require('./img/facial-recognition-2.webp').default} title='Facial Recognition 2' />
+![Facial Recognition 2](./img/facial-recognition-2.webp)
 
 The asset detail view will also show the faces that are recognized in the asset.
 
-<img src={require('./img/facial-recognition-3.webp').default} title='Facial Recognition 3' />
+![Facial Recognition 3](./img/facial-recognition-3.webp)
 
 ## Actions
 
@@ -28,7 +30,7 @@ Additional actions you can do include:
 
 It can be found from the app bar when you access the detail view of a person.
 
-<img src={require('./img/facial-recognition-4.webp').default} title='Facial Recognition 4' />
+![Facial Recognition 4](./img/facial-recognition-4.webp)
 
 ## How face detection works
 
@@ -70,7 +72,7 @@ Navigating to Administration > Settings > Machine Learning Settings > Facial Rec
 :::tip
 It's better to only tweak the parameters here than to set them to something very different unless you're ready to test a variety of options. If you do need to set a parameter to a strict setting, relaxing other settings can be a good option to compensate, and vice versa.
 
-You can learn how the tune the result in this [Guide](/guides/better-facial-clusters)
+You can learn how the tune the result in this [Guide](/guides/better-facial-clusters/)
 :::
 
 ### Facial recognition model

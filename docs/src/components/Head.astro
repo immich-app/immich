@@ -1,0 +1,24 @@
+---
+import Head from '@astrojs/starlight/components/Head.astro';
+import sans from '../fonts/GoogleSansLatin.woff2?url';
+import mono from '../fonts/GoogleSansCode.woff2?url';
+
+const { entry } = Astro.locals.starlightRoute;
+const base = import.meta.env.BASE_URL;
+const fonts = [
+  { family: 'Google Sans', weight: '400 700', href: sans },
+  { family: 'Google Sans Code', weight: '300 800', href: mono },
+];
+---
+
+<Head />
+{fonts.map(({ family, weight, href }) => (
+  <>
+    <link rel="preload" href={href} as="font" type="font/woff2" crossorigin="anonymous" />
+    <style
+      set:html={`@font-face{font-family:"${family}";src:url(${href}) format("woff2");font-weight:${weight};font-display:optional}`}
+    />
+  </>
+))}
+{entry.id !== '404' && <link rel="alternate" type="text/markdown" href={base + entry.id + '/index.md'} />}
+<link rel="help" type="text/plain" href={base + 'llms.txt'} />

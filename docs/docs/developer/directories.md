@@ -1,8 +1,8 @@
 ---
-title: Directories
+title: 'Repository folder structure'
+sidebar:
+  label: Directories
 ---
-
-# Repository folder structure
 
 Our [GitHub Repository](https://github.com/immich-app/immich) is a [monorepo](https://en.wikipedia.org/wiki/Monorepo) and includes the following folders:
 

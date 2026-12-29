@@ -1,0 +1,57 @@
+---
+import logo from '../../../design/immich-logo.svg?raw';
+import { quickStart, restore, upgrade } from '../guides.mjs';
+import CableRelease from './petals/CableRelease.astro';
+import ContactSheet from './petals/ContactSheet.astro';
+import DevelopingTray from './petals/DevelopingTray.astro';
+import ExposureTimer from './petals/ExposureTimer.astro';
+import FilmLoader from './petals/FilmLoader.astro';
+import FilmRoll from './petals/FilmRoll.astro';
+import Handbook from './petals/Handbook.astro';
+import Loupe from './petals/Loupe.astro';
+import PrintSleeve from './petals/PrintSleeve.astro';
+import Rangefinder from './petals/Rangefinder.astro';
+import Slides from './petals/Slides.astro';
+import TornFilm from './petals/TornFilm.astro';
+
+const illustrations = new Map([
+  ['overview', Rangefinder],
+  ['install', FilmLoader],
+  ['features', ContactSheet],
+  ['administration', ExposureTimer],
+  ['developer', DevelopingTray],
+  ['guides', Handbook],
+  ['FAQ', Loupe],
+  ['api', CableRelease],
+  ['errors', TornFilm],
+  [quickStart.slug, FilmRoll],
+  [upgrade.slug, Slides],
+  [restore.slug, PrintSleeve],
+]);
+const { id } = Astro.locals.starlightRoute.entry;
+const Illustration = illustrations.get(id) ?? illustrations.get(id.split('/')[0]);
+const petals = [...logo.matchAll(/<path class="st\d" d="([^"]+)"/g)].map((match) => match[1]);
+---
+
+{Illustration && (
+  <div class="petals pointer-events-none grid place-items-center print:hidden" aria-hidden="true" data-pagefind-ignore>
+    <svg
+      class="h-full w-full overflow-visible phone:w-[118%] phone:stroke-3"
+      viewBox="-132 -90 264 180"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="1.4"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+    >
+      <defs>
+        <g id="film-petals" transform="scale(.079) translate(-395 -396)" stroke="none">
+          {petals.map((d) => (
+            <path d={d} />
+          ))}
+        </g>
+      </defs>
+      <Illustration />
+    </svg>
+  </div>
+)}

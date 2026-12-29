@@ -1,0 +1,177 @@
+@layer starlight, theme, components, utilities;
+
+@import 'tailwindcss/theme.css' layer(theme);
+@import 'tailwindcss/utilities.css' layer(utilities) source(none);
+@import './starlight.css' layer(components);
+@import './covers.css' layer(components);
+
+@source '../components';
+
+@custom-variant dark (&:where([data-theme='dark'] *));
+@custom-variant compact {
+  @media (width <= 61rem) {
+    @slot;
+  }
+}
+@custom-variant tiny {
+  @media (width <= 22rem) {
+    @slot;
+  }
+}
+@custom-variant phone {
+  @media (width <= 39rem) {
+    @slot;
+  }
+}
+
+@theme {
+  --breakpoint-sidebar: 50rem;
+  --breakpoint-toc: 72rem;
+  --color-action-hover: #30419f;
+  --radius-control: 0.65rem;
+  --font-weight-emphasis: 550;
+  --font-weight-heading: 650;
+  --shadow-popover: 0 8px 24px #09272c1c;
+}
+
+@theme inline {
+  --font-mono: var(--sl-font-mono);
+  --color-heading: var(--sl-color-white);
+  --color-body: var(--sl-color-text);
+  --color-accent: var(--sl-color-text-accent);
+  --color-page: var(--sl-color-bg);
+  --color-sidebar: var(--sl-color-bg-sidebar);
+  --color-line: var(--sl-color-hairline-shade);
+  --color-muted: var(--muted);
+  --color-wash: var(--wash);
+  --color-action: var(--button);
+  --color-warning: var(--warm);
+  --color-warning-surface: color-mix(in srgb, var(--warm) 9%, transparent);
+  --color-inline-code: color-mix(in srgb, var(--wash) 55%, transparent);
+  --spacing-brand: calc(var(--sl-sidebar-width) - var(--sl-nav-pad-x));
+  --spacing-gutter: var(--gutter);
+}
+
+:root {
+  --sl-font: 'Google Sans', sans-serif;
+  --sl-font-mono: 'Google Sans Code', monospace;
+  --sl-nav-height: 4.25rem;
+  --sl-sidebar-width: clamp(15.75rem, 18.4vw, 18rem);
+  --sl-nav-pad-x: clamp(1rem, 2.1vw, 2.25rem);
+  --sl-sidebar-pad-x: 0.95rem;
+  --sl-color-white: #f5f6ff;
+  --sl-color-text: #d4d9e7;
+  --sl-color-text-accent: #adcbfa;
+  --sl-color-bg: #14161e;
+  --sl-color-bg-nav: var(--sl-color-bg);
+  --sl-color-bg-sidebar: #181b25;
+  --sl-color-hairline-shade: #2c303e;
+  --muted: #a3adc4;
+  --wash: #272f4a;
+  --sl-color-hairline: var(--sl-color-hairline-shade);
+  --button: #4250af;
+  --gutter: clamp(1.2rem, 3.1vw, 3.6rem);
+  --warm: #ffb400;
+}
+
+:root[data-theme='light'] {
+  --sl-color-white: #171b30;
+  --sl-color-text: #343a50;
+  --sl-color-text-accent: #4250af;
+  --sl-color-bg: white;
+  --sl-color-bg-sidebar: #fafbfe;
+  --sl-color-hairline-shade: #e6e8ef;
+  --muted: #616a80;
+  --wash: #eaeeff;
+  --warm: #a95900;
+}
+
+@media (width < theme(--breakpoint-sidebar)) {
+  :root {
+    --sl-nav-height: 3.65rem;
+    --sl-nav-gap: 0.25rem;
+    --sl-nav-pad-x: 0.75rem;
+  }
+}
+
+@layer components {
+  a:focus-visible,
+  summary:focus-visible,
+  label:has(select:focus-visible) {
+    @apply outline-2 outline-offset-3 outline-accent;
+  }
+
+  .brand img {
+    @apply w-[6.3rem] sidebar:w-[7.4rem] tiny:w-[4.5rem];
+  }
+
+  .actions :is(a, label) {
+    @apply relative flex min-h-[2.35rem] min-w-[2.35rem] items-center justify-center rounded-control text-[0.92rem] font-emphasis text-body no-underline hover:bg-wash hover:text-accent;
+  }
+
+  .actions label {
+    @apply max-sidebar:min-h-[2.45rem] tiny:min-w-[1.85rem];
+  }
+
+  .actions select {
+    @apply absolute inset-0 m-0 size-full cursor-pointer p-0 opacity-0;
+  }
+
+  .actions .buy {
+    @apply ml-[0.55rem] rounded-[0.55rem] border border-line bg-transparent px-4 text-accent;
+
+    &:hover {
+      @apply bg-action-hover text-white;
+    }
+  }
+
+  .sections :is(summary, a),
+  .external-links a {
+    @apply flex cursor-pointer items-center gap-[0.8rem] rounded-control px-3 py-[0.65rem] text-[0.965rem] leading-[1.35] font-[555] text-body no-underline hover:bg-wash;
+  }
+
+  .sections svg {
+    @apply size-[1.2rem] shrink-0 fill-current text-muted;
+  }
+
+  .sections :where(ul) a {
+    @apply my-[0.12rem] ml-[0.62rem] px-[0.8rem] py-[0.62rem] text-[0.94rem] font-[425] text-muted;
+  }
+
+  .sections [aria-current='page'] {
+    @apply bg-wash font-heading text-accent;
+  }
+
+  .sections details:has([aria-current]) :is(summary, svg:first-child) {
+    @apply text-accent;
+  }
+
+  :is(.sections, .page-tools) summary::-webkit-details-marker {
+    display: none;
+  }
+
+  .page-tools :is(button, summary, details a) {
+    @apply flex cursor-pointer items-center gap-2 text-inherit hover:bg-wash hover:text-accent;
+  }
+
+  .page-tools :is(button, summary) {
+    @apply h-[2.15rem] justify-center border-0 bg-transparent;
+  }
+
+  .page-tools :is(details div, [role='alert']) {
+    @apply absolute top-[calc(100%+0.4rem)] right-0 w-[min(15.5rem,80vw)] rounded-xl border border-line bg-page shadow-popover;
+  }
+
+  .guide-tab {
+    @apply -mb-px flex items-center justify-center border-b-2 border-transparent px-[0.1rem] py-[0.9rem] text-[0.93rem] font-[530] text-muted no-underline;
+    @apply phone:flex-1 phone:self-stretch phone:px-[0.15rem] phone:text-center phone:text-[0.825rem] phone:leading-[1.32] phone:text-balance;
+
+    &:hover,
+    &[aria-current] {
+      @apply border-current text-accent;
+    }
+    &[aria-current] {
+      @apply font-heading;
+    }
+  }
+}

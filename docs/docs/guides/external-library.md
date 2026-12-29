@@ -1,17 +1,19 @@
-# External library
+---
+title: 'External library'
+---
 
-import ComposeBuilder from '/docs/partials/_compose-builder.mdx';
-
-This guide walks you through adding an [External Library](/features/libraries).
+This guide walks you through adding an [External Library](/features/libraries/).
 This guide assumes you are running Immich in Docker and that the files you wish to access are stored
 in a directory on the same machine.
 
 # Mount the directory into the containers.
 
-<ComposeBuilder query="storage.externalLibraries.0.path=&storage.externalLibraries.0.readOnly=true" />
+:::tip[Docker Compose Builder]
+You can also use the [Docker Compose Builder](https://immich.app/docker-compose-builder?storage.externalLibraries.0.path=&storage.externalLibraries.0.readOnly=true) instead.
+:::
 
 Edit `docker-compose.yml` to add one or more new mount points in the section `immich-server:` under `volumes:`.
-If you want Immich to be able to delete the images in the external library or add metadata ([XMP sidecars](/features/xmp-sidecars)), remove `:ro` from the end of the mount point.
+If you want Immich to be able to delete the images in the external library or add metadata ([XMP sidecars](/features/xmp-sidecars/)), remove `:ro` from the end of the mount point.
 
 ```diff
 immich-server:
@@ -25,37 +27,37 @@ Restart Immich by running `docker compose up -d`.
 
 # Create the library
 
-:::info
+:::note[Info]
 External library management requires administrator access and the steps below assume you are using an admin account.
 :::
 
 In the Immich web UI:
 
 - click the **Administration** link in the upper right corner.
-  <img src={require('./img/administration-link.webp').default} width="50%" title="Administration link" />
+  ![Administration link](./img/administration-link.webp)
 
 - Select the **External Libraries** tab and click the **Create Library** button
-  <img src={require('./img/create-external-library.webp').default} width="80%" title="Create Library button" />
+  ![Create Library button](./img/create-external-library.webp)
 
 - In the dialog, select which user should own the new library
-  <img src={require('./img/library-owner.webp').default} width="50%" title="Library owner dialog" />
+  ![Library owner dialog](./img/library-owner.webp)
 
 - You are now entering the library management page.
-  <img src={require('./img/library-management-page.webp').default} width="80%" title="Library management page" />
+  ![Library management page](./img/library-management-page.webp)
 
 - Click `Add` in the Folder section to specify a path for scanning and enter **/home/user/photos1** as the path and click Add
-  <img src={require('./img/edit-import-path.webp').default} width="50%" title="Add an import path" />
+  ![Add an import path](./img/edit-import-path.webp)
 
 - Click the three-dots menu and select **Scan New Library Files**
-  <img src={require('./img/scan-new-library-files.webp').default} width="50%" title="Scan New Library Files menu option" />
+  ![Scan New Library Files menu option](./img/scan-new-library-files.webp)
 
 # Confirm jobs are running
 
 - Click **Administration**
-  <img src={require('./img/administration-link.webp').default} width="50%" title="Administration link" />
+  ![Administration link](./img/administration-link.webp)
 
 - Select the **Jobs** tab
-  <img src={require('./img/jobs-tab.webp').default} width="50%" title="Jobs tab" />
+  ![Jobs tab](./img/jobs-tab.webp)
 
 - You should see non-zero Active jobs for
   Library, Generate Thumbnails, and Extract Metadata.

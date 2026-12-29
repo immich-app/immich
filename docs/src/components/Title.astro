@@ -1,0 +1,77 @@
+---
+import { Icon } from '@astrojs/starlight/components';
+import PageTools from './PageTools.astro';
+import Petals from './Petals.astro';
+import GuideNav from './GuideNav.astro';
+import { guides, quickStart } from '../guides.mjs';
+import { releaseNotes, version } from '../release.mjs';
+import { latest } from '../versions.mjs';
+
+const { entry, sidebar } = Astro.locals.starlightRoute;
+const section = sidebar.find(
+  (item) => item.type === 'group' && item.entries.some((page) => page.type === 'link' && page.isCurrent),
+);
+const base = import.meta.env.BASE_URL;
+const home = base + quickStart.slug + '/';
+const guide = guides.find(({ slug }) => slug === entry.id);
+---
+
+<div
+  class="guide-bar relative z-2 mb-[0.95rem] flex items-center justify-between gap-4 text-[0.82rem] text-muted sidebar:mb-[1.2rem] sidebar:text-[0.88rem] print:hidden"
+  data-pagefind-ignore
+>
+  <nav class="flex min-w-0 items-center gap-[0.3rem] sidebar:gap-2 [&_svg]:flex-none" aria-label="Breadcrumb">
+    <a class="text-inherit no-underline" href={home}>
+      Docs
+    </a>
+    {section && (
+      <>
+        <Icon name="right-caret" />
+        <span class="shrink-0 phone:shrink phone:truncate">{section.label}</span>
+      </>
+    )}
+    <Icon class="phone:hidden" name="right-caret" />
+    <span class="truncate font-emphasis text-heading phone:hidden" aria-current="page">
+      {entry.data.title}
+    </span>
+  </nav>
+  <PageTools />
+</div>
+<div class:list={['intro', { 'guide-cover': guide }]}>
+  <div class="lead">
+    <h1 id="_top">{entry.data.title}</h1>
+    {guide && (
+      <>
+        <p class="guide-summary col-span-full justify-self-start leading-[1.48] text-balance phone:text-pretty">
+          {guide.summary}
+        </p>
+        <a
+          href={guide.anchor ?? releaseNotes}
+          class="guide-action col-span-full inline-flex items-center justify-self-start text-[0.96rem] font-semibold text-accent no-underline underline-offset-[0.2em] hover:underline focus-visible:outline-current phone:text-[0.925rem]"
+          data-pagefind-ignore
+        >
+          {guide.action} <Icon name={guide.anchor ? 'right-arrow' : 'external'} size="1.1rem" />
+        </a>
+      </>
+    )}
+  </div>
+  <Petals />
+</div>
+{version !== 'Next' && (
+  <div
+    id="archive"
+    hidden
+    class="mt-5 flex [&[hidden]]:hidden items-center gap-[0.6rem] rounded-lg bg-(--sl-color-orange-low) px-[0.85rem] py-[0.65rem] text-[0.95rem]"
+    data-pagefind-ignore
+  >
+    <Icon name="clock" size="1.15rem" />
+    <span>
+      You’re reading the docs for {version}.{' '}
+      <a class="text-inherit" id="latest" href={latest + '/' + entry.id + '/'}>
+        Switch to the latest version
+      </a>
+      .
+    </span>
+  </div>
+)}
+{guide && <GuideNav guide={guide} />}
