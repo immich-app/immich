@@ -2,6 +2,28 @@ package app.alextran.immich.widget
 
 import kotlin.math.abs
 
+/*
+ * Chooses the crop window for the photo widget so that faces stay in frame.
+ *
+ * Every coordinate is normalised to the [0, 1] image space (see
+ * FaceResponse.toFace). For the source bitmap and the widget's aspect ratios,
+ * visibleFractions() returns how much of the source stays visible per dimension,
+ * i.e. the size of the crop window. Only the window's offset is free to choose.
+ *
+ * The window is placed in four steps, from most to least conservative:
+ *   1. Centre the window on the bounding box of all faces. If every face fits,
+ *      done.
+ *   2. Otherwise retry with only named faces (recognised people), so a random
+ *      bystander at the edge does not drag the crop away from the subject.
+ *   3. Otherwise pick the window that contains the most face centres by sliding
+ *      it along the constrained axis. Ties go to the window closest to the
+ *      fallback (all-faces) midpoint.
+ *   4. With no faces at all, fall back to a centred crop.
+ *
+ * cropToFocus() applies the chosen window to the bitmap; the Image composable
+ * then scales the cropped bitmap to fill the widget.
+ */
+
 data class Face(
   val x1: Float,
   val y1: Float,
