@@ -190,7 +190,7 @@ class AppLifeCycleNotifier extends StateNotifier<AppLifeCycleEnum> {
   }
 
   Future<void> _resumeBackup() async {
-    if (_wouldCancelBackgroundUploadsBeforePause) {
+    if (_shouldDeferBackup) {
       _isBackupDeferred = true;
       return;
     }
@@ -218,7 +218,7 @@ class AppLifeCycleNotifier extends StateNotifier<AppLifeCycleEnum> {
         !_isResumeCancelled;
   }
 
-  bool get _wouldCancelBackgroundUploadsBeforePause => CurrentPlatform.isIOS && state == AppLifeCycleEnum.inactive;
+  bool get _shouldDeferBackup => CurrentPlatform.isIOS && state == AppLifeCycleEnum.inactive;
 
   bool get _isResumeCancelled => _resumeOperation?.isCompleted ?? false;
 
