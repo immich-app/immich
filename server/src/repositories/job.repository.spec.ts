@@ -46,6 +46,7 @@ describe(JobRepository.name, () => {
       const sut = newJobRepository(queue);
 
       await expect(sut.clear(QueueName.ThumbnailGeneration, QueueCleanType.Failed)).resolves.toBe(2500);
+
       expect(queue.failed).toHaveLength(0);
       expect(queue.clean).toHaveBeenCalledTimes(3);
     });
