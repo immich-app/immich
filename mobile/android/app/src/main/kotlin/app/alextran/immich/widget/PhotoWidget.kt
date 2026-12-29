@@ -7,7 +7,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.*
 import androidx.core.net.toUri
 import androidx.glance.appwidget.*
-import androidx.glance.appwidget.state.getAppWidgetState
 import androidx.glance.*
 import androidx.glance.action.clickable
 import androidx.glance.layout.*
@@ -26,26 +25,28 @@ class PhotoWidget : GlanceAppWidget() {
   override val sizeMode: SizeMode = SizeMode.Exact
 
   override suspend fun provideGlance(context: Context, id: GlanceId) {
-    val prefs = getAppWidgetState(context, PreferencesGlanceStateDefinition, id)
-
-    val imageUUID = prefs[kImageUUID]
-    val subtitle = prefs[kSubtitleText]
-    val deeplinkURL = prefs[kDeeplinkURL]?.toUri()
-    val widgetState = prefs[kWidgetState]
-    val faces = decodeFaces(prefs[kImageFaces])
-    var bitmap: Bitmap? = null
-
-    if (imageUUID != null) {
-      // fetch a random photo from server
-      val file = File(context.cacheDir, imageFilename(imageUUID))
-
-      if (file.exists()) {
-        bitmap = loadScaledBitmap(file, 500, 500)
-      }
-    }
-
-    val source = bitmap
+    // NOTE: state must be read inside provideContent (via currentState) so that
+    // Glance recomposes with fresh data when updateAppWidgetState/update() runs;
+    // reading it here would capture a stale snapshot for the whole session.
     provideContent {
+      val prefs = currentState<androidx.datastore.preferences.core.Preferences>()
+
+      val imageUUID = prefs[kImageUUID]
+      val subtitle = prefs[kSubtitleText]
+      val deeplinkURL = prefs[kDeeplinkURL]?.toUri()
+      val widgetState = prefs[kWidgetState]
+      val faces = decodeFaces(prefs[kImageFaces])
+      var bitmap: Bitmap? = null
+
+      if (imageUUID != null) {
+        // fetch a random photo from server
+        val file = File(context.cacheDir, imageFilename(imageUUID))
+
+        if (file.exists()) {
+          bitmap = loadScaledBitmap(file, 500, 500)
+        }
+      }
+
       // WIDGET CONTENT
       Box(
         modifier = GlanceModifier
@@ -57,14 +58,14 @@ class PhotoWidget : GlanceAppWidget() {
             context.startActivity(intent)
           }
       ) {
-        if (source != null) {
+        if (bitmap != null) {
           val size = LocalSize.current
           val targetAspect = if (size.width.value > 0f && size.height.value > 0f) {
             size.width.value / size.height.value
           } else {
             1f
           }
-          val focused = cropToFocus(source, targetAspect, faces)
+          val focused = cropToFocus(bitmap, targetAspect, faces)
           Image(
             provider = ImageProvider(focused),
             contentDescription = "Widget Image",
