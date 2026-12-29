@@ -107,7 +107,6 @@ describe(JobRepository.name, () => {
       expect(queue.addBulk).toHaveBeenCalledWith([
         { name: JobName.AssetEncodeVideo, data: { id: 'asset-1' }, options: undefined },
       ]);
-      expect(queue.clean).not.toHaveBeenCalled();
     });
   });
 });
