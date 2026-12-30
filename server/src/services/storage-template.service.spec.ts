@@ -326,7 +326,7 @@ describe(StorageTemplateService.name, () => {
 
       expect(await sut.handleMigrationSingle({ id: asset.id })).toBe(JobStatus.Success);
 
-      const month = (asset.fileCreatedAt.getMonth() + 1).toString().padStart(2, '0');
+      const month = String(asset.fileCreatedAt.getMonth() + 1).padStart(2, '0');
       expect(mocks.move.create).toHaveBeenCalledWith({
         entityId: asset.id,
         newPath: expect.stringContaining(
@@ -364,7 +364,7 @@ describe(StorageTemplateService.name, () => {
 
       expect(await sut.handleMigrationSingle({ id: asset.id })).toBe(JobStatus.Success);
 
-      const month = (asset.fileCreatedAt.getMonth() + 1).toString().padStart(2, '0');
+      const month = String(asset.fileCreatedAt.getMonth() + 1).padStart(2, '0');
       expect(mocks.move.create).toHaveBeenCalledWith({
         entityId: asset.id,
         newPath: expect.stringContaining(
@@ -389,7 +389,7 @@ describe(StorageTemplateService.name, () => {
 
       expect(await sut.handleMigrationSingle({ id: asset.id })).toBe(JobStatus.Success);
 
-      const month = (asset.fileCreatedAt.getMonth() + 1).toString().padStart(2, '0');
+      const month = String(asset.fileCreatedAt.getMonth() + 1).padStart(2, '0');
       expect(mocks.move.create).toHaveBeenCalledWith({
         entityId: asset.id,
         newPath: `/data/library/${user.id}/${asset.fileCreatedAt.getFullYear()}/${month}/${asset.originalFileName}`,
@@ -426,12 +426,12 @@ describe(StorageTemplateService.name, () => {
       await expect(sut.handleMigrationSingle({ id: assetLondon.id })).resolves.toBe(JobStatus.Success);
 
       const formatStorageDateTime = (date: Date) => {
-        const year = date.getFullYear().toString();
-        const month = (date.getMonth() + 1).toString().padStart(2, '0');
-        const day = date.getDate().toString().padStart(2, '0');
-        const hour = date.getHours().toString().padStart(2, '0');
-        const minute = date.getMinutes().toString().padStart(2, '0');
-        const second = date.getSeconds().toString().padStart(2, '0');
+        const year = String(date.getFullYear());
+        const month = String(date.getMonth() + 1).padStart(2, '0');
+        const day = String(date.getDate()).padStart(2, '0');
+        const hour = String(date.getHours()).padStart(2, '0');
+        const minute = String(date.getMinutes()).padStart(2, '0');
+        const second = String(date.getSeconds()).padStart(2, '0');
         return `${year}${month}${day}_${hour}${minute}${second}`;
       };
 

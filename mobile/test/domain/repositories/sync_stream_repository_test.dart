@@ -1,10 +1,12 @@
 import 'package:drift/drift.dart' as drift;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:immich_mobile/constants/constants.dart';
 import 'package:immich_mobile/data/db/main/database.dart';
 import 'package:immich_mobile/data/db/main/table/local/album.drift.dart';
 import 'package:immich_mobile/data/db/main/table/remote/album.drift.dart';
 import 'package:immich_mobile/data/db/main/table/remote/asset.drift.dart';
+import 'package:immich_mobile/data/db/main/table/remote/cloud_id.drift.dart';
 import 'package:immich_mobile/data/db/main/table/remote/exif.drift.dart';
 import 'package:immich_mobile/domain/models/album/album.model.dart';
 import 'package:immich_mobile/domain/models/album/local_album.model.dart';
@@ -532,6 +534,59 @@ void main() {
       expect(emptyTable, isEmpty);
       final remoteAssetRows = await db.remoteAssetEntity.select().get();
       expect(remoteAssetRows, hasLength(2));
+    });
+  });
+
+  group('SyncStreamRepository - updateAssetsMetadataV1()', () {
+    setUp(() async {
+      await sut.updateUsersV1([_createUser()]);
+      await sut.updateAssetsV1([_createAsset(id: 'asset-1', checksum: 'checksum-1', fileName: 'photo.jpg')]);
+    });
+
+    Future<RemoteAssetCloudIdEntityData> update(Map<String, Object?> value) async {
+      await sut.updateAssetsMetadataV1([
+        SyncAssetMetadataV1(assetId: 'asset-1', key: kMobileMetadataKey, value: value),
+      ]);
+      return db.remoteAssetCloudIdEntity.select().getSingle();
+    }
+
+    test('stores the values the app writes', () async {
+      final row = await update({
+        'iCloudId': 'cloud-1',
+        'createdAt': '2024-01-02T03:04:05.000Z',
+        'adjustmentTime': '2024-02-03T04:05:06.000Z',
+        'latitude': '40.7128',
+        'longitude': '-74.006',
+      });
+
+      expect(row.cloudId, 'cloud-1');
+      expect(row.createdAt?.toUtc(), DateTime.utc(2024, 1, 2, 3, 4, 5));
+      expect(row.adjustmentTime?.toUtc(), DateTime.utc(2024, 2, 3, 4, 5, 6));
+      expect(row.latitude, 40.7128);
+      expect(row.longitude, -74.006);
+    });
+
+    test('accepts coordinates sent as numbers', () async {
+      final row = await update({'iCloudId': 'cloud-1', 'latitude': 40.7128, 'longitude': -74});
+
+      expect(row.latitude, 40.7128);
+      expect(row.longitude, -74);
+    });
+
+    test('ignores values that cannot be parsed', () async {
+      final row = await update({
+        'iCloudId': 'cloud-1',
+        'createdAt': 'yesterday',
+        'adjustmentTime': true,
+        'latitude': 'north',
+        'longitude': <String>[],
+      });
+
+      expect(row.cloudId, 'cloud-1');
+      expect(row.createdAt, isNull);
+      expect(row.adjustmentTime, isNull);
+      expect(row.latitude, isNull);
+      expect(row.longitude, isNull);
     });
   });
 }

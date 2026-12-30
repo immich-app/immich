@@ -14,7 +14,7 @@ import {
   UserAvatarColorSchema,
   UserMetadataKeySchema,
 } from 'src/enum.js';
-import { dimensionSchema, isoDatetimeToDate } from 'src/validation.js';
+import { dimensionSchema, isoDatetimeToDate, ratingSchema } from 'src/validation.js';
 
 const SyncUserV1Schema = z
   .object({
@@ -144,7 +144,7 @@ export class SyncAssetExifV1 extends createZodDto({
   iso: z.int().nullable().describe('ISO'),
   exposureTime: z.string().nullable().describe('Exposure time'),
   profileDescription: z.string().nullable().describe('Profile description'),
-  rating: z.int().nullable().describe('Rating'),
+  rating: ratingSchema.nullable().describe('Rating'),
   fps: z.number().meta({ format: 'double' }).nullable().describe('FPS'),
 }) {}
 

@@ -2391,25 +2391,64 @@ describe(MediaService.name, () => {
       );
     });
 
-    it.each([
-      { accel: TranscodeHardwareAcceleration.Nvenc, scaling: 'scale_cuda=-2:720' },
-      { accel: TranscodeHardwareAcceleration.Qsv, scaling: 'scale_qsv=-1:720' },
-      { accel: TranscodeHardwareAcceleration.Vaapi, scaling: 'scale_vaapi=-2:720' },
-      { accel: TranscodeHardwareAcceleration.Rkmpp, scaling: 'scale_rkrga=-2:720' },
-    ])('should scale rotated video by its stored dimensions when decoding with $accel', async ({ accel, scaling }) => {
-      mocks.assetJob.getForVideoConversion.mockResolvedValue({ ...asset, ...probeStub.videoStreamVertical2160p });
-      mocks.systemMetadata.get.mockResolvedValue({
-        ffmpeg: { accel, accelDecode: true, transcode: TranscodePolicy.Optimal },
+    describe('rotated video with hardware decoding', () => {
+      const { Nvenc, Qsv, Vaapi, Rkmpp } = TranscodeHardwareAcceleration;
+      const sdr = probeStub.videoStreamVertical2160p.videoStream!;
+      const hdr = { ...sdr, pixelFormat: 'yuv420p10le', colorTransfer: ColorTransfer.AribStdB67 };
+
+      const getCommand = async (accel: TranscodeHardwareAcceleration, videoStream: typeof sdr, ffmpeg = {}) => {
+        mocks.assetJob.getForVideoConversion.mockResolvedValue({
+          ...asset,
+          ...probeStub.videoStreamVertical2160p,
+          videoStream,
+        });
+        mocks.systemMetadata.get.mockResolvedValue({
+          ffmpeg: { accel, accelDecode: true, transcode: TranscodePolicy.All, ...ffmpeg },
+        });
+        await sut.handleVideoConversion({ id: 'video-id' });
+        const { inputOptions, outputOptions } = mocks.media.transcode.mock.calls[0][2];
+        return { inputOptions, filters: outputOptions[outputOptions.indexOf('-vf') + 1] };
+      };
+
+      it.each([
+        [Nvenc, 'scale_cuda=w=-2:h=720,transpose_cuda=dir=cclock'],
+        [Qsv, 'vpp_qsv=w=-1:h=720:transpose=cclock:scale_mode=hq'],
+        [Vaapi, 'scale_vaapi=w=-2:h=720:mode=hq,transpose_vaapi=dir=cclock'],
+        [Rkmpp, 'vpp_rkrga=w=-2:h=720:transpose=cclock:afbc=1:async_depth=4'],
+      ])('should scale by the stored dimensions and transpose with %s', async (accel, filters) => {
+        await expect(getCommand(accel, sdr)).resolves.toEqual({
+          inputOptions: expect.arrayContaining(['-display_rotation', '0']),
+          filters,
+        });
       });
-      await sut.handleVideoConversion({ id: 'video-id' });
-      expect(mocks.media.transcode).toHaveBeenCalledWith(
-        '/original/path.ext',
-        expect.any(String),
-        expect.objectContaining({
-          inputOptions: expect.arrayContaining(['-noautorotate']),
-          outputOptions: expect.arrayContaining([expect.stringContaining(scaling)]),
-        }),
-      );
+
+      it.each([
+        [Nvenc, /^scale_cuda=w=-2:h=720,tonemap_cuda=[^,]+,transpose_cuda=dir=cclock$/],
+        [Qsv, /^vpp_qsv=w=-1:h=720:transpose=cclock:[^,]+,hwmap=[^,]+,tonemap_opencl=[^,]+,hwmap=[^,]+,format=qsv$/],
+        [
+          Vaapi,
+          /^scale_vaapi=[^,]+,hwmap=[^,]+,tonemap_opencl=[^,]+,transpose_opencl=dir=cclock,hwmap=[^,]+,format=vaapi$/,
+        ],
+        [Rkmpp, /^vpp_rkrga=w=-2:h=720:transpose=cclock:format=p010:[^,]+,hwmap=[^,]+,tonemap_opencl=/],
+      ])('should transpose once when tone mapping with %s', async (accel, filters) => {
+        await expect(getCommand(accel, hdr)).resolves.toMatchObject({ filters: expect.stringMatching(filters) });
+      });
+
+      it.each([
+        [-90, 'clock'],
+        [180, 'reversal'],
+      ])('should map a rotation of %s to %s', async (rotation, direction) => {
+        const { filters } = await getCommand(Nvenc, { ...sdr, rotation });
+        expect(filters).toContain(`transpose_cuda=dir=${direction}`);
+      });
+
+      it('should keep the rotation when only transcoding audio', async () => {
+        const { inputOptions } = await getCommand(Nvenc, sdr, {
+          transcode: TranscodePolicy.Required,
+          acceptedAudioCodecs: [],
+        });
+        expect(inputOptions).toEqual([]);
+      });
     });
 
     it('should always scale video if height is uneven', async () => {
@@ -3130,11 +3169,12 @@ describe(MediaService.name, () => {
             'cuda',
             '-hwaccel_output_format',
             'cuda',
-            '-noautorotate',
+            '-display_rotation',
+            '0',
             '-threads',
             '1',
           ]),
-          outputOptions: expect.arrayContaining([expect.stringContaining('scale_cuda=-2:720:format=nv12')]),
+          outputOptions: expect.arrayContaining([expect.stringContaining('scale_cuda=w=-2:h=720')]),
           twoPass: false,
         }),
       );
@@ -3153,7 +3193,7 @@ describe(MediaService.name, () => {
           inputOptions: expect.arrayContaining(['-hwaccel', 'cuda', '-hwaccel_output_format', 'cuda']),
           outputOptions: expect.arrayContaining([
             expect.stringContaining(
-              'tonemap_cuda=desat=0:matrix=bt709:primaries=bt709:range=pc:tonemap=hable:tonemap_mode=lum:transfer=bt709:peak=100:format=nv12',
+              'tonemap_cuda=desat=0:format=nv12:matrix=bt709:primaries=bt709:transfer=bt709:range=pc:tonemap=hable:tonemap_mode=lum:peak=100',
             ),
           ]),
           twoPass: false,
@@ -3161,20 +3201,19 @@ describe(MediaService.name, () => {
       );
     });
 
-    it('should set format to nv12 for nvenc if input is not yuv420p', async () => {
+    it.each([
+      { accel: TranscodeHardwareAcceleration.Nvenc, filters: 'scale_cuda=format=nv12' },
+      { accel: TranscodeHardwareAcceleration.Qsv, filters: 'vpp_qsv=format=nv12:scale_mode=hq' },
+      { accel: TranscodeHardwareAcceleration.Vaapi, filters: 'scale_vaapi=format=nv12:mode=hq' },
+      { accel: TranscodeHardwareAcceleration.Rkmpp, filters: 'vpp_rkrga=format=nv12:afbc=1:async_depth=4' },
+    ])('should convert small 10-bit video to nv12 without scaling with $accel', async ({ accel, filters }) => {
       mocks.assetJob.getForVideoConversion.mockResolvedValue({ ...asset, ...probeStub.videoStream10Bit });
-      mocks.systemMetadata.get.mockResolvedValue({
-        ffmpeg: { accel: TranscodeHardwareAcceleration.Nvenc, accelDecode: true },
-      });
+      mocks.systemMetadata.get.mockResolvedValue({ ffmpeg: { accel, accelDecode: true } });
       await sut.handleVideoConversion({ id: 'video-id' });
       expect(mocks.media.transcode).toHaveBeenCalledWith(
         '/original/path.ext',
         expect.any(String),
-        expect.objectContaining({
-          inputOptions: expect.arrayContaining(['-hwaccel', 'cuda', '-hwaccel_output_format', 'cuda']),
-          outputOptions: expect.arrayContaining([expect.stringContaining('scale_cuda=-2:720:format=nv12')]),
-          twoPass: false,
-        }),
+        expect.objectContaining({ outputOptions: expect.arrayContaining(['-vf', filters]) }),
       );
     });
 
@@ -3359,13 +3398,14 @@ describe(MediaService.name, () => {
             'qsv',
             '-async_depth',
             '4',
-            '-noautorotate',
+            '-display_rotation',
+            '0',
             '-threads',
             '1',
             '-qsv_device',
             '/dev/dri/renderD128',
           ]),
-          outputOptions: expect.arrayContaining([expect.stringContaining('scale_qsv=-1:720:async_depth=4:mode=hq')]),
+          outputOptions: expect.arrayContaining([expect.stringContaining('vpp_qsv=w=-1:h=720:scale_mode=hq')]),
           twoPass: false,
         }),
       );
@@ -3652,13 +3692,14 @@ describe(MediaService.name, () => {
             'vaapi',
             '-hwaccel_output_format',
             'vaapi',
-            '-noautorotate',
+            '-display_rotation',
+            '0',
             '-threads',
             '1',
             '-hwaccel_device',
             '/dev/dri/renderD128',
           ]),
-          outputOptions: expect.arrayContaining([expect.stringContaining('scale_vaapi=-2:720:mode=hq')]),
+          outputOptions: expect.arrayContaining([expect.stringContaining('scale_vaapi=w=-2:h=720:mode=hq')]),
           twoPass: false,
         }),
       );
@@ -3827,7 +3868,8 @@ describe(MediaService.name, () => {
             'drm_prime',
             '-afbc',
             'rga',
-            '-noautorotate',
+            '-display_rotation',
+            '0',
           ]),
           outputOptions: expect.arrayContaining([
             '-c:v',
@@ -3849,7 +3891,7 @@ describe(MediaService.name, () => {
             '-v',
             'verbose',
             '-vf',
-            'scale_rkrga=-2:720:format=nv12:afbc=1:async_depth=4',
+            'vpp_rkrga=w=-2:h=720:afbc=1:async_depth=4',
             '-level',
             '51',
             '-rc_mode',
@@ -3953,7 +3995,7 @@ describe(MediaService.name, () => {
           ]),
           outputOptions: expect.arrayContaining([
             expect.stringContaining(
-              'scale_rkrga=-2:720:format=p010:afbc=1:async_depth=4,hwmap=derive_device=opencl:mode=read,tonemap_opencl=format=nv12:r=pc:p=bt709:t=bt709:m=bt709:tonemap=hable:desat=0:tonemap_mode=lum:peak=100,hwmap=derive_device=rkmpp:mode=write:reverse=1,format=drm_prime',
+              'vpp_rkrga=format=p010:afbc=1:async_depth=4,hwmap=derive_device=opencl:mode=read,tonemap_opencl=desat=0:format=nv12:matrix=bt709:primaries=bt709:transfer=bt709:range=pc:tonemap=hable:tonemap_mode=lum:peak=100,hwmap=derive_device=rkmpp:mode=write:reverse=1,format=drm_prime',
             ),
           ]),
           twoPass: false,
@@ -3980,9 +4022,7 @@ describe(MediaService.name, () => {
             '-afbc',
             'rga',
           ]),
-          outputOptions: expect.arrayContaining([
-            expect.stringContaining('scale_rkrga=-2:720:format=nv12:afbc=1:async_depth=4'),
-          ]),
+          outputOptions: expect.arrayContaining([expect.stringContaining('vpp_rkrga=w=-2:h=720:afbc=1:async_depth=4')]),
           twoPass: false,
         }),
       );

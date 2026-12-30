@@ -5,7 +5,7 @@ on:
       - closed
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number }}
   cancel-in-progress: true
 
 permissions: {}
@@ -35,7 +35,7 @@ jobs:
       - name: Cleanup
         env:
           GH_TOKEN: ${{ steps.token.outputs.token }}
-          REF: ${{ github.ref }}
+          REF: refs/pull/${{ github.event.pull_request.number }}/merge
         run: |
           gh extension install actions/gh-actions-cache
 

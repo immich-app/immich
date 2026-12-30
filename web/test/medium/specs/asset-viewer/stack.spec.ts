@@ -1,6 +1,7 @@
 import { Route } from '#lib/route.ts';
 import { factory } from '#test/common/factories.ts';
 import { expect, test } from '#test/medium/fixtures.ts';
+import type { AssetFaceResponseDto, AssetResponseDto, PersonResponseDto } from '@immich/sdk';
 
 test.describe('stack', () => {
   test('stack strip lists the stack and the detail panel follows the selected asset', async ({ page, data, app }) => {
@@ -158,5 +159,74 @@ test.describe('stack', () => {
     expect(api.deleteAssets).toHaveBeenCalledWith({ body: { ids: [primary.id, other.id] } });
     expect(api.deleteStacks).toHaveBeenCalledWith({ body: { ids: [stack.id] } });
     await expect(app.viewer.root).not.toBeVisible();
+  });
+});
+
+test.describe('faces of a stacked asset', () => {
+  let stacked: AssetResponseDto;
+  let older: AssetResponseDto;
+  let alice: PersonResponseDto;
+  let bobFace: AssetFaceResponseDto;
+
+  test.beforeEach(async ({ page, data, app }) => {
+    const size = { width: 4000, height: 3000 };
+    const primary = factory.asset({ ...size, fileCreatedAt: '2024-05-15T12:00:00.000Z' });
+    stacked = factory.asset({ ...size, fileCreatedAt: '2024-05-15T12:00:00.000Z' });
+    older = factory.asset({ ...size, fileCreatedAt: '2024-05-10T12:00:00.000Z' });
+    alice = factory.person({ name: 'Alice Johnson' });
+    const bob = factory.person({ name: 'Bob Smith' });
+    const cara = factory.person({ name: 'Cara Jones' });
+    bobFace = factory.face({ person: bob });
+    data
+      .addAssets(older)
+      .addStacks(factory.stack({ assets: [primary, stacked] }))
+      .addPeople([alice, bob, cara])
+      .addFaces(stacked.id, [bobFace, factory.face({ person: cara })]);
+    await page.goto(Route.photos());
+    await app.timeline.thumbnail(primary).click();
+    await app.viewer.waitForAsset(primary);
+    await app.viewer.openDetailPanel();
+    await app.viewer.stackThumbnail(stacked).click();
+    await app.viewer.waitForAsset(stacked);
+  });
+
+  test('next still works after tagging a face', async ({ api, app }) => {
+    await app.viewer.faceEditor.open();
+    await app.viewer.faceEditor.person(alice.name).click();
+    await app.viewer.faceEditor.confirmButton.click();
+    await expect(app.viewer.personThumbnail(alice.name)).toBeVisible();
+    expect(api.createFace).toHaveBeenCalledWith({
+      body: expect.objectContaining({ assetId: stacked.id, personId: alice.id }),
+    });
+
+    await app.viewer.nextButton.click();
+    await app.viewer.waitForAsset(older);
+  });
+
+  test('next still works after tagging a new person', async ({ api, app }) => {
+    await app.viewer.faceEditor.open();
+    await app.viewer.faceEditor.createPersonButton.click();
+    await app.viewer.faceEditor.newPersonNameInput.fill('Grace Hopper');
+    await app.viewer.faceEditor.tagFaceButton.click();
+    await expect(app.viewer.faceEditor.canvas).toBeHidden();
+    await expect(app.viewer.personThumbnail('Grace Hopper')).toBeVisible();
+    expect(api.createPerson).toHaveBeenCalledWith({ body: { name: 'Grace Hopper' } });
+    expect(api.createFace).toHaveBeenCalledWith({ body: expect.objectContaining({ assetId: stacked.id }) });
+
+    await app.viewer.nextButton.click();
+    await app.viewer.waitForAsset(older);
+  });
+
+  test('next still works after deleting a face', async ({ api, app }) => {
+    await app.viewer.editPeopleButton.click();
+    await app.viewer.deleteFaceButton.first().click();
+    await app.dialogButton('confirm').click();
+    await expect(app.viewer.deleteFaceButton).toHaveCount(1);
+    expect(api.deleteFace).toHaveBeenCalledWith({ params: { id: bobFace.id }, body: { force: false } });
+    await app.viewer.editFacesDoneButton.click();
+    await expect(app.viewer.editPeopleHeading).toBeHidden();
+
+    await app.viewer.nextButton.click();
+    await app.viewer.waitForAsset(older);
   });
 });

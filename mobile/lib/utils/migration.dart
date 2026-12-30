@@ -20,6 +20,7 @@ import 'package:immich_mobile/domain/services/background_worker.service.dart';
 import 'package:immich_mobile/domain/services/feature_message.service.dart';
 import 'package:immich_mobile/entities/store.entity.dart';
 import 'package:immich_mobile/extensions/platform_extensions.dart';
+import 'package:immich_mobile/infrastructure/repositories/local_album.repository.dart';
 import 'package:immich_mobile/infrastructure/repositories/network.repository.dart';
 import 'package:immich_mobile/infrastructure/repositories/settings.repository.dart';
 import 'package:immich_mobile/models/auth/auxilary_endpoint.model.dart';
@@ -30,7 +31,7 @@ import 'package:immich_mobile/providers/album/album_sort_by_options.provider.dar
 import 'package:immich_mobile/utils/datetime_helpers.dart';
 import 'package:logging/logging.dart';
 
-const int targetVersion = 29;
+const int targetVersion = 30;
 
 Future<void> migrateDatabaseIfNeeded(
   Drift drift,
@@ -59,6 +60,10 @@ Future<void> migrateDatabaseIfNeeded(
 
   if (version < 29) {
     await _migrateTo29(backgroundWorkerApi);
+  }
+
+  if (version < 30) {
+    await _migrateTo30(drift);
   }
 
   if (storedVersion == null) {
@@ -143,6 +148,12 @@ Future<void> _migrateTo29(BackgroundWorkerFgHostApi backgroundWorkerApi) async {
     await BackgroundWorkerFgService(backgroundWorkerApi).configure();
   } catch (error, stackTrace) {
     Logger('Migration').warning("Error migrating to version 29", error, stackTrace);
+  }
+}
+
+Future<void> _migrateTo30(Drift drift) async {
+  if (CurrentPlatform.isAndroid) {
+    await LocalAlbumRepository(drift).resetSync();
   }
 }
 

@@ -56,7 +56,7 @@ const sendDuplicate = (res: Response, id: string): void => {
 };
 
 const sendOffsetMismatch = (res: Response, expected: number, actual: number): void => {
-  res.status(409).contentType('application/problem+json').setHeader('Upload-Offset', expected.toString()).send({
+  res.status(409).contentType('application/problem+json').setHeader('Upload-Offset', String(expected)).send({
     type: 'https://iana.org/assignments/http-problem-types#mismatching-upload-offset',
     title: 'offset from request does not match offset of resource',
     'expected-offset': expected,
@@ -211,7 +211,7 @@ export class AssetUploadService extends BaseService {
     await pipe(req, writeStream);
     setComplete(res, uploadComplete);
     if (!uploadComplete) {
-      res.status(204).setHeader('Upload-Offset', newOffset.toString()).send();
+      res.status(204).setHeader('Upload-Offset', String(newOffset)).send();
       return;
     }
 
@@ -263,8 +263,8 @@ export class AssetUploadService extends BaseService {
 
     const offset = await this.getCurrentOffset(upload.path);
     setComplete(res, upload.size === null);
-    res.status(204).setHeader('Upload-Offset', offset.toString()).setHeader('Cache-Control', 'no-store');
-    res.setHeader('Upload-Length', (upload.size ?? offset).toString());
+    res.status(204).setHeader('Upload-Offset', String(offset)).setHeader('Cache-Control', 'no-store');
+    res.setHeader('Upload-Length', String(upload.size ?? offset));
     res.setHeader('Upload-Limit', getUploadLimits(limits, upload.createdAt)).send();
   }
 

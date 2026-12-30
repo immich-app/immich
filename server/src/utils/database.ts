@@ -165,11 +165,11 @@ export function withVideoStream(eb: ExpressionBuilder<DB, 'asset_exif' | 'asset_
         'asset_video.timeBaseNum',
         eb
           .case()
-          .when('asset_exif.orientation', '=', sql.lit(ExifOrientation.Rotate90CW.toString()))
+          .when('asset_exif.orientation', '=', sql.lit(String(ExifOrientation.Rotate90CW)))
           .then(sql.lit(-90))
-          .when('asset_exif.orientation', '=', sql.lit(ExifOrientation.Rotate270CW.toString()))
+          .when('asset_exif.orientation', '=', sql.lit(String(ExifOrientation.Rotate270CW)))
           .then(sql.lit(90))
-          .when('asset_exif.orientation', '=', sql.lit(ExifOrientation.Rotate180.toString()))
+          .when('asset_exif.orientation', '=', sql.lit(String(ExifOrientation.Rotate180)))
           .then(sql.lit(180))
           .else(0)
           .end()

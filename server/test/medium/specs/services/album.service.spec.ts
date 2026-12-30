@@ -1,7 +1,9 @@
 import { Kysely } from 'kysely';
+import { AlbumUserRole } from 'src/enum.js';
 import { AccessRepository } from 'src/repositories/access.repository.js';
 import { AlbumRepository } from 'src/repositories/album.repository.js';
 import { AssetRepository } from 'src/repositories/asset.repository.js';
+import { EventRepository } from 'src/repositories/event.repository.js';
 import { LoggingRepository } from 'src/repositories/logging.repository.js';
 import { ResourceRepository } from 'src/repositories/resource.repository.js';
 import { UserRepository } from 'src/repositories/user.repository.js';
@@ -19,7 +21,7 @@ const setup = (db?: Kysely<DB>) => {
   return newMediumService(AlbumService, {
     database: db || defaultDatabase,
     real: [AccessRepository, AlbumRepository, AssetRepository, UserRepository],
-    mock: [LoggingRepository, ResourceRepository],
+    mock: [EventRepository, LoggingRepository, ResourceRepository],
   });
 };
 
@@ -54,6 +56,30 @@ describe(AlbumService.name, () => {
       const { album } = await ctx.newAlbum({ ownerId: user.id }, [asset.id]);
 
       await expect(sut.removeAssets(factory.auth({ user: otherUser }), album.id, { ids: [asset.id] })).rejects.toThrow(
+        'Not found or no albumAsset.delete access',
+      );
+      await expect(ctx.get(AlbumRepository).getAssetIds(album.id, [asset.id])).resolves.toContain(asset.id);
+    });
+
+    it('should let an editor remove a trashed asset of the owner', async () => {
+      const { sut, ctx } = setup();
+      const { album, asset, sharedWith: editor } = await ctx.newSharedAlbum();
+      ctx.getMock(EventRepository).emit.mockResolvedValue();
+      await ctx.softDeleteAsset(asset.id);
+
+      await expect(sut.removeAssets(factory.auth({ user: editor }), album.id, { ids: [asset.id] })).resolves.toEqual([
+        { id: asset.id, success: true },
+      ]);
+      await expect(ctx.get(AlbumRepository).getAssetIds(album.id, [asset.id])).resolves.toEqual(new Set());
+    });
+
+    it('should not let a viewer remove their own asset', async () => {
+      const { sut, ctx } = setup();
+      const { album, sharedWith: viewer } = await ctx.newSharedAlbum({ role: AlbumUserRole.Viewer });
+      const { asset } = await ctx.newAsset({ ownerId: viewer.id });
+      await ctx.newAlbumAsset({ albumId: album.id, assetId: asset.id });
+
+      await expect(sut.removeAssets(factory.auth({ user: viewer }), album.id, { ids: [asset.id] })).rejects.toThrow(
         'Not found or no albumAsset.delete access',
       );
       await expect(ctx.get(AlbumRepository).getAssetIds(album.id, [asset.id])).resolves.toContain(asset.id);

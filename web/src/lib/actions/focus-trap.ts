@@ -24,8 +24,8 @@ export function focusTrap(options?: Options) {
     endSentinel.dataset.focusTrap = 'end';
 
     // Insert sentinel nodes into the container
-    container.insertBefore(startSentinel, container.firstChild);
-    container.insertBefore(backupSentinel, startSentinel.nextSibling);
+    container.prepend(startSentinel);
+    startSentinel.after(backupSentinel);
     container.append(endSentinel);
 
     const withDefaults = () => {

@@ -173,7 +173,7 @@ services:
       POSTGRES_INITDB_ARGS: '--data-checksums'
       IGNORE_DATABASE_FSTYPE: true
     volumes:
-      - ${UPLOAD_LOCATION}/postgres:/var/lib/postgresql/data
+      - ${UPLOAD_LOCATION}/postgres:/var/lib/postgresql
     ports:
       - 5432:5432
     shm_size: 128mb

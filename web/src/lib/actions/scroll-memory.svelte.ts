@@ -25,7 +25,7 @@ export function scrollMemory({ routeStartsWith, beforeSave, beforeClear, beforeS
         // Save current scroll information when going into a subpage.
         if (navigating.to.url.pathname.startsWith(routeStartsWith)) {
           beforeSave?.();
-          sessionStorage.setItem(SessionStorageKey.SCROLL_POSITION, node.scrollTop.toString());
+          sessionStorage.setItem(SessionStorageKey.SCROLL_POSITION, String(node.scrollTop));
         } else {
           beforeClear?.();
           sessionStorage.removeItem(SessionStorageKey.SCROLL_POSITION);

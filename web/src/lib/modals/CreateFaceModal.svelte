@@ -1,5 +1,4 @@
 <script lang="ts">
-  import { assetViewerManager } from '#lib/managers/asset-viewer-manager.svelte.ts';
   import { executeMutation } from '#lib/queries/client.ts';
   import { createFaceMutation } from '#lib/queries/face.query.ts';
   import { createPersonMutation } from '#lib/queries/person.query.ts';
@@ -35,7 +34,6 @@
 
     const onSuccess = async () => {
       await delay(1500);
-      await assetViewerManager.setAssetId(assetId);
       onClose(true);
       isSubmitting = false;
     };
