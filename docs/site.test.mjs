@@ -59,3 +59,11 @@ test('setup downloads match the docs release in the article and agent copy', () 
     if (release) assert.doesNotMatch(article, /immich-app\/immich\/releases\/latest\/download\//);
   }
 });
+
+test('the theme is applied before styles load even with Cloudflare Rocket Loader', () => {
+  for (const path of articles) {
+    const head = read(path).split('</head>')[0];
+    const beforeStyles = head.split('<link rel="stylesheet"')[0];
+    assert.ok(/<script data-cfasync="false">[^<]*starlight-theme[^<]*dataset\.theme/.test(beforeStyles), path);
+  }
+});

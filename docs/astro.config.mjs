@@ -21,6 +21,7 @@ export default defineConfig({
       customCss: ['./src/styles/docs.css'],
       components: {
         Head: './src/components/Head.astro',
+        ThemeProvider: './src/components/ThemeProvider.astro',
         Header: './src/components/Header.astro',
         TwoColumnContent: './src/components/Columns.astro',
         PageTitle: './src/components/Title.astro',
