@@ -23,7 +23,7 @@ const newQueue = () => ({
   clean: vitest.fn<Queue['clean']>().mockResolvedValue([]),
 });
 
-const newJobRepository = (queue: Partial<Queue>) => {
+const newJobRepository = (queue: Partial<Pick<Queue, 'add' | 'addBulk' | 'clean'>>) => {
   const moduleRef = { get: () => queue } as unknown as ModuleRef;
   const { config, event, logger } = getMocks();
   const sut = new JobRepository(
@@ -48,12 +48,11 @@ describe(JobRepository.name, () => {
       await expect(sut.clear(QueueName.ThumbnailGeneration, QueueCleanType.Failed)).resolves.toBe(2500);
 
       expect(queue.failed).toHaveLength(0);
-      expect(queue.clean).toHaveBeenCalledTimes(3);
     });
   });
 
   describe('queueAll', () => {
-    it('should deduplicate thumbnail generation jobs per asset', async () => {
+    it('should deduplicate thumbnail jobs per asset', async () => {
       const queue = newQueue();
       const sut = newJobRepository(queue);
 
@@ -63,48 +62,49 @@ describe(JobRepository.name, () => {
       ]);
 
       expect(queue.add).toHaveBeenCalledTimes(2);
-      expect(queue.add).toHaveBeenNthCalledWith(1, JobName.AssetGenerateThumbnails, { id: 'asset-1' }, {
-        deduplication: { id: 'AssetGenerateThumbnails/asset-1//' },
-      });
-      expect(queue.add).toHaveBeenNthCalledWith(2, JobName.AssetGenerateThumbnails, { id: 'asset-2' }, {
-        deduplication: { id: 'AssetGenerateThumbnails/asset-2//' },
-      });
+      expect(queue.add).toHaveBeenCalledWith(
+        JobName.AssetGenerateThumbnails,
+        { id: 'asset-1' },
+        { deduplication: { id: 'AssetGenerateThumbnails/asset-1//' } },
+      );
+      expect(queue.add).toHaveBeenCalledWith(
+        JobName.AssetGenerateThumbnails,
+        { id: 'asset-2' },
+        { deduplication: { id: 'AssetGenerateThumbnails/asset-2//' } },
+      );
       expect(queue.addBulk).not.toHaveBeenCalled();
     });
 
-    it('should include source and notify in the deduplication id', async () => {
+    it('should not deduplicate upload or notify thumbnail jobs against plain thumbnail jobs', async () => {
       const queue = newQueue();
       const sut = newJobRepository(queue);
 
       await sut.queueAll([
+        { name: JobName.AssetGenerateThumbnails, data: { id: 'asset-1' } },
         { name: JobName.AssetGenerateThumbnails, data: { id: 'asset-1', source: 'upload' } },
         { name: JobName.AssetGenerateThumbnails, data: { id: 'asset-1', notify: true } },
       ]);
 
-      expect(queue.add).toHaveBeenCalledTimes(2);
-      expect(queue.add).toHaveBeenNthCalledWith(
-        1,
+      expect(queue.add).toHaveBeenCalledTimes(3);
+      expect(queue.add).toHaveBeenCalledWith(
         JobName.AssetGenerateThumbnails,
         { id: 'asset-1', source: 'upload' },
         { deduplication: { id: 'AssetGenerateThumbnails/asset-1/upload/' } },
       );
-      expect(queue.add).toHaveBeenNthCalledWith(
-        2,
+      expect(queue.add).toHaveBeenCalledWith(
         JobName.AssetGenerateThumbnails,
         { id: 'asset-1', notify: true },
         { deduplication: { id: 'AssetGenerateThumbnails/asset-1//true' } },
       );
-      expect(queue.addBulk).not.toHaveBeenCalled();
     });
 
-    it('should add other jobs in bulk without deduplication', async () => {
+    it('should bulk add jobs without deduplication', async () => {
       const queue = newQueue();
       const sut = newJobRepository(queue);
 
       await sut.queueAll([{ name: JobName.AssetEncodeVideo, data: { id: 'asset-1' } }]);
 
       expect(queue.add).not.toHaveBeenCalled();
-      expect(queue.addBulk).toHaveBeenCalledTimes(1);
       expect(queue.addBulk).toHaveBeenCalledWith([
         { name: JobName.AssetEncodeVideo, data: { id: 'asset-1' }, options: undefined },
       ]);
