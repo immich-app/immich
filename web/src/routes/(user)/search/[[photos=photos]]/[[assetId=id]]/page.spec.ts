@@ -6,10 +6,10 @@ import type { App } from '#test/unit/app.ts';
 import { factory } from '#test/unit/factories.ts';
 import { test } from '#test/unit/fixtures.ts';
 import type { MockRouter } from '#test/unit/mocks/router.ts';
-import { AssetVisibility, type AssetResponseDto } from '@immich/sdk';
+import { AssetOrder, AssetVisibility, type AssetResponseDto } from '@immich/sdk';
 import { Settings } from 'luxon';
 import { afterEach, beforeEach, describe, expect } from 'vitest';
-import { userEvent } from 'vitest/browser';
+import { page, userEvent } from 'vitest/browser';
 import Page from './+page.svelte';
 import { load } from './+page.ts';
 
@@ -79,6 +79,66 @@ test.for([
   expect(api[operation]).toHaveBeenCalledWith({ body: expect.objectContaining({ ...terms, visibility: 'timeline' }) });
 });
 
+test('sorts metadata oldest first and restores the default sort', async ({ router, render, settle, api, app }) => {
+  const newest = page.getByRole('button', { name: 'sort_recent' });
+  const oldest = page.getByRole('button', { name: 'sort_oldest' });
+  await router.goto(Route.search({ city: 'Oslo' }));
+  await render(Page, load);
+  await settle();
+
+  await app.search.open();
+  await expect.element(newest).toHaveAttribute('aria-pressed', 'true');
+  await oldest.click();
+  await app.search.submit();
+  await settle();
+  expect(api.searchAssets).toHaveBeenCalledWith({ body: expect.objectContaining({ city: 'Oslo', order: 'asc' }) });
+
+  await app.search.open();
+  await expect.element(oldest).toHaveAttribute('aria-pressed', 'true');
+  await newest.click();
+  await app.search.submit();
+  await settle();
+  expect(router.url.searchParams.get(QueryParameter.QUERY)).toBe(JSON.stringify({ city: 'Oslo' }));
+});
+
+test.for([
+  { query: 'beach', order: AssetOrder.Asc },
+  { queryAssetId: '4683c2c5-9891-458c-a737-a85fecf1d7ad', order: AssetOrder.Desc },
+])('ignores legacy sort order on context links', async (terms, { data, router, render, settle, api, app }) => {
+  data.userConfig.machineLearning.enabled = true;
+  await router.goto(Route.search(terms));
+  await render(Page, load);
+  await settle();
+  expect(api.searchSmart).toHaveBeenCalledWith({ body: expect.not.objectContaining({ order: expect.anything() }) });
+
+  await app.search.open();
+  await expect.element(page.getByRole('button', { name: 'sort_oldest' })).toBeDisabled();
+  await expect.element(page.getByRole('button', { name: 'sort_recent' })).toBeDisabled();
+});
+
+test('clears sorting when switching to context and restores it when revisiting the metadata link', async ({
+  data,
+  router,
+  render,
+  settle,
+  app,
+}) => {
+  data.userConfig.machineLearning.enabled = true;
+  const metadataUrl = Route.search({ originalPath: 'urlaub', order: AssetOrder.Asc });
+  await router.goto(metadataUrl);
+  await render(Page, load);
+  await settle();
+  await app.search.open();
+  await page.getByRole('button', { name: 'context', exact: true }).click();
+  expect(searchManager.filter.order).toBeUndefined();
+  await app.search.submit();
+  await router.goto(metadataUrl);
+  await settle();
+
+  await app.search.open();
+  await expect.element(page.getByRole('button', { name: 'sort_oldest' })).toHaveAttribute('aria-pressed', 'true');
+});
+
 const favorites = (count: number) => Array.from({ length: count }, () => factory.asset({ isFavorite: true }));
 
 const expectResults = async (app: App, assets: AssetResponseDto[]) => {
@@ -88,13 +148,13 @@ const expectResults = async (app: App, assets: AssetResponseDto[]) => {
 
 test('loads every page of results', async ({ data, router, render, settle, api, app }) => {
   data.addAssets(Array.from({ length: 5 }, () => factory.asset({ isFavorite: true, width: 4000, height: 500 })));
-  await router.goto(Route.search({ isFavorite: true, size: 2 }));
+  await router.goto(Route.search({ isFavorite: true, size: 2, order: AssetOrder.Asc }));
 
   await render(Page, load);
   await settle();
 
   await expect.poll(() => app.gallery.thumbnails.all()).toHaveLength(5);
-  expect(api.searchAssets).toHaveBeenCalledWith({ body: expect.objectContaining({ page: 3 }) });
+  expect(api.searchAssets).toHaveBeenCalledWith({ body: expect.objectContaining({ page: 3, order: 'asc' }) });
 });
 
 test('a new search replaces the results', async ({ data, router, render, settle, app }) => {

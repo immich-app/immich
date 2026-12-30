@@ -26,6 +26,11 @@ class SearchManager {
 
   setQueryType(queryType: SearchFilter['queryType']) {
     this.#filter.queryType = queryType;
+    if (queryType === QueryType.SMART) {
+      this.#filter.order = undefined;
+    } else {
+      this.#filter.queryAssetId = undefined;
+    }
     localStorage.setItem(QUERY_TYPE_STORAGE_KEY, queryType);
   }
 
@@ -35,33 +40,31 @@ class SearchManager {
 
   #fromQuery(searchQuery: MetadataSearchDto | SmartSearchDto): SearchFilter {
     let query = 'query' in searchQuery && searchQuery.query ? searchQuery.query : '';
-    let queryType = query ? QueryType.SMART : this.#defaultQueryType();
-
-    if ('originalFileName' in searchQuery && searchQuery.originalFileName) {
-      query = searchQuery.originalFileName;
-      queryType = QueryType.METADATA;
-    }
-
-    if ('originalPath' in searchQuery && searchQuery.originalPath) {
-      query = searchQuery.originalPath;
-      queryType = QueryType.FULL_PATH;
-    }
-
-    if ('description' in searchQuery && searchQuery.description) {
-      query = searchQuery.description;
-      queryType = QueryType.DESCRIPTION;
-    }
-
-    if (searchQuery.ocr) {
+    const queryAssetId = 'queryAssetId' in searchQuery ? searchQuery.queryAssetId : undefined;
+    const hasContextQuery = Boolean(query || queryAssetId);
+    let queryType = QueryType.METADATA;
+    if (hasContextQuery) {
+      queryType = QueryType.SMART;
+    } else if (searchQuery.ocr) {
       query = searchQuery.ocr;
       queryType = QueryType.OCR;
+    } else if ('description' in searchQuery && searchQuery.description) {
+      query = searchQuery.description;
+      queryType = QueryType.DESCRIPTION;
+    } else if ('originalPath' in searchQuery && searchQuery.originalPath) {
+      query = searchQuery.originalPath;
+      queryType = QueryType.FULL_PATH;
+    } else if ('originalFileName' in searchQuery && searchQuery.originalFileName) {
+      query = searchQuery.originalFileName;
+    } else if (Object.keys(searchQuery).length === 0) {
+      queryType = this.#defaultQueryType();
     }
 
     return {
       query,
       ocr: searchQuery.ocr,
       queryType,
-      queryAssetId: 'queryAssetId' in searchQuery ? searchQuery.queryAssetId : undefined,
+      queryAssetId,
       personIds: new SvelteSet('personIds' in searchQuery ? searchQuery.personIds : []),
       tagIds:
         'tagIds' in searchQuery
@@ -95,6 +98,7 @@ class SearchManager {
             ? MediaType.Video
             : MediaType.All,
       rating: searchQuery.rating,
+      order: !hasContextQuery && 'order' in searchQuery ? searchQuery.order : undefined,
     };
   }
 
@@ -134,6 +138,7 @@ class SearchManager {
       tagIds: this.filter.tagIds === null ? null : this.filter.tagIds.size > 0 ? [...this.filter.tagIds] : undefined,
       type,
       rating: this.filter.rating,
+      order: this.filter.order,
     };
   }
 

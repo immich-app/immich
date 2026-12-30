@@ -34,7 +34,7 @@
   } from '@immich/sdk';
   import { ActionButton, CommandPaletteDefaultProvider, Icon, IconButton, LoadingSpinner } from '@immich/ui';
   import { mdiArrowLeft, mdiClose, mdiDotsVertical, mdiImageOffOutline, mdiSelectAll } from '@mdi/js';
-  import { onMount, tick } from 'svelte';
+  import { tick } from 'svelte';
   import { t } from 'svelte-i18n';
   import { afterNavigate, goto } from '$app/navigation';
   import { page } from '$app/state';
@@ -57,10 +57,16 @@
   type SearchTerms = MetadataSearchDto & Pick<SmartSearchDto, 'query' | 'queryAssetId'>;
   let searchQuery = $derived(page.url.searchParams.get(QueryParameter.QUERY));
   let terms = $derived<SearchTerms>(searchQuery ? JSON.parse(searchQuery) : {});
-  let searchTermKeys = $derived(getObjectKeys(terms));
+  let searchTermKeys = $derived(getObjectKeys(terms).filter((key) => key !== 'order'));
 
-  const isSmartSearch = $derived(('query' in terms || 'queryAssetId' in terms) && config.machineLearning.clip.enabled);
-  const searchDto = $derived({ withExif: true, visibility: AssetVisibility.Timeline, ...terms });
+  const hasContextQuery = $derived(Boolean(terms.query || terms.queryAssetId));
+  const isSmartSearch = $derived(hasContextQuery && config.machineLearning.clip.enabled);
+  const searchDto = $derived({
+    withExif: true,
+    visibility: AssetVisibility.Timeline,
+    ...terms,
+    order: hasContextQuery ? undefined : terms.order,
+  });
   const searchOptions = $derived(
     isSmartSearch ? searchSmartQuery({ ...searchDto, language: $lang }) : searchAssetsQuery(searchDto),
   );
@@ -238,7 +244,7 @@
     searchManager.setQuery(terms);
   }
 
-  onMount(() => searchManager.setQuery(terms));
+  $effect(() => searchManager.setQuery(terms));
 </script>
 
 <svelte:window bind:scrollY />
