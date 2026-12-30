@@ -48,6 +48,7 @@ import {
 import { DB } from 'src/schema/index.js';
 import { AssetExifTable } from 'src/schema/tables/asset-exif.table.js';
 import type { AudioStreamInfo, VectorExtension, VideoFormat, VideoPacketInfo, VideoStreamInfo } from 'src/types.js';
+import { getSearchTokenVariants } from 'src/utils/arabic.js';
 import { fromChecksum } from 'src/utils/request.js';
 
 export const getKyselyConfig = (connection: DatabaseConnectionParams): KyselyConfig => {
@@ -431,7 +432,7 @@ export const tokenizeForSearch = (text: string): string[] => {
       while (i < text.length && text.charCodeAt(i) > 32 && !isCJK(text.charCodeAt(i))) {
         i++;
       }
-      tokens.push(text.slice(start, i));
+      tokens.push(...getSearchTokenVariants(text.slice(start, i)));
     }
   }
   return tokens;
