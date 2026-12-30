@@ -58,6 +58,7 @@ void main() {
 
     when(() => permissionRepository.hasManageMediaPermission()).thenAnswer((_) async => true);
     when(() => nativeSyncApi.getTrashedAssets()).thenAnswer((_) async => {});
+    when(() => nativeSyncApi.shouldFullSync()).thenAnswer((_) async => true);
     when(() => nativeSyncApi.checkpointSync()).thenAnswer((_) async {});
     when(() => api.serverInfoApi).thenReturn(serverApi);
     when(() => serverApi.getServerVersion()).thenAnswer(
