@@ -1,4 +1,6 @@
+import { eventManager } from '#lib/managers/event-manager.svelte.ts';
 import { searchManager } from '#lib/managers/search-manager.svelte.ts';
+import type { MetadataSearchDto } from '@immich/sdk';
 
 describe('SearchManager', () => {
   beforeEach(() => {
@@ -31,5 +33,17 @@ describe('SearchManager', () => {
     localStorage.setItem('searchQueryType', 'invalid');
     searchManager.reset();
     expect(searchManager.filter.queryType).toBe('smart');
+  });
+
+  it('clears the filters when the user logs out', () => {
+    searchManager.setQuery({ query: 'beach', personIds: ['person-1'] } as MetadataSearchDto);
+
+    expect(searchManager.filter.query).toBe('beach');
+    expect(searchManager.filter.personIds.size).toBe(1);
+
+    eventManager.emit('AuthLogout');
+
+    expect(searchManager.filter.query).toBe('');
+    expect(searchManager.filter.personIds.size).toBe(0);
   });
 });
