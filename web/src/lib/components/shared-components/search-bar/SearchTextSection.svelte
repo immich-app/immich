@@ -55,7 +55,7 @@
         disabled={isContextSearch}
         onclick={() => (searchManager.filter.order = undefined)}
       >
-        {$t('sort_recent')}
+        {$t('newest_first')}
       </SearchButton>
       <SearchButton
         checked
@@ -64,7 +64,7 @@
         disabled={isContextSearch}
         onclick={() => (searchManager.filter.order = AssetOrder.Asc)}
       >
-        {$t('sort_oldest')}
+        {$t('oldest_first')}
       </SearchButton>
     </div>
   </fieldset>

@@ -80,8 +80,8 @@ test.for([
 });
 
 test('sorts metadata oldest first and restores the default sort', async ({ router, render, settle, api, app }) => {
-  const newest = page.getByRole('button', { name: 'sort_recent' });
-  const oldest = page.getByRole('button', { name: 'sort_oldest' });
+  const newest = page.getByRole('button', { name: 'newest_first' });
+  const oldest = page.getByRole('button', { name: 'oldest_first' });
   await router.goto(Route.search({ city: 'Oslo' }));
   await render(Page, load);
   await settle();
@@ -112,8 +112,8 @@ test.for([
   expect(api.searchSmart).toHaveBeenCalledWith({ body: expect.not.objectContaining({ order: expect.anything() }) });
 
   await app.search.open();
-  await expect.element(page.getByRole('button', { name: 'sort_oldest' })).toBeDisabled();
-  await expect.element(page.getByRole('button', { name: 'sort_recent' })).toBeDisabled();
+  await expect.element(page.getByRole('button', { name: 'oldest_first' })).toBeDisabled();
+  await expect.element(page.getByRole('button', { name: 'newest_first' })).toBeDisabled();
 });
 
 test('clears sorting when switching to context and restores it when revisiting the metadata link', async ({
@@ -136,7 +136,7 @@ test('clears sorting when switching to context and restores it when revisiting t
   await settle();
 
   await app.search.open();
-  await expect.element(page.getByRole('button', { name: 'sort_oldest' })).toHaveAttribute('aria-pressed', 'true');
+  await expect.element(page.getByRole('button', { name: 'oldest_first' })).toHaveAttribute('aria-pressed', 'true');
 });
 
 const favorites = (count: number) => Array.from({ length: count }, () => factory.asset({ isFavorite: true }));
