@@ -355,7 +355,7 @@
             icon={mdiClose}
             aria-label={$t('close')}
             size="large"
-            onclick={() => goto(memoryManager.memoriesHref)}
+            href={memoryManager.memoriesHref}
           />
           <p class="flex items-center gap-2 text-lg">
             {#if current.memory.type === MemoryType.Birthday}

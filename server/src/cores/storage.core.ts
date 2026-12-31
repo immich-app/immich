@@ -138,7 +138,7 @@ export class StorageCore {
   }
 
   static getHlsVariantFolder({ ownerId, sessionId, variantIndex }: HlsVariantFolder) {
-    return join(StorageCore.getHlsSessionFolder({ ownerId, sessionId }), variantIndex.toString());
+    return join(StorageCore.getHlsSessionFolder({ ownerId, sessionId }), String(variantIndex));
   }
 
   static getAndroidMotionPath(asset: ThumbnailPathEntity, uuid: string) {

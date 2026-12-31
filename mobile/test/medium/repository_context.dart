@@ -15,6 +15,7 @@ import 'package:immich_mobile/data/db/main/table/remote/album_asset.drift.dart';
 import 'package:immich_mobile/data/db/main/table/remote/album_user.drift.dart';
 import 'package:immich_mobile/data/db/main/table/remote/asset.drift.dart';
 import 'package:immich_mobile/data/db/main/table/remote/cloud_id.drift.dart';
+import 'package:immich_mobile/data/db/main/table/remote/exif.drift.dart';
 import 'package:immich_mobile/data/db/main/table/user/auth_user.drift.dart';
 import 'package:immich_mobile/data/db/main/table/user/partner.drift.dart';
 import 'package:immich_mobile/data/db/main/table/user/user.drift.dart';
@@ -155,6 +156,10 @@ class MediumRepositoryContext {
         );
   }
 
+  Future<void> newRemoteExif({required String assetId, String? city}) {
+    return db.into(db.remoteExifEntity).insert(RemoteExifEntityCompanion(assetId: .new(assetId), city: .new(city)));
+  }
+
   Future<RemoteAssetCloudIdEntityData> newRemoteAssetCloudId({
     String? id,
     String? cloudId,
@@ -186,6 +191,7 @@ class MediumRepositoryContext {
     DateTime? updatedAt,
     String? description,
     bool? isActivityEnabled,
+    bool? isPinned,
     AlbumAssetOrder? order,
     String? thumbnailAssetId,
   }) async {
@@ -200,6 +206,7 @@ class MediumRepositoryContext {
             updatedAt: .new(TestUtils.date(updatedAt)),
             description: .new(description ?? 'Description for album $id'),
             isActivityEnabled: .new(isActivityEnabled ?? false),
+            isPinned: .new(isPinned ?? false),
             order: .new(order ?? .asc),
             thumbnailAssetId: .new(thumbnailAssetId),
           ),
@@ -285,6 +292,7 @@ class MediumRepositoryContext {
     int? height,
     int? durationMs,
     int? orientation,
+    int? size,
     DateTime? updatedAt,
     bool? unsupported,
   }) async {
@@ -300,6 +308,7 @@ class MediumRepositoryContext {
             width: .new(width ?? TestUtils.randInt(1000)),
             durationMs: .new(durationMs ?? 0),
             orientation: .new(orientation ?? 0),
+            size: .new(size),
             updatedAt: .new(TestUtils.date(updatedAt)),
             checksum: _resolveUndefined(checksum, checksumOption, const Uuid().v4()),
             previousChecksum: .new(previousChecksum),

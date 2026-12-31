@@ -254,7 +254,7 @@ describe(LibraryService.name, () => {
 
       expect(mocks.job.queue).toHaveBeenCalledWith({ name: JobName.LibraryDelete, data: { id: library.id } });
       expect(mocks.library.softDelete).toHaveBeenCalledWith(library.id);
-      expect(mocks.event.emit).toHaveBeenCalledWith('LibraryDelete');
+      expect(mocks.event.emit).toHaveBeenCalledWith('LibraryDelete', { id: library.id });
     });
 
     it('should tell every admin', async () => {
@@ -282,22 +282,73 @@ describe(LibraryService.name, () => {
 
       expect(mocks.library.softDelete).toHaveBeenCalledWith(library.id);
     });
+  });
 
-    it('should unwatch an external library when deleted', async () => {
-      const library = factory.library({ importPaths: ['/foo', '/bar'] });
+  describe('library events', () => {
+    const library = factory.library({ importPaths: ['/foo', '/bar'] });
 
-      mocks.asset.getByLibraryIdAndOriginalPath.mockResolvedValue(AssetFactory.create());
+    beforeEach(async () => {
+      mocks.library.getAll.mockResolvedValue([]);
       mocks.library.get.mockResolvedValue(library);
-      mocks.library.getAll.mockResolvedValue([library]);
-
-      const mockClose = vitest.fn();
-      mocks.storage.watch.mockImplementation(makeMockWatcher({ close: mockClose }));
       mocks.cron.create.mockResolvedValue();
 
       await sut.onConfigInit({ newConfig: systemConfigStub.libraryWatchEnabled as SystemConfig });
-      await sut.delete(library.id);
+    });
 
-      expect(mockClose).toHaveBeenCalled();
+    it('should watch a library created after watching was enabled', async () => {
+      await sut.onLibraryCreate({ id: library.id });
+
+      expect(mocks.storage.watch).toHaveBeenCalledWith(library.importPaths, expect.anything(), expect.anything());
+    });
+
+    it('should not watch a new library when watching is disabled', async () => {
+      mocks.cron.update.mockResolvedValue();
+      await sut.onConfigUpdate({
+        newConfig: defaults,
+        oldConfig: systemConfigStub.libraryWatchEnabled as SystemConfig,
+      });
+
+      await sut.onLibraryCreate({ id: library.id });
+
+      expect(mocks.storage.watch).not.toHaveBeenCalled();
+    });
+
+    it('should rewatch an updated library with its new exclusion patterns', async () => {
+      const mockClose = vitest.fn();
+      mocks.storage.watch.mockImplementation(makeMockWatcher({ close: mockClose }));
+      await sut.onLibraryCreate({ id: library.id });
+      mocks.library.get.mockResolvedValue({ ...library, exclusionPatterns: ['**/excluded/**'] });
+
+      await sut.onLibraryUpdate({ id: library.id });
+
+      expect(mockClose).toHaveBeenCalledTimes(1);
+      expect(mocks.storage.watch).toHaveBeenLastCalledWith(
+        library.importPaths,
+        expect.objectContaining({ ignored: ['**/excluded/**'] }),
+        expect.anything(),
+      );
+    });
+
+    it('should stop watching a library updated to have no import paths', async () => {
+      const mockClose = vitest.fn();
+      mocks.storage.watch.mockImplementation(makeMockWatcher({ close: mockClose }));
+      await sut.onLibraryCreate({ id: library.id });
+      mocks.library.get.mockResolvedValue({ ...library, importPaths: [] });
+
+      await sut.onLibraryUpdate({ id: library.id });
+
+      expect(mockClose).toHaveBeenCalledTimes(1);
+      expect(mocks.storage.watch).toHaveBeenCalledTimes(1);
+    });
+
+    it('should stop watching a deleted library', async () => {
+      const mockClose = vitest.fn();
+      mocks.storage.watch.mockImplementation(makeMockWatcher({ close: mockClose }));
+      await sut.onLibraryCreate({ id: library.id });
+
+      await sut.onLibraryDelete({ id: library.id });
+
+      expect(mockClose).toHaveBeenCalledTimes(1);
     });
   });
 
@@ -379,7 +430,7 @@ describe(LibraryService.name, () => {
             exclusionPatterns: expect.any(Array),
           }),
         );
-        expect(mocks.event.emit).toHaveBeenCalledWith('LibraryCreate');
+        expect(mocks.event.emit).toHaveBeenCalledWith('LibraryCreate', { id: library.id });
       });
 
       it('should create with name', async () => {
@@ -452,6 +503,8 @@ describe(LibraryService.name, () => {
 
         await sut.onConfigInit({ newConfig: systemConfigStub.libraryWatchEnabled as SystemConfig });
         await sut.create({ ownerId: authStub.admin.user.id, importPaths: library.importPaths });
+
+        expect(mocks.event.emit).toHaveBeenCalledWith('LibraryCreate', { id: library.id });
       });
 
       it('should create with exclusion patterns', async () => {
@@ -548,7 +601,7 @@ describe(LibraryService.name, () => {
         'library-id',
         expect.objectContaining({ importPaths: [`${cwd}/foo/bar`] }),
       );
-      expect(mocks.event.emit).toHaveBeenCalledWith('LibraryUpdate');
+      expect(mocks.event.emit).toHaveBeenCalledWith('LibraryUpdate', { id: 'library-id' });
     });
 
     it('should tell every admin', async () => {
@@ -708,7 +761,7 @@ describe(LibraryService.name, () => {
         await sut.watchAll();
 
         expect(mocks.job.queue).toHaveBeenCalledWith({
-          name: JobName.LibraryRemoveAsset,
+          name: JobName.LibraryOfflineAssets,
           data: {
             libraryId: library.id,
             paths: [asset.originalPath],

@@ -131,17 +131,12 @@ describe(PasskeyService.name, () => {
       expect(mocks.webAuthn.generateRegistrationOptions).not.toHaveBeenCalled();
     });
 
-    it('should use the android origins when the origin header is missing', async () => {
-      mocks.passkey.search.mockResolvedValue([]);
-      mocks.webAuthn.generateRegistrationOptions.mockResolvedValue(registrationOptions);
-
-      await expect(sut.startRegistration(AuthFactory.from().session().build(), {})).resolves.toEqual(
-        registrationOptions,
+    it('should reject a missing origin header', async () => {
+      await expect(sut.startRegistration(AuthFactory.from().session().build(), {})).rejects.toThrow(
+        'Origin header is missing',
       );
 
-      expect(mocks.webAuthn.generateRegistrationOptions).toHaveBeenCalledWith(
-        expect.objectContaining({ rpID: 'my.immich.app' }),
-      );
+      expect(mocks.webAuthn.generateRegistrationOptions).not.toHaveBeenCalled();
     });
 
     it('should use the origin hostname when no relying party ID is configured', async () => {
@@ -311,30 +306,6 @@ describe(PasskeyService.name, () => {
 
       expect(mocks.passkey.create).not.toHaveBeenCalled();
       expect(mocks.resource.send).not.toHaveBeenCalled();
-    });
-
-    it('should verify against the mobile app origins when the origin header is missing', async () => {
-      const auth = AuthFactory.from().session().build();
-      const passkey = PasskeyFactory.create({ userId: auth.user.id });
-
-      mocks.webAuthn.verifyRegistrationResponse.mockResolvedValue(registrationResult);
-      mocks.passkey.getByCredentialId.mockResolvedValue(void 0);
-      mocks.passkey.create.mockResolvedValue(passkey);
-
-      await expect(sut.finishRegistration(auth, { response: registrationResponse }, {}, loginDetails)).resolves.toEqual(
-        expect.objectContaining({ id: passkey.id }),
-      );
-
-      expect(mocks.webAuthn.verifyRegistrationResponse).toHaveBeenCalledWith(
-        expect.objectContaining({
-          expectedOrigin: [
-            'https://my.immich.app',
-            'android:apk-key-hash:hsXEVd-vSYWSOo81rbMdDJ4LlX1_lMLSr2okOKqWACA',
-            'android:apk-key-hash:WiLBg0dUBfVJxOufsmwuk6PvnFdmFQp684yNP-UVzNY',
-          ],
-          expectedRPID: 'my.immich.app',
-        }),
-      );
     });
 
     it('should consume a challenge issued to the user', async () => {

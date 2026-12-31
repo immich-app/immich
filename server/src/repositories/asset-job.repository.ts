@@ -454,4 +454,14 @@ export class AssetJobRepository {
   streamForMigrationJob() {
     return this.db.selectFrom('asset').select(['id']).where('asset.deletedAt', 'is', null).stream();
   }
+
+  @GenerateSql({ params: [DummyValue.UUID] })
+  getForAssetUploadCleanupJob(id: string) {
+    return this.db.selectFrom('asset_upload').select('path').where('id', '=', id).executeTakeFirst();
+  }
+
+  @GenerateSql({ params: [DummyValue.DATE], stream: true })
+  streamForAssetUploadCleanupJob(createdBefore: Date) {
+    return this.db.selectFrom('asset_upload').select('id').where('createdAt', '<', createdBefore).stream();
+  }
 }

@@ -10,7 +10,6 @@ import 'package:immich_mobile/data/store/util/cache.dart';
 import 'package:immich_mobile/domain/models/passkey.model.dart';
 import 'package:immich_mobile/domain/services/store.service.dart';
 import 'package:immich_mobile/models/auth/login_response.model.dart';
-import 'package:immich_mobile/providers/infrastructure/platform.provider.dart';
 import 'package:immich_mobile/providers/infrastructure/store.provider.dart';
 import 'package:immich_mobile/providers/server_info.provider.dart';
 import 'package:logging/logging.dart';
@@ -24,7 +23,7 @@ final _random = Random.secure();
 extension type const PasskeyStore._(Provider<PasskeyMutations> _provider) implements Provider<PasskeyMutations> {
   static final PasskeyStore instance = PasskeyStore._(Provider((ref) => PasskeyMutations._(ref)));
 
-  /// Whether the server and this device support passkeys, and the server has them turned on
+  /// Whether the server supports passkeys and has them turned on, and the login URL is https
   AutoDisposeFutureProvider<bool> enabled() => _enabledProvider;
 
   /// Every passkey of the current user
@@ -40,7 +39,6 @@ final _enabledProvider = FutureProvider.autoDispose<bool>((ref) async {
 
   try {
     return _loginOrigin(ref.watch(storeServiceProvider)).startsWith('https:') &&
-        await ref.watch(passkeyHostApiProvider).isSupported() &&
         await ref.watch(passkeyApiRepositoryProvider).isEnabled();
   } catch (error, stack) {
     _log.warning("Failed to get the passkey config", error, stack);

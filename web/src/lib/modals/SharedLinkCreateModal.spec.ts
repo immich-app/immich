@@ -6,7 +6,7 @@ import { test } from '#test/unit/fixtures.ts';
 import { expect, vi } from 'vitest';
 import { render } from 'vitest-browser-svelte';
 
-test('saves an empty description and password as null', async ({ settle, api, app }) => {
+test('saves an empty description, password and slug as null', async ({ settle, api, app }) => {
   const assetIds = [crypto.randomUUID()];
   await queryClient.query(getUserConfigQuery());
   api.on({ createSharedLink: () => ({ status: 201, json: factory.sharedLink() }) });
@@ -16,6 +16,6 @@ test('saves an empty description and password as null', async ({ settle, api, ap
   await settle();
 
   expect(api.createSharedLink).toHaveBeenCalledWith({
-    body: expect.objectContaining({ assetIds, description: null, password: null }),
+    body: expect.objectContaining({ assetIds, description: null, password: null, slug: null }),
   });
 });

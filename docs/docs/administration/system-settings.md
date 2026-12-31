@@ -160,15 +160,17 @@ Immich supports [Reverse Geocoding](/features/reverse-geocoding) using data from
 
 SMTP server setup, for user creation notifications, new albums, etc. More information can be found [here](/administration/email-notification)
 
+Notifications can also be sent through an optional [Apprise API](https://github.com/caronc/apprise-api) server. More information can be found [here](/administration/email-notification#apprise-notifications)
+
 ## Notification templates
 
 Override the default notifications text with notification templates. More information can be found [here](/administration/email-notification)
 
 ## Server settings
 
-### External domain
+### External domain URL
 
-Overrides the domain name in shared links and email notifications. The URL should not include a trailing slash.
+Overrides the base URL used in shared links and email notifications. Include the protocol (e.g. `https://`) and don't add a trailing slash. Only the protocol, host and port are used; any path is ignored.
 
 ### Welcome message
 

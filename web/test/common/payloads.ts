@@ -1,5 +1,10 @@
 import { emptyMapStyleUrl } from '#test/common/helpers.ts';
 import type { ResponseOf } from '#test/common/types.ts';
+import type {
+  BackendFeaturesResponseDto,
+  ImmichBackupStatusDto,
+  IntegrationsResponseDto,
+} from '@futo-org/backups-orchestrator-ui/sdk';
 import {
   AudioCodec,
   CQMode,
@@ -68,34 +73,13 @@ const userConfig = (overrides: Partial<ResponseOf<'getUserConfig'>> = {}): Respo
   passwordLogin: { enabled: true },
   image: { thumbnail: { size: 250 }, preview: { size: 1440 }, fullsize: { enabled: false } },
   trash: { enabled: true, days: 30 },
-  notifications: { smtp: { enabled: false } },
+  notifications: { smtp: { enabled: false }, apprise: { enabled: false } },
   server: { externalDomain: '', loginPageMessage: '', publicUsers: true },
   user: { deleteDelay: 7 },
   ...overrides,
 });
 
 const notifications = (): ResponseOf<'getNotifications'> => [];
-
-const serverFeatures = (overrides: Partial<ResponseOf<'getServerFeatures'>> = {}): ResponseOf<'getServerFeatures'> => ({
-  smartSearch: false,
-  facialRecognition: false,
-  duplicateDetection: false,
-  map: true,
-  reverseGeocoding: true,
-  importFaces: false,
-  sidecar: true,
-  search: true,
-  trash: true,
-  oauth: false,
-  oauthAutoLaunch: false,
-  ocr: false,
-  passwordLogin: true,
-  configFile: false,
-  email: false,
-  realtimeTranscoding: false,
-  backups: false,
-  ...overrides,
-});
 
 const backups = (): ResponseOf<'listDatabaseBackups'> => ({ backups: [] });
 
@@ -166,6 +150,7 @@ const versionHistory = (): ResponseOf<'getVersionHistory'> => [
 
 const adminConfig = (overrides: Partial<ResponseOf<'getAdminConfig'>> = {}): ResponseOf<'getAdminConfig'> => ({
   backup: { database: { enabled: true, cronExpression: '0 02 * * *', keepLastAmount: 14 } },
+  upload: { maxSize: null, minSize: 1, maxAppendSize: null, minAppendSize: null, maxAge: 259_200 },
   ffmpeg: {
     crf: 23,
     threads: 0,
@@ -281,6 +266,7 @@ const adminConfig = (overrides: Partial<ResponseOf<'getAdminConfig'>> = {}): Res
     syncQuotaUsage: true,
     missingThumbnails: true,
     clusterNewFaces: true,
+    removeStaleUploads: true,
   },
   trash: { enabled: true, days: 30 },
   theme: { customCss: '' },
@@ -293,6 +279,7 @@ const adminConfig = (overrides: Partial<ResponseOf<'getAdminConfig'>> = {}): Res
       replyTo: '',
       transport: { ignoreCert: false, host: '', port: 587, secure: false, username: '', password: '' },
     },
+    apprise: { enabled: false, url: '', configId: '', username: '', password: '', timeout: 20 },
   },
   templates: { email: { welcomeTemplate: '', albumInviteTemplate: '', albumUpdateTemplate: '' } },
   user: { deleteDelay: 7 },
@@ -340,11 +327,16 @@ const integrityReport = (): ResponseOf<'getIntegrityReportSummary'> => ({
   untracked_file: 0,
 });
 
+const futoBackupsIntegrations = (): IntegrationsResponseDto => ({});
+
+const futoBackupsStatus = (): ImmichBackupStatusDto => ({ resticAvailable: true });
+
+const futoBackupsFeatures = (): BackendFeaturesResponseDto => ({ features: {} });
+
 export const payload = {
   serverConfig,
   publicConfig,
   userConfig,
-  serverFeatures,
   aboutInfo,
   storage,
   versionHistory,
@@ -356,4 +348,7 @@ export const payload = {
   backups,
   storageTemplateOptions,
   integrityReport,
+  futoBackupsIntegrations,
+  futoBackupsStatus,
+  futoBackupsFeatures,
 };

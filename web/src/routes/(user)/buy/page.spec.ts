@@ -30,7 +30,7 @@ test('activates a user license for a non-admin', async ({ data, router, render, 
 });
 
 test('shows an error when the license is rejected', async ({ router, render, api, app }) => {
-  api.on({ setServerLicense: () => ({ status: 400, json: { message: 'Invalid license key', statusCode: 400 } }) });
+  api.on({ setServerLicense: () => ({ status: 400, json: { message: 'Invalid license key' } }) });
   await router.goto(buyUrl);
 
   await render(Page, load);

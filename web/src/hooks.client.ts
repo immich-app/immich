@@ -4,7 +4,7 @@ import type { ClientCaughtError, HandleClientError } from '@sveltejs/kit/hooks';
 const DEFAULT_MESSAGE = 'Hmm, not sure about that. Check the logs or open a ticket?';
 
 const parseHTTPError = (httpError: ApiHttpError) => {
-  const statusCode = httpError?.status || httpError?.data?.statusCode || 500;
+  const statusCode = httpError?.status || 500;
   const message = httpError?.data?.message || (httpError?.data && String(httpError.data)) || httpError?.message;
 
   console.log({

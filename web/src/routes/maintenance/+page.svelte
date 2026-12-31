@@ -59,7 +59,7 @@
         {#if status.error}
           {@render errorLog()}
         {:else}
-          <ProgressBar progress={status.progress || 0} />
+          <ProgressBar progress={status.progress || 0} stop={false} />
           {#if status.task === 'backup'}
             <Text>{$t('maintenance_task_backup')}</Text>
           {/if}

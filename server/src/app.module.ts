@@ -1,5 +1,7 @@
 import { OrchestrationApiModule, controllers as futoBackupsControllers } from '@futo-org/backups-orchestrator-api';
+import { PostgresEventBus } from '@futo-org/backups-orchestrator-api/postgres';
 import { registerSchemas } from '@immich/nestjs-standard-schema';
+import { createPostgres } from '@immich/sql-tools';
 import { BullModule } from '@nestjs/bullmq';
 import { Inject, Module, OnModuleDestroy, OnModuleInit, applyDecorators, forwardRef } from '@nestjs/common';
 import { APP_FILTER, APP_GUARD, APP_INTERCEPTOR, APP_PIPE } from '@nestjs/core';
@@ -11,7 +13,7 @@ import { OpenTelemetryModule } from 'nestjs-otel';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { commandsAndQuestions } from 'src/commands/index.js';
-import { IWorker } from 'src/constants.js';
+import { IWorker, serverVersion } from 'src/constants.js';
 import { controllers } from 'src/controllers/index.js';
 import { ImmichEnvironment, ImmichWorker } from 'src/enum.js';
 import { MaintenanceAuthGuard } from 'src/maintenance/maintenance-auth.guard.js';
@@ -63,6 +65,10 @@ const { bull, cls, database, environment, otel, storage } = configRepository.get
 const isFutoBackupsDevelopmentMode = environment !== ImmichEnvironment.Production;
 const futoBackupsStatePath = getBackupsStatePath(storage.mediaLocation);
 const futoBackupsCachePath = join(detectMediaLocation(storage.mediaLocation, existsSync), 'restic-cache');
+const futoBackupsHost = { app: 'immich', version: serverVersion.toString() };
+export const futoBackupsEvents = new PostgresEventBus(
+  createPostgres({ connection: database.config, maxConnections: 2 }),
+);
 
 for (const controller of futoBackupsControllers) {
   applyDecorators(Authenticated({ admin: true }), ApiExcludeController())(controller);
@@ -128,7 +134,9 @@ export class BaseModule implements OnModuleInit, OnModuleDestroy {
         cachePath: futoBackupsCachePath,
         requireWsAuth: true,
         requireLock: true,
+        onInternalEvent: (event) => void futoBackupsEvents.publish(event),
         developmentMode: isFutoBackupsDevelopmentMode,
+        host: futoBackupsHost,
         authenticate: (client) =>
           authService.authenticate({
             headers: client.request.headers,
@@ -167,6 +175,7 @@ export class ApiModule extends BaseModule {
         requireWsAuth: true,
         requireLock: true,
         developmentMode: isFutoBackupsDevelopmentMode,
+        host: futoBackupsHost,
         authenticate: async (client) => {
           await maintenanceWorkerService.authenticate(client.request.headers, client.request.method);
           return { user: { isAdmin: true } };

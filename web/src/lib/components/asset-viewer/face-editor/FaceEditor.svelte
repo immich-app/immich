@@ -296,17 +296,12 @@
       return;
     }
 
-    const onSuccess = async () => {
-      await assetViewerManager.setAssetId(assetId);
-    };
-
     await executeMutation(createFaceMutation, [{ assetFaceCreateDto: { assetId, personId: person.id, ...data } }], {
       confirm: {
         prompt: person.name
           ? $t('confirm_tag_face', { values: { name: person.name } })
           : $t('confirm_tag_face_unnamed'),
       },
-      onSuccess: () => void onSuccess(),
       onSettled: onClose,
     });
   };

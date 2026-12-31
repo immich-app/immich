@@ -274,8 +274,10 @@ class _BackupDelaySlider extends ConsumerWidget {
             await ref.read(settingsProvider).write(SettingsKey.backupTriggerDelay, seconds);
           },
           onChangeEnd: (double v) async {
+            final fgService = ref.read(backgroundWorkerFgServiceProvider);
             final seconds = backupDelayToSeconds(v.toInt());
             await ref.read(settingsProvider).write(SettingsKey.backupTriggerDelay, seconds);
+            await fgService.configure(minimumDelaySeconds: seconds);
           },
           max: 3.0,
           min: 0.0,

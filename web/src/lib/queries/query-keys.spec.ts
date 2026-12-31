@@ -1,5 +1,6 @@
 import { getActivitiesQuery, getActivityStatisticsQuery, getMyLikeQuery } from '#lib/queries/activity.query.ts';
 import {
+  getAlbumContributionsQuery,
   getAlbumInfoQuery,
   getAlbumMapMarkersQuery,
   getAlbumQuery,
@@ -39,7 +40,7 @@ import { getAllLibrariesQuery, getLibraryQuery, getLibraryStatisticsQuery } from
 import { detectPriorInstallQuery, getMaintenanceStatusQuery } from '#lib/queries/maintenance.query.ts';
 import { getMapMarkersQuery, reverseGeocodeQuery } from '#lib/queries/map.query.ts';
 import { memoriesStatisticsQuery, searchMemoriesQuery } from '#lib/queries/memory.query.ts';
-import { getNotificationsQuery } from '#lib/queries/notification.query.ts';
+import { getAppriseTagsQuery, getNotificationsQuery } from '#lib/queries/notification.query.ts';
 import { getPartnersQuery } from '#lib/queries/partner.query.ts';
 import { searchPasskeysQuery } from '#lib/queries/passkey.query.ts';
 import {
@@ -70,7 +71,6 @@ import {
 import {
   getAboutInfoQuery,
   getServerConfigQuery,
-  getServerFeaturesQuery,
   getServerStatisticsQuery,
   getServerVersionQuery,
   getStorageQuery,
@@ -81,7 +81,7 @@ import { getServerLicenseQuery } from '#lib/queries/server-license.query.ts';
 import { getSessionsQuery } from '#lib/queries/session.query.ts';
 import { getAllSharedLinksQuery, getMySharedLinkQuery, getSharedLinkQuery } from '#lib/queries/shared-link.query.ts';
 import { getStackQuery } from '#lib/queries/stack.query.ts';
-import { getAllTagsQuery, getTagByIdQuery } from '#lib/queries/tag.query.ts';
+import { getAllTagsQuery, getTagByIdQuery, getTagsForAssetsQuery } from '#lib/queries/tag.query.ts';
 import { getTimeBucketQuery, getTimeBucketsQuery } from '#lib/queries/timeline.query.ts';
 import {
   getUserAdminQuery,
@@ -134,6 +134,7 @@ const queries: Record<string, QueryFactory> = {
   getAlbumsByAssetQuery: () => getAlbumsByAssetQuery('asset-id'),
   getAlbumStatisticsQuery: () => getAlbumStatisticsQuery(),
   getAlbumInfoQuery: () => getAlbumInfoQuery(id),
+  getAlbumContributionsQuery: () => getAlbumContributionsQuery(id),
   getAlbumMapMarkersQuery: () => getAlbumMapMarkersQuery(id),
   getApiKeysQuery: () => getApiKeysQuery(),
   searchMemoriesQuery: () => searchMemoriesQuery({ isSaved: true }),
@@ -167,6 +168,7 @@ const queries: Record<string, QueryFactory> = {
   getMapMarkersQuery: () => getMapMarkersQuery({ isFavorite: true }),
   reverseGeocodeQuery: () => reverseGeocodeQuery({ lat: 48.8566, lon: 2.3522 }),
   getNotificationsQuery: () => getNotificationsQuery(),
+  getAppriseTagsQuery: () => getAppriseTagsQuery(),
   getPartnersQuery: () => getPartnersQuery(PartnerDirection.SharedBy),
   searchPasskeysQuery: () => searchPasskeysQuery(),
   getAllPeopleQuery: () => getAllPeopleQuery({ withHidden: true }),
@@ -191,7 +193,6 @@ const queries: Record<string, QueryFactory> = {
   getVersionHistoryQuery: () => getVersionHistoryQuery(),
   getStorageQuery: () => getStorageQuery(),
   getServerConfigQuery: () => getServerConfigQuery(),
-  getServerFeaturesQuery: () => getServerFeaturesQuery(),
   getSupportedMediaTypesQuery: () => getSupportedMediaTypesQuery(),
   getServerStatisticsQuery: () => getServerStatisticsQuery(),
   getServerVersionQuery: () => getServerVersionQuery(),
@@ -203,6 +204,7 @@ const queries: Record<string, QueryFactory> = {
   getStackQuery: () => getStackQuery(id),
   getAllTagsQuery: () => getAllTagsQuery(),
   getTagByIdQuery: () => getTagByIdQuery(id),
+  getTagsForAssetsQuery: () => getTagsForAssetsQuery([id]),
   getTimeBucketsQuery: () => getTimeBucketsQuery({ isFavorite: true }),
   getTimeBucketQuery: () => getTimeBucketQuery({ timeBucket: '2024-01-01' }),
   searchUsersAdminQuery: () => searchUsersAdminQuery({ withDeleted: true }),
@@ -229,6 +231,7 @@ const queries: Record<string, QueryFactory> = {
 const clientOnlyQueries = new Set(['getQueueSnapshotsQuery']);
 const nonGetQueries = new Set([
   'getStorageTemplatePreviewQuery',
+  'getTagsForAssetsQuery',
   'searchAssetsQuery',
   'searchLargeAssetsQuery',
   'searchSmartQuery',

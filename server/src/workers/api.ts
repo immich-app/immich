@@ -1,8 +1,9 @@
+import { YuccaService } from '@futo-org/backups-orchestrator-api';
 import { NestFactory } from '@nestjs/core';
 import { NestExpressApplication } from '@nestjs/platform-express';
 import 'zod/compile';
 import { configureExpress, configureTelemetry } from 'src/app.common.js';
-import { ApiModule } from 'src/app.module.js';
+import { ApiModule, futoBackupsEvents } from 'src/app.module.js';
 import { AppRepository } from 'src/repositories/app.repository.js';
 import { ApiService } from 'src/services/api.service.js';
 import { isStartUpError } from 'src/utils/misc.js';
@@ -23,6 +24,7 @@ async function bootstrap() {
     routeResolutionStrategy: 'specificity',
   });
   app.get(AppRepository).setCloseFn(() => app.close());
+  await futoBackupsEvents.listen(app.get(YuccaService, { strict: false }));
 
   void configureExpress(app, {
     ssr: ApiService,

@@ -82,7 +82,7 @@ test.describe('trash from the viewer', () => {
   });
 
   test('with trash disabled Delete permanently deletes after confirmation', async ({ page, data, api, app }) => {
-    data.serverFeatures.trash = false;
+    data.userConfig.trash.enabled = false;
     const [asset, next] = data.addTimeline({ years: 1 });
     await page.goto(Route.viewAsset({ id: asset.id }));
     await app.viewer.waitForAsset(asset);

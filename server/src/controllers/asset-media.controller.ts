@@ -6,7 +6,6 @@ import {
   HttpStatus,
   Next,
   Param,
-  ParseFilePipe,
   Post,
   Query,
   Req,
@@ -38,7 +37,7 @@ import { LoggingRepository } from 'src/repositories/logging.repository.js';
 import { AssetMediaService } from 'src/services/asset-media.service.js';
 import type { UploadFiles } from 'src/types.js';
 import { ImmichFileResponse, sendFile } from 'src/utils/file.js';
-import { FileNotEmptyValidator, UUIDParamDto } from 'src/validation.js';
+import { FileNotEmptyPipe, UUIDParamDto } from 'src/validation.js';
 
 @ApiTags(ApiTag.Assets)
 @Controller(RouteKey.Asset)
@@ -75,7 +74,7 @@ export class AssetMediaController {
   })
   async uploadAsset(
     @Auth() auth: AuthDto,
-    @UploadedFiles(new ParseFilePipe({ validators: [new FileNotEmptyValidator(['assetData'])] })) files: UploadFiles,
+    @UploadedFiles(new FileNotEmptyPipe(['assetData'])) files: UploadFiles,
     @Body() dto: AssetMediaCreateDto,
     @Res({ passthrough: true }) res: Response,
   ): Promise<AssetMediaResponseDto> {

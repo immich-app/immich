@@ -58,7 +58,7 @@ test('shows an error when the server rejects the sign up', async ({
   logger,
 }) => {
   await uninitialize(data);
-  api.on({ signUpAdmin: () => ({ status: 400, json: { message: 'Bad request', statusCode: 400 } }) });
+  api.on({ signUpAdmin: () => ({ status: 400, json: { message: 'Bad request' } }) });
   await router.goto(Route.register());
   await render(Page, load);
 

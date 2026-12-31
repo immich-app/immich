@@ -24,7 +24,6 @@ import { getKyselyDB } from 'test/utils.js';
 
 let defaultDatabase: Kysely<DB>;
 
-// eslint-disable-next-line unicorn/no-unnecessary-parameters
 const setup = (db?: Kysely<DB>) => {
   return newMediumService(AuthService, {
     database: db || defaultDatabase,
@@ -62,6 +61,18 @@ describe(AuthService.name, () => {
           isAdmin: true,
         }),
       );
+    });
+  });
+
+  describe('isSetupAvailable', () => {
+    it('should keep setup closed after the only admin is deleted', async () => {
+      const { sut, ctx } = setup(await getKyselyDB());
+      ctx.getMock(EventRepository).emit.mockResolvedValue();
+      const admin = await sut.adminSignUp({ name: 'Admin', email: 'admin@immich.cloud', password: 'password' });
+
+      await ctx.get(UserRepository).delete(admin);
+
+      await expect(sut.isSetupAvailable()).resolves.toBe(false);
     });
   });
 

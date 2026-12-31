@@ -6,9 +6,7 @@ import 'package:flutter/foundation.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:immich_mobile/domain/models/asset/asset_metadata.model.dart';
 import 'package:immich_mobile/domain/models/asset/base_asset.model.dart' hide AssetVisibility;
-import 'package:immich_mobile/domain/models/store.model.dart';
 import 'package:immich_mobile/domain/services/asset.service.dart';
-import 'package:immich_mobile/entities/store.entity.dart';
 import 'package:immich_mobile/extensions/network_capability_extensions.dart';
 import 'package:immich_mobile/extensions/platform_extensions.dart';
 import 'package:immich_mobile/generated/translations.g.dart';
@@ -174,7 +172,7 @@ class ForegroundUploadService {
 
         final result = await _uploadSingleFile(
           file,
-          deviceAssetId: fileId,
+          fileId: fileId,
           cancelToken: cancelToken,
           onProgress: (bytes, totalBytes) => onProgress?.call(fileId, bytes, totalBytes),
         );
@@ -328,12 +326,7 @@ class ForegroundUploadService {
         return;
       }
 
-      final deviceId = Store.get(StoreKey.deviceId);
-
       final fields = {
-        // deviceAssetId/deviceId required by server v2.7.5 and below (drop in v4.0 per #27818).
-        'deviceAssetId': asset.localId!,
-        'deviceId': deviceId,
         'fileCreatedAt': asset.createdAt.toUtc().toIso8601String(),
         'fileModifiedAt': asset.updatedAt.toUtc().toIso8601String(),
         'isFavorite': asset.isFavorite.toString(),
@@ -438,7 +431,7 @@ class ForegroundUploadService {
 
   Future<UploadResult> _uploadSingleFile(
     File file, {
-    required String deviceAssetId,
+    required String fileId,
     required Completer<void>? cancelToken,
     void Function(int bytes, int totalBytes)? onProgress,
   }) async {
@@ -450,9 +443,6 @@ class ForegroundUploadService {
       final filename = p.basename(file.path);
 
       final fields = {
-        // deviceAssetId/deviceId required by server v2.7.5 and below (drop in v4.0 per #27818).
-        'deviceAssetId': deviceAssetId,
-        'deviceId': Store.get(StoreKey.deviceId),
         'fileCreatedAt': fileCreatedAt.toUtc().toIso8601String(),
         'fileModifiedAt': fileModifiedAt.toUtc().toIso8601String(),
         'isFavorite': 'false',
@@ -465,7 +455,7 @@ class ForegroundUploadService {
         fields: fields,
         cancelToken: cancelToken,
         onProgress: onProgress,
-        logContext: 'shareIntent[$deviceAssetId]',
+        logContext: 'shareIntent[$fileId]',
       );
     } catch (e) {
       return UploadResult.error(errorMessage: e.toString());

@@ -39,7 +39,7 @@ test('stays on the last step when finishing as an admin fails', async ({
   logger,
   app,
 }) => {
-  api.on({ updateAdminOnboarding: () => ({ status: 500, json: { message: 'Server error', statusCode: 500 } }) });
+  api.on({ updateAdminOnboarding: () => ({ status: 500, json: { message: 'Server error' } }) });
   await router.goto(Route.onboarding({ step: 'mobile_app' }));
   await render(Page, load);
 

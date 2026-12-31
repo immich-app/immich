@@ -12,18 +12,18 @@ use rs_vips::enums::{
 };
 use rs_vips::voption::{Setter, VOption};
 
-const SDR: [&str; 11] = [
-    "albums/nature/el_torcal_rocks.jpg",
-    "albums/nature/silver_fir.jpg",
-    "metadata/gps-position/thompson-springs.jpg",
-    "metadata/faces/portrait-orientation-6.jpg",
-    "formats/png/density_plot.png",
-    "formats/webp/denali.webp",
-    "formats/heic/IMG_2682.heic",
-    "formats/avif/8bit-sRGB.avif",
-    "formats/jxl/8bit-sRGB.jxl",
-    "formats/jxl/16bit-HDR-P3-nclx.jxl",
-    "formats/motionphoto/pixel-8a.jpg",
+const SDR: [(&str, &str); 11] = [
+    ("albums/nature/el_torcal_rocks.jpg", "srgb"),
+    ("albums/nature/silver_fir.jpg", "srgb"),
+    ("metadata/gps-position/thompson-springs.jpg", "p3"),
+    ("metadata/faces/portrait-orientation-6.jpg", "srgb"),
+    ("formats/png/density_plot.png", "srgb"),
+    ("formats/webp/denali.webp", "srgb"),
+    ("formats/heic/IMG_2682.heic", "p3"),
+    ("formats/avif/8bit-sRGB.avif", "srgb"),
+    ("formats/jxl/8bit-sRGB.jxl", "srgb"),
+    ("formats/jxl/16bit-HDR-P3-nclx.jxl", "p3"),
+    ("formats/motionphoto/pixel-8a.jpg", "p3"),
 ];
 
 const P3: [f64; 9] = [
@@ -58,14 +58,17 @@ fn tempdir(name: &str) -> String {
     directory.to_str().unwrap().to_owned()
 }
 
-fn decode(path: &str, profile: Profile) -> Bitmap {
-    let options = Decode {
+fn options(profile: Profile) -> Decode {
+    Decode {
         profile,
         strict: true,
         orientation: None,
         size: Some(512),
-    };
-    Bitmap::decode(Source::File(path), &options).unwrap()
+    }
+}
+
+fn decode(path: &str, profile: Profile) -> Bitmap {
+    Bitmap::decode(Source::File(path), &options(profile)).unwrap()
 }
 
 fn encode(format: Format) -> Encode {
@@ -316,11 +319,22 @@ fn difference(a: &[[f64; 3]], b: &[[f64; 3]], white: f64) -> f64 {
 fn keeps_the_colours_of_sdr_images() {
     let directory = tempdir("assets-sdr");
     let out = format!("{directory}/out.jpg");
-    for name in SDR {
+    for (name, widest) in SDR {
         let path = asset(name);
         for profile in [Profile::Srgb, Profile::P3] {
             save(&path, profile, Format::Jpeg, &out, false);
-            let written = grid(&xyz(&Image::new_from_file(&out).unwrap()));
+            let written = Image::new_from_file(&out).unwrap();
+            let kept = if profile == Profile::P3 {
+                widest
+            } else {
+                "srgb"
+            };
+            assert_eq!(
+                written.get_blob("icc-profile-data").unwrap(),
+                Image::profile_load(kept).unwrap(),
+                "{name} as {profile:?}"
+            );
+            let written = grid(&xyz(&written));
             let error = difference(&written, &reference(&path, profile), 100.0);
             assert!(error < 1.5, "{name} as {profile:?}: ΔE {error:.2}");
         }
@@ -415,4 +429,52 @@ fn keeps_the_light_of_ultra_hdr_images() {
         }
     }
     std::fs::remove_dir_all(directory).unwrap();
+}
+
+const RAW: [&str; 3] = [
+    "formats/raw/Canon/EOS_30D.CR2",
+    "formats/raw/Nikon/D700/philadelphia.nef",
+    "formats/raw/Ricoh/GR3/Ricoh_GR3-450.DNG",
+];
+
+#[test]
+fn develops_camera_raw_as_hdr() {
+    let directory = tempdir("assets-raw");
+    let out = format!("{directory}/out.jxl");
+    let whole = Transform {
+        crop: None,
+        steps: vec![],
+        size: None,
+        fit: Fit::Inside,
+    };
+    for name in RAW {
+        let path = asset(name);
+        let developed = decode(&path, Profile::P3);
+        developed.save(&whole, encode(Format::Jxl), &out).unwrap();
+        let written = Image::new_from_file(&out).unwrap();
+        assert_eq!(
+            written.get_int("cicp-transfer-characteristics").unwrap(),
+            16
+        );
+        let peak = pq(&written, &BT2020)
+            .extract_band(1)
+            .unwrap()
+            .max()
+            .unwrap();
+        assert!(peak > 1.5 * WHITE, "{name}: {peak:.0} nits");
+    }
+    std::fs::remove_dir_all(directory).unwrap();
+}
+
+#[test]
+fn keeps_camera_raw_upright_at_any_size() {
+    let path = asset(RAW[0]);
+    for size in [Some(512), None] {
+        let options = Decode {
+            size,
+            ..options(Profile::P3)
+        };
+        let bitmap = Bitmap::decode(Source::File(&path), &options).unwrap();
+        assert!(bitmap.height() > bitmap.width(), "{size:?}");
+    }
 }

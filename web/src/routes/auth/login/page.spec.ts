@@ -40,7 +40,7 @@ test('logs in and continues to the photos page by default', async ({ router, ren
 });
 
 test('shows an error for invalid credentials', async ({ router, render, settle, api, app }) => {
-  api.on({ login: () => ({ status: 401, json: { message: 'Incorrect email or password', statusCode: 401 } }) });
+  api.on({ login: () => ({ status: 401, json: { message: 'Incorrect email or password' } }) });
   await router.goto(Route.login());
   await render(Page, load);
 
@@ -125,7 +125,7 @@ test('finishes an OAuth login from the callback url', async ({ data, router, ren
 test('shows an error when the OAuth login cannot start', async ({ data, router, render, settle, api, app, logger }) => {
   data.publicConfig.oauth.enabled = true;
   await queryClient.refetchQueries({ queryKey: getPublicConfigQuery().queryKey, exact: true });
-  api.on({ startOAuth: () => ({ status: 500, json: { message: 'Server error', statusCode: 500 } }) });
+  api.on({ startOAuth: () => ({ status: 500, json: { message: 'Server error' } }) });
   await router.goto(Route.login());
   await render(Page, load);
 
@@ -141,7 +141,7 @@ test('shows an error when the OAuth login cannot start', async ({ data, router, 
 test('shows the error when the OAuth callback fails', async ({ data, router, render, settle, api, app }) => {
   data.publicConfig.oauth.enabled = true;
   await queryClient.refetchQueries({ queryKey: getPublicConfigQuery().queryKey, exact: true });
-  api.on({ finishOAuth: () => ({ status: 401, json: { message: 'Invalid OAuth state', statusCode: 401 } }) });
+  api.on({ finishOAuth: () => ({ status: 401, json: { message: 'Invalid OAuth state' } }) });
   const path = location.pathname;
   history.replaceState({}, '', '?code=oauth-code&state=oauth-state');
 

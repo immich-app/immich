@@ -10,6 +10,7 @@ import {
   TagResponseDto,
   TagUpdateDto,
   TagUpsertDto,
+  TagsForAssetsResponseDto,
   mapTag,
 } from 'src/dtos/tag.dto.js';
 import { JobName, JobStatus, Permission, QueueName } from 'src/enum.js';
@@ -32,6 +33,11 @@ export class TagService extends BaseService {
     await this.requireAccess({ auth, permission: Permission.TagRead, ids: [id] });
     const tag = await this.findOrFail(id);
     return mapTag(tag);
+  }
+
+  async getAllForAssets(auth: AuthDto, assetIds: string[]): Promise<TagsForAssetsResponseDto[]> {
+    await this.requireAccess({ auth, permission: Permission.AssetUpdate, ids: assetIds });
+    return this.tagRepository.getIdsForAssets(assetIds);
   }
 
   async create(auth: AuthDto, dto: TagCreateDto) {
@@ -105,24 +111,38 @@ export class TagService extends BaseService {
       this.checkAccess({ auth, permission: Permission.AssetUpdate, ids: dto.assetIds }),
     ]);
 
-    const items: Insertable<TagAssetTable>[] = [];
-    for (const tagId of tagIds) {
-      for (const assetId of assetIds) {
-        items.push({ tagId, assetId });
-      }
-    }
-
-    const results = await this.tagRepository.upsertAssetIds(items);
-    for (const assetId of new Set(results.map((item) => item.assetId))) {
+    const results = await this.tagRepository.upsertAssetIds(toTagAssets(tagIds, assetIds));
+    const changedAssetIds = new Set(results.map((item) => item.assetId));
+    for (const assetId of changedAssetIds) {
       await this.updateTags(assetId);
       await this.eventRepository.emit('AssetTag', { assetId, userId: auth.user.id });
     }
 
-    if (results.length > 0) {
+    if (changedAssetIds.size > 0) {
       this.resourceRepository.send({ userIds: [auth.user.id], changed: [Resource.tags()] });
     }
 
-    return { count: results.length };
+    return { count: changedAssetIds.size };
+  }
+
+  async bulkUntagAssets(auth: AuthDto, dto: TagBulkAssetsDto): Promise<TagBulkAssetsResponseDto> {
+    const [tagIds, assetIds] = await Promise.all([
+      this.checkAccess({ auth, permission: Permission.TagAsset, ids: dto.tagIds }),
+      this.checkAccess({ auth, permission: Permission.AssetUpdate, ids: dto.assetIds }),
+    ]);
+
+    const results = await this.tagRepository.deleteAssetIds([...tagIds], [...assetIds]);
+    const changedAssetIds = new Set(results.map((item) => item.assetId));
+    for (const assetId of changedAssetIds) {
+      await this.updateTags(assetId);
+      await this.eventRepository.emit('AssetUntag', { assetId });
+    }
+
+    if (changedAssetIds.size > 0) {
+      this.resourceRepository.send({ userIds: [auth.user.id], changed: [Resource.tags()] });
+    }
+
+    return { count: changedAssetIds.size };
   }
 
   async addAssets(auth: AuthDto, id: string, dto: BulkIdsDto): Promise<BulkIdResponseDto[]> {
@@ -205,3 +225,6 @@ export class TagService extends BaseService {
     await this.jobRepository.queueAll(assetIds.map((id) => ({ name: JobName.SidecarWrite, data: { id } })));
   }
 }
+
+const toTagAssets = (tagIds: Set<string>, assetIds: Set<string>): Insertable<TagAssetTable>[] =>
+  [...tagIds].flatMap((tagId) => [...assetIds].map((assetId) => ({ tagId, assetId })));

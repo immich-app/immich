@@ -24,7 +24,7 @@ export class AssetVideoTable {
   @ForeignKeyColumn(() => AssetTable, { onDelete: 'CASCADE', primary: true })
   assetId!: string;
 
-  @Column({ type: 'integer' })
+  @Column({ type: 'bigint' })
   bitrate!: number;
 
   @Column({ type: 'integer' })
@@ -32,6 +32,9 @@ export class AssetVideoTable {
 
   @Column({ type: 'integer' })
   timeBase!: number;
+
+  @Column({ type: 'integer' })
+  timeBaseNum!: number;
 
   @Column({ type: 'smallint' })
   index!: number;
@@ -81,16 +84,16 @@ export class AssetKeyframeTable {
   @ForeignKeyColumn(() => AssetTable, { onDelete: 'CASCADE', primary: true })
   assetId!: string;
 
-  @Column({ type: 'integer', array: true })
+  @Column({ type: 'bigint', array: true })
   pts!: number[];
 
-  @Column({ type: 'integer', array: true })
+  @Column({ type: 'bigint', array: true })
   accDuration!: number[];
 
-  @Column({ type: 'integer', array: true })
+  @Column({ type: 'bigint', array: true })
   ownDuration!: number[];
 
-  @Column({ type: 'integer' })
+  @Column({ type: 'bigint' })
   totalDuration!: number;
 
   @Column({ type: 'integer' })

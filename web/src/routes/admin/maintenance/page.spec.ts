@@ -119,7 +119,7 @@ test('disables restoring a backup while its delete is pending', async ({ data, r
 test('keeps a database backup that fails to delete', async ({ data, render, settle, api, logger, app }) => {
   const filename = 'immich-db-backup-20260324T110000-v1.2.3-snapshot.sql.gz';
   data.backups.backups.push({ filename, filesize: 1024, timezone: 'UTC' });
-  api.on({ deleteDatabaseBackup: () => ({ status: 500, json: { message: 'Server error', statusCode: 500 } }) });
+  api.on({ deleteDatabaseBackup: () => ({ status: 500, json: { message: 'Server error' } }) });
   await render(Page, load);
   await app.admin.maintenance.restoreBackupButton.click();
   await app.admin.maintenance.backupMenuButton.click();
@@ -137,7 +137,7 @@ test('keeps a database backup that fails to delete', async ({ data, render, sett
 test('shows an error when a restore fails to start', async ({ data, render, settle, api, logger, app }) => {
   const filename = 'immich-db-backup-20260324T110000-v1.2.3-snapshot.sql.gz';
   data.backups.backups.push({ filename, filesize: 1024, timezone: 'UTC' });
-  api.on({ setMaintenanceMode: () => ({ status: 500, json: { message: 'Server error', statusCode: 500 } }) });
+  api.on({ setMaintenanceMode: () => ({ status: 500, json: { message: 'Server error' } }) });
   await render(Page, load);
   await app.admin.maintenance.restoreBackupButton.click();
   await app.admin.maintenance.backupRestoreButton.click();
@@ -155,6 +155,20 @@ test('flags backups from a different server version', async ({ data, render, app
   data.backups.backups.push(
     { filename: 'immich-db-backup-20260324T110000-v2.2.3-snapshot.sql.gz', filesize: 1024, timezone: 'UTC' },
     { filename: 'immich-db-backup-20260323T110000-v1.2.3-snapshot.sql.gz', filesize: 1024, timezone: 'UTC' },
+  );
+  await render(Page, load);
+
+  await app.admin.maintenance.restoreBackupButton.click();
+
+  await expect.element(app.admin.maintenance.differentVersionWarning).toBeVisible();
+  expect(app.admin.maintenance.differentVersionWarning.elements()).toHaveLength(1);
+});
+
+test('flags backups from a different release candidate', async ({ data, render, app }) => {
+  data.serverVersion.prerelease = 1;
+  data.backups.backups.push(
+    { filename: 'immich-db-backup-20260324T110000-v2.2.3-rc.1-pg14.17.sql.gz', filesize: 1024, timezone: 'UTC' },
+    { filename: 'immich-db-backup-20260323T110000-v2.2.3-rc.2-pg14.17.sql.gz', filesize: 1024, timezone: 'UTC' },
   );
   await render(Page, load);
 

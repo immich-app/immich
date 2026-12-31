@@ -701,7 +701,7 @@ describe(MetadataService.name, () => {
       expect(mocks.assetJob.getForMetadataExtraction).toHaveBeenCalledWith(asset.id);
       expect(mocks.asset.upsertExif).toHaveBeenCalledWith(
         expect.objectContaining({
-          exif: expect.objectContaining({ orientation: ExifOrientation.Rotate270CW.toString() }),
+          exif: expect.objectContaining({ orientation: String(ExifOrientation.Rotate270CW) }),
           lockedPropertiesBehavior: 'skip',
         }),
       );
@@ -772,7 +772,7 @@ describe(MetadataService.name, () => {
 
       expect(mocks.asset.upsertExif).toHaveBeenCalledWith(
         expect.objectContaining({
-          video: expect.objectContaining({ timeBase: 600 }),
+          video: expect.objectContaining({ timeBase: 600, timeBaseNum: 1 }),
           keyframes: expect.objectContaining({
             totalDuration: 12_080,
             packetCount: 1148,
@@ -1694,6 +1694,22 @@ describe(MetadataService.name, () => {
       );
     });
 
+    it('should keep -1 as rejected', async () => {
+      const asset = AssetFactory.create();
+      mocks.assetJob.getForMetadataExtraction.mockResolvedValue(getForMetadataExtraction(asset));
+      mockReadTags({ Rating: -1 });
+
+      await sut.handleMetadataExtraction({ id: asset.id });
+      expect(mocks.asset.upsertExif).toHaveBeenCalledWith(
+        expect.objectContaining({
+          exif: expect.objectContaining({
+            rating: -1,
+          }),
+          lockedPropertiesBehavior: 'skip',
+        }),
+      );
+    });
+
     it('should handle 0 as unrated -> null', async () => {
       const asset = AssetFactory.create();
       mocks.assetJob.getForMetadataExtraction.mockResolvedValue(getForMetadataExtraction(asset));
@@ -1890,6 +1906,18 @@ describe(MetadataService.name, () => {
       );
     });
 
+    it('should store non-positive width/height as unknown', async () => {
+      const asset = AssetFactory.create();
+      mocks.assetJob.getForMetadataExtraction.mockResolvedValue(getForMetadataExtraction(asset));
+      mockReadTags({ ImageWidth: 0, ImageHeight: -1 });
+
+      await sut.handleMetadataExtraction({ id: asset.id });
+      expect(mocks.asset.upsertExif).toHaveBeenCalledWith(
+        expect.objectContaining({ exif: expect.objectContaining({ exifImageWidth: null, exifImageHeight: null }) }),
+      );
+      expect(mocks.asset.update).toHaveBeenCalledWith(expect.objectContaining({ width: null, height: null }));
+    });
+
     it('should properly swap asset width/height for rotated images', async () => {
       const asset = AssetFactory.create();
       mocks.assetJob.getForMetadataExtraction.mockResolvedValue(getForMetadataExtraction(asset));
@@ -1902,6 +1930,30 @@ describe(MetadataService.name, () => {
           height: 1000,
         }),
       );
+    });
+
+    it('should take the dimensions of a raw image from the decoder', async () => {
+      const asset = AssetFactory.create({ originalPath: '/data/library/DSC00379.arw' });
+      mocks.assetJob.getForMetadataExtraction.mockResolvedValue(getForMetadataExtraction(asset));
+      mocks.media.getImageMetadata.mockResolvedValue({ width: 7028, height: 4688 });
+      mockReadTags({ ImageWidth: 7168, ImageHeight: 5120, Orientation: 6 });
+
+      await sut.handleMetadataExtraction({ id: asset.id });
+      expect(mocks.media.getImageMetadata).toHaveBeenCalledWith('/data/library/DSC00379.arw');
+      expect(mocks.asset.upsertExif).toHaveBeenCalledWith(
+        expect.objectContaining({ exif: expect.objectContaining({ exifImageWidth: 7028, exifImageHeight: 4688 }) }),
+      );
+      expect(mocks.asset.update).toHaveBeenCalledWith(expect.objectContaining({ width: 4688, height: 7028 }));
+    });
+
+    it('should fall back to the tags when the decoder cannot read a raw image', async () => {
+      const asset = AssetFactory.create({ originalPath: '/data/library/DSC00379.arw' });
+      mocks.assetJob.getForMetadataExtraction.mockResolvedValue(getForMetadataExtraction(asset));
+      mocks.media.getImageMetadata.mockRejectedValue(new Error('unsupported'));
+      mockReadTags({ ImageWidth: 7168, ImageHeight: 5120 });
+
+      await sut.handleMetadataExtraction({ id: asset.id });
+      expect(mocks.asset.update).toHaveBeenCalledWith(expect.objectContaining({ width: 7168, height: 5120 }));
     });
 
     it('should overwrite existing width/height for unedited assets', async () => {

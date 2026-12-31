@@ -82,6 +82,8 @@
     })(),
   );
 
+  const navigateToDuplicatesIndex = async () => goto(getIndexLink(duplicatesIndex));
+
   let hasDuplicates = $derived(duplicates.length > 0);
   const withConfirmation = async (callback: () => Promise<void>, prompt?: string, confirmText?: string) => {
     if (prompt && confirmText) {
@@ -124,7 +126,7 @@
               }
 
               deletedNotification(trashIds.length);
-              void navigateToIndex(duplicatesIndex);
+              void navigateToDuplicatesIndex();
             },
           },
         );
@@ -148,7 +150,7 @@
       {
         onSuccess: () => {
           removeDuplicateGroups([duplicateId]);
-          void navigateToIndex(duplicatesIndex);
+          void navigateToDuplicatesIndex();
         },
       },
     );
@@ -209,13 +211,12 @@
     );
   };
 
-  const handleFirst = () => navigateToIndex(0);
-  const handlePrevious = () => navigateToIndex(Math.max(duplicatesIndex - 1, 0));
-  const handleNext = async () => navigateToIndex(Math.min(duplicatesIndex + 1, duplicates.length - 1));
-  const handleLast = () => navigateToIndex(duplicates.length - 1);
+  const getIndexLink = (index: number) => Route.duplicatesUtility({ index: correctDuplicatesIndex(index) });
 
-  const navigateToIndex = async (index: number) =>
-    goto(Route.duplicatesUtility({ index: correctDuplicatesIndex(index) }));
+  let firstHref = $derived(getIndexLink(0));
+  let previousHref = $derived(getIndexLink(Math.max(duplicatesIndex - 1, 0)));
+  let nextHref = $derived(getIndexLink(Math.min(duplicatesIndex + 1, duplicates.length - 1)));
+  let lastHref = $derived(getIndexLink(duplicates.length - 1));
 </script>
 
 <svelte:window
@@ -223,8 +224,8 @@
     assetViewerManager.isViewing
       ? []
       : [
-          { shortcut: { key: 'ArrowLeft' }, onShortcut: handlePrevious },
-          { shortcut: { key: 'ArrowRight' }, onShortcut: handleNext },
+          { shortcut: { key: 'ArrowLeft' }, onShortcut: () => goto(previousHref) },
+          { shortcut: { key: 'ArrowRight' }, onShortcut: () => goto(nextHref) },
         ],
   )}
 />
@@ -287,7 +288,7 @@
                 size="small"
                 leadingIcon={languageManager.rtl ? mdiPageLast : mdiPageFirst}
                 class="flex place-items-center gap-2 rounded-s-full px-2 sm:px-4"
-                onclick={handleFirst}
+                href={firstHref}
                 disabled={duplicatesIndex === 0}
               >
                 {$t('first')}
@@ -296,7 +297,7 @@
                 size="small"
                 leadingIcon={languageManager.rtl ? mdiChevronRight : mdiChevronLeft}
                 class="flex place-items-center gap-2 rounded-e-full px-2 sm:px-4"
-                onclick={handlePrevious}
+                href={previousHref}
                 disabled={duplicatesIndex === 0}
               >
                 {$t('previous')}
@@ -310,7 +311,7 @@
                 size="small"
                 trailingIcon={languageManager.rtl ? mdiChevronLeft : mdiChevronRight}
                 class="flex place-items-center gap-2 rounded-s-full px-2 sm:px-4"
-                onclick={handleNext}
+                href={nextHref}
                 disabled={duplicatesIndex === duplicates.length - 1}
               >
                 {$t('next')}
@@ -319,7 +320,7 @@
                 size="small"
                 trailingIcon={languageManager.rtl ? mdiPageFirst : mdiPageLast}
                 class="flex place-items-center gap-2 rounded-e-full px-2 sm:px-4"
-                onclick={handleLast}
+                href={lastHref}
                 disabled={duplicatesIndex === duplicates.length - 1}
               >
                 {$t('last')}

@@ -21,6 +21,7 @@ import type { MaybeDehydrated } from 'src/types.js';
 import { hexOrBufferToBase64 } from 'src/utils/bytes.js';
 import { asDateTimeString } from 'src/utils/date.js';
 import { mimeTypes } from 'src/utils/mime-types.js';
+import { dimensionSchema } from 'src/validation.js';
 
 const SanitizedAssetResponseSchema = z
   .object({
@@ -43,8 +44,8 @@ const SanitizedAssetResponseSchema = z
     duration: z.int32().min(0).nullable().describe('Video/gif duration in milliseconds (null for static images)'),
     livePhotoVideoId: z.string().nullish().describe('Live photo video ID'),
     hasMetadata: z.boolean().describe('Whether asset has metadata'),
-    width: z.int().min(0).nullable().describe('Asset width'),
-    height: z.int().min(0).nullable().describe('Asset height'),
+    width: dimensionSchema.nullable().describe('Asset width'),
+    height: dimensionSchema.nullable().describe('Asset height'),
   })
   .meta({ id: 'SanitizedAssetResponseDto' });
 

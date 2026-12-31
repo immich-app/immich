@@ -3,7 +3,6 @@ import { assetMultiSelectManager } from '#lib/managers/asset-multi-select-manage
 import { assetViewerManager } from '#lib/managers/asset-viewer-manager.svelte.ts';
 import { authManager } from '#lib/managers/auth-manager.svelte.ts';
 import { eventManager } from '#lib/managers/event-manager.svelte.ts';
-import { featureFlagsManager } from '#lib/managers/feature-flags-manager.svelte.ts';
 import type { TimelineAsset } from '#lib/managers/timeline-manager/types.ts';
 import AssetAddToAlbumModal from '#lib/modals/AssetAddToAlbumModal.svelte';
 import AssetDeleteConfirmModal from '#lib/modals/AssetDeleteConfirmModal.svelte';
@@ -25,6 +24,7 @@ import { executeMutation, queryClient, readPreloadedQuery, type ConfirmOptions }
 import { getUserConfigQuery } from '#lib/queries/config-user.query.ts';
 import { restoreAssetsMutation } from '#lib/queries/trash.query.ts';
 import { Route } from '#lib/route.ts';
+import { isAlbumEditor } from '#lib/services/album.service.ts';
 import { showDeleteModal } from '#lib/stores/preferences.store.ts';
 import { SlideshowState, slideshowStore } from '#lib/stores/slideshow.store.ts';
 import type { LatLng } from '#lib/types.ts';
@@ -84,12 +84,10 @@ import {
 import { DateTime } from 'luxon';
 import { type MessageFormatter } from 'svelte-i18n';
 import { get } from 'svelte/store';
-import { goto } from '$app/navigation';
 
 export const getAssetBulkActions = ($t: MessageFormatter, album?: AlbumResponseDto) => {
   const assetIds = assetMultiSelectManager.assets.map((asset) => asset.id);
   const ownedAssets = assetMultiSelectManager.ownedAssets;
-  const isAlbumOwner = album?.albumUsers[0].user.id === authManager.user.id;
 
   const onAction = async (name: AssetJobName) => {
     await handleRunAssetJob({ name, assetIds: ownedAssets.map(({ id }) => id) });
@@ -180,12 +178,12 @@ export const getAssetBulkActions = ($t: MessageFormatter, album?: AlbumResponseD
     title: $t('remove_from_album'),
     icon: mdiImageRemoveOutline,
     shortcuts: [{ key: 'l', shift: true }],
-    $if: () => !!album && (isAlbumOwner || assetMultiSelectManager.isAllUserOwned),
+    $if: () => !!album && isAlbumEditor(album),
     onAction: () => handleBulkRemoveAssetsFromAlbum(assetIds, album!),
   };
 
   const Tag: ActionItem = {
-    title: $t('tag'),
+    title: $t('tag_add_edit'),
     icon: mdiTagMultipleOutline,
     $if: () => authManager.preferences.tags.enabled && assetMultiSelectManager.isAllUserOwned,
     onAction: async () => {
@@ -263,10 +261,10 @@ export const getAssetActions = (
   const sharedLink = getSharedLink();
   const authUser = authManager.authenticated ? authManager.user : undefined;
   const isOwner = !!(authUser && authUser.id === asset.ownerId);
-  const isAlbumOwner = !!(authUser && authUser.id === album?.albumUsers.at(0)?.user.id);
-  const smartSearchEnabled = !!authUser && readPreloadedQuery(getUserConfigQuery()).machineLearning.clip.enabled;
+  const userConfig = authUser ? readPreloadedQuery(getUserConfigQuery()) : undefined;
+  const smartSearchEnabled = !!userConfig?.machineLearning.clip.enabled;
   const isLocked = asset.visibility === AssetVisibility.Locked;
-  const isDeletePermanent = asset.isTrashed || !featureFlagsManager.value.trash;
+  const isDeletePermanent = asset.isTrashed || !userConfig?.trash.enabled;
 
   const Share: ActionItem = {
     title: $t('share'),
@@ -356,7 +354,7 @@ export const getAssetActions = (
     title: $t('remove_from_album'),
     icon: mdiImageRemoveOutline,
     shortcuts: [{ key: 'l', shift: true }],
-    $if: () => !!album && (isOwner || isAlbumOwner),
+    $if: () => !!authUser && !!album && isAlbumEditor(album),
     onAction: () => handleRemoveAssetsFromAlbum([asset.id], album!),
   };
 
@@ -493,7 +491,7 @@ export const getAssetActions = (
     title: $t('view_in_timeline'),
     icon: mdiImageSearch,
     $if: () => isOwner && asset.visibility !== AssetVisibility.Locked && !asset.isArchived && !asset.isTrashed,
-    onAction: () => goto(Route.photos({ at: asset.stackPrimaryAssetId ?? asset.id })),
+    href: Route.photos({ at: asset.stackPrimaryAssetId ?? asset.id }),
   };
 
   const ViewSimilar: ActionItem = {
@@ -501,7 +499,7 @@ export const getAssetActions = (
     icon: mdiCompare,
     $if: () =>
       asset.visibility !== AssetVisibility.Locked && !asset.isArchived && !asset.isTrashed && smartSearchEnabled,
-    onAction: () => goto(Route.search({ queryAssetId: asset.stackPrimaryAssetId ?? asset.id })),
+    href: Route.search({ queryAssetId: asset.stackPrimaryAssetId ?? asset.id }),
   };
 
   const RefreshFacesJob: ActionItem = {

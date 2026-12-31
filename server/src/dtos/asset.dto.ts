@@ -10,6 +10,7 @@ import {
   latitudeSchema,
   longitudeSchema,
   nullAsEmptyString,
+  ratingSchema,
   stringToBool,
 } from 'src/validation.js';
 
@@ -20,14 +21,8 @@ const UpdateAssetBaseSchema = z
     dateTimeOriginal: z.string().optional().describe('Original date and time'),
     latitude: latitudeSchema.optional().describe('Latitude coordinate'),
     longitude: longitudeSchema.optional().describe('Longitude coordinate'),
-    rating: z
-      .int()
-      .min(-1)
-      .max(5)
+    rating: ratingSchema
       .nullish()
-      .refine((v) => v !== 0, {
-        error: 'Rating must be -1 (rejected), 1–5 (starred), or null (unrated); 0 is not valid',
-      })
       .describe('Rating in range [1-5] (starred), -1 (rejected), or null (unrated)')
       .meta({
         ...new HistoryBuilder()

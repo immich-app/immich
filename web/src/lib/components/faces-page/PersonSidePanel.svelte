@@ -160,8 +160,10 @@
     await executeMutation(deleteFaceMutation, [{ id: face.id, assetFaceDeleteDto: { force: false } }], {
       confirm: { prompt: $t('confirm_delete_face', { values: { name: person.name } }) },
       onSuccess: () => {
+        if (peopleWithFaces.every(({ id }) => id === face.id)) {
+          onClose();
+        }
         eventManager.emit('PersonAssetDelete', { id: person.id, assetId });
-        void assetViewerManager.setAssetId(assetId);
       },
     });
   };

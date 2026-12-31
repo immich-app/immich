@@ -48,6 +48,7 @@ from immich_ml.models.facial_recognition.recognition import FaceRecognizer
 from immich_ml.models.ocr.ctc import logits, probabilities
 from immich_ml.models.ocr.detection import TextDetector
 from immich_ml.models.ocr.recognition import TextRecognizer
+from immich_ml.models.transforms import decode_pil
 from immich_ml.schemas import (
     FaceDetectionOptions,
     FaceRecognitionOptions,
@@ -91,7 +92,7 @@ class TestBase:
     def test_sets_default_cache_dir(self) -> None:
         encoder = OpenClipTextualEncoder("ViT-B-32__openai")
 
-        assert encoder.cache_dir == Path(settings.cache_folder) / "clip" / "ViT-B-32__openai"
+        assert encoder.cache_dir == Path(settings.cache_folder) / "clip" / "ViT-B-32__openai" / "v2"
 
     def test_sets_cache_dir_kwarg(self) -> None:
         cache_dir = Path("/test_cache")
@@ -494,7 +495,6 @@ class TestOrtSessions:
             {
                 "device_type": "GPU.0",
                 "cache_dir": "/cache/ViT-B-32__openai/textual/openvino/12.71.4-128eu/batch1",
-                "precision": "FP32",
             },
             {"arena_extend_strategy": "kSameAsRequested"},
         ]
@@ -529,7 +529,7 @@ class TestOrtSessions:
         ort_sessions(model_path, providers=["OpenVINOExecutionProvider"])
 
         assert given_options(ort_session) == [
-            {"device_type": "CPU", "cache_dir": "/cache/ViT-B-32__openai/openvino/batch1", "precision": "FP32"}
+            {"device_type": "CPU", "cache_dir": "/cache/ViT-B-32__openai/openvino/batch1"}
         ]
 
     def test_sets_provider_options_for_cuda(self, ort_session: mock.Mock) -> None:
@@ -820,11 +820,11 @@ class TestPreparedGraphs:
 
         prepare_module.prepare(spec)
 
-        assert session.call_args.args == (spec.model_path.as_posix(),)
+        assert session.call_args.args == ((tmp_path / "coreml" / "model_fp16.onnx").as_posix(),)
         assert (
             session.call_args.kwargs["provider_options"][0]["ModelCacheDirectory"] == (tmp_path / "coreml").as_posix()
         )
-        assert fresh(spec) == spec.model_path
+        assert fresh(spec) == tmp_path / "coreml" / "model_fp16.onnx"
 
     def test_rewrites_only_the_exports_the_rewriter_was_written_for(
         self, tmp_path: Path, mocker: MockerFixture
@@ -833,6 +833,7 @@ class TestPreparedGraphs:
         apply.side_effect = lambda source, plan: source.with_name("model.rw-abc.onnx")
         spec = graph_spec(linear_graph(tmp_path), ["CUDAExecutionProvider"])
 
+        mocker.patch.object(settings, "model_revision", "main")
         assert prepare_module.rewritten(spec, spec.model_path) == spec.model_path
         mocker.patch.object(settings, "model_revision", "v2")
         assert prepare_module.rewritten(spec, spec.model_path) == tmp_path / "model.rw-abc.onnx"
@@ -1663,7 +1664,7 @@ def ort_sessions(
 
 def expected_landmarks(cell_x: int, cell_y: int) -> np.ndarray:
     cx, cy = cell_x * 8, cell_y * 8
-    return (np.tile([cx, cy], 5) + np.arange(10) * 8).reshape(5, 2).astype(np.float32)
+    return (np.tile(np.array([cx, cy], dtype=np.int64), 5) + np.arange(10) * 8).reshape(5, 2).astype(np.float32)
 
 
 class TestFaceRecognition:
@@ -1937,6 +1938,7 @@ class TestOcr:
         self, tmp_path: Path, snapshot_download: mock.Mock, mocker: MockerFixture
     ) -> None:
         fetch = mocker.patch("rapidocr.utils.download_file.DownloadFile.run")
+        mocker.patch.object(settings, "model_revision", "main")
 
         TextRecognizer("EN__PP-OCRv5_mobile", cache_dir=tmp_path).download()
 
@@ -2107,6 +2109,27 @@ class TestOcr:
         text_recognizer = TextRecognizer("PP-OCRv5_mobile", cache_dir="test_cache")
 
         assert {shape.batch for shape in text_recognizer.shape_policy.dims} == {1, 6}
+
+
+class TestDecodePil:
+    @pytest.mark.parametrize(
+        ("jxl", "pixel"),
+        [
+            pytest.param("ff0a4140240800010048004b188b1558bd86abff00a2f9e304806e5701", (200, 100, 100), id="srgb"),
+            pytest.param("ff0a4140402637020800010048004b188b1558bd86abff00a2f9e304806e5701", (215, 93, 97), id="p3"),
+            pytest.param(
+                "ff0a41041090478f381c0000000002080001003c004b188b15805dd6ff0028529e9aa000", (187, 187, 187), id="pq"
+            ),
+            pytest.param(
+                "ff0a410410906720d0630000000008080001003c004b188b15805dd6ff0028529e9aa000", (115, 115, 115), id="hlg"
+            ),
+        ],
+    )
+    def test_converts_to_srgb_once(self, jxl: str, pixel: tuple[int, int, int]) -> None:
+        image = decode_pil(bytes.fromhex(jxl))
+
+        assert image.getpixel((0, 0)) == pixel
+        assert decode_pil(image) is image
 
 
 def stub_model() -> mock.MagicMock:

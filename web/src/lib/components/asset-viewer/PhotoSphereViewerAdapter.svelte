@@ -11,6 +11,7 @@
     Viewer,
     events,
     type AdapterConstructor,
+    type PanoDataProvider,
     type PluginConstructor,
   } from '@photo-sphere-viewer/core';
   import '@photo-sphere-viewer/core/index.css';
@@ -19,7 +20,7 @@
   import { ResolutionPlugin } from '@photo-sphere-viewer/resolution-plugin';
   import { SettingsPlugin } from '@photo-sphere-viewer/settings-plugin';
   import '@photo-sphere-viewer/settings-plugin/index.css';
-  import { escape } from 'lodash-es';
+  import { escape, isNil } from 'lodash-es';
   import { onDestroy, onMount } from 'svelte';
 
   // Adapted as well as possible from classlist 'border-solid border-white border-3 rounded-lg'
@@ -170,6 +171,17 @@
     viewer?.animate({ zoom: assetViewerManager.zoom > 1 ? 50 : 83.3, speed: 250 });
   };
 
+  const getPanoData = <T extends { poseHeading?: number | null; initialHeading?: number | null }>(
+    _: HTMLImageElement,
+    xmpData?: T,
+  ) => {
+    if (!xmpData || isNil(xmpData.initialHeading) || !isNil(xmpData.poseHeading)) {
+      return xmpData;
+    }
+
+    return { ...xmpData, poseHeading: 180 };
+  };
+
   let hasChangedResolution: boolean = false;
   onMount(() => {
     if (!container) {
@@ -206,6 +218,7 @@
         ...plugins,
       ],
       container,
+      panoData: getPanoData as PanoDataProvider,
       touchmoveTwoFingers: false,
       mousewheelCtrlKey: false,
       navbar,

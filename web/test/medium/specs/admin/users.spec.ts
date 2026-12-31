@@ -20,7 +20,7 @@ test.describe('user administration', () => {
     await expect(page).toHaveTitle(/admin\.user_management/);
     await expect(page.getByText(data.user.email)).toBeVisible();
 
-    await app.admin.users.createUserButton.click();
+    await app.admin.users.createUserLink.click();
     await expect(page).toHaveURL(Route.newUser());
     await form.emailInput.fill('user@immich.cloud');
     await form.passwordInput.fill('password');

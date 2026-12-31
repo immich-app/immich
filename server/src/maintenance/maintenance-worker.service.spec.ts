@@ -17,7 +17,9 @@ describe(MaintenanceWorkerService.name, () => {
 
   beforeEach(() => {
     mocks = getMocks();
-    moduleRefMock = { get: vitest.fn() };
+    moduleRefMock = {
+      get: vitest.fn().mockReturnValue({ withLeadershipPaused: (work: () => Promise<unknown>) => work() }),
+    };
     maintenanceWebsocketRepositoryMock = automock(MaintenanceWebsocketRepository, {
       args: [mocks.logger],
       strict: false,

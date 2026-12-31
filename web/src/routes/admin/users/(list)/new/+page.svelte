@@ -52,7 +52,19 @@
 
     await executeMutation(
       createUserAdminMutation,
-      [{ userAdminCreateDto: { email, password, shouldChangePassword, name, quotaSizeInBytes, notify, isAdmin } }],
+      [
+        {
+          userAdminCreateDto: {
+            email,
+            password: password || undefined,
+            shouldChangePassword,
+            name,
+            quotaSizeInBytes,
+            notify,
+            isAdmin,
+          },
+        },
+      ],
       { onSuccess: (user) => void goto(Route.viewUser(user), { replaceState: true }) },
     );
 

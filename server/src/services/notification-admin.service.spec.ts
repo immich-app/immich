@@ -2,7 +2,6 @@ import { SystemConfig, defaults } from 'src/dtos/config.dto.js';
 import { EmailTemplate } from 'src/repositories/email.repository.js';
 import { Resource } from 'src/resource-paths.js';
 import { NotificationAdminService } from 'src/services/notification-admin.service.js';
-import { NotificationService } from 'src/services/notification.service.js';
 import { AuthFactory } from 'test/factories/auth.factory.js';
 import { UserFactory } from 'test/factories/user.factory.js';
 import { notificationStub } from 'test/fixtures/notification.stub.js';
@@ -12,6 +11,7 @@ import { ServiceMocks, expectResourceEvents, newTestService } from 'test/utils.j
 const smtpTransport = Object.freeze<SystemConfig>({
   ...defaults,
   notifications: {
+    ...defaults.notifications,
     smtp: {
       ...defaults.notifications.smtp,
       enabled: true,
@@ -27,12 +27,12 @@ const smtpTransport = Object.freeze<SystemConfig>({
   },
 });
 
-describe(NotificationService.name, () => {
-  let sut: NotificationService;
+describe(NotificationAdminService.name, () => {
+  let sut: NotificationAdminService;
   let mocks: ServiceMocks;
 
   beforeEach(() => {
-    ({ sut, mocks } = newTestService(NotificationService));
+    ({ sut, mocks } = newTestService(NotificationAdminService));
   });
 
   it('should work', () => {
@@ -46,10 +46,10 @@ describe(NotificationService.name, () => {
 
     it('should throw error if smtp validation fails', async () => {
       mocks.user.get.mockResolvedValue(userStub.admin);
-      mocks.email.verifySmtp.mockRejectedValue('');
+      mocks.email.verifySmtp.mockRejectedValue(new Error('getaddrinfo ENOTFOUND smtp.example.com'));
 
       await expect(sut.sendTestEmail('', smtpTransport.notifications.smtp)).rejects.toThrow(
-        'Failed to verify SMTP configuration',
+        'Failed to verify SMTP configuration: getaddrinfo ENOTFOUND smtp.example.com',
       );
     });
 
@@ -120,6 +120,8 @@ describe(NotificationAdminService.name, () => {
   let sut: NotificationAdminService;
   let mocks: ServiceMocks;
 
+  const apprise = { ...defaults.notifications.apprise, enabled: true, url: 'http://apprise:8000', configId: 'immich' };
+
   beforeEach(() => {
     ({ sut, mocks } = newTestService(NotificationAdminService));
   });
@@ -132,6 +134,23 @@ describe(NotificationAdminService.name, () => {
       await sut.create(AuthFactory.create(admin), { userId: recipient.id, title: 'Hello' });
 
       expectResourceEvents(mocks, { userIds: [recipient.id], changed: [Resource.notifications()] });
+    });
+  });
+
+  describe('sendTestApprise', () => {
+    it('checks the connection without sending anything', async () => {
+      mocks.apprise.verify.mockResolvedValue();
+
+      await expect(sut.sendTestApprise(apprise)).resolves.toBeUndefined();
+
+      expect(mocks.apprise.verify).toHaveBeenCalledWith(expect.objectContaining({ url: 'http://apprise:8000' }));
+      expect(mocks.apprise.notify).not.toHaveBeenCalled();
+    });
+
+    it('reports a failed verification as a bad request', async () => {
+      mocks.apprise.verify.mockRejectedValue(new Error('Authentication failed'));
+
+      await expect(sut.sendTestApprise(apprise)).rejects.toThrow('Apprise check failed: Authentication failed');
     });
   });
 });

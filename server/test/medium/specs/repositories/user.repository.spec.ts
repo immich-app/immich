@@ -35,4 +35,18 @@ describe(UserRepository.name, () => {
       expect(adminIds.toSorted()).toEqual([admin1.id, admin2.id].toSorted());
     });
   });
+
+  describe('syncUsage', () => {
+    it('should count assets and uploads in progress', async () => {
+      const { ctx, sut } = setup();
+      const { user } = await ctx.newUser();
+      const { asset } = await ctx.newAsset({ ownerId: user.id });
+      await ctx.newExif({ assetId: asset.id, fileSizeInByte: 100 });
+      await ctx.newUpload({ ownerId: user.id, size: 50 });
+
+      await sut.syncUsage(user.id);
+
+      await expect(sut.get(user.id, {})).resolves.toEqual(expect.objectContaining({ quotaUsageInBytes: 150 }));
+    });
+  });
 });

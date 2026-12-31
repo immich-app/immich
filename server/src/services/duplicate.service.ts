@@ -410,7 +410,7 @@ export class DuplicateService extends BaseService {
     await this.duplicateRepository.merge({
       targetId: targetDuplicateId,
       assetIds: assetIdsToUpdate,
-      sourceIds: duplicateIds,
+      sourceIds: duplicateIds.filter((id) => id !== targetDuplicateId),
     });
     return assetIdsToUpdate;
   }

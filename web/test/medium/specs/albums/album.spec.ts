@@ -83,6 +83,16 @@ const openSharedAlbumOptions = async (page: Page, data: MockData, app: App) => {
   return { album, viewer };
 };
 
+const addAlbumOfOtherUser = (data: MockData, role: 'editors' | 'viewers') => {
+  const owner = factory.user();
+  const ownerAsset = factory.asset({ ownerId: owner.id });
+  const ownAsset = factory.asset();
+  const album = factory.album({ albumUsers: factory.albumUsers({ owner, [role]: [data.user] }) });
+  data.addAssets([ownerAsset, ownAsset]);
+  data.addAlbums(album).addToAlbum(album.id, [ownerAsset, ownAsset]);
+  return { album, ownerAsset, ownAsset };
+};
+
 test('cancelling the asset picker keeps the new album', async ({ page, data, api, app }) => {
   data.addTimeline({ years: 1 });
   await page.goto(Route.albums());
@@ -123,6 +133,39 @@ test('removing an asset updates the summary and closes the gap in the timeline',
   await expect.poll(() => app.timeline.position(second)).toEqual(firstPosition);
   await expect(app.album.summary).toContainText('Jun 10, 2026');
   expect(api.removeAssetFromAlbum).toHaveBeenCalledWith({ params: { id: album.id }, body: { ids: [first.id] } });
+});
+
+test('an editor removes an asset of the owner from the timeline', async ({ page, data, api, app }) => {
+  const { album, ownerAsset } = addAlbumOfOtherUser(data, 'editors');
+  await page.goto(Route.viewAlbum({ id: album.id }));
+  await app.timeline.select(ownerAsset);
+
+  await app.timeline.selectionBar.removeFromAlbum();
+
+  await expect(app.timeline.thumbnail(ownerAsset)).toHaveCount(0);
+  expect(api.removeAssetFromAlbum).toHaveBeenCalledWith({ params: { id: album.id }, body: { ids: [ownerAsset.id] } });
+});
+
+test('an editor removes an asset of the owner from the viewer', async ({ page, data, api, app }) => {
+  const { album, ownerAsset, ownAsset } = addAlbumOfOtherUser(data, 'editors');
+  await page.goto(Route.viewAlbumAsset({ albumId: album.id, assetId: ownerAsset.id }));
+  await app.viewer.waitForAsset(ownerAsset);
+
+  await app.viewer.removeFromAlbum();
+
+  await app.viewer.waitForAsset(ownAsset);
+  expect(api.removeAssetFromAlbum).toHaveBeenCalledWith({ params: { id: album.id }, body: { ids: [ownerAsset.id] } });
+});
+
+test('a viewer cannot remove their own asset', async ({ page, data, app }) => {
+  const { album, ownAsset } = addAlbumOfOtherUser(data, 'viewers');
+  await page.goto(Route.viewAlbum({ id: album.id }));
+  await app.timeline.select(ownAsset);
+
+  await app.timeline.selectionBar.menuButton.click();
+
+  await expect(app.timeline.selectionBar.menuItem('download')).toBeVisible();
+  await expect(app.timeline.selectionBar.menuItem('remove_from_album')).toHaveCount(0);
 });
 
 test('map stays open after viewing an asset from a marker and going back', async ({ page, data, app }) => {

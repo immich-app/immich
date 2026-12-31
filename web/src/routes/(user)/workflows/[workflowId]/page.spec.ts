@@ -63,7 +63,7 @@ describe('workflow page', () => {
     api.on({
       updateWorkflow: async () => {
         await failed.promise;
-        return { status: 500, json: { message: 'Server error', statusCode: 500 } };
+        return { status: 500, json: { message: 'Server error' } };
       },
     });
     await render(Page, load);

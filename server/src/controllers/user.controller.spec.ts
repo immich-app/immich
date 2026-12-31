@@ -75,5 +75,24 @@ describe(UserController.name, () => {
         ]),
       );
     });
+
+    it.each(['all', 'ALL', 'family, kids', 'family kids', 'family!'])(
+      'should reject the apprise tag "%s"',
+      async (tag) => {
+        const { status } = await request(ctx.getHttpServer())
+          .put(`/users/me/preferences`)
+          .set('Authorization', `Bearer token`)
+          .send({ appriseNotifications: { tag } });
+        expect(status).toBe(400);
+      },
+    );
+
+    it.each(['', 'family', 'kids_2', 'all-users'])('should accept the apprise tag "%s"', async (tag) => {
+      const { status } = await request(ctx.getHttpServer())
+        .put(`/users/me/preferences`)
+        .set('Authorization', `Bearer token`)
+        .send({ appriseNotifications: { tag } });
+      expect(status).toBe(200);
+    });
   });
 });

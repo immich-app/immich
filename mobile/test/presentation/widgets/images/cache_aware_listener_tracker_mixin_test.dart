@@ -179,5 +179,22 @@ void main() {
       cache.clear();
       expect(completer.wasCancelled, isTrue);
     });
+
+    testWidgets('removing the same listener twice does not cancel while the UI still listens', (tester) async {
+      final completer = TestImageCompleter(hadInitialImage: false);
+      final key = Object();
+      final otherListener = ImageStreamListener((_, _) {});
+
+      final stream = cache.putIfAbsent(key, () => completer)!;
+      stream.addListener(uiListener);
+      stream.addListener(otherListener);
+
+      stream.removeListener(otherListener);
+      stream.removeListener(otherListener);
+      expect(completer.wasCancelled, isFalse);
+
+      stream.removeListener(uiListener);
+      expect(completer.wasCancelled, isTrue);
+    });
   });
 }

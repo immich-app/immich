@@ -151,7 +151,7 @@ export class PluginRepository {
         .insertInto('plugin')
         .values(dto)
         .onConflict((oc) =>
-          oc.columns(['name', 'version']).doUpdateSet((eb) => ({
+          oc.column('name').doUpdateSet((eb) => ({
             title: eb.ref('excluded.title'),
             description: eb.ref('excluded.description'),
             author: eb.ref('excluded.author'),

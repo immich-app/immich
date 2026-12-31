@@ -32,7 +32,7 @@ export const createHandlers = (data: MockData): Handlers => {
     getAdminStorageTemplateOptions: () => ({ json: data.storageTemplateOptions }),
     previewStorageTemplate: ({ body }) => ({ json: { preview: data.previewStorageTemplate(body.template) } }),
     sendTestEmailAdmin: () => ({ json: { messageId: 'test-message-id' } }),
-    getServerFeatures: () => ({ json: data.serverFeatures }),
+    sendTestAppriseAdmin: () => ({ status: 204 }),
     getAboutInfo: () => ({ json: data.aboutInfo }),
     getStorage: () => ({ json: data.storage }),
     getVersionHistory: () => ({ json: data.versionHistory }),
@@ -59,7 +59,11 @@ export const createHandlers = (data: MockData): Handlers => {
     getMyPreferences: () => ({ json: data.getPreferences() }),
     updateMyPreferences: ({ body }) => ({ json: data.updatePreferences(body) }),
     getAuthStatus: () => ({ json: data.getAuthStatus() }),
-    login: () => ({ status: 201, json: data.loginResponse() }),
+    login: () => ({
+      status: 201,
+      json: data.loginResponse(),
+      headers: { 'Set-Cookie': 'immich_is_authenticated=true; Path=/' },
+    }),
     logout: () => ({ json: { successful: true, redirectUri: '/auth/login' } }),
     signUpAdmin: ({ body }) => ({ status: 201, json: data.signUpAdmin(body) }),
     changePassword: () => ({ json: data.changePassword() }),
@@ -263,6 +267,24 @@ export const createHandlers = (data: MockData): Handlers => {
     },
     deleteTag: ({ params }) => (data.deleteTag(params.id) ? { status: 204 } : notFound),
     bulkTagAssets: ({ body }) => ({ json: { count: data.tagAssets(body.assetIds, body.tagIds) } }),
+    queryTagsForAssets: ({ body }) => ({
+      json: data.tagList().flatMap((tag) => {
+        const assetIds = body.assetIds.filter((id) => data.getAsset(id)?.tags?.some(({ id }) => id === tag.id));
+        return assetIds.length > 0 ? { tagId: tag.id, assetIds } : [];
+      }),
+    }),
+    bulkUntagAssets: ({ body }) => ({
+      json: {
+        count: new Set(
+          body.tagIds.flatMap((id) =>
+            data
+              .untagAssets(id, body.assetIds)
+              .filter(({ success }) => success)
+              .map(({ id }) => id),
+          ),
+        ).size,
+      },
+    }),
     untagAssets: ({ params, body }) => ({ json: data.untagAssets(params.id, body.ids) }),
     getSearchSuggestions: ({ params }) => ({ json: data.searchSuggestions(params) as string[] }),
 
@@ -349,6 +371,7 @@ export const createHandlers = (data: MockData): Handlers => {
       data.removeUserFromAlbum(params.id, params.userId) ? { status: 204 } : notFound,
     updateAlbumUser: ({ params, body }) =>
       data.updateAlbumUser(params.id, params.userId, body.role) ? { status: 200 } : notFound,
+    getAlbumContributions: ({ params }) => ({ json: data.albumContributions(params.id) }),
     getAlbumMapMarkers: ({ params }) => ({ json: data.mapMarkers(params.id) }),
     getMapMarkers: () => ({ json: data.mapMarkers() }),
     reverseGeocode: () => ({ json: [] }),

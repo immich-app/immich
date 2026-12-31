@@ -1,7 +1,6 @@
 <script lang="ts">
   import emptyFoldersUrl from '#lib/assets/empty-folders.svg';
   import AdminCard from '#lib/components/AdminCard.svelte';
-  import TableButton from '#lib/components/TableButton.svelte';
   import AdminPageLayout from '#lib/components/layouts/AdminPageLayout.svelte';
   import ServerStatisticsCard from '#lib/components/server-statistics/ServerStatisticsCard.svelte';
   import EmptyPlaceholder from '#lib/components/shared-components/EmptyPlaceholder.svelte';
@@ -15,7 +14,7 @@
     getLibraryFolderActions,
   } from '#lib/services/library.service.ts';
   import { getBytesWithUnit } from '#lib/utils/byte-units.ts';
-  import { Code, CommandPaletteDefaultProvider, Container, Heading, modalManager } from '@immich/ui';
+  import { ActionButton, Code, CommandPaletteDefaultProvider, Container, Heading, modalManager } from '@immich/ui';
   import { mdiCameraIris, mdiChartPie, mdiFilterMinusOutline, mdiFolderOutline, mdiPlayCircle } from '@mdi/js';
   import { t } from 'svelte-i18n';
   import type { LayoutProps } from './$types';
@@ -68,8 +67,8 @@
                     <Code>{folder}</Code>
                   </td>
                   <td class="flex justify-end gap-2">
-                    <TableButton action={Edit} />
-                    <TableButton action={Delete} />
+                    <ActionButton action={Edit} variant="filled" color="primary" />
+                    <ActionButton action={Delete} variant="filled" color="primary" />
                   </td>
                 </tr>
               {/each}
@@ -88,8 +87,8 @@
                   <Code>{exclusionPattern}</Code>
                 </td>
                 <td class="flex justify-end gap-2">
-                  <TableButton action={Edit} />
-                  <TableButton action={Delete} />
+                  <ActionButton action={Edit} variant="filled" color="primary" />
+                  <ActionButton action={Delete} variant="filled" color="primary" />
                 </td>
               </tr>
             {/each}

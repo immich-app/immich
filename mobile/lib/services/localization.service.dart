@@ -11,14 +11,14 @@ Future<bool> loadTranslations() async {
   await EasyLocalizationController.initEasyLocation();
 
   final controller = EasyLocalizationController(
-    supportedLocales: locales.values.toList(),
+    supportedLocales: supportedLocales,
     useFallbackTranslations: true,
     saveLocale: true,
     assetLoader: const CodegenLoader(),
     path: translationsPath,
     useOnlyLangCode: false,
     onLoadError: (e) => dPrint(() => e.toString()),
-    fallbackLocale: locales.values.first,
+    fallbackLocale: defaultLocale,
   );
 
   await controller.loadTranslations();
