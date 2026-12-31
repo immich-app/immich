@@ -76,39 +76,39 @@ checksum = "sha256:d8e2b5977e09082c6440f89dc1aa887b94c8fbcc3b39222797046295a3f68
 url = "https://storage.googleapis.com/flutter_infra_release/releases/stable/windows/flutter_windows_3.47.9-stable.zip"
 
 [[tools."aqua:vale-cli/vale"]]
-version = "3.32.0"
+version = "3.33.2"
 backend = "aqua:vale-cli/vale"
-specifiers = ["3.32.0"]
+specifiers = ["3.33.2"]
 
 [tools."aqua:vale-cli/vale"."platforms.linux-arm64"]
-checksum = "sha256:5c51964e2cdac552a960603a66f08a9bc117843761dbafc579aa701390bfe7f3"
+checksum = "sha256:d2f15f127f6d495267775ca8ae86911adedff5f55792d53711470132ed933e69"
 checksum_source = "mise-versions"
-url = "https://github.com/vale-cli/vale/releases/download/v3.32.0/vale_3.32.0_Linux_arm64.tar.gz"
-url_api = "https://api.github.com/repos/vale-cli/vale/releases/assets/887422969"
+url = "https://github.com/vale-cli/vale/releases/download/v3.33.2/vale_3.33.2_Linux_arm64.tar.gz"
+url_api = "https://api.github.com/repos/vale-cli/vale/releases/assets/947049225"
 
 [tools."aqua:vale-cli/vale"."platforms.linux-x64"]
-checksum = "sha256:2ef171fe912ba94b3d0c41460920140484704c78d5fcb21207b7279938124252"
+checksum = "sha256:ef04b950da574cc8eda6bc51293e49efae84026a6a8df7928a7f8ca0333af706"
 checksum_source = "mise-versions"
-url = "https://github.com/vale-cli/vale/releases/download/v3.32.0/vale_3.32.0_Linux_64-bit.tar.gz"
-url_api = "https://api.github.com/repos/vale-cli/vale/releases/assets/887423066"
+url = "https://github.com/vale-cli/vale/releases/download/v3.33.2/vale_3.33.2_Linux_64-bit.tar.gz"
+url_api = "https://api.github.com/repos/vale-cli/vale/releases/assets/947049215"
 
 [tools."aqua:vale-cli/vale"."platforms.macos-arm64"]
-checksum = "sha256:890a9d03d22e3552f5086f456f6f9e87dd4d50ffb77619a113fe3410c32be260"
+checksum = "sha256:a233d15282f7853ec3ffe6803ba6343e9c1278446e899a755cc4b01fe44b017e"
 checksum_source = "mise-versions"
-url = "https://github.com/vale-cli/vale/releases/download/v3.32.0/vale_3.32.0_macOS_arm64.tar.gz"
-url_api = "https://api.github.com/repos/vale-cli/vale/releases/assets/887422966"
+url = "https://github.com/vale-cli/vale/releases/download/v3.33.2/vale_3.33.2_macOS_arm64.tar.gz"
+url_api = "https://api.github.com/repos/vale-cli/vale/releases/assets/947049227"
 
 [tools."aqua:vale-cli/vale"."platforms.macos-x64"]
-checksum = "sha256:5d4532d2b4c8afa52631c51b4609683a64f4eef6d5890db809cc0d3dc8d650f5"
+checksum = "sha256:a04a27ebb579c58e6d33e283ad56a85bd01d695c2e1d5b8aa0c2b1594505ecb5"
 checksum_source = "mise-versions"
-url = "https://github.com/vale-cli/vale/releases/download/v3.32.0/vale_3.32.0_macOS_64-bit.tar.gz"
-url_api = "https://api.github.com/repos/vale-cli/vale/releases/assets/887422967"
+url = "https://github.com/vale-cli/vale/releases/download/v3.33.2/vale_3.33.2_macOS_64-bit.tar.gz"
+url_api = "https://api.github.com/repos/vale-cli/vale/releases/assets/947049221"
 
 [tools."aqua:vale-cli/vale"."platforms.windows-x64"]
-checksum = "sha256:7d2015ac2e57b0b603b9d2ff36f4b8c6dbca082196902885cb4b926a29a93cb7"
+checksum = "sha256:ea161253a39e6a05c4d2fe3989a55e6a7b65248db5e4efff6eb2dfe53a915bb5"
 checksum_source = "mise-versions"
-url = "https://github.com/vale-cli/vale/releases/download/v3.32.0/vale_3.32.0_Windows_64-bit.zip"
-url_api = "https://api.github.com/repos/vale-cli/vale/releases/assets/887423075"
+url = "https://github.com/vale-cli/vale/releases/download/v3.33.2/vale_3.33.2_Windows_64-bit.zip"
+url_api = "https://api.github.com/repos/vale-cli/vale/releases/assets/947049465"
 
 [[tools."conda:nasm"]]
 version = "2.16.03"
