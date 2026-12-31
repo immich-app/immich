@@ -1,32 +1,24 @@
 # Infrastructure Layer
 
-This directory contains the infrastructure layer of Immich. The infrastructure layer is responsible for the implementation details of the app. It includes data sources, APIs, and other external dependencies.
+Infrastructure contains concrete adapters around external systems and storage. It implements the
+interfaces that the rest of the app consumes through providers.
 
 ## Structure
 
-- **[Repositories](./repositories/)**: These are the actual implementation of the domain interfaces. A single interface might have multiple implementations.
-- **[Utils](./utils/)**: These are utility classes and functions specific to infrastructure implementations.
+- `repositories/`: platform-backed repositories.
+- `loaders/`: loading adapters used by repositories and services.
+- `utils/`: helpers specific to concrete infrastructure implementations.
 
-```
-infrastructure/
-├── repositories/
-│   └── user.repository.dart
-└── utils/
-    └── user.converter.dart
-```
+New data access belongs under `lib/data/` (Drift database, local stores, and server API clients).
+Repositories in this directory are migrated to `lib/data/` incrementally; the two locations coexist
+during migration.
 
-> **Note:** The Drift schema, the database class, and the server API base moved to
-> [`lib/data/`](../data/README.md). Repositories here are migrating there one entity at a
-> time; new data access should be added under `lib/data/`.
+## Dependency rule
 
-## Usage
+New infrastructure code must not depend on presentation code under `lib/presentation/`, `lib/pages/`,
+`lib/widgets/`, or `lib/routing/`. Presentation code reaches infrastructure through Riverpod
+providers.
 
-The infrastructure layer provides concrete implementations of repository interfaces defined in the domain layer. These implementations are exposed through Riverpod providers in the root `providers` directory.
-
-```dart
-// In domain/services/user.service.dart
-final userRepository = ref.watch(userRepositoryProvider);
-final user = await userRepository.getUser(userId);
-```
-
-The domain layer should never directly instantiate repository implementations, but instead receive them through dependency injection.
+Domain services must not gain new imports of concrete infrastructure types. Existing imports are
+tracked by `mobile/scripts/domain_import_allowlist.json` and enforced by `mise //mobile:quality:repo`.
+See [Quality metrics](../../../docs/docs/developer/quality.md) for the scorecard and migration rules.

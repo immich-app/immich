@@ -1,76 +1,64 @@
-# Immich Mobile Application - Flutter
+# Immich Mobile
 
-The Immich mobile app is a Flutter-based solution leveraging the Drift (SQLite) database for local storage and Riverpod for state management. This structure optimizes functionality and maintainability, allowing for efficient development and robust performance.
+Flutter client for the self-hosted Immich photo and video library. It uses Riverpod for state, Drift
+for local SQLite storage, auto_route for navigation, pigeon for platform channels, and the Rust core
+in [`../native/`](../native/README.md).
+
+Product goals and behavior belong to the [Immich documentation](https://docs.immich.app/). Engineering
+quality targets and the scorecard are documented in
+[Quality metrics](../docs/docs/developer/quality.md).
 
 ## Setup
 
-See [setup](https://docs.immich.app/developer/setup) for how to set up the mobile build environment.
+See [setup](https://docs.immich.app/developer/setup) for the mobile build environment.
 
-## Static Analysis
+## Architecture
 
-The following checks of static analysis must pass for a contribution to the mobile app to be valid:
+New code follows the target layering:
+
+1. `lib/domain/`: models, business rules, services, and utilities. New domain code must not depend on
+   presentation, routing, providers, or repository implementations. See the
+   [domain README](lib/domain/README.md).
+2. `lib/data/`: Drift database, local stores, and server API clients. Add new data access here.
+3. `lib/infrastructure/`: concrete repositories, loaders, and adapters. See the
+   [infrastructure README](lib/infrastructure/README.md).
+4. `lib/presentation/`: pages and widgets. Riverpod providers in `lib/providers/` wire the layers.
+
+`lib/data/`, `lib/domain/`, `lib/infrastructure/`, and `lib/presentation/` are the target structure.
+Directories such as `lib/pages/`, `lib/widgets/`, `lib/models/`, `lib/services/`, `lib/repositories/`,
+`lib/entities/`, `lib/constants/`, `lib/extensions/`, and `lib/utils/` contain legacy code that is
+migrated incrementally. Place platform-channel interfaces and generated bindings in `lib/platform/`,
+route configuration in `lib/routing/`, and generated code in `lib/generated/`; never edit generated
+files by hand.
+
+Migration is not complete: 63 existing imports in 25 domain files cross the target boundary. They are
+recorded in `mobile/scripts/domain_import_allowlist.json`; the count must not grow, and stale entries
+must be removed. The limit is a debt ratchet, not a claim that the layer is clean.
+
+## Code generation
+
+Run `mise //mobile:codegen` after pulling or switching branches. Generated Dart, pigeon bindings,
+translations, and router code are git-ignored or marked generated; never edit them manually.
+
+## Checks
+
+Run from the repository root:
 
 ```bash
-dart format lib
-dart analyze
-dart run custom_lint
-dcm analyze lib
+mise //mobile:format
+mise //mobile:analyze
+mise //mobile:test
+mise //mobile:quality:repo
 ```
 
-[DCM](https://dcm.dev/) is a vendor tool that needs to be downloaded manually to run locally.
-Immich was provided an open source license.
-To use it, it is important that you do not have an active free tier license (can be verified with `dcm license`).
-If you have write-access to the Immich repository directly, running dcm in your clone should just work.
-If you are working on a clone of a fork, you need to connect to the main Immich repository as remote first:
+`mise //mobile:analyze` runs `dart analyze --fatal-infos` and DCM with fatal style and warning
+diagnostics. `mise //mobile:quality:repo` checks documentation integrity, architecture boundaries,
+localization assets, OpenAPI structural integrity, and private-key hygiene, and runs the checker's
+own tests.
+
+[DCM](https://dcm.dev/) requires a license. Do not use an active free-tier license. A clone of a fork
+must add the upstream repository as a remote for DCM license resolution:
 
 ```bash
 git remote add immich git@github.com:immich-app/immich.git
 ```
-
-## Immich-Flutter Directory Structure
-
-Below are the directory inside the `lib` directory:
-
-- `constants`: Store essential constants utilized across the application, like colors and locale.
-
-- `extensions`: Extensions enhancing various existing functionalities within the app, such as asset_extensions.dart, string_extensions.dart, and more.
-
-- `module_template`: Provides a template structure for different modules within the app, including subdivisions like models, providers, services, UI, and views.
-
-  - `models`: Placeholder for storing module-specific models.
-  - `providers`: Section to define module-specific Riverpod providers.
-  - `services`: Houses services tailored to the module's functionality.
-  - `ui`: Contains UI components and widgets for the module.
-  - `views`: Placeholder for module-specific views.
-
-- `modules`: Organizes different functional modules of the app, each containing subdivisions for models, providers, services, UI, and views. This structure promotes modular development and scalability.
-
-- `routing`: Includes guards like auth_guard.dart, backup_permission_guard.dart, and routers like router.dart and router.gr.dart for streamlined navigation and permission management.
-
-- `shared`: cache, models, providers, services, ui, views: Encapsulates shared functionalities, such as caching mechanisms, common models, providers, services, UI components, and views accessible across the application.
-
-- `utils`: A collection of utility classes and functions catering to different app functionalities, including async_mutex.dart, bytes_units.dart, debounce.dart, migration.dart, and more.
-
-## Immich Architectural Pattern
-
-The Immich Flutter app embraces a well-defined architectural pattern inspired by the Model-View-ViewModel (MVVM) approach. This layout organizes modules for models, providers, services, UI, and views, creating a modular development approach that strongly emphasizes a clean separation of concerns.
-
-Please use the `module_template` provided to create a new module.
-
-### Architecture Breakdown
-
-Below is how your code needs to be structured:
-
-- Models: In Immich, Models are like the app's blueprint—they're essential for organizing and using information. Imagine them as containers that hold data the app needs to function. They also handle basic rules and logic for managing and interacting with this data across the app.
-
-- Providers (Riverpod): Providers in Immich are a bit like traffic managers. They help different parts of the app communicate and share information effectively. They ensure that the right data gets to the right places at the right time. These providers use Riverpod, a tool that helps with managing and organizing how the app's information flows. Everything related to the state goes here.
-
-- Services: Services are the helpful behind-the-scenes workers in Immich. They handle important tasks like handling network requests or managing other essential functions. These services work independently and focus on supporting the app's main functionalities.
-
-- UI: In Immich, the UI focuses solely on how things appear and feel without worrying about the app's complex inner workings. You can slot in your reusable widget here.
-
-- Views: Views use Providers to get the needed information and handle actions without dealing with the technical complexities behind the scenes. Normally Flutter's screen & pages goes here.
-
-## Contributing
-
-Please refer to the [architecture](https://docs.immich.app/developer/architecture/) for contributing to the mobile app!
