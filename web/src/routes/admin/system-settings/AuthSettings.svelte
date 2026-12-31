@@ -10,6 +10,8 @@
   import { unlinkAllOAuthAccountsAdminMutation } from '#lib/queries/auth-admin.query.ts';
   import { createPreloadedQuery, executeMutation } from '#lib/queries/client.ts';
   import { createAdminConfigField, getAdminConfigQuery } from '#lib/queries/config-admin.query.ts';
+  import { locale } from '#lib/stores/preferences.store.ts';
+  import { ByteUnit, convertFromBytes } from '#lib/utils/byte-units.ts';
   import { OAuthTokenEndpointAuthMethod } from '@immich/sdk';
   import { Button, IconButton, Link, Text, modalManager } from '@immich/ui';
   import { mdiPlus, mdiRestart, mdiTrashCanOutline } from '@mdi/js';
@@ -25,6 +27,12 @@
 
   const additionalDomainsField = createAdminConfigField(() => 'passkey.additionalDomains');
   const additionalDomainsDisabled = $derived(!configToEdit.passkey.enabled || additionalDomainsField.isLocked);
+
+  const quotaInGB = $derived(
+    typeof configToEdit.oauth.defaultStorageQuota === 'number'
+      ? convertFromBytes(configToEdit.oauth.defaultStorageQuota * 2 ** 30, ByteUnit.GB)
+      : null,
+  );
 
   const handleToggleOverride = () => {
     // click runs before bind
@@ -252,7 +260,16 @@
                 required={false}
                 disabled={!configToEdit.oauth.enabled}
                 isEdited={configToEdit.oauth.defaultStorageQuota !== config.oauth.defaultStorageQuota}
-              />
+              >
+                {#snippet trailingSnippet()}
+                  {#if quotaInGB !== null}
+                    <Text size="small" color="muted" class="whitespace-nowrap">
+                      {quotaInGB.toLocaleString($locale, { maximumFractionDigits: 2 })}
+                      {ByteUnit.GB}
+                    </Text>
+                  {/if}
+                {/snippet}
+              </SettingInputField>
 
               <SettingInputField
                 inputType={SettingInputFieldType.TEXT}

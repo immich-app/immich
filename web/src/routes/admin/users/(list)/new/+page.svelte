@@ -5,7 +5,7 @@
   import { createUserAdminMutation } from '#lib/queries/user-admin.query.ts';
   import { Route } from '#lib/route.ts';
   import { ByteUnit, convertToBytes } from '#lib/utils/byte-units.ts';
-  import { Field, FormModal, HelperText, Input, PasswordInput, Stack, Switch } from '@immich/ui';
+  import { Field, FormModal, HelperText, Input, NumberInput, PasswordInput, Stack, Switch } from '@immich/ui';
   import { t } from 'svelte-i18n';
   import { goto } from '$app/navigation';
 
@@ -27,10 +27,10 @@
   let notify = $state(true);
   let isAdmin = $state(false);
 
-  let quotaSize: string | undefined = $state();
+  let quotaSize: number | undefined = $state();
   let isCreatingUser = $state(false);
 
-  let quotaSizeInBytes = $derived(quotaSize === null ? null : convertToBytes(Number(quotaSize), ByteUnit.GiB));
+  let quotaSizeInBytes = $derived(typeof quotaSize === 'number' ? convertToBytes(quotaSize, ByteUnit.GB) : null);
   let quotaSizeWarning = $derived(quotaSizeInBytes && serverInfo && quotaSizeInBytes > serverInfo.diskSizeRaw);
 
   const passwordMismatch = $derived(password !== passwordConfirm && passwordConfirm.length > 0);
@@ -105,8 +105,8 @@
       <Input bind:value={name} />
     </Field>
 
-    <Field label={$t('admin.quota_size_gib')}>
-      <Input bind:value={quotaSize} type="number" placeholder={$t('unlimited')} min="0" step="1" />
+    <Field label={$t('admin.quota_size_gb')}>
+      <NumberInput bind:value={quotaSize} min="0" step="any" placeholder={$t('unlimited')} />
       {#if quotaSizeWarning}
         <HelperText color="danger">{$t('errors.quota_higher_than_disk_size')}</HelperText>
       {/if}

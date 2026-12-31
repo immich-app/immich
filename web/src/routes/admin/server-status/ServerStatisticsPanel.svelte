@@ -4,19 +4,8 @@
   import { getServerStatisticsQuery } from '#lib/queries/server-info.query.ts';
   import { searchUsersAdminQuery } from '#lib/queries/user-admin.query.ts';
   import { locale } from '#lib/stores/preferences.store.ts';
-  import { getBytesWithUnit } from '#lib/utils/byte-units.ts';
-  import {
-    Code,
-    FormatBytes,
-    Icon,
-    Table,
-    TableBody,
-    TableCell,
-    TableHeader,
-    TableHeading,
-    TableRow,
-    Text,
-  } from '@immich/ui';
+  import { getByteUnitString, getBytesWithUnit } from '#lib/utils/byte-units.ts';
+  import { Code, Icon, Table, TableBody, TableCell, TableHeader, TableHeading, TableRow, Text } from '@immich/ui';
   import { mdiCameraIris, mdiChartPie, mdiPlayCircle } from '@mdi/js';
   import { t } from 'svelte-i18n';
 
@@ -28,12 +17,7 @@
   const users = $derived(queries.users.data);
   const stats = $derived(queries.statistics.data);
 
-  const getStorageUsageWithUnit = (usage: number) => {
-    const TiB = 1024 ** 4;
-    return getBytesWithUnit(usage, usage > TiB ? 2 : 0);
-  };
-
-  const [storage, storageUnit] = $derived(stats ? getStorageUsageWithUnit(stats.usage) : [undefined, undefined]);
+  const [storage, storageUnit] = $derived(stats ? getBytesWithUnit(stats.usage) : [undefined, undefined]);
 
   // eslint-disable-next-line unicorn/no-unnecessary-parameters
   const zeros = (value: number, maxLength = 13) => {
@@ -99,14 +83,11 @@
           </div>
 
           <div class="relative flex text-center font-mono text-2xl font-medium">
-            {#if stats}
-              {const storageUsageWithUnit = $derived(getStorageUsageWithUnit(stats.usage))}
-              <span class="text-light-300">{zeros(storageUsageWithUnit[0])}</span><span class="text-primary">
-                {storageUsageWithUnit[0]}
-              </span>
+            {#if storage !== undefined}
+              <span class="text-light-300">{zeros(storage)}</span><span class="text-primary">{storage}</span>
 
               <div class="absolute -inset-e-1.5 -bottom-4">
-                <Code color="muted" class="font-mono text-xs font-light">{storageUsageWithUnit[1]}</Code>
+                <Code color="muted" class="font-mono text-xs font-light">{storageUnit}</Code>
               </div>
             {:else}
               <span class="shimmer-text text-gray-300 dark:text-gray-600">{zeros(0)}</span>
@@ -133,15 +114,15 @@
             {const userStats = $derived(getUserStats(user.id))}
             {#if userStats}
               <TableCell class="w-1/4">
-                {userStats.photos.toLocaleString($locale)} (<FormatBytes bytes={userStats.usagePhotos} />)
+                {userStats.photos.toLocaleString($locale)} ({getByteUnitString(userStats.usagePhotos, $locale)})
               </TableCell>
               <TableCell class="w-1/4">
-                {userStats.videos.toLocaleString($locale)} (<FormatBytes bytes={userStats.usageVideos} precision={0} />)
+                {userStats.videos.toLocaleString($locale)} ({getByteUnitString(userStats.usageVideos, $locale)})
               </TableCell>
               <TableCell class="w-1/4">
-                <FormatBytes bytes={userStats.usage} precision={0} />
+                {getByteUnitString(userStats.usage, $locale)}
                 {#if userStats.quotaSizeInBytes !== null}
-                  / <FormatBytes bytes={userStats.quotaSizeInBytes} precision={0} />
+                  / {getByteUnitString(userStats.quotaSizeInBytes, $locale)}
                 {/if}
                 <span class="text-primary">
                   {#if userStats.quotaSizeInBytes !== null && userStats.quotaSizeInBytes >= 0}

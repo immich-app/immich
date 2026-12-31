@@ -19,7 +19,7 @@
   import { getUserAdminActions } from '#lib/services/user-admin.service.ts';
   import { locale } from '#lib/stores/preferences.store.ts';
   import { createDateFormatter, findLocale } from '#lib/utils.ts';
-  import { getBytesWithUnit } from '#lib/utils/byte-units.ts';
+  import { getByteUnitString, getBytesWithUnit } from '#lib/utils/byte-units.ts';
   import {
     Alert,
     Badge,
@@ -33,7 +33,6 @@
     Meter,
     Stack,
     Text,
-    getByteUnitString,
   } from '@immich/ui';
   import {
     mdiAccountOutline,
@@ -69,8 +68,7 @@
   const heatmap = $derived(queries.heatmap.data);
   const usedBytes = $derived(user.quotaUsageInBytes ?? 0);
   const availableBytes = $derived(user.quotaSizeInBytes ?? 0);
-  const TiB = 1024 ** 4;
-  const [statsUsage, statsUsageUnit] = $derived(getBytesWithUnit(usedBytes, usedBytes > TiB ? 2 : 0));
+  const [statsUsage, statsUsageUnit] = $derived(getBytesWithUnit(usedBytes));
 
   let editedLocale = $derived(findLocale($locale).code);
   let createAtDate = $derived(new Date(user.createdAt));

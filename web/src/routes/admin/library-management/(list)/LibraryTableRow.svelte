@@ -6,7 +6,7 @@
   import { Route } from '#lib/route.ts';
   import { getLibraryActions } from '#lib/services/library.service.ts';
   import { locale } from '#lib/stores/preferences.store.ts';
-  import { getBytesWithUnit } from '#lib/utils/byte-units.ts';
+  import { getByteUnitString } from '#lib/utils/byte-units.ts';
   import type { LibraryResponseDto } from '@immich/sdk';
   import { ContextMenuButton, Link, MenuItemType, TableCell, TableRow } from '@immich/ui';
   import { t } from 'svelte-i18n';
@@ -39,7 +39,6 @@
     <Link href={Route.viewUser(owner)}>{owner.name}</Link>
   </TableCell>
   {#if stats}
-    {const [diskUsage, diskUsageUnit] = $derived(getBytesWithUnit(stats.usage, 0))}
     <TableCell class={libraryTableClasses.column3}>
       {stats.photos.toLocaleString($locale)}
     </TableCell>
@@ -47,8 +46,7 @@
       {stats.videos.toLocaleString($locale)}
     </TableCell>
     <TableCell class={libraryTableClasses.column5}>
-      {diskUsage}
-      {diskUsageUnit}
+      {getByteUnitString(stats.usage, $locale)}
     </TableCell>
   {:else}
     <TableCell class={libraryTableClasses.column3}>

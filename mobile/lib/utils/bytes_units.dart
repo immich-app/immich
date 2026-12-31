@@ -1,27 +1,19 @@
-import 'dart:math';
+import 'package:immich_mobile/constants/constants.dart';
 
-String formatBytes(int bytes) {
-  const units = ['B', 'KiB', 'MiB', 'GiB', 'TiB', 'PiB', 'EiB'];
+String formatBytes(int bytes) => formatHumanReadableBytes(bytes, bytes < kBytesPerKilobyte ? 0 : 1);
 
-  int magnitude = 0;
-  double remainder = bytes.toDouble();
-  while (remainder >= 1024) {
-    if (magnitude + 1 < units.length) {
-      magnitude++;
-      remainder /= 1024;
-    } else {
-      break;
-    }
-  }
-
-  return "${remainder.toStringAsFixed(magnitude == 0 ? 0 : 1)} ${units[magnitude]}";
-}
-
-String formatHumanReadableBytes(int bytes, int decimals) {
+String formatHumanReadableBytes(num bytes, int decimals) {
   if (bytes <= 0) {
-    return "0 B";
+    return '0 B';
   }
-  const suffixes = ["B", "KiB", "MiB", "GiB", "TiB"];
-  final i = (log(bytes) / log(1024)).floor();
-  return '${(bytes / pow(1024, i)).toStringAsFixed(decimals)} ${suffixes[i]}';
+
+  const units = ['B', 'KB', 'MB', 'GB', 'TB', 'PB', 'EB'];
+  var magnitude = 0;
+  var size = bytes.toDouble();
+  while (size >= kBytesPerKilobyte && magnitude < units.length - 1) {
+    magnitude++;
+    size /= kBytesPerKilobyte;
+  }
+
+  return '${size.toStringAsFixed(decimals)} ${units[magnitude]}';
 }

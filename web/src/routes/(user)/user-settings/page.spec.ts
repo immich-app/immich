@@ -474,18 +474,20 @@ test('keeps the edited profile when saving fails', async ({ data, router, render
   await expect.element(app.settings.input('email')).toHaveValue('taken@immich.cloud');
 });
 
-test('saves the download settings', async ({ router, render, settle, api, app }) => {
+test('displays and saves download sizes in decimal gigabytes', async ({ router, render, settle, api, app }) => {
   await router.goto(Route.userSettings());
   await render(Page, load);
   await app.settings.section('download_settings').click();
 
-  await app.settings.numberInput.fill('8');
+  await expect.element(app.settings.numberInput).toHaveValue(4.294967296);
+
+  await app.settings.numberInput.fill('1.001');
   await app.settings.switch('download_include_embedded_motion_videos').click();
   await app.settings.saveButton.click();
   await settle();
 
   expect(api.updateMyPreferences).toHaveBeenCalledWith({
-    body: { download: { archiveSize: 8_589_934_592, includeEmbeddedVideos: true } },
+    body: { download: { archiveSize: 1_001_000_000, includeEmbeddedVideos: true } },
   });
   await expect.element(app.toast('saved_settings')).toBeVisible();
 });
@@ -501,7 +503,7 @@ test('keeps the download settings when saving fails', async ({ router, render, s
   await settle();
 
   expect(api.updateMyPreferences).toHaveBeenCalledWith({
-    body: { download: { archiveSize: 8_589_934_592, includeEmbeddedVideos: false } },
+    body: { download: { archiveSize: 8_000_000_000, includeEmbeddedVideos: false } },
   });
   expect(logger.error).toHaveBeenCalledWith(/handleError/);
   await expect.element(app.toast(/Server error/)).toBeVisible();

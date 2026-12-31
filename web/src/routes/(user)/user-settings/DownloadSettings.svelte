@@ -10,7 +10,7 @@
   import { t } from 'svelte-i18n';
   import { fade } from 'svelte/transition';
 
-  let archiveSize = $state(convertFromBytes(authManager.preferences.download.archiveSize || 4, ByteUnit.GiB));
+  let archiveSize = $state(convertFromBytes(authManager.preferences.download.archiveSize, ByteUnit.GB));
   let includeEmbeddedVideos = $state(authManager.preferences.download.includeEmbeddedVideos);
 
   const updatePreferences = createMutation(() => updateMyPreferencesMutation());
@@ -19,7 +19,7 @@
     updatePreferences.mutate([
       {
         userPreferencesUpdateDto: {
-          download: { archiveSize: Math.floor(convertToBytes(archiveSize, ByteUnit.GiB)), includeEmbeddedVideos },
+          download: { archiveSize: convertToBytes(archiveSize, ByteUnit.GB), includeEmbeddedVideos },
         },
       },
     ]);
@@ -36,7 +36,8 @@
         <SettingInputField
           inputType={SettingInputFieldType.NUMBER}
           label={$t('archive_size')}
-          description={$t('archive_size_description')}
+          description={$t('download_archive_size_description')}
+          step="any"
           bind:value={archiveSize}
         />
         <SettingSwitch

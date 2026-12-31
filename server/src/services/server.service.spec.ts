@@ -18,112 +18,46 @@ describe(ServerService.name, () => {
   });
 
   describe('getStorage', () => {
-    it('should return the disk space as B', async () => {
-      mocks.storage.checkDiskUsage.mockResolvedValue({ free: 200, available: 300, total: 500 });
-
-      await expect(sut.getStorage()).resolves.toEqual({
-        diskAvailable: '300 B',
-        diskAvailableRaw: 300,
-        diskSize: '500 B',
-        diskSizeRaw: 500,
-        diskUsagePercentage: 60,
-        diskUse: '300 B',
-        diskUseRaw: 300,
-      });
-
-      expect(mocks.storage.checkDiskUsage).toHaveBeenCalledWith(expect.stringContaining('/data/library'));
-    });
-
-    it('should return the disk space as KiB', async () => {
-      mocks.storage.checkDiskUsage.mockResolvedValue({ free: 200_000, available: 300_000, total: 500_000 });
-
-      await expect(sut.getStorage()).resolves.toEqual({
-        diskAvailable: '293.0 KiB',
-        diskAvailableRaw: 300_000,
-        diskSize: '488.3 KiB',
-        diskSizeRaw: 500_000,
-        diskUsagePercentage: 60,
-        diskUse: '293.0 KiB',
-        diskUseRaw: 300_000,
-      });
-
-      expect(mocks.storage.checkDiskUsage).toHaveBeenCalledWith(expect.stringContaining('/data/library'));
-    });
-
-    it('should return the disk space as MiB', async () => {
-      mocks.storage.checkDiskUsage.mockResolvedValue({ free: 200_000_000, available: 300_000_000, total: 500_000_000 });
-
-      await expect(sut.getStorage()).resolves.toEqual({
-        diskAvailable: '286.1 MiB',
-        diskAvailableRaw: 300_000_000,
-        diskSize: '476.8 MiB',
-        diskSizeRaw: 500_000_000,
-        diskUsagePercentage: 60,
-        diskUse: '286.1 MiB',
-        diskUseRaw: 300_000_000,
-      });
-
-      expect(mocks.storage.checkDiskUsage).toHaveBeenCalledWith(expect.stringContaining('/data/library'));
-    });
-
-    it('should return the disk space as GiB', async () => {
+    it('should format disk space in decimal units and preserve raw byte counts', async () => {
       mocks.storage.checkDiskUsage.mockResolvedValue({
-        free: 200_000_000_000,
-        available: 300_000_000_000,
-        total: 500_000_000_000,
+        free: 549_755_813_888,
+        available: 500_000_000_000,
+        total: 1_099_511_627_776,
       });
 
       await expect(sut.getStorage()).resolves.toEqual({
-        diskAvailable: '279.4 GiB',
-        diskAvailableRaw: 300_000_000_000,
-        diskSize: '465.7 GiB',
-        diskSizeRaw: 500_000_000_000,
-        diskUsagePercentage: 60,
-        diskUse: '279.4 GiB',
-        diskUseRaw: 300_000_000_000,
+        diskAvailable: '500.0 GB',
+        diskAvailableRaw: 500_000_000_000,
+        diskSize: '1.1 TB',
+        diskSizeRaw: 1_099_511_627_776,
+        diskUsagePercentage: 50,
+        diskUse: '549.8 GB',
+        diskUseRaw: 549_755_813_888,
       });
 
       expect(mocks.storage.checkDiskUsage).toHaveBeenCalledWith(expect.stringContaining('/data/library'));
     });
 
-    it('should return the disk space as TiB', async () => {
-      mocks.storage.checkDiskUsage.mockResolvedValue({
-        free: 200_000_000_000_000,
-        available: 300_000_000_000_000,
-        total: 500_000_000_000_000,
-      });
+    it.each([
+      { total: 999, expected: '999 B' },
+      { total: 1000, expected: '1.0 KB' },
+      { total: 1_000_000, expected: '1.0 MB' },
+      { total: 1_000_000_000, expected: '1.0 GB' },
+      { total: 1_000_000_000_000, expected: '1.0 TB' },
+      { total: 1_000_000_000_000_000, expected: '1.0 PB' },
+      { total: 1_000_000_000_000_000_000, expected: '1.0 EB' },
+    ])('should format $total bytes as $expected', async ({ total, expected }) => {
+      mocks.storage.checkDiskUsage.mockResolvedValue({ free: total, available: total, total });
 
       await expect(sut.getStorage()).resolves.toEqual({
-        diskAvailable: '272.8 TiB',
-        diskAvailableRaw: 300_000_000_000_000,
-        diskSize: '454.7 TiB',
-        diskSizeRaw: 500_000_000_000_000,
-        diskUsagePercentage: 60,
-        diskUse: '272.8 TiB',
-        diskUseRaw: 300_000_000_000_000,
+        diskAvailable: expected,
+        diskAvailableRaw: total,
+        diskSize: expected,
+        diskSizeRaw: total,
+        diskUsagePercentage: 0,
+        diskUse: '0 B',
+        diskUseRaw: 0,
       });
-
-      expect(mocks.storage.checkDiskUsage).toHaveBeenCalledWith(expect.stringContaining('/data/library'));
-    });
-
-    it('should return the disk space as PiB', async () => {
-      mocks.storage.checkDiskUsage.mockResolvedValue({
-        free: 200_000_000_000_000_000,
-        available: 300_000_000_000_000_000,
-        total: 500_000_000_000_000_000,
-      });
-
-      await expect(sut.getStorage()).resolves.toEqual({
-        diskAvailable: '266.5 PiB',
-        diskAvailableRaw: 300_000_000_000_000_000,
-        diskSize: '444.1 PiB',
-        diskSizeRaw: 500_000_000_000_000_000,
-        diskUsagePercentage: 60,
-        diskUse: '266.5 PiB',
-        diskUseRaw: 300_000_000_000_000_000,
-      });
-
-      expect(mocks.storage.checkDiskUsage).toHaveBeenCalledWith(expect.stringContaining('/data/library'));
     });
   });
 
