@@ -39,31 +39,39 @@ class SearchManager {
   }
 
   #fromQuery(searchQuery: MetadataSearchDto | SmartSearchDto): SearchFilter {
-    let query = 'query' in searchQuery && searchQuery.query ? searchQuery.query : '';
+    const contextQuery = 'query' in searchQuery ? searchQuery.query : undefined;
     const queryAssetId = 'queryAssetId' in searchQuery ? searchQuery.queryAssetId : undefined;
-    const hasContextQuery = Boolean(query || queryAssetId);
-    let queryType = QueryType.METADATA;
-    if (hasContextQuery) {
-      queryType = QueryType.SMART;
-    } else if (searchQuery.ocr) {
-      query = searchQuery.ocr;
-      queryType = QueryType.OCR;
-    } else if ('description' in searchQuery && searchQuery.description) {
-      query = searchQuery.description;
-      queryType = QueryType.DESCRIPTION;
-    } else if ('originalPath' in searchQuery && searchQuery.originalPath) {
+    const hasContextQuery = Boolean(contextQuery || queryAssetId);
+    let query = '';
+    let queryType = this.#defaultQueryType();
+    if (queryType === QueryType.SMART && Object.keys(searchQuery).length > 0) {
+      queryType = QueryType.METADATA;
+    }
+
+    if ('originalFileName' in searchQuery && searchQuery.originalFileName) {
+      query = searchQuery.originalFileName;
+      queryType = QueryType.METADATA;
+    }
+
+    if ('originalPath' in searchQuery && searchQuery.originalPath) {
       query = searchQuery.originalPath;
       queryType = QueryType.FULL_PATH;
-    } else if ('originalFileName' in searchQuery && searchQuery.originalFileName) {
-      query = searchQuery.originalFileName;
-    } else if (Object.keys(searchQuery).length === 0) {
-      queryType = this.#defaultQueryType();
+    }
+
+    if ('description' in searchQuery && searchQuery.description) {
+      query = searchQuery.description;
+      queryType = QueryType.DESCRIPTION;
+    }
+
+    if (searchQuery.ocr) {
+      query = searchQuery.ocr;
+      queryType = QueryType.OCR;
     }
 
     return {
-      query,
+      query: hasContextQuery ? (contextQuery ?? '') : query,
       ocr: searchQuery.ocr,
-      queryType,
+      queryType: hasContextQuery ? QueryType.SMART : queryType,
       queryAssetId,
       personIds: new SvelteSet('personIds' in searchQuery ? searchQuery.personIds : []),
       tagIds:
