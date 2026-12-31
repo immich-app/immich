@@ -3,10 +3,12 @@ import json
 import os
 import pickle
 import platform
+import struct
 import sys
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
+from io import BytesIO
 from pathlib import Path
 from random import randint
 from types import SimpleNamespace
@@ -20,7 +22,7 @@ import pytest
 from fastapi import HTTPException
 from fastapi.testclient import TestClient
 from onnxruntime.capi.onnxruntime_pybind11_state import InvalidProtobuf
-from PIL import Image
+from PIL import Image, ImageCms
 from pytest import MonkeyPatch
 from pytest_mock import MockerFixture
 
@@ -2111,7 +2113,69 @@ class TestOcr:
         assert {shape.batch for shape in text_recognizer.shape_policy.dims} == {1, 6}
 
 
+def _make_gray_icc(gamma: float = 1.0) -> bytes:
+    header = bytearray(128)
+    header[8:12] = b"\x02\x40\x00\x00"
+    header[12:16] = b"mntr"
+    header[16:20] = b"GRAY"
+    header[20:24] = b"XYZ "
+    header[36:40] = b"acsp"
+    header[68:80] = struct.pack(">iii", 63190, 65536, 54061)
+    ktrc = struct.pack(">4sIIH2x", b"curv", 0, 1, int(gamma * 256))
+    wtpt = struct.pack(">4sIiii", b"XYZ ", 0, 63190, 65536, 54061)
+    tags = struct.pack(">4sII", b"kTRC", 156, len(ktrc)) + struct.pack(">4sII", b"wtpt", 156 + len(ktrc), len(wtpt))
+    data = bytes(header) + struct.pack(">I", 2) + tags + ktrc + wtpt
+    return struct.pack(">I", len(data)) + data[4:]
+
+
+def _make_cmyk_icc() -> bytes:
+    header = bytearray(128)
+    header[8:12] = b"\x02\x40\x00\x00"
+    header[12:16] = b"prtr"
+    header[16:20] = b"CMYK"
+    header[20:24] = b"XYZ "
+    header[36:40] = b"acsp"
+    header[68:80] = struct.pack(">iii", 63190, 65536, 54061)
+    identity_lut = bytes(range(256))
+    clut = bytearray()
+    for c in (0, 255):
+        for m in (0, 255):
+            for y in (0, 255):
+                for k in (0, 255):
+                    r = (1 - c / 255) * (1 - k / 255)
+                    g = (1 - m / 255) * (1 - k / 255)
+                    b = (1 - y / 255) * (1 - k / 255)
+                    x_val = int(min(255, max(0, (0.436 * r + 0.385 * g + 0.143 * b) * 128)))
+                    y_val = int(min(255, max(0, (0.222 * r + 0.717 * g + 0.061 * b) * 128)))
+                    z_val = int(min(255, max(0, (0.014 * r + 0.097 * g + 0.714 * b) * 128)))
+                    clut.extend([x_val, y_val, z_val])
+    a2b0 = (
+        struct.pack(">4sIBBBB", b"mft1", 0, 4, 3, 2, 0)
+        + struct.pack(">9i", 65536, 0, 0, 0, 65536, 0, 0, 0, 65536)
+        + identity_lut * 4
+        + bytes(clut)
+        + identity_lut * 3
+    )
+    wtpt = struct.pack(">4sIiii", b"XYZ ", 0, 63190, 65536, 54061)
+    tags = struct.pack(">4sII", b"A2B0", 156, len(a2b0)) + struct.pack(">4sII", b"wtpt", 156 + len(a2b0), len(wtpt))
+    data = bytes(header) + struct.pack(">I", 2) + tags + a2b0 + wtpt
+    return struct.pack(">I", len(data)) + data[4:]
+
+
+def _encode_image(image: Image.Image, fmt: str, icc_profile: bytes) -> bytes:
+    buffer = BytesIO()
+    image.save(buffer, format=fmt, icc_profile=icc_profile)
+    return buffer.getvalue()
+
+
 class TestDecodePil:
+    GRAY_ICC_JXL = (
+        "ff0a007010c6dfc6809c9808a032c5edcc39223c86f5d7650906850b7dfbc06343174dd9e3722ee6b888a2ac50f274f5785cc4b142419"
+        "2d4f5d5b56c7f21f9ceae9fefff33f307f90a49eececd6bc94a535b5b5347d109a52d9da527f4543634e7e564dbdb0a49b2a7b3c3f6c9"
+        "7f3f67ee9fe41773fb7469651cc69f87ea308c0c23230e832a23aa32a80cf707c364449c0c8a32a0f27b4591c970738022a28822220a9"
+        "3c98082224cee961011cdcd5a14414133c08f254cf26e616b455953c709257d6d0d4d75792d010800010028004b188b15c249610e4000"
+    )
+
     @pytest.mark.parametrize(
         ("jxl", "pixel"),
         [
@@ -2123,13 +2187,148 @@ class TestDecodePil:
             pytest.param(
                 "ff0a410410906720d0630000000008080001003c004b188b15805dd6ff0028529e9aa000", (115, 115, 115), id="hlg"
             ),
+            pytest.param("ff0a0070101437020800010024004b188b15c249418e00", (0, 0, 0), id="gray"),
+            pytest.param(GRAY_ICC_JXL, (81, 81, 81), id="gray_icc"),
         ],
     )
     def test_converts_to_srgb_once(self, jxl: str, pixel: tuple[int, int, int]) -> None:
         image = decode_pil(bytes.fromhex(jxl))
 
+        assert image.mode == "RGB"
         assert image.getpixel((0, 0)) == pixel
+        assert "icc_profile" not in image.info
         assert decode_pil(image) is image
+
+    def test_falls_back_when_apply_raises_pycms_error(self, mocker: MockerFixture) -> None:
+        source = Image.new("RGB", (2, 2), (10, 20, 30))
+        source.info["icc_profile"] = ImageCms.ImageCmsProfile(ImageCms.createProfile("sRGB")).tobytes()
+        mocker.patch.object(ImageCms.ImageCmsTransform, "apply_in_place", side_effect=ImageCms.PyCMSError("boom"))
+
+        image = decode_pil(source)
+
+        assert image.mode == "RGB"
+        assert image.getpixel((0, 0)) == (10, 20, 30)
+        assert "icc_profile" not in image.info
+
+    @pytest.mark.parametrize(
+        ("mode", "color", "fmt"),
+        [
+            pytest.param("L", 128, "PNG", id="l_png"),
+            pytest.param("L", 128, "JPEG", id="l_jpeg"),
+            pytest.param("LA", (128, 255), "PNG", id="la_png"),
+            pytest.param("I;16", 32768, "PNG", id="i16_png"),
+        ],
+    )
+    def test_converts_gray_icc_encoded_modes(self, mode: str, color: int | tuple[int, int], fmt: str) -> None:
+        raw = _encode_image(Image.new(mode, (4, 4), color), fmt, _make_gray_icc(1.0))
+
+        image = decode_pil(raw)
+
+        assert image.mode == "RGB"
+        pixel = image.getpixel((0, 0))
+        assert isinstance(pixel, tuple)
+        assert all(abs(channel - 188) <= (2 if fmt == "JPEG" else 0) for channel in pixel)
+        assert "icc_profile" not in image.info
+        assert decode_pil(image) is image
+
+    @pytest.mark.parametrize("mode", ["I;16L", "I;16B"])
+    def test_converts_gray_icc_16bit_endian_modes(self, mode: str) -> None:
+        source = Image.new(mode, (2, 2), 32768)
+        source.info["icc_profile"] = _make_gray_icc(1.0)
+
+        image = decode_pil(source)
+
+        assert image.mode == "RGB"
+        assert image.getpixel((0, 0)) == (188, 188, 188)
+        assert "icc_profile" not in image.info
+        assert decode_pil(image) is image
+
+    def test_converts_cmyk_icc_to_srgb(self) -> None:
+        raw = _encode_image(Image.new("CMYK", (4, 4), (255, 0, 0, 0)), "JPEG", _make_cmyk_icc())
+
+        image = decode_pil(raw)
+
+        assert image.mode == "RGB"
+        pixel = image.getpixel((0, 0))
+        assert isinstance(pixel, tuple)
+        assert all(abs(actual - expected) <= 2 for actual, expected in zip(pixel, (0, 255, 255)))
+        assert "icc_profile" not in image.info
+        assert decode_pil(image) is image
+
+    def test_converts_lab_icc_to_srgb(self) -> None:
+        source = Image.new("LAB", (2, 2), (255, 128, 128))
+        source.info["icc_profile"] = ImageCms.ImageCmsProfile(ImageCms.createProfile("LAB")).tobytes()
+
+        image = decode_pil(source)
+
+        assert image.mode == "RGB"
+        assert image.getpixel((0, 0)) == (254, 255, 254)
+        assert "icc_profile" not in image.info
+        assert decode_pil(image) is image
+
+    def test_preserves_palette_colors_when_gray_icc_is_present(self) -> None:
+        palette_image = Image.new("P", (2, 2), 0)
+        palette_image.putpalette([255, 0, 0] + [0] * 765)
+        raw = _encode_image(palette_image, "PNG", _make_gray_icc(1.0))
+
+        image = decode_pil(raw)
+
+        assert image.mode == "RGB"
+        assert image.getpixel((0, 0)) == (255, 0, 0)
+        assert "icc_profile" not in image.info
+
+    @pytest.mark.parametrize(
+        "profile_bytes",
+        [
+            pytest.param(_make_gray_icc(1.0), id="gray_on_rgb"),
+            pytest.param(ImageCms.ImageCmsProfile(ImageCms.createProfile("LAB")).tobytes(), id="lab_on_rgb"),
+            pytest.param(ImageCms.ImageCmsProfile(ImageCms.createProfile("XYZ")).tobytes(), id="xyz_on_rgb"),
+            pytest.param(b"not-a-valid-icc-profile", id="corrupt"),
+            pytest.param(ImageCms.ImageCmsProfile(ImageCms.createProfile("sRGB")).tobytes()[:100], id="truncated"),
+            pytest.param(b"", id="empty"),
+        ],
+    )
+    def test_falls_back_cleanly_on_incompatible_or_invalid_icc(self, profile_bytes: bytes) -> None:
+        raw = _encode_image(Image.new("RGB", (2, 2), (200, 100, 50)), "PNG", profile_bytes)
+
+        image = decode_pil(raw)
+
+        assert image.mode == "RGB"
+        assert image.getpixel((0, 0)) == (200, 100, 50)
+        assert "icc_profile" not in image.info
+        assert decode_pil(image) is image
+
+    def test_handles_bytearray_and_non_bytes_icc_metadata(self) -> None:
+        srgb_bytes = ImageCms.ImageCmsProfile(ImageCms.createProfile("sRGB")).tobytes()
+        with_bytearray = Image.new("RGB", (2, 2), (100, 150, 200))
+        with_bytearray.info["icc_profile"] = bytearray(srgb_bytes)
+        with_invalid_type = Image.new("RGB", (2, 2), (100, 150, 200))
+        with_invalid_type.info["icc_profile"] = 12345
+
+        decoded_bytearray = decode_pil(with_bytearray)
+        decoded_invalid = decode_pil(with_invalid_type)
+
+        assert decoded_bytearray.getpixel((0, 0)) == (100, 150, 200)
+        assert "icc_profile" not in decoded_bytearray.info
+        assert decoded_invalid.getpixel((0, 0)) == (100, 150, 200)
+        assert "icc_profile" not in decoded_invalid.info
+
+    def test_concurrent_icc_decoding_is_thread_safe(self) -> None:
+        gray_icc_bytes = bytes.fromhex(self.GRAY_ICC_JXL)
+
+        def decode_batch(worker_id: int) -> None:
+            for iteration in range(40):
+                gray = decode_pil(gray_icc_bytes)
+                assert gray.getpixel((0, 0)) == (81, 81, 81)
+                assert gray.getpixel((1, 0)) == (203, 203, 203)
+                corrupt = Image.new("RGB", (2, 2), (10, 20, 30))
+                corrupt.info["icc_profile"] = f"corrupt-{worker_id}-{iteration}".encode()
+                decoded = decode_pil(corrupt)
+                assert decoded.getpixel((0, 0)) == (10, 20, 30)
+                assert "icc_profile" not in decoded.info
+
+        with ThreadPoolExecutor(max_workers=8) as executor:
+            list(executor.map(decode_batch, range(8)))
 
 
 def stub_model() -> mock.MagicMock:

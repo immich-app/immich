@@ -1,6 +1,8 @@
 import string
-from functools import lru_cache
+from collections import OrderedDict
+from hashlib import blake2b
 from io import BytesIO
+from threading import Lock
 from typing import Any
 
 import cv2
@@ -10,9 +12,15 @@ from numpy.typing import NDArray
 from PIL import Image, ImageCms
 from pillow_jxl import JpegXLImagePlugin
 
+from immich_ml.config import log
+
 _PIL_RESAMPLING_METHODS = {resampling.name.lower(): resampling for resampling in Image.Resampling}
 _PUNCTUATION_TRANS = str.maketrans("", "", string.punctuation)
 _SRGB = ImageCms.ImageCmsProfile(ImageCms.createProfile("sRGB"))
+_ICC_MODES = {"L": "L", "LA": "L", "I;16": "I;16", "I;16L": "I;16L", "I;16B": "I;16B", "CMYK": "CMYK", "LAB": "LAB"}
+_ICC_CACHE_SIZE = 128
+_ICC_CACHE_LOCK = Lock()
+_ICC_TRANSFORMS: OrderedDict[tuple[bytes, str], tuple[str, ImageCms.ImageCmsTransform] | None] = OrderedDict()
 
 # Requests are already decoded in parallel, so don't start a thread per core for each one
 JpegXLImagePlugin.DECODE_THREADS = 0
@@ -61,18 +69,65 @@ def decode_pil(image_bytes: bytes | Image.Image | NDArray[np.uint8]) -> Image.Im
             image = Image.open(BytesIO(image_bytes))
     image.load()
     icc = image.info.get("icc_profile")
-    if not image.mode == "RGB":
+    if icc is not None:
+        image = _apply_icc(image, icc)
+        image.info.pop("icc_profile", None)
+    if image.mode != "RGB":
         image = image.convert("RGB")
-    if icc:
-        image = _srgb_transform(icc).apply_in_place(image)
-        del image.info["icc_profile"]
     return image
 
 
-@lru_cache
-def _srgb_transform(icc: bytes) -> ImageCms.ImageCmsTransform:
+def _build_srgb_transform(icc: bytes, mode: str) -> tuple[str, ImageCms.ImageCmsTransform] | None:
     profile = ImageCms.ImageCmsProfile(BytesIO(icc))
-    return ImageCms.buildTransform(profile, _SRGB, "RGB", "RGB")
+    match (profile.profile.xcolor_space or "").strip():
+        case "RGB":
+            source_mode = "RGB"
+        case "GRAY" if mode in ("L", "I;16", "I;16L", "I;16B"):
+            source_mode = mode
+        case "CMYK" if mode == "CMYK":
+            source_mode = "CMYK"
+        case "Lab" if mode == "LAB":
+            source_mode = "LAB"
+        case _:
+            return None
+    return source_mode, ImageCms.buildTransform(profile, _SRGB, source_mode, "RGB")
+
+
+def _srgb_transform(icc: bytes, mode: str) -> tuple[str, ImageCms.ImageCmsTransform] | None:
+    key = (blake2b(icc, digest_size=16).digest(), mode)
+    with _ICC_CACHE_LOCK:
+        if key in _ICC_TRANSFORMS:
+            _ICC_TRANSFORMS.move_to_end(key)
+            return _ICC_TRANSFORMS[key]
+    try:
+        result = _build_srgb_transform(icc, mode)
+    except (OSError, ImageCms.PyCMSError) as error:
+        log.debug(f"Skipping invalid ICC profile for mode '{mode}': {error}")
+        result = None
+    with _ICC_CACHE_LOCK:
+        _ICC_TRANSFORMS[key] = result
+        _ICC_TRANSFORMS.move_to_end(key)
+        while len(_ICC_TRANSFORMS) > _ICC_CACHE_SIZE:
+            _ICC_TRANSFORMS.popitem(last=False)
+    return result
+
+
+def _apply_icc(image: Image.Image, icc: Any) -> Image.Image:
+    if not isinstance(icc, (bytes, bytearray, memoryview)) or len(icc) == 0:
+        return image
+    raw_icc = icc if isinstance(icc, bytes) else bytes(icc)
+    entry = _srgb_transform(raw_icc, _ICC_MODES.get(image.mode, "RGB"))
+    if entry is None:
+        return image
+    source_mode, transform = entry
+    candidate = image if image.mode == source_mode else image.convert(source_mode)
+    try:
+        if source_mode == "RGB":
+            return transform.apply_in_place(candidate)
+        return transform.apply(candidate)
+    except ImageCms.PyCMSError as error:
+        log.debug(f"Failed to apply ICC profile for mode '{image.mode}': {error}")
+        return image
 
 
 def clean_text(text: str, canonicalize: bool = False) -> str:
