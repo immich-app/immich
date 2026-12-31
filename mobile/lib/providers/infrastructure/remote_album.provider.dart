@@ -145,6 +145,7 @@ class RemoteAlbumNotifier extends Notifier<RemoteAlbumState> {
     String? description,
     String? thumbnailAssetId,
     bool? isActivityEnabled,
+    bool? isPinned,
     AlbumAssetOrder? order,
   }) async {
     try {
@@ -154,6 +155,7 @@ class RemoteAlbumNotifier extends Notifier<RemoteAlbumState> {
         description: description,
         thumbnailAssetId: thumbnailAssetId,
         isActivityEnabled: isActivityEnabled,
+        isPinned: isPinned,
         order: order,
       );
 
@@ -312,4 +314,14 @@ final remoteAlbumSharedUsersProvider = FutureProvider.autoDispose.family<List<Us
   ref.onDispose(() => link.close());
   final service = ref.watch(remoteAlbumServiceProvider);
   return service.getSharedUsers(albumId);
+});
+
+final canEditAlbumProvider = FutureProvider.autoDispose.family<bool, String>((ref, albumId) async {
+  final user = ref.watch(currentUserProvider);
+  if (user == null) {
+    return false;
+  }
+
+  final role = await ref.watch(remoteAlbumServiceProvider).getUserRole(albumId, user.id);
+  return role == AlbumUserRole.owner || role == AlbumUserRole.editor;
 });

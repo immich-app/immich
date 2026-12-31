@@ -527,7 +527,7 @@ class LoginForm extends HookConsumerWidget {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               mainAxisSize: MainAxisSize.max,
               children: [
-                buildVersionCompatWarning(),
+                if (serverInfo.versionStatus != .error) buildVersionCompatWarning(),
                 Padding(
                   padding: const EdgeInsets.only(bottom: ImmichSpacing.md),
                   child: Text(

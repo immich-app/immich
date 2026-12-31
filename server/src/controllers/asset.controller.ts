@@ -53,23 +53,24 @@ export class AssetController {
     return this.service.run(auth, dto);
   }
 
-  @Put()
+  @Patch()
   @Authenticated({ permission: Permission.AssetUpdate })
   @HttpCode(HttpStatus.NO_CONTENT)
   @Endpoint({
     summary: 'Update assets',
     description: 'Updates multiple assets at the same time.',
-    history: new HistoryBuilder().added('v1').beta('v1').stable('v2').v3PatchMigration(),
+    history: new HistoryBuilder().added('v1').beta('v1').stable('v2').patchMigration('v3.0.0').patchDefault('v4.0.0'),
   })
   updateAssets(@Auth() auth: AuthDto, @Body() dto: AssetBulkUpdateDto): Promise<void> {
     return this.service.updateAll(auth, dto);
   }
 
-  @Patch()
+  // TODO(v5): remove in favor of PATCH
+  @Put()
   @ApiExcludeEndpoint()
   @Authenticated({ permission: Permission.AssetUpdate })
   @HttpCode(HttpStatus.NO_CONTENT)
-  updateAssetsV3(@Auth() auth: AuthDto, @Body() dto: AssetBulkUpdateDto): Promise<void> {
+  updateAssetsPut(@Auth() auth: AuthDto, @Body() dto: AssetBulkUpdateDto): Promise<void> {
     return this.service.updateAll(auth, dto);
   }
 
@@ -134,12 +135,12 @@ export class AssetController {
     return this.service.deleteBulkMetadata(auth, dto);
   }
 
-  @Put(':id')
+  @Patch(':id')
   @Authenticated({ permission: Permission.AssetUpdate })
   @Endpoint({
     summary: 'Update an asset',
     description: 'Update information of a specific asset.',
-    history: new HistoryBuilder().added('v1').beta('v1').stable('v2').v3PatchMigration(),
+    history: new HistoryBuilder().added('v1').beta('v1').stable('v2').patchMigration('v3.0.0').patchDefault('v4.0.0'),
   })
   updateAsset(
     @Auth() auth: AuthDto,
@@ -149,10 +150,11 @@ export class AssetController {
     return this.service.update(auth, id, dto);
   }
 
-  @Patch(':id')
+  // TODO(v5): remove in favor of PATCH
+  @Put(':id')
   @ApiExcludeEndpoint()
   @Authenticated({ permission: Permission.AssetUpdate })
-  updateAssetV3(
+  updateAssetPut(
     @Auth() auth: AuthDto,
     @Param() { id }: UUIDParamDto,
     @Body() dto: UpdateAssetDto,

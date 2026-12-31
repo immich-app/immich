@@ -215,6 +215,8 @@ export class PersonRepository {
         .where('asset.ownerId', '=', ownerId)
         .executeTakeFirst();
 
+      await trx.insertInto('person_audit').values({ personGroupId: oldPersonGroupId, ownerId }).execute();
+
       return trx
         .updateTable('person')
         .set({ personGroupId: newPersonGroupId })
@@ -775,6 +777,12 @@ export class PersonRepository {
       );
 
       await trx
+        .insertInto('person_audit')
+        .columns(['personGroupId', 'ownerId'])
+        .expression((eb) => eb.selectFrom(remapped).select(['mapping.oldId', sql.val(userId).as('ownerId')]))
+        .execute();
+
+      await trx
         .updateTable('person')
         .from(remapped)
         .set((eb) => ({ personGroupId: eb.ref('mapping.newId') }))
@@ -830,7 +838,16 @@ export class PersonRepository {
     }
 
     if (embeddingsToAdd?.length) {
-      (query as any) = query.with('added_embeddings', (db) => db.insertInto('face_search').values(embeddingsToAdd));
+      (query as any) = query.with('added_embeddings', (db) =>
+        db
+          .insertInto('face_search')
+          .values(embeddingsToAdd)
+          .onConflict((oc) =>
+            oc.column('faceId').doUpdateSet((eb) => ({
+              embedding: eb.ref('excluded.embedding'),
+            })),
+          ),
+      );
     }
 
     await query.selectFrom(dummy).execute();

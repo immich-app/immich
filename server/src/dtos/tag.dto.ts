@@ -47,7 +47,16 @@ export class TagBulkAssetsDto extends createZodDto({
 }) {}
 
 export class TagBulkAssetsResponseDto extends createZodDto({
-  count: z.int().describe('Number of assets tagged'),
+  count: z.int().describe('Number of assets tagged/untagged'),
+}) {}
+
+export class TagsForAssetsDto extends createZodDto({
+  assetIds: z.array(z.uuidv4()).min(1).max(10_000).describe('Asset IDs to retrieve tags for'),
+}) {}
+
+export class TagsForAssetsResponseDto extends createZodDto({
+  tagId: z.uuidv4().describe('Tag ID'),
+  assetIds: z.array(z.uuidv4()).optional().describe('Asset IDs associated with the tag'),
 }) {}
 
 export class TagResponseDto extends createZodDto(TagResponseSchema) {}

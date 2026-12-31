@@ -38,6 +38,11 @@
       "enabled": false
     },
     {
+      "matchPackageNames": ["ghcr.io/immich-app/postgres"],
+      "matchFileNames": ["docker/**"],
+      "pinDigests": false
+    },
+    {
       "matchPackageNames": ["ghcr.io/immich-app/base-server-*"],
       "maxMajorIncrement": 0
     },

@@ -64,9 +64,11 @@ class Timeline extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final columnCount = ref.watch(appConfigProvider.select((config) => config.timeline.tilesPerRow));
+    final timelineService = ref.watch(timelineServiceProvider);
     return LayoutBuilder(
       builder: (_, constraints) {
         return ProviderScope(
+          key: ObjectKey(timelineService),
           overrides: [
             // overrideWithValue keeps the scoped args in sync with the latest constraints on rebuilds,
             // a function override would stay locked to the first frame's constraints for the whole session

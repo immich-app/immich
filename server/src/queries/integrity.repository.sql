@@ -48,6 +48,14 @@ where
     "originalPath" in $2
     or "asset_file"."path" in $3
   )
+union all
+select
+  "asset_upload"."path" as "originalPath",
+  null as "encodedVideoPath"
+from
+  "asset_upload"
+where
+  "asset_upload"."path" = any ($4)
 
 -- IntegrityRepository.getAssetFilePathsByPaths
 select

@@ -33,7 +33,6 @@ import {
   mdiWrench,
 } from '@mdi/js';
 import type { MessageFormatter } from 'svelte-i18n';
-import { goto } from '$app/navigation';
 import { page } from '$app/state';
 
 export const getPagesProvider = ($t: MessageFormatter) => {
@@ -42,37 +41,37 @@ export const getPagesProvider = ($t: MessageFormatter) => {
       title: $t('admin.user_management'),
       description: $t('admin.users_page_description'),
       icon: mdiAccountMultipleOutline,
-      onAction: () => goto(Route.users()),
+      href: Route.users(),
     },
     {
       title: $t('admin.system_settings'),
       description: $t('admin.settings_page_description'),
       icon: mdiCog,
-      onAction: () => goto(Route.systemSettings()),
+      href: Route.systemSettings(),
     },
     {
       title: $t('admin.queues'),
       description: $t('admin.queues_page_description'),
       icon: mdiSync,
-      onAction: () => goto(Route.queues()),
+      href: Route.queues(),
     },
     {
       title: $t('external_libraries'),
       description: $t('admin.external_libraries_page_description'),
       icon: mdiBookshelf,
-      onAction: () => goto(Route.libraries()),
+      href: Route.libraries(),
     },
     {
       title: $t('server_stats'),
       description: $t('admin.server_stats_page_description'),
       icon: mdiServer,
-      onAction: () => goto(Route.systemStatistics()),
+      href: Route.systemStatistics(),
     },
     {
       title: $t('admin.maintenance_settings'),
       description: $t('admin.maintenance_settings_description'),
       icon: mdiWrench,
-      onAction: () => goto(Route.systemMaintenance()),
+      href: Route.systemMaintenance(),
     },
   ].map((route) => ({ ...route, $if: () => authManager.authenticated && authManager.user.isAdmin }));
 
@@ -80,106 +79,106 @@ export const getPagesProvider = ($t: MessageFormatter) => {
     {
       title: $t('photos'),
       icon: mdiImageMultipleOutline,
-      onAction: () => goto(Route.photos()),
+      href: Route.photos(),
     },
     {
       title: $t('explore'),
       icon: mdiMagnify,
-      onAction: () => goto(Route.explore()),
+      href: Route.explore(),
       $if: () => authManager.authenticated,
     },
 
     {
       title: $t('map'),
       icon: mdiMapOutline,
-      onAction: () => goto(Route.map()),
+      href: Route.map(),
       $if: () => authManager.authenticated && readPreloadedQuery(getUserConfigQuery()).map.enabled,
     },
     {
       title: $t('people'),
       description: $t('people_feature_description'),
       icon: mdiAccountOutline,
-      onAction: () => goto(Route.people()),
+      href: Route.people(),
       $if: () => authManager.authenticated && authManager.preferences.people.enabled,
     },
     {
       title: $t('places'),
       icon: mdiMapMarkerOutline,
-      onAction: () => goto(Route.places()),
+      href: Route.places(),
     },
     {
       title: $t('shared_links'),
       icon: mdiLink,
-      onAction: () => goto(Route.sharedLinks()),
+      href: Route.sharedLinks(),
       $if: () => authManager.authenticated && authManager.preferences.sharedLinks.enabled,
     },
     {
       title: $t('recently_added'),
       icon: mdiMagnify,
-      onAction: () => goto(Route.recentlyAdded()),
+      href: Route.recentlyAdded(),
       $if: () => authManager.authenticated,
     },
     {
       title: $t('sharing'),
       icon: mdiAccountMultipleOutline,
-      onAction: () => goto(Route.sharing()),
+      href: Route.sharing(),
       $if: () => authManager.authenticated,
     },
     {
       title: $t('favorites'),
       icon: mdiHeartOutline,
-      onAction: () => goto(Route.favorites()),
+      href: Route.favorites(),
       $if: () => authManager.authenticated,
     },
     {
       title: $t('albums'),
       description: $t('albums_feature_description'),
       icon: mdiImageAlbum,
-      onAction: () => goto(Route.albums()),
+      href: Route.albums(),
       $if: () => authManager.authenticated,
     },
     {
       title: $t('tags'),
       description: $t('tag_feature_description'),
       icon: mdiTagMultipleOutline,
-      onAction: () => goto(Route.tags()),
+      href: Route.tags(),
       $if: () => authManager.authenticated && authManager.preferences.tags.enabled,
     },
     {
       title: $t('folders'),
       description: $t('folders_feature_description'),
       icon: mdiFolderOutline,
-      onAction: () => goto(Route.folders()),
+      href: Route.folders(),
       $if: () => authManager.authenticated && authManager.preferences.folders.enabled,
     },
     {
       title: $t('utilities'),
       icon: mdiToolboxOutline,
-      onAction: () => goto(Route.utilities()),
+      href: Route.utilities(),
       $if: () => authManager.authenticated,
     },
     {
       title: $t('archive'),
       icon: mdiArchiveArrowDownOutline,
-      onAction: () => goto(Route.archive()),
+      href: Route.archive(),
       $if: () => authManager.authenticated,
     },
     {
       title: $t('locked_folder'),
       icon: mdiLockOutline,
-      onAction: () => goto(Route.locked()),
+      href: Route.locked(),
       $if: () => authManager.authenticated,
     },
     {
       title: $t('trash'),
       icon: mdiTrashCanOutline,
-      onAction: () => goto(Route.trash()),
+      href: Route.trash(),
       $if: () => authManager.authenticated && readPreloadedQuery(getUserConfigQuery()).trash.enabled,
     },
     {
       title: $t('admin.user_settings'),
       icon: mdiCog,
-      onAction: () => goto(Route.userSettings()),
+      href: Route.userSettings(),
       $if: () => authManager.authenticated,
     },
   ].map((route) => ({ $if: () => authManager.authenticated, ...route }));
@@ -188,22 +187,22 @@ export const getPagesProvider = ($t: MessageFormatter) => {
     {
       title: $t('review_duplicates'),
       icon: mdiContentDuplicate,
-      onAction: () => goto(Route.duplicatesUtility()),
+      href: Route.duplicatesUtility(),
     },
     {
       title: $t('review_large_files'),
       icon: mdiImageSizeSelectLarge,
-      onAction: () => goto(Route.largeFileUtility()),
+      href: Route.largeFileUtility(),
     },
     {
       title: $t('manage_geolocation'),
       icon: mdiCrosshairsGps,
-      onAction: () => goto(Route.geolocationUtility()),
+      href: Route.geolocationUtility(),
     },
     {
       title: $t('workflows'),
       icon: mdiStateMachine,
-      onAction: () => goto(Route.workflows()),
+      href: Route.workflows(),
     },
   ].map((route) => ({ ...route, $if: () => authManager.authenticated }));
 

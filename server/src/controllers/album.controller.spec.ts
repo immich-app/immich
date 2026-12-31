@@ -44,6 +44,15 @@ describe(AlbumController.name, () => {
     });
   });
 
+  describe('GET /albums/:id/contributions', () => {
+    it('should reject an invalid album id', async () => {
+      const { status, body } = await request(ctx.getHttpServer()).get('/albums/invalid/contributions');
+      expect(status).toEqual(400);
+      expect(body).toEqual(factory.responses.validationError([{ path: ['id'], message: 'Invalid UUID' }]));
+      expect(service.getContributions).not.toHaveBeenCalled();
+    });
+  });
+
   describe('PATCH /albums/:id', () => {
     it.each([null, ''])('should store %j as a null description', async (description) => {
       const id = factory.uuid();

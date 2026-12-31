@@ -94,6 +94,7 @@ void main() {
         hasSharedLink: false,
         id: 'album1',
         isActivityEnabled: true,
+        isPinned: false,
         shared: false,
         updatedAt: DateTime.utc(2026),
       ),

@@ -69,7 +69,7 @@ describe(PersonController.name, () => {
         .delete('/people')
         .send({ ids: ['invalid'] });
       expect(status).toBe(400);
-      expect(body).toEqual(errorDto.validationError([{ path: ['ids', 0], message: 'Invalid UUID' }]));
+      expect(body).toEqual(errorDto.validationError([{ path: ['ids', '0'], message: 'Invalid UUID' }]));
     });
 
     it('should respond with 204', async () => {

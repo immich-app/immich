@@ -13,6 +13,7 @@ import {
   addUsersToAlbum,
   createAlbum,
   deleteAlbum,
+  getAlbumContributions,
   getAlbumInfo,
   getAlbumMapMarkers,
   getAlbumStatistics,
@@ -76,6 +77,12 @@ export const getAlbumInfoQuery = (id: string) =>
   queryOptions({
     queryKey: QueryKeys.album({ id }),
     queryFn: ({ signal }) => getAlbumInfo({ ...authManager.params, id }, { signal }),
+  });
+
+export const getAlbumContributionsQuery = (id: string) =>
+  queryOptions({
+    queryKey: QueryKeys.albumContributions({ id }),
+    queryFn: ({ signal }) => getAlbumContributions({ id }, { signal }),
   });
 
 export const getAlbumMapMarkersQuery = (id: string) =>

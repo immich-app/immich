@@ -140,7 +140,6 @@ describe(ServerService.name, () => {
         duplicateDetection: true,
         facialRecognition: true,
         importFaces: false,
-        backups: false,
         map: true,
         reverseGeocoding: true,
         oauth: false,
@@ -178,15 +177,22 @@ describe(ServerService.name, () => {
       expect(mocks.systemMetadata.get).toHaveBeenCalled();
     });
 
-    it('should be initialized once an admin exists', async () => {
-      mocks.user.hasAdmin.mockResolvedValue(true);
+    it('should be initialized once setup is complete', async () => {
+      mocks.systemMetadata.get.mockImplementation((key) =>
+        Promise.resolve(key === SystemMetadataKey.Setup ? { isComplete: true } : null),
+      );
 
       await expect(sut.getSystemConfig()).resolves.toMatchObject({ isInitialized: true });
     });
 
+    it('should not be initialized when an admin exists but setup is not complete', async () => {
+      mocks.user.hasAdmin.mockResolvedValue(true);
+
+      await expect(sut.getSystemConfig()).resolves.toMatchObject({ isInitialized: false });
+    });
+
     it('should be initialized when setup is disabled', async () => {
       mocks.config.getEnv.mockReturnValue(mockEnvData({ setup: { allow: false } }));
-      mocks.user.hasAdmin.mockResolvedValue(false);
 
       await expect(sut.getSystemConfig()).resolves.toMatchObject({ isInitialized: true });
     });

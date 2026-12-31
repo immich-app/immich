@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:ffi';
 import 'dart:io';
 import 'dart:ui' as ui;
@@ -16,7 +17,16 @@ void main() {
     'dev.flutter.pigeon.immich_mobile.RemoteImageApi.requestImage',
     RemoteImageApi.pigeonChannelCodec,
   );
+  const cancelChannel = BasicMessageChannel<Object?>(
+    'dev.flutter.pigeon.immich_mobile.RemoteImageApi.cancelRequest',
+    RemoteImageApi.pigeonChannelCodec,
+  );
+  const releaseChannel = BasicMessageChannel<Object?>(
+    'dev.flutter.pigeon.immich_mobile.RemoteImageApi.releaseHeldImage',
+    RemoteImageApi.pigeonChannelCodec,
+  );
   late List<Object?> args;
+  late int releases;
 
   setUp(() {
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockDecodedMessageHandler(channel, (
@@ -25,11 +35,28 @@ void main() {
       args = message! as List<Object?>;
       return <Object?>[null];
     });
+    releases = 0;
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockDecodedMessageHandler(releaseChannel, (
+      _,
+    ) async {
+      releases++;
+      return <Object?>[null];
+    });
   });
 
   tearDown(() {
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockDecodedMessageHandler(channel, null);
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockDecodedMessageHandler(cancelChannel, null);
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockDecodedMessageHandler(
+      releaseChannel,
+      null,
+    );
   });
+
+  Map<Object?, Object?> heldReply() {
+    final pointer = malloc<Uint8>(8)..asTypedList(8).setAll(0, [255, 0, 0, 255, 0, 0, 255, 255]);
+    return <Object?, Object?>{'pointer': pointer.address, 'width': 2, 'height': 1, 'rowBytes': 8, 'held': 1};
+  }
 
   Future<ui.Image> loadEncoded(String path, ui.Size decodeSize) async {
     final bytes = await File(path).readAsBytes();
@@ -92,6 +119,41 @@ void main() {
     expect((image.width, image.height), (2, 1));
     image.dispose();
     codec.dispose();
+  });
+
+  test('releases a held image only after its frame is made', () async {
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockDecodedMessageHandler(
+      channel,
+      (_) async => <Object?>[heldReply()],
+    );
+    int? releasesAtFrame;
+    final onCreate = ui.Image.onCreate;
+    addTearDown(() => ui.Image.onCreate = onCreate);
+    ui.Image.onCreate = (image) {
+      releasesAtFrame = releases;
+      onCreate?.call(image);
+    };
+    final request = RemoteImageRequest(uri: 'https://example.test/original');
+
+    final image = (await request.load((_, {getTargetSize}) => throw UnimplementedError()))!.image;
+    expect(releasesAtFrame, 0);
+    expect(releases, 1);
+    image.dispose();
+  });
+
+  test('releases a held image when the load is cancelled', () async {
+    final reply = Completer<Object?>();
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+      ..setMockDecodedMessageHandler(channel, (_) => reply.future)
+      ..setMockDecodedMessageHandler(cancelChannel, (_) async => const <Object?>[null]);
+    final request = RemoteImageRequest(uri: 'https://example.test/original');
+    final load = request.load((_, {getTargetSize}) => throw UnimplementedError());
+
+    request.cancel();
+    reply.complete(<Object?>[heldReply()]);
+
+    expect(await load, isNull);
+    expect(releases, 1);
   });
 
   test('keeps portrait cover quality in a wide tile', () async {

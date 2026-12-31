@@ -2,7 +2,6 @@ import { QueryKeys } from '#lib/queries/query-keys.ts';
 import {
   getAboutInfo,
   getServerConfig,
-  getServerFeatures,
   getServerStatistics,
   getServerVersion,
   getStorage,
@@ -47,14 +46,8 @@ export const getServerVersionQuery = () =>
   queryOptions({
     queryKey: QueryKeys.serverVersion(),
     queryFn: ({ signal }) => getServerVersion({ signal }),
-    select: ({ major, minor, patch }) => `${major}.${minor}.${patch}`,
-  });
-
-export const getServerFeaturesQuery = () =>
-  queryOptions({
-    queryKey: QueryKeys.serverFeatures(),
-    queryFn: ({ signal }) => getServerFeatures({ signal }),
-    staleTime: 0,
+    select: ({ major, minor, patch, prerelease }) =>
+      `${major}.${minor}.${patch}${prerelease === null ? '' : `-rc.${prerelease}`}`,
   });
 
 export const getSupportedMediaTypesQuery = () =>

@@ -45,6 +45,12 @@ export const requireUploadAccess = (auth: AuthDto | null): AuthDto => {
   return auth;
 };
 
+export const requireQuota = (auth: AuthDto, size: number) => {
+  if (auth.user.quotaSizeInBytes !== null && auth.user.quotaSizeInBytes < auth.user.quotaUsageInBytes + size) {
+    throw new BadRequestException('Quota has been exceeded!');
+  }
+};
+
 export const requireAccess = async (access: AccessRepository, request: AccessRequest) => {
   const allowedIds = await checkAccess(access, request);
   if (!areSetsEqual(new Set(request.ids), allowedIds)) {
@@ -92,6 +98,21 @@ export const checkPersonAccess = async (
     default: {
       return new Set();
     }
+  }
+};
+
+export const requireLivePhotoAccess = async (access: AccessRepository, auth: AuthDto, livePhotoVideoId: string) => {
+  if (!auth.sharedLink) {
+    return requireAccess(access, { auth, permission: Permission.AssetUpdate, ids: [livePhotoVideoId] });
+  }
+
+  const ids = new Set([livePhotoVideoId]);
+  const [linked, owned] = await Promise.all([
+    access.asset.checkSharedLinkAccess(auth.sharedLink.id, ids),
+    access.asset.checkOwnerAccess(auth.user.id, ids, false),
+  ]);
+  if (!linked.intersection(owned).has(livePhotoVideoId)) {
+    throw new BadRequestException(`Not found or no ${Permission.AssetUpdate} permission`);
   }
 };
 

@@ -654,6 +654,24 @@ describe(DuplicateService.name, () => {
       );
     });
 
+    it('should not merge the existing duplicate group into itself', async () => {
+      const duplicateId = hasDupe.duplicateId;
+      mocks.assetJob.getForSearchDuplicatesJob.mockResolvedValue(hasDupe);
+      mocks.duplicateRepository.search.mockResolvedValue([
+        { assetId: 'asset-3', distance: 0.01, duplicateId },
+        { assetId: 'asset-4', distance: 0.01, duplicateId: 'other-duplicate-id' },
+      ]);
+      mocks.duplicateRepository.merge.mockResolvedValue();
+
+      await sut.handleSearchDuplicates({ id: hasDupe.id });
+
+      expect(mocks.duplicateRepository.merge).toHaveBeenCalledWith({
+        assetIds: ['asset-4', hasDupe.id],
+        targetId: duplicateId,
+        sourceIds: ['other-duplicate-id'],
+      });
+    });
+
     it('should remove duplicateId if no duplicates found and asset has duplicateId', async () => {
       mocks.assetJob.getForSearchDuplicatesJob.mockResolvedValue(hasDupe);
       mocks.duplicateRepository.search.mockResolvedValue([]);

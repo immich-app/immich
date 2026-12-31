@@ -1,0 +1,19 @@
+[settings]
+minimum_release_age_excludes = ["conda:libvips"]
+
+[tools]
+"conda:libvips" = "8.19.0"
+"conda:pkg-config" = "0.29.2"
+"conda:zlib" = "1.3.2"
+"conda:expat" = "2.11.0"
+"conda:libxml2-devel" = "2.15.4"
+"conda:libintl-devel" = { version = "0.25.1", os = ["macos"] } # glib links libintl on macOS
+
+[env]
+PKG_CONFIG_PATH = { value = "{{ tools.libvips.path }}/lib/pkgconfig:{{ tools.libvips.path }}/share/pkgconfig:{{ tools.zlib.path }}/lib/pkgconfig:{{ tools.expat.path }}/lib/pkgconfig:{{ tools['libxml2-devel'].path }}/lib/pkgconfig", tools = true }
+LIBRARY_PATH = { value = "{% if tools['libintl-devel'] is defined %}{{ tools['libintl-devel'].path }}/lib{% endif %}", tools = true }
+# conda's libraries load through the rpath
+CARGO_TARGET_AARCH64_APPLE_DARWIN_RUSTFLAGS = { value = "-C link-arg=-Wl,-rpath,{{ tools.libvips.path }}/lib", tools = true }
+CARGO_TARGET_X86_64_APPLE_DARWIN_RUSTFLAGS = { value = "-C link-arg=-Wl,-rpath,{{ tools.libvips.path }}/lib", tools = true }
+CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_RUSTFLAGS = { value = "-C link-arg=-Wl,-rpath,{{ tools.libvips.path }}/lib", tools = true }
+CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_RUSTFLAGS = { value = "-C link-arg=-Wl,-rpath,{{ tools.libvips.path }}/lib", tools = true }

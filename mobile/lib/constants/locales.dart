@@ -1,5 +1,7 @@
 import 'dart:ui';
 
+import 'package:collection/collection.dart';
+
 const Map<String, Locale> locales = {
   // Default locale
   'English (en)': Locale('en'),
@@ -62,6 +64,13 @@ const Map<String, Locale> locales = {
   'Ukrainian (uk)': Locale('uk'),
   'Vietnamese (vi)': Locale('vi'),
 };
+
+const Locale defaultLocale = Locale('en');
+
+// Variants first: easy_localization restores the first locale that supports the saved one.
+final List<Locale> supportedLocales = locales.values.sortedBy(
+  (locale) => locale.countryCode == null && locale.scriptCode == null ? 1 : 0,
+);
 
 const String translationsPath = 'assets/i18n';
 

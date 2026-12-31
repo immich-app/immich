@@ -47,6 +47,13 @@ describe(SharedLinkController.name, () => {
       expect(service.create).toHaveBeenCalledWith(undefined, expect.objectContaining({ expiresAt: null }));
     });
 
+    it('should trim the slug', async () => {
+      await request(ctx.getHttpServer())
+        .post('/shared-links')
+        .send({ slug: '  my-slug  ', type: SharedLinkType.Individual, assetIds: [newUuid()] });
+      expect(service.create).toHaveBeenCalledWith(undefined, expect.objectContaining({ slug: 'my-slug' }));
+    });
+
     it('should require an albumId for share type Album', async () => {
       const { status, body } = await request(ctx.getHttpServer())
         .post('/shared-links')

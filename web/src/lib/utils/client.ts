@@ -1,5 +1,4 @@
 import { authManager } from '#lib/managers/auth-manager.svelte.ts';
-import { featureFlagsManager } from '#lib/managers/feature-flags-manager.svelte.ts';
 import { resourceManager } from '#lib/managers/resource-manager.svelte.ts';
 import { queryClient } from '#lib/queries/client.ts';
 import { getPublicConfigQuery } from '#lib/queries/config-public.query.ts';
@@ -20,7 +19,7 @@ async function _init(fetch: Fetch) {
   await authManager.load();
 
   if (!serverConfig.maintenanceMode) {
-    await Promise.all([queryClient.query(getPublicConfigQuery()), featureFlagsManager.init()]);
+    await queryClient.query(getPublicConfigQuery());
   }
 }
 

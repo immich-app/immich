@@ -1,6 +1,7 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import {
   AddUsersDto,
+  AlbumContributionResponseDto,
   AlbumResponseDto,
   AlbumStatisticsResponseDto,
   AlbumsAddAssetsDto,
@@ -92,6 +93,12 @@ export class AlbumService extends BaseService {
     };
   }
 
+  async getContributions(auth: AuthDto, id: string): Promise<AlbumContributionResponseDto[]> {
+    await this.requireAccess({ auth, permission: Permission.AlbumRead, ids: [id] });
+
+    return this.albumRepository.getContributorCounts(id);
+  }
+
   async getMapMarkers(auth: AuthDto, id: string): Promise<MapMarkerResponseDto[]> {
     await this.requireAccess({ auth, permission: Permission.AlbumRead, ids: [id] });
 
@@ -164,6 +171,7 @@ export class AlbumService extends BaseService {
         description: dto.description,
         albumThumbnailAssetId: dto.albumThumbnailAssetId,
         isActivityEnabled: dto.isActivityEnabled,
+        isPinned: dto.isPinned,
         order: dto.order,
       },
       auth.user.id,
@@ -289,7 +297,7 @@ export class AlbumService extends BaseService {
     const results = await removeAssets(
       auth,
       { access: this.accessRepository, bulk: this.albumRepository },
-      { parentId: id, assetIds: dto.ids, canAlwaysRemove: Permission.AlbumDelete },
+      { parentId: id, assetIds: dto.ids, canAlwaysRemove: Permission.AlbumAssetDelete },
     );
 
     const removedIds = results.filter(({ success }) => success).map(({ id }) => id);
@@ -343,11 +351,7 @@ export class AlbumService extends BaseService {
     return this.mapWithMetadata(await this.findOrFail(id, auth.user.id));
   }
 
-  async removeUser(auth: AuthDto, id: string, userId: string | 'me'): Promise<void> {
-    if (userId === 'me') {
-      userId = auth.user.id;
-    }
-
+  async removeUser(auth: AuthDto, id: string, userId: string): Promise<void> {
     const album = await this.findOrFail(id, auth.user.id);
 
     const exists = album.albumUsers.find(({ user: { id } }) => id === userId);

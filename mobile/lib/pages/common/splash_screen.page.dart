@@ -42,10 +42,10 @@ class BootstrapErrorWidget extends StatelessWidget {
     final immichTheme = defaultConfig.theme.primaryColor.themeOfPreset;
 
     return EasyLocalization(
-      supportedLocales: locales.values.toList(),
+      supportedLocales: supportedLocales,
       path: translationsPath,
       useFallbackTranslations: true,
-      fallbackLocale: locales.values.first,
+      fallbackLocale: defaultLocale,
       assetLoader: const CodegenLoader(),
       child: Builder(
         builder: (lCtx) => MaterialApp(

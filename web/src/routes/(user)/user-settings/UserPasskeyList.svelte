@@ -1,11 +1,10 @@
 <script lang="ts">
-  import TableButton from '#lib/components/TableButton.svelte';
   import { dateFormats } from '#lib/constants.ts';
   import { createPreloadedQuery } from '#lib/queries/client.ts';
   import { searchPasskeysQuery } from '#lib/queries/passkey.query.ts';
   import { getPasskeyActions, getPasskeysActions } from '#lib/services/passkey.service.ts';
   import { locale } from '#lib/stores/preferences.store.ts';
-  import { Button, Table, TableBody, TableCell, TableHeader, TableHeading, TableRow } from '@immich/ui';
+  import { ActionButton, Button, Table, TableBody, TableCell, TableHeader, TableHeading, TableRow } from '@immich/ui';
   import { t } from 'svelte-i18n';
   import { fade } from 'svelte/transition';
 
@@ -49,8 +48,8 @@
                   : $t('never')}
               </TableCell>
               <TableCell class="flex flex-row flex-wrap justify-center gap-x-2 gap-y-1">
-                <TableButton action={Update} size="small" />
-                <TableButton action={Delete} size="small" />
+                <ActionButton action={Update} variant="filled" color="primary" size="small" />
+                <ActionButton action={Delete} variant="filled" color="primary" size="small" />
               </TableCell>
             </TableRow>
           {/each}

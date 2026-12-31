@@ -28,4 +28,4 @@ Customizing the map style can be done easily using MapTiler, if you do not want 
 
 ## Content security policy
 
-With [`IMMICH_HELMET_FILE=true`](/install/environment-variables.md), the bundled policy only lets the map load from Immich's own tile servers. To use a custom style, point `IMMICH_HELMET_FILE` at your own helmet file and add the host of the style, and every host it loads tiles, sprites and fonts from, to `connect-src`.
+By default, the bundled [helmet](/install/environment-variables.md) policy only lets the map load from Immich's own tile servers. To use a custom style, point `IMMICH_HELMET_FILE` at your own helmet file and add the host of the style, and every host it loads tiles, sprites and fonts from, to `connect-src`.

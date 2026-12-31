@@ -65,7 +65,7 @@
   );
 
   const onSuccess = async (user: LoginResponseDto) => {
-    await goto(data.continueUrl, { refreshAll: true });
+    await goto(data.continueUrl, { refreshAll: true, replaceState: true });
     eventManager.emit('AuthLogin', user);
   };
 

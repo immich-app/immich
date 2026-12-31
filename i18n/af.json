@@ -62,7 +62,6 @@
     "backup_settings": "Databasisstortinstellings",
     "backup_settings_description": "Bestuur databasisrugsteuninstellings.",
     "cleared_jobs": "Take gewis vir: {job}",
-    "config_set_by_file": "Config word tans deur ’n konfigurasielêer gestel",
     "confirm_delete_library": "Is u seker u wil {library}-biblioteek skrap?",
     "confirm_delete_library_assets": "Is u seker u wil hierdie biblioteek skrap? Dit sal {count, plural, one {# bevatte item} other {# bevatte items}} uit Immich skrap en kan nie ongedaan gemaak word nie. Lêers sal op skyf bly.",
     "confirm_email_below": "Tik “{email}” hieronder ter bevestiging",

@@ -1,7 +1,14 @@
 import { Route } from '#lib/route.ts';
+import type { MockData } from '#test/common/data.ts';
 import { factory } from '#test/common/factories.ts';
+import { yearMonthOf } from '#test/common/timeline.ts';
+import type { App } from '#test/medium/app.ts';
 import { expect, test } from '#test/medium/fixtures.ts';
-import { AssetVisibility } from '@immich/sdk';
+import type { Mock } from '#test/medium/mocks/mock.ts';
+import { AssetVisibility, type AssetResponseDto, type PersonResponseDto } from '@immich/sdk';
+import type { BrowserContext, Page } from '@playwright/test';
+
+type Arrival = { page: Page; context: BrowserContext; data: MockData; api: Mock['api']; app: App };
 
 test('renaming a person to an existing name offers a merge', async ({ page, data, api, app }) => {
   const alice = factory.person({ name: 'Alice' });
@@ -132,6 +139,52 @@ test('going back from an asset opened by url stays on the person', async ({ page
   await expect(page).toHaveURL(Route.viewPerson(alice));
 });
 
+type Seed = { person: PersonResponseDto; asset: AssetResponseDto };
+
+const arrivals = [
+  {
+    name: 'opened directly',
+    target: 'explore',
+    expected: () => Route.explore(),
+    arrive: ({ page }: Arrival, { person }: Seed) => page.goto(Route.viewPerson(person)),
+  },
+  {
+    name: 'opened after logging in',
+    target: 'explore',
+    expected: () => Route.explore(),
+    arrive: async ({ page, context, data, api, app }: Arrival, { person }: Seed) => {
+      await context.clearCookies();
+      await page.goto(Route.viewPerson(person));
+      await app.login.signIn({ email: data.user.email, password: 'password' });
+      expect(api.login).toHaveBeenCalledWith({ body: { email: data.user.email, password: 'password' } });
+    },
+  },
+  {
+    name: 'opened from a photo',
+    target: 'the photo',
+    expected: ({ asset }: Seed) => Route.viewAsset(asset),
+    arrive: async ({ page, app }: Arrival, { asset }: Seed) => {
+      await page.goto(Route.viewAsset(asset));
+      await app.viewer.openDetailPanel();
+      await app.viewer.personThumbnail('Alice').click();
+    },
+  },
+];
+
+for (const { name, target, expected, arrive } of arrivals) {
+  test(`back arrow when ${name} goes to ${target}`, async ({ page, context, data, api, app }) => {
+    const person = factory.person({ name: 'Alice' });
+    const asset = factory.asset();
+    data.addAssets(asset).addPeople(person).addFaces(asset.id, factory.face({ person }));
+    await arrive({ page, context, data, api, app }, { person, asset });
+    await expect(app.person.editNameButton).toBeVisible();
+
+    await app.person.backButton.click();
+
+    await expect(page).toHaveURL(expected({ person, asset }));
+  });
+}
+
 test('selects a featured photo from the timeline', async ({ page, data, api, app }) => {
   const alice = factory.person({ name: 'Alice' });
   const asset = factory.personAsset(alice);
@@ -184,4 +237,26 @@ test('archiving from the viewer removes the asset from the person page', async (
     params: { id: asset.id },
     body: { visibility: AssetVisibility.Archive },
   });
+});
+
+test('switching person from the viewer keeps loading the new timeline', async ({ page, data, app }) => {
+  const alice = factory.person({ name: 'Alice' });
+  const bob = factory.person({ name: 'Bob' });
+  const bobAssets = factory.timeline({ years: 1 }).map((asset) => ({ ...asset, people: [bob] }));
+  const shared = factory.asset({ people: [alice, bob], fileCreatedAt: '2025-06-01T12:00:00.000Z' });
+  data
+    .addAssets([shared, ...bobAssets])
+    .addPeople([alice, bob])
+    .addFaces(shared.id, [factory.face({ person: alice }), factory.face({ person: bob })]);
+  await page.goto(Route.viewPerson(alice));
+  await app.timeline.thumbnail(shared).click();
+  await app.viewer.waitForAsset(shared);
+  await app.viewer.openDetailPanel();
+
+  await app.viewer.personThumbnail('Bob').click();
+
+  await expect(page).toHaveURL(new RegExp(`/people/${bob.id}`));
+  const oldestMonth = yearMonthOf(bobAssets.at(-1)!);
+  await app.timeline.scrubber(oldestMonth).click({ force: true });
+  await expect.poll(() => app.timeline.renderedMonths()).toContain(oldestMonth);
 });

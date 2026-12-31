@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:auto_route/auto_route.dart';
@@ -81,5 +82,79 @@ void main() {
     await tester.pump();
 
     expect(find.byType(ThumbnailTile), findsNWidgets(drawn));
+  });
+
+  testWidgets('should not load old rows from a new timeline service', (tester) async {
+    final assetsA = List<BaseAsset>.generate(100, (i) => LocalAssetStub.image1.copyWith(id: 'a$i'));
+    final assetsB = List<BaseAsset>.generate(100, (i) => LocalAssetStub.image1.copyWith(id: 'b$i'));
+    final bucketsB = Completer<List<Bucket>>();
+    var loadsB = 0;
+
+    var service = TimelineService((
+      assetSource: (i, n) async => assetsA.skip(i).take(n).toList(),
+      bucketSource: () => Stream.value([TimeBucket(date: DateTime(2025), assetCount: assetsA.length)]),
+      origin: TimelineOrigin.main,
+    ));
+    final serviceB = TimelineService((
+      assetSource: (i, n) async {
+        loadsB++;
+        return assetsB.skip(i).take(n).toList();
+      },
+      bucketSource: () => bucketsB.future.asStream(),
+      origin: TimelineOrigin.main,
+    ));
+
+    final container = ProviderContainer(
+      overrides: [
+        timelineServiceProvider.overrideWith((ref) {
+          ref.onDispose(service.dispose);
+          return service;
+        }),
+        appConfigProvider.overrideWithValue(const AppConfig()),
+      ],
+    );
+    addTearDown(container.dispose);
+
+    final router = RootStackRouter.build(
+      routes: [
+        AutoRoute(
+          initial: true,
+          page: PageInfo(
+            'Timeline',
+            builder: (_) => const Timeline(
+              withScrubber: false,
+              readOnly: true,
+              groupBy: GroupAssetsBy.none,
+              appBar: SliverToBoxAdapter(child: SizedBox.shrink()),
+            ),
+          ),
+        ),
+      ],
+    );
+
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: MaterialApp.router(routerConfig: router.config()),
+      ),
+    );
+    await tester.pump();
+    await tester.pump();
+
+    expect(find.byType(ThumbnailTile), findsWidgets);
+
+    service = serviceB;
+    container.invalidate(timelineServiceProvider);
+    await tester.pump();
+
+    expect(loadsB, 0);
+
+    bucketsB.complete([TimeBucket(date: DateTime(2025), assetCount: assetsB.length)]);
+    await tester.pump();
+
+    final shownB = tester.widgetList<ThumbnailTile>(find.byType(ThumbnailTile)).map((tile) => tile.asset!);
+    expect(shownB, isNotEmpty);
+    expect(shownB, everyElement(isIn(assetsB)));
+    expect(loadsB, 1);
   });
 }

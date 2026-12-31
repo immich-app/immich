@@ -36,6 +36,7 @@ class ActionButtonContext {
   final bool isInLockedView;
   final bool isStacked;
   final RemoteAlbum? currentAlbum;
+  final bool canEditAlbum;
   final bool advancedTroubleshooting;
   final ActionSource source;
   final bool isCasting;
@@ -51,6 +52,7 @@ class ActionButtonContext {
     required this.currentAlbum,
     required this.advancedTroubleshooting,
     required this.source,
+    this.canEditAlbum = false,
     this.isCasting = false,
     this.timelineOrigin = TimelineOrigin.main,
     this.selectedCount = 1,
@@ -124,7 +126,7 @@ enum ActionButtonType {
         !context.isInLockedView && //
             context.asset.storage == AssetState.local,
       ActionButtonType.removeFromAlbum =>
-        context.isOwner && //
+        context.canEditAlbum && //
             !context.isInLockedView && //
             context.currentAlbum != null,
       ActionButtonType.setAlbumCover =>

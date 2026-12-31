@@ -38,7 +38,7 @@
   const people = $derived(query.data?.pages.flatMap((page) => page.people) ?? []);
   const firstPage = $derived(query.data?.pages[0]);
 
-  let searchName = $state('');
+  let searchName = $state(data.filter.name ?? '');
   let personMerge1 = $state<PersonResponseDto>();
   let personMerge2 = $state<PersonResponseDto>();
   let potentialMergePeople: PersonResponseDto[] = $state([]);
@@ -221,13 +221,7 @@
           />
         </div>
       </div>
-      <Button
-        leadingIcon={mdiEyeOutline}
-        onclick={() => goto('/people/manage')}
-        size="small"
-        variant="ghost"
-        color="secondary"
-      >
+      <Button leadingIcon={mdiEyeOutline} href={Route.managePeople()} size="small" variant="ghost" color="secondary">
         {$t('show_and_hide_people')}
       </Button>
       <ActionButton action={ManageAccess} />

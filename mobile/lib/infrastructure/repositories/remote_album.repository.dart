@@ -134,7 +134,7 @@ class RemoteAlbumRepository extends DatabaseAccessor<Drift> with $RemoteAlbumRep
         .getSingleOrNull();
   }
 
-  Future<RemoteAlbum?> getByName(String albumName, String ownerId) {
+  Future<List<RemoteAlbum>> getAllByName(String albumName, String ownerId) {
     final query = _db.remoteAlbumEntity.select().join([
       innerJoin(
         _db.remoteAlbumUserEntity,
@@ -148,8 +148,7 @@ class RemoteAlbumRepository extends DatabaseAccessor<Drift> with $RemoteAlbumRep
     query
       ..addColumns([_db.remoteAlbumUserEntity.userId])
       ..where(_db.remoteAlbumEntity.name.equals(albumName))
-      ..orderBy([OrderingTerm.desc(_db.remoteAlbumEntity.createdAt)])
-      ..limit(1);
+      ..orderBy([OrderingTerm.desc(_db.remoteAlbumEntity.createdAt)]);
 
     return query
         .map(
@@ -157,7 +156,7 @@ class RemoteAlbumRepository extends DatabaseAccessor<Drift> with $RemoteAlbumRep
               .readTable(_db.remoteAlbumEntity)
               .toDto(ownerId: row.read(_db.remoteAlbumUserEntity.userId)!, ownerName: '', isShared: false),
         )
-        .getSingleOrNull();
+        .get();
   }
 
   Future<void> create(RemoteAlbum album, List<String> assetIds) async {
@@ -205,6 +204,7 @@ class RemoteAlbumRepository extends DatabaseAccessor<Drift> with $RemoteAlbumRep
         description: Value(album.description),
         thumbnailAssetId: Value(album.thumbnailAssetId),
         isActivityEnabled: Value(album.isActivityEnabled),
+        isPinned: Value(album.isPinned),
         order: Value(album.order),
       ),
     );
@@ -583,6 +583,7 @@ extension on RemoteAlbumEntityData {
       description: description,
       thumbnailAssetId: thumbnailAssetId,
       isActivityEnabled: isActivityEnabled,
+      isPinned: isPinned,
       order: order,
       assetCount: assetCount,
       ownerName: ownerName,

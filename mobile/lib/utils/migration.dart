@@ -16,21 +16,29 @@ import 'package:immich_mobile/domain/models/log.model.dart';
 import 'package:immich_mobile/domain/models/settings_key.dart';
 import 'package:immich_mobile/domain/models/store.model.dart';
 import 'package:immich_mobile/domain/models/timeline.model.dart';
+import 'package:immich_mobile/domain/services/background_worker.service.dart';
 import 'package:immich_mobile/domain/services/feature_message.service.dart';
 import 'package:immich_mobile/entities/store.entity.dart';
 import 'package:immich_mobile/extensions/platform_extensions.dart';
+import 'package:immich_mobile/infrastructure/repositories/local_album.repository.dart';
 import 'package:immich_mobile/infrastructure/repositories/network.repository.dart';
 import 'package:immich_mobile/infrastructure/repositories/settings.repository.dart';
 import 'package:immich_mobile/models/auth/auxilary_endpoint.model.dart';
+import 'package:immich_mobile/platform/background_worker_api.g.dart';
 import 'package:immich_mobile/platform/native_sync_api.g.dart';
 import 'package:immich_mobile/platform/permission_api.g.dart';
 import 'package:immich_mobile/providers/album/album_sort_by_options.provider.dart';
 import 'package:immich_mobile/utils/datetime_helpers.dart';
 import 'package:logging/logging.dart';
 
-const int targetVersion = 28;
+const int targetVersion = 30;
 
-Future<void> migrateDatabaseIfNeeded(Drift drift, NativeSyncApi nativeSyncApi, PermissionApi permissionApi) async {
+Future<void> migrateDatabaseIfNeeded(
+  Drift drift,
+  NativeSyncApi nativeSyncApi,
+  PermissionApi permissionApi,
+  BackgroundWorkerFgHostApi backgroundWorkerApi,
+) async {
   final int? storedVersion = Store.tryGet(StoreKey.version);
   final version = storedVersion ?? targetVersion;
 
@@ -48,6 +56,14 @@ Future<void> migrateDatabaseIfNeeded(Drift drift, NativeSyncApi nativeSyncApi, P
 
   if (version < 28) {
     await _migrateTo28(drift);
+  }
+
+  if (version < 29) {
+    await _migrateTo29(backgroundWorkerApi);
+  }
+
+  if (version < 30) {
+    await _migrateTo30(drift);
   }
 
   if (storedVersion == null) {
@@ -125,6 +141,21 @@ Future<void> _migrateTo27(Drift drift, NativeSyncApi nativeSyncApi, PermissionAp
 }
 
 Future<void> _migrateTo28(Drift drift) => backfillAssetGroupDates(drift);
+
+Future<void> _migrateTo29(BackgroundWorkerFgHostApi backgroundWorkerApi) async {
+  try {
+    await SettingsRepository.instance.refresh();
+    await BackgroundWorkerFgService(backgroundWorkerApi).configure();
+  } catch (error, stackTrace) {
+    Logger('Migration').warning("Error migrating to version 29", error, stackTrace);
+  }
+}
+
+Future<void> _migrateTo30(Drift drift) async {
+  if (CurrentPlatform.isAndroid) {
+    await LocalAlbumRepository(drift).resetSync();
+  }
+}
 
 Future<void> backfillAssetGroupDates(Drift drift) async {
   await drift.customStatement(

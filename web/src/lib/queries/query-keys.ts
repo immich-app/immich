@@ -64,6 +64,7 @@ export const QueryKeys = {
   albums: (...params: [{ assetId?: string }?]) => ['albums', ...params],
   albumStatistics: () => [...QueryKeys.albums(), 'statistics'],
   album: ({ id }: IdParams) => [...QueryKeys.albums(), id],
+  albumContributions: ({ id }: IdParams) => [...QueryKeys.album({ id }), 'contributions'],
   albumMapMarkers: ({ id }: IdParams) => [...QueryKeys.album({ id }), 'map-markers'],
 
   // api keys
@@ -110,6 +111,7 @@ export const QueryKeys = {
 
   // notifications
   notifications: (params: { unread: boolean }) => ['notifications', params],
+  appriseTags: () => ['notifications', 'apprise', 'tags'],
 
   // partners
   partners: (...params: [{ direction: PartnerDirection }?]) => ['partners', ...params],
@@ -149,7 +151,6 @@ export const QueryKeys = {
   server: () => ['server'],
   serverAbout: () => [...QueryKeys.server(), 'about'],
   serverConfig: () => [...QueryKeys.server(), 'config'],
-  serverFeatures: () => [...QueryKeys.server(), 'features'],
   serverLicense: () => [...QueryKeys.server(), 'license'],
   serverMediaTypes: () => [...QueryKeys.server(), 'media-types'],
   serverStatistics: () => [...QueryKeys.server(), 'statistics'],
@@ -169,6 +170,7 @@ export const QueryKeys = {
 
   // tags
   tags: () => ['tags'],
+  tagsForAssets: (params: { assetIds: string[] }) => [...QueryKeys.tags(), 'assets', 'search', params],
 
   // timeline
   timeBuckets: (params: Parameters<typeof getTimeBuckets>[0]) => ['timeline', 'buckets', params],

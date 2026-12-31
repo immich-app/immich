@@ -96,4 +96,15 @@ test.describe('asset viewer navbar for the owner', () => {
     await expect(app.viewer.permanentlyDeleteButton).toBeVisible();
     await expect(app.viewer.deleteButton).toHaveCount(0);
   });
+
+  test('opens view in timeline from the more menu with the keyboard', async ({ page, data, app }) => {
+    const asset = factory.asset();
+    data.addAssets(asset);
+    await page.goto(Route.viewAsset({ id: asset.id }));
+    await app.viewer.waitForAsset(asset);
+
+    await app.viewer.viewInTimelineWithKeyboard();
+
+    await expect(page).toHaveURL(Route.photos({ at: asset.id }));
+  });
 });

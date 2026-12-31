@@ -19,6 +19,7 @@ import {
   type ActivityResponseDto,
   type AdminConfigDto,
   type AdminConfigFieldDto,
+  type AlbumContributionResponseDto,
   type AlbumResponseDto,
   type AlbumUserRole,
   type ApiKeyResponseDto,
@@ -167,7 +168,9 @@ export class MockData {
   readonly serverConfig = payload.serverConfig();
   readonly publicConfig = payload.publicConfig();
   readonly userConfig = payload.userConfig();
-  readonly serverFeatures = payload.serverFeatures();
+  readonly futoBackupsIntegrations = payload.futoBackupsIntegrations();
+  readonly futoBackupsStatus = payload.futoBackupsStatus();
+  readonly futoBackupsFeatures = payload.futoBackupsFeatures();
   readonly aboutInfo = payload.aboutInfo();
   readonly storage = payload.storage();
   readonly versionHistory = payload.versionHistory();
@@ -537,6 +540,16 @@ export class MockData {
       endDate: assets[0]?.fileCreatedAt,
       lastModifiedAssetTimestamp: assets[0]?.fileCreatedAt,
     };
+  }
+
+  albumContributions(albumId: string): AlbumContributionResponseDto[] {
+    const counts = new Map<string, number>();
+    for (const asset of this.timelineAssets({ albumId })) {
+      counts.set(asset.ownerId, (counts.get(asset.ownerId) ?? 0) + 1);
+    }
+    return Array.from(counts, ([userId, assetCount]) => ({ userId, assetCount })).sort(
+      (a, b) => b.assetCount - a.assetCount,
+    );
   }
 
   timelineAssets(filter: TimelineFilter = {}) {
@@ -956,7 +969,11 @@ export class MockData {
 
       const existing = asset.tags ?? [];
       const added = tags.filter((tag) => existing.every(({ id }) => id !== tag.id));
-      count += added.length;
+      if (added.length === 0) {
+        continue;
+      }
+
+      count++;
       this.assets.set(assetId, { ...asset, tags: [...existing, ...added] });
     }
     return count;
@@ -1574,8 +1591,7 @@ export class MockData {
     const items = matches.slice((page - 1) * size, page * size);
     const nextPage = matches.length > page * size ? String(page + 1) : null;
     return {
-      albums: { total: 0, count: 0, items: [], facets: [] },
-      assets: { count: items.length, items, facets: [], nextPage, nextCursor: null },
+      assets: { count: items.length, items, nextPage, nextCursor: null },
     };
   }
 

@@ -70,6 +70,7 @@ RemoteAlbum createRemoteAlbum({
     createdAt: DateTime.now(),
     updatedAt: DateTime.now(),
     isActivityEnabled: isActivityEnabled,
+    isPinned: false,
     isShared: isShared,
     order: AlbumAssetOrder.asc,
     assetCount: 0,
@@ -547,20 +548,36 @@ void main() {
     });
 
     group('removeFromAlbum button', () {
-      test('should show when owner, not locked, and has current album', () {
-        final album = createRemoteAlbum();
+      test('should show an asset of another user to an album editor', () {
+        final context = ActionButtonContext(
+          asset: mergedAsset,
+          isOwner: false,
+          isArchived: false,
+          isInLockedView: false,
+          currentAlbum: createRemoteAlbum(),
+          canEditAlbum: true,
+          advancedTroubleshooting: false,
+          isStacked: false,
+          source: ActionSource.viewer,
+        );
+
+        expect(ActionButtonType.removeFromAlbum.shouldShow(context), isTrue);
+      });
+
+      test('should not show their own asset to an album viewer', () {
         final context = ActionButtonContext(
           asset: mergedAsset,
           isOwner: true,
           isArchived: false,
           isInLockedView: false,
-          currentAlbum: album,
+          currentAlbum: createRemoteAlbum(),
+          canEditAlbum: false,
           advancedTroubleshooting: false,
           isStacked: false,
-          source: ActionSource.timeline,
+          source: ActionSource.viewer,
         );
 
-        expect(ActionButtonType.removeFromAlbum.shouldShow(context), isTrue);
+        expect(ActionButtonType.removeFromAlbum.shouldShow(context), isFalse);
       });
 
       test('should not show when no current album', () {

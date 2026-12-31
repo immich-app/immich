@@ -6,7 +6,7 @@ import { handleError } from './hooks.client.ts';
 describe('handleError', () => {
   test('shows the server message for a failed api call', async ({ api, logger }) => {
     api.on({
-      getAlbumInfo: () => ({ status: 400, json: { message: 'Not found or no album.read access', statusCode: 400 } }),
+      getAlbumInfo: () => ({ status: 400, json: { message: 'Not found or no album.read access' } }),
     });
     const error: unknown = await getAlbumInfo({ id: crypto.randomUUID() }).catch((error: unknown) => error);
 

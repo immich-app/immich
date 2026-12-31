@@ -205,14 +205,17 @@ export class TranscodingService extends BaseService {
     });
     this.storageRepository.mkdirSync(variantDir);
 
-    // Encoder runs at fps = packetCount × timeBase / totalDuration with
+    // Encoder runs at fps = packetCount × timeBase / (totalDuration × timeBaseNum) with
     // gop = ceil(SEGMENT_DURATION × fps). To start segment K's content at
     // exactly cfr slot K × gop, seek to the midpoint between slots K×gop−1 and
     // K×gop. accurate_seek's "discard < target" then keeps the source frame
     // that quantizes to slot K×gop and discards the one quantizing to K×gop−1.
-    const fps = (asset.packets.packetCount * asset.videoStream.timeBase) / asset.packets.totalDuration;
+    // FFmpeg rounds the target to the nearest stream tick, so move up to the next whole tick.
+    const { timeBase, timeBaseNum } = asset.videoStream;
+    const fps = (asset.packets.packetCount * timeBase) / (asset.packets.totalDuration * timeBaseNum);
     const gop = Math.ceil(HLS_SEGMENT_DURATION * fps);
-    const seekSeconds = startSegment > 0 ? (startSegment * gop - 0.5) / fps : 0;
+    const seekTick = Math.ceil((((startSegment * gop - 0.5) / fps) * timeBase) / timeBaseNum);
+    const seekSeconds = startSegment > 0 ? (seekTick * timeBaseNum) / timeBase : 0;
 
     let config;
     try {
@@ -246,7 +249,8 @@ export class TranscodingService extends BaseService {
         segmentFilename: join(variantDir, 'seg_%d.m4s'),
         startSegment,
         target: TranscodeTarget.All,
-        timeBase: asset.videoStream.timeBase,
+        timeBase,
+        timeBaseNum,
         totalDuration: asset.packets.totalDuration,
       },
       asset.videoStream,

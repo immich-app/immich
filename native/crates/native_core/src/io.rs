@@ -20,12 +20,16 @@ pub struct Dimensions {
 impl Source<'_> {
     pub fn open(self, strict: bool) -> Result<Image> {
         vips::init()?;
-        let fail_on = if strict { "error" } else { "none" };
-        let options = format!("memory=true,fail_on={fail_on}");
-        Ok(match self {
-            Self::File(path) => Image::new_from_file(format!("{path}[{options}]"))?,
-            Self::Buffer(buffer) => Image::new_from_buffer(buffer, &options)?,
-        })
+        match self {
+            Self::File(path) => vips::load(path, vips::loader(path), strict),
+            Self::Buffer(buffer) => {
+                let fail_on = if strict { "error" } else { "none" };
+                Ok(Image::new_from_buffer(
+                    buffer,
+                    &format!("memory=true,fail_on={fail_on}"),
+                )?)
+            }
+        }
     }
 
     pub fn dimensions(self) -> Result<Dimensions> {
