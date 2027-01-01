@@ -356,16 +356,18 @@ fn keeps_the_light_of_hdr_images() {
     let out = format!("{directory}/out.jxl");
     for (name, light, primaries) in HDR {
         let path = asset(name);
-        let source = light(&Image::new_from_file(&path).unwrap(), &primaries);
+        let source = Image::new_from_file(&path).unwrap();
+        let transfer = source.get_int("cicp-transfer-characteristics").unwrap();
+        let source = light(&source, &primaries);
         for edits in [false, true] {
             save(&path, Profile::P3, Format::Jxl, &out, edits);
             let written = Image::new_from_file(&out).unwrap();
             assert_eq!(
                 written.get_int("cicp-transfer-characteristics").unwrap(),
-                16
+                transfer
             );
             assert_eq!(written.get_int("cicp-colour-primaries").unwrap(), 9);
-            let written = pq(&written, &BT2020);
+            let written = light(&written, &BT2020);
             let source = if edits {
                 edited(&source)
             } else {
