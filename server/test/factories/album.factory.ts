@@ -1,13 +1,14 @@
 import { Selectable } from 'kysely';
-import { AlbumUserRole, AssetOrder } from 'src/enum';
-import { AlbumTable } from 'src/schema/tables/album.table';
-import { SharedLinkTable } from 'src/schema/tables/shared-link.table';
-import { AlbumUserFactory } from 'test/factories/album-user.factory';
-import { AssetFactory } from 'test/factories/asset.factory';
-import { build } from 'test/factories/builder.factory';
-import { AlbumLike, AlbumUserLike, AssetLike, FactoryBuilder, UserLike } from 'test/factories/types';
-import { UserFactory } from 'test/factories/user.factory';
-import { newDate, newUuid, newUuidV7 } from 'test/small.factory';
+import { AlbumUserRole, AssetOrder, SharedLinkType } from 'src/enum.js';
+import { AlbumTable } from 'src/schema/tables/album.table.js';
+import { SharedLinkTable } from 'src/schema/tables/shared-link.table.js';
+import { AlbumUserFactory } from 'test/factories/album-user.factory.js';
+import { AssetFactory } from 'test/factories/asset.factory.js';
+import { build } from 'test/factories/builder.factory.js';
+import { SharedLinkFactory } from 'test/factories/shared-link.factory.js';
+import { AlbumLike, AlbumUserLike, AssetLike, FactoryBuilder, SharedLinkLike, UserLike } from 'test/factories/types.js';
+import { UserFactory } from 'test/factories/user.factory.js';
+import { newDate, newUuid, newUuidV7 } from 'test/small.factory.js';
 
 export class AlbumFactory {
   #owner!: UserFactory;
@@ -30,6 +31,7 @@ export class AlbumFactory {
       deletedAt: null,
       description: 'Album description',
       isActivityEnabled: false,
+      isPinned: false,
       order: AssetOrder.Desc,
       updatedAt: newDate(),
       updateId: newUuidV7(),
@@ -43,8 +45,18 @@ export class AlbumFactory {
     return this;
   }
 
-  sharedLinks() {
-    this.#sharedLinks = [];
+  sharedLink(dto: SharedLinkLike = {}) {
+    const {
+      owner: _owner,
+      album: _album,
+      assets: _assets,
+      ...sharedLink
+    } = SharedLinkFactory.create({
+      type: SharedLinkType.Album,
+      ...dto,
+      albumId: this.value.id,
+    });
+    this.#sharedLinks.push(sharedLink);
     return this;
   }
 

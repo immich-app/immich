@@ -1,19 +1,19 @@
 import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, Patch, Post, Put, Query } from '@nestjs/common';
 import { ApiExcludeEndpoint, ApiTags } from '@nestjs/swagger';
-import { Endpoint, HistoryBuilder } from 'src/decorators';
-import { BulkIdResponseDto, BulkIdsDto } from 'src/dtos/asset-ids.response.dto';
-import { AuthDto } from 'src/dtos/auth.dto';
+import { Endpoint, HistoryBuilder } from 'src/decorators.js';
+import { BulkIdResponseDto, BulkIdsDto } from 'src/dtos/asset-ids.response.dto.js';
+import type { AuthDto } from 'src/dtos/auth.dto.js';
 import {
   MemoryCreateDto,
   MemoryResponseDto,
   MemorySearchDto,
   MemoryStatisticsResponseDto,
   MemoryUpdateDto,
-} from 'src/dtos/memory.dto';
-import { ApiTag, Permission } from 'src/enum';
-import { Auth, Authenticated } from 'src/middleware/auth.guard';
-import { MemoryService } from 'src/services/memory.service';
-import { UUIDParamDto } from 'src/validation';
+} from 'src/dtos/memory.dto.js';
+import { ApiTag, Permission } from 'src/enum.js';
+import { Auth, Authenticated } from 'src/middleware/auth.guard.js';
+import { MemoryService } from 'src/services/memory.service.js';
+import { UUIDParamDto } from 'src/validation.js';
 
 @ApiTags(ApiTag.Memories)
 @Controller('memories')
@@ -66,16 +66,12 @@ export class MemoryController {
     return this.service.get(auth, id);
   }
 
-  @Put(':id')
+  @Patch(':id')
   @Authenticated({ permission: Permission.MemoryUpdate })
   @Endpoint({
     summary: 'Update a memory',
     description: 'Update an existing memory by its ID.',
-    history: new HistoryBuilder()
-      .added('v1')
-      .beta('v1')
-      .stable('v2')
-      .deprecated('v3', { replacementId: 'updateMemory' }),
+    history: new HistoryBuilder().added('v1').beta('v1').stable('v2').patchMigration('v3.0.0').patchDefault('v4.0.0'),
   })
   updateMemory(
     @Auth() auth: AuthDto,
@@ -85,10 +81,11 @@ export class MemoryController {
     return this.service.update(auth, id, dto);
   }
 
-  @Patch(':id')
+  // TODO(v5): remove in favor of PATCH
+  @Put(':id')
   @ApiExcludeEndpoint()
   @Authenticated({ permission: Permission.MemoryUpdate })
-  updateMemoryV3(
+  updateMemoryPut(
     @Auth() auth: AuthDto,
     @Param() { id }: UUIDParamDto,
     @Body() dto: MemoryUpdateDto,

@@ -1,10 +1,9 @@
-import { defaults } from 'src/config';
-import { SystemConfigFFmpegDto } from 'src/dtos/system-config.dto';
-import { ColorTransfer, CQMode, TranscodeHardwareAcceleration, VideoCodec } from 'src/enum';
-import { VideoInterfaces, VideoStreamInfo } from 'src/types';
-import { BaseConfig } from 'src/utils/media';
-import { probeStub } from 'test/fixtures/media.stub';
 import { describe, expect, it } from 'vitest';
+import { ConfigFFmpegDto, defaults } from 'src/dtos/config.dto.js';
+import { CQMode, ColorTransfer, TranscodeHardwareAcceleration, VideoCodec } from 'src/enum.js';
+import { VideoInterfaces, VideoStreamInfo } from 'src/types.js';
+import { BaseConfig } from 'src/utils/media.js';
+import { probeStub } from 'test/fixtures/media.stub.js';
 
 const inputPath = '/original/asset.mp4';
 const artifactPath = '/artifacts/asset.m4s';
@@ -53,11 +52,11 @@ const hlsMuxerTail = [
 ];
 
 const getFrameSamplingCommand = (
-  ffmpegOverrides: Partial<SystemConfigFFmpegDto>,
+  ffmpegOverrides: Partial<ConfigFFmpegDto>,
   videoStream: VideoStreamInfo = sdrVideoStream,
 ) => {
-  const ffmpeg: SystemConfigFFmpegDto = { ...defaults.ffmpeg, ...ffmpegOverrides };
-  const overrideConfig: SystemConfigFFmpegDto = {
+  const ffmpeg: ConfigFFmpegDto = { ...defaults.ffmpeg, ...ffmpegOverrides };
+  const overrideConfig: ConfigFFmpegDto = {
     ...ffmpeg,
     targetVideoCodec: VideoCodec.H264,
     targetResolution: String(targetResolution),
@@ -95,7 +94,7 @@ describe('BaseConfig', () => {
         '-map',
         '[enc]',
         '-c:v',
-        'h264',
+        'libx264',
         '-g',
         '1',
         '-bf',
@@ -123,7 +122,7 @@ describe('BaseConfig', () => {
         '-map',
         '[enc]',
         '-c:v',
-        'h264',
+        'libx264',
         '-g',
         '1',
         '-bf',
@@ -151,7 +150,7 @@ describe('BaseConfig', () => {
         '-map',
         '[enc]',
         '-c:v',
-        'h264',
+        'libx264',
         '-g',
         '1',
         '-bf',
@@ -179,7 +178,8 @@ describe('BaseConfig', () => {
         'vaapi',
         '-hwaccel_output_format',
         'vaapi',
-        '-noautorotate',
+        '-display_rotation',
+        '0',
         '-hwaccel_device',
         '/dev/dri/renderD128',
         '-threads',
@@ -220,7 +220,8 @@ describe('BaseConfig', () => {
         'vaapi',
         '-hwaccel_output_format',
         'vaapi',
-        '-noautorotate',
+        '-display_rotation',
+        '0',
         '-hwaccel_device',
         '/dev/dri/renderD128',
         '-threads',
@@ -228,7 +229,7 @@ describe('BaseConfig', () => {
         '-i',
         inputPath,
         '-filter_complex',
-        `[0:v]scale_vaapi=-2:640:mode=hq:out_range=pc,fps=1,split[enc][an];[an]hwdownload,format=nv12,scdet=threshold=100,metadata=print:file=${scoresPath}[scored]`,
+        `[0:v]scale_vaapi=w=-2:h=640:mode=hq,fps=1,split[enc][an];[an]hwdownload,format=nv12,scdet=threshold=100,metadata=print:file=${scoresPath}[scored]`,
         '-map',
         '[enc]',
         '-c:v',
@@ -264,7 +265,7 @@ describe('BaseConfig', () => {
         '-i',
         inputPath,
         '-filter_complex',
-        `[0:v]hwupload=extra_hw_frames=64,scale_vaapi=-2:640:mode=hq:out_range=pc:format=nv12,fps=1,split[enc][an];[an]hwdownload,format=nv12,scdet=threshold=100,metadata=print:file=${scoresPath}[scored]`,
+        `[0:v]format=nv12,hwupload=extra_hw_frames=64,scale_vaapi=-2:640:mode=hq:format=nv12,fps=1,split[enc][an];[an]hwdownload,format=nv12,scdet=threshold=100,metadata=print:file=${scoresPath}[scored]`,
         '-map',
         '[enc]',
         '-c:v',
@@ -299,7 +300,8 @@ describe('BaseConfig', () => {
         'qsv',
         '-async_depth',
         '4',
-        '-noautorotate',
+        '-display_rotation',
+        '0',
         '-qsv_device',
         '/dev/dri/renderD128',
         '-threads',
@@ -307,7 +309,7 @@ describe('BaseConfig', () => {
         '-i',
         inputPath,
         '-filter_complex',
-        `[0:v]scale_qsv=-1:640:async_depth=4:mode=hq,fps=1,split[enc][an];[an]hwdownload,format=nv12,scdet=threshold=100,metadata=print:file=${scoresPath}[scored]`,
+        `[0:v]vpp_qsv=w=-1:h=640:scale_mode=hq,fps=1,split[enc][an];[an]hwdownload,format=nv12,scdet=threshold=100,metadata=print:file=${scoresPath}[scored]`,
         '-map',
         '[enc]',
         '-c:v',
@@ -341,7 +343,7 @@ describe('BaseConfig', () => {
         '-i',
         inputPath,
         '-filter_complex',
-        `[0:v]hwupload=extra_hw_frames=64,scale_qsv=-1:640:mode=hq:format=nv12,fps=1,split[enc][an];[an]hwdownload,format=nv12,scdet=threshold=100,metadata=print:file=${scoresPath}[scored]`,
+        `[0:v]format=nv12,hwupload=extra_hw_frames=64,scale_qsv=-1:640:mode=hq:format=nv12,fps=1,split[enc][an];[an]hwdownload,format=nv12,scdet=threshold=100,metadata=print:file=${scoresPath}[scored]`,
         '-map',
         '[enc]',
         '-c:v',
@@ -372,13 +374,14 @@ describe('BaseConfig', () => {
         'cuda',
         '-hwaccel_output_format',
         'cuda',
-        '-noautorotate',
+        '-display_rotation',
+        '0',
         '-threads',
         '1',
         '-i',
         inputPath,
         '-filter_complex',
-        `[0:v]scale_cuda=-2:640:format=nv12,fps=1,split[enc][an];[an]hwdownload,format=nv12,scdet=threshold=100,metadata=print:file=${scoresPath}[scored]`,
+        `[0:v]scale_cuda=w=-2:h=640,fps=1,split[enc][an];[an]hwdownload,format=nv12,scdet=threshold=100,metadata=print:file=${scoresPath}[scored]`,
         '-map',
         '[enc]',
         '-c:v',
@@ -441,11 +444,12 @@ describe('BaseConfig', () => {
         'drm_prime',
         '-afbc',
         'rga',
-        '-noautorotate',
+        '-display_rotation',
+        '0',
         '-i',
         inputPath,
         '-filter_complex',
-        `[0:v]scale_rkrga=-2:640:format=nv12:afbc=1:async_depth=4,fps=1,split[enc][an];[an]hwdownload,format=nv12,scdet=threshold=100,metadata=print:file=${scoresPath}[scored]`,
+        `[0:v]vpp_rkrga=w=-2:h=640:afbc=1:async_depth=4,fps=1,split[enc][an];[an]hwdownload,format=nv12,scdet=threshold=100,metadata=print:file=${scoresPath}[scored]`,
         '-map',
         '[enc]',
         '-c:v',
@@ -477,7 +481,8 @@ describe('BaseConfig', () => {
         'vaapi',
         '-hwaccel_output_format',
         'vaapi',
-        '-noautorotate',
+        '-display_rotation',
+        '0',
         '-hwaccel_device',
         '/dev/dri/renderD128',
         '-threads',
@@ -485,7 +490,7 @@ describe('BaseConfig', () => {
         '-i',
         inputPath,
         '-filter_complex',
-        '[0:v]scale_vaapi=-2:640:mode=hq:out_range=pc,hwmap=derive_device=opencl,' +
+        '[0:v]scale_vaapi=w=-2:h=640:mode=hq,hwmap=derive_device=opencl,' +
           'tonemap_opencl=desat=0:format=nv12:matrix=bt709:primaries=bt709:transfer=bt709:range=pc:tonemap=hable:tonemap_mode=lum:peak=100,' +
           `hwmap=derive_device=vaapi:reverse=1,format=vaapi,fps=1,split[enc][an];[an]hwdownload,format=nv12,scdet=threshold=100,metadata=print:file=${scoresPath}[scored]`,
         '-map',
@@ -523,13 +528,14 @@ describe('BaseConfig', () => {
         'cuda',
         '-hwaccel_output_format',
         'cuda',
-        '-noautorotate',
+        '-display_rotation',
+        '0',
         '-threads',
         '1',
         '-i',
         inputPath,
         '-filter_complex',
-        '[0:v]scale_cuda=-2:640,tonemap_cuda=desat=0:matrix=bt709:primaries=bt709:range=pc:tonemap=hable:tonemap_mode=lum:transfer=bt709:peak=100:format=nv12,' +
+        '[0:v]scale_cuda=w=-2:h=640,tonemap_cuda=desat=0:format=nv12:matrix=bt709:primaries=bt709:transfer=bt709:range=pc:tonemap=hable:tonemap_mode=lum:peak=100,' +
           `fps=1,split[enc][an];[an]hwdownload,format=nv12,scdet=threshold=100,metadata=print:file=${scoresPath}[scored]`,
         '-map',
         '[enc]',

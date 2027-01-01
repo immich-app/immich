@@ -27,34 +27,26 @@ order by
   "album_audit"."id" asc
 
 -- SyncRepository.album.getUpserts
-select distinct
-  on ("album"."id", "album"."updateId") "album"."id",
+select
+  "album"."id",
   "album"."albumName" as "name",
   "album"."description",
   "album"."createdAt",
   "album"."updatedAt",
   "album"."albumThumbnailAssetId" as "thumbnailAssetId",
   "album"."isActivityEnabled",
+  "album"."isPinned",
   "album"."order",
   "album"."updateId"
 from
   "album" as "album"
-  left join "album_user" as "album_users" on "album"."id" = "album_users"."albumId"
+  inner join "album_user" as "album_users" on "album_users"."albumId" = "album"."id"
+  and "album_users"."userId" = $1
 where
-  "album"."updateId" < $1
-  and "album"."updateId" > $2
-  and "album_users"."userId" = $3
+  "album"."updateId" < $2
+  and "album"."updateId" > $3
 order by
   "album"."updateId" asc
-
--- SyncRepository.album.getAlbumUsers
-select
-  "userId",
-  "role"
-from
-  "album_user"
-where
-  "albumId" = $1
 
 -- SyncRepository.albumAsset.getBackfill
 select
@@ -79,17 +71,17 @@ select
   "asset"."isEdited",
   case
     when "asset"."ownerId" = $1 then "asset"."isFavorite"
-    else $2
+    else false
   end as "isFavorite",
   "album_asset"."updateId"
 from
   "album_asset" as "album_asset"
   inner join "asset" on "asset"."id" = "album_asset"."assetId"
 where
-  "album_asset"."updateId" < $3
-  and "album_asset"."updateId" <= $4
-  and "album_asset"."updateId" > $5
-  and "album_asset"."albumId" = $6
+  "album_asset"."updateId" < $2
+  and "album_asset"."updateId" <= $3
+  and "album_asset"."updateId" > $4
+  and "album_asset"."albumId" = $5
 order by
   "album_asset"."updateId" asc
 
@@ -116,7 +108,7 @@ select
   "asset"."isEdited",
   case
     when "asset"."ownerId" = $1 then "asset"."isFavorite"
-    else $2
+    else false
   end as "isFavorite",
   "asset"."updateId"
 from
@@ -124,10 +116,10 @@ from
   inner join "album_asset" on "album_asset"."assetId" = "asset"."id"
   inner join "album_user" on "album_user"."albumId" = "album_asset"."albumId"
 where
-  "asset"."updateId" < $3
-  and "asset"."updateId" > $4
-  and "album_asset"."updateId" <= $5
-  and "album_user"."userId" = $6
+  "asset"."updateId" < $2
+  and "asset"."updateId" > $3
+  and "album_asset"."updateId" <= $4
+  and "album_user"."userId" = $5
 order by
   "asset"."updateId" asc
 
@@ -155,16 +147,16 @@ select
   "asset"."isEdited",
   case
     when "asset"."ownerId" = $1 then "asset"."isFavorite"
-    else $2
+    else false
   end as "isFavorite"
 from
   "album_asset" as "album_asset"
   inner join "asset" on "asset"."id" = "album_asset"."assetId"
   inner join "album_user" on "album_user"."albumId" = "album_asset"."albumId"
 where
-  "album_asset"."updateId" < $3
-  and "album_asset"."updateId" > $4
-  and "album_user"."userId" = $5
+  "album_asset"."updateId" < $2
+  and "album_asset"."updateId" > $3
+  and "album_user"."userId" = $4
 order by
   "album_asset"."updateId" asc
 
@@ -518,7 +510,7 @@ where
 order by
   "asset_edit"."updateId" asc
 
--- SyncRepository.assetFace.getDeletes
+-- SyncRepository.assetFace.getDeletesV2
 select
   "asset_face_audit"."id",
   "assetFaceId"
@@ -532,19 +524,41 @@ where
 order by
   "asset_face_audit"."id" asc
 
--- SyncRepository.assetFace.getUpserts
+-- SyncRepository.assetFace.getDeletesV3
+select
+  "asset_face_audit"."id",
+  "assetFaceId"
+from
+  "asset_face_audit" as "asset_face_audit"
+  inner join "asset" on "asset"."id" = "asset_face_audit"."assetId"
+  inner join "user" as "owner" on "owner"."id" = "asset"."ownerId"
+where
+  "asset_face_audit"."id" < $1
+  and "asset_face_audit"."id" > $2
+  and "owner"."clusterGroupId" = (
+    select
+      "user"."clusterGroupId"
+    from
+      "user"
+    where
+      "user"."id" = $3
+  )
+order by
+  "asset_face_audit"."id" asc
+
+-- SyncRepository.assetFace.getUpsertsV2
 select
   "asset_face"."id",
-  "assetId",
-  "personId",
-  "imageWidth",
-  "imageHeight",
-  "boundingBoxX1",
-  "boundingBoxY1",
-  "boundingBoxX2",
-  "boundingBoxY2",
-  "sourceType",
-  "isVisible",
+  "asset_face"."assetId",
+  "asset_face"."personGroupId" as "personId",
+  "asset_face"."imageWidth",
+  "asset_face"."imageHeight",
+  "asset_face"."boundingBoxX1",
+  "asset_face"."boundingBoxY1",
+  "asset_face"."boundingBoxX2",
+  "asset_face"."boundingBoxY2",
+  "asset_face"."sourceType",
+  "asset_face"."isVisible",
   "asset_face"."deletedAt",
   "asset_face"."updateId"
 from
@@ -554,6 +568,39 @@ where
   "asset_face"."updateId" < $1
   and "asset_face"."updateId" > $2
   and "asset"."ownerId" = $3
+order by
+  "asset_face"."updateId" asc
+
+-- SyncRepository.assetFace.getUpsertsV3
+select
+  "asset_face"."id",
+  "asset_face"."assetId",
+  "asset_face"."personGroupId" as "personId",
+  "asset_face"."imageWidth",
+  "asset_face"."imageHeight",
+  "asset_face"."boundingBoxX1",
+  "asset_face"."boundingBoxY1",
+  "asset_face"."boundingBoxX2",
+  "asset_face"."boundingBoxY2",
+  "asset_face"."sourceType",
+  "asset_face"."isVisible",
+  "asset_face"."deletedAt",
+  "asset_face"."updateId"
+from
+  "asset_face" as "asset_face"
+  inner join "asset" on "asset"."id" = "asset_face"."assetId"
+  inner join "user" as "owner" on "owner"."id" = "asset"."ownerId"
+where
+  "asset_face"."updateId" < $1
+  and "asset_face"."updateId" > $2
+  and "owner"."clusterGroupId" = (
+    select
+      "user"."clusterGroupId"
+    from
+      "user"
+    where
+      "user"."id" = $3
+  )
 order by
   "asset_face"."updateId" asc
 
@@ -713,6 +760,28 @@ where
 order by
   "memory_asset_audit"."id" asc
 
+-- SyncRepository.memoryToAsset.getUpsertsV1
+select
+  "memoriesId" as "memoryId",
+  "assetId" as "assetId",
+  "updateId"
+from
+  "memory_asset" as "memory_asset"
+where
+  "memory_asset"."updateId" < $1
+  and "memory_asset"."updateId" > $2
+  and "memoriesId" in (
+    select
+      "id"
+    from
+      "memory"
+    where
+      "ownerId" = $3
+      and "type" = 'on_this_day'
+  )
+order by
+  "memory_asset"."updateId" asc
+
 -- SyncRepository.memoryToAsset.getUpserts
 select
   "memoriesId" as "memoryId",
@@ -803,15 +872,15 @@ select
   "asset"."width",
   "asset"."height",
   "asset"."isEdited",
-  $1 as "isFavorite",
+  false as "isFavorite",
   "asset"."updateId"
 from
   "asset" as "asset"
 where
-  "asset"."updateId" < $2
-  and "asset"."updateId" <= $3
-  and "asset"."updateId" > $4
-  and "ownerId" = $5
+  "asset"."updateId" < $1
+  and "asset"."updateId" <= $2
+  and "asset"."updateId" > $3
+  and "ownerId" = $4
 order by
   "asset"."updateId" asc
 
@@ -856,20 +925,20 @@ select
   "asset"."width",
   "asset"."height",
   "asset"."isEdited",
-  $1 as "isFavorite",
+  false as "isFavorite",
   "asset"."updateId"
 from
   "asset" as "asset"
 where
-  "asset"."updateId" < $2
-  and "asset"."updateId" > $3
+  "asset"."updateId" < $1
+  and "asset"."updateId" > $2
   and "ownerId" in (
     select
       "sharedById"
     from
       "partner"
     where
-      "sharedWithId" = $4
+      "sharedWithId" = $3
   )
 order by
   "asset"."updateId" asc
@@ -1029,7 +1098,7 @@ order by
 -- SyncRepository.person.getDeletes
 select
   "id",
-  "personId"
+  "personGroupId" as "personId"
 from
   "person_audit" as "person_audit"
 where
@@ -1041,7 +1110,7 @@ order by
 
 -- SyncRepository.person.getUpserts
 select
-  "id",
+  "personGroupId" as "id",
   "createdAt",
   "updatedAt",
   "ownerId",

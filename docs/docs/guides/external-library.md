@@ -1,10 +1,14 @@
-# External Library
+# External library
+
+import ComposeBuilder from '/docs/partials/_compose-builder.mdx';
 
 This guide walks you through adding an [External Library](/features/libraries).
 This guide assumes you are running Immich in Docker and that the files you wish to access are stored
 in a directory on the same machine.
 
 # Mount the directory into the containers.
+
+<ComposeBuilder query="storage.externalLibraries.0.path=&storage.externalLibraries.0.readOnly=true" />
 
 Edit `docker-compose.yml` to add one or more new mount points in the section `immich-server:` under `volumes:`.
 If you want Immich to be able to delete the images in the external library or add metadata ([XMP sidecars](/features/xmp-sidecars)), remove `:ro` from the end of the mount point.
@@ -45,7 +49,7 @@ In the Immich web UI:
 - Click the three-dots menu and select **Scan New Library Files**
   <img src={require('./img/scan-new-library-files.webp').default} width="50%" title="Scan New Library Files menu option" />
 
-# Confirm stuff is happening
+# Confirm jobs are running
 
 - Click **Administration**
   <img src={require('./img/administration-link.webp').default} width="50%" title="Administration link" />

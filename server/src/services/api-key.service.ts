@@ -1,10 +1,12 @@
 import { BadRequestException, ForbiddenException, Injectable } from '@nestjs/common';
-import { ApiKey } from 'src/database';
-import { ApiKeyCreateDto, ApiKeyCreateResponseDto, ApiKeyResponseDto, ApiKeyUpdateDto } from 'src/dtos/api-key.dto';
-import { AuthDto } from 'src/dtos/auth.dto';
-import { Permission } from 'src/enum';
-import { BaseService } from 'src/services/base.service';
-import { isGranted } from 'src/utils/access';
+import { ApiKey } from 'src/database.js';
+import { ApiKeyCreateDto, ApiKeyCreateResponseDto, ApiKeyResponseDto, ApiKeyUpdateDto } from 'src/dtos/api-key.dto.js';
+import { AuthDto } from 'src/dtos/auth.dto.js';
+import { Permission } from 'src/enum.js';
+import { Resource } from 'src/resource-paths.js';
+import { BaseService } from 'src/services/base.service.js';
+import { isGranted } from 'src/utils/access.js';
+import { findOrFail } from 'src/utils/misc.js';
 
 @Injectable()
 export class ApiKeyService extends BaseService {
@@ -22,8 +24,10 @@ export class ApiKeyService extends BaseService {
       userId: auth.user.id,
       permissions: dto.permissions,
     });
+    this.resourceRepository.send({ userIds: [auth.user.id], changed: [Resource.apiKeys()] });
+    const apiKey = this.map(entity);
 
-    return { secret: token, apiKey: this.map(entity) };
+    return { ...apiKey, secret: token, apiKey };
   }
 
   async update(auth: AuthDto, id: string, dto: ApiKeyUpdateDto): Promise<ApiKeyResponseDto> {
@@ -41,8 +45,28 @@ export class ApiKeyService extends BaseService {
     }
 
     const key = await this.apiKeyRepository.update(auth.user.id, id, { name: dto.name, permissions: dto.permissions });
+    this.resourceRepository.send({ userIds: [auth.user.id], changed: [Resource.apiKey({ id })] });
 
     return this.map(key);
+  }
+
+  async rotate(auth: AuthDto, id: string): Promise<ApiKeyCreateResponseDto> {
+    const existing = await findOrFail(() => this.apiKeyRepository.getById(auth.user.id, id), 'API Key not found');
+
+    if (
+      auth.apiKey &&
+      !isGranted({ requested: existing.permissions as Permission[], current: auth.apiKey.permissions })
+    ) {
+      throw new BadRequestException('Cannot rotate an API Key with permissions you do not have');
+    }
+
+    const token = this.cryptoRepository.randomBytesAsText(32);
+    const hashed = this.cryptoRepository.hashSha256(token);
+    const newKey = await this.apiKeyRepository.update(auth.user.id, id, { key: hashed });
+    this.resourceRepository.send({ userIds: [auth.user.id], changed: [Resource.apiKey({ id })] });
+    const apiKey = this.map(newKey);
+
+    return { ...apiKey, secret: token, apiKey };
   }
 
   async delete(auth: AuthDto, id: string): Promise<void> {
@@ -52,6 +76,7 @@ export class ApiKeyService extends BaseService {
     }
 
     await this.apiKeyRepository.delete(auth.user.id, id);
+    this.resourceRepository.send({ userIds: [auth.user.id], deleted: [Resource.apiKey({ id })] });
   }
 
   async getMine(auth: AuthDto): Promise<ApiKeyResponseDto> {

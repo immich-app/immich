@@ -48,6 +48,14 @@ where
     "originalPath" in $2
     or "asset_file"."path" in $3
   )
+union all
+select
+  "asset_upload"."path" as "originalPath",
+  null as "encodedVideoPath"
+from
+  "asset_upload"
+where
+  "asset_upload"."path" = any ($4)
 
 -- IntegrityRepository.getAssetFilePathsByPaths
 select
@@ -64,6 +72,28 @@ from
   "person"
 where
   "person"."thumbnailPath" in $1
+
+-- IntegrityRepository.getTrackedPaths
+select
+  "asset"."originalPath" as "path"
+from
+  "asset"
+where
+  "asset"."originalPath" in $1
+union
+select
+  "asset_file"."path" as "path"
+from
+  "asset_file"
+where
+  "asset_file"."path" in $2
+union
+select
+  "person"."thumbnailPath" as "path"
+from
+  "person"
+where
+  "person"."thumbnailPath" in $3
 
 -- IntegrityRepository.getAssetCount
 select
@@ -166,7 +196,8 @@ select
 from
   "integrity_report"
 where
-  "abcdefghi" is not null
+  "type" = $1
+  and "assetId" is not null
 
 -- IntegrityRepository.deleteById
 delete from "integrity_report"

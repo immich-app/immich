@@ -17,9 +17,7 @@ select
             select
               "asset_exif"."assetId",
               "asset_exif"."autoStackId",
-              "asset_exif"."bitsPerSample",
               "asset_exif"."city",
-              "asset_exif"."colorspace",
               "asset_exif"."country",
               "asset_exif"."dateTimeOriginal",
               "asset_exif"."description",
@@ -39,7 +37,6 @@ select
               "asset_exif"."model",
               "asset_exif"."modifyDate",
               "asset_exif"."orientation",
-              "asset_exif"."profileDescription",
               "asset_exif"."projectionType",
               "asset_exif"."rating",
               "asset_exif"."state",
@@ -54,6 +51,8 @@ select
           "asset"."deletedAt" is null
           and "asset"."stackId" = "stack"."id"
           and "asset"."visibility" in ('archive', 'timeline')
+        order by
+          "asset"."fileCreatedAt" asc
       ) as agg
   ) as "assets"
 from
@@ -102,9 +101,7 @@ select
             select
               "asset_exif"."assetId",
               "asset_exif"."autoStackId",
-              "asset_exif"."bitsPerSample",
               "asset_exif"."city",
-              "asset_exif"."colorspace",
               "asset_exif"."country",
               "asset_exif"."dateTimeOriginal",
               "asset_exif"."description",
@@ -124,7 +121,6 @@ select
               "asset_exif"."model",
               "asset_exif"."modifyDate",
               "asset_exif"."orientation",
-              "asset_exif"."profileDescription",
               "asset_exif"."projectionType",
               "asset_exif"."rating",
               "asset_exif"."state",
@@ -139,6 +135,8 @@ select
           "asset"."deletedAt" is null
           and "asset"."stackId" = "stack"."id"
           and "asset"."visibility" in ('archive', 'timeline')
+        order by
+          "asset"."fileCreatedAt" asc
       ) as agg
   ) as "assets"
 from

@@ -1,6 +1,6 @@
-export type Level = { videoCodec?: string; width: number; height: number; bitrate: number; frameRate: number };
+type Level = { videoCodec?: string; width: number; height: number; bitrate: number; frameRate: number };
 
-export const DEFAULT_DECODING_INFO: MediaCapabilitiesDecodingInfo = {
+const DEFAULT_DECODING_INFO: MediaCapabilitiesDecodingInfo = {
   powerEfficient: true,
   smooth: true,
   supported: true,
@@ -89,5 +89,4 @@ class MediaCapabilitiesManager {
 }
 
 export const mediaCapabilitiesManager = new MediaCapabilitiesManager();
-// eslint-disable-next-line unicorn/no-top-level-side-effects
 mediaCapabilitiesManager.init();

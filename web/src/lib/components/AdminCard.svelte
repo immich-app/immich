@@ -1,6 +1,14 @@
 <script lang="ts">
-  import HeaderActionButton from '$lib/components/HeaderActionButton.svelte';
-  import { Card, CardBody, CardHeader, CardTitle, Icon, type ActionItem, type IconLike } from '@immich/ui';
+  import {
+    ActionButton,
+    Card,
+    CardBody,
+    CardHeader,
+    CardTitle,
+    Icon,
+    type ActionItem,
+    type IconLike,
+  } from '@immich/ui';
   import type { Snippet } from 'svelte';
 
   type Props = {
@@ -22,7 +30,7 @@
         <CardTitle>{title}</CardTitle>
       </div>
       {#if headerAction}
-        <HeaderActionButton action={headerAction} />
+        <ActionButton action={headerAction} type="button" />
       {/if}
     </div>
   </CardHeader>

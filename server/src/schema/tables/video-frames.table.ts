@@ -1,5 +1,5 @@
-import { Column, CreateDateColumn, ForeignKeyColumn, Generated, Table, Timestamp } from '@immich/sql-tools';
-import { AssetTable } from 'src/schema/tables/asset.table';
+import { Column, CreateDateColumn, ForeignKeyColumn, Table, Timestamp, type Generated } from '@immich/sql-tools';
+import { AssetTable } from 'src/schema/tables/asset.table.js';
 
 @Table('video_frames')
 export class VideoFramesTable {

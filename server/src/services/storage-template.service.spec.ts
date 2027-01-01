@@ -1,13 +1,14 @@
+import { BadRequestException } from '@nestjs/common';
 import { Stats } from 'node:fs';
-import { defaults, SystemConfig } from 'src/config';
-import { AssetPathType, AssetType, JobStatus } from 'src/enum';
-import { StorageTemplateService } from 'src/services/storage-template.service';
-import { AlbumFactory } from 'test/factories/album.factory';
-import { AssetFactory } from 'test/factories/asset.factory';
-import { UserFactory } from 'test/factories/user.factory';
-import { userStub } from 'test/fixtures/user.stub';
-import { getForAlbum, getForStorageTemplate } from 'test/mappers';
-import { makeStream, newTestService, ServiceMocks } from 'test/utils';
+import { SystemConfig, defaults } from 'src/dtos/config.dto.js';
+import { AssetPathType, AssetType, JobStatus } from 'src/enum.js';
+import { StorageTemplateService } from 'src/services/storage-template.service.js';
+import { AlbumFactory } from 'test/factories/album.factory.js';
+import { AssetFactory } from 'test/factories/asset.factory.js';
+import { UserFactory } from 'test/factories/user.factory.js';
+import { userStub } from 'test/fixtures/user.stub.js';
+import { getForAlbum, getForStorageTemplate } from 'test/mappers.js';
+import { ServiceMocks, makeStream, newTestService } from 'test/utils.js';
 
 const motionAsset = AssetFactory.from({ type: AssetType.Video }).exif().build();
 const stillAsset = AssetFactory.from({ livePhotoVideoId: motionAsset.id }).exif().build();
@@ -91,6 +92,43 @@ describe(StorageTemplateService.name, () => {
         weekOptions: ['W', 'WW'],
         yearOptions: ['y', 'yy'],
       });
+    });
+  });
+
+  describe('getAdminStorageTemplateOptions', () => {
+    it('should send back an example path for each preset', () => {
+      const { presets } = sut.getAdminStorageTemplateOptions();
+
+      expect(presets.map(({ template }) => template)).toEqual(sut.getStorageTemplateOptions().presetOptions);
+      expect(presets).toEqual(
+        expect.arrayContaining([
+          { template: '{{y}}/{{y}}-{{MM}}-{{dd}}/{{filename}}', preview: '2022/2022-02-03/IMAGE_56437' },
+          {
+            template: '{{y}}/{{#if album}}{{album}}{{else}}Other/{{MM}}{{/if}}/{{filename}}',
+            preview: '2022/Album Name/IMAGE_56437',
+          },
+          {
+            template: '{{#if album}}{{album-startDate-y}}/{{album}}{{else}}{{y}}/Other/{{MM}}{{/if}}/{{filename}}',
+            preview: '2021/Album Name/IMAGE_56437',
+          },
+          {
+            template: '{{make}}/{{model}}/{{lensModel}}/{{filename}}',
+            preview: 'FUJIFILM/X-T50/XF27mm F2.8 R WR/IMAGE_56437',
+          },
+        ]),
+      );
+    });
+  });
+
+  describe('previewStorageTemplate', () => {
+    it('should render an example path', () => {
+      expect(sut.previewStorageTemplate({ template: '{{y}}/{{MM}}/{{filename}}.{{ext}}' })).toEqual({
+        preview: '2022/02/IMAGE_56437.jpg',
+      });
+    });
+
+    it('should fail for an invalid template', () => {
+      expect(() => sut.previewStorageTemplate({ template: '{{foo}}' })).toThrow(BadRequestException);
     });
   });
 
@@ -237,6 +275,45 @@ describe(StorageTemplateService.name, () => {
       });
     });
 
+    it('should sanitize the make, model and lensModel variables', async () => {
+      const user = UserFactory.create();
+      const asset = AssetFactory.from()
+        .owner(user)
+        .exif({ make: '../../sibling', model: 'a/b', lensModel: 'XF27mm F2.8' })
+        .build();
+      const config = structuredClone(defaults);
+      config.storageTemplate.template = '{{make}}/{{model}}/{{lensModel}}/{{filename}}';
+      sut.onConfigInit({ newConfig: config });
+
+      mocks.user.get.mockResolvedValue(user);
+      mocks.assetJob.getForStorageTemplateJob.mockResolvedValueOnce(getForStorageTemplate(asset));
+
+      expect(await sut.handleMigrationSingle({ id: asset.id })).toBe(JobStatus.Success);
+
+      expect(mocks.move.create).toHaveBeenCalledWith({
+        entityId: asset.id,
+        newPath: `/data/library/${user.id}/....sibling/ab/XF27mm F2.8/${asset.originalFileName}`,
+        oldPath: asset.originalPath,
+        pathType: AssetPathType.Original,
+      });
+    });
+
+    it('should not move an asset to a sibling of the library folder', async () => {
+      const user = UserFactory.create();
+      const asset = AssetFactory.from().owner(user).exif().build();
+      const config = structuredClone(defaults);
+      config.storageTemplate.template = '../{{filename}}';
+      sut.onConfigInit({ newConfig: config });
+
+      mocks.user.get.mockResolvedValue(user);
+      mocks.assetJob.getForStorageTemplateJob.mockResolvedValueOnce(getForStorageTemplate(asset));
+
+      expect(await sut.handleMigrationSingle({ id: asset.id })).toBe(JobStatus.Success);
+
+      expect(mocks.move.create).not.toHaveBeenCalled();
+      expect(mocks.asset.update).not.toHaveBeenCalled();
+    });
+
     it('should use handlebar else condition for album', async () => {
       const user = UserFactory.create();
       const asset = AssetFactory.from().owner(user).exif().build();
@@ -249,7 +326,7 @@ describe(StorageTemplateService.name, () => {
 
       expect(await sut.handleMigrationSingle({ id: asset.id })).toBe(JobStatus.Success);
 
-      const month = (asset.fileCreatedAt.getMonth() + 1).toString().padStart(2, '0');
+      const month = String(asset.fileCreatedAt.getMonth() + 1).padStart(2, '0');
       expect(mocks.move.create).toHaveBeenCalledWith({
         entityId: asset.id,
         newPath: expect.stringContaining(
@@ -287,7 +364,7 @@ describe(StorageTemplateService.name, () => {
 
       expect(await sut.handleMigrationSingle({ id: asset.id })).toBe(JobStatus.Success);
 
-      const month = (asset.fileCreatedAt.getMonth() + 1).toString().padStart(2, '0');
+      const month = String(asset.fileCreatedAt.getMonth() + 1).padStart(2, '0');
       expect(mocks.move.create).toHaveBeenCalledWith({
         entityId: asset.id,
         newPath: expect.stringContaining(
@@ -312,7 +389,7 @@ describe(StorageTemplateService.name, () => {
 
       expect(await sut.handleMigrationSingle({ id: asset.id })).toBe(JobStatus.Success);
 
-      const month = (asset.fileCreatedAt.getMonth() + 1).toString().padStart(2, '0');
+      const month = String(asset.fileCreatedAt.getMonth() + 1).padStart(2, '0');
       expect(mocks.move.create).toHaveBeenCalledWith({
         entityId: asset.id,
         newPath: `/data/library/${user.id}/${asset.fileCreatedAt.getFullYear()}/${month}/${asset.originalFileName}`,
@@ -349,12 +426,12 @@ describe(StorageTemplateService.name, () => {
       await expect(sut.handleMigrationSingle({ id: assetLondon.id })).resolves.toBe(JobStatus.Success);
 
       const formatStorageDateTime = (date: Date) => {
-        const year = date.getFullYear().toString();
-        const month = (date.getMonth() + 1).toString().padStart(2, '0');
-        const day = date.getDate().toString().padStart(2, '0');
-        const hour = date.getHours().toString().padStart(2, '0');
-        const minute = date.getMinutes().toString().padStart(2, '0');
-        const second = date.getSeconds().toString().padStart(2, '0');
+        const year = String(date.getFullYear());
+        const month = String(date.getMonth() + 1).padStart(2, '0');
+        const day = String(date.getDate()).padStart(2, '0');
+        const hour = String(date.getHours()).padStart(2, '0');
+        const minute = String(date.getMinutes()).padStart(2, '0');
+        const second = String(date.getSeconds()).padStart(2, '0');
         return `${year}${month}${day}_${hour}${minute}${second}`;
       };
 

@@ -6,10 +6,10 @@ import 'package:flutter/services.dart';
 import 'package:immich_mobile/domain/models/album/local_album.model.dart';
 import 'package:immich_mobile/domain/models/asset/base_asset.model.dart';
 import 'package:immich_mobile/domain/models/store.model.dart';
+import 'package:immich_mobile/domain/utils/cloud_id_resolver.dart';
 import 'package:immich_mobile/entities/store.entity.dart';
 import 'package:immich_mobile/extensions/platform_extensions.dart';
 import 'package:immich_mobile/infrastructure/repositories/local_album.repository.dart';
-import 'package:immich_mobile/infrastructure/repositories/local_asset.repository.dart';
 import 'package:immich_mobile/infrastructure/repositories/trashed_local_asset.repository.dart';
 import 'package:immich_mobile/platform/native_sync_api.g.dart';
 import 'package:immich_mobile/repositories/asset_media.repository.dart';
@@ -21,19 +21,16 @@ import 'package:logging/logging.dart';
 const String _kSyncCancelledCode = "SYNC_CANCELLED";
 
 class LocalSyncService {
-  final DriftLocalAlbumRepository _localAlbumRepository;
-  // ignore: unused_field
-  final DriftLocalAssetRepository _localAssetRepository;
+  final LocalAlbumRepository _localAlbumRepository;
   final NativeSyncApi _nativeSyncApi;
-  final DriftTrashedLocalAssetRepository _trashedLocalAssetRepository;
+  final TrashedLocalAssetRepository _trashedLocalAssetRepository;
   final AssetMediaRepository _assetMediaRepository;
-  final IPermissionRepository _permissionRepository;
+  final DevicePermissionRepository _permissionRepository;
   final Completer<void>? _cancellation;
   final Logger _log = Logger("DeviceSyncService");
 
   LocalSyncService({
     required this._localAlbumRepository,
-    required this._localAssetRepository,
     required this._nativeSyncApi,
     required this._trashedLocalAssetRepository,
     required this._assetMediaRepository,
@@ -55,11 +52,6 @@ class LocalSyncService {
         } else {
           _log.warning("syncTrashedAssets cannot proceed because MANAGE_MEDIA permission is missing");
         }
-      }
-
-      if (CurrentPlatform.isIOS) {
-        // final assets = await _localAssetRepository.getEmptyCloudIdAssets();
-        // await _mapIosCloudIds(assets);
       }
 
       if (full || await _nativeSyncApi.shouldFullSync()) {
@@ -116,7 +108,7 @@ class LocalSyncService {
           await updateAlbum(dbAlbum, album);
         }
 
-        await _mapIosCloudIds(newAssets);
+        await _resolveCloudIds(newAssets);
       }
       await _nativeSyncApi.checkpointSync();
     } on PlatformException catch (e, s) {
@@ -131,6 +123,12 @@ class LocalSyncService {
       stopwatch.stop();
       _log.info("Device sync took - ${stopwatch.elapsedMilliseconds}ms");
     }
+  }
+
+  Future<void> resetFullSync() async {
+    _log.info("Resetting local sync state, the next sync will re-read every asset");
+    await _nativeSyncApi.clearSyncCheckpoint();
+    await _localAlbumRepository.resetSync();
   }
 
   Future<void> fullSync() async {
@@ -148,6 +146,17 @@ class LocalSyncService {
         onlyFirst: removeAlbum,
         onlySecond: addAlbum,
       );
+
+      if (CurrentPlatform.isAndroid && !await _nativeSyncApi.shouldFullSync()) {
+        final delta = await _nativeSyncApi.getMediaChanges();
+        if (delta.hasChanges) {
+          await _localAlbumRepository.processDelta(
+            updates: delta.updates.toLocalAssets(),
+            deletes: delta.deletes,
+            assetAlbums: delta.assetAlbums,
+          );
+        }
+      }
 
       await _nativeSyncApi.checkpointSync();
       stopwatch.stop();
@@ -175,7 +184,7 @@ class LocalSyncService {
           : <LocalAsset>[];
 
       await _localAlbumRepository.upsert(album, toUpsert: assets);
-      await _mapIosCloudIds(assets);
+      await _resolveCloudIds(assets);
       _log.fine("Successfully added device album ${album.name}");
     } catch (e, s) {
       _log.warning("Error while adding device album", e, s);
@@ -186,7 +195,7 @@ class LocalSyncService {
     _log.fine("Removing device album ${a.name}");
     try {
       // Asset deletion is handled in the repository
-      await _localAlbumRepository.delete(a.id);
+      await _localAlbumRepository.deleteAlbum(a.id);
     } catch (e, s) {
       _log.warning("Error while removing device album", e, s);
     }
@@ -257,7 +266,7 @@ class LocalSyncService {
         toUpsert: newAssets,
       );
 
-      await _mapIosCloudIds(newAssets);
+      await _resolveCloudIds(newAssets);
       return true;
     } catch (e, s) {
       _log.warning("Error on fast syncing local album: ${dbAlbum.name}", e, s);
@@ -289,7 +298,7 @@ class LocalSyncService {
       if (dbAlbum.assetCount == 0) {
         _log.fine("Device album ${deviceAlbum.name} is empty. Adding assets to DB.");
         await _localAlbumRepository.upsert(updatedDeviceAlbum, toUpsert: assetsInDevice);
-        await _mapIosCloudIds(assetsInDevice);
+        await _resolveCloudIds(assetsInDevice);
         return true;
       }
 
@@ -306,7 +315,7 @@ class LocalSyncService {
         both: (dbAsset, deviceAsset) {
           // Custom comparison to check if the asset has been modified without
           // comparing the checksum
-          if (!_assetsEqual(dbAsset, deviceAsset)) {
+          if (!assetsEqual(dbAsset, deviceAsset)) {
             assetsToUpsert.add(deviceAsset);
             return true;
           }
@@ -327,7 +336,7 @@ class LocalSyncService {
       }
 
       await _localAlbumRepository.upsert(updatedDeviceAlbum, toUpsert: assetsToUpsert, toDelete: assetsToDelete);
-      await _mapIosCloudIds(assetsToUpsert);
+      await _resolveCloudIds(assetsToUpsert);
 
       return true;
     } catch (e, s) {
@@ -336,37 +345,24 @@ class LocalSyncService {
     return true;
   }
 
-  // ignore: avoid-unused-parameters
-  Future<void> _mapIosCloudIds(List<LocalAsset> assets) async {
-    // if (!CurrentPlatform.isIOS || assets.isEmpty) {
-    return;
-    // }
+  Future<void> _resolveCloudIds(Iterable<LocalAsset> assets) =>
+      resolveCloudIds(_nativeSyncApi, _localAlbumRepository, assets.map((a) => a.id), cancellation: _cancellation);
 
-    // final assetIds = assets.map((a) => a.id).toList();
-    // final cloudMapping = <String, String>{};
-    // final cloudIds = await _nativeSyncApi.getCloudIdForAssetIds(assetIds);
-    // for (int i = 0; i < cloudIds.length; i++) {
-    //   final cloudIdResult = cloudIds[i];
-    //   if (cloudIdResult.cloudId != null) {
-    //     cloudMapping[cloudIdResult.assetId] = cloudIdResult.cloudId!;
-    //   } else {
-    //     final asset = assets.firstWhereOrNull((a) => a.id == cloudIdResult.assetId);
-    //     _log.fine(
-    //       "Cannot fetch cloudId for asset with id: ${cloudIdResult.assetId}, name: ${asset?.name}, createdAt: ${asset?.createdAt}. Error: ${cloudIdResult.error ?? "unknown"}",
-    //     );
-    //   }
-    // }
-
-    // await _localAlbumRepository.updateCloudMapping(cloudMapping);
-  }
-
-  bool _assetsEqual(LocalAsset a, LocalAsset b) {
+  @visibleForTesting
+  bool assetsEqual(LocalAsset a, LocalAsset b) {
     if (CurrentPlatform.isAndroid) {
-      return a.updatedAt.isAtSameMomentAs(b.updatedAt) &&
+      return a.id == b.id &&
+          a.name == b.name &&
+          a.type == b.type &&
           a.createdAt.isAtSameMomentAs(b.createdAt) &&
+          a.updatedAt.isAtSameMomentAs(b.updatedAt) &&
           a.width == b.width &&
           a.height == b.height &&
-          a.durationMs == b.durationMs;
+          a.durationMs == b.durationMs &&
+          a.isFavorite == b.isFavorite &&
+          a.orientation == b.orientation &&
+          a.playbackStyle == b.playbackStyle &&
+          a.size == b.size;
     }
 
     final firstAdjustment = a.adjustmentTime?.millisecondsSinceEpoch ?? 0;
@@ -468,6 +464,7 @@ extension PlatformToLocalAsset on PlatformAsset {
     adjustmentTime: tryFromSecondsSinceEpoch(adjustmentTime, isUtc: true),
     latitude: latitude,
     longitude: longitude,
+    size: size,
     isEdited: false,
   );
 }

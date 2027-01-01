@@ -78,12 +78,10 @@ class NativeSyncApiImpl30(context: Context) : NativeSyncApiImplBase(context), Na
       hasChanges = true
 
       val selection =
-        "$MEDIA_SELECTION AND (${MediaStore.MediaColumns.GENERATION_MODIFIED} > ? OR ${MediaStore.MediaColumns.GENERATION_ADDED} > ?)"
-      val selectionArgs = arrayOf(
-        *MEDIA_SELECTION_ARGS,
-        storedGen.toString(),
-        storedGen.toString()
-      )
+        "(+${MediaStore.Files.FileColumns.MEDIA_TYPE} = ${MediaStore.Files.FileColumns.MEDIA_TYPE_IMAGE} OR " +
+          "+${MediaStore.Files.FileColumns.MEDIA_TYPE} = ${MediaStore.Files.FileColumns.MEDIA_TYPE_VIDEO}) AND " +
+          "${MediaStore.MediaColumns.GENERATION_MODIFIED} > ?"
+      val selectionArgs = arrayOf(storedGen.toString())
 
       getAssets(getCursor(volume, selection, selectionArgs)).forEach {
         when (it) {
@@ -113,7 +111,8 @@ class NativeSyncApiImpl30(context: Context) : NativeSyncApiImplBase(context), Na
         putInt(MediaStore.QUERY_ARG_MATCH_TRASHED, MediaStore.MATCH_ONLY)
       }
 
-      getCursor(volume, queryArgs).use { cursor ->
+      val cursor = getCursor(volume, queryArgs) ?: error("MediaStore trash query failed")
+      cursor.use {
         getAssets(cursor).forEach { res ->
           if (res is AssetResult.ValidAsset) {
             result.getOrPut(res.albumId) { mutableListOf() }.add(res.asset)

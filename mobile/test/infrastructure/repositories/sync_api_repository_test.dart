@@ -5,12 +5,12 @@ import 'package:drift/drift.dart';
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
+import 'package:immich_mobile/data/db/main/database.dart';
 import 'package:immich_mobile/domain/models/sync_event.model.dart';
 import 'package:immich_mobile/domain/services/store.service.dart';
-import 'package:immich_mobile/infrastructure/repositories/db.repository.dart';
 import 'package:immich_mobile/infrastructure/repositories/store.repository.dart';
 import 'package:immich_mobile/infrastructure/repositories/sync_api.repository.dart';
-import 'package:immich_mobile/utils/semver.dart';
+import 'package:immich_mobile/models/server_info/server_version.model.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:openapi/api.dart';
 
@@ -41,7 +41,7 @@ void main() {
 
   setUpAll(() async {
     final db = Drift(DatabaseConnection(NativeDatabase.memory(), closeStreamsSynchronously: true));
-    await StoreService.init(storeRepository: DriftStoreRepository(db));
+    await StoreService.init(storeRepository: StoreRepository(db));
   });
 
   setUp(() {
@@ -73,7 +73,7 @@ void main() {
 
   Future<void> streamChanges(
     Future<void> Function(List<SyncEvent>, Function() abort, Function() reset) onDataCallback,
-    SemVer serverVersion,
+    ServerVersion serverVersion,
   ) {
     return sut.streamChanges(
       onDataCallback,
@@ -101,7 +101,7 @@ void main() {
       }
     }
 
-    final streamChangesFuture = streamChanges(onDataCallback, const SemVer(major: 2, minor: 5, patch: 0));
+    final streamChangesFuture = streamChanges(onDataCallback, const ServerVersion(major: 3, minor: 0, patch: 0));
 
     // Give the stream subscription time to start (longer delay to account for mock delay)
     await Future.delayed(const Duration(milliseconds: 50));
@@ -151,7 +151,7 @@ void main() {
       }
     }
 
-    final streamChangesFuture = streamChanges(onDataCallback, const SemVer(major: 2, minor: 5, patch: 0));
+    final streamChangesFuture = streamChanges(onDataCallback, const ServerVersion(major: 3, minor: 0, patch: 0));
 
     await Future.delayed(const Duration(milliseconds: 50));
 
@@ -189,7 +189,7 @@ void main() {
     final Completer<void> firstBatchReceived = Completer<void>();
     final Completer<void> secondBatchReceived = Completer<void>();
 
-    Future<void> onDataCallback(List<SyncEvent> events, Function() _, Function() __) async {
+    Future<void> onDataCallback(List<SyncEvent> events, Function() _, Function() _) async {
       onDataCallCount++;
       if (onDataCallCount == 1) {
         receivedEventsBatch1 = events;
@@ -202,7 +202,7 @@ void main() {
       }
     }
 
-    final streamChangesFuture = streamChanges(onDataCallback, const SemVer(major: 2, minor: 5, patch: 0));
+    final streamChangesFuture = streamChanges(onDataCallback, const ServerVersion(major: 3, minor: 0, patch: 0));
 
     await Future.delayed(const Duration(milliseconds: 50));
 
@@ -244,11 +244,11 @@ void main() {
     final streamError = Exception("Network Error");
     int onDataCallCount = 0;
 
-    Future<void> onDataCallback(List<SyncEvent> _, Function() _, Function() __) async {
+    Future<void> onDataCallback(List<SyncEvent> _, Function() _, Function() _) async {
       onDataCallCount++;
     }
 
-    final streamChangesFuture = streamChanges(onDataCallback, const SemVer(major: 2, minor: 5, patch: 0));
+    final streamChangesFuture = streamChanges(onDataCallback, const ServerVersion(major: 3, minor: 0, patch: 0));
 
     await Future.delayed(const Duration(milliseconds: 50));
 
@@ -270,11 +270,11 @@ void main() {
     when(() => mockStreamedResponse.stream).thenAnswer((_) => http.ByteStream(errorBodyController.stream));
 
     int onDataCallCount = 0;
-    Future<void> onDataCallback(List<SyncEvent> _, Function() _, Function() __) async {
+    Future<void> onDataCallback(List<SyncEvent> _, Function() _, Function() _) async {
       onDataCallCount++;
     }
 
-    final future = streamChanges(onDataCallback, const SemVer(major: 2, minor: 5, patch: 0));
+    final future = streamChanges(onDataCallback, const ServerVersion(major: 3, minor: 0, patch: 0));
 
     errorBodyController.add(utf8.encode('{"error":"Unauthorized"}'));
     await errorBodyController.close();
@@ -290,4 +290,18 @@ void main() {
 
     expect(onDataCallCount, 0);
   });
+
+  for (final (supported, matcher) in [(true, contains('PendingResetV1')), (false, isNot(contains('PendingResetV1')))]) {
+    test('streamChanges pending reset opt-in when supported is $supported', () async {
+      final future = streamChanges(
+        (_, _, _) async {},
+        ServerVersion(major: 2, minor: 5, patch: 0, supportsSyncPendingReset: supported),
+      );
+      await responseStreamController.close();
+      await future;
+
+      final request = verify(() => mockHttpClient.send(captureAny())).captured.single as http.Request;
+      expect((jsonDecode(request.body) as Map)['types'], matcher);
+    });
+  }
 }

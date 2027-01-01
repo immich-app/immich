@@ -1,16 +1,14 @@
+import type { TimelineAsset } from '#lib/managers/timeline-manager/types.ts';
+import { getAssetRatio } from '#lib/utils/asset-utils.ts';
+import { isTimelineAsset, isTimelineAssets } from '#lib/utils/timeline-util.ts';
+import { TUNABLES } from '#lib/utils/tunables.ts';
 import { JustifiedLayout, type LayoutOptions } from '@immich/justified-layout-wasm';
 import type { AssetResponseDto } from '@immich/sdk';
 import createJustifiedLayout from 'justified-layout';
-import type { TimelineAsset } from '$lib/managers/timeline-manager/types';
-import { getAssetRatio } from '$lib/utils/asset-utils';
-import { isTimelineAsset, isTimelineAssets } from '$lib/utils/timeline-util';
-import { TUNABLES } from '$lib/utils/tunables';
-
-export type getJustifiedLayoutFromAssetsFunction = typeof getJustifiedLayoutFromAssets;
 
 const useWasm = TUNABLES.LAYOUT.WASM;
 
-export type CommonJustifiedLayout = {
+type CommonJustifiedLayout = {
   containerWidth: number;
   containerHeight: number;
   getTop(boxIdx: number): number;
@@ -99,7 +97,7 @@ class Adapter {
   }
 }
 
-export function justifiedLayout(assets: (TimelineAsset | AssetResponseDto)[], options: CommonLayoutOptions) {
+function justifiedLayout(assets: (TimelineAsset | AssetResponseDto)[], options: CommonLayoutOptions) {
   const adapter = {
     targetRowHeight: options.rowHeight,
     containerWidth: options.rowWidth,
@@ -114,13 +112,6 @@ export function justifiedLayout(assets: (TimelineAsset | AssetResponseDto)[], op
   );
   return new Adapter(result);
 }
-
-export const emptyGeometry = () =>
-  new Adapter({
-    containerHeight: 0,
-    widowCount: 0,
-    boxes: [],
-  });
 
 export type CommonPosition = {
   top: number;

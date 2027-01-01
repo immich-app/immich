@@ -3,21 +3,25 @@ import 'dart:convert';
 
 import 'package:drift/drift.dart';
 import 'package:immich_mobile/constants/enums.dart';
+import 'package:immich_mobile/data/db/main/database.dart';
+import 'package:immich_mobile/data/db/main/table/remote/album.drift.dart';
+import 'package:immich_mobile/data/db/main/table/remote/album_asset.drift.dart';
+import 'package:immich_mobile/data/db/main/table/remote/album_user.drift.dart';
+import 'package:immich_mobile/data/db/main/table/remote/asset.dart';
+import 'package:immich_mobile/data/db/main/table/remote/asset.drift.dart';
 import 'package:immich_mobile/domain/models/album/album.model.dart';
 import 'package:immich_mobile/domain/models/asset/base_asset.model.dart';
 import 'package:immich_mobile/domain/models/user.model.dart';
-import 'package:immich_mobile/infrastructure/entities/remote_album.entity.drift.dart';
-import 'package:immich_mobile/infrastructure/entities/remote_album_asset.entity.drift.dart';
-import 'package:immich_mobile/infrastructure/entities/remote_album_user.entity.drift.dart';
-import 'package:immich_mobile/infrastructure/entities/remote_asset.entity.dart';
-import 'package:immich_mobile/infrastructure/entities/remote_asset.entity.drift.dart';
-import 'package:immich_mobile/infrastructure/repositories/db.repository.dart';
+import 'package:immich_mobile/infrastructure/repositories/remote_album.repository.drift.dart';
+import 'package:immich_mobile/utils/datetime_helpers.dart';
 
 enum SortRemoteAlbumsBy { id, updatedAt }
 
-class DriftRemoteAlbumRepository extends DriftDatabaseRepository {
-  final Drift _db;
-  const DriftRemoteAlbumRepository(this._db) : super(_db);
+@DriftAccessor()
+class RemoteAlbumRepository extends DatabaseAccessor<Drift> with $RemoteAlbumRepositoryMixin {
+  RemoteAlbumRepository(super.attachedDatabase);
+
+  Drift get _db => attachedDatabase;
 
   Future<List<RemoteAlbum>> getAll({Set<SortRemoteAlbumsBy> sortBy = const {SortRemoteAlbumsBy.updatedAt}}) {
     // Count non-trashed assets via the joined asset table. Filtering trashed assets in the
@@ -130,7 +134,7 @@ class DriftRemoteAlbumRepository extends DriftDatabaseRepository {
         .getSingleOrNull();
   }
 
-  Future<RemoteAlbum?> getByName(String albumName, String ownerId) {
+  Future<List<RemoteAlbum>> getAllByName(String albumName, String ownerId) {
     final query = _db.remoteAlbumEntity.select().join([
       innerJoin(
         _db.remoteAlbumUserEntity,
@@ -144,8 +148,7 @@ class DriftRemoteAlbumRepository extends DriftDatabaseRepository {
     query
       ..addColumns([_db.remoteAlbumUserEntity.userId])
       ..where(_db.remoteAlbumEntity.name.equals(albumName))
-      ..orderBy([OrderingTerm.desc(_db.remoteAlbumEntity.createdAt)])
-      ..limit(1);
+      ..orderBy([OrderingTerm.desc(_db.remoteAlbumEntity.createdAt)]);
 
     return query
         .map(
@@ -153,7 +156,7 @@ class DriftRemoteAlbumRepository extends DriftDatabaseRepository {
               .readTable(_db.remoteAlbumEntity)
               .toDto(ownerId: row.read(_db.remoteAlbumUserEntity.userId)!, ownerName: '', isShared: false),
         )
-        .getSingleOrNull();
+        .get();
   }
 
   Future<void> create(RemoteAlbum album, List<String> assetIds) async {
@@ -191,7 +194,7 @@ class DriftRemoteAlbumRepository extends DriftDatabaseRepository {
     });
   }
 
-  Future<void> update(RemoteAlbum album) async {
+  Future<void> updateAlbum(RemoteAlbum album) async {
     await _db.remoteAlbumEntity.update().replace(
       RemoteAlbumEntityCompanion(
         id: Value(album.id),
@@ -201,6 +204,7 @@ class DriftRemoteAlbumRepository extends DriftDatabaseRepository {
         description: Value(album.description),
         thumbnailAssetId: Value(album.thumbnailAssetId),
         isActivityEnabled: Value(album.isActivityEnabled),
+        isPinned: Value(album.isPinned),
         order: Value(album.order),
       ),
     );
@@ -327,6 +331,7 @@ class DriftRemoteAlbumRepository extends DriftDatabaseRepository {
             isFavorite: Value(source.isFavorite),
             visibility: const Value(AssetVisibility.timeline),
             isEdited: Value(source.isEdited),
+            groupDate: Value(timelineGroupDate(source.createdAt.toLocal())),
           ),
           mode: InsertMode.insertOrIgnore,
         );
@@ -578,6 +583,7 @@ extension on RemoteAlbumEntityData {
       description: description,
       thumbnailAssetId: thumbnailAssetId,
       isActivityEnabled: isActivityEnabled,
+      isPinned: isPinned,
       order: order,
       assetCount: assetCount,
       ownerName: ownerName,

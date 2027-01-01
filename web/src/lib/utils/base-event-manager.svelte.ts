@@ -3,7 +3,7 @@ type PromiseLike<T> = Promise<T> | T;
 
 export type EventMap<E extends EventsBase> = { [K in keyof E]?: EventCallback<E, K> };
 export type EventCallback<E extends EventsBase, T extends keyof E> = (...args: E[T]) => PromiseLike<unknown>;
-export type EventItem<E extends EventsBase, T extends keyof E = keyof E> = {
+type EventItem<E extends EventsBase, T extends keyof E = keyof E> = {
   id: number;
   event: T;
   callback: EventCallback<E, T>;
@@ -15,7 +15,8 @@ const nextId = () => count++;
 const noop = () => {};
 
 export class BaseEventManager<Events extends EventsBase> {
-  #callbacks: EventItem<Events>[] = $state.raw([]);
+  #callbacks: EventItem<Events>[] = [];
+  #changeCount = $state(0); // make hasListeners reactive while keeping #callbacks plain JS
 
   on(subscriptions: EventMap<Events>): () => void {
     const cleanups = Object.entries(subscriptions).map(([event, callback]) =>
@@ -36,11 +37,17 @@ export class BaseEventManager<Events extends EventsBase> {
 
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const item = { id: nextId(), event, callback } as EventItem<Events, any>;
-    this.#callbacks = [...this.#callbacks, item];
+    this.#callbacks.push(item);
+    this.markChanged();
 
     return () => {
       this.#callbacks = this.#callbacks.filter((current) => current.id !== item.id);
+      this.markChanged();
     };
+  }
+
+  private markChanged() {
+    this.#changeCount++;
   }
 
   emit<T extends keyof Events>(event: T, ...params: Events[T]) {
@@ -51,6 +58,8 @@ export class BaseEventManager<Events extends EventsBase> {
   }
 
   hasListeners<T extends keyof Events>(event: T) {
+    // eslint-disable-next-line @typescript-eslint/no-unused-expressions
+    this.#changeCount;
     return this.#callbacks.some((item) => item.event === event);
   }
 

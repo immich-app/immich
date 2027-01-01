@@ -50,7 +50,7 @@ Scroll to the bottom of the "**Details**" section and find the `IP Address` list
 
 ![Container details](../../static/img/synology-container-manager-container-details.png)
 
-## Step 4 - Configure Firewall Settings
+## Step 4 - Configure firewall settings
 
 Once your project completes the build process, your containers will start. In order to be able to access Immich from your browser, you need to configure the firewall settings for your Synology NAS to allow communication between the Immich containers.
 
@@ -68,7 +68,7 @@ Click "**Edit Rules**" and add the following firewall rules:
 
 ![Custom port rule](../../static/img/synology-custom-port-firewall-rule.png)
 
-## Next Steps
+## Next steps
 
 Read the [Post Installation](/install/post-install.mdx) steps and [upgrade instructions](/install/upgrading.md).
 
@@ -77,15 +77,15 @@ Read the [Post Installation](/install/post-install.mdx) steps and [upgrade instr
 
 Check the post installation and upgrade instructions at the links above before proceeding with this section.
 
-## Step 1. Backup
+## Step 1 - Backup
 
 Ensure your photos and videos are backed up. Your `.env` settings will define where they are stored. There is no need to delete any files or folders within the `docker` folder when doing a release upgrade unless instructed in the release notes.
 
-## Step 2. Check release notes
+## Step 2 - Check release notes
 
 Always check the [release notes](https://github.com/immich-app/immich/releases) before proceeding with an update!
 
-## Step 3. Stop containers & clean up
+## Step 3 - Stop containers & clean up
 
 Open **Container Manager**. Select **Project** then your Immich app
 
@@ -103,13 +103,13 @@ Go to **Image** and select **Remove Unused Images**.
 
 ![Remove unused](../../static/img/synology-remove-unused.png)
 
-## Step 4. Build
+## Step 4 - Build
 
 Go to **Project**, select **Action** then **Build**. This will download, unpack, install and start the containers.
 
 ![Build](../../static/img/synology-build.png)
 
-## Step 5. Update firewall rule
+## Step 5 - Update firewall rule
 
 Without a fixed subnet, the default behavior is to automatically start the containers once installed. If `immich_server` runs for a few seconds and then stops, it may be because the firewall rule no longer matches the server IP address.
 
@@ -133,12 +133,12 @@ To prevent future firewall issues, you may set a fixed subnet. [See Set Fixed Su
 
 Docker by default assigns dynamic subnets to bridge networks which can change when rebuilding containers and can cause firewall rules to break. To avoid this, define a fixed subnet in your `docker-compose.yml`:
 
-## Step 1. Determine current subnet
+## Step 1 - Determine current subnet
 
 Go to the **Container** section. Click on `immich_server` and scroll down on **General** to find the IP address.
 ![Container IP](../../static/img/synology-container-ip.png)
 
-## Step 2. Add network configuration
+## Step 2 - Add network configuration
 
 Add the following network configuration at the end of your `docker-compose.yml` file:
 
@@ -152,11 +152,11 @@ networks:
           gateway: 172.20.0.1
 ```
 
-If your docker container is running on a different subnet then update accordingly.
+If your Docker container is running on a different subnet then update accordingly.
 
-## Step 3. Add network to each service
+## Step 3 - Add network to each service
 
-Add the network to each service (immich-server, immich-machine-learning, redis, database):
+Add the network to each service (immich-server, immich-machine-learning, Redis, database):
 
 ```yaml
 services:
@@ -183,7 +183,7 @@ services:
 
 Save your changes. Synology will ask if you want to save changes only or rebuild containers. Select rebuild containers.
 
-## Step 4. Update Firewall Rules, if necessary
+## Step 4 - Update firewall rules, if necessary
 
 If your firewall rules were not already set for this subnet, the firewall rules will need to be updated. See [Step 4 - Configure Firewall Settings](#step-4---configure-firewall-settings).
 

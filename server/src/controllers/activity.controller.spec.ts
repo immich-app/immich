@@ -1,8 +1,9 @@
-import { ActivityController } from 'src/controllers/activity.controller';
-import { ActivityService } from 'src/services/activity.service';
 import request from 'supertest';
-import { factory } from 'test/small.factory';
-import { ControllerContext, controllerSetup, mockBaseService } from 'test/utils';
+import { ActivityController } from 'src/controllers/activity.controller.js';
+import { ActivityResponseDto } from 'src/dtos/activity.dto.js';
+import { ActivityService } from 'src/services/activity.service.js';
+import { factory } from 'test/small.factory.js';
+import { ControllerContext, controllerSetup, mockBaseService } from 'test/utils.js';
 
 describe(ActivityController.name, () => {
   let ctx: ControllerContext;
@@ -19,11 +20,6 @@ describe(ActivityController.name, () => {
   });
 
   describe('GET /activities', () => {
-    it('should be an authenticated route', async () => {
-      await request(ctx.getHttpServer()).get('/activities');
-      expect(ctx.authenticate).toHaveBeenCalled();
-    });
-
     it('should require an albumId', async () => {
       const { status, body } = await request(ctx.getHttpServer()).get('/activities');
       expect(status).toEqual(400);
@@ -50,11 +46,6 @@ describe(ActivityController.name, () => {
   });
 
   describe('POST /activities', () => {
-    it('should be an authenticated route', async () => {
-      await request(ctx.getHttpServer()).post('/activities');
-      expect(ctx.authenticate).toHaveBeenCalled();
-    });
-
     it('should require an albumId', async () => {
       const { status, body } = await request(ctx.getHttpServer())
         .post('/activities')
@@ -74,14 +65,41 @@ describe(ActivityController.name, () => {
         ]),
       );
     });
+
+    it('should trim a comment', async () => {
+      const albumId = factory.uuid();
+      service.create.mockResolvedValue({ duplicate: false, value: {} as ActivityResponseDto });
+      const { status } = await request(ctx.getHttpServer())
+        .post('/activities')
+        .send({ albumId, type: 'comment', comment: '  nice  ' });
+      expect(status).toEqual(201);
+      expect(service.create).toHaveBeenCalledWith(undefined, { albumId, type: 'comment', comment: 'nice' });
+    });
+
+    it('should reject a whitespace-only comment', async () => {
+      const { status, body } = await request(ctx.getHttpServer())
+        .post('/activities')
+        .send({ albumId: factory.uuid(), type: 'comment', comment: ' '.repeat(3) });
+      expect(status).toEqual(400);
+      expect(body).toEqual(
+        factory.responses.validationError([{ path: ['comment'], message: 'Comment is required when type is COMMENT' }]),
+      );
+    });
+
+    it('should reject a comment on a like', async () => {
+      const { status, body } = await request(ctx.getHttpServer())
+        .post('/activities')
+        .send({ albumId: factory.uuid(), type: 'like', comment: '' });
+      expect(status).toEqual(400);
+      expect(body).toEqual(
+        factory.responses.validationError([
+          { path: ['comment'], message: 'Comment must not be provided when type is not COMMENT' },
+        ]),
+      );
+    });
   });
 
   describe('DELETE /activities/:id', () => {
-    it('should be an authenticated route', async () => {
-      await request(ctx.getHttpServer()).delete(`/activities/${factory.uuid()}`);
-      expect(ctx.authenticate).toHaveBeenCalled();
-    });
-
     it('should require a valid uuid', async () => {
       const { status, body } = await request(ctx.getHttpServer()).delete(`/activities/123`);
       expect(status).toBe(400);

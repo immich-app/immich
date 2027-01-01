@@ -4,20 +4,20 @@ import { Reflector } from '@nestjs/core';
 import { SchedulerRegistry } from '@nestjs/schedule';
 import { Test } from '@nestjs/testing';
 import { ClsModule } from 'nestjs-cls';
-import { KyselyModule } from 'nestjs-kysely';
+import { KYSELY_MODULE_CONNECTION_TOKEN, KyselyModule } from 'nestjs-kysely';
 import { OpenTelemetryModule } from 'nestjs-otel';
 import { mkdir, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { format } from 'sql-formatter';
-import { GENERATE_SQL_KEY, GenerateSqlQueries } from 'src/decorators';
-import { repositories } from 'src/repositories';
-import { AccessRepository } from 'src/repositories/access.repository';
-import { ConfigRepository } from 'src/repositories/config.repository';
-import { LoggingRepository } from 'src/repositories/logging.repository';
-import { MachineLearningRepository } from 'src/repositories/machine-learning.repository';
-import { SyncRepository } from 'src/repositories/sync.repository';
-import { AuthService } from 'src/services/auth.service';
-import { getKyselyConfig } from 'src/utils/database';
+import { DummyValue, GENERATE_SQL_KEY, GenerateSqlQueries } from 'src/decorators.js';
+import { AccessRepository } from 'src/repositories/access.repository.js';
+import { ConfigRepository } from 'src/repositories/config.repository.js';
+import { repositories } from 'src/repositories/index.js';
+import { LoggingRepository } from 'src/repositories/logging.repository.js';
+import { MachineLearningRepository } from 'src/repositories/machine-learning.repository.js';
+import { SyncRepository } from 'src/repositories/sync.repository.js';
+import { AuthService } from 'src/services/auth.service.js';
+import { getKyselyConfig } from 'src/utils/database.js';
 
 const handleError = (label: string, error: Error | any) => {
   console.error(`${label} error: ${error}`);
@@ -99,6 +99,8 @@ class SqlGenerator {
     }).compile();
 
     this.app = await moduleFixture.createNestApplication().init();
+    const kysely = this.app.get(KYSELY_MODULE_CONNECTION_TOKEN());
+    DummyValue.TRANSACTION.unwrap = () => kysely;
   }
 
   async process(Repository: Repository) {

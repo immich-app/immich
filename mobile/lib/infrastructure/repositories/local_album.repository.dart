@@ -1,24 +1,33 @@
 import 'dart:async';
 
+import 'package:collection/collection.dart';
 import 'package:drift/drift.dart';
+import 'package:immich_mobile/constants/constants.dart';
+import 'package:immich_mobile/data/db/main/database.dart';
+import 'package:immich_mobile/data/db/main/table/local/album.dart';
+import 'package:immich_mobile/data/db/main/table/local/album.drift.dart';
+import 'package:immich_mobile/data/db/main/table/local/album_asset.drift.dart';
+import 'package:immich_mobile/data/db/main/table/local/asset.dart';
+import 'package:immich_mobile/data/db/main/table/local/asset.drift.dart';
 import 'package:immich_mobile/domain/models/album/local_album.model.dart';
 import 'package:immich_mobile/domain/models/asset/base_asset.model.dart';
 import 'package:immich_mobile/extensions/platform_extensions.dart';
-import 'package:immich_mobile/infrastructure/entities/local_album.entity.dart';
-import 'package:immich_mobile/infrastructure/entities/local_album.entity.drift.dart';
-import 'package:immich_mobile/infrastructure/entities/local_album_asset.entity.drift.dart';
-import 'package:immich_mobile/infrastructure/entities/local_asset.entity.dart';
-import 'package:immich_mobile/infrastructure/entities/local_asset.entity.drift.dart';
-import 'package:immich_mobile/infrastructure/repositories/db.repository.dart';
+import 'package:immich_mobile/infrastructure/repositories/local_album.repository.drift.dart';
+import 'package:immich_mobile/utils/datetime_helpers.dart';
 
 enum SortLocalAlbumsBy { id, backupSelection, isIosSharedAlbum, name, assetCount, newestAsset }
 
-class DriftLocalAlbumRepository extends DriftDatabaseRepository {
-  final Drift _db;
+@DriftAccessor()
+class LocalAlbumRepository extends DatabaseAccessor<Drift> with $LocalAlbumRepositoryMixin {
+  LocalAlbumRepository(super.attachedDatabase);
 
-  const DriftLocalAlbumRepository(this._db) : super(_db);
+  Drift get _db => attachedDatabase;
 
-  Future<List<LocalAlbum>> getAll({Set<SortLocalAlbumsBy> sortBy = const {}}) {
+  Future<List<LocalAlbum>> getAll({Set<SortLocalAlbumsBy> sortBy = const {}}) => _selectAll(sortBy: sortBy).get();
+
+  Stream<List<LocalAlbum>> watchAll({Set<SortLocalAlbumsBy> sortBy = const {}}) => _selectAll(sortBy: sortBy).watch();
+
+  Selectable<LocalAlbum> _selectAll({Set<SortLocalAlbumsBy> sortBy = const {}}) {
     final assetCount = _db.localAlbumAssetEntity.assetId.count();
 
     final query = _db.localAlbumEntity.select().join([
@@ -47,7 +56,7 @@ class DriftLocalAlbumRepository extends DriftDatabaseRepository {
       query.orderBy(orderings);
     }
 
-    return query.map((row) => row.readTable(_db.localAlbumEntity).toDto(assetCount: row.read(assetCount) ?? 0)).get();
+    return query.map((row) => row.readTable(_db.localAlbumEntity).toDto(assetCount: row.read(assetCount) ?? 0));
   }
 
   Future<List<LocalAlbum>> getBackupAlbums() async {
@@ -57,7 +66,7 @@ class DriftLocalAlbumRepository extends DriftDatabaseRepository {
     return query.map((row) => row.toDto()).get();
   }
 
-  Future<void> delete(String albumId) => transaction(() async {
+  Future<void> deleteAlbum(String albumId) => transaction(() async {
     // Remove all assets that are only in this particular album
     // We cannot remove all assets in the album because they might be in other albums in iOS
     // That is not the case on Android since asset <-> album has one:one mapping
@@ -127,6 +136,10 @@ class DriftLocalAlbumRepository extends DriftDatabaseRepository {
       }
       await _removeAssets(localAlbum.id, toDelete);
     });
+  }
+
+  Future<void> resetSync() {
+    return _db.localAlbumEntity.update().write(LocalAlbumEntityCompanion(updatedAt: .new(kLocalAlbumNeverSynced)));
   }
 
   Future<void> updateAll(Iterable<LocalAlbum> albums) {
@@ -210,6 +223,12 @@ class DriftLocalAlbumRepository extends DriftDatabaseRepository {
       await _deleteAssets(deletes);
 
       await _upsertAssets(updates);
+      // A changed asset may have a new file type, so let backup check it again
+      for (final slice in updates.map((asset) => asset.id).slices(kDriftMaxChunk)) {
+        await _db.managers.localAssetEntity
+            .filter((row) => row.id.isIn(slice) & row.unsupported.equals(true))
+            .update((o) => o(unsupported: const Value(false)));
+      }
       // Drop every existing album link for each changed asset before re-adding the
       // ones the native side reports. A moved asset only reports its new album here,
       // so leaving the old link around makes the per-album delete sweep wipe the
@@ -278,9 +297,10 @@ class DriftLocalAlbumRepository extends DriftDatabaseRepository {
     // Reset checksum if asset changed
     await _db.batch((batch) async {
       for (final asset in localAssets) {
-        final companion = LocalAssetEntityCompanion(
-          checksum: const Value(null),
-          adjustmentTime: Value(asset.adjustmentTime),
+        final companion = LocalAssetEntityCompanion.custom(
+          checksum: const Constant(null),
+          adjustmentTime: Variable(asset.adjustmentTime),
+          previousChecksum: coalesce([_db.localAssetEntity.previousChecksum, _db.localAssetEntity.checksum]),
         );
         batch.update(
           _db.localAssetEntity,
@@ -307,6 +327,7 @@ class DriftLocalAlbumRepository extends DriftDatabaseRepository {
           latitude: Value(asset.latitude),
           longitude: Value(asset.longitude),
           adjustmentTime: Value(asset.adjustmentTime),
+          groupDate: Value(timelineGroupDate(asset.createdAt.toLocal())),
         );
         batch.insert<$LocalAssetEntityTable, LocalAssetEntityData>(
           _db.localAssetEntity,
@@ -322,6 +343,19 @@ class DriftLocalAlbumRepository extends DriftDatabaseRepository {
       return Future.value();
     }
 
+    await _db.batch((batch) async {
+      for (final asset in localAssets) {
+        batch.update(
+          _db.localAssetEntity,
+          LocalAssetEntityCompanion.custom(
+            checksum: const Constant(null),
+            previousChecksum: coalesce([_db.localAssetEntity.previousChecksum, _db.localAssetEntity.checksum]),
+          ),
+          where: (row) => row.id.equals(asset.id) & _fileChanged(row, asset),
+        );
+      }
+    });
+
     return _db.batch((batch) async {
       for (final asset in localAssets) {
         final companion = LocalAssetEntityCompanion.insert(
@@ -333,19 +367,41 @@ class DriftLocalAlbumRepository extends DriftDatabaseRepository {
           height: Value(asset.height),
           durationMs: Value(asset.durationMs),
           id: asset.id,
-          checksum: const Value(null),
           orientation: Value(asset.orientation),
           isFavorite: Value(asset.isFavorite),
           playbackStyle: Value(asset.playbackStyle),
+          groupDate: Value(timelineGroupDate(asset.createdAt.toLocal())),
+          size: Value(asset.size),
         );
         batch.insert<$LocalAssetEntityTable, LocalAssetEntityData>(
           _db.localAssetEntity,
-          companion,
-          onConflict: DoUpdate((_) => companion, where: (old) => old.updatedAt.isNotValue(asset.updatedAt)),
+          companion.copyWith(checksum: const Value(null)),
+          onConflict: DoUpdate((_) => companion),
         );
       }
     });
   }
+
+  Expression<bool> _fileChanged($LocalAssetEntityTable row, LocalAsset asset) {
+    final changed =
+        row.updatedAt.isNotValue(asset.updatedAt) |
+        row.width.isNotExp(Variable(asset.width)) |
+        row.height.isNotExp(Variable(asset.height));
+    final size = asset.size;
+    if (size == null) {
+      return changed;
+    }
+    return changed |
+        (row.size.isNotNull() & row.size.isNotValue(size)) |
+        (row.size.isNull() & _notVerifiedByServer(row, size));
+  }
+
+  Expression<bool> _notVerifiedByServer($LocalAssetEntityTable row, int size) => notExistsQuery(
+    _db.remoteAssetEntity.selectOnly()
+      ..addColumns([_db.remoteAssetEntity.id])
+      ..join([innerJoin(_db.remoteExifEntity, _db.remoteExifEntity.assetId.equalsExp(_db.remoteAssetEntity.id))])
+      ..where(_db.remoteAssetEntity.checksum.equalsExp(row.checksum) & _db.remoteExifEntity.fileSize.equals(size)),
+  );
 
   Future<void> _removeAssets(String albumId, Iterable<String> assetIds) async {
     if (assetIds.isEmpty) {

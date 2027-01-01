@@ -1,5 +1,5 @@
-import { parseByteRangePlaylist, parseIntervalChangeScores } from 'src/utils/frame-sampling';
 import { describe, expect, it } from 'vitest';
+import { parseByteRangePlaylist, parseIntervalChangeScores } from 'src/utils/frame-sampling.js';
 
 describe('parseByteRangePlaylist', () => {
   it('parses each sampled frame byte range from a valid playlist', () => {

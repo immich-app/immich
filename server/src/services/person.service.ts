@@ -1,73 +1,86 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
-import { Insertable, Updateable } from 'kysely';
-import { JOBS_ASSET_PAGINATION_SIZE } from 'src/constants';
-import { Person } from 'src/database';
-import { Chunked, OnJob } from 'src/decorators';
-import { BulkIdErrorReason, BulkIdResponseDto, BulkIdsDto } from 'src/dtos/asset-ids.response.dto';
-import { AuthDto } from 'src/dtos/auth.dto';
+import { Insertable } from 'kysely';
+import { isUndefined, omitBy } from 'lodash-es';
+import { Chunked, OnJob } from 'src/decorators.js';
+import { BulkIdErrorReason, BulkIdResponseDto } from 'src/dtos/asset-ids.response.dto.js';
+import { AuthDto } from 'src/dtos/auth.dto.js';
 import {
   AssetFaceCreateDto,
   AssetFaceDeleteDto,
   AssetFaceResponseDto,
   AssetFaceUpdateDto,
   FaceDto,
-  mapFaces,
-  mapPerson,
   MergePersonDto,
+  PeopleDeleteDto,
   PeopleResponseDto,
   PeopleUpdateDto,
+  PeopleUsersUpsertDto,
   PersonCreateDto,
+  PersonDeleteDto,
   PersonResponseDto,
   PersonSearchDto,
   PersonStatisticsResponseDto,
   PersonUpdateDto,
-} from 'src/dtos/person.dto';
+  PersonUserRole,
+  PersonUsersDeleteDto,
+  PersonUsersResponseDto,
+  PersonUsersSearchDto,
+  mapFaces,
+  mapPerson,
+  mapPersonUsers,
+} from 'src/dtos/person.dto.js';
 import {
   AssetVisibility,
   CacheControl,
+  DatabaseLock,
   JobName,
   JobStatus,
   Permission,
   PersonPathType,
   QueueName,
+  SharingDirection,
   SourceType,
   SystemMetadataKey,
   VectorIndex,
-} from 'src/enum';
-import { BoundingBox } from 'src/repositories/machine-learning.repository';
-import { UpdateFacesData } from 'src/repositories/person.repository';
-import { AssetFaceTable } from 'src/schema/tables/asset-face.table';
-import { FaceSearchTable } from 'src/schema/tables/face-search.table';
-import { BaseService } from 'src/services/base.service';
-import { JobItem, JobOf } from 'src/types';
-import { getDimensions } from 'src/utils/asset.util';
-import { ImmichFileResponse } from 'src/utils/file';
-import { mimeTypes } from 'src/utils/mime-types';
-import { isFacialRecognitionEnabled } from 'src/utils/misc';
-import { Point, transformPoints } from 'src/utils/transform';
+} from 'src/enum.js';
+import { PersonId } from 'src/repositories/person.repository.js';
+import { Resource } from 'src/resource-paths.js';
+import { DB } from 'src/schema/index.js';
+import { AssetFaceTable } from 'src/schema/tables/asset-face.table.js';
+import { FaceSearchTable } from 'src/schema/tables/face-search.table.js';
+import { PersonUserTable } from 'src/schema/tables/person-user.table.js';
+import { BaseService } from 'src/services/base.service.js';
+import type { JobItem, JobOf } from 'src/types.js';
+import { getDimensions, getMyPartnerIds } from 'src/utils/asset.util.js';
+import { ImmichFileResponse } from 'src/utils/file.js';
+import { isHttpException } from 'src/utils/logger.js';
+import { mimeTypes } from 'src/utils/mime-types.js';
+import { batched, findOrFail, hasSomeDefined, isFacialRecognitionEnabled } from 'src/utils/misc.js';
+import { FaceBoundingBox, getOutputDimensions, inverseTransformFaceBoundingBox } from 'src/utils/transform.js';
+
+const personKey = ({ ownerId, personGroupId }: PersonId) => `${ownerId}/${personGroupId}`;
+const shareKey = ({ personId, sharedWithId }: { personId: string; sharedWithId: string }) =>
+  `${personId}/${sharedWithId}`;
 
 @Injectable()
 export class PersonService extends BaseService {
   async getAll(auth: AuthDto, dto: PersonSearchDto): Promise<PeopleResponseDto> {
-    const { withHidden = false, closestAssetId, closestPersonId, page, size } = dto;
-    let closestFaceAssetId = closestAssetId;
+    const { withHidden = false, closestAssetId, closestPersonId, page, size, ...filters } = dto;
     const pagination = {
       take: size,
       skip: (page - 1) * size,
     };
-
-    if (closestPersonId) {
-      const person = await this.personRepository.getById(closestPersonId);
-      if (!person?.faceAssetId) {
-        throw new NotFoundException('Person not found');
-      }
-      closestFaceAssetId = person.faceAssetId;
-    }
-    const { items, hasNextPage } = await this.personRepository.getAllForUser(pagination, auth.user.id, {
-      withHidden,
-      closestFaceAssetId,
+    const partnerIds = await getMyPartnerIds({
+      userId: auth.user.id,
+      repository: this.partnerRepository,
     });
-    const { total, hidden } = await this.personRepository.getNumberOfPeople(auth.user.id);
+    const { items, hasNextPage, total, hidden } = await this.personRepository.getAllForUser(pagination, auth.user.id, {
+      withHidden,
+      partnerIds,
+      closestFaceAssetId: closestAssetId,
+      closestPersonId,
+      ...filters,
+    });
 
     return {
       people: items.map((person) => mapPerson(person)),
@@ -77,125 +90,273 @@ export class PersonService extends BaseService {
     };
   }
 
-  async reassignFaces(auth: AuthDto, personId: string, dto: AssetFaceUpdateDto): Promise<PersonResponseDto[]> {
-    await this.requireAccess({ auth, permission: Permission.PersonUpdate, ids: [personId] });
-    const person = await this.findOrFail(personId);
+  async reassignFaces(auth: AuthDto, personGroupId: string, dto: AssetFaceUpdateDto): Promise<PersonResponseDto[]> {
+    const ids = dto.data.map((item) => ({ personGroupId: item.personId, ownerId: item.userId ?? auth.user.id }));
+
+    await this.requirePersonAccess({
+      auth,
+      permission: Permission.PersonUpdate,
+      ids: [{ personGroupId, ownerId: auth.user.id }, ...ids],
+    });
+
+    const person = await this.findOrFail(auth, personGroupId);
+
     const result: PersonResponseDto[] = [];
-    const changeFeaturePhoto: string[] = [];
+    const changedGroupIds = new Set<string>();
+    const changeFeaturePhoto = new Map<string, PersonId>();
     for (const data of dto.data) {
-      const faces = await this.personRepository.getFacesByIds([{ personId: data.personId, assetId: data.assetId }]);
+      const faces = await this.personRepository.getFacesByIds(
+        [{ personGroupId: data.personId, assetId: data.assetId }],
+        { viewingUserId: auth.user.id },
+      );
 
       for (const face of faces) {
-        await this.requireAccess({ auth, permission: Permission.PersonCreate, ids: [face.id] });
-        if (person.faceAssetId === null) {
-          changeFeaturePhoto.push(person.id);
-        }
-        if (face.person && face.person.faceAssetId === face.id) {
-          changeFeaturePhoto.push(face.person.id);
+        const ids = await this.checkAccess({ auth, permission: Permission.PersonCreate, ids: [face.id] });
+
+        if (ids.size !== 1) {
+          continue;
         }
 
-        await this.personRepository.reassignFace(face.id, personId);
+        if (person.faceAssetId === null) {
+          changeFeaturePhoto.set(personKey(person), person);
+        }
+        if (face.person && face.person.faceAssetId === face.id) {
+          changeFeaturePhoto.set(personKey(face.person), face.person);
+        }
+
+        await this.personRepository.reassignFace(face.id, person.personGroupId);
+        changedGroupIds.add(person.personGroupId).add(data.personId);
       }
 
       result.push(mapPerson(person));
     }
-    if (changeFeaturePhoto.length > 0) {
-      // Remove duplicates
-      await this.createNewFeaturePhoto([...new Set(changeFeaturePhoto)]);
+    if (changeFeaturePhoto.size > 0) {
+      await this.createNewFeaturePhoto(changeFeaturePhoto.values().toArray());
     }
+
+    if (changedGroupIds.size > 0) {
+      this.resourceRepository.send({
+        userIds: await this.getOwnerIds([...changedGroupIds]),
+        changed: [Resource.people()],
+      });
+      this.resourceRepository.send({ userIds: [auth.user.id], changed: [Resource.faces()] });
+    }
+
     return result;
   }
 
-  async reassignFacesById(auth: AuthDto, personId: string, dto: FaceDto): Promise<PersonResponseDto> {
-    await this.requireAccess({ auth, permission: Permission.PersonUpdate, ids: [personId] });
+  async reassignFacesById(auth: AuthDto, personGroupId: string, dto: FaceDto): Promise<PersonResponseDto> {
+    await this.requirePersonAccess({
+      auth,
+      permission: Permission.PersonUpdate,
+      ids: [{ personGroupId, ownerId: auth.user.id }],
+    });
     await this.requireAccess({ auth, permission: Permission.PersonCreate, ids: [dto.id] });
-    const face = await this.personRepository.getFaceById(dto.id);
-    const person = await this.findOrFail(personId);
+    const face = await this.personRepository.getFaceById(dto.id, { viewingUserId: auth.user.id });
+    const person = await this.findOrFail(auth, personGroupId);
 
-    await this.personRepository.reassignFace(face.id, personId);
+    await this.personRepository.reassignFace(face.id, person.personGroupId);
     if (person.faceAssetId === null) {
-      await this.createNewFeaturePhoto([person.id]);
+      await this.createNewFeaturePhoto([person]);
     }
     if (face.person && face.person.faceAssetId === face.id) {
-      await this.createNewFeaturePhoto([face.person.id]);
+      await this.createNewFeaturePhoto([face.person]);
     }
 
-    return mapPerson(await this.findOrFail(personId));
+    const groupIds = [...new Set([personGroupId, face.personGroupId])].filter((id) => id !== null);
+    this.resourceRepository.send({
+      userIds: await this.getOwnerIds(groupIds),
+      changed: groupIds.map((id) => Resource.person({ id })),
+    });
+    this.resourceRepository.send({ userIds: [auth.user.id], changed: [Resource.faces()] });
+
+    return mapPerson(await this.findOrFail(auth, personGroupId));
   }
 
   async getFacesById(auth: AuthDto, dto: FaceDto): Promise<AssetFaceResponseDto[]> {
     await this.requireAccess({ auth, permission: Permission.AssetRead, ids: [dto.id] });
-    const faces = await this.personRepository.getFaces(dto.id);
+    const faces = await this.personRepository.getFaces(dto.id, { viewingUserId: auth.user.id, isVisible: true });
     const asset = await this.assetRepository.getForFaces(dto.id);
     const assetDimensions = getDimensions(asset);
 
-    return faces.map((face) => mapFaces(face, auth, asset.edits, assetDimensions));
+    return faces.map((face) => mapFaces(face, asset.edits, assetDimensions));
   }
 
-  async createNewFeaturePhoto(changeFeaturePhoto: string[]) {
+  async createNewFeaturePhoto(changeFeaturePhoto: PersonId[]) {
     this.logger.debug(
       `Changing feature photos for ${changeFeaturePhoto.length} ${changeFeaturePhoto.length > 1 ? 'people' : 'person'}`,
     );
 
     const jobs: JobItem[] = [];
-    for (const personId of changeFeaturePhoto) {
-      const assetFace = await this.personRepository.getRandomFace(personId);
+    for (const { ownerId, personGroupId } of changeFeaturePhoto) {
+      const assetFace = await this.personRepository.getRandomFace(personGroupId);
 
-      if (assetFace) {
-        await this.personRepository.update({ id: personId, faceAssetId: assetFace.id });
-        jobs.push({ name: JobName.PersonGenerateThumbnail, data: { id: personId } });
+      if (!assetFace) {
+        continue;
       }
+
+      await this.personRepository.update({ ownerId, personGroupId, faceAssetId: assetFace.id });
+      jobs.push({ name: JobName.PersonGenerateThumbnail, data: { ownerId, personGroupId } });
     }
 
     await this.jobRepository.queueAll(jobs);
   }
 
-  async getById(auth: AuthDto, id: string): Promise<PersonResponseDto> {
-    await this.requireAccess({ auth, permission: Permission.PersonRead, ids: [id] });
-    return mapPerson(await this.findOrFail(id));
+  async getById(auth: AuthDto, personGroupId: string): Promise<PersonResponseDto> {
+    await this.requirePersonAccess({
+      auth,
+      permission: Permission.PersonRead,
+      ids: [{ personGroupId, ownerId: auth.user.id }],
+    });
+    return mapPerson(
+      await findOrFail(() => this.personRepository.getByGroupId({ ownerId: auth.user.id, personGroupId }), 'Person'),
+    );
   }
 
-  async getStatistics(auth: AuthDto, id: string): Promise<PersonStatisticsResponseDto> {
-    await this.requireAccess({ auth, permission: Permission.PersonRead, ids: [id] });
-    return this.personRepository.getStatistics(id);
+  async getStatistics(auth: AuthDto, personGroupId: string): Promise<PersonStatisticsResponseDto> {
+    await this.requirePersonAccess({
+      auth,
+      permission: Permission.PersonRead,
+      ids: [{ personGroupId, ownerId: auth.user.id }],
+    });
+
+    const partnerIds = await getMyPartnerIds({
+      userId: auth.user.id,
+      repository: this.partnerRepository,
+    });
+    return this.personRepository.getStatistics(personGroupId, { ownerId: auth.user.id, partnerIds });
   }
 
-  async getThumbnail(auth: AuthDto, id: string): Promise<ImmichFileResponse> {
-    await this.requireAccess({ auth, permission: Permission.PersonRead, ids: [id] });
-    const person = await this.personRepository.getById(id);
-    if (!person || !person.thumbnailPath) {
+  async getThumbnail(auth: AuthDto, personGroupId: string): Promise<ImmichFileResponse> {
+    await this.requirePersonAccess({
+      auth,
+      permission: Permission.PersonRead,
+      ids: [{ personGroupId, ownerId: auth.user.id }],
+    });
+    const personGroup = await this.personRepository.getForThumbnail({ ownerId: auth.user.id, personGroupId });
+    const thumbnailPath = personGroup?.thumbnailPath || personGroup?.sharedThumbnailPath;
+    if (!thumbnailPath) {
       throw new NotFoundException();
     }
 
     return new ImmichFileResponse({
-      path: person.thumbnailPath,
-      contentType: mimeTypes.lookup(person.thumbnailPath),
+      path: thumbnailPath,
+      contentType: mimeTypes.lookup(thumbnailPath),
       cacheControl: CacheControl.PrivateWithoutCache,
     });
   }
 
   async create(auth: AuthDto, dto: PersonCreateDto): Promise<PersonResponseDto> {
+    const group = await this.personRepository.createGroup(auth.user.id);
     const person = await this.personRepository.create({
       ownerId: auth.user.id,
+      personGroupId: group.id,
       name: dto.name,
       birthDate: dto.birthDate,
       isHidden: dto.isHidden,
       isFavorite: dto.isFavorite,
       color: dto.color,
     });
+    this.resourceRepository.send({ userIds: [auth.user.id], changed: [Resource.people(), Resource.searchPerson()] });
 
     return mapPerson(person);
   }
 
-  async update(auth: AuthDto, id: string, dto: PersonUpdateDto): Promise<PersonResponseDto> {
-    await this.requireAccess({ auth, permission: Permission.PersonUpdate, ids: [id] });
+  async update(auth: AuthDto, personGroupId: string, dto: PersonUpdateDto): Promise<PersonResponseDto> {
+    const { person, userIds } = await this.updatePerson(auth, personGroupId, dto);
+    this.resourceRepository.send({
+      userIds,
+      changed: [Resource.person({ id: personGroupId }), Resource.searchPerson()],
+    });
 
-    const { name, birthDate, isHidden, featureFaceAssetId: assetId, isFavorite, color } = dto;
-    // TODO: set by faceId directly
+    return mapPerson(person);
+  }
+
+  delete(auth: AuthDto, id: string, dto: PersonDeleteDto): Promise<void> {
+    return this.deleteAll(auth, { ids: [id], ...dto });
+  }
+
+  async updateAll(auth: AuthDto, dto: PeopleUpdateDto): Promise<BulkIdResponseDto[]> {
+    const results: BulkIdResponseDto[] = [];
+    const userIds = new Set<string>();
+    for (const person of dto.people) {
+      try {
+        const updated = await this.updatePerson(auth, person.id, {
+          isHidden: person.isHidden,
+          name: person.name,
+          birthDate: person.birthDate,
+          featureFaceAssetId: person.featureFaceAssetId,
+          isFavorite: person.isFavorite,
+          userId: person.userId,
+        });
+        for (const userId of updated.userIds) {
+          userIds.add(userId);
+        }
+        results.push({ id: person.id, success: true });
+      } catch (error: Error | any) {
+        if (!isHttpException(error)) {
+          this.logger.error(`Unable to update ${person.id} : ${error}`, error?.stack);
+        }
+        results.push({ id: person.id, success: false, error: BulkIdErrorReason.UNKNOWN });
+      }
+    }
+
+    if (userIds.size > 0) {
+      this.resourceRepository.send({ userIds: [...userIds], changed: [Resource.people(), Resource.searchPerson()] });
+    }
+
+    return results;
+  }
+
+  async deleteAll(auth: AuthDto, { ids, userId }: PeopleDeleteDto): Promise<void> {
+    const ownerId = userId ?? auth.user.id;
+    await this.requirePersonAccess({
+      auth,
+      permission: Permission.PersonDelete,
+      ids: ids.map((id) => ({ personGroupId: id, ownerId })),
+    });
+
+    const groupIds = new Set(ids);
+    const shares = await this.personUserRepository.searchPeopleUsers(ownerId, { direction: SharingDirection.SharedBy });
+    const sharedWithIds = shares
+      .filter(({ personId }) => groupIds.has(personId))
+      .map(({ sharedWithId }) => sharedWithId);
+
+    await this.removeAllPersonGroups(ids, ownerId);
+    await this.personRepository.deleteEmptyGroups();
+    const userIds = [ownerId, ...sharedWithIds];
+    this.resourceRepository.send({
+      userIds,
+      changed: [Resource.searchPerson()],
+      deleted: ids.map((id) => Resource.person({ id })),
+    });
+  }
+
+  private async updatePerson(auth: AuthDto, personGroupId: string, dto: PersonUpdateDto) {
+    const { userId: userIdOverride, name, birthDate, isHidden, featureFaceAssetId: assetId, isFavorite, color } = dto;
+    const targetOwnerId = userIdOverride ?? auth.user.id;
+    const hasSharedProperties = hasSomeDefined([name, birthDate]);
+    const hasPersonalProperties = hasSomeDefined([isHidden, isFavorite, color, assetId]);
+
+    if (targetOwnerId !== auth.user.id && hasPersonalProperties) {
+      throw new BadRequestException('Only name and birthDate can be updated for other users');
+    }
+
+    await this.requirePersonAccess({
+      auth,
+      permission: Permission.PersonUpdate,
+      ids: [{ personGroupId, ownerId: targetOwnerId }],
+    });
+
+    if (!userIdOverride && hasSharedProperties) {
+      await this.personRepository.updateForWritableOwners({ userId: auth.user.id, personGroupId }, { name, birthDate });
+    }
+
     let faceId: string | undefined;
+
     if (assetId) {
       await this.requireAccess({ auth, permission: Permission.AssetRead, ids: [assetId] });
-      const face = await this.personRepository.getForFeatureFaceUpdate({ personId: id, assetId });
+      const face = await this.personRepository.getForFeatureFaceUpdate({ personGroupId, assetId });
       if (!face) {
         throw new BadRequestException('Invalid assetId for feature face or asset is offline');
       }
@@ -204,7 +365,8 @@ export class PersonService extends BaseService {
     }
 
     const person = await this.personRepository.update({
-      id,
+      ownerId: targetOwnerId,
+      personGroupId,
       faceAssetId: faceId,
       name,
       birthDate,
@@ -214,53 +376,60 @@ export class PersonService extends BaseService {
     });
 
     if (assetId) {
-      await this.jobRepository.queue({ name: JobName.PersonGenerateThumbnail, data: { id } });
+      await this.jobRepository.queue({
+        name: JobName.PersonGenerateThumbnail,
+        data: { ownerId: targetOwnerId, personGroupId },
+      });
     }
 
-    return mapPerson(person);
-  }
-
-  delete(auth: AuthDto, id: string): Promise<void> {
-    return this.deleteAll(auth, { ids: [id] });
-  }
-
-  async updateAll(auth: AuthDto, dto: PeopleUpdateDto): Promise<BulkIdResponseDto[]> {
-    const results: BulkIdResponseDto[] = [];
-    for (const person of dto.people) {
-      try {
-        await this.update(auth, person.id, {
-          isHidden: person.isHidden,
-          name: person.name,
-          birthDate: person.birthDate,
-          featureFaceAssetId: person.featureFaceAssetId,
-          isFavorite: person.isFavorite,
-        });
-        results.push({ id: person.id, success: true });
-      } catch (error: Error | any) {
-        this.logger.error(`Unable to update ${person.id} : ${error}`, error?.stack);
-        results.push({ id: person.id, success: false, error: BulkIdErrorReason.UNKNOWN });
-      }
+    if (!hasSharedProperties) {
+      return { person, userIds: [person.ownerId] };
     }
-    return results;
-  }
 
-  async deleteAll(auth: AuthDto, { ids }: BulkIdsDto): Promise<void> {
-    await this.requireAccess({ auth, permission: Permission.PersonDelete, ids });
-    const people = await this.personRepository.getForPeopleDelete(ids);
-    await this.removeAllPeople(people);
+    const writableOwnerIds = userIdOverride
+      ? []
+      : person.sharedBy.filter(({ role }) => role !== PersonUserRole.Read).map(({ id }) => id);
+    const writableOwnerShares = await Promise.all(
+      writableOwnerIds.map((ownerId) =>
+        this.personUserRepository.searchPeopleUsers(ownerId, {
+          personId: personGroupId,
+          direction: SharingDirection.SharedBy,
+        }),
+      ),
+    );
+
+    const userIds = [
+      person.ownerId,
+      ...person.sharedWith.map(({ id }) => id),
+      ...writableOwnerIds,
+      ...writableOwnerShares.flat().map(({ sharedWithId }) => sharedWithId),
+    ];
+
+    return { person, userIds };
   }
 
   @Chunked()
-  private async removeAllPeople(people: { id: string; thumbnailPath: string }[]) {
+  private async removeAllPersonGroups(groupIds: string[], ownerId?: string) {
+    if (groupIds.length === 0) {
+      return;
+    }
+
+    const people = await this.personRepository.delete(groupIds, ownerId);
     await Promise.all(people.map((person) => this.storageRepository.unlink(person.thumbnailPath)));
-    await this.personRepository.delete(people.map((person) => person.id));
-    this.logger.debug(`Deleted ${people.length} people`);
+    this.logger.debug(`Deleted ${groupIds.length} people`);
   }
 
   @OnJob({ name: JobName.PersonCleanup, queue: QueueName.BackgroundTask })
   async handlePersonCleanup(): Promise<JobStatus> {
+    // each step can leave the next one something to clean up, so the order matters
     const people = await this.personRepository.getAllWithoutFaces();
-    await this.removeAllPeople(people);
+    await this.removeAllPersonGroups(people.map((person) => person.personGroupId));
+
+    const personGroups = await this.personRepository.deleteEmptyGroups();
+    const clusterGroups = await this.personRepository.deleteOrphanedClusterGroups();
+
+    this.logger.debug(`Deleted ${personGroups} empty person groups and ${clusterGroups} orphaned cluster groups`);
+
     return JobStatus.Success;
   }
 
@@ -274,21 +443,14 @@ export class PersonService extends BaseService {
     if (force) {
       await this.personRepository.deleteFaces({ sourceType: SourceType.MachineLearning });
       await this.handlePersonCleanup();
-      await this.personRepository.vacuum({ reindexVectors: true });
+      await this.vacuum('asset_face', 'person', 'face_search');
     }
 
-    let jobs: JobItem[] = [];
-    const assets = this.assetJobRepository.streamForDetectFacesJob(force);
-    for await (const asset of assets) {
-      jobs.push({ name: JobName.AssetDetectFaces, data: { id: asset.id } });
-
-      if (jobs.length >= JOBS_ASSET_PAGINATION_SIZE) {
-        await this.jobRepository.queueAll(jobs);
-        jobs = [];
-      }
+    for await (const assets of batched(this.assetJobRepository.streamForDetectFacesJob(force))) {
+      await this.jobRepository.queueAll(
+        assets.map((asset) => ({ name: JobName.AssetDetectFaces, data: { id: asset.id } })),
+      );
     }
-
-    await this.jobRepository.queueAll(jobs);
 
     if (force === undefined) {
       await this.jobRepository.queue({ name: JobName.PersonCleanup });
@@ -305,8 +467,8 @@ export class PersonService extends BaseService {
     }
 
     const asset = await this.assetJobRepository.getForDetectFacesJob(id);
-    const previewFile = asset?.files[0];
-    if (!asset || asset.files.length !== 1 || !previewFile) {
+    const previewFile = asset?.previewFile;
+    if (!asset || !previewFile) {
       return JobStatus.Failed;
     }
 
@@ -320,6 +482,10 @@ export class PersonService extends BaseService {
     );
     this.logger.debug(`${faces.length} faces detected in ${previewFile.path}`);
 
+    const edits = previewFile.isEdited ? asset.edits : [];
+    const originalDimensions = getDimensions(asset.exifInfo);
+    const editedDimensions = getOutputDimensions(edits, originalDimensions);
+
     const facesToAdd: (Insertable<AssetFaceTable> & { id: string })[] = [];
     const embeddings: FaceSearchTable[] = [];
     const mlFaceIds = new Set<string>();
@@ -330,31 +496,28 @@ export class PersonService extends BaseService {
       }
     }
 
-    const heightScale = imageHeight / (asset.faces[0]?.imageHeight || 1);
-    const widthScale = imageWidth / (asset.faces[0]?.imageWidth || 1);
     for (const { boundingBox, embedding } of faces) {
-      const scaledBox = {
-        x1: boundingBox.x1 * widthScale,
-        y1: boundingBox.y1 * heightScale,
-        x2: boundingBox.x2 * widthScale,
-        y2: boundingBox.y2 * heightScale,
-      };
-      const match = asset.faces.find((face) => this.iou(face, scaledBox) > 0.5);
+      const box = inverseTransformFaceBoundingBox(
+        {
+          boundingBoxX1: boundingBox.x1,
+          boundingBoxY1: boundingBox.y1,
+          boundingBoxX2: boundingBox.x2,
+          boundingBoxY2: boundingBox.y2,
+          imageWidth,
+          imageHeight,
+        },
+        edits,
+        { editedDimensions, originalDimensions },
+      );
+      const matches = asset.faces.filter((face) => this.iou(face, box) > 0.5);
+      // prefer metadata faces over machine learning duplicates
+      const match = matches.find((face) => face.sourceType !== SourceType.MachineLearning) ?? matches[0];
 
       if (match && !mlFaceIds.delete(match.id)) {
         embeddings.push({ faceId: match.id, embedding });
       } else if (!match) {
         const faceId = this.cryptoRepository.randomUUID();
-        facesToAdd.push({
-          id: faceId,
-          assetId: asset.id,
-          imageHeight,
-          imageWidth,
-          boundingBoxX1: boundingBox.x1,
-          boundingBoxY1: boundingBox.y1,
-          boundingBoxX2: boundingBox.x2,
-          boundingBoxY2: boundingBox.y2,
-        });
+        facesToAdd.push({ ...box, id: faceId, assetId: asset.id });
         embeddings.push({ faceId, embedding });
       }
     }
@@ -381,168 +544,192 @@ export class PersonService extends BaseService {
     return JobStatus.Success;
   }
 
-  private iou(
-    face: { boundingBoxX1: number; boundingBoxY1: number; boundingBoxX2: number; boundingBoxY2: number },
-    newBox: BoundingBox,
-  ): number {
-    const x1 = Math.max(face.boundingBoxX1, newBox.x1);
-    const y1 = Math.max(face.boundingBoxY1, newBox.y1);
-    const x2 = Math.min(face.boundingBoxX2, newBox.x2);
-    const y2 = Math.min(face.boundingBoxY2, newBox.y2);
+  private iou(face: FaceBoundingBox, newFace: FaceBoundingBox): number {
+    const box1 = {
+      x1: face.boundingBoxX1 / face.imageWidth,
+      y1: face.boundingBoxY1 / face.imageHeight,
+      x2: face.boundingBoxX2 / face.imageWidth,
+      y2: face.boundingBoxY2 / face.imageHeight,
+    };
+    const box2 = {
+      x1: newFace.boundingBoxX1 / newFace.imageWidth,
+      y1: newFace.boundingBoxY1 / newFace.imageHeight,
+      x2: newFace.boundingBoxX2 / newFace.imageWidth,
+      y2: newFace.boundingBoxY2 / newFace.imageHeight,
+    };
+
+    const x1 = Math.max(box1.x1, box2.x1);
+    const y1 = Math.max(box1.y1, box2.y1);
+    const x2 = Math.min(box1.x2, box2.x2);
+    const y2 = Math.min(box1.y2, box2.y2);
 
     const intersection = Math.max(0, x2 - x1) * Math.max(0, y2 - y1);
-    const area1 = (face.boundingBoxX2 - face.boundingBoxX1) * (face.boundingBoxY2 - face.boundingBoxY1);
-    const area2 = (newBox.x2 - newBox.x1) * (newBox.y2 - newBox.y1);
+    const area1 = (box1.x2 - box1.x1) * (box1.y2 - box1.y1);
+    const area2 = (box2.x2 - box2.x1) * (box2.y2 - box2.y1);
     const union = area1 + area2 - intersection;
 
     return intersection / union;
   }
 
   @OnJob({ name: JobName.FacialRecognitionQueueAll, queue: QueueName.FacialRecognition })
-  async handleQueueRecognizeFaces({ force, nightly }: JobOf<JobName.FacialRecognitionQueueAll>): Promise<JobStatus> {
-    const { machineLearning } = await this.getConfig({ withCache: false });
-    if (!isFacialRecognitionEnabled(machineLearning)) {
-      return JobStatus.Skipped;
-    }
-
-    await this.jobRepository.waitForQueueCompletion(QueueName.ThumbnailGeneration, QueueName.FaceDetection);
-
-    if (nightly) {
-      const [state, latestFaceDate] = await Promise.all([
-        this.systemMetadataRepository.get(SystemMetadataKey.FacialRecognitionState),
-        this.personRepository.getLatestFaceDate(),
-      ]);
-
-      if (state?.lastRun && latestFaceDate && state.lastRun > latestFaceDate) {
-        this.logger.debug('Skipping facial recognition nightly since no face has been added since the last run');
+  async handleQueueRecognizeFaces({
+    force,
+    nightly,
+    clusterGroupId,
+  }: JobOf<JobName.FacialRecognitionQueueAll>): Promise<JobStatus> {
+    return this.databaseRepository.withLock(DatabaseLock.FacialRecognition, async () => {
+      const { machineLearning } = await this.getConfig({ withCache: false });
+      if (!isFacialRecognitionEnabled(machineLearning)) {
         return JobStatus.Skipped;
       }
-    }
 
-    const { waiting } = await this.jobRepository.getJobCounts(QueueName.FacialRecognition);
+      await this.jobRepository.waitForQueueCompletion(QueueName.ThumbnailGeneration, QueueName.FaceDetection);
 
-    if (force) {
-      await this.personRepository.unassignFaces({ sourceType: SourceType.MachineLearning });
-      await this.handlePersonCleanup();
-      await this.personRepository.vacuum({ reindexVectors: false });
-    } else if (waiting) {
-      this.logger.debug(
-        `Skipping facial recognition queueing because ${waiting} job${waiting > 1 ? 's are' : ' is'} already queued`,
-      );
-      return JobStatus.Skipped;
-    }
+      if (nightly) {
+        const [state, latestFaceDate] = await Promise.all([
+          this.systemMetadataRepository.get(SystemMetadataKey.FacialRecognitionState),
+          this.personRepository.getLatestFaceDate(),
+        ]);
 
-    await this.databaseRepository.prewarm(VectorIndex.Face);
-
-    const lastRun = new Date().toISOString();
-    const facePagination = this.personRepository.getAllFaces(
-      force ? undefined : { personId: null, sourceType: SourceType.MachineLearning },
-    );
-
-    let jobs: { name: JobName.FacialRecognition; data: { id: string; deferred: false } }[] = [];
-    for await (const face of facePagination) {
-      jobs.push({ name: JobName.FacialRecognition, data: { id: face.id, deferred: false } });
-
-      if (jobs.length === JOBS_ASSET_PAGINATION_SIZE) {
-        await this.jobRepository.queueAll(jobs);
-        jobs = [];
+        if (state?.lastRun && latestFaceDate && state.lastRun > latestFaceDate) {
+          this.logger.debug('Skipping facial recognition nightly since no face has been added since the last run');
+          return JobStatus.Skipped;
+        }
       }
-    }
 
-    await this.jobRepository.queueAll(jobs);
+      const { waiting } = await this.jobRepository.getJobCounts(QueueName.FacialRecognition);
 
-    await this.systemMetadataRepository.set(SystemMetadataKey.FacialRecognitionState, { lastRun });
+      if (force) {
+        await this.personRepository.unassignFaces({ clusterGroupId, sourceType: SourceType.MachineLearning });
+        await this.handlePersonCleanup();
+        await this.vacuum('asset_face', 'person');
+      } else if (waiting) {
+        this.logger.debug(
+          `Skipping facial recognition queueing because ${waiting} job${waiting > 1 ? 's are' : ' is'} already queued`,
+        );
+        return JobStatus.Skipped;
+      }
 
-    return JobStatus.Success;
+      await this.databaseRepository.prewarm(VectorIndex.Face);
+
+      const lastRun = new Date().toISOString();
+
+      const faces = this.personRepository.getAllFaces(
+        force
+          ? { clusterGroupId, sourceType: clusterGroupId ? SourceType.MachineLearning : undefined }
+          : { personGroupId: null, clusterGroupId, sourceType: SourceType.MachineLearning },
+      );
+      for await (const batch of batched(faces)) {
+        await this.jobRepository.queueAll(
+          batch.map((face) => ({ name: JobName.FacialRecognition, data: { id: face.id, deferred: false } })),
+        );
+      }
+
+      await this.systemMetadataRepository.set(SystemMetadataKey.FacialRecognitionState, { lastRun });
+
+      return JobStatus.Success;
+    });
   }
 
   @OnJob({ name: JobName.FacialRecognition, queue: QueueName.FacialRecognition })
   async handleRecognizeFaces({ id, deferred }: JobOf<JobName.FacialRecognition>): Promise<JobStatus> {
-    const { machineLearning } = await this.getConfig({ withCache: true });
-    if (!isFacialRecognitionEnabled(machineLearning)) {
-      return JobStatus.Skipped;
-    }
+    return this.databaseRepository.withLock(DatabaseLock.FacialRecognition, async () => {
+      const { machineLearning } = await this.getConfig({ withCache: true });
+      if (!isFacialRecognitionEnabled(machineLearning)) {
+        return JobStatus.Skipped;
+      }
 
-    const face = await this.personRepository.getFaceForFacialRecognitionJob(id);
-    if (!face || !face.asset) {
-      this.logger.warn(`Face ${id} not found`);
-      return JobStatus.Failed;
-    }
+      const face = await this.personRepository.getFaceForFacialRecognitionJob(id);
+      if (!face || !face.asset) {
+        this.logger.warn(`Face ${id} not found`);
+        return JobStatus.Failed;
+      }
 
-    if (face.sourceType !== SourceType.MachineLearning) {
-      this.logger.warn(`Skipping face ${id} due to source ${face.sourceType}`);
-      return JobStatus.Skipped;
-    }
+      if (face.sourceType !== SourceType.MachineLearning) {
+        this.logger.warn(`Skipping face ${id} due to source ${face.sourceType}`);
+        return JobStatus.Skipped;
+      }
 
-    if (!face.faceSearch?.embedding) {
-      this.logger.warn(`Face ${id} does not have an embedding`);
-      return JobStatus.Failed;
-    }
+      if (!face.faceSearch?.embedding) {
+        this.logger.warn(`Face ${id} does not have an embedding`);
+        return JobStatus.Failed;
+      }
 
-    if (face.personId) {
-      this.logger.debug(`Face ${id} already has a person assigned`);
-      return JobStatus.Skipped;
-    }
+      if (face.personGroupId) {
+        this.logger.debug(`Face ${id} already has a person assigned`);
+        return JobStatus.Skipped;
+      }
 
-    const matches = await this.searchRepository.searchFaces({
-      userIds: [face.asset.ownerId],
-      embedding: face.faceSearch.embedding,
-      maxDistance: machineLearning.facialRecognition.maxDistance,
-      numResults: machineLearning.facialRecognition.minFaces,
-      minBirthDate: new Date(face.asset.fileCreatedAt),
-    });
-
-    // `matches` also includes the face itself
-    if (machineLearning.facialRecognition.minFaces > 1 && matches.length <= 1) {
-      this.logger.debug(`Face ${id} only matched the face itself, skipping`);
-      return JobStatus.Skipped;
-    }
-
-    this.logger.debug(`Face ${id} has ${matches.length} matches`);
-
-    const isCore =
-      matches.length >= machineLearning.facialRecognition.minFaces &&
-      face.asset.visibility === AssetVisibility.Timeline;
-    if (!isCore && !deferred) {
-      this.logger.debug(`Deferring non-core face ${id} for later processing`);
-      await this.jobRepository.queue({ name: JobName.FacialRecognition, data: { id, deferred: true } });
-      return JobStatus.Skipped;
-    }
-
-    let personId = matches.find((match) => match.personId)?.personId;
-    if (!personId) {
-      const matchWithPerson = await this.searchRepository.searchFaces({
-        userIds: [face.asset.ownerId],
+      const { ownerId, clusterGroupId } = face.asset;
+      const matches = await this.searchRepository.searchFaces({
+        clusterGroupId,
         embedding: face.faceSearch.embedding,
         maxDistance: machineLearning.facialRecognition.maxDistance,
-        numResults: 1,
-        hasPerson: true,
+        numResults: machineLearning.facialRecognition.minFaces,
         minBirthDate: new Date(face.asset.fileCreatedAt),
       });
 
-      if (matchWithPerson.length > 0) {
-        personId = matchWithPerson[0].personId;
+      // `matches` also includes the face itself
+      if (machineLearning.facialRecognition.minFaces > 1 && matches.length <= 1) {
+        this.logger.debug(`Face ${id} only matched the face itself, skipping`);
+        return JobStatus.Skipped;
       }
-    }
 
-    if (isCore && !personId) {
-      this.logger.log(`Creating new person for face ${id}`);
-      const newPerson = await this.personRepository.create({ ownerId: face.asset.ownerId, faceAssetId: face.id });
-      await this.jobRepository.queue({ name: JobName.PersonGenerateThumbnail, data: { id: newPerson.id } });
-      personId = newPerson.id;
-    }
+      this.logger.debug(`Face ${id} has ${matches.length} matches`);
 
-    if (personId) {
-      this.logger.debug(`Assigning face ${id} to person ${personId}`);
-      await this.personRepository.reassignFaces({ faceIds: [id], newPersonId: personId });
-    }
+      const isCore =
+        matches.length >= machineLearning.facialRecognition.minFaces &&
+        face.asset.visibility === AssetVisibility.Timeline;
+      if (!isCore && !deferred) {
+        this.logger.debug(`Deferring non-core face ${id} for later processing`);
+        await this.jobRepository.queue({ name: JobName.FacialRecognition, data: { id, deferred: true } });
+        return JobStatus.Skipped;
+      }
 
-    return JobStatus.Success;
+      let personGroupId = matches.find((match) => match.personGroupId)?.personGroupId;
+      if (!personGroupId) {
+        const [matchWithPerson] = await this.searchRepository.searchFaces({
+          clusterGroupId,
+          embedding: face.faceSearch.embedding,
+          maxDistance: machineLearning.facialRecognition.maxDistance,
+          numResults: 1,
+          hasPerson: true,
+          minBirthDate: new Date(face.asset.fileCreatedAt),
+        });
+
+        personGroupId = matchWithPerson?.personGroupId ?? undefined;
+      }
+
+      if (!personGroupId && isCore) {
+        const group = await this.personRepository.createGroup(ownerId);
+        personGroupId = group.id;
+        this.logger.log(`Created person group ${personGroupId} for face ${id}`);
+      }
+
+      if (personGroupId) {
+        const person = await this.personRepository.getByGroupId({ ownerId, personGroupId });
+        if (person) {
+          this.logger.debug(`Face ${id} matched person ${person.personGroupId}`);
+        } else {
+          await this.personRepository.create({ ownerId, faceAssetId: face.id, personGroupId });
+          this.logger.log(`Created person for face ${id} in group ${personGroupId}`);
+          await this.jobRepository.queue({
+            name: JobName.PersonGenerateThumbnail,
+            data: { ownerId, personGroupId },
+          });
+        }
+
+        this.logger.debug(`Assigning face ${id} to person group ${personGroupId}`);
+        await this.personRepository.reassignFaces({ faceIds: [id], newPersonGroupId: personGroupId });
+      }
+
+      return JobStatus.Success;
+    });
   }
 
   @OnJob({ name: JobName.PersonFileMigration, queue: QueueName.Migration })
-  async handlePersonMigration({ id }: JobOf<JobName.PersonFileMigration>): Promise<JobStatus> {
-    const person = await this.personRepository.getById(id);
+  async handlePersonMigration({ ownerId, personGroupId }: JobOf<JobName.PersonFileMigration>): Promise<JobStatus> {
+    const person = await this.personRepository.getByGroupId({ ownerId, personGroupId });
     if (!person) {
       return JobStatus.Failed;
     }
@@ -552,86 +739,137 @@ export class PersonService extends BaseService {
     return JobStatus.Success;
   }
 
-  async mergePerson(auth: AuthDto, id: string, dto: MergePersonDto): Promise<BulkIdResponseDto[]> {
-    const mergeIds = dto.ids;
-    if (mergeIds.includes(id)) {
+  async mergePeople(auth: AuthDto, { ids }: MergePersonDto): Promise<BulkIdResponseDto[]> {
+    if (ids.length < 2) {
+      throw new BadRequestException('At least two people are required for merging');
+    }
+
+    if (new Set(ids).size !== ids.length) {
       throw new BadRequestException('Cannot merge a person into themselves');
     }
 
-    await this.requireAccess({ auth, permission: Permission.PersonUpdate, ids: [id] });
-    let primaryPerson = await this.findOrFail(id);
-    const primaryName = primaryPerson.name || primaryPerson.id;
-
-    const results: BulkIdResponseDto[] = [];
-
-    const allowedIds = await this.checkAccess({
+    const allowed = await this.checkPersonAccess({
       auth,
       permission: Permission.PersonMerge,
-      ids: mergeIds,
+      ids: ids.map((id) => ({ personGroupId: id, ownerId: auth.user.id })),
     });
+    const allowedIds = new Set(allowed.values().map((item) => item.personGroupId));
+    const results = new Map<string, BulkIdResponseDto>(
+      ids.map((id) => [
+        id,
+        {
+          id,
+          success: false,
+          error: allowedIds.has(id) ? BulkIdErrorReason.NOT_FOUND : BulkIdErrorReason.NO_PERMISSION,
+        },
+      ]),
+    );
 
-    for (const mergeId of mergeIds) {
-      const hasAccess = allowedIds.has(mergeId);
-      if (!hasAccess) {
-        results.push({ id: mergeId, success: false, error: BulkIdErrorReason.NO_PERMISSION });
-        continue;
-      }
+    const orderedIds = ids.filter((id) => allowedIds.has(id));
+    const [targetId, ...sourceIds] = orderedIds;
+    const people = targetId ? await this.personRepository.getForMergePerson(orderedIds) : [];
+    const lookup = new Map(people.map((person) => [personKey(person), person]));
+    const ownerIds = new Set([auth.user.id, ...people.map((person) => person.ownerId)]);
+    const targets = new Map(
+      people.filter((person) => person.personGroupId === targetId).map((person) => [person.ownerId, person]),
+    );
+    const merged: { ownerId: string; id: string }[] = [];
 
-      try {
-        const mergePerson = await this.personRepository.getById(mergeId);
-        if (!mergePerson) {
-          results.push({ id: mergeId, success: false, error: BulkIdErrorReason.NOT_FOUND });
+    if (targets.has(auth.user.id)) {
+      results.set(targetId, { id: targetId, success: true });
+    }
+
+    for (const id of sourceIds) {
+      for (const ownerId of ownerIds) {
+        const isAuthUser = ownerId === auth.user.id;
+        const source = lookup.get(personKey({ ownerId, personGroupId: id }));
+        let target = targets.get(ownerId);
+        if (!source) {
           continue;
         }
 
-        const update: Updateable<Person> & { id: string } = { id: primaryPerson.id };
-        if (!primaryPerson.name && mergePerson.name) {
-          update.name = mergePerson.name;
+        // skip other users when there are conflicts
+        if (!isAuthUser && target && ((target.name && source.name) || (target.birthDate && source.birthDate))) {
+          continue;
         }
 
-        if (!primaryPerson.birthDate && mergePerson.birthDate) {
-          update.birthDate = mergePerson.birthDate;
+        try {
+          if (!target) {
+            // user has no person in the target group yet, so this one is updated to it
+            targets.set(
+              ownerId,
+              await this.personRepository.updateGroupId({ ownerId, oldPersonGroupId: id, newPersonGroupId: targetId }),
+            );
+            merged.push({ ownerId, id });
+            continue;
+          }
+
+          const changes = omitBy(
+            {
+              name: source.name && !target.name ? source.name : undefined,
+              birthDate: source.birthDate && !target.birthDate ? source.birthDate : undefined,
+            },
+            isUndefined,
+          );
+          if (Object.keys(changes).length > 0) {
+            target = await this.personRepository.update({ ownerId, personGroupId: targetId, ...changes });
+            targets.set(ownerId, target);
+          }
+
+          await this.personRepository.reassignFaces({ oldPersonGroupId: id, newPersonGroupId: targetId, ownerId });
+          await this.removeAllPersonGroups([id], ownerId);
+          merged.push({ ownerId, id });
+          this.logger.log(`Merged ${source.name || id} into ${target.name || targetId}`);
+
+          if (isAuthUser) {
+            results.set(id, { id, success: true });
+          }
+        } catch (error: any) {
+          this.logger.error(`Unable to merge ${id} into ${targetId}: ${error}`, error?.stack);
+          if (isAuthUser) {
+            results.set(id, { id, success: false, error: BulkIdErrorReason.UNKNOWN });
+          }
         }
-
-        if (Object.keys(update).length > 1) {
-          primaryPerson = await this.personRepository.update(update);
-        }
-
-        const mergeName = mergePerson.name || mergePerson.id;
-        const mergeData: UpdateFacesData = { oldPersonId: mergeId, newPersonId: id };
-        this.logger.log(`Merging ${mergeName} into ${primaryName}`);
-
-        await this.personRepository.reassignFaces(mergeData);
-        await this.removeAllPeople([mergePerson]);
-
-        this.logger.log(`Merged ${mergeName} into ${primaryName}`);
-        results.push({ id: mergeId, success: true });
-      } catch (error: Error | any) {
-        this.logger.error(`Unable to merge ${mergeId} into ${id}: ${error}`, error?.stack);
-        results.push({ id: mergeId, success: false, error: BulkIdErrorReason.UNKNOWN });
       }
     }
-    return results;
+
+    await this.personRepository.deleteEmptyGroups();
+
+    if (merged.length > 0) {
+      this.resourceRepository.send({ userIds: [...ownerIds], changed: [Resource.people(), Resource.searchPerson()] });
+      this.resourceRepository.send({ userIds: [auth.user.id], changed: [Resource.faces()] });
+    }
+
+    for (const [ownerId, people] of Map.groupBy(merged, ({ ownerId }) => ownerId)) {
+      this.resourceRepository.send({ userIds: [ownerId], deleted: people.map(({ id }) => Resource.person({ id })) });
+    }
+
+    return results.values().toArray();
   }
 
-  private async findOrFail(id: string) {
-    const person = await this.personRepository.getById(id);
-    if (!person) {
-      throw new BadRequestException('Person not found');
-    }
-    return person;
+  private findOrFail(auth: AuthDto, personGroupId: string) {
+    return findOrFail(() => this.personRepository.getByGroupId({ ownerId: auth.user.id, personGroupId }), 'Person');
+  }
+
+  private async getOwnerIds(personGroupIds: string[]) {
+    const people = await this.personRepository.getForMergePerson(personGroupIds);
+    return people.map(({ ownerId }) => ownerId);
   }
 
   // TODO return a asset face response
   async createFace(auth: AuthDto, dto: AssetFaceCreateDto): Promise<void> {
     await Promise.all([
       this.requireAccess({ auth, permission: Permission.AssetUpdate, ids: [dto.assetId] }),
-      this.requireAccess({ auth, permission: Permission.PersonRead, ids: [dto.personId] }),
+      this.requirePersonAccess({
+        auth,
+        permission: Permission.PersonRead,
+        ids: [{ personGroupId: dto.personId, ownerId: auth.user.id }],
+      }),
     ]);
 
     const [asset, person] = await Promise.all([
       this.assetRepository.getById(dto.assetId, { edits: true, exifInfo: true }),
-      this.findOrFail(dto.personId),
+      this.findOrFail(auth, dto.personId),
     ]);
 
     if (!asset) {
@@ -639,65 +877,156 @@ export class PersonService extends BaseService {
     }
 
     const edits = asset.edits || [];
-
-    let topLeft: Point = { x: dto.x, y: dto.y };
-    let bottomRight: Point = { x: dto.x + dto.width, y: dto.y + dto.height };
-
-    // the coordinates received from the client are based on the edited preview image
-    // we need to convert them to the coordinate space of the original unedited image
-    if (edits.length > 0) {
-      if (!asset.width || !asset.height || !asset.exifInfo?.exifImageWidth || !asset.exifInfo?.exifImageHeight) {
-        throw new BadRequestException('Asset does not have valid dimensions');
-      }
-
-      // convert from preview to full dimensions
-      const scaleFactor = asset.width / dto.imageWidth;
-      topLeft = { x: topLeft.x * scaleFactor, y: topLeft.y * scaleFactor };
-      bottomRight = { x: bottomRight.x * scaleFactor, y: bottomRight.y * scaleFactor };
-
-      const [invertedTopLeft, invertedBottomRight] = transformPoints(
-        [topLeft, bottomRight],
-        edits,
-        { width: asset.width, height: asset.height },
-        { inverse: true },
-      ).points;
-
-      // make sure topLeft is top-left and bottomRight is bottom-right
-      topLeft = {
-        x: Math.min(invertedTopLeft.x, invertedBottomRight.x),
-        y: Math.min(invertedTopLeft.y, invertedBottomRight.y),
-      };
-      bottomRight = {
-        x: Math.max(invertedTopLeft.x, invertedBottomRight.x),
-        y: Math.max(invertedTopLeft.y, invertedBottomRight.y),
-      };
-
-      // now coordinates are in original image space
-      const originalDimensions = getDimensions(asset.exifInfo);
-      dto.imageWidth = originalDimensions.width;
-      dto.imageHeight = originalDimensions.height;
+    if (
+      edits.length > 0 &&
+      (!asset.width || !asset.height || !asset.exifInfo?.exifImageWidth || !asset.exifInfo?.exifImageHeight)
+    ) {
+      throw new BadRequestException('Asset does not have valid dimensions');
     }
 
+    const box = inverseTransformFaceBoundingBox(
+      {
+        boundingBoxX1: dto.x,
+        boundingBoxY1: dto.y,
+        boundingBoxX2: dto.x + dto.width,
+        boundingBoxY2: dto.y + dto.height,
+        imageWidth: dto.imageWidth,
+        imageHeight: dto.imageHeight,
+      },
+      edits,
+      {
+        editedDimensions: { width: asset.width ?? 0, height: asset.height ?? 0 },
+        originalDimensions: asset.exifInfo ? getDimensions(asset.exifInfo) : { width: 0, height: 0 },
+      },
+    );
+
     await this.personRepository.createAssetFace({
-      personId: dto.personId,
+      ...box,
+      personGroupId: person.personGroupId,
       assetId: dto.assetId,
-      imageHeight: dto.imageHeight,
-      imageWidth: dto.imageWidth,
-      boundingBoxX1: Math.round(topLeft.x),
-      boundingBoxX2: Math.round(bottomRight.x),
-      boundingBoxY1: Math.round(topLeft.y),
-      boundingBoxY2: Math.round(bottomRight.y),
       sourceType: SourceType.Manual,
     });
 
     if (!person.faceAssetId) {
-      await this.createNewFeaturePhoto([person.id]);
+      await this.createNewFeaturePhoto([person]);
     }
+
+    this.resourceRepository.send({
+      userIds: await this.getOwnerIds([person.personGroupId]),
+      changed: [Resource.person({ id: person.personGroupId })],
+    });
+    this.resourceRepository.send({ userIds: [auth.user.id], changed: [Resource.faces()] });
   }
 
   async deleteFace(auth: AuthDto, id: string, dto: AssetFaceDeleteDto): Promise<void> {
     await this.requireAccess({ auth, permission: Permission.FaceDelete, ids: [id] });
 
-    return dto.force ? this.personRepository.deleteAssetFace(id) : this.personRepository.softDeleteAssetFaces(id);
+    const face = await this.personRepository.getFaceForFacialRecognitionJob(id);
+    await (dto.force ? this.personRepository.deleteAssetFace(id) : this.personRepository.softDeleteAssetFaces(id));
+    if (!face) {
+      return;
+    }
+
+    if (face.personGroupId) {
+      this.resourceRepository.send({
+        userIds: await this.getOwnerIds([face.personGroupId]),
+        changed: [Resource.person({ id: face.personGroupId })],
+      });
+    }
+    this.resourceRepository.send({ userIds: [auth.user.id], changed: [Resource.faces()] });
+  }
+
+  async getUsersForPeople(auth: AuthDto, dto: PersonUsersSearchDto): Promise<PersonUsersResponseDto> {
+    const sharedUsers = await this.personUserRepository.searchPeopleUsers(auth.user.id, dto);
+
+    return mapPersonUsers(sharedUsers);
+  }
+
+  async upsertPeopleUsers(auth: AuthDto, dto: PeopleUsersUpsertDto) {
+    if (dto.sharedWithIds.includes(auth.user.id)) {
+      throw new BadRequestException('Cannot share a person with yourself');
+    }
+
+    if (dto.personIds) {
+      await this.requirePersonAccess({
+        auth,
+        permission: Permission.PersonUpdate,
+        ids: dto.personIds.map((item) => ({ personGroupId: item, ownerId: auth.user.id })),
+      });
+    }
+
+    const user = await findOrFail(() => this.userRepository.get(auth.user.id, {}), 'User');
+    const clusterGroupUsers = await this.clusterGroupRepository.getUsers({
+      clusterGroupId: user.clusterGroupId,
+      userId: user.id,
+    });
+    const clusterGroupUserIds = new Set(clusterGroupUsers.map(({ id }) => id));
+
+    for (const sharedWithId of dto.sharedWithIds) {
+      if (!clusterGroupUserIds.has(sharedWithId)) {
+        throw new BadRequestException('All users must be in the same cluster group');
+      }
+    }
+
+    const sharedById = auth.user.id;
+
+    let shares: { sharedById: string; sharedWithId: string }[];
+    if (dto.personIds) {
+      const items: Insertable<PersonUserTable>[] = [];
+      for (const sharedWithId of dto.sharedWithIds) {
+        for (const personGroupId of dto.personIds) {
+          items.push({ personGroupId, sharedById, sharedWithId, role: dto.role });
+        }
+      }
+
+      shares = await this.personUserRepository.createAll(items);
+    } else {
+      shares = await this.personUserRepository.createAllForOwner({
+        ownerId: sharedById,
+        sharedWithIds: dto.sharedWithIds,
+        role: dto.role,
+      });
+    }
+
+    if (shares.length > 0) {
+      this.resourceRepository.send({
+        userIds: shares.flatMap((share) => [share.sharedById, share.sharedWithId]),
+        changed: [Resource.people(), Resource.searchPerson()],
+      });
+    }
+  }
+
+  async removeUsersFromPeople(auth: AuthDto, dto: PersonUsersDeleteDto) {
+    await this.requirePersonAccess({
+      auth,
+      permission: Permission.PersonUpdate,
+      ids: dto.map((item) => ({ personGroupId: item.personId, ownerId: item.sharedById ?? auth.user.id })),
+    });
+
+    const removedKeys = new Set(dto.map((item) => shareKey(item)));
+    const shares = await this.personUserRepository.searchPeopleUsers(auth.user.id, {
+      direction: SharingDirection.SharedBy,
+    });
+    const removedUserIds = shares
+      .filter((share) => removedKeys.has(shareKey(share)))
+      .map(({ sharedWithId }) => sharedWithId);
+
+    await this.personUserRepository.deleteAll(auth.user.id, dto);
+    if (removedUserIds.length > 0) {
+      this.resourceRepository.send({
+        userIds: [auth.user.id, ...removedUserIds],
+        changed: [Resource.people(), Resource.searchPerson()],
+      });
+    }
+  }
+
+  private vacuum(...tables: (keyof DB)[]): Promise<unknown> {
+    return Promise.all(
+      tables.map((table) =>
+        this.databaseRepository
+          .vacuum({ analyze: true, table })
+          .then(() => this.databaseRepository.reindex(table, { concurrently: true })),
+      ),
+    );
   }
 }

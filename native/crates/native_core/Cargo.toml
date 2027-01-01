@@ -1,0 +1,38 @@
+[package]
+name = "native_core"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[features]
+convert = []
+rotate = ["codecs"]
+thumbhash = []
+# native_core_ffi turns this on for every target except 32-bit ARM, where rav1d needs nightly Rust.
+avif = ["codecs/avif"]
+jxl = ["codecs/jxl"]
+# One group per target.
+flutter = ["convert", "rotate", "thumbhash", "jxl"]
+server = [
+    "dep:moxcms",
+    "dep:napi",
+    "dep:napi-derive",
+    "dep:rawler",
+    "dep:rs-vips",
+    "codecs/napi",
+    "jxl",
+]
+
+[dependencies]
+codecs = { path = "../codecs", default-features = false, optional = true }
+moxcms = { workspace = true, optional = true }
+napi = { workspace = true, optional = true }
+napi-derive = { workspace = true, optional = true }
+rawler = { workspace = true, optional = true }
+rs-vips = { workspace = true, optional = true }
+
+[dev-dependencies]
+jxl = { workspace = true }
+
+[lints]
+workspace = true

@@ -1,9 +1,9 @@
 import { jwtVerify } from 'jose';
-import { MaintenanceAction, SystemMetadataKey } from 'src/enum';
-import { CliService } from 'src/services/cli.service';
-import { UserFactory } from 'test/factories/user.factory';
-import { newTestService, ServiceMocks } from 'test/utils';
 import { describe, it } from 'vitest';
+import { MaintenanceAction, SystemMetadataKey } from 'src/enum.js';
+import { CliService } from 'src/services/cli.service.js';
+import { UserFactory } from 'test/factories/user.factory.js';
+import { ServiceMocks, newTestService } from 'test/utils.js';
 
 describe(CliService.name, () => {
   let sut: CliService;
@@ -94,6 +94,42 @@ describe(CliService.name, () => {
     it('should enable password login', async () => {
       await sut.enablePasswordLogin();
       expect(mocks.systemMetadata.set).toHaveBeenCalledWith('system-config', {});
+    });
+  });
+
+  describe('enableSetup', () => {
+    it('should make setup available again once it is complete', async () => {
+      mocks.systemMetadata.get.mockResolvedValue({ isComplete: true });
+
+      await expect(sut.enableSetup()).resolves.toEqual({ alreadyEnabled: false });
+
+      expect(mocks.systemMetadata.delete).toHaveBeenCalledWith(SystemMetadataKey.Setup);
+    });
+
+    it('should not do anything if setup is not complete', async () => {
+      mocks.systemMetadata.get.mockResolvedValue(null);
+
+      await expect(sut.enableSetup()).resolves.toEqual({ alreadyEnabled: true });
+
+      expect(mocks.systemMetadata.delete).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('disableSetup', () => {
+    it('should mark setup as complete', async () => {
+      mocks.systemMetadata.get.mockResolvedValue(null);
+
+      await expect(sut.disableSetup()).resolves.toEqual({ alreadyDisabled: false });
+
+      expect(mocks.systemMetadata.set).toHaveBeenCalledWith(SystemMetadataKey.Setup, { isComplete: true });
+    });
+
+    it('should not do anything if setup is already complete', async () => {
+      mocks.systemMetadata.get.mockResolvedValue({ isComplete: true });
+
+      await expect(sut.disableSetup()).resolves.toEqual({ alreadyDisabled: true });
+
+      expect(mocks.systemMetadata.set).not.toHaveBeenCalled();
     });
   });
 

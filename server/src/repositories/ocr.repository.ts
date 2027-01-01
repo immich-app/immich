@@ -1,10 +1,10 @@
 import { Injectable } from '@nestjs/common';
-import { Insertable, Kysely, sql } from 'kysely';
+import { sql, type Insertable, type Kysely } from 'kysely';
 import { InjectKysely } from 'nestjs-kysely';
-import { DummyValue, GenerateSql } from 'src/decorators';
-import { AssetOcrResponseDto } from 'src/dtos/ocr.dto';
-import { DB } from 'src/schema';
-import { AssetOcrTable } from 'src/schema/tables/asset-ocr.table';
+import { DummyValue, GenerateSql } from 'src/decorators.js';
+import { AssetOcrResponseDto } from 'src/dtos/ocr.dto.js';
+import { DB } from 'src/schema/index.js';
+import { AssetOcrTable } from 'src/schema/tables/asset-ocr.table.js';
 
 @Injectable()
 export class OcrRepository {
@@ -17,7 +17,7 @@ export class OcrRepository {
 
   @GenerateSql({ params: [DummyValue.UUID] })
   getByAssetId(id: string, options?: { isVisible?: boolean }) {
-    const isVisible = options === undefined ? true : options.isVisible;
+    const isVisible = options === undefined || options.isVisible;
 
     return this.db
       .selectFrom('asset_ocr')
@@ -56,30 +56,30 @@ export class OcrRepository {
       DummyValue.STRING,
     ],
   })
-  upsert(assetId: string, ocrDataList: Insertable<AssetOcrTable>[], searchText: string) {
-    let query = this.db.with('deleted_ocr', (db) => db.deleteFrom('asset_ocr').where('assetId', '=', assetId));
-    // eslint-disable-next-line unicorn/prefer-ternary
-    if (ocrDataList.length > 0) {
-      (query as any) = query
-        .with('inserted_ocr', (db) => db.insertInto('asset_ocr').values(ocrDataList))
-        .with('inserted_search', (db) =>
-          db
-            .insertInto('ocr_search')
-            .values({ assetId, text: searchText })
-            .onConflict((oc) => oc.column('assetId').doUpdateSet((eb) => ({ text: eb.ref('excluded.text') }))),
-        );
-    } else {
-      (query as any) = query.with('deleted_search', (db) => db.deleteFrom('ocr_search').where('assetId', '=', assetId));
-    }
+  async upsert(assetId: string, ocrDataList: Insertable<AssetOcrTable>[], searchText: string) {
+    await this.db.transaction().execute(async (trx) => {
+      await trx.deleteFrom('asset_ocr').where('assetId', '=', assetId).execute();
 
-    return query.selectNoFrom(sql`1`.as('dummy')).execute();
+      if (ocrDataList.length === 0) {
+        await trx.deleteFrom('ocr_search').where('assetId', '=', assetId).execute();
+        return;
+      }
+
+      await trx.insertInto('asset_ocr').values(ocrDataList).execute();
+      await trx
+        .insertInto('ocr_search')
+        .values({ assetId, text: searchText })
+        .onConflict((oc) => oc.column('assetId').doUpdateSet((eb) => ({ text: eb.ref('excluded.text') })))
+        .execute();
+    });
   }
 
-  @GenerateSql({ params: [DummyValue.UUID, [], []] })
+  @GenerateSql({ params: [DummyValue.UUID, [], [], DummyValue.STRING] })
   async updateOcrVisibilities(
     assetId: string,
     visible: AssetOcrResponseDto[],
     hidden: AssetOcrResponseDto[],
+    searchText: string,
   ): Promise<void> {
     await this.db.transaction().execute(async (trx) => {
       if (visible.length > 0) {
@@ -106,7 +106,6 @@ export class OcrRepository {
           .execute();
       }
 
-      const searchText = visible.map((item) => item.text.trim()).join(' ');
       await trx.updateTable('ocr_search').set({ text: searchText }).where('assetId', '=', assetId).execute();
     });
   }

@@ -1,13 +1,13 @@
 import { Kysely } from 'kysely';
-import { AssetType } from 'src/enum';
-import { AssetJobRepository } from 'src/repositories/asset-job.repository';
-import { AssetRepository } from 'src/repositories/asset.repository';
-import { LoggingRepository } from 'src/repositories/logging.repository';
-import { VideoFrameRepository } from 'src/repositories/video-frames.repository';
-import { DB } from 'src/schema';
-import { BaseService } from 'src/services/base.service';
-import { newMediumService } from 'test/medium.factory';
-import { getKyselyDB } from 'test/utils';
+import { AssetType } from 'src/enum.js';
+import { AssetJobRepository } from 'src/repositories/asset-job.repository.js';
+import { AssetRepository } from 'src/repositories/asset.repository.js';
+import { LoggingRepository } from 'src/repositories/logging.repository.js';
+import { VideoFrameRepository } from 'src/repositories/video-frames.repository.js';
+import { DB } from 'src/schema/index.js';
+import { BaseService } from 'src/services/base.service.js';
+import { newMediumService } from 'test/medium.factory.js';
+import { getKyselyDB } from 'test/utils.js';
 
 const consume = async <T>(generator: AsyncIterableIterator<T>) => {
   const values: T[] = await Array.fromAsync(generator);
@@ -17,18 +17,18 @@ const consume = async <T>(generator: AsyncIterableIterator<T>) => {
 
 let defaultDatabase: Kysely<DB>;
 
-const setup = (db?: Kysely<DB>) => {
+const setup = () => {
   const { ctx } = newMediumService(BaseService, {
-    database: db || defaultDatabase,
+    database: defaultDatabase,
     real: [],
     mock: [LoggingRepository],
   });
   return { ctx, sut: ctx.get(VideoFrameRepository) };
 };
 
-const setupAssetJob = (db?: Kysely<DB>) => {
+const setupAssetJob = () => {
   const { ctx } = newMediumService(BaseService, {
-    database: db || defaultDatabase,
+    database: defaultDatabase,
     real: [],
     mock: [LoggingRepository],
   });

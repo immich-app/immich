@@ -8,7 +8,7 @@ import 'package:immich_mobile/domain/models/user.model.dart';
 import 'package:immich_mobile/infrastructure/repositories/remote_album.repository.dart';
 import 'package:immich_mobile/models/albums/album_search.model.dart';
 import 'package:immich_mobile/providers/album/album_sort_by_options.provider.dart';
-import 'package:immich_mobile/repositories/drift_album_api_repository.dart';
+import 'package:immich_mobile/repositories/album_api_repository.dart';
 import 'package:immich_mobile/services/foreground_upload.service.dart';
 import 'package:logging/logging.dart';
 
@@ -25,8 +25,8 @@ class AlbumAssetCandidates {
 class RemoteAlbumService {
   static final _logger = Logger('RemoteAlbumService');
 
-  final DriftRemoteAlbumRepository _repository;
-  final DriftAlbumApiRepository _albumApiRepository;
+  final RemoteAlbumRepository _repository;
+  final AlbumApiRepository _albumApiRepository;
   final ForegroundUploadService _uploadService;
 
   const RemoteAlbumService(this._repository, this._albumApiRepository, this._uploadService);
@@ -79,7 +79,9 @@ class RemoteAlbumService {
     };
     final effectiveOrder = isReverse ? sortMode.defaultOrder.reverse() : sortMode.defaultOrder;
 
-    return (effectiveOrder == SortOrder.asc ? sorted : sorted.reversed).toList();
+    final ordered = effectiveOrder == SortOrder.asc ? sorted : sorted.reversed;
+
+    return ordered.sortedBy((album) => album.isPinned ? 0 : 1);
   }
 
   List<RemoteAlbum> searchAlbums(
@@ -138,6 +140,7 @@ class RemoteAlbumService {
     String? description,
     String? thumbnailAssetId,
     bool? isActivityEnabled,
+    bool? isPinned,
     AlbumAssetOrder? order,
   }) async {
     final owner = await _repository.getOwner(albumId);
@@ -148,11 +151,12 @@ class RemoteAlbumService {
       description: description,
       thumbnailAssetId: thumbnailAssetId,
       isActivityEnabled: isActivityEnabled,
+      isPinned: isPinned,
       order: order,
     );
 
     // Update the local database
-    await _repository.update(updatedAlbum);
+    await _repository.updateAlbum(updatedAlbum);
 
     return updatedAlbum;
   }

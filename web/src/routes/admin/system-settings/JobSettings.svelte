@@ -1,16 +1,18 @@
 <script lang="ts">
-  import SettingButtonsRow from '$lib/components/shared-components/settings/SystemConfigButtonRow.svelte';
-  import SettingInputField from '$lib/components/shared-components/settings/SettingInputField.svelte';
-  import { SettingInputFieldType } from '$lib/constants';
-  import { featureFlagsManager } from '$lib/managers/feature-flags-manager.svelte';
-  import { systemConfigManager } from '$lib/managers/system-config-manager.svelte';
-  import { QueueName, type SystemConfigJobDto } from '@immich/sdk';
+  import SettingInputField from '#lib/components/shared-components/settings/SettingInputField.svelte';
+  import SystemConfigButtonRow from '#lib/components/shared-components/settings/SystemConfigButtonRow.svelte';
+  import { SettingInputFieldType } from '#lib/constants.ts';
+  import { createPreloadedQuery } from '#lib/queries/client.ts';
+  import { getAdminConfigQuery } from '#lib/queries/config-admin.query.ts';
+  import { QueueName, type AdminConfigJobDto } from '@immich/sdk';
+  import { cloneDeep } from 'lodash-es';
   import { t } from 'svelte-i18n';
   import { fade } from 'svelte/transition';
 
-  const disabled = $derived(featureFlagsManager.value.configFile);
-  const config = $derived(systemConfigManager.value);
-  let configToEdit = $state(systemConfigManager.cloneValue());
+  const query = createPreloadedQuery(getAdminConfigQuery);
+  const config = $derived(query.data);
+
+  let configToEdit = $state(cloneDeep(config));
 
   const queueNames = [
     QueueName.ThumbnailGeneration,
@@ -26,7 +28,7 @@
     QueueName.Ocr,
   ];
 
-  function isSystemConfigJobDto(jobName: string): jobName is keyof SystemConfigJobDto {
+  function isSystemConfigJobDto(jobName: string): jobName is keyof AdminConfigJobDto {
     return Object.hasOwn(configToEdit.job, jobName);
   }
 
@@ -61,12 +63,12 @@
           {#if isSystemConfigJobDto(queueName)}
             <SettingInputField
               inputType={SettingInputFieldType.NUMBER}
-              {disabled}
               label={$t('admin.job_concurrency', { values: { job: queueTitles[queueName] } })}
               description=""
+              key="job.{queueName}.concurrency"
               bind:value={configToEdit.job[queueName].concurrency}
               required={true}
-              isEdited={configToEdit.job[queueName].concurrency != config.job[queueName].concurrency}
+              isEdited={configToEdit.job[queueName].concurrency !== config.job[queueName].concurrency}
             />
           {:else}
             <SettingInputField
@@ -82,7 +84,7 @@
       {/each}
 
       <div class="ms-4">
-        <SettingButtonsRow bind:configToEdit keys={['job']} {disabled} />
+        <SystemConfigButtonRow bind:configToEdit keys={['job']} />
       </div>
     </form>
   </div>

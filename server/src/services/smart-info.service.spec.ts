@@ -1,10 +1,10 @@
-import { SystemConfig } from 'src/config';
-import { AssetFileType, AssetVisibility, ImmichWorker, JobName, JobStatus } from 'src/enum';
-import { SmartInfoService } from 'src/services/smart-info.service';
-import { getCLIPModelInfo } from 'src/utils/misc';
-import { AssetFactory } from 'test/factories/asset.factory';
-import { systemConfigStub } from 'test/fixtures/system-config.stub';
-import { makeStream, newTestService, ServiceMocks } from 'test/utils';
+import { SystemConfig } from 'src/dtos/config.dto.js';
+import { AssetFileType, AssetVisibility, ImmichWorker, JobName, JobStatus } from 'src/enum.js';
+import { SmartInfoService } from 'src/services/smart-info.service.js';
+import { getCLIPModelInfo } from 'src/utils/misc.js';
+import { AssetFactory } from 'test/factories/asset.factory.js';
+import { systemConfigStub } from 'test/fixtures/system-config.stub.js';
+import { ServiceMocks, makeStream, newTestService } from 'test/utils.js';
 
 describe(SmartInfoService.name, () => {
   let sut: SmartInfoService;
@@ -173,7 +173,7 @@ describe(SmartInfoService.name, () => {
 
       expect(mocks.job.queueAll).toHaveBeenCalledWith([{ name: JobName.SmartSearch, data: { id: asset.id } }]);
       expect(mocks.assetJob.streamForEncodeClip).toHaveBeenCalledWith(true);
-      expect(mocks.database.setDimensionSize).toHaveBeenCalledExactlyOnceWith(512);
+      expect(mocks.database.setDimensionSize).toHaveBeenCalledExactlyOnceWith(768);
     });
   });
 
@@ -206,9 +206,39 @@ describe(SmartInfoService.name, () => {
 
       expect(mocks.machineLearning.encodeImage).toHaveBeenCalledWith(
         asset.files[0].path,
-        expect.objectContaining({ modelName: 'ViT-B-32__openai' }),
+        expect.objectContaining({ modelName: 'ViT-B-16-SigLIP2__webli' }),
       );
       expect(mocks.search.upsert).toHaveBeenCalledWith(asset.id, '[0.01, 0.02, 0.03]');
+    });
+
+    it('should use the edited preview when both preview variants exist', async () => {
+      const asset = AssetFactory.from()
+        .file({ type: AssetFileType.Preview, isEdited: false, path: 'original-preview' })
+        .file({ type: AssetFileType.Preview, isEdited: true, path: 'edited-preview' })
+        .build();
+      mocks.machineLearning.encodeImage.mockResolvedValue('[0.01, 0.02, 0.03]');
+      mocks.assetJob.getForClipEncoding.mockResolvedValue(asset);
+
+      expect(await sut.handleEncodeClip({ id: asset.id })).toEqual(JobStatus.Success);
+      expect(mocks.machineLearning.encodeImage).toHaveBeenCalledWith(
+        'edited-preview',
+        expect.objectContaining({ modelName: 'ViT-B-16-SigLIP2__webli' }),
+      );
+    });
+
+    it('should select the edited preview regardless of file order', async () => {
+      const asset = AssetFactory.from()
+        .file({ type: AssetFileType.Preview, isEdited: true, path: 'edited-preview' })
+        .file({ type: AssetFileType.Preview, isEdited: false, path: 'original-preview' })
+        .build();
+      mocks.machineLearning.encodeImage.mockResolvedValue('[0.01, 0.02, 0.03]');
+      mocks.assetJob.getForClipEncoding.mockResolvedValue(asset);
+
+      expect(await sut.handleEncodeClip({ id: asset.id })).toEqual(JobStatus.Success);
+      expect(mocks.machineLearning.encodeImage).toHaveBeenCalledWith(
+        'edited-preview',
+        expect.objectContaining({ modelName: 'ViT-B-16-SigLIP2__webli' }),
+      );
     });
 
     it('should skip invisible assets', async () => {
@@ -243,7 +273,7 @@ describe(SmartInfoService.name, () => {
       expect(mocks.database.wait).toHaveBeenCalledWith(512);
       expect(mocks.machineLearning.encodeImage).toHaveBeenCalledWith(
         asset.files[0].path,
-        expect.objectContaining({ modelName: 'ViT-B-32__openai' }),
+        expect.objectContaining({ modelName: 'ViT-B-16-SigLIP2__webli' }),
       );
       expect(mocks.search.upsert).toHaveBeenCalledWith(asset.id, '[0.01, 0.02, 0.03]');
     });

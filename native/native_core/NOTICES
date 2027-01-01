@@ -1,0 +1,296 @@
+addr2line
+adler2
+ahash
+allocator-api2
+array-init
+assert_matches
+atomig
+av-data
+backtrace
+bitflags
+bitreader
+bitstream-io
+byte-slice-cast
+bytemuck
+byteorder
+byteorder-lite
+bytes
+cfg-if
+chrono
+combine
+crc32fast
+crossbeam-deque
+crossbeam-epoch
+crossbeam-utils
+dary_heap
+dav1d-rs
+dirs
+dirs-sys
+either
+enumn
+equivalent
+fallible_collections
+getrandom
+gimli
+half
+hashbrown
+hex
+iana-time-zone
+image
+indexmap
+itertools
+jni
+jni-sys
+lazy_static
+libc
+libflate
+libflate_lz77
+lock_api
+log
+md5
+memchr
+memmap2
+miniz_oxide
+multiversion
+multiversion-macros
+no_std_io2
+num
+num-bigint
+num-complex
+num-derive
+num-integer
+num-iter
+num-rational
+num-traits
+num_enum
+num_enum_derive
+object
+once_cell
+parking_lot
+parking_lot_core
+proc-macro-crate
+quick_cache
+raw-cpuid
+rayon
+rayon-core
+rle-decode-fast
+rs-vips
+rustc-demangle
+rustversion
+scopeguard
+serde
+serde_core
+serde_derive
+serde_spanned
+simd_cesu8
+simdutf8
+smallvec
+static_assertions
+strum
+thiserror
+toml
+toml_datetime
+toml_edit
+toml_parser
+toml_write
+uuid
+weezl
+winnow
+zerocopy
+zerocopy-derive
+zune-core
+zune-jpeg
+
+Copyright (c) 2018 Carl Lerche
+Copyright (c) 2019-2025 OLX
+Copyright (c) 2025 mrdkprj
+Copyright (c) 2014 Alex Crichton
+Copyright (c) 2015 Markus Westerlind
+Copyright (c) 2016 Prevoty, Inc. and jni-rs contributors
+Copyright (c) 2015 The rust-jni-sys Developers
+Copyright (c) The Rust Project Developers
+Copyright (c) 2014 The Rust Project Developers
+Copyright (c) 2015 Andrew Gallant
+Copyright (c) 2017-2020 The array-init developers
+Copyright (c) 2019 The Crossbeam Project Developers
+Copyright (c) 2015
+Copyright (c) 2010 The Rust Project Developers
+Copyright (c) 2016--2023
+Copyright (c) 2016 Amanieu d'Antras
+Copyright (c) 2022 Arthur Silva
+Copyright (c) 2018 Tom Kaitchuck
+Copyright (c) 2016 Murarth
+Copyright (c) 2016 Project Developers
+Copyright (c) 2015 Ilkka Rauta
+Copyright (c) 2016 The Rust Project Developers
+Copyright (c) 2016-2019 Ulrik Sverdrup "bluss" and scopeguard developers
+Copyright (c) 2018 The Servo Project Developers
+Copyright (c) 2017 Nikolai Vazquez
+Copyright 2023 The Fuchsia Authors
+Copyright (c) 2015 Gerd Zellweger
+Copyright (c) 2019 Peter Glotfelty
+Copyright (c) 2017 Luca Barbato
+Copyright (c) 2018 Luca Barbato
+Copyright (c) 2017 Sebastian Dröge
+Copyright (c) 2016-2018 The gimli Developers
+Copyright (c) 2017 Brian Langenberger
+Copyright (c) 2019 Daniel "Lokathor" Gee.
+Copyright (c) 2014, Kang Seonghoon.
+Copyright (c) 2018 Sam Rijs, Alex Crichton and contributors
+Copyright (c) 2018-2019 dirs-rs contributors
+Copyright (c) 2018-2026 The rust-random Project Developers
+Copyright (c) 2015 The Rust Project Developers
+Copyright (c) 2013-2014 The Rust Project Developers.
+Copyright (c) 2015-2020 The rust-hex Developers
+Copyright (c) 2020 Andrew D. Straw
+Copyright (c) 2016--2017
+Copyright (c) 2016 Takeru Ohta <phjgt308@gmail.com>
+Copyright 2015–2026 The md5 Developers
+Copyright (c) 2020 Yevhenii Reizner
+Copyright (c) 2015 Dan Burkert
+Copyright 2013-2014 RAD Game Tools and Valve Software
+Copyright 2010-2014 Rich Geldreich and Tenacious Software LLC
+Copyright (c) 2017 Frommi
+Copyright (c) 2017-2024 oyvindln
+Copyright 2019 Caleb Zulawski
+Copyright (c) 2020-2021  Brendan Molloy <brendan@bbqsrc.net>
+Copyright (c) 2015 The Gimli Developers
+Copyright 2019 Moritz "WanzenBug" Wanzenböck
+Copyright (c) Individual contributors
+Copyright (c) 2018 Ashley Mannix, Christopher Armstrong, Dylan DPC, Hunar Roop Kahlon
+Copyright (c) HeroicKatora 2020
+Copyright (c) zune-image developers
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.
+
+--------------------------------------------------------------------------------
+jxl
+jxl_simd
+jxl_transforms
+moxcms
+pic-scale
+pxfm
+yuv
+
+Copyright (c) the JPEG XL Project Authors.
+Copyright (c) Radzivon Bartoshyk.
+All rights reserved.
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions are met:
+
+1. Redistributions of source code must retain the above copyright notice, this
+   list of conditions and the following disclaimer.
+
+2. Redistributions in binary form must reproduce the above copyright notice,
+   this list of conditions and the following disclaimer in the documentation
+   and/or other materials provided with the distribution.
+
+3. Neither the name of the copyright holder nor the names of its
+   contributors may be used to endorse or promote products derived from
+   this software without specific prior written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
+AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE
+FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
+DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR
+SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
+CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
+OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
+--------------------------------------------------------------------------------
+rav1d
+
+Copyright © 2018-2019, VideoLAN and dav1d authors
+Copyright © 2023-2024, VideoLAN, dav1d authors, and Internet Security Research Group
+All rights reserved.
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions are met:
+
+1. Redistributions of source code must retain the above copyright notice, this
+   list of conditions and the following disclaimer.
+
+2. Redistributions in binary form must reproduce the above copyright notice,
+   this list of conditions and the following disclaimer in the documentation
+   and/or other materials provided with the distribution.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND
+ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED
+WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT OWNER OR CONTRIBUTORS BE LIABLE FOR
+ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES
+(INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES;
+LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND
+ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+(INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
+SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
+--------------------------------------------------------------------------------
+adler32
+foldhash
+
+(C) 2016 Remi Rampin and adler32-rs contributors
+(C) 1995-2017 Jean-loup Gailly and Mark Adler
+Copyright (c) 2024 Orson Peters
+
+This software is provided 'as-is', without any express or implied warranty. In
+no event will the authors be held liable for any damages arising from the use of
+this software.
+
+Permission is granted to anyone to use this software for any purpose, including
+commercial applications, and to alter it and redistribute it freely, subject to
+the following restrictions:
+
+1. The origin of this software must not be misrepresented; you must not claim
+   that you wrote the original software. If you use this software in a product,
+   an acknowledgment in the product documentation would be appreciated but is
+   not required.
+
+2. Altered source versions must be plainly marked as such, and must not be
+   misrepresented as being the original software.
+
+3. This notice may not be removed or altered from any source distribution.
+
+--------------------------------------------------------------------------------
+mp4parse
+option-ext
+
+This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0.
+You can obtain a copy of the license at https://mozilla.org/MPL/2.0/ and the sources at
+https://github.com/mozilla/mp4parse-rust and https://github.com/soc/option-ext.
+
+--------------------------------------------------------------------------------
+rawler
+
+Copyright (c) Daniel Vogelbacher and Pedro Côrte-Real
+
+This library is free software; you can redistribute it and/or modify it under the terms of
+the GNU Lesser General Public License, version 2.1. You can obtain a copy of the license at
+https://www.gnu.org/licenses/old-licenses/lgpl-2.1.html and the source at
+https://github.com/dnglab/dnglab.
+
+--------------------------------------------------------------------------------
+to_method
+
+Dedicated to the public domain under CC0 1.0 Universal,
+https://creativecommons.org/publicdomain/zero/1.0/.

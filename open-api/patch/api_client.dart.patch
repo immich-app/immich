@@ -28,3 +28,5 @@
 -      : fromJson(json.decode(value), targetType, growable: growable);
 +      : fromJson(await compute((String j) => json.decode(j), value), targetType, growable: growable);
    }
+
+   // ignore: deprecated_member_use_from_same_package

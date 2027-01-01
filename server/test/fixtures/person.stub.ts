@@ -1,10 +1,12 @@
-import { AssetFileType, AssetType } from 'src/enum';
-import { AssetFileFactory } from 'test/factories/asset-file.factory';
-import { userStub } from 'test/fixtures/user.stub';
+import { AssetEditAction, AssetEditActionItem } from 'src/dtos/editing.dto.js';
+import { AssetFileType, AssetType } from 'src/enum.js';
+import { AssetFileFactory } from 'test/factories/asset-file.factory.js';
+import { userStub } from 'test/fixtures/user.stub.js';
 
 export const personThumbnailStub = {
   newThumbnailStart: Object.freeze({
     ownerId: userStub.admin.id,
+    thumbnailPath: '',
     x1: 5,
     y1: 5,
     x2: 505,
@@ -15,9 +17,11 @@ export const personThumbnailStub = {
     originalPath: '/original/path.jpg',
     exifOrientation: '1',
     previewPath: AssetFileFactory.create({ type: AssetFileType.Preview }).path,
+    edits: [],
   }),
   newThumbnailMiddle: Object.freeze({
     ownerId: userStub.admin.id,
+    thumbnailPath: '',
     x1: 100,
     y1: 100,
     x2: 200,
@@ -28,9 +32,11 @@ export const personThumbnailStub = {
     originalPath: '/original/path.jpg',
     exifOrientation: '1',
     previewPath: AssetFileFactory.create({ type: AssetFileType.Preview }).path,
+    edits: [],
   }),
   newThumbnailEnd: Object.freeze({
     ownerId: userStub.admin.id,
+    thumbnailPath: '',
     x1: 300,
     y1: 300,
     x2: 495,
@@ -41,9 +47,11 @@ export const personThumbnailStub = {
     originalPath: '/original/path.jpg',
     exifOrientation: '1',
     previewPath: AssetFileFactory.create({ type: AssetFileType.Preview }).path,
+    edits: [],
   }),
   rawEmbeddedThumbnail: Object.freeze({
     ownerId: userStub.admin.id,
+    thumbnailPath: '',
     x1: 100,
     y1: 100,
     x2: 200,
@@ -54,9 +62,11 @@ export const personThumbnailStub = {
     originalPath: '/original/path.dng',
     exifOrientation: '1',
     previewPath: AssetFileFactory.create({ type: AssetFileType.Preview }).path,
+    edits: [],
   }),
   negativeCoordinate: Object.freeze({
     ownerId: userStub.admin.id,
+    thumbnailPath: '',
     x1: -176,
     y1: -230,
     x2: 193,
@@ -67,9 +77,11 @@ export const personThumbnailStub = {
     originalPath: '/original/path.jpg',
     exifOrientation: '1',
     previewPath: AssetFileFactory.create({ type: AssetFileType.Preview }).path,
+    edits: [],
   }),
   overflowingCoordinate: Object.freeze({
     ownerId: userStub.admin.id,
+    thumbnailPath: '',
     x1: 2097,
     y1: 0,
     x2: 2171,
@@ -80,9 +92,11 @@ export const personThumbnailStub = {
     originalPath: '/original/path.jpg',
     exifOrientation: '1',
     previewPath: AssetFileFactory.create({ type: AssetFileType.Preview }).path,
+    edits: [],
   }),
   videoThumbnail: Object.freeze({
     ownerId: userStub.admin.id,
+    thumbnailPath: '',
     x1: 100,
     y1: 100,
     x2: 200,
@@ -93,5 +107,24 @@ export const personThumbnailStub = {
     originalPath: '/original/path.mp4',
     exifOrientation: '1',
     previewPath: AssetFileFactory.create({ type: AssetFileType.Preview }).path,
+    edits: [],
+  }),
+  editedThumbnailMiddle: Object.freeze({
+    ownerId: userStub.admin.id,
+    thumbnailPath: '',
+    x1: 100,
+    y1: 100,
+    x2: 200,
+    y2: 200,
+    oldHeight: 500,
+    oldWidth: 400,
+    type: AssetType.Image,
+    originalPath: '/original/path.jpg',
+    exifOrientation: '1',
+    previewPath: AssetFileFactory.create({ type: AssetFileType.Preview }).path,
+    edits: [
+      { action: AssetEditAction.Crop, parameters: { x: 10, y: 10, width: 380, height: 480 } },
+      { action: AssetEditAction.Rotate, parameters: { angle: 90 } },
+    ] as AssetEditActionItem[],
   }),
 };

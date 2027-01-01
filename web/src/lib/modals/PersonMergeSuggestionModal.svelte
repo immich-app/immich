@@ -1,8 +1,9 @@
 <script lang="ts">
-  import { getPeopleThumbnailUrl } from '$lib/utils';
-  import { handleError } from '$lib/utils/handle-error';
-  import { mergePerson, type PersonResponseDto } from '@immich/sdk';
-  import { FormModal, Icon, IconButton, toastManager } from '@immich/ui';
+  import { executeMutation } from '#lib/queries/client.ts';
+  import { mergePeopleMutation } from '#lib/queries/person.query.ts';
+  import { getPeopleThumbnailUrl } from '#lib/utils.ts';
+  import { type PersonResponseDto } from '@immich/sdk';
+  import { FormModal, Icon, IconButton } from '@immich/ui';
   import { mdiArrowLeft, mdiCallMerge, mdiSwapHorizontal } from '@mdi/js';
   import { onMount, tick } from 'svelte';
   import { t } from 'svelte-i18n';
@@ -34,16 +35,15 @@
   };
 
   const onSubmit = async () => {
-    try {
-      await mergePerson({
-        id: personToBeMergedInto.id,
-        mergePersonDto: { ids: [personToMerge.id] },
-      });
-      toastManager.primary($t('merge_people_successfully'));
-      onClose([personToMerge, personToBeMergedInto]);
-    } catch (error) {
-      handleError(error, $t('errors.unable_to_save_name'));
-    }
+    await executeMutation(
+      () =>
+        mergePeopleMutation({
+          success: { toast: 'merge_people_successfully' },
+          error: { toast: 'errors.unable_to_save_name' },
+        }),
+      [{ mergePersonDto: { ids: [personToBeMergedInto.id, personToMerge.id] } }],
+      { onSuccess: () => onClose([personToMerge, personToBeMergedInto]) },
+    );
   };
 
   onMount(async () => {
@@ -63,13 +63,16 @@
   <div class="flex items-center justify-center gap-2 py-4 md:h-36">
     {#if !choosePersonToMerge}
       <div class="flex size-20 items-center px-1 md:size-24 md:px-2">
-        <ImageThumbnail
-          circle
-          shadow
-          url={getPeopleThumbnailUrl(personToMerge)}
-          altText={personToMerge.name}
-          widthStyle="100%"
-        />
+        <!-- Trigger a re-render on person change as <Image> captures only the first src -->
+        {#key personToMerge.id}
+          <ImageThumbnail
+            circle
+            shadow
+            url={getPeopleThumbnailUrl(personToMerge)}
+            altText={personToMerge.name}
+            widthStyle="100%"
+          />
+        {/key}
       </div>
 
       <div class="grid grid-rows-3">
@@ -101,14 +104,16 @@
           }
         }}
       >
-        <ImageThumbnail
-          border={potentialMergePeople.length > 0}
-          circle
-          shadow
-          url={getPeopleThumbnailUrl(personToBeMergedInto)}
-          altText={personToBeMergedInto.name}
-          widthStyle="100%"
-        />
+        {#key personToBeMergedInto.id}
+          <ImageThumbnail
+            border={potentialMergePeople.length > 0}
+            circle
+            shadow
+            url={getPeopleThumbnailUrl(personToBeMergedInto)}
+            altText={personToBeMergedInto.name}
+            widthStyle="100%"
+          />
+        {/key}
       </button>
     {:else}
       <div class="grid w-full grid-cols-1 gap-2">

@@ -1,9 +1,9 @@
 import { Injectable } from '@nestjs/common';
 import { Insertable, Kysely } from 'kysely';
 import { InjectKysely } from 'nestjs-kysely';
-import { DummyValue, GenerateSql } from 'src/decorators';
-import { DB } from 'src/schema';
-import { VideoFramesTable } from 'src/schema/tables/video-frames.table';
+import { DummyValue, GenerateSql } from 'src/decorators.js';
+import { DB } from 'src/schema/index.js';
+import { VideoFramesTable } from 'src/schema/tables/video-frames.table.js';
 
 export type VideoFramesInsert = Omit<Insertable<VideoFramesTable>, 'assetId'>;
 

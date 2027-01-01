@@ -47,7 +47,7 @@ abstract final class SyncStreamStub {
 
   static final memoryV1 = SyncEvent(
     type: SyncEntityType.memoryV1,
-    data: SyncMemoryV1(
+    data: SyncMemoryV2(
       createdAt: DateTime(2023, 1, 1),
       data: {"year": 2023, "title": "Test Memory"},
       deletedAt: null,
@@ -64,6 +64,25 @@ abstract final class SyncStreamStub {
     ack: "5",
   );
 
+  static final memoryV2 = SyncEvent(
+    type: SyncEntityType.memoryV2,
+    data: SyncMemoryV2(
+      createdAt: DateTime(2023, 1, 1),
+      data: {"year": 2023},
+      deletedAt: null,
+      hideAt: null,
+      id: "memory-3",
+      isSaved: false,
+      memoryAt: DateTime(2023, 1, 1),
+      ownerId: "user-1",
+      seenAt: null,
+      showAt: DateTime(2023, 1, 1),
+      type: MemoryType.birthday,
+      updatedAt: DateTime(2023, 1, 1),
+    ),
+    ack: "9",
+  );
+
   static final memoryDeleteV1 = SyncEvent(
     type: SyncEntityType.memoryDeleteV1,
     data: SyncMemoryDeleteV1(memoryId: "memory-2"),
@@ -76,6 +95,12 @@ abstract final class SyncStreamStub {
     ack: "7",
   );
 
+  static final memoryToAssetV2 = SyncEvent(
+    type: SyncEntityType.memoryToAssetV2,
+    data: SyncMemoryAssetV1(assetId: "asset-1", memoryId: "memory-3"),
+    ack: "10",
+  );
+
   static final memoryToAssetDeleteV1 = SyncEvent(
     type: SyncEntityType.memoryToAssetDeleteV1,
     data: SyncMemoryAssetDeleteV1(assetId: "asset-2", memoryId: "memory-1"),
@@ -86,6 +111,12 @@ abstract final class SyncStreamStub {
     type: SyncEntityType.assetDeleteV1,
     data: SyncAssetDeleteV1(assetId: "remote-asset"),
     ack: "asset-delete-ack",
+  );
+
+  static const syncCompleteV1 = SyncEvent(
+    type: SyncEntityType.syncCompleteV1,
+    data: Object(),
+    ack: "sync-complete-ack",
   );
 
   static SyncEvent assetTrashed({
