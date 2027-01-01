@@ -4605,7 +4605,7 @@ describe(MediaService.name, () => {
     const frameSamplingConfig: SystemConfig['frameSampling'] = {
       enabled: true,
       targetResolution: 640,
-      qp: 34,
+      crf: 34,
       frameInterval: 1,
     };
 

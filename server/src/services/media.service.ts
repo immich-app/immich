@@ -287,7 +287,7 @@ export class MediaService extends BaseService {
         ...ffmpeg,
         targetVideoCodec: VideoCodec.H264,
         targetResolution: String(frameSampling.targetResolution),
-        crf: frameSampling.qp,
+        crf: frameSampling.crf,
         cqMode: CQMode.Icq,
         maxBitrate: '0',
       };

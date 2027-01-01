@@ -284,7 +284,7 @@ const updatedConfig = Object.freeze<SystemConfig>({
   frameSampling: {
     enabled: false,
     targetResolution: 640,
-    qp: 34,
+    crf: 34,
     frameInterval: 1,
   },
 });
