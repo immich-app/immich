@@ -110,7 +110,7 @@ Access the demo [here](https://demo.immich.app). For the mobile app, you can use
 | Offline support                              | Yes    | No  |
 | Read-only gallery                            | Yes    | Yes |
 | Stacked Photos                               | Yes    | Yes |
-| Tags                                         | No     | Yes |
+| Tags                                         | Yes    | Yes |
 | Folder View                                  | Yes    | Yes |
 
 ## Translations
