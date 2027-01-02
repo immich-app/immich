@@ -20,7 +20,7 @@ describe(JobService.name, () => {
   });
 
   describe('onJobRun', () => {
-    it('should queue metadata extraction when sidecar discovery is skipped', async () => {
+    it('should queue metadata extraction when a library sidecar check is skipped', async () => {
       const job: JobItem = { name: JobName.SidecarCheck, data: { id: 'asset-1', source: 'upload' } };
       mocks.job.run.mockResolvedValue(JobStatus.Skipped);
 
@@ -72,6 +72,40 @@ describe(JobService.name, () => {
         expect(mocks.job.queueAll).not.toHaveBeenCalled();
       },
     );
+
+    it.each([{ id: 'asset-1', force: false }, { id: 'asset-1' }])(
+      'should not queue metadata extraction when sidecar discovery finds nothing (%o)',
+      async (data) => {
+        mocks.job.run.mockResolvedValue(JobStatus.Skipped);
+
+        await sut.onJobRun(QueueName.Sidecar, { name: JobName.SidecarCheck, data });
+
+        expect(mocks.job.queue).not.toHaveBeenCalled();
+        expect(mocks.job.queueAll).not.toHaveBeenCalled();
+      },
+    );
+
+    it('should queue metadata extraction when sidecar discovery links a new sidecar', async () => {
+      mocks.job.run.mockResolvedValue(JobStatus.Success);
+
+      await sut.onJobRun(QueueName.Sidecar, { name: JobName.SidecarCheck, data: { id: 'asset-1', force: false } });
+
+      expect(mocks.job.queue).toHaveBeenCalledExactlyOnceWith({
+        name: JobName.AssetExtractMetadata,
+        data: { id: 'asset-1' },
+      });
+    });
+
+    it('should queue metadata extraction after a skipped sidecar sync', async () => {
+      mocks.job.run.mockResolvedValue(JobStatus.Skipped);
+
+      await sut.onJobRun(QueueName.Sidecar, { name: JobName.SidecarCheck, data: { id: 'asset-1', force: true } });
+
+      expect(mocks.job.queue).toHaveBeenCalledExactlyOnceWith({
+        name: JobName.AssetExtractMetadata,
+        data: { id: 'asset-1' },
+      });
+    });
 
     it('should not queue metadata extraction after a failed sidecar check', async () => {
       mocks.job.run.mockResolvedValue(JobStatus.Failed);
