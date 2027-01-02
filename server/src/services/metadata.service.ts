@@ -658,7 +658,10 @@ export class MetadataService extends BaseService {
   }
 
   private isMotionPhoto(asset: { type: AssetType }, tags: ImmichTags): boolean {
-    return asset.type === AssetType.Image && !!(tags.MotionPhoto || tags.MicroVideo);
+    return (
+      asset.type === AssetType.Image &&
+      !!(tags.MotionPhoto || tags.MicroVideo || tags.EmbeddedVideoType === 'MotionPhoto_Data')
+    );
   }
 
   private async applyMotionPhotos(asset: Asset, tags: ImmichTags, dates: Dates, stats: Stats) {
