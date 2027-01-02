@@ -606,6 +606,49 @@ void main() {
       verifyNever(() => mockTrashedLocalAssetRepo.trashLocalAsset(any()));
     });
 
+    for (final count in [2000, 2001]) {
+      test("moves $count assets to device trash in batches before acknowledging", () async {
+        final assets = List.generate(count, (i) => LocalAssetStub.image1.copyWith(id: '$i'));
+        final event = SyncStreamStub.assetTrashed(
+          id: 'remote',
+          checksum: 'checksum',
+          ack: 'last-asset',
+          trashedAt: DateTime(2025, 5, 1),
+        );
+        when(() => mockLocalAssetRepo.getAssetsFromBackupAlbums(any())).thenAnswer((_) async => {'a': assets});
+
+        await simulateEvents([event]);
+
+        verifyInOrder([
+          () => mockAssetMediaRepo.deleteAll(assets.take(2000).map((a) => a.id).toList()),
+          () => mockTrashedLocalAssetRepo.trashLocalAsset({'a': assets.take(2000).toList()}),
+          if (count > 2000) ...[
+            () => mockAssetMediaRepo.deleteAll([assets.last.id]),
+            () => mockTrashedLocalAssetRepo.trashLocalAsset({
+              'a': [assets.last],
+            }),
+          ],
+          () => mockSyncApiRepo.ack([event.ack]),
+        ]);
+        verifyNever(() => mockAssetMediaRepo.deleteAll(any()));
+      });
+    }
+
+    test("keeps the first batch recorded and does not acknowledge when the second batch fails", () async {
+      final assets = List.generate(2001, (i) => LocalAssetStub.image1.copyWith(id: '$i'));
+      when(() => mockLocalAssetRepo.getAssetsFromBackupAlbums(any())).thenAnswer((_) async => {'a': assets});
+      when(() => mockAssetMediaRepo.deleteAll(any())).thenAnswer((call) async {
+        final ids = call.positionalArguments.first as List<String>;
+        return ids.length == 2000 ? ids : throw StateError('MediaStore failed');
+      });
+
+      await expectLater(simulateEvents([SyncStreamStub.assetDeleteV1]), throwsStateError);
+
+      verify(() => mockTrashedLocalAssetRepo.trashLocalAsset({'a': assets.take(2000).toList()})).called(1);
+      verifyNever(() => mockSyncStreamRepo.deleteAssetsV1(any()));
+      verifyNever(() => mockSyncApiRepo.ack(any()));
+    });
+
     test("requests local deletions lookup by remote ids for permanent remote delete events", () async {
       when(() => mockLocalAssetRepo.getAssetsFromBackupAlbums(any())).thenAnswer((invocation) async {
         final Iterable<String> requestedRemoteIds = invocation.positionalArguments.first as Iterable<String>;

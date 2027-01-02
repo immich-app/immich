@@ -1,4 +1,5 @@
 import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:immich_mobile/constants/constants.dart';
 import 'package:immich_mobile/constants/enums.dart';
 import 'package:immich_mobile/extensions/platform_extensions.dart';
 import 'package:immich_mobile/infrastructure/repositories/local_asset.repository.dart';
@@ -10,7 +11,7 @@ final cleanupServiceProvider = Provider<CleanupService>((ref) {
 });
 
 class CleanupService {
-  static final int _deleteBatchSize = CurrentPlatform.isAndroid ? 2000 : 10000;
+  static final int _deleteBatchSize = CurrentPlatform.isAndroid ? kMediaStoreMaxRequestSize : 10000;
 
   final LocalAssetRepository _localAssetRepository;
   final AssetMediaRepository _assetMediaRepository;
