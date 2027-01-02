@@ -19,6 +19,7 @@ import { PartnerRepository } from 'src/repositories/partner.repository.js';
 import { PersonUserRepository } from 'src/repositories/person-user.repository.js';
 import { PersonRepository } from 'src/repositories/person.repository.js';
 import { ResourceRepository } from 'src/repositories/resource.repository.js';
+import { SearchRepository } from 'src/repositories/search.repository.js';
 import { StorageRepository } from 'src/repositories/storage.repository.js';
 import { SystemMetadataRepository } from 'src/repositories/system-metadata.repository.js';
 import { UserRepository } from 'src/repositories/user.repository.js';
@@ -47,6 +48,7 @@ const setup = (db?: Kysely<DB>) => {
       UserRepository,
       ClusterGroupRepository,
       PartnerRepository,
+      SearchRepository,
     ],
     mock: [ResourceRepository, JobRepository, LoggingRepository, StorageRepository, MachineLearningRepository],
   });
@@ -563,6 +565,37 @@ describe(PersonService.name, () => {
       await expect(sut.getFacesById(factory.auth({ user }), { id: asset.id })).resolves.toEqual([
         expect.objectContaining({ id: face.id }),
       ]);
+    });
+  });
+
+  describe('handleRecognizeFaces', () => {
+    it('should not match a new face to a person through a deleted face', async () => {
+      const { sut, ctx } = setup(await getKyselyDB());
+      const { user } = await ctx.newUser();
+      const auth = factory.auth({ user });
+      const { person } = await ctx.newPerson({ ownerId: user.id });
+      const { asset: deletedFaceAsset } = await ctx.newAsset({ ownerId: user.id });
+      const { asset } = await ctx.newAsset({ ownerId: user.id });
+      const { assetFace: deletedFace } = await ctx.newAssetFace({
+        assetId: deletedFaceAsset.id,
+        personGroupId: person.personGroupId,
+      });
+      const { assetFace: newFace } = await ctx.newAssetFace({ assetId: asset.id });
+      const embedding = newEmbedding();
+      await ctx.database
+        .insertInto('face_search')
+        .values([
+          { faceId: deletedFace.id, embedding },
+          { faceId: newFace.id, embedding },
+        ])
+        .execute();
+      await sut.deleteFace(auth, deletedFace.id, { force: false });
+
+      await sut.handleRecognizeFaces({ id: newFace.id, deferred: true });
+
+      await expect(
+        ctx.database.selectFrom('asset_face').select('personGroupId').where('id', '=', newFace.id).executeTakeFirst(),
+      ).resolves.toEqual({ personGroupId: null });
     });
   });
 
