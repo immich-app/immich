@@ -14,6 +14,7 @@
   import { getPublicConfigQuery } from '#lib/queries/config-public.query.ts';
   import { QueryKeys } from '#lib/queries/query-keys.ts';
   import { Route } from '#lib/route.ts';
+  import { getAssetActions } from '#lib/services/asset.service.ts';
   import { locale } from '#lib/stores/preferences.store.ts';
   import { getAssetMediaUrl, truncateMiddle } from '#lib/utils.ts';
   import { delay, getDimensions } from '#lib/utils/asset-utils.ts';
@@ -21,7 +22,7 @@
   import { getCameraName } from '#lib/utils/camera-utils.ts';
   import { getParentPath } from '#lib/utils/tree-utils.ts';
   import { AssetMediaSize, type AlbumResponseDto, type AssetFaceResponseDto, type AssetResponseDto } from '@immich/sdk';
-  import { Icon, IconButton, Link, LoadingSpinner, Text } from '@immich/ui';
+  import { ActionButton, Icon, IconButton, Link, LoadingSpinner, Text } from '@immich/ui';
   import { mdiCamera, mdiCameraIris, mdiClose, mdiImageOutline, mdiInformationOutline } from '@mdi/js';
   import { onDestroy } from 'svelte';
   import { t } from 'svelte-i18n';
@@ -61,6 +62,8 @@
     enabled: !authManager.isSharedLink,
   }));
   const albums = $derived(albumsQuery.data ?? []);
+  const { AddToAlbum } = $derived(getAssetActions($t, asset));
+  const canAddToAlbum = $derived(!authManager.isSharedLink && AddToAlbum.$if?.());
 
   $effect(() => {
     if (!previousId) {
@@ -330,10 +333,13 @@
     </section>
   {/if}
 
-  {#if albums.length > 0}
+  {#if albums.length > 0 || canAddToAlbum}
     <section class="p-6 dark:text-immich-dark-fg">
-      <div class="pb-4">
+      <div class="pb-4 flex items-center justify-between">
         <Text size="small" color="muted">{$t('appears_in')}</Text>
+        {#if canAddToAlbum}
+          <ActionButton action={AddToAlbum} />
+        {/if}
       </div>
       {#each albums as album (album.id)}
         <a href={Route.viewAlbum(album)}>
