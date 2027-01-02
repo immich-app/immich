@@ -1,6 +1,19 @@
 import { Kysely } from 'kysely';
 import { DateTime } from 'luxon';
-import { ImmichEnvironment, JobName, JobStatus, PersonUpdateStrategy, UserAvatarColor } from 'src/enum.js';
+import { randomBytes } from 'node:crypto';
+import { StorageCore } from 'src/cores/storage.core.js';
+import {
+  ImmichEnvironment,
+  JobName,
+  JobStatus,
+  Permission,
+  PersonUpdateStrategy,
+  SharedLinkType,
+  UserAvatarColor,
+  UserStatus,
+} from 'src/enum.js';
+import { AlbumRepository } from 'src/repositories/album.repository.js';
+import { ApiKeyRepository } from 'src/repositories/api-key.repository.js';
 import { ClusterGroupRepository } from 'src/repositories/cluster-group.repository.js';
 import { ConfigRepository } from 'src/repositories/config.repository.js';
 import { CryptoRepository } from 'src/repositories/crypto.repository.js';
@@ -8,12 +21,14 @@ import { EventRepository } from 'src/repositories/event.repository.js';
 import { JobRepository } from 'src/repositories/job.repository.js';
 import { LoggingRepository } from 'src/repositories/logging.repository.js';
 import { ResourceRepository } from 'src/repositories/resource.repository.js';
+import { SharedLinkRepository } from 'src/repositories/shared-link.repository.js';
+import { StorageRepository } from 'src/repositories/storage.repository.js';
 import { SystemMetadataRepository } from 'src/repositories/system-metadata.repository.js';
 import { UserRepository } from 'src/repositories/user.repository.js';
 import { DB } from 'src/schema/index.js';
 import { UserService } from 'src/services/user.service.js';
 import { HumanReadableSize } from 'src/utils/bytes.js';
-import { mediumFactory, newMediumService } from 'test/medium.factory.js';
+import { MediumTestContext, mediumFactory, newMediumService } from 'test/medium.factory.js';
 import { factory, newUuid } from 'test/small.factory.js';
 import { getKyselyDB } from 'test/utils.js';
 
@@ -30,9 +45,63 @@ const setup = (db?: Kysely<DB>) => {
 
   return newMediumService(UserService, {
     database: db || defaultDatabase,
-    real: [ClusterGroupRepository, CryptoRepository, ConfigRepository, SystemMetadataRepository, UserRepository],
-    mock: [ResourceRepository, LoggingRepository, JobRepository, EventRepository],
+    real: [
+      AlbumRepository,
+      ClusterGroupRepository,
+      CryptoRepository,
+      ConfigRepository,
+      SystemMetadataRepository,
+      UserRepository,
+    ],
+    mock: [ResourceRepository, LoggingRepository, JobRepository, EventRepository, StorageRepository],
   });
+};
+
+const daysAgo = (days: number) => DateTime.now().minus({ days }).toJSDate();
+
+const setupDelete = async () => {
+  StorageCore.setMediaLocation('/data');
+  const { sut, ctx } = setup(await getKyselyDB());
+  ctx.getMock(EventRepository).emit.mockResolvedValue();
+  ctx.getMock(StorageRepository).unlinkDir.mockResolvedValue();
+  return { sut, ctx };
+};
+
+const getUserRows = async (
+  { database }: MediumTestContext,
+  { userId, albumId }: { userId: string; albumId: string },
+) => ({
+  users: await database.selectFrom('user').select('id').where('id', '=', userId).execute(),
+  albums: await database.selectFrom('album').select('id').where('id', '=', albumId).execute(),
+  assets: await database.selectFrom('asset').select('id').where('ownerId', '=', userId).execute(),
+  partners: await database.selectFrom('partner').select('sharedWithId').where('sharedById', '=', userId).execute(),
+  sessions: await database.selectFrom('session').select('id').where('userId', '=', userId).execute(),
+  apiKeys: await database.selectFrom('api_key').select('id').where('userId', '=', userId).execute(),
+  sharedLinks: await database.selectFrom('shared_link').select('id').where('userId', '=', userId).execute(),
+});
+
+const newDeletedUser = async (ctx: MediumTestContext, deletedAt: Date) => {
+  const { user } = await ctx.newUser({ deletedAt, status: UserStatus.Deleted });
+  const { user: friend } = await ctx.newUser();
+  const { asset } = await ctx.newAsset({ ownerId: user.id });
+  const { album } = await ctx.newAlbum({ ownerId: user.id }, [asset.id]);
+  await ctx.newAlbumUser({ albumId: album.id, userId: friend.id });
+  await ctx.newPartner({ sharedById: user.id, sharedWithId: friend.id });
+  const { session } = await ctx.newSession({ userId: user.id });
+  const apiKey = await ctx.get(ApiKeyRepository).create({
+    name: 'api key',
+    key: randomBytes(32),
+    userId: user.id,
+    permissions: [Permission.All],
+  });
+  const sharedLink = await ctx.get(SharedLinkRepository).create({
+    key: randomBytes(50),
+    type: SharedLinkType.Album,
+    albumId: album.id,
+    userId: user.id,
+    allowUpload: false,
+  });
+  return { user, friend, asset, album, session, apiKey, sharedLink };
 };
 
 beforeAll(async () => {
@@ -365,6 +434,70 @@ describe(UserService.name, () => {
       await sut.updateConfig(config);
       await expect(sut.handleUserDeleteCheck()).resolves.toEqual(JobStatus.Success);
       expect(jobMock.queueAll).toHaveBeenCalledExactlyOnceWith([]);
+    });
+  });
+
+  describe('handleUserDelete', () => {
+    it.each([
+      { name: 'after the delete delay', deletedAt: daysAgo(60), force: false },
+      { name: 'when forced before the delete delay', deletedAt: daysAgo(1), force: true },
+    ])('should remove the user and everything they own $name', async ({ deletedAt, force }) => {
+      const { sut, ctx } = await setupDelete();
+      const { user, album } = await newDeletedUser(ctx, deletedAt);
+
+      await sut.handleUserDelete({ id: user.id, force });
+
+      await expect(getUserRows(ctx, { userId: user.id, albumId: album.id })).resolves.toEqual({
+        users: [],
+        albums: [],
+        assets: [],
+        partners: [],
+        sessions: [],
+        apiKeys: [],
+        sharedLinks: [],
+      });
+      expect(ctx.getMock(StorageRepository).unlinkDir).toHaveBeenCalledWith(`/data/upload/${user.id}`, {
+        recursive: true,
+        force: true,
+      });
+    });
+
+    it('should keep albums of other users minus the deleted assets', async () => {
+      const { sut, ctx } = await setupDelete();
+      const { user } = await ctx.newUser({ deletedAt: daysAgo(60), status: UserStatus.Deleted });
+      const { user: owner } = await ctx.newUser();
+      const { asset: userAsset } = await ctx.newAsset({ ownerId: user.id });
+      const { asset: ownerAsset } = await ctx.newAsset({ ownerId: owner.id });
+      const { album } = await ctx.newAlbum({ ownerId: owner.id }, [ownerAsset.id, userAsset.id]);
+      await ctx.newAlbumUser({ albumId: album.id, userId: user.id });
+
+      await sut.handleUserDelete({ id: user.id });
+
+      const albumRepo = ctx.get(AlbumRepository);
+      const [kept] = await albumRepo.getAll(owner.id);
+      expect(kept.id).toBe(album.id);
+      expect(kept.albumUsers?.map(({ user }) => user.id)).toEqual([owner.id]);
+      await expect(albumRepo.getMetadataForIds([album.id])).resolves.toEqual([
+        expect.objectContaining({ albumId: album.id, assetCount: 1 }),
+      ]);
+    });
+
+    it('should not change anything before the delete delay', async () => {
+      const { sut, ctx } = await setupDelete();
+      const { user, friend, asset, album, session, apiKey, sharedLink } = await newDeletedUser(ctx, daysAgo(1));
+
+      await sut.handleUserDelete({ id: user.id });
+
+      await expect(getUserRows(ctx, { userId: user.id, albumId: album.id })).resolves.toEqual({
+        users: [{ id: user.id }],
+        albums: [{ id: album.id }],
+        assets: [{ id: asset.id }],
+        partners: [{ sharedWithId: friend.id }],
+        sessions: [{ id: session.id }],
+        apiKeys: [{ id: apiKey.id }],
+        sharedLinks: [{ id: sharedLink.id }],
+      });
+      expect(ctx.getMock(StorageRepository).unlinkDir).not.toHaveBeenCalled();
     });
   });
 });
