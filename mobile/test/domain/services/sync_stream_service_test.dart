@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:drift/drift.dart' as drift;
 import 'package:drift/native.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:immich_mobile/data/db/main/database.dart';
 import 'package:immich_mobile/domain/models/asset/base_asset.model.dart';
@@ -123,6 +124,7 @@ void main() {
     when(
       () => mockSyncStreamRepo.updateAssetsV1(any(), debugLabel: any(named: 'debugLabel')),
     ).thenAnswer(successHandler);
+    when(() => mockSyncStreamRepo.updateAssetsV2(any())).thenAnswer(successHandler);
     when(() => mockSyncStreamRepo.deleteAssetsV1(any())).thenAnswer(successHandler);
     when(
       () => mockSyncStreamRepo.deleteAssetsV1(any(), debugLabel: any(named: 'debugLabel')),
@@ -604,6 +606,66 @@ void main() {
       verify(() => mockLocalAssetRepo.getAssetsFromBackupAlbums(any())).called(1);
       verifyNever(() => mockAssetMediaRepo.deleteAll(any()));
       verifyNever(() => mockTrashedLocalAssetRepo.trashLocalAsset(any()));
+    });
+
+    test("continues remote sync when moving soft deleted assets to device trash fails", () async {
+      final localAsset = LocalAssetStub.image1.copyWith(id: 'missing-local', checksum: 'checksum-missing');
+      when(() => mockLocalAssetRepo.getAssetsFromBackupAlbums(any())).thenAnswer(
+        (_) async => {
+          'album-a': [localAsset],
+        },
+      );
+      when(() => mockAssetMediaRepo.deleteAll(any())).thenThrow(PlatformException(code: 'deleteWithIds failed'));
+
+      await simulateEvents([
+        SyncStreamStub.assetTrashedV2(id: 'remote-1', checksum: localAsset.checksum!, ack: 'asset-trashed-ack'),
+        SyncStreamStub.userV1Admin,
+      ]);
+
+      verifyInOrder([
+        () => mockSyncStreamRepo.updateAssetsV2(any()),
+        () => mockAssetMediaRepo.deleteAll(['missing-local']),
+        () => mockTrashedLocalAssetRepo.getToRestore(),
+        () => mockSyncApiRepo.ack(['asset-trashed-ack']),
+        () => mockSyncStreamRepo.updateUsersV1(any()),
+        () => mockSyncApiRepo.ack([SyncStreamStub.userV1Admin.ack]),
+      ]);
+      verifyNever(() => mockTrashedLocalAssetRepo.trashLocalAsset(any()));
+    });
+
+    test("stops remote sync when recording trashed assets fails", () async {
+      final localAsset = LocalAssetStub.image1.copyWith(id: 'moved-local', checksum: 'checksum-moved');
+      when(() => mockLocalAssetRepo.getAssetsFromBackupAlbums(any())).thenAnswer(
+        (_) async => {
+          'album-a': [localAsset],
+        },
+      );
+      when(() => mockTrashedLocalAssetRepo.trashLocalAsset(any())).thenThrow(StateError('database failure'));
+
+      await expectLater(
+        simulateEvents([
+          SyncStreamStub.assetTrashedV2(id: 'remote-1', checksum: localAsset.checksum!, ack: 'asset-trashed-ack'),
+        ]),
+        throwsStateError,
+      );
+
+      verifyNever(() => mockSyncApiRepo.ack(any()));
+    });
+
+    test("keeps the remote asset when moving permanently deleted assets to device trash fails", () async {
+      final localAsset = LocalAssetStub.image1.copyWith(id: 'missing-local', checksum: 'checksum-missing');
+      when(() => mockLocalAssetRepo.getAssetsFromBackupAlbums(any())).thenAnswer(
+        (_) async => {
+          'album-a': [localAsset],
+        },
+      );
+      when(() => mockAssetMediaRepo.deleteAll(any())).thenThrow(PlatformException(code: 'deleteWithIds failed'));
+
+      await expectLater(simulateEvents([SyncStreamStub.assetDeleteV1]), throwsA(isA<PlatformException>()));
+
+      verify(() => mockAssetMediaRepo.deleteAll(['missing-local'])).called(1);
+      verifyNever(() => mockSyncStreamRepo.deleteAssetsV1(any()));
+      verifyNever(() => mockSyncApiRepo.ack(any()));
     });
 
     test("requests local deletions lookup by remote ids for permanent remote delete events", () async {
