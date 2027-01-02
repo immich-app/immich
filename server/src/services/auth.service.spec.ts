@@ -506,6 +506,18 @@ describe(AuthService.name, () => {
       ).rejects.toBeInstanceOf(UnauthorizedException);
     });
 
+    it('should not accept a slug with a null byte', async () => {
+      await expect(
+        sut.authenticate({
+          headers: {},
+          queryParams: { slug: 'a\0b' },
+          metadata: { adminRoute: false, sharedLinkRoute: true, uri: 'test' },
+        }),
+      ).rejects.toBeInstanceOf(UnauthorizedException);
+
+      expect(mocks.sharedLink.getBySlug).not.toHaveBeenCalled();
+    });
+
     it('should accept a valid slug', async () => {
       const user = UserFactory.create();
       const sharedLink = { ...sharedLinkStub.valid, slug: 'slug-123', user } as any;
@@ -536,6 +548,19 @@ describe(AuthService.name, () => {
           metadata: { adminRoute: false, sharedLinkRoute: false, uri: 'test' },
         }),
       ).rejects.toBeInstanceOf(UnauthorizedException);
+    });
+
+    it('should use the first session key when the query repeats it', async () => {
+      mocks.session.getByToken.mockResolvedValue(void 0);
+
+      await expect(
+        sut.authenticate({
+          headers: {},
+          queryParams: { sessionKey: ['auth_token', 'other_token'] },
+          metadata: { adminRoute: false, sharedLinkRoute: false, uri: 'test' },
+        }),
+      ).rejects.toBeInstanceOf(UnauthorizedException);
+      expect(mocks.session.getByToken).toHaveBeenCalledWith(Buffer.from('auth_token (hashed)'));
     });
 
     it('should return an auth dto', async () => {
@@ -698,6 +723,19 @@ describe(AuthService.name, () => {
         sut.authenticate({
           headers: { 'x-api-key': 'auth_token' },
           queryParams: {},
+          metadata: { adminRoute: false, sharedLinkRoute: false, uri: 'test' },
+        }),
+      ).rejects.toBeInstanceOf(UnauthorizedException);
+      expect(mocks.apiKey.getKey).toHaveBeenCalledWith(Buffer.from('auth_token (hashed)'));
+    });
+
+    it('should use the first api key when the query repeats it', async () => {
+      mocks.apiKey.getKey.mockResolvedValue(void 0);
+
+      await expect(
+        sut.authenticate({
+          headers: {},
+          queryParams: { apiKey: ['auth_token', 'other_token'] },
           metadata: { adminRoute: false, sharedLinkRoute: false, uri: 'test' },
         }),
       ).rejects.toBeInstanceOf(UnauthorizedException);

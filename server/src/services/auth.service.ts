@@ -33,7 +33,7 @@ import { Resource } from 'src/resource-paths.js';
 import { BaseService } from 'src/services/base.service.js';
 import { isGranted } from 'src/utils/access.js';
 import { generateProfileImage } from 'src/utils/profile-image.js';
-import { getUserAgentDetails, isCrossOriginRequest } from 'src/utils/request.js';
+import { fromMaybeArray, getUserAgentDetails, isCrossOriginRequest } from 'src/utils/request.js';
 
 export interface LoginDetails {
   isSecure: boolean;
@@ -50,7 +50,7 @@ type OAuthClaimsConfig = Pick<
 
 export type ValidateRequest = {
   headers: IncomingHttpHeaders;
-  queryParams: Record<string, string>;
+  queryParams: Record<string, string | string[] | undefined>;
   metadata: {
     sharedLinkRoute: boolean;
     adminRoute: boolean;
@@ -287,14 +287,16 @@ export class AuthService extends BaseService {
     queryParams,
     method,
   }: Omit<ValidateRequest, 'metadata'> & { method?: string }): Promise<AuthDto> {
-    const shareKey = (headers[ImmichHeader.SharedLinkKey] || queryParams[ImmichQuery.SharedLinkKey]) as string;
-    const shareSlug = (headers[ImmichHeader.SharedLinkSlug] || queryParams[ImmichQuery.SharedLinkSlug]) as string;
-    const explicitSession = (headers[ImmichHeader.UserToken] ||
-      headers[ImmichHeader.SessionToken] ||
-      queryParams[ImmichQuery.SessionKey] ||
-      this.getBearerToken(headers)) as string;
+    const shareKey = fromMaybeArray(headers[ImmichHeader.SharedLinkKey] || queryParams[ImmichQuery.SharedLinkKey]);
+    const shareSlug = fromMaybeArray(headers[ImmichHeader.SharedLinkSlug] || queryParams[ImmichQuery.SharedLinkSlug]);
+    const explicitSession = fromMaybeArray(
+      headers[ImmichHeader.UserToken] ||
+        headers[ImmichHeader.SessionToken] ||
+        queryParams[ImmichQuery.SessionKey] ||
+        this.getBearerToken(headers),
+    );
     const session = explicitSession || this.getCookieToken(headers);
-    const apiKey = (headers[ImmichHeader.ApiKey] || queryParams[ImmichQuery.ApiKey]) as string;
+    const apiKey = fromMaybeArray(headers[ImmichHeader.ApiKey] || queryParams[ImmichQuery.ApiKey]);
 
     if (shareKey) {
       return this.validateSharedLinkKey(shareKey);
@@ -557,9 +559,7 @@ export class AuthService extends BaseService {
     return cookies[ImmichCookie.OAuthCodeVerifier] || null;
   }
 
-  async validateSharedLinkKey(key: string | string[]): Promise<AuthDto> {
-    key = Array.isArray(key) ? key[0] : key;
-
+  async validateSharedLinkKey(key: string): Promise<AuthDto> {
     const bytes = Buffer.from(key, key.length === 100 ? 'hex' : 'base64url');
     const sharedLink = await this.sharedLinkRepository.getByKey(bytes);
     if (!this.isValidSharedLink(sharedLink)) {
@@ -569,10 +569,8 @@ export class AuthService extends BaseService {
     return { user: sharedLink.user, sharedLink };
   }
 
-  async validateSharedLinkSlug(slug: string | string[]): Promise<AuthDto> {
-    slug = Array.isArray(slug) ? slug[0] : slug;
-
-    const sharedLink = await this.sharedLinkRepository.getBySlug(slug);
+  async validateSharedLinkSlug(slug: string): Promise<AuthDto> {
+    const sharedLink = slug.includes('\0') ? undefined : await this.sharedLinkRepository.getBySlug(slug);
     if (!this.isValidSharedLink(sharedLink)) {
       throw new UnauthorizedException('Invalid share slug');
     }
