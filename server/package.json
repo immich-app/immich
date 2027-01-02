@@ -99,7 +99,7 @@
     "nestjs-cls": "^7.0.0",
     "nestjs-kysely": "4.0.0",
     "nestjs-otel": "^8.0.0",
-    "nodemailer": "^10.0.0",
+    "nodemailer": "^11.0.0",
     "openid-client": "^6.3.3",
     "pg": "^8.11.3",
     "postgres": "^4.0.0",

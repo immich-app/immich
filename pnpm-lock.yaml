@@ -189,8 +189,6 @@ overrides:
 
 packageExtensionsChecksum: sha256-W6pFzyf+6QXnV91iA6oob0OGVkergPXDN1afLgoF53k=
 
-pnpmfileChecksum: sha256-un98do36L0wZyqsjcLozQ3YUadCAn2yz5bXcBbOuyDA=
-
 importers:
 
   .:
@@ -759,8 +757,8 @@ importers:
         specifier: ^8.0.0
         version: 8.1.2(@nestjs/common@12.7.3(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@7.2.0))(@nestjs/core@12.7.3)(rxjs@7.8.2)
       nodemailer:
-        specifier: ^10.0.0
-        version: 10.6.7
+        specifier: ^11.0.0
+        version: 11.4.1
       openid-client:
         specifier: ^6.3.3
         version: 6.9.1
@@ -10345,8 +10343,8 @@ packages:
     resolution: {integrity: sha512-PfvofsGQ+MiOQIPkX9fU8ELUWmy5zL74CdQaph/ismKszfFkfwXaw0cGiwbwym2hT9k5+mdyl8O5WQ1MD8EHmA==}
     engines: {node: '>=18'}
 
-  nodemailer@10.6.7:
-    resolution: {integrity: sha512-oM3qCUHeOdWD7Y88IymeI/zl33dbg585hKl49e1inGhb5Z9fSOGSdrXXTCkbw6389t6Dhwf369nyF1z2tGnvLQ==}
+  nodemailer@11.4.1:
+    resolution: {integrity: sha512-Vfj6SpGMgdMBoWm9YD3Z90aNNc8Aln5fUYFeaBebKzcAsgTJ1oBqqW/QqtQOHVbBlyMkl+6W/1ms2B7tz7K+zg==}
     engines: {node: '>=20.0.0'}
 
   nopt@1.0.10:
@@ -22190,18 +22188,19 @@ snapshots:
   exiftool-vendored.exe@13.69.0:
     optional: true
 
-  exiftool-vendored.pl@13.69.0: {}
+  exiftool-vendored.pl@13.69.0:
+    optional: true
 
   exiftool-vendored@39.6.0:
     dependencies:
       '@photostructure/tz-lookup': 11.8.0
       '@types/luxon': 3.7.6
       batch-cluster: 19.6.0
-      exiftool-vendored.pl: 13.69.0
       he: 1.2.0
       luxon: 3.7.2
     optionalDependencies:
       exiftool-vendored.exe: 13.69.0
+      exiftool-vendored.pl: 13.69.0
 
   expand-template@2.0.3: {}
 
@@ -24628,7 +24627,7 @@ snapshots:
 
   node-releases@2.0.65: {}
 
-  nodemailer@10.6.7: {}
+  nodemailer@11.4.1: {}
 
   nopt@1.0.10:
     dependencies:
