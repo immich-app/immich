@@ -227,6 +227,13 @@ jobs:
         working-directory: 'deployment/modules/cloudflare/docs-release'
         run: 'mise run //deployment:tf apply'
 
+      - name: Wait for docs to be live
+        if: ${{ steps.parameters.outputs.event == 'pr' }}
+        timeout-minutes: 10
+        env:
+          DOCS_URL: https://${{ steps.docs-output.outputs.subdomain }}
+        run: curl --fail --silent --show-error --output /dev/null --max-time 10 --retry 60 --retry-delay 10 --retry-all-errors "$DOCS_URL"
+
       - name: Comment
         uses: immich-app/devtools/actions/sticky-comment@5f79a5a552b30a23aa7984ffa06c3dbfaf4330f6 # sticky-comment-action-v1.1.0
         if: ${{ steps.parameters.outputs.event == 'pr' }}
