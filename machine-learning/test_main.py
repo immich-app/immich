@@ -48,6 +48,7 @@ from immich_ml.models.facial_recognition.recognition import FaceRecognizer
 from immich_ml.models.ocr.ctc import logits, probabilities
 from immich_ml.models.ocr.detection import TextDetector
 from immich_ml.models.ocr.recognition import TextRecognizer
+from immich_ml.models.ocr.rtl import normalize_rtl_text
 from immich_ml.models.transforms import decode_pil
 from immich_ml.schemas import (
     FaceDetectionOptions,
@@ -1952,6 +1953,42 @@ class TestOcr:
         mocker.patch.object(settings, "model_revision", "v2")
         TextDetector("PP-OCRv5_mobile", cache_dir=tmp_path).download()
         snapshot_download.assert_called_once()
+
+    def test_fetches_the_arabic_export(self, tmp_path: Path, mocker: MockerFixture) -> None:
+        fetch = mocker.patch("rapidocr.utils.download_file.DownloadFile.run")
+        mocker.patch.object(settings, "model_revision", "main")
+
+        TextRecognizer("ARABIC__PP-OCRv5_mobile", cache_dir=tmp_path).download()
+
+        assert fetch.call_args.args[0].file_url.endswith("/onnx/PP-OCRv5/rec/arabic_PP-OCRv5_rec_mobile.onnx")
+
+    @pytest.mark.parametrize(
+        ("visual", "logical"),
+        [
+            ("يروف", "فوري"),
+            ("ةديدجلا ةرهاقلا هنيدم زاهج", "جهاز مدينه القاهرة الجديدة"),
+            ("fawry", "fawry"),
+            ("EGP 1053.00", "EGP 1053.00"),
+            ("ج ٣١", "٣١ ج"),
+            ("P 1047.00 ةيمعلا غ", "غ العمية P 1047.00"),
+            ("ةددسم ريغ ريتاوف", "فواتير غير مسددة"),
+        ],
+    )
+    def test_normalizes_rtl_text(self, visual: str, logical: str) -> None:
+        assert normalize_rtl_text(visual) == logical
+
+    def test_rec_normalizes_arabic_text(
+        self, path: mock.Mock, mocker: MockerFixture, stub_session: Callable[..., mock.Mock]
+    ) -> None:
+        session = stub_session((1, 48, 224, 3), outputs=[np.zeros((1, 4, 8), np.float32)], normalizes_input=True)
+        text_recognizer = loaded(TextRecognizer("ARABIC__PP-OCRv5_mobile", cache_dir=path), session, mocker)
+        text_recognizer.decoder = mock.Mock()
+        text_recognizer.decoder.return_value = (["يروف"], np.array([0.95], dtype=np.float32))
+        image = Image.new("RGB", (500, 100), (7, 8, 9))
+        box = np.array([[[0, 0], [96, 0], [96, 48], [0, 48]]], dtype=np.float32)
+        texts: Any = {"boxes": box, "scores": np.array([0.9], dtype=np.float32)}
+
+        assert text_recognizer._predict(image, texts, TextRecognitionOptions())["text"] == ["فوري"]
 
     @pytest.mark.parametrize(("crop", "fed_width"), [(96, 224), (384, 480)])  # the floor, then a quarter past the text
     def test_rec_feeds_raw_rgb_padded_to_the_batch_width(

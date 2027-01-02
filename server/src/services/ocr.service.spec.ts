@@ -284,6 +284,15 @@ describe(OcrService.name, () => {
         expect(mocks.ocr.upsert).toHaveBeenCalledWith(asset.id, expect.any(Array), 'Hello World');
       });
 
+      it('should normalize Arabic text and add definite-article variants', async () => {
+        const asset = AssetFactory.create();
+        mockOcrResult('القاهرة فاطمة');
+
+        await sut.handleOcr({ id: asset.id });
+
+        expect(mocks.ocr.upsert).toHaveBeenCalledWith(asset.id, expect.any(Array), 'القاهره قاهره فاطمه');
+      });
+
       it('should keep single CJK characters', async () => {
         const asset = AssetFactory.create();
         mockOcrResult('A', '中', 'B');

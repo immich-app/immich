@@ -14,6 +14,7 @@ from immich_ml.sessions.policy import ShapePolicy, batches, runs
 
 from .ctc import GREEDY, CtcDecoder, probabilities
 from .legacy import TextModel
+from .rtl import normalize_rtl_text
 from .schemas import TextDetectionOutput, TextRecognitionOutput
 
 REC_HEIGHT = 48
@@ -32,6 +33,7 @@ class TextRecognizer(TextModel[TextRecognitionOptions]):
             "textScore": np.empty(0, dtype=np.float32),
         }
         super().__init__(model_name, **model_kwargs)
+        self.normalizes_rtl = self.model_name.startswith("ARABIC__")
         self.decoder: CtcDecoder | None = None
         sizes = batches(settings.max_batch_size.ocr)
         self.shape_policy = ShapePolicy(
@@ -97,7 +99,7 @@ class TextRecognizer(TextModel[TextRecognitionOptions]):
                 self.decoder = self._decoder(session)
             chunk_texts, chunk_scores = self.decoder(outputs)
             for index, text, score in zip(chunk, chunk_texts, chunk_scores):
-                text_list[index] = text
+                text_list[index] = normalize_rtl_text(text) if self.normalizes_rtl else text
                 score_list[index] = score
 
         boxes[:, :, 0] /= img.width
