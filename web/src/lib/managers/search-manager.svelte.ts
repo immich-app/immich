@@ -1,4 +1,5 @@
 import { MediaType, QueryType, validQueryTypes } from '#lib/constants.ts';
+import { eventManager } from '#lib/managers/event-manager.svelte.ts';
 import { Route } from '#lib/route.ts';
 import type { SearchFilter } from '#lib/types.ts';
 import { asLocalTimeISO, parseUtcDate } from '#lib/utils/date-time.ts';
@@ -11,6 +12,12 @@ const QUERY_TYPE_STORAGE_KEY = 'searchQueryType';
 
 class SearchManager {
   #filter = $state<SearchFilter>(this.#fromQuery({}));
+
+  constructor() {
+    eventManager.on({
+      AuthLogout: () => this.reset(),
+    });
+  }
 
   get filter() {
     return this.#filter;
