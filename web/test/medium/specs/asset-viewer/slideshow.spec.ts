@@ -96,3 +96,47 @@ test('a paused slideshow stays paused after a video', async ({ page, data, app }
   await app.viewer.waitForAsset(last);
   await expect(app.viewer.slideshowPlayPauseButton).toHaveAccessibleName('play');
 });
+
+for (const { transition, fades } of [
+  { transition: 'true', fades: 1 },
+  { transition: 'false', fades: 0 },
+]) {
+  test(`slideshow transition ${transition} fades ${fades} next photo`, async ({ page, data, app }) => {
+    const [first, next] = [
+      factory.asset({ fileCreatedAt: '2024-01-02T00:00:00.000Z' }),
+      factory.asset({ fileCreatedAt: '2024-01-01T00:00:00.000Z' }),
+    ];
+    data.addAssets([first, next]);
+    await page.addInitScript(() => {
+      const faded: Element[] = [];
+      Object.assign(globalThis, { faded });
+      Element.prototype.animate = new Proxy(Element.prototype.animate, {
+        apply: (animate, element: Element, args: Parameters<Element['animate']>) => {
+          const [keyframes] = args;
+          if (Array.isArray(keyframes) && keyframes.some((keyframe) => 'opacity' in keyframe)) {
+            faded.push(element);
+          }
+          return Reflect.apply(animate, element, args);
+        },
+      });
+    });
+    await page.goto(Route.viewAsset({ id: first.id }));
+    await page.evaluate((value) => localStorage.setItem('slideshow-transition', value), transition);
+    await page.reload();
+    await app.viewer.waitForAsset(first);
+    await app.viewer.openSlideshow();
+
+    await app.viewer.slideshowNextButton.click();
+
+    await app.viewer.waitForAsset(next);
+    const fadesOf = (id: string) =>
+      page.evaluate(
+        (id) =>
+          (globalThis as unknown as { faded: Element[] }).faded.filter((element) =>
+            element.querySelector(`img[src*="${CSS.escape(id)}"]`),
+          ).length,
+        id,
+      );
+    await expect.poll(() => fadesOf(next.id)).toBe(fades);
+  });
+}
