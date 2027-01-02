@@ -3,7 +3,6 @@ import { chunk } from 'lodash-es';
 import { JOBS_LIBRARY_PAGINATION_SIZE } from 'src/constants.js';
 import { AssetFileType, AssetOrder, AssetOrderBy, AssetStatus, AssetType, AssetVisibility } from 'src/enum.js';
 import { AssetRepository } from 'src/repositories/asset.repository.js';
-import { LibraryRepository } from 'src/repositories/library.repository.js';
 import { LoggingRepository } from 'src/repositories/logging.repository.js';
 import { DB } from 'src/schema/index.js';
 import { AssetTable } from 'src/schema/tables/asset.table.js';
@@ -28,13 +27,6 @@ const setup = () => {
 beforeAll(async () => {
   defaultDatabase = await getKyselyDB();
 });
-
-const newExternalLibrary = async (ctx: ReturnType<typeof setup>['ctx']) => {
-  const { user } = await ctx.newUser();
-  return ctx
-    .get(LibraryRepository)
-    .create({ ownerId: user.id, name: 'library', importPaths: [], exclusionPatterns: [] });
-};
 
 const collectPaths = async (assets: AsyncIterable<{ originalPath: string }[]>) => {
   const batches: string[][] = [];
@@ -595,11 +587,10 @@ describe(AssetRepository.name, () => {
     const setupLivePhoto = async ({ still, motion }: { still: LibraryKind; motion: LibraryKind }) => {
       const { ctx, sut } = setup();
       const { user } = await ctx.newUser();
-      const newLibrary = () =>
-        ctx
-          .get(LibraryRepository)
-          .create({ ownerId: user.id, name: 'library', importPaths: [], exclusionPatterns: [] });
-      const [external, otherExternal] = await Promise.all([newLibrary(), newLibrary()]);
+      const [{ library: external }, { library: otherExternal }] = await Promise.all([
+        ctx.newLibrary({ ownerId: user.id }),
+        ctx.newLibrary({ ownerId: user.id }),
+      ]);
       const libraryIds = { upload: null, external: external.id, 'other external': otherExternal.id };
       const livePhotoCID = 'live-photo-cid';
 
@@ -653,7 +644,7 @@ describe(AssetRepository.name, () => {
   describe('streamLibraryScan', () => {
     it('should stream the external assets of the library in UTF-8 byte order', async () => {
       const { ctx, sut } = setup();
-      const [library, otherLibrary] = await Promise.all([newExternalLibrary(ctx), newExternalLibrary(ctx)]);
+      const [{ library }, { library: otherLibrary }] = await Promise.all([ctx.newLibrary(), ctx.newLibrary()]);
       const paths = [
         '/lib/a.jpg',
         '/lib/B.jpg',
@@ -685,7 +676,7 @@ describe(AssetRepository.name, () => {
 
     it('should stream the assets in batches of 10000', async () => {
       const { ctx, sut } = setup();
-      const library = await newExternalLibrary(ctx);
+      const { library } = await ctx.newLibrary();
       const assets = Array.from({ length: JOBS_LIBRARY_PAGINATION_SIZE + 1 }, (_, index) =>
         mediumFactory.assetInsert({
           ownerId: library.ownerId,
@@ -705,7 +696,7 @@ describe(AssetRepository.name, () => {
 
     it('should stream an asset created after the batch before it was read', async () => {
       const { ctx, sut } = setup();
-      const library = await newExternalLibrary(ctx);
+      const { library } = await ctx.newLibrary();
       const newExternalAsset = (originalPath: string) =>
         ctx.newAsset({ ownerId: library.ownerId, libraryId: library.id, isExternal: true, originalPath });
       await newExternalAsset('/lib/a.jpg');
@@ -725,7 +716,7 @@ describe(AssetRepository.name, () => {
   describe('setOffline', () => {
     it('should offline assets and keep the trash date of a trashed asset', async () => {
       const { ctx, sut } = setup();
-      const library = await newExternalLibrary(ctx);
+      const { library } = await ctx.newLibrary();
       const deletedAt = new Date('2020-01-01T00:00:00.000Z');
       const newExternalAsset = (originalPath: string, dto: Partial<Insertable<AssetTable>> = {}) =>
         ctx.newAsset({ ownerId: library.ownerId, libraryId: library.id, isExternal: true, originalPath, ...dto });
@@ -750,7 +741,7 @@ describe(AssetRepository.name, () => {
 
     it('should leave an asset created after the given time online', async () => {
       const { ctx, sut } = setup();
-      const library = await newExternalLibrary(ctx);
+      const { library } = await ctx.newLibrary();
       const { asset } = await ctx.newAsset({
         ownerId: library.ownerId,
         libraryId: library.id,
@@ -767,7 +758,7 @@ describe(AssetRepository.name, () => {
   describe('setOnline', () => {
     it('should bring assets online and keep a trashed asset in the trash', async () => {
       const { ctx, sut } = setup();
-      const library = await newExternalLibrary(ctx);
+      const { library } = await ctx.newLibrary();
       const deletedAt = new Date('2020-01-01T00:00:00.000Z');
       const newOfflineAsset = (originalPath: string, dto: Partial<Insertable<AssetTable>> = {}) =>
         ctx.newAsset({

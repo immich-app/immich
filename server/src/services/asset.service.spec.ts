@@ -756,14 +756,15 @@ describe(AssetService.name, () => {
     });
 
     it.each([
-      { isOffline: false, deleteOnDisk: true },
-      { isOffline: true, deleteOnDisk: false },
-    ])('should delete a live photo (isOffline: $isOffline)', async ({ isOffline, deleteOnDisk }) => {
+      { name: 'online', isOffline: false, libraryDeletedAt: null, deleteOnDisk: true },
+      { name: 'offline', isOffline: true, libraryDeletedAt: null, deleteOnDisk: false },
+      { name: 'library being deleted', isOffline: false, libraryDeletedAt: new Date(), deleteOnDisk: false },
+    ])('should delete a live photo ($name)', async ({ isOffline, libraryDeletedAt, deleteOnDisk }) => {
       const motionAsset = AssetFactory.from({ type: AssetType.Video, visibility: AssetVisibility.Hidden }).build();
       const asset = AssetFactory.from({ livePhotoVideoId: motionAsset.id, isOffline })
         .file({ type: AssetFileType.Sidecar })
         .build();
-      mocks.assetJob.getForAssetDeletion.mockResolvedValue(getForAssetDeletion(asset));
+      mocks.assetJob.getForAssetDeletion.mockResolvedValue({ ...getForAssetDeletion(asset), libraryDeletedAt });
       mocks.asset.getLivePhotoCount.mockResolvedValue(0);
 
       await sut.handleAssetDeletion({ id: asset.id, deleteOnDisk: true });

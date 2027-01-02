@@ -211,6 +211,7 @@ export const getForAssetDeletion = (asset: ReturnType<AssetFactory['build']>) =>
   livePhotoVideoId: asset.livePhotoVideoId,
   originalPath: asset.originalPath,
   isOffline: asset.isOffline,
+  libraryDeletedAt: null,
   exifInfo: asset.exifInfo ? getDehydrated(asset.exifInfo) : null,
   files: asset.files.map((file) => getDehydrated(file)),
   stack: asset.stack

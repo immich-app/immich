@@ -88,6 +88,7 @@ import { AssetOcrTable } from 'src/schema/tables/asset-ocr.table.js';
 import { AssetUploadTable } from 'src/schema/tables/asset-upload.table.js';
 import { AssetTable } from 'src/schema/tables/asset.table.js';
 import { FaceSearchTable } from 'src/schema/tables/face-search.table.js';
+import { LibraryTable } from 'src/schema/tables/library.table.js';
 import { MemoryTable } from 'src/schema/tables/memory.table.js';
 import { PasskeyTable } from 'src/schema/tables/passkey.table.js';
 import { PersonUserTable } from 'src/schema/tables/person-user.table.js';
@@ -220,6 +221,18 @@ export class MediumTestContext<S extends ClassConstructor<typeof BaseService> = 
     const asset = mediumFactory.assetInsert(dto);
     const result = await this.get(AssetRepository).create(asset);
     return { asset, result };
+  }
+
+  async newLibrary(dto: Partial<Insertable<LibraryTable>> = {}) {
+    let { ownerId } = dto;
+    if (!ownerId) {
+      const { user } = await this.newUser();
+      ownerId = user.id;
+    }
+
+    const library = mediumFactory.libraryInsert({ ...dto, ownerId });
+    const result = await this.get(LibraryRepository).create(library);
+    return { library, result };
   }
 
   async newUpload(dto: Partial<Insertable<AssetUploadTable>> & { ownerId: string }) {
@@ -1093,6 +1106,17 @@ const tagInsert = (tag: Partial<Insertable<TagTable>>) => {
   return { ...defaults, ...tag, id };
 };
 
+const libraryInsert = (library: Partial<Insertable<LibraryTable>> & { ownerId: string }) => {
+  const id = library.id || newUuid();
+  const defaults: Omit<Insertable<LibraryTable>, 'ownerId'> = {
+    name: 'Library',
+    importPaths: [],
+    exclusionPatterns: [],
+  };
+
+  return { ...defaults, ...library, id };
+};
+
 class CustomWritable extends Writable {
   private data = '';
 
@@ -1150,6 +1174,7 @@ export const mediumFactory = {
   assetJobStatusInsert,
   albumInsert,
   faceInsert,
+  libraryInsert,
   personInsert,
   personUserInsert,
   passkeyInsert,

@@ -103,13 +103,8 @@ class LibraryTestContext extends MediumTestContext<typeof LibraryService> {
   }
 
   async createLibrary(options: { importPaths?: string[]; exclusionPatterns?: string[] } = {}) {
-    const { user } = await this.newUser();
-    return this.get(LibraryRepository).create({
-      ownerId: user.id,
-      name: 'Medium test library',
-      importPaths: options.importPaths ?? [],
-      exclusionPatterns: options.exclusionPatterns ?? [],
-    });
+    const { library } = await this.newLibrary(options);
+    return library;
   }
 
   async createAssets(library: { id: string; ownerId: string }, originalPaths: string[]) {

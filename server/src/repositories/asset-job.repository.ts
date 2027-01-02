@@ -273,6 +273,8 @@ export class AssetJobRepository {
         'asset.originalPath',
         'asset.isOffline',
       ])
+      .leftJoin('library', 'library.id', 'asset.libraryId')
+      .select('library.deletedAt as libraryDeletedAt')
       .$call(withExif)
       .select(withFiles)
       .leftJoinLateral(

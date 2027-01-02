@@ -8,6 +8,7 @@ import { AssetJobRepository } from 'src/repositories/asset-job.repository.js';
 import { AssetRepository } from 'src/repositories/asset.repository.js';
 import { EventRepository } from 'src/repositories/event.repository.js';
 import { JobRepository } from 'src/repositories/job.repository.js';
+import { LibraryRepository } from 'src/repositories/library.repository.js';
 import { LoggingRepository } from 'src/repositories/logging.repository.js';
 import { OcrRepository } from 'src/repositories/ocr.repository.js';
 import { ResourceRepository } from 'src/repositories/resource.repository.js';
@@ -34,6 +35,7 @@ const setup = (db?: Kysely<DB>) => {
       AssetJobRepository,
       AlbumRepository,
       AccessRepository,
+      LibraryRepository,
       SharedLinkAssetRepository,
       StackRepository,
       UserRepository,
@@ -344,6 +346,28 @@ describe(AssetService.name, () => {
       expect(ctx.getMock(JobRepository).queue).toHaveBeenCalledWith({
         name: JobName.FileDelete,
         data: { files: [thumbnailPath, previewPath] },
+      });
+    });
+
+    it('should keep the original and sidecar on disk if the library is being deleted', async () => {
+      const { sut, ctx } = setup();
+      ctx.getMock(EventRepository).emit.mockResolvedValue();
+      ctx.getMock(JobRepository).queue.mockResolvedValue();
+      const { library } = await ctx.newLibrary();
+      const { asset } = await ctx.newAsset({ ownerId: library.ownerId, libraryId: library.id, isExternal: true });
+      const thumbnailPath = '/path/to/thumbnail.jpg';
+      await Promise.all([
+        ctx.newAssetFile({ assetId: asset.id, type: AssetFileType.Thumbnail, path: thumbnailPath }),
+        ctx.newAssetFile({ assetId: asset.id, type: AssetFileType.Sidecar, path: '/path/to/sidecar.xmp' }),
+      ]);
+      await ctx.get(LibraryRepository).softDelete(library.id);
+
+      await sut.handleAssetDeletion({ id: asset.id, deleteOnDisk: true });
+
+      await expect(ctx.get(AssetRepository).getById(asset.id)).resolves.toBeUndefined();
+      expect(ctx.getMock(JobRepository).queue).toHaveBeenCalledExactlyOnceWith({
+        name: JobName.FileDelete,
+        data: { files: [thumbnailPath] },
       });
     });
   });
