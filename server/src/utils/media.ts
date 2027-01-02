@@ -260,7 +260,7 @@ export class BaseConfig implements VideoCodecSWConfig {
       '-c:v',
       this.getVideoCodec(),
       '-g',
-      '1',
+      String(this.getIntraOnlyGopSize()),
       '-bf',
       '0',
       ...this.getBitrateOptions(),
@@ -289,6 +289,10 @@ export class BaseConfig implements VideoCodecSWConfig {
       'null',
       '-',
     ];
+  }
+
+  getIntraOnlyGopSize() {
+    return 1;
   }
 
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
@@ -828,6 +832,10 @@ export class NvencSwDecodeConfig extends BaseHWConfig {
       return 0;
     }
     return this.config.refs;
+  }
+
+  getIntraOnlyGopSize() {
+    return 0;
   }
 }
 
