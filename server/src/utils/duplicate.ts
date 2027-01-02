@@ -11,13 +11,33 @@ export const getExifCount = (asset: AssetResponseDto): number => {
   return Object.values(asset.exifInfo ?? {}).filter(Boolean).length;
 };
 
+const getResolution = (asset: AssetResponseDto): number => {
+  const assetWidth = asset.width ?? 0;
+  const assetHeight = asset.height ?? 0;
+  if (asset.isEdited && assetWidth > 0 && assetHeight > 0) {
+    return assetWidth * assetHeight;
+  }
+
+  const exifWidth = asset.exifInfo?.exifImageWidth ?? 0;
+  const exifHeight = asset.exifInfo?.exifImageHeight ?? 0;
+  if (exifWidth > 0 && exifHeight > 0) {
+    return exifWidth * exifHeight;
+  }
+
+  if (assetWidth > 0 && assetHeight > 0) {
+    return assetWidth * assetHeight;
+  }
+
+  return 0;
+};
+
 /**
 Suggests the best duplicate asset to keep from a list of duplicates.
-This is a direct port of the client logic from web/src/lib/utils/duplicate-utils.ts
 
 The best asset is determined by the following criteria:
- 1. Largest image file size in bytes
- 2. Largest count of EXIF data (as tie-breaker)
+ 1. Highest image resolution (width * height)
+ 2. Largest count of EXIF data
+ 3. Largest image file size in bytes (as tie-breaker)
 
 @param assets List of duplicate assets
 @returns The best asset to keep, or undefined if empty list
@@ -27,24 +47,14 @@ export const suggestDuplicate = (assets: AssetResponseDto[]): AssetResponseDto |
     return undefined;
   }
 
-  // Sort by file size ascending (smallest first)
-  let duplicateAssets = [...assets].toSorted(
-    (a, b) => (a.exifInfo?.fileSizeInByte ?? 0) - (b.exifInfo?.fileSizeInByte ?? 0),
-  );
-
-  // Get the largest file size (last element after sorting)
-  const largestFileSize = duplicateAssets.at(-1)?.exifInfo?.fileSizeInByte ?? 0;
-
-  // Filter to keep only assets with the largest file size
-  duplicateAssets = duplicateAssets.filter((asset) => (asset.exifInfo?.fileSizeInByte ?? 0) === largestFileSize);
-
-  // If there are multiple assets with the same file size, sort by EXIF count
-  if (duplicateAssets.length >= 2) {
-    duplicateAssets = duplicateAssets.toSorted((a, b) => getExifCount(a) - getExifCount(b));
-  }
-
-  // Return the last asset (highest EXIF count among highest file size)
-  return duplicateAssets.at(-1);
+  return assets
+    .toSorted(
+      (a, b) =>
+        getResolution(a) - getResolution(b) ||
+        getExifCount(a) - getExifCount(b) ||
+        (a.exifInfo?.fileSizeInByte ?? 0) - (b.exifInfo?.fileSizeInByte ?? 0),
+    )
+    .at(-1);
 };
 
 /**
