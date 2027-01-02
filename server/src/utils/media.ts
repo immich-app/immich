@@ -22,7 +22,6 @@ import {
 import type {
   AudioStreamInfo,
   BitrateDistribution,
-  FrameSamplingConfig,
   FrameSamplingOptions,
   HlsCommandOptions,
   TranscodeCommand,
@@ -73,7 +72,7 @@ export const getCodecString = (codec: VideoCodec, width: number, height: number,
   }
 };
 
-export class BaseConfig implements VideoCodecSWConfig, FrameSamplingConfig {
+export class BaseConfig implements VideoCodecSWConfig {
   readonly presets = ['veryslow', 'slower', 'slow', 'medium', 'fast', 'faster', 'veryfast', 'superfast', 'ultrafast'];
   protected constructor(
     protected config: ConfigFFmpegDto,
@@ -88,10 +87,7 @@ export class BaseConfig implements VideoCodecSWConfig, FrameSamplingConfig {
     return BaseConfig.getHWCodecConfig(config, interfaces, tune);
   }
 
-  private static getSWCodecConfig(
-    config: ConfigFFmpegDto,
-    tune?: VideoTuning,
-  ): VideoCodecSWConfig & FrameSamplingConfig {
+  private static getSWCodecConfig(config: ConfigFFmpegDto, tune?: VideoTuning): VideoCodecSWConfig {
     switch (config.targetVideoCodec) {
       case VideoCodec.H264: {
         return new H264Config(config, tune);
@@ -118,7 +114,7 @@ export class BaseConfig implements VideoCodecSWConfig, FrameSamplingConfig {
       );
     }
 
-    let handler: VideoCodecSWConfig & FrameSamplingConfig;
+    let handler: VideoCodecSWConfig;
     switch (config.accel) {
       case TranscodeHardwareAcceleration.Nvenc: {
         handler = config.accelDecode
@@ -580,7 +576,7 @@ export class BaseHWConfig extends BaseConfig {
 }
 
 export class ThumbnailConfig extends BaseConfig {
-  static create(config: ConfigFFmpegDto): VideoCodecSWConfig & FrameSamplingConfig {
+  static create(config: ConfigFFmpegDto): VideoCodecSWConfig {
     return new ThumbnailConfig(config);
   }
 
