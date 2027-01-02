@@ -147,6 +147,21 @@ void main() {
     });
   });
 
+  test('excludes the hidden video part of a live photo from assetCount', () async {
+    final user = await ctx.newUser();
+    final album = await ctx.newRemoteAlbum(ownerId: user.id);
+    final motion = await ctx.newRemoteAsset(ownerId: user.id, type: .video, visibility: .hidden);
+    final still = await ctx.newRemoteAsset(ownerId: user.id, livePhotoVideoId: motion.id);
+    final archived = await ctx.newRemoteAsset(ownerId: user.id, visibility: .archive);
+    for (final asset in [motion, still, archived]) {
+      await ctx.newRemoteAlbumAsset(albumId: album.id, assetId: asset.id);
+    }
+
+    expect((await sut.getAll()).single.assetCount, 2);
+    expect((await sut.get(album.id))?.assetCount, 2);
+    expect((await sut.getAlbumsContainingAsset(still.id)).single.assetCount, 2);
+  });
+
   group('getSortedAlbumIds', () {
     late String userId;
 
