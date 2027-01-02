@@ -473,6 +473,9 @@ aube = { path = ".mise/locks/npm-oazapfts/7.5.0", digest = "sha256:74214614b0338
 backend = "npm:oazapfts"
 specifiers = ["7.5.0"]
 
+[tools."npm:oazapfts".provenance]
+repository = "github.com/oazapfts/oazapfts"
+
 [[tools.opentofu]]
 version = "1.13.11"
 backend = "aqua:opentofu/opentofu"
