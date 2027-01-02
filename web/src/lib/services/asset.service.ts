@@ -130,7 +130,7 @@ export const getAssetBulkActions = ($t: MessageFormatter, album?: AlbumResponseD
     icon: mdiText,
     onAction: async () => {
       const description = (await modalManager.show(AssetUpdateDescriptionConfirmModal, {})) as string | undefined;
-      if (!description) {
+      if (description === undefined) {
         return;
       }
 
