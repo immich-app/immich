@@ -31,6 +31,8 @@ You can search the following types of content:
 
 <img src={require('./img/advanced-search-filters.webp').default} width="70%" title='Advanced search filters' />
 
+Select **Newest first** or **Oldest first** in the web search filters to sort metadata results by capture time. Contextual search ranks matches by relevance.
+
 ### Full path or folder
 
 Use this mode when you know a folder name or part of the original asset path.

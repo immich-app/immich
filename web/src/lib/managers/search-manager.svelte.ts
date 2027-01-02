@@ -26,6 +26,11 @@ class SearchManager {
 
   setQueryType(queryType: SearchFilter['queryType']) {
     this.#filter.queryType = queryType;
+    if (queryType === QueryType.SMART) {
+      this.#filter.order = undefined;
+    } else {
+      this.#filter.queryAssetId = undefined;
+    }
     localStorage.setItem(QUERY_TYPE_STORAGE_KEY, queryType);
   }
 
@@ -34,8 +39,14 @@ class SearchManager {
   }
 
   #fromQuery(searchQuery: MetadataSearchDto | SmartSearchDto): SearchFilter {
-    let query = 'query' in searchQuery && searchQuery.query ? searchQuery.query : '';
-    let queryType = query ? QueryType.SMART : this.#defaultQueryType();
+    const contextQuery = 'query' in searchQuery ? searchQuery.query : undefined;
+    const queryAssetId = 'queryAssetId' in searchQuery ? searchQuery.queryAssetId : undefined;
+    const hasContextQuery = Boolean(contextQuery || queryAssetId);
+    let query = '';
+    let queryType = this.#defaultQueryType();
+    if (queryType === QueryType.SMART && Object.keys(searchQuery).length > 0) {
+      queryType = QueryType.METADATA;
+    }
 
     if ('originalFileName' in searchQuery && searchQuery.originalFileName) {
       query = searchQuery.originalFileName;
@@ -58,10 +69,10 @@ class SearchManager {
     }
 
     return {
-      query,
+      query: hasContextQuery ? (contextQuery ?? '') : query,
       ocr: searchQuery.ocr,
-      queryType,
-      queryAssetId: 'queryAssetId' in searchQuery ? searchQuery.queryAssetId : undefined,
+      queryType: hasContextQuery ? QueryType.SMART : queryType,
+      queryAssetId,
       personIds: new SvelteSet('personIds' in searchQuery ? searchQuery.personIds : []),
       tagIds:
         'tagIds' in searchQuery
@@ -95,6 +106,7 @@ class SearchManager {
             ? MediaType.Video
             : MediaType.All,
       rating: searchQuery.rating,
+      order: !hasContextQuery && 'order' in searchQuery ? searchQuery.order : undefined,
     };
   }
 
@@ -134,6 +146,7 @@ class SearchManager {
       tagIds: this.filter.tagIds === null ? null : this.filter.tagIds.size > 0 ? [...this.filter.tagIds] : undefined,
       type,
       rating: this.filter.rating,
+      order: this.filter.order,
     };
   }
 
