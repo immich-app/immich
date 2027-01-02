@@ -41,6 +41,10 @@
     /** select first matching option on enter key. */
     defaultFirstOption?: boolean;
     onSelect?: (option: ComboBoxOption | undefined) => void;
+    /** clear the input and keep it focused after an option is selected. */
+    clearOnSelect?: boolean;
+    /** called when enter is pressed with nothing typed or highlighted. */
+    onEnterEmpty?: () => void;
     forceFocus?: boolean;
   }
 
@@ -55,6 +59,8 @@
     allowCreate = false,
     defaultFirstOption = false,
     onSelect = () => {},
+    clearOnSelect = false,
+    onEnterEmpty,
     forceFocus = false,
   }: Props = $props();
 
@@ -155,6 +161,11 @@
     searchQuery = option.label;
     onSelect(option);
     closeDropdown();
+    if (clearOnSelect) {
+      selectedOption = undefined;
+      searchQuery = '';
+      input?.focus();
+    }
   };
 
   const onClear = () => {
@@ -325,9 +336,13 @@
         },
         {
           shortcut: { key: 'Enter' },
-          onShortcut: () => {
+          onShortcut: (event) => {
             if (selectedIndex !== undefined && filteredOptions.length > 0) {
+              event.preventDefault();
               handleSelect(filteredOptions[selectedIndex]);
+            } else if (onEnterEmpty && searchQuery === '') {
+              event.preventDefault();
+              onEnterEmpty();
             }
             closeDropdown();
           },
