@@ -339,6 +339,7 @@
       shortcut: { key: ' ' },
       onShortcut: () => (videoPlayer?.paused ? videoPlayer?.play() : videoPlayer?.pause()),
     },
+
     {
       shortcut: { shift: true, key: 'ArrowLeft' },
       onShortcut: () =>
@@ -349,6 +350,58 @@
       onShortcut: () =>
         videoPlayer
           ? (videoPlayer.currentTime = Math.min(videoPlayer.currentTime + 0.4, videoPlayer.duration))
+          : undefined,
+    },
+
+    {
+      shortcut: { ctrl: true, key: 'ArrowLeft' },
+      onShortcut: () =>
+        videoPlayer ? (videoPlayer.currentTime = Math.max(videoPlayer.currentTime - 5, 0)) : undefined,
+    },
+    {
+      shortcut: { ctrl: true, key: 'ArrowRight' },
+      onShortcut: () =>
+        videoPlayer
+          ? (videoPlayer.currentTime = Math.min(videoPlayer.currentTime + 5, videoPlayer.duration))
+          : undefined,
+    },
+
+    {
+      shortcut: { alt: true, key: 'ArrowLeft' },
+      onShortcut: () =>
+        videoPlayer ? (videoPlayer.currentTime = Math.max(videoPlayer.currentTime - 10, 0)) : undefined,
+    },
+    {
+      shortcut: { alt: true, key: 'ArrowRight' },
+      onShortcut: () =>
+        videoPlayer
+          ? (videoPlayer.currentTime = Math.min(videoPlayer.currentTime + 10, videoPlayer.duration))
+          : undefined,
+    },
+
+    {
+      shortcut: { ctrl: true, shift: true, key: 'ArrowLeft' },
+      onShortcut: () =>
+        videoPlayer ? (videoPlayer.currentTime = Math.max(videoPlayer.currentTime - 30, 0)) : undefined,
+    },
+    {
+      shortcut: { ctrl: true, shift: true, key: 'ArrowRight' },
+      onShortcut: () =>
+        videoPlayer
+          ? (videoPlayer.currentTime = Math.min(videoPlayer.currentTime + 30, videoPlayer.duration))
+          : undefined,
+    },
+
+    {
+      shortcut: { ctrl: true, alt: true, key: 'ArrowLeft' },
+      onShortcut: () =>
+        videoPlayer ? (videoPlayer.currentTime = Math.max(videoPlayer.currentTime - 60, 0)) : undefined,
+    },
+    {
+      shortcut: { ctrl: true, alt: true, key: 'ArrowRight' },
+      onShortcut: () =>
+        videoPlayer
+          ? (videoPlayer.currentTime = Math.min(videoPlayer.currentTime + 60, videoPlayer.duration))
           : undefined,
     },
   ])}
