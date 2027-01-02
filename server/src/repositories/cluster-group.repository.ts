@@ -1,10 +1,13 @@
 import { Injectable } from '@nestjs/common';
 import { sql, type Insertable, type Kysely } from 'kysely';
 import { InjectKysely } from 'nestjs-kysely';
+import { NIL } from 'uuid';
 import { columns } from 'src/database.js';
 import { DummyValue, GenerateSql } from 'src/decorators.js';
+import { SyncEntityType } from 'src/enum.js';
 import { DB } from 'src/schema/index.js';
 import { ClusterGroupRequestTable } from 'src/schema/tables/cluster-group-request.table.js';
+import { toAck } from 'src/utils/sync.js';
 
 @Injectable()
 export class ClusterGroupRepository {
@@ -72,6 +75,45 @@ export class ClusterGroupRepository {
       .orderBy((eb) => eb('user.id', '=', userId), 'desc')
       .orderBy('user.name', 'asc')
       .execute();
+  }
+
+  @GenerateSql({ params: [{ userId: DummyValue.UUID, clusterGroupId: DummyValue.UUID }] })
+  async moveUser({ userId, clusterGroupId }: { userId: string; clusterGroupId: string }): Promise<void> {
+    await this.db.transaction().execute(async (trx) => {
+      const changedGroups = trx
+        .selectFrom('cluster_group')
+        .select('cluster_group.id')
+        .where(({ eb, or, selectFrom }) =>
+          or([
+            eb('cluster_group.id', '=', clusterGroupId),
+            eb('cluster_group.id', '=', selectFrom('user').select('user.clusterGroupId').where('user.id', '=', userId)),
+          ]),
+        );
+      const members = trx.selectFrom('user').select('user.id').where('user.clusterGroupId', 'in', changedGroups);
+      const newSessionLock = members.orderBy('user.id').forUpdate();
+
+      await changedGroups.orderBy('cluster_group.id').forNoKeyUpdate().execute();
+      await newSessionLock.execute();
+      await trx
+        .insertInto('session_sync_checkpoint')
+        .columns(['sessionId', 'type', 'ack', 'isPendingReset'])
+        .expression((eb) =>
+          eb
+            .selectFrom('session')
+            .select([
+              'session.id',
+              sql.lit(SyncEntityType.AssetFaceV3).as('type'),
+              sql.lit(toAck({ type: SyncEntityType.AssetFaceV3, updateId: NIL })).as('ack'),
+              sql.lit(true).as('isPendingReset'),
+            ])
+            .where('session.userId', 'in', members)
+            .forKeyShare()
+            .skipLocked(),
+        )
+        .onConflict((oc) => oc.columns(['sessionId', 'type']).doUpdateSet({ isPendingReset: true }))
+        .execute();
+      await trx.updateTable('user').set({ clusterGroupId }).where('user.id', '=', userId).execute();
+    });
   }
 
   @GenerateSql({ params: [DummyValue.UUID] })

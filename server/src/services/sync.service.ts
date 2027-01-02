@@ -80,6 +80,7 @@ const sendEntityBackfillCompleteAck = async (response: SyncResponse, ackType: Sy
 
 export const SYNC_TYPES_ORDER = [
   SyncRequestType.PendingResetV1,
+  SyncRequestType.PendingResetV2,
   SyncRequestType.AuthUsersV1,
   SyncRequestType.AuthUsersV2,
   SyncRequestType.UsersV1,
@@ -111,6 +112,7 @@ export const SYNC_TYPES_ORDER = [
 
 const SYNC_RESETTABLE_TYPES = new Map<SyncRequestType, SyncEntityType>([
   [SyncRequestType.AssetOcrV1, SyncEntityType.AssetOcrV1],
+  [SyncRequestType.AssetFacesV3, SyncEntityType.AssetFaceV3],
 ]);
 
 const sessionOrThrow = (auth: AuthDto) => {
@@ -132,7 +134,7 @@ export class SyncService extends BaseService {
 
     const checkpoints: Record<string, Insertable<SessionSyncCheckpointTable>> = {};
     for (const ack of dto.acks) {
-      const { type, updateId } = fromAck(ack);
+      const { type, updateId, extraId } = fromAck(ack);
       if (type === SyncEntityType.SyncResetV1) {
         await this.sessionRepository.resetSyncProgress(sessionId);
         return;
@@ -143,7 +145,7 @@ export class SyncService extends BaseService {
           throw new BadRequestException(`Invalid reset type: ${updateId}`);
         }
 
-        await this.syncCheckpointRepository.deletePendingReset(sessionId, entityType);
+        await this.syncCheckpointRepository.deletePendingReset(sessionId, entityType, extraId);
         continue;
       }
       // TODO proper ack validation via class validator
@@ -246,7 +248,10 @@ export class SyncService extends BaseService {
       [SyncRequestType.AssetFacesV3]: () => this.syncAssetFacesV3(options, response, checkpointMap),
       [SyncRequestType.UserMetadataV1]: () => this.syncUserMetadataV1(options, response, checkpointMap),
       [SyncRequestType.AssetOcrV1]: () => this.syncAssetOcrV1(options, response, checkpointMap, auth),
-      [SyncRequestType.PendingResetV1]: () => this.syncPendingResetV1(options, response, checkpointMap, dto, sessionId),
+      [SyncRequestType.PendingResetV1]: () =>
+        this.syncPendingResets(options, response, checkpointMap, dto, sessionId, SyncRequestType.PendingResetV1),
+      [SyncRequestType.PendingResetV2]: () =>
+        this.syncPendingResets(options, response, checkpointMap, dto, sessionId, SyncRequestType.PendingResetV2),
     } as const;
 
     for (const type of SYNC_TYPES_ORDER) {
@@ -1034,24 +1039,32 @@ export class SyncService extends BaseService {
     }
   }
 
-  private async syncPendingResetV1(
+  private async syncPendingResets(
     options: SyncQueryOptions,
     response: SyncResponse,
     checkpointMap: CheckpointMap,
     dto: SyncStreamDto,
     sessionId: string,
+    version: SyncRequestType.PendingResetV1 | SyncRequestType.PendingResetV2,
   ) {
+    const isV2 = version === SyncRequestType.PendingResetV2;
+    if (!isV2 && dto.types.includes(SyncRequestType.PendingResetV2)) {
+      return;
+    }
+
     const rows = await this.syncCheckpointRepository.getPendingResets(sessionId, options.trx);
-    const pendingTypes = new Set(rows.map(({ type }) => type));
+    const pendingIds = new Map(rows.map(({ type, updateId }) => [type, updateId]));
 
     for (const [requestType, entityType] of SYNC_RESETTABLE_TYPES) {
-      if (!dto.types.includes(requestType) || !pendingTypes.has(entityType)) {
+      const pendingId = pendingIds.get(entityType);
+      const isSupported = isV2 || requestType === SyncRequestType.AssetOcrV1;
+      if (!dto.types.includes(requestType) || !isSupported || !pendingId) {
         continue;
       }
 
       await write(response.stream, {
         type: SyncEntityType.SyncPendingResetV1,
-        ids: [requestType],
+        ids: isV2 ? [requestType, pendingId] : [requestType],
         data: { type: requestType },
       });
 

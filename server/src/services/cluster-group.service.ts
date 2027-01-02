@@ -76,7 +76,7 @@ export class ClusterGroupService extends BaseService {
     const newGroup = await this.getAudience(auth, request.clusterGroupId);
 
     await this.personRepository.reassignCluster({ userId: auth.user.id, newClusterId: request.clusterGroupId });
-    await this.userRepository.update(auth.user.id, { clusterGroupId: request.clusterGroupId });
+    await this.clusterGroupRepository.moveUser({ userId: auth.user.id, clusterGroupId: request.clusterGroupId });
     await this.clusterGroupRepository.deleteRequest(request.id);
 
     this.resourceRepository.send({
@@ -130,7 +130,7 @@ export class ClusterGroupService extends BaseService {
     const oldGroup = await this.getAudience(auth, clusterGroupId);
     const clusterGroup = await this.clusterGroupRepository.create();
     await this.personRepository.reassignCluster({ userId: auth.user.id, newClusterId: clusterGroup.id });
-    await this.userRepository.update(auth.user.id, { clusterGroupId: clusterGroup.id });
+    await this.clusterGroupRepository.moveUser({ userId: auth.user.id, clusterGroupId: clusterGroup.id });
 
     this.resourceRepository.send({
       userIds: oldGroup.readerIds,
