@@ -88,6 +88,10 @@ class DownloadService {
       );
       return resultAsset != null;
     } catch (error, stack) {
+      if (Platform.isAndroid && await _downloadRepository.moveToDownloadsFolder(filePath)) {
+        _log.warning("Image saved to Downloads instead of the gallery", error, stack);
+        return true;
+      }
       _log.severe("Error saving image", error, stack);
       return false;
     } finally {
@@ -106,6 +110,10 @@ class DownloadService {
       final resultAsset = await _fileMediaRepository.saveVideo(file, title: title, relativePath: relativePath);
       return resultAsset != null;
     } catch (error, stack) {
+      if (Platform.isAndroid && await _downloadRepository.moveToDownloadsFolder(filePath)) {
+        _log.warning("Video saved to Downloads instead of the gallery", error, stack);
+        return true;
+      }
       _log.severe("Error saving video", error, stack);
       return false;
     } finally {
