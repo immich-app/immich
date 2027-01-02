@@ -22,27 +22,30 @@ describe(PartnerService.name, () => {
 
   describe('search', () => {
     it("should return a list of partners with whom I've shared my library", async () => {
-      const user1 = UserFactory.create();
-      const user2 = UserFactory.create();
+      const [user1, user2, user3] = [UserFactory.create(), UserFactory.create(), UserFactory.create()];
       const sharedWithUser2 = PartnerFactory.from().sharedBy(user1).sharedWith(user2).build();
-      const sharedWithUser1 = PartnerFactory.from().sharedBy(user2).sharedWith(user1).build();
+      const sharedWithUser1 = PartnerFactory.from().sharedBy(user3).sharedWith(user1).build();
       const auth = AuthFactory.create({ id: user1.id });
 
       mocks.partner.getAll.mockResolvedValue([getForPartner(sharedWithUser1), getForPartner(sharedWithUser2)]);
 
-      await expect(sut.search(auth, { direction: SharingDirection.SharedBy })).resolves.toBeDefined();
+      await expect(sut.search(auth, { direction: SharingDirection.SharedBy })).resolves.toEqual([
+        expect.objectContaining({ id: user2.id }),
+      ]);
       expect(mocks.partner.getAll).toHaveBeenCalledWith(user1.id);
     });
 
     it('should return a list of partners who have shared their libraries with me', async () => {
-      const user1 = UserFactory.create();
-      const user2 = UserFactory.create();
+      const [user1, user2, user3] = [UserFactory.create(), UserFactory.create(), UserFactory.create()];
       const sharedWithUser2 = PartnerFactory.from().sharedBy(user1).sharedWith(user2).build();
-      const sharedWithUser1 = PartnerFactory.from().sharedBy(user2).sharedWith(user1).build();
+      const sharedWithUser1 = PartnerFactory.from().sharedBy(user3).sharedWith(user1).build();
       const auth = AuthFactory.create({ id: user1.id });
 
       mocks.partner.getAll.mockResolvedValue([getForPartner(sharedWithUser1), getForPartner(sharedWithUser2)]);
-      await expect(sut.search(auth, { direction: SharingDirection.SharedWith })).resolves.toBeDefined();
+
+      await expect(sut.search(auth, { direction: SharingDirection.SharedWith })).resolves.toEqual([
+        expect.objectContaining({ id: user3.id }),
+      ]);
       expect(mocks.partner.getAll).toHaveBeenCalledWith(user1.id);
     });
   });

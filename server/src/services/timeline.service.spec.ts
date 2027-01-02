@@ -140,6 +140,19 @@ describe(TimelineService.name, () => {
       );
     });
 
+    it('should not return the assets for a tag without read access', async () => {
+      mocks.access.tag.checkOwnerAccess.mockResolvedValue(new Set());
+
+      await expect(
+        sut.getTimeBucket(authStub.admin, {
+          timeBucket: 'bucket',
+          userId: authStub.admin.user.id,
+          tagId: 'tag-123',
+        }),
+      ).rejects.toThrow(BadRequestException);
+      expect(mocks.asset.getTimeBucket).not.toHaveBeenCalled();
+    });
+
     it('should return the assets for a library time bucket if user has library.read', async () => {
       const json = `[{ id: ['asset-id'] }]`;
       mocks.asset.getTimeBucket.mockResolvedValue({ assets: json });
