@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:immich_mobile/domain/models/asset/base_asset.model.dart';
+import 'package:immich_mobile/domain/models/config/timeline_config.dart';
 import 'package:immich_mobile/extensions/build_context_extensions.dart';
 import 'package:immich_mobile/extensions/duration_extensions.dart';
 import 'package:immich_mobile/extensions/theme_extensions.dart';
@@ -52,8 +53,8 @@ class _ThumbnailTileState extends ConsumerState<ThumbnailTile> with TickerProvid
     final isSelected =
         widget.lockSelection ||
         ref.watch(multiSelectProvider.select((multiselect) => multiselect.selectedAssets.contains(asset)));
-    final storageIndicator =
-        widget.showStorageIndicator && ref.watch(appConfigProvider.select((s) => s.timeline.storageIndicator));
+    final timelineConfig = ref.watch(appConfigProvider.select((s) => s.timeline));
+    final storageIndicator = widget.showStorageIndicator && timelineConfig.storageIndicator;
     final uploadProgress = asset is LocalAsset
         ? ref.watch(assetUploadProgressProvider.select((map) => map[asset.id]))
         : null;
@@ -62,7 +63,7 @@ class _ThumbnailTileState extends ConsumerState<ThumbnailTile> with TickerProvid
       _hideIndicators = false;
     }
 
-    final overlays = asset == null ? const <Widget>[] : _overlays(asset, storageIndicator);
+    final overlays = asset == null ? const <Widget>[] : _overlays(asset, timelineConfig, storageIndicator);
 
     return _SelectionFrame(
       vsync: this,
@@ -126,12 +127,13 @@ class _ThumbnailTileState extends ConsumerState<ThumbnailTile> with TickerProvid
     return context.isDarkTheme ? context.primaryColor.darken(amount: 0.4) : context.primaryColor.lighten(amount: 0.75);
   }
 
-  List<Widget> _overlays(BaseAsset asset, bool storageIndicator) {
+  List<Widget> _overlays(BaseAsset asset, TimelineConfig config, bool storageIndicator) {
     final typeIcons = [
-      if (asset.isVideo) _VideoIndicator(asset.duration),
-      if (asset.isMotionPhoto) const _TileOverlayIcon(Icons.motion_photos_on_rounded),
-      if (asset.isAnimatedImage) const _TileOverlayIcon(Icons.gif_rounded),
-      if (widget.showStackIndicator && asset is RemoteAsset && asset.stackId != null)
+      if (asset.isVideo && config.videoIndicator) _VideoIndicator(asset.duration),
+      if (asset.isMotionPhoto && config.livePhotoIndicator) const _TileOverlayIcon(Icons.motion_photos_on_rounded),
+      if (asset.isAnimatedImage && config.animatedImageIndicator) const _TileOverlayIcon(Icons.gif_rounded),
+      if (asset.isRaw && config.rawIndicator) const _TileOverlayIcon(Icons.raw_on_rounded),
+      if (widget.showStackIndicator && config.stackIndicator && asset is RemoteAsset && asset.stackId != null)
         const _TileOverlayIcon(Icons.burst_mode_rounded),
     ];
     return [
@@ -156,7 +158,7 @@ class _ThumbnailTileState extends ConsumerState<ThumbnailTile> with TickerProvid
             child: _TileOverlayIcon(Icons.cloud_done_outlined),
           ),
         },
-      if (asset.isFavorite) const Positioned(left: 10, bottom: 6, child: _TileOverlayIcon(Icons.favorite_rounded)),
+      if (asset.isFavorite && config.favoriteIndicator) const Positioned(left: 10, bottom: 6, child: _TileOverlayIcon(Icons.favorite_rounded)),
     ];
   }
 }
