@@ -814,6 +814,7 @@ select
   "asset_face"."imageWidth" as "oldWidth",
   "asset_face"."imageHeight" as "oldHeight",
   "asset"."type",
+  "asset"."libraryId",
   "asset"."originalPath",
   "asset_exif"."orientation" as "exifOrientation",
   (

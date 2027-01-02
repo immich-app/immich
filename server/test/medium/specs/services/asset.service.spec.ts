@@ -18,7 +18,7 @@ import { StorageRepository } from 'src/repositories/storage.repository.js';
 import { UserRepository } from 'src/repositories/user.repository.js';
 import { DB } from 'src/schema/index.js';
 import { AssetService } from 'src/services/asset.service.js';
-import { newMediumService } from 'test/medium.factory.js';
+import { newMediumService, openUnconfined } from 'test/medium.factory.js';
 import { factory } from 'test/small.factory.js';
 import { getKyselyDB } from 'test/utils.js';
 
@@ -208,6 +208,7 @@ describe(AssetService.name, () => {
     it('should copy sidecar file', async () => {
       const { sut, ctx } = setup();
       const storageRepo = ctx.getMock(StorageRepository);
+      storageRepo.open.mockImplementation(openUnconfined);
       const jobRepo = ctx.getMock(JobRepository);
 
       storageRepo.copyFile.mockResolvedValue();
@@ -232,7 +233,11 @@ describe(AssetService.name, () => {
 
       await sut.copy(auth, { sourceId: oldAsset.id, targetId: newAsset.id });
 
-      expect(storageRepo.copyFile).toHaveBeenCalledWith('/path/to/my/sidecar.xmp', `${newAsset.originalPath}.xmp`);
+      expect(storageRepo.copyFile).toHaveBeenCalledWith(
+        '/path/to/my/sidecar.xmp',
+        `${newAsset.originalPath}.xmp`,
+        undefined,
+      );
 
       expect(jobRepo.queue).toHaveBeenCalledWith({
         name: JobName.AssetExtractMetadata,

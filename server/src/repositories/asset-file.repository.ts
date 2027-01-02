@@ -12,6 +12,15 @@ export class AssetFileRepository {
     return this.db.selectFrom('asset_file').where('id', '=', id).selectAll().executeTakeFirst();
   }
 
+  getForDownload(id: string) {
+    return this.db
+      .selectFrom('asset_file')
+      .innerJoin('asset', 'asset.id', 'asset_file.assetId')
+      .where('asset_file.id', '=', id)
+      .select(['asset.libraryId', 'asset_file.path'])
+      .executeTakeFirst();
+  }
+
   search(dto: AssetFileSearchDto) {
     return this.db
       .selectFrom('asset_file')

@@ -114,6 +114,10 @@ export interface EnvData {
     metrics: Set<ImmichTelemetry>;
   };
 
+  library: {
+    unsafeSymlinks: boolean;
+  };
+
   storage: {
     ignoreMountCheckErrors: boolean;
     mediaLocation?: string;
@@ -382,6 +386,10 @@ const getEnv = (): EnvData => {
 
     setup: {
       allow: dto.IMMICH_ALLOW_SETUP ?? true,
+    },
+
+    library: {
+      unsafeSymlinks: dto.IMMICH_UNSAFE_SYMLINKS ?? false,
     },
 
     storage: {

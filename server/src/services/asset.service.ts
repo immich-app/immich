@@ -293,23 +293,28 @@ export class AssetService extends BaseService {
     sourceAsset,
     targetAsset,
   }: {
-    sourceAsset: { files: AssetFile[] };
-    targetAsset: { id: string; files: AssetFile[]; originalPath: string };
+    sourceAsset: { files: AssetFile[]; libraryId: string | null };
+    targetAsset: { id: string; files: AssetFile[]; libraryId: string | null; originalPath: string };
   }) {
     const { sidecarFile: sourceFile } = getAssetFiles(sourceAsset.files);
     if (!sourceFile?.path) {
       return;
     }
 
+    const targetPath = `${targetAsset.originalPath}.xmp`;
+    const targetRoot = await this.getLibraryRoot(targetAsset.libraryId, targetPath);
+    using source = await this.openFile(sourceAsset.libraryId, sourceFile.path);
+
     const { sidecarFile: targetFile } = getAssetFiles(targetAsset.files ?? []);
     if (targetFile?.path) {
-      await this.storageRepository.unlink(targetFile.path);
+      const root = await this.getLibraryRoot(targetAsset.libraryId, targetFile.path);
+      await this.storageRepository.unlink(targetFile.path, root);
     }
 
-    await this.storageRepository.copyFile(sourceFile.path, `${targetAsset.originalPath}.xmp`);
+    await this.storageRepository.copyFile(source.path, targetPath, targetRoot);
     await this.assetRepository.upsertFile({
       assetId: targetAsset.id,
-      path: `${targetAsset.originalPath}.xmp`,
+      path: targetPath,
       type: AssetFileType.Sidecar,
     });
     await this.jobRepository.queue({ name: JobName.AssetExtractMetadata, data: { id: targetAsset.id } });
@@ -405,7 +410,10 @@ export class AssetService extends BaseService {
       files.push(assetFiles.sidecarFile?.path, asset.originalPath);
     }
 
-    await this.jobRepository.queue({ name: JobName.FileDelete, data: { files: files.filter(Boolean) } });
+    await this.jobRepository.queue({
+      name: JobName.FileDelete,
+      data: { files: files.filter(Boolean), ...(asset.libraryId && { libraryId: asset.libraryId }) },
+    });
 
     return JobStatus.Success;
   }

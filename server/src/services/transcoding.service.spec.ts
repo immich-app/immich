@@ -9,6 +9,7 @@ import {
 import { TranscodingService } from 'src/services/transcoding.service.js';
 import { VIDEO_STREAM_SESSION_PK_CONSTRAINT } from 'src/utils/database.js';
 import { eiffelTower, mjpegAvi, train, waterfall } from 'test/fixtures/media.stub.js';
+import { factory } from 'test/small.factory.js';
 import { ServiceMocks, mockSpawn, newTestService } from 'test/utils.js';
 
 describe(TranscodingService.name, () => {
@@ -134,6 +135,53 @@ describe(TranscodingService.name, () => {
 
       expect(mocks.process.spawn).toHaveBeenCalledTimes(1);
       expect(mocks.process.spawn).toHaveBeenCalledWith('ffmpeg', expect.any(Array), expect.any(Object));
+    });
+
+    describe('with a library asset', () => {
+      const library = factory.library({ importPaths: ['/library'] });
+      const originalPath = '/library/video.mp4';
+
+      beforeEach(() => {
+        mocks.library.get.mockResolvedValue(library);
+        mocks.videoStream.getForTranscoding.mockResolvedValue({ ...eiffelTower, libraryId: library.id, originalPath });
+      });
+
+      it('keeps the original open until FFmpeg exits', async () => {
+        const close = vi.fn();
+        const process = mockSpawn(0, '', '');
+        const listeners: Array<() => void> = [];
+        vi.mocked(process.on).mockImplementation((event, listener) => {
+          if (event === 'exit') {
+            listeners.push(listener as () => void);
+          }
+          return process;
+        });
+        mocks.process.spawn.mockReturnValue(process);
+        mocks.storage.open.mockResolvedValue({ path: '/tmp/opened.mp4', [Symbol.dispose]: close });
+
+        await sut.onSegmentRequest({ sessionId, assetId, variantIndex: 0, segmentIndex: 0 });
+
+        expect(mocks.storage.open).toHaveBeenCalledWith(originalPath, '/library');
+        expect(mocks.process.spawn.mock.calls[0][1]).toContain('/tmp/opened.mp4');
+        expect(close).not.toHaveBeenCalled();
+
+        for (const listener of listeners) {
+          listener();
+        }
+        expect(close).toHaveBeenCalledTimes(1);
+      });
+
+      it('ends the session when the original cannot be opened', async () => {
+        mocks.storage.open.mockRejectedValue(new Error('EXDEV'));
+
+        await sut.onSegmentRequest({ sessionId, assetId, variantIndex: 0, segmentIndex: 0 });
+
+        expect(mocks.process.spawn).not.toHaveBeenCalled();
+        expect(mocks.websocket.serverSend).toHaveBeenCalledWith('HlsSessionResult', {
+          sessionId,
+          error: 'Asset is not available',
+        });
+      });
     });
 
     it('kills and respawns when the variant changes', async () => {

@@ -31,12 +31,14 @@ import { ServiceMocks, makeStream, newTestService } from 'test/utils.js';
 const forSidecarJob = (
   asset: {
     id?: string;
+    libraryId?: string | null;
     originalPath?: string;
     files?: { id: string; type: AssetFileType; path: string; isEdited: boolean }[];
   } = {},
 ) => {
   return {
     id: factory.uuid(),
+    libraryId: null,
     originalPath: '/path/to/IMG_123.jpg',
     files: [],
     ...asset,

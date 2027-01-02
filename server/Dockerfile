@@ -68,7 +68,7 @@ RUN --mount=type=cache,id=pnpm,target=/buildcache/pnpm-store \
 
 FROM plugin-sdk AS server
 
-COPY ./server/package.json ./server/package.json
+COPY ./server/package.json ./server/immich-walkrs-0.0.19-pr103.tgz ./server/
 COPY ./native/crates/native_core_node/package.json ./native/crates/native_core_node/package.json
 RUN --mount=type=cache,id=pnpm,target=/buildcache/pnpm-store pnpm --filter immich install --frozen-lockfile
 

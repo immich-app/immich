@@ -597,8 +597,8 @@ importers:
         specifier: ^0.8.1
         version: 0.8.1
       '@immich/walkrs':
-        specifier: 0.0.18
-        version: 0.0.18
+        specifier: file:immich-walkrs-0.0.19-pr103.tgz
+        version: file:server/immich-walkrs-0.0.19-pr103.tgz
       '@nestjs/bullmq':
         specifier: ^12.0.0
         version: 12.0.2(@nestjs/common@12.7.3(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@7.2.0))(@nestjs/core@12.7.3)(bullmq@6.7.16(ioredis@6.2.0(supports-color@7.2.0))(pg@8.23.1))
@@ -3233,8 +3233,9 @@ packages:
       '@sveltejs/kit': ^2.13.0 || ^3.0.0
       svelte: ^5.29.0
 
-  '@immich/walkrs@0.0.18':
-    resolution: {integrity: sha512-ih9/NmOlrkAEMYQ0hkbLVv/0kT4U4PhJonJTfE75kLu0ZA/+gVdYelS0NJdyM9cTtVDErrCsM/2SBIx17eN45Q==}
+  '@immich/walkrs@file:server/immich-walkrs-0.0.19-pr103.tgz':
+    resolution: {integrity: sha512-nYAWSXItJwswksq04Ai4sqS7qJoieWmeDHbzTOjS/m5bgXDFL0CaxO3g80GUOOuX2H0O2Cqu1E3EG/O7IYG6jg==, tarball: file:server/immich-walkrs-0.0.19-pr103.tgz}
+    version: 0.0.19-pr103
     engines: {pnpm: '>=10.0.0'}
 
   '@inquirer/ansi@2.1.0':
@@ -16484,7 +16485,7 @@ snapshots:
     transitivePeerDependencies:
       - zod
 
-  '@immich/walkrs@0.0.18': {}
+  '@immich/walkrs@file:server/immich-walkrs-0.0.19-pr103.tgz': {}
 
   '@inquirer/ansi@2.1.0': {}
 

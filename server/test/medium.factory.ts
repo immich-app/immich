@@ -478,6 +478,9 @@ export class SyncTestContext extends MediumTestContext<typeof SyncService> {
 }
 
 const mockDate = new Date('2024-06-01T12:00:00.000Z');
+
+export const openUnconfined = (path: string) => Promise.resolve({ path, [Symbol.dispose]: () => {} });
+
 const mockStats = {
   mtime: mockDate,
   atime: mockDate,
@@ -508,6 +511,7 @@ export class ExifTestContext extends MediumTestContext<typeof MetadataService> {
     this.getMock(EventRepository).emit.mockResolvedValue();
     this.getMock(MapRepository).reverseGeocode.mockResolvedValue({ country: null, state: null, city: null });
     this.getMock(StorageRepository).stat.mockResolvedValue(mockStats as Stats);
+    this.getMock(StorageRepository).open.mockImplementation(openUnconfined);
   }
 
   getMockStats() {
@@ -595,6 +599,7 @@ export class MetadataTestContext extends MediumTestContext<typeof MetadataServic
     storage.stat.mockImplementation((path) =>
       Promise.resolve({ ...mockStats, size: this.getFixture(path).size } as Stats),
     );
+    storage.open.mockImplementation(openUnconfined);
     storage.checkFileExists.mockResolvedValue(true);
     storage.readFile.mockImplementation((path, options) =>
       Promise.resolve(Buffer.from(`${path}:${options?.position}:${options?.length}`)),

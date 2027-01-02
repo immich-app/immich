@@ -24,13 +24,14 @@ export class AssetFileService extends BaseService {
 
   async download(auth: AuthDto, id: string) {
     await this.requireAccess({ auth, permission: Permission.AssetFileDownload, ids: [id] });
-    const file = await findOrFail(() => this.assetFileRepository.get(id), 'Asset file');
+    const file = await findOrFail(() => this.assetFileRepository.getForDownload(id), 'Asset file');
 
     return new ImmichFileResponse({
       path: file.path,
       fileName: getFileNameWithoutExtension(file.path) + getFilenameExtension(file.path),
       contentType: mimeTypes.lookup(file.path),
       cacheControl: CacheControl.PrivateWithCache,
+      opened: await this.openFile(file.libraryId, file.path),
     });
   }
 

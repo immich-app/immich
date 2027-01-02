@@ -1,8 +1,9 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { Insertable } from 'kysely';
+import { chunk } from 'lodash-es';
 import { R_OK } from 'node:constants';
 import path, { isAbsolute, parse } from 'node:path';
-import { JOBS_LIBRARY_PAGINATION_SIZE } from 'src/constants.js';
+import { JOBS_LIBRARY_OPEN_FILES, JOBS_LIBRARY_PAGINATION_SIZE } from 'src/constants.js';
 import { StorageCore } from 'src/cores/storage.core.js';
 import { OnEvent, OnJob } from 'src/decorators.js';
 import {
@@ -382,16 +383,18 @@ export class LibraryService extends BaseService {
     }
 
     const assetImports: Insertable<AssetTable>[] = [];
-    await Promise.all(
-      job.paths.map(async (path) => {
-        try {
-          const asset = await this.processEntity(path, library.ownerId, job.libraryId);
-          assetImports.push(asset);
-        } catch (error) {
-          this.logger.error(`Error processing ${path} for library ${job.libraryId}: ${error}`);
-        }
-      }),
-    );
+    for (const paths of chunk(job.paths, JOBS_LIBRARY_OPEN_FILES)) {
+      await Promise.all(
+        paths.map(async (path) => {
+          try {
+            const asset = await this.processEntity(path, library);
+            assetImports.push(asset);
+          } catch (error) {
+            this.logger.error(`Error processing ${path} for library ${job.libraryId}: ${error}`);
+          }
+        }),
+      );
+    }
 
     const assetIds = await this.assetRepository.createAll(assetImports);
 
@@ -517,9 +520,13 @@ export class LibraryService extends BaseService {
     return JobStatus.Success;
   }
 
-  private async processEntity(filePath: string, ownerId: string, libraryId: string) {
+  private async processEntity(
+    filePath: string,
+    { id: libraryId, ownerId, importPaths }: { id: string; ownerId: string; importPaths: string[] },
+  ) {
     const assetPath = path.normalize(filePath);
-    const stat = await this.storageRepository.stat(assetPath);
+    using opened = await this.storageRepository.open(assetPath, this.getImportRoot(importPaths, assetPath));
+    const stat = await this.storageRepository.stat(opened.path);
 
     return {
       ownerId,

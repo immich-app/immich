@@ -112,6 +112,11 @@ export class DownloadService extends BaseService {
         filename = `${name}+${count}${extension}`;
       }
 
+      if (asset.libraryId) {
+        zip.addFile(() => this.openFile(asset.libraryId, path), filename);
+        continue;
+      }
+
       let realpath = path;
       try {
         realpath = await this.storageRepository.realpath(path);

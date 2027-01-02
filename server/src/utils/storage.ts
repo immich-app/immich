@@ -1,5 +1,5 @@
 import { existsSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, resolve, sep } from 'node:path';
 
 const MEDIA_LOCATION_CANDIDATES = ['/data', '/usr/src/app/upload'];
 const MEDIA_LOCATION_FALLBACK = '/usr/src/app/upload';
@@ -23,6 +23,12 @@ export const detectMediaLocation = (mediaLocation: string | undefined, exists: (
 
   return MEDIA_LOCATION_FALLBACK;
 };
+
+export const getImportFolder = (path: string, importPaths: string[]): string | undefined =>
+  importPaths
+    .map((importPath) => resolve(importPath))
+    .filter((folder) => path.startsWith(folder.endsWith(sep) ? folder : folder + sep))
+    .sort((a, b) => a.length - b.length)[0];
 
 export const getBackupsStatePath = (mediaLocation: string | undefined): string => {
   if (mediaLocation) {

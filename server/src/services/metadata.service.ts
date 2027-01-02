@@ -134,6 +134,8 @@ type Dates = {
   localDateTime: Date;
 };
 
+const UNREADABLE_FILE_ERRORS: ReadonlySet<string | undefined> = new Set(['ENOENT', 'EACCES', 'EXDEV', 'EINVAL']);
+
 @Injectable()
 export class MetadataService extends BaseService {
   @OnEvent({ name: 'AppBootstrap', workers: [ImmichWorker.Microservices] })
@@ -236,12 +238,13 @@ export class MetadataService extends BaseService {
       return;
     }
 
+    using original = await this.openFile(asset.libraryId, asset.originalPath);
     const isRaw = asset.type === AssetType.Image && mimeTypes.isRaw(asset.originalPath);
     const [exifResult, stats, dimensions] = await Promise.all([
-      this.getExifTags(asset),
-      this.storageRepository.stat(asset.originalPath),
+      this.getExifTags(asset, original.path),
+      this.storageRepository.stat(original.path),
       // The EXIF dimensions of RAW files are unreliable as they can hold the size of a preview or padding
-      isRaw ? this.mediaRepository.getImageMetadata(asset.originalPath).catch(() => null) : null,
+      isRaw ? this.mediaRepository.getImageMetadata(original.path).catch(() => null) : null,
     ]);
     const { tags: exifTags, audio, video, packets, format } = exifResult;
     this.logger.verbose('Exif Tags', exifTags);
@@ -402,7 +405,7 @@ export class MetadataService extends BaseService {
     );
 
     if (this.isMotionPhoto(asset, exifTags)) {
-      tasks.push(() => this.applyMotionPhotos(asset, exifTags, dates, stats));
+      tasks.push(() => this.applyMotionPhotos(asset, original.path, exifTags, dates, stats));
     }
 
     if (isFaceImportEnabled(metadata) && this.hasTaggedFaces(exifTags)) {
@@ -444,7 +447,7 @@ export class MetadataService extends BaseService {
 
     let sidecarPath = null;
     for (const candidate of this.getSidecarCandidates(asset)) {
-      const isExists = await this.storageRepository.checkFileExists(candidate, constants.R_OK);
+      const isExists = await this.isReadable(asset.libraryId, candidate);
       if (!isExists) {
         continue;
       }
@@ -529,7 +532,8 @@ export class MetadataService extends BaseService {
       return JobStatus.Skipped;
     }
 
-    await this.metadataRepository.writeTags(sidecarPath, exif);
+    const root = await this.getLibraryRoot(asset.libraryId, sidecarPath);
+    await this.storageRepository.edit(sidecarPath, (path) => this.metadataRepository.writeTags(path, exif), root);
 
     if (asset.files.length === 0) {
       await this.assetRepository.upsertFile({ assetId: id, type: AssetFileType.Sidecar, path: sidecarPath });
@@ -538,6 +542,29 @@ export class MetadataService extends BaseService {
     await this.assetRepository.unlockProperties(asset.id, lockedProperties);
 
     return JobStatus.Success;
+  }
+
+  private async isReadable(libraryId: string | null, path: string) {
+    try {
+      using file = await this.openFile(libraryId, path);
+      return await this.storageRepository.checkFileExists(file.path, constants.R_OK);
+    } catch (error) {
+      if (!UNREADABLE_FILE_ERRORS.has((error as NodeJS.ErrnoException)?.code)) {
+        throw error;
+      }
+
+      this.logger.debug(`Unable to open ${path}: ${error}`);
+      return false;
+    }
+  }
+
+  private async openSidecar(libraryId: string | null, path: string) {
+    try {
+      return await this.openFile(libraryId, path);
+    } catch (error) {
+      this.logger.warn(`Unable to open sidecar ${path}: ${error}`);
+      return null;
+    }
   }
 
   private getSidecarCandidates({ files, originalPath }: { files: AssetFile[]; originalPath: string }) {
@@ -560,14 +587,18 @@ export class MetadataService extends BaseService {
     return candidates;
   }
 
-  private async getExifTags(asset: { originalPath: string; files: AssetFile[]; type: AssetType }) {
+  private async getExifTags(
+    asset: { originalPath: string; files: AssetFile[]; type: AssetType; libraryId: string | null },
+    input: string,
+  ) {
     const { sidecarFile } = getAssetFiles(asset.files);
+    using sidecar = sidecarFile ? await this.openSidecar(asset.libraryId, sidecarFile.path) : null;
     const shouldProbe = asset.type === AssetType.Video || asset.originalPath.toLowerCase().endsWith('.gif');
 
     const [mediaTags, sidecarTags, videoResult] = await Promise.all([
-      this.metadataRepository.readTags(asset.originalPath),
-      sidecarFile ? this.metadataRepository.readTags(sidecarFile.path) : null,
-      shouldProbe ? this.getVideoTags(asset.originalPath) : null,
+      this.metadataRepository.readTags(input),
+      sidecar ? this.metadataRepository.readTags(sidecar.path) : null,
+      shouldProbe ? this.getVideoTags(input) : null,
     ]);
 
     // prefer dates from sidecar tags
@@ -661,7 +692,7 @@ export class MetadataService extends BaseService {
     return asset.type === AssetType.Image && !!(tags.MotionPhoto || tags.MicroVideo);
   }
 
-  private async applyMotionPhotos(asset: Asset, tags: ImmichTags, dates: Dates, stats: Stats) {
+  private async applyMotionPhotos(asset: Asset, input: string, tags: ImmichTags, dates: Dates, stats: Stats) {
     const isMotionPhoto = tags.MotionPhoto;
     const isMicroVideo = tags.MicroVideo;
     const videoOffset = tags.MicroVideoOffset;
@@ -700,11 +731,11 @@ export class MetadataService extends BaseService {
       // Samsung MotionPhoto video extraction
       //     HEIC-encoded
       if (hasMotionPhotoVideo) {
-        video = await this.metadataRepository.extractBinaryTag(asset.originalPath, 'MotionPhotoVideo');
+        video = await this.metadataRepository.extractBinaryTag(input, 'MotionPhotoVideo');
       }
       //     JPEG-encoded; HEIC also contains these tags, so this conditional must come second
       else if (hasEmbeddedVideoFile) {
-        video = await this.metadataRepository.extractBinaryTag(asset.originalPath, 'EmbeddedVideoFile');
+        video = await this.metadataRepository.extractBinaryTag(input, 'EmbeddedVideoFile');
       }
       // Default video extraction
       else {
@@ -715,7 +746,7 @@ export class MetadataService extends BaseService {
           return;
         }
 
-        video = await this.storageRepository.readFile(asset.originalPath, {
+        video = await this.storageRepository.readFile(input, {
           buffer: Buffer.alloc(length),
           position,
           length,

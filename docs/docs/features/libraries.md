@@ -35,7 +35,7 @@ Sometimes, an external library will not scan correctly. This can happen if Immic
 - In the docker-compose file, are the volumes mounted correctly?
 - Are the volumes also mounted to any worker containers?
 - Are the import paths set correctly, and do they match the path set in docker-compose file?
-- Make sure you don't use symlinks in your import libraries, and that you aren't linking across Docker mounts.
+- Make sure you don't use symlinks in your import libraries, and that you aren't linking across Docker mounts. On Linux 5.6 or newer, Immich refuses to open files through a symlink that leads out of the library.
 - Are the permissions set correctly?
 - Make sure you are using forward slashes (`/`) and not backward slashes.
 
