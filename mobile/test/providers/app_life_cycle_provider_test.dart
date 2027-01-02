@@ -5,9 +5,12 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:immich_mobile/constants/enums.dart';
 import 'package:immich_mobile/domain/models/config/app_config.dart';
+import 'package:immich_mobile/domain/models/config/backup_config.dart';
 import 'package:immich_mobile/domain/models/log.model.dart';
+import 'package:immich_mobile/domain/models/store.model.dart';
 import 'package:immich_mobile/domain/services/device_permission.service.dart';
 import 'package:immich_mobile/domain/services/log.service.dart';
+import 'package:immich_mobile/domain/services/store.service.dart';
 import 'package:immich_mobile/models/auth/auth_state.model.dart';
 import 'package:immich_mobile/models/server_info/server_version.model.dart';
 import 'package:immich_mobile/providers/app_life_cycle.provider.dart';
@@ -25,6 +28,7 @@ import 'package:immich_mobile/utils/upload_speed_calculator.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:permission_handler/permission_handler.dart';
 
+import '../fixtures/user.stub.dart';
 import '../infrastructure/repository.mock.dart';
 import '../repository.mocks.dart';
 import '../service.mocks.dart';
@@ -80,6 +84,11 @@ class TestWebsocketNotifier extends WebsocketNotifier {
 
 class TestDriftBackupNotifier extends BackupNotifier {
   TestDriftBackupNotifier() : super(MockForegroundUploadService(), MockBackgroundUploadService(), UploadSpeedManager());
+
+  int startCount = 0;
+
+  @override
+  Future<void> startForegroundBackup(String userId) async => startCount++;
 }
 
 class TestNotificationPermissionNotifier extends NotificationPermissionNotifier {
@@ -96,6 +105,7 @@ class TestGalleryPermissionNotifier extends GalleryPermissionNotifier {
 
 void main() {
   late LogService logService;
+  late StoreService storeService;
   late Completer<ServerVersion?> serverVersion;
   late MockServerInfoService serverInfoService;
   late MockBackgroundWorkerLockService lockService;
@@ -103,6 +113,8 @@ void main() {
   late MockBackgroundSyncManager backgroundSync;
   late ProviderContainer container;
   late TestWebsocketNotifier websocket;
+  late TestDriftBackupNotifier backup;
+  late AppConfig appConfig;
   late AppLifeCycleNotifier lifeCycle;
   late Future<void> resume;
   late int serverVersionCount;
@@ -121,9 +133,15 @@ void main() {
       storeService: MockStoreService(),
       shouldBuffer: false,
     );
+    final storeRepository = MockStoreRepository();
+    when(() => storeRepository.getAll()).thenAnswer((_) async => [StoreDto(StoreKey.currentUser, UserStub.admin)]);
+    storeService = await StoreService.init(storeRepository: storeRepository, listenUpdates: false);
   });
 
-  tearDownAll(() => logService.dispose());
+  tearDownAll(() async {
+    await storeService.dispose();
+    await logService.dispose();
+  });
 
   setUp(() {
     serverVersion = Completer<ServerVersion?>();
@@ -133,6 +151,8 @@ void main() {
     backgroundSync = MockBackgroundSyncManager();
     serverVersionCount = 0;
     memoryLaneBuilds = 0;
+    backup = TestDriftBackupNotifier();
+    appConfig = defaultConfig;
 
     when(() => serverInfoService.getServerVersion()).thenAnswer((_) {
       serverVersionCount++;
@@ -145,6 +165,8 @@ void main() {
     when(() => backgroundSync.syncLocal(full: any(named: 'full'))).thenAnswer((_) async => true);
     when(() => backgroundSync.syncRemote()).thenAnswer((_) async => true);
     when(() => backgroundSync.hashAssets()).thenAnswer((_) async {});
+    when(() => backgroundSync.syncCloudIds()).thenAnswer((_) async {});
+    when(() => backgroundSync.syncLinkedAlbum()).thenAnswer((_) async {});
 
     container = ProviderContainer(
       overrides: [
@@ -153,11 +175,11 @@ void main() {
         websocketProvider.overrideWith((ref) {
           return websocket = TestWebsocketNotifier(ref);
         }),
-        backupProvider.overrideWith((_) => TestDriftBackupNotifier()),
+        backupProvider.overrideWith((_) => backup),
         backgroundWorkerLockServiceProvider.overrideWithValue(lockService),
         backgroundWorkerFgServiceProvider.overrideWithValue(fgService),
         backgroundSyncProvider.overrideWithValue(backgroundSync),
-        appConfigProvider.overrideWithValue(defaultConfig),
+        appConfigProvider.overrideWith((_) => appConfig),
         notificationPermissionProvider.overrideWith((_) => TestNotificationPermissionNotifier()),
         galleryPermissionNotifier.overrideWith((_) => TestGalleryPermissionNotifier()),
         memoryLaneProvider.overrideWith((_) {
@@ -250,6 +272,112 @@ void main() {
     expect(serverVersionCount, 2);
     expect(websocket.disconnectCount, 2);
     expect(websocket.connectCount, 1);
+  });
+
+  Future<void> resumeUntilRemoteSync(Completer<bool> remoteSync) async {
+    appConfig = const AppConfig(backup: BackupConfig(enabled: true, syncAlbums: true));
+    when(() => backgroundSync.syncRemote()).thenAnswer((_) => remoteSync.future);
+    websocket.throwOnConnect = false;
+    serverVersion.complete();
+    await startResume();
+    await untilCalled(() => backgroundSync.syncRemote());
+  }
+
+  test('hashing and backup run on Android when the app is inactive as the sync finishes', () async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.android;
+    final remoteSync = Completer<bool>();
+    await resumeUntilRemoteSync(remoteSync);
+
+    lifeCycle.handleAppInactivity();
+    remoteSync.complete(true);
+    await resume;
+
+    verify(() => backgroundSync.hashAssets()).called(1);
+    verify(() => backgroundSync.syncLinkedAlbum()).called(1);
+    expect(backup.startCount, 2);
+  });
+
+  test('backup waits on iOS until the app is resumed when the sync finishes while inactive', () async {
+    final remoteSync = Completer<bool>();
+    await resumeUntilRemoteSync(remoteSync);
+
+    lifeCycle.handleAppInactivity();
+    remoteSync.complete(true);
+    await resume;
+
+    verify(() => backgroundSync.hashAssets()).called(1);
+    verify(() => backgroundSync.syncCloudIds()).called(1);
+    verify(() => backgroundSync.syncLinkedAlbum()).called(1);
+    expect(backup.startCount, 0);
+
+    await lifeCycle.handleAppResume();
+    expect(backup.startCount, 1);
+    verify(() => backgroundSync.syncRemote()).called(1);
+
+    lifeCycle.handleAppInactivity();
+    await lifeCycle.handleAppResume();
+    expect(backup.startCount, 1);
+  });
+
+  test('deferred backup starts on iOS while hashing is still running', () async {
+    final remoteSync = Completer<bool>();
+    final hashing = Completer<void>();
+    when(() => backgroundSync.hashAssets()).thenAnswer((_) => hashing.future);
+    await resumeUntilRemoteSync(remoteSync);
+
+    lifeCycle.handleAppInactivity();
+    remoteSync.complete(true);
+    await untilCalled(() => backgroundSync.hashAssets());
+    expect(backup.startCount, 0);
+
+    unawaited(lifeCycle.handleAppResume());
+    await Future<void>.delayed(Duration.zero);
+    expect(backup.startCount, 1);
+
+    hashing.complete();
+    await resume;
+    expect(backup.startCount, 2);
+  });
+
+  test('deferred backup is dropped on iOS when the app is paused', () async {
+    final remoteSync = Completer<bool>();
+    await resumeUntilRemoteSync(remoteSync);
+
+    lifeCycle.handleAppInactivity();
+    remoteSync.complete(true);
+    await resume;
+    await lifeCycle.handleAppPause();
+    expect(backup.startCount, 0);
+
+    when(() => backgroundSync.syncRemote()).thenAnswer((_) async => false);
+    await lifeCycle.handleAppResume();
+    expect(backup.startCount, 0);
+  });
+
+  test('hashing runs when the app is inactive as the sync fails', () async {
+    final remoteSync = Completer<bool>();
+    await resumeUntilRemoteSync(remoteSync);
+
+    lifeCycle.handleAppInactivity();
+    remoteSync.complete(false);
+    await resume;
+
+    verify(() => backgroundSync.hashAssets()).called(1);
+    expect(backup.startCount, 0);
+  });
+
+  test('hashing and backup do not run when the app is paused as the sync finishes', () async {
+    final remoteSync = Completer<bool>();
+    await resumeUntilRemoteSync(remoteSync);
+
+    await lifeCycle.handleAppPause();
+    remoteSync.complete(true);
+    await resume;
+
+    verifyNever(() => backgroundSync.hashAssets());
+    verifyNever(() => backgroundSync.syncCloudIds());
+    verifyNever(() => backgroundSync.syncLinkedAlbum());
+    expect(backup.startCount, 0);
   });
 
   test('resume re-queries the memory lane', () async {
