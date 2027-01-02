@@ -65,7 +65,10 @@ class SyncApiRepository {
           SyncRequestType.peopleV1,
           serverVersion.supports(.syncAssetFacesV3) ? SyncRequestType.assetFacesV3 : SyncRequestType.assetFacesV2,
           SyncRequestType.assetOcrV1,
-          if (serverVersion.supportsSyncPendingReset) SyncRequestType.pendingResetV1,
+          if (serverVersion.supportsSyncPendingResetV2)
+            SyncRequestType.pendingResetV2
+          else if (serverVersion.supportsSyncPendingReset)
+            SyncRequestType.pendingResetV1,
         ],
       ).toJson(),
     );

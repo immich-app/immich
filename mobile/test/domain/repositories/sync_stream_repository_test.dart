@@ -14,6 +14,8 @@ import 'package:immich_mobile/infrastructure/repositories/sync_stream.repository
 import 'package:immich_mobile/utils/datetime_helpers.dart';
 import 'package:openapi/api.dart';
 
+import '../../fixtures/sync_stream.stub.dart';
+
 SyncUserV1 _createUser({String id = 'user-1'}) {
   return SyncUserV1(
     id: id,
@@ -472,6 +474,37 @@ void main() {
       expect(removedRows, isEmpty);
       final keepRows = await (db.assetOcrEntity.select()..where((t) => t.assetId.equals(known2.id))).get();
       expect(keepRows, hasLength(1));
+    });
+  });
+
+  group('SyncStreamRepository - resetAssetFacesV3()', () {
+    test('removes all faces and leaves people and remote assets', () async {
+      await sut.updateUsersV1([_createUser()]);
+      await sut.updateAssetsV1([_createAsset(id: 'asset-1', checksum: 'AAA', fileName: 'a.jpg')]);
+      await sut.updatePeopleV1([
+        SyncPersonV1(
+          birthDate: null,
+          color: null,
+          createdAt: DateTime(2024, 1, 1),
+          faceAssetId: 'face-1',
+          id: 'person-1',
+          isFavorite: false,
+          isHidden: false,
+          name: 'Person',
+          ownerId: 'user-1',
+          updatedAt: DateTime(2024, 1, 1),
+        ),
+      ]);
+      await sut.updateAssetFacesV3([
+        for (final id in ['face-1', 'face-2']) SyncStreamStub.assetFaceV3(id).data as SyncAssetFaceV3,
+      ]);
+      expect(await db.assetFaceEntity.select().get(), hasLength(2));
+
+      await sut.resetAssetFacesV3();
+
+      expect(await db.assetFaceEntity.select().get(), isEmpty);
+      expect(await db.personEntity.select().get(), hasLength(1));
+      expect(await db.remoteAssetEntity.select().get(), hasLength(1));
     });
   });
 

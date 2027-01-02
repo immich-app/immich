@@ -949,6 +949,16 @@ class SyncStreamRepository extends DatabaseAccessor<Drift> with $SyncStreamRepos
     }
   }
 
+  Future<void> resetAssetFacesV3() async {
+    _logger.fine("resetAssetFacesV3 received. Resetting face entities");
+    try {
+      await _db.assetFaceEntity.deleteAll();
+    } catch (error, stack) {
+      _logger.severe('Error: resetAssetFacesV3', error, stack);
+      rethrow;
+    }
+  }
+
   Future<void> resetAssetOcrV1() async {
     _logger.fine("resetAssetOcrV1 received. Resetting OCR entities");
     try {
