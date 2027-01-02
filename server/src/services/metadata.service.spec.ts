@@ -1932,6 +1932,68 @@ describe(MetadataService.name, () => {
       );
     });
 
+    it('should not use the orientation from a sidecar for non-raw images', async () => {
+      const asset = AssetFactory.from({ originalFileName: 'IMG_123.jpg' })
+        .file({ type: AssetFileType.Sidecar })
+        .build();
+      mocks.assetJob.getForMetadataExtraction.mockResolvedValue(getForMetadataExtraction(asset));
+      mockReadTags(
+        { ImageWidth: 4000, ImageHeight: 6000, Orientation: ExifOrientation.Horizontal },
+        { Orientation: ExifOrientation.Rotate270CW, Rating: 3 },
+      );
+
+      await sut.handleMetadataExtraction({ id: asset.id });
+      expect(mocks.asset.upsertExif).toHaveBeenCalledWith(
+        expect.objectContaining({
+          exif: expect.objectContaining({ orientation: String(ExifOrientation.Horizontal), rating: 3 }),
+        }),
+      );
+      expect(mocks.asset.update).toHaveBeenCalledWith(expect.objectContaining({ width: 4000, height: 6000 }));
+    });
+
+    it.each([undefined, 'CR3'])(
+      'should use the orientation from a sidecar for raw images (SidecarForExtension: %s)',
+      async (sidecarForExtension) => {
+        const asset = AssetFactory.from({ originalFileName: 'IMG_123.cr3' })
+          .file({ type: AssetFileType.Sidecar })
+          .build();
+        mocks.assetJob.getForMetadataExtraction.mockResolvedValue(getForMetadataExtraction(asset));
+        mocks.media.getImageMetadata.mockResolvedValue({ width: 6000, height: 4000 });
+        mockReadTags(
+          { Orientation: ExifOrientation.Horizontal },
+          { Orientation: ExifOrientation.Rotate270CW, SidecarForExtension: sidecarForExtension },
+        );
+
+        await sut.handleMetadataExtraction({ id: asset.id });
+        expect(mocks.asset.upsertExif).toHaveBeenCalledWith(
+          expect.objectContaining({
+            exif: expect.objectContaining({ orientation: String(ExifOrientation.Rotate270CW) }),
+          }),
+        );
+        expect(mocks.asset.update).toHaveBeenCalledWith(expect.objectContaining({ width: 4000, height: 6000 }));
+      },
+    );
+
+    it('should not use the orientation from a sidecar written for another file extension', async () => {
+      const asset = AssetFactory.from({ originalFileName: 'IMG_123.dng' })
+        .file({ type: AssetFileType.Sidecar })
+        .build();
+      mocks.assetJob.getForMetadataExtraction.mockResolvedValue(getForMetadataExtraction(asset));
+      mocks.media.getImageMetadata.mockResolvedValue({ width: 6000, height: 4000 });
+      mockReadTags(
+        { Orientation: ExifOrientation.Horizontal },
+        { Orientation: ExifOrientation.Rotate270CW, SidecarForExtension: 'cr3' },
+      );
+
+      await sut.handleMetadataExtraction({ id: asset.id });
+      expect(mocks.asset.upsertExif).toHaveBeenCalledWith(
+        expect.objectContaining({
+          exif: expect.objectContaining({ orientation: String(ExifOrientation.Horizontal) }),
+        }),
+      );
+      expect(mocks.asset.update).toHaveBeenCalledWith(expect.objectContaining({ width: 6000, height: 4000 }));
+    });
+
     it('should take the dimensions of a raw image from the decoder', async () => {
       const asset = AssetFactory.create({ originalPath: '/data/library/DSC00379.arw' });
       mocks.assetJob.getForMetadataExtraction.mockResolvedValue(getForMetadataExtraction(asset));
