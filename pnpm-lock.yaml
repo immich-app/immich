@@ -189,8 +189,6 @@ overrides:
 
 packageExtensionsChecksum: sha256-W6pFzyf+6QXnV91iA6oob0OGVkergPXDN1afLgoF53k=
 
-pnpmfileChecksum: sha256-un98do36L0wZyqsjcLozQ3YUadCAn2yz5bXcBbOuyDA=
-
 importers:
 
   .:
@@ -1036,8 +1034,8 @@ importers:
         specifier: ^1.6.16
         version: 1.7.5
       intl-messageformat:
-        specifier: ^12.0.0
-        version: 12.2.1
+        specifier: ^13.0.0
+        version: 13.0.0
       justified-layout:
         specifier: ^4.1.0
         version: 4.1.0
@@ -9046,8 +9044,8 @@ packages:
   intl-messageformat@10.7.18:
     resolution: {integrity: sha512-m3Ofv/X/tV8Y3tHXLohcuVuhWKo7BBq62cqY15etqmLxg2DZ34AGGgQDeR+SCta2+zICb1NX83af0GJmbQ1++g==}
 
-  intl-messageformat@12.2.1:
-    resolution: {integrity: sha512-GvlBHj5Blu0ro39QT/QEbX3I23GAYvDh9/B+l33NnXjmYe/UoqFgZjNZoqPa6QdWwAliP/i27y5JeKjFkqlbRA==}
+  intl-messageformat@13.0.0:
+    resolution: {integrity: sha512-vsGvnD+9LZNd069hpMX8kOQKFQLcoRoFhnO9bTtDUIG1oaBN1/zhk2XxmDZaEZKO0VTazCfB3MK3P6YL7B3Qrg==}
 
   invariant@2.2.4:
     resolution: {integrity: sha512-phJfQVBuaJM5raOpJjSfkiD6BpbCE4Ns//LaXl6wGYtUBY83nWS6Rf9tXm2e8VaK60JEjYldbPif/A2B1C2gNA==}
@@ -22190,18 +22188,19 @@ snapshots:
   exiftool-vendored.exe@13.69.0:
     optional: true
 
-  exiftool-vendored.pl@13.69.0: {}
+  exiftool-vendored.pl@13.69.0:
+    optional: true
 
   exiftool-vendored@39.6.0:
     dependencies:
       '@photostructure/tz-lookup': 11.8.0
       '@types/luxon': 3.7.6
       batch-cluster: 19.6.0
-      exiftool-vendored.pl: 13.69.0
       he: 1.2.0
       luxon: 3.7.2
     optionalDependencies:
       exiftool-vendored.exe: 13.69.0
+      exiftool-vendored.pl: 13.69.0
 
   expand-template@2.0.3: {}
 
@@ -23130,7 +23129,7 @@ snapshots:
       '@formatjs/icu-messageformat-parser': 2.11.4
       tslib: 2.9.1
 
-  intl-messageformat@12.2.1:
+  intl-messageformat@13.0.0:
     dependencies:
       '@formatjs/fast-memoize': 3.1.8
       '@formatjs/icu-messageformat-parser': 3.5.23
