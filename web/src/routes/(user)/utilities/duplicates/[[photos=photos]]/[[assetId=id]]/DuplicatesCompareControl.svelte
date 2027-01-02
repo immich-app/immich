@@ -15,7 +15,7 @@
   import { type AssetResponseDto } from '@immich/sdk';
   import { Button, Icon, shortcuts } from '@immich/ui';
   import { mdiCheck, mdiChevronDown, mdiChevronUp, mdiImageMultipleOutline, mdiTrashCanOutline } from '@mdi/js';
-  import { onDestroy, onMount } from 'svelte';
+  import { onMount } from 'svelte';
   import { t } from 'svelte-i18n';
   import { SvelteSet } from 'svelte/reactivity';
   import DuplicateAsset from './DuplicateAsset.svelte';
@@ -50,10 +50,6 @@
     if (assets.length > 0) {
       selectedAssetIds.add(assets[0].id);
     }
-  });
-
-  onDestroy(() => {
-    assetViewerManager.showAssetViewer(false);
   });
 
   const onRandom = async () => {

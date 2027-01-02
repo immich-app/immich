@@ -362,4 +362,19 @@ test.describe('detail panel', () => {
     await expect(app.viewer.unfavoriteButton).toBeVisible();
     expect(api.updateAsset).toHaveBeenCalledWith({ params: { id: asset.id }, body: { isFavorite: true } });
   });
+
+  test('going back from the duplicates utility shows the asset again', async ({ page, data, app }) => {
+    const [asset, duplicate] = data.addTimeline({ years: 1 });
+    data.addDuplicates([asset, duplicate]);
+    await page.goto(Route.photos());
+    await app.timeline.thumbnail(asset).click();
+    await app.viewer.waitForAsset(asset);
+
+    await app.viewer.infoButton.click();
+    await app.viewer.duplicatesLink.click();
+    await expect(page).toHaveURL(Route.duplicatesUtility({ duplicateId: asset.duplicateId! }));
+    await page.goBack();
+
+    await app.viewer.waitForAsset(asset);
+  });
 });

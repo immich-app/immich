@@ -2,6 +2,8 @@
 
 Immich comes with a duplicates utility to help you detect assets that look visually similar. The duplicate detection feature relies on machine learning and is enabled by default. For more information about when the duplicate detection job runs, see [Jobs and Workers](/administration/jobs-workers). Once an asset has been processed and added to a duplicate group, it becomes available to review in the "Review duplicates" utility, which can be found [here](https://my.immich.app/utilities/duplicates).
 
+The info panel of the asset viewer also shows when an asset is part of a duplicate group, and whether it is the version Immich suggests to keep or a likely duplicate of another asset. Clicking it opens that group in the duplicates utility.
+
 ## Reviewing duplicates
 
 The review duplicates page allows the user to individually select which assets should be kept and which ones should be trashed. When more than one asset is kept, there is an option to automatically put the kept assets into a stack.

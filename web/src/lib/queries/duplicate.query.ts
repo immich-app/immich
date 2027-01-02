@@ -9,6 +9,12 @@ export const getAssetDuplicatesQuery = () =>
     queryFn: ({ signal }) => getAssetDuplicates({ signal }),
   });
 
+export const getDuplicateQuery = (duplicateId?: string | null) =>
+  queryOptions({
+    ...getAssetDuplicatesQuery(),
+    select: (duplicates) => duplicates.find((group) => group.duplicateId === duplicateId),
+  });
+
 export const removeDuplicateGroups = (ids: string[]) => {
   const removed = new Set(ids);
   queryClient.setQueryData(getAssetDuplicatesQuery().queryKey, (duplicates) =>
