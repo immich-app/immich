@@ -227,7 +227,7 @@ dependencies = [
 name = "codecs"
 version = "0.1.0"
 dependencies = [
- "jxl 0.8.0 (git+https://github.com/libjxl/jxl-rs?rev=bb59aeef1314b6e79e4e371864a510e8c8ba734c)",
+ "jxl 0.9.0",
  "libc",
  "moxcms 0.9.3",
  "mp4parse",
@@ -687,41 +687,31 @@ dependencies = [
 [[package]]
 name = "jxl"
 version = "0.8.0"
-source = "git+https://github.com/libjxl/jxl-rs?rev=bb59aeef1314b6e79e4e371864a510e8c8ba734c#bb59aeef1314b6e79e4e371864a510e8c8ba734c"
-dependencies = [
- "array-init",
- "byteorder",
- "jxl_macros 0.8.0 (git+https://github.com/libjxl/jxl-rs?rev=bb59aeef1314b6e79e4e371864a510e8c8ba734c)",
- "jxl_simd 0.8.0 (git+https://github.com/libjxl/jxl-rs?rev=bb59aeef1314b6e79e4e371864a510e8c8ba734c)",
- "jxl_transforms 0.8.0 (git+https://github.com/libjxl/jxl-rs?rev=bb59aeef1314b6e79e4e371864a510e8c8ba734c)",
- "num-derive 0.5.1",
- "num-traits",
- "thiserror",
-]
-
-[[package]]
-name = "jxl"
-version = "0.8.0"
 source = "git+https://github.com/libjxl/jxl-rs?rev=ec28da9a904112d1838a0a838a054c61e8d9cea2#ec28da9a904112d1838a0a838a054c61e8d9cea2"
 dependencies = [
  "array-init",
  "byteorder",
- "jxl_macros 0.8.0 (git+https://github.com/libjxl/jxl-rs?rev=ec28da9a904112d1838a0a838a054c61e8d9cea2)",
- "jxl_simd 0.8.0 (git+https://github.com/libjxl/jxl-rs?rev=ec28da9a904112d1838a0a838a054c61e8d9cea2)",
- "jxl_transforms 0.8.0 (git+https://github.com/libjxl/jxl-rs?rev=ec28da9a904112d1838a0a838a054c61e8d9cea2)",
+ "jxl_macros 0.8.0",
+ "jxl_simd 0.8.0",
+ "jxl_transforms 0.8.0",
  "num-derive 0.4.2",
  "num-traits",
  "thiserror",
 ]
 
 [[package]]
-name = "jxl_macros"
-version = "0.8.0"
-source = "git+https://github.com/libjxl/jxl-rs?rev=bb59aeef1314b6e79e4e371864a510e8c8ba734c#bb59aeef1314b6e79e4e371864a510e8c8ba734c"
+name = "jxl"
+version = "0.9.0"
+source = "git+https://github.com/libjxl/jxl-rs?rev=dcd353942172abf3687db18eca65c25bf3e10752#dcd353942172abf3687db18eca65c25bf3e10752"
 dependencies = [
- "proc-macro2",
- "quote",
- "syn 3.0.4",
+ "array-init",
+ "byteorder",
+ "jxl_macros 0.9.0",
+ "jxl_simd 0.9.0",
+ "jxl_transforms 0.9.0",
+ "num-derive 0.5.1",
+ "num-traits",
+ "thiserror",
 ]
 
 [[package]]
@@ -735,9 +725,14 @@ dependencies = [
 ]
 
 [[package]]
-name = "jxl_simd"
-version = "0.8.0"
-source = "git+https://github.com/libjxl/jxl-rs?rev=bb59aeef1314b6e79e4e371864a510e8c8ba734c#bb59aeef1314b6e79e4e371864a510e8c8ba734c"
+name = "jxl_macros"
+version = "0.9.0"
+source = "git+https://github.com/libjxl/jxl-rs?rev=dcd353942172abf3687db18eca65c25bf3e10752#dcd353942172abf3687db18eca65c25bf3e10752"
+dependencies = [
+ "proc-macro2",
+ "quote",
+ "syn 3.0.4",
+]
 
 [[package]]
 name = "jxl_simd"
@@ -745,19 +740,24 @@ version = "0.8.0"
 source = "git+https://github.com/libjxl/jxl-rs?rev=ec28da9a904112d1838a0a838a054c61e8d9cea2#ec28da9a904112d1838a0a838a054c61e8d9cea2"
 
 [[package]]
+name = "jxl_simd"
+version = "0.9.0"
+source = "git+https://github.com/libjxl/jxl-rs?rev=dcd353942172abf3687db18eca65c25bf3e10752#dcd353942172abf3687db18eca65c25bf3e10752"
+
+[[package]]
 name = "jxl_transforms"
 version = "0.8.0"
-source = "git+https://github.com/libjxl/jxl-rs?rev=bb59aeef1314b6e79e4e371864a510e8c8ba734c#bb59aeef1314b6e79e4e371864a510e8c8ba734c"
+source = "git+https://github.com/libjxl/jxl-rs?rev=ec28da9a904112d1838a0a838a054c61e8d9cea2#ec28da9a904112d1838a0a838a054c61e8d9cea2"
 dependencies = [
- "jxl_simd 0.8.0 (git+https://github.com/libjxl/jxl-rs?rev=bb59aeef1314b6e79e4e371864a510e8c8ba734c)",
+ "jxl_simd 0.8.0",
 ]
 
 [[package]]
 name = "jxl_transforms"
-version = "0.8.0"
-source = "git+https://github.com/libjxl/jxl-rs?rev=ec28da9a904112d1838a0a838a054c61e8d9cea2#ec28da9a904112d1838a0a838a054c61e8d9cea2"
+version = "0.9.0"
+source = "git+https://github.com/libjxl/jxl-rs?rev=dcd353942172abf3687db18eca65c25bf3e10752#dcd353942172abf3687db18eca65c25bf3e10752"
 dependencies = [
- "jxl_simd 0.8.0 (git+https://github.com/libjxl/jxl-rs?rev=ec28da9a904112d1838a0a838a054c61e8d9cea2)",
+ "jxl_simd 0.9.0",
 ]
 
 [[package]]
@@ -1009,7 +1009,7 @@ name = "native_core"
 version = "0.1.0"
 dependencies = [
  "codecs",
- "jxl 0.8.0 (git+https://github.com/libjxl/jxl-rs?rev=bb59aeef1314b6e79e4e371864a510e8c8ba734c)",
+ "jxl 0.9.0",
  "moxcms 0.9.3",
  "napi",
  "napi-derive",
@@ -1342,7 +1342,7 @@ dependencies = [
  "hex",
  "image",
  "itertools",
- "jxl 0.8.0 (git+https://github.com/libjxl/jxl-rs?rev=ec28da9a904112d1838a0a838a054c61e8d9cea2)",
+ "jxl 0.8.0",
  "lazy_static",
  "libflate",
  "libloading 0.8.9",
