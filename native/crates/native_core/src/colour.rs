@@ -8,6 +8,7 @@ use rs_vips::voption::{Setter, VOption};
 use crate::vips::{self, Error, Result};
 
 pub(crate) const REFERENCE_WHITE_NITS: f64 = 203.0;
+pub(crate) const HLG_PEAK_NITS: f32 = 1000.0;
 const COLORANT_ROUNDING: f64 = 1e-3;
 
 pub(crate) fn remove_cicp_and_clli(image: &mut Image) -> Result<()> {
@@ -57,16 +58,17 @@ fn specified(
         .then_some((primaries, transfer))
 }
 
-pub(crate) fn pq(scrgb: &Image, primaries: CicpColorPrimaries) -> Result<Image> {
+pub(crate) fn to_cicp(
+    scrgb: &Image,
+    primaries: CicpColorPrimaries,
+    transfer: TransferCharacteristics,
+) -> Result<Image> {
     vips::operation(
         "scRGB2CICP",
         VOption::new()
             .set("in", scrgb)
             .set("colour_primaries", primaries as i32)
-            .set(
-                "transfer_characteristics",
-                TransferCharacteristics::Smpte2084 as i32,
-            )
+            .set("transfer_characteristics", transfer as i32)
             .set("depth", 16),
     )
 }
@@ -112,14 +114,12 @@ impl Encoding {
         })
     }
 
-    pub fn is_pq(&self) -> bool {
-        matches!(
-            self,
-            Self::Cicp(
-                _,
-                TransferCharacteristics::Smpte2084 | TransferCharacteristics::Hlg
-            )
-        )
+    pub fn hdr(&self) -> Option<Colour> {
+        match self {
+            Self::Cicp(_, TransferCharacteristics::Smpte2084) => Some(Colour::Pq),
+            Self::Cicp(_, TransferCharacteristics::Hlg) => Some(Colour::Hlg),
+            _ => None,
+        }
     }
 
     pub(crate) fn cicp_primaries(&self) -> Option<ColorProfile> {
@@ -280,6 +280,14 @@ impl Linear {
         })
     }
 
+    fn to_bt2100(&self, transfer: TransferCharacteristics) -> Result<Image> {
+        let srgb = self.to(&ColorProfile::new_srgb())?;
+        let mut hdr = to_cicp(&srgb, CicpColorPrimaries::Bt2020, transfer)?;
+        // Whatever profile came with the source describes something else.
+        hdr.remove("icc-profile-data")?;
+        Ok(hdr)
+    }
+
     pub(crate) fn to(&self, target: &ColorProfile) -> Result<Image> {
         let matrix = self.primaries.transform_matrix(target);
         let matrix: [f64; 9] = std::array::from_fn(|i| matrix.v[i / 3][i % 3]);
@@ -298,19 +306,15 @@ impl Linear {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Colour {
     Pq,
+    Hlg,
     Sdr(Profile),
 }
 
 impl Colour {
     pub fn encode(self, linear: &Linear) -> Result<Image> {
         match self {
-            Self::Pq => {
-                let srgb = linear.to(&ColorProfile::new_srgb())?;
-                let mut pq = pq(&srgb, CicpColorPrimaries::Bt2020)?;
-                // Whatever profile came with the source describes something else.
-                pq.remove("icc-profile-data")?;
-                Ok(pq)
-            }
+            Self::Pq => linear.to_bt2100(TransferCharacteristics::Smpte2084),
+            Self::Hlg => linear.to_bt2100(TransferCharacteristics::Hlg),
             Self::Sdr(profile) => {
                 let sdr = linear.to(&profile.colorimetry())?;
                 tag(&sdr.colourspace(Interpretation::Rgb16)?, profile)
@@ -319,19 +323,17 @@ impl Colour {
     }
 }
 
-pub fn tone_map(image: &Image, profile: Profile, peak_nits: f32) -> Result<Image> {
+pub fn tone_map(image: &Image, profile: Profile, intensity_target: f32) -> Result<Image> {
     let output = Output {
         profile,
         alpha: image.hasalpha(),
         wide: true,
     };
-    let transform = codecs::jxl::hdr_transform(
-        CicpColorPrimaries::Bt2020,
-        TransferCharacteristics::Smpte2084,
-        output,
-        peak_nits,
-    )
-    .expect("moxcms reads the profile jxl-rs makes for BT.2020 PQ");
+    let transform = cicp(image)?
+        .and_then(|(primaries, transfer)| {
+            codecs::jxl::hdr_transform(primaries, transfer, output, intensity_target)
+        })
+        .expect("moxcms reads the profiles jxl-rs makes for BT.2100");
     let (width, height, bands) = (image.get_width(), image.get_height(), image.get_bands());
     let mut mapped = vec![0u16; (width * height * bands) as usize];
     transform

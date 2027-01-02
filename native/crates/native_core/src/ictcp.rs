@@ -31,7 +31,11 @@ fn matrix(values: &[f64; 9]) -> Result<Image> {
 /// Stands in for the ICtCp conversion libvips is yet to release.
 fn to_ictcp(scrgb: &Image) -> Result<Image> {
     // With BT.709 primaries this is the PQ curve alone.
-    let signal = colour::pq(&scrgb.recomb(&matrix(&TO_LMS)?)?, CicpColorPrimaries::Bt709)?;
+    let signal = colour::to_cicp(
+        &scrgb.recomb(&matrix(&TO_LMS)?)?,
+        CicpColorPrimaries::Bt709,
+        TransferCharacteristics::Smpte2084,
+    )?;
     Ok(signal
         .linear(&[1.0 / 65535.0], &[0.0])?
         .recomb(&matrix(&TO_ICTCP)?)?)

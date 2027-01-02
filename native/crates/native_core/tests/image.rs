@@ -284,14 +284,17 @@ fn keeps_hdr_for_the_formats_that_carry_it() {
         .save(&transform(), encode(Format::Jxl), &jxl)
         .unwrap();
     let written = |path: &str| Source::File(path).open(true).unwrap();
-    assert!(Encoding::of(&written(&jxl)).unwrap().is_pq());
+    assert_eq!(
+        Encoding::of(&written(&jxl)).unwrap().hdr(),
+        Some(Colour::Pq)
+    );
 
     let webp = format!("{directory}/out.webp");
     bitmap
         .save(&transform(), encode(Format::Webp), &webp)
         .unwrap();
     let written = written(&webp);
-    assert!(!Encoding::of(&written).unwrap().is_pq());
+    assert_eq!(Encoding::of(&written).unwrap().hdr(), None);
     assert_ne!(written.get_typeof("icc-profile-data").unwrap(), 0);
 
     std::fs::remove_dir_all(directory).unwrap();
@@ -402,6 +405,18 @@ fn jpeg_xl_declares_the_peak_of_its_image() {
         "{target} {capacity}"
     );
     std::fs::remove_dir_all(directory).unwrap();
+}
+
+#[test]
+fn sdr_adapts_hlg_by_its_system_gamma() {
+    let level = |right| {
+        let pq = halves([1.0; 3], right);
+        let linear = Linear::new(&pq, Encoding::of(&pq).unwrap()).unwrap();
+        let hlg = Colour::Hlg.encode(&linear).unwrap();
+        let (pixels, ..) = bitmap_of(&hlg, Profile::Srgb).rgba(&transform()).unwrap();
+        pixels[(32 * 128 + 32) * 4 + 1]
+    };
+    assert_eq!([level(DIM), level([4.0; 3])], [157, 157]);
 }
 
 #[test]
