@@ -130,7 +130,9 @@ export class DatabaseService extends BaseService {
 
   private async checkSchemaDrift() {
     this.logger.log('Checking for schema drift');
-    const drift = await this.databaseRepository.getSchemaDrift();
+    const drift = await this.databaseRepository.withLock(DatabaseLock.GeodataImport, () =>
+      this.databaseRepository.getSchemaDrift(),
+    );
     if (drift.items.length === 0) {
       this.logger.log('No schema drift detected');
     } else {
