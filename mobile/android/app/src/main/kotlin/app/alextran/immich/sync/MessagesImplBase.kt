@@ -528,6 +528,10 @@ open class NativeSyncApiImplBase(context: Context) : ImmichPlugin(), ActivityAwa
     }
   }
 
+  fun moveToTrash(mediaIds: List<String>, callback: (Result<List<String>>) -> Unit) {
+    mediaTrashDelegate.moveToTrash(mediaIds) { completeWhenActive(callback, it) }
+  }
+
   fun restoreFromTrashById(mediaId: String, type: Long, callback: (Result<Boolean>) -> Unit) {
     mediaTrashDelegate.restoreFromTrashById(mediaId, type) { completeWhenActive(callback, it) }
   }

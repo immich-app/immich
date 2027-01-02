@@ -49,9 +49,7 @@ class AssetMediaRepository {
 
   Future<List<String>> deleteAll(List<String> ids, {bool trash = true}) async {
     if (trash && CurrentPlatform.isAndroid && await _androidSupportsTrash()) {
-      return PhotoManager.editor.android.moveToTrash(
-        ids.map((e) => AssetEntity(id: e, width: 1, height: 1, typeInt: 0)).toList(),
-      );
+      return _nativeSyncApi.moveToTrash(ids);
     }
     return PhotoManager.editor.deleteWithIds(ids);
   }

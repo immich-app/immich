@@ -155,6 +155,9 @@ abstract class NativeSyncApi {
   Map<String, List<PlatformAsset>> getTrashedAssets();
 
   @async
+  List<String> moveToTrash(List<String> mediaIds);
+
+  @async
   bool restoreFromTrashById(String mediaId, int type);
 
   @TaskQueue(type: TaskQueueType.serialBackgroundThread)
