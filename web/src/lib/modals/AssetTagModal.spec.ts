@@ -136,6 +136,17 @@ test('shows partial tags and allows them to be promoted to full tags', async ({ 
   expectOptions([childTag.value]);
 });
 
+test('enter selects a tag, clears the field, and a second enter saves', async ({ api, settle }) => {
+  const onClose = await setup(api, settle);
+  await combobox().fill('TagParent');
+  await userEvent.keyboard('{Enter}');
+  await expect.element(combobox()).toHaveValue('');
+  await expect.element(combobox()).toHaveFocus();
+  await userEvent.keyboard('{Enter}');
+  await settle();
+  await vi.waitFor(() => expect(onClose).toHaveBeenCalledExactlyOnceWith(true));
+});
+
 test('filters available tags', async ({ api, settle }) => {
   await setup(api, settle);
   await combobox().fill('TagParent');

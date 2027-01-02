@@ -140,11 +140,13 @@
       allowCreate
       disabled={isBusy}
       defaultFirstOption
+      clearOnSelect
+      onEnterEmpty={onSubmit}
       options={allTags
         .filter((tag) => !fullTagIds.has(tag.id))
         .map((tag) => ({ id: tag.id, label: tag.value, value: tag.id }))}
       placeholder={$t('search_tags')}
-      forceFocus={isReady && assignedCounts.size === 0}
+      forceFocus={isReady && !isBusy}
     />
   </div>
   <section class="flex flex-wrap gap-1 pt-2">
