@@ -1,3 +1,6 @@
+import fs, { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { vitest } from 'vitest';
 import { LoggingRepository } from 'src/repositories/logging.repository.js';
 import { StorageRepository } from 'src/repositories/storage.repository.js';
@@ -85,6 +88,40 @@ describe(StorageRepository.name, () => {
         getHandler('unlink')('/photos/unlink.jpg');
         getHandler('error')(new Error('watch error'));
       }).not.toThrow();
+    });
+  });
+
+  describe('copyFile', () => {
+    let folder: string;
+
+    beforeEach(async () => {
+      folder = await mkdtemp(join(tmpdir(), 'immich-copy-'));
+    });
+
+    afterEach(async () => {
+      vitest.restoreAllMocks();
+      await rm(folder, { recursive: true, force: true });
+    });
+
+    it('should copy the contents when the filesystem refuses chmod', async () => {
+      const source = join(folder, 'source.xmp');
+      const target = join(folder, 'target.xmp');
+      await writeFile(source, 'sidecar');
+      vitest.spyOn(fs, 'copyFile').mockRejectedValue(Object.assign(new Error('EPERM'), { code: 'EPERM' }));
+
+      await sut.copyFile(source, target);
+
+      await expect(readFile(target, 'utf8')).resolves.toBe('sidecar');
+    });
+
+    it('should not fall back for other errors', async () => {
+      const source = join(folder, 'source.xmp');
+      const target = join(folder, 'target.xmp');
+      await writeFile(source, 'sidecar');
+      vitest.spyOn(fs, 'copyFile').mockRejectedValue(Object.assign(new Error('ENOSPC'), { code: 'ENOSPC' }));
+
+      await expect(sut.copyFile(source, target)).rejects.toThrow('ENOSPC');
+      await expect(readFile(target)).rejects.toThrow('ENOENT');
     });
   });
 });
