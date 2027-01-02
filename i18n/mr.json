@@ -306,8 +306,6 @@
     "scanning_library": "लायब्ररी स्कॅन करीत आहे",
     "search_jobs": "नोकऱ्या शोधत आहे…",
     "send_welcome_email": "स्वागत ईमेल पाठवा",
-    "server_external_domain_settings": "बाह्य डोमेन",
-    "server_external_domain_settings_description": "सार्वजनिक सामायिक दुव्यांसाठी डोमेन (उदा. http(s)://)",
     "server_public_users": "सार्वजनिक वापरकर्ते",
     "server_public_users_description": "सार्वजनिक अल्बममध्ये वापरकर्ता जोडताना सर्व वापरकर्त्यांची (नाव व ईमेल) यादी दर्शवली जाते. अक्षम केल्यास, ही यादी फक्त प्रशासकांसाठीच उपलब्ध असेल.",
     "server_settings": "सर्व्हर सेटिंग्ज",

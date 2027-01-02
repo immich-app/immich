@@ -342,8 +342,6 @@
     "scanning_library": "Skanna myndasafn",
     "search_jobs": "Leitarferlar…",
     "send_welcome_email": "Senda kveðju í tölvupósti",
-    "server_external_domain_settings": "Utanaðkomandi lén",
-    "server_external_domain_settings_description": "Lén fyrir deilda hlekki, með http(s)://",
     "server_public_users": "Almennir notendur",
     "server_public_users_description": "Allir notendur (nafn og netfang) eru listaðir upp þegar notanda er bætt við deilt myndasafn. Listinn verður aðeins aðgengilegur stjórnendum sé slökkt á þessu.",
     "server_settings": "Stillingar vélþjóns",

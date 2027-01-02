@@ -1,1 +1,13 @@
-{}
+{
+  "about": "Iwwer Immich",
+  "accept": "Akzeptéieren",
+  "account": "Benotzerkont",
+  "account_settings": "Benotzerkont Astellungen",
+  "acknowledge": "Bestätegen",
+  "action": "Aktioun",
+  "action_common_update": "Aktualiséieren",
+  "actions": "Aktiounen",
+  "active": "Aktiv",
+  "active_count": "Aktiv: {count}",
+  "activity": "Aktivitéit"
+}
