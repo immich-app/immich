@@ -1,6 +1,7 @@
 import 'package:drift/drift.dart' as drift;
 import 'package:drift/native.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:immich_mobile/data/db/main/database.dart';
 import 'package:immich_mobile/domain/models/asset/base_asset.model.dart';
@@ -255,6 +256,69 @@ void main() {
 
       verifyNever(() => mockAssetMediaRepository.deleteAll(any()));
       verifyNever(() => mockTrashedLocalAssetRepository.trashLocalAsset(any()));
+    });
+
+    test('continues device sync when moving a single trashed asset fails', () async {
+      await Store.put(StoreKey.manageLocalMediaAndroid, true);
+      when(() => mockPermissionRepository.hasManageMediaPermission()).thenAnswer((_) async => true);
+
+      final failingAsset = LocalAssetStub.image1.copyWith(id: '113472', checksum: 'checksum-fail');
+      when(() => mockTrashedLocalAssetRepository.getToTrash()).thenAnswer(
+        (_) async => {
+          'album-a': [failingAsset],
+        },
+      );
+      when(
+        () => mockAssetMediaRepository.deleteAll(['113472']),
+      ).thenThrow(PlatformException(code: 'deleteWithIds failed'));
+
+      await sut.sync();
+
+      verify(() => mockAssetMediaRepository.deleteAll(['113472'])).called(1);
+      verifyNever(() => mockTrashedLocalAssetRepository.trashLocalAsset(any()));
+      verify(() => mockNativeSyncApi.shouldFullSync()).called(1);
+      verify(() => mockNativeSyncApi.getMediaChanges()).called(1);
+    });
+
+    test('continues device sync when getTrashedAssets throws', () async {
+      await Store.put(StoreKey.manageLocalMediaAndroid, true);
+      when(() => mockPermissionRepository.hasManageMediaPermission()).thenAnswer((_) async => true);
+      when(() => mockNativeSyncApi.getTrashedAssets()).thenThrow(PlatformException(code: 'getTrashedAssets failed'));
+
+      await sut.sync();
+
+      verify(() => mockNativeSyncApi.shouldFullSync()).called(1);
+      verify(() => mockNativeSyncApi.getMediaChanges()).called(1);
+    });
+
+    test('falls back to per-asset trashing when batch deleteAll throws', () async {
+      final failingAsset = LocalAssetStub.image1.copyWith(id: 'id-1', checksum: 'checksum-1');
+      final succeedingAsset = LocalAssetStub.image2.copyWith(id: 'id-2', checksum: 'checksum-2');
+      when(() => mockTrashedLocalAssetRepository.getToTrash()).thenAnswer(
+        (_) async => {
+          'album-a': [failingAsset],
+          'album-b': [succeedingAsset],
+        },
+      );
+      when(
+        () => mockAssetMediaRepository.deleteAll(['id-1', 'id-2']),
+      ).thenThrow(PlatformException(code: 'deleteWithIds failed'));
+      when(
+        () => mockAssetMediaRepository.deleteAll(['id-1']),
+      ).thenThrow(PlatformException(code: 'deleteWithIds failed'));
+      when(() => mockAssetMediaRepository.deleteAll(['id-2'])).thenAnswer((_) async => ['id-2']);
+
+      await sut.processTrashedAssets({});
+
+      verify(() => mockAssetMediaRepository.deleteAll(['id-1', 'id-2'])).called(1);
+      verify(() => mockAssetMediaRepository.deleteAll(['id-1'])).called(1);
+      verify(() => mockAssetMediaRepository.deleteAll(['id-2'])).called(1);
+
+      final trashArgs =
+          verify(() => mockTrashedLocalAssetRepository.trashLocalAsset(captureAny())).captured.single
+              as Map<String, List<LocalAsset>>;
+      expect(trashArgs.keys, ['album-b']);
+      expect(trashArgs['album-b'], [succeedingAsset]);
     });
   });
 
