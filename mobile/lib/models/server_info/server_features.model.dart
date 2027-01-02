@@ -23,4 +23,13 @@ abstract class ServerFeatures with _$ServerFeatures {
     ocr: dto.ocr,
     smartSearch: dto.smartSearch,
   );
+
+  factory ServerFeatures.fromUserConfig(UserConfigDto dto) => ServerFeatures(
+    trash: dto.trash.enabled,
+    map: dto.map.enabled,
+    oauthEnabled: dto.oauth.enabled,
+    passwordLogin: dto.passwordLogin.enabled,
+    ocr: dto.machineLearning.enabled && dto.machineLearning.ocr.enabled,
+    smartSearch: dto.machineLearning.enabled && dto.machineLearning.clip.enabled,
+  );
 }
