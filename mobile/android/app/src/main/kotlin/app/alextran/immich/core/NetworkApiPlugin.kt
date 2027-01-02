@@ -44,6 +44,14 @@ private class NetworkApiImpl(private val context: Context) : NetworkApi {
 
   override fun getAppGroupId(): String = context.packageName
 
+  override fun requestAuthHeaders(url: String): Map<String, String> {
+    val headers = HttpClientManager.getAuthHeaders(url).toMutableMap()
+    if (headers.keys.none { it.equals("User-Agent", ignoreCase = true) }) {
+      headers["User-Agent"] = USER_AGENT
+    }
+    return headers
+  }
+
   override fun addCertificate(clientData: ClientCertData, callback: (Result<Unit>) -> Unit) {
     try {
       HttpClientManager.setKeyEntry(clientData.data, clientData.password.toCharArray())

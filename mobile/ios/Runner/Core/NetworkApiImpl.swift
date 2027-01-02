@@ -65,6 +65,29 @@ class NetworkApiImpl: NetworkApi {
     return Bundle.main.object(forInfoDictionaryKey: "AppGroupId") as! String
   }
 
+  /// Headers the native client would attach to [url]: the user-configured headers
+  /// plus the cookies stored for that host.
+  ///
+  /// Only used by the Android websocket path, which cannot read the native
+  /// client's configuration the way OkHttp interceptors can. Implemented on iOS
+  /// so the Pigeon protocol is satisfied.
+  func requestAuthHeaders(url: String) throws -> [String: String] {
+    var headers = UserDefaults.group.dictionary(forKey: HEADERS_KEY) as? [String: String] ?? [:]
+    if !headers.keys.contains(where: { $0.lowercased() == "user-agent" }) {
+      headers["User-Agent"] = URLSessionManager.userAgent
+    }
+
+    guard let requestUrl = URL(string: url), requestUrl.host != nil else {
+      return headers
+    }
+
+    let cookies = URLSessionManager.cookieStorage.cookies(for: requestUrl) ?? []
+    if !cookies.isEmpty {
+      headers["Cookie"] = cookies.map { "\($0.name)=\($0.value)" }.joined(separator: "; ")
+    }
+    return headers
+  }
+
   func setRequestHeaders(headers: [String : String], serverUrls: [String], token: String?) throws {
     URLSessionManager.setServerUrls(serverUrls)
 
