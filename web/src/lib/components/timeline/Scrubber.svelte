@@ -7,7 +7,7 @@
   import { Icon } from '@immich/ui';
   import { mdiPlay } from '@mdi/js';
   import { clamp } from 'lodash-es';
-  import { onMount } from 'svelte';
+  import { onDestroy, onMount } from 'svelte';
   import { fade, fly } from 'svelte/transition';
 
   interface Props {
@@ -62,6 +62,12 @@
   let clientY = 0;
   let windowHeight = $state(0);
   let scrollBar: HTMLElement | undefined = $state();
+  let cachedScrollBarRect: DOMRect | undefined;
+  let pendingClientY: number | undefined;
+  let pendingDragging: boolean | undefined;
+  let rafId: number | undefined;
+  let lastScrubAt = 0;
+  const SCRUB_THROTTLE_MS = 100;
 
   const toScrollY = (percent: number) => percent * (height - (PADDING_TOP + PADDING_BOTTOM));
   const toTimelineY = (scrollY: number) => scrollY / (height - (PADDING_TOP + PADDING_BOTTOM));
@@ -133,6 +139,7 @@
   const relativeBottomOffset = $derived(toScrollY(timelineBottomOffset / timelineFullHeight));
 
   type Segment = {
+    top: number;
     count: number;
     height: number;
     dateFormatted: string;
@@ -191,7 +198,11 @@
 
     return segments;
   };
-  let activeSegment: HTMLElement | undefined = $state();
+  type ActiveTarget =
+    | { id: 'lead-in' }
+    | { id: 'lead-out' }
+    | { id: 'time-segment'; year: number; month: number; label: string };
+  let activeTarget: ActiveTarget | undefined = $state();
   const segments = $derived(calculateSegments(timelineManager.scrubberMonths));
   const hoverLabel = $derived.by(() => {
     if (isHoverOnPaddingTop) {
@@ -200,20 +211,25 @@
     if (isHoverOnPaddingBottom) {
       return segments.at(-1)?.dateFormatted;
     }
-    return activeSegment?.dataset.label;
+    if (activeTarget?.id === 'lead-in') {
+      return segments.at(0)?.dateFormatted;
+    }
+    if (activeTarget?.id === 'lead-out') {
+      return segments.at(-1)?.dateFormatted;
+    }
+    return activeTarget?.label;
   });
   const segmentDate: ViewportTopMonth = $derived.by(() => {
-    if (activeSegment?.dataset.id === 'lead-in') {
+    if (activeTarget?.id === 'lead-in') {
       return 'lead-in';
     }
-    if (activeSegment?.dataset.id === 'lead-out') {
+    if (activeTarget?.id === 'lead-out') {
       return 'lead-out';
     }
-    if (!activeSegment?.dataset.segmentYearMonth) {
-      return undefined;
+    if (activeTarget?.id === 'time-segment') {
+      return { year: activeTarget.year, month: activeTarget.month };
     }
-    const [year, month] = activeSegment.dataset.segmentYearMonth.split('-').map(Number);
-    return { year, month };
+    return undefined;
   });
   const scrollSegment = $derived.by(() => {
     const y = scrollY;
@@ -273,75 +289,49 @@
     return imperfect.at(0);
   };
 
-  const getActive = (x: number, y: number) => {
-    const elements = document.elementsFromPoint(x, y);
-    const bestElement = findElementBestY(elements, y, 'time-segment', 'lead-in', 'lead-out');
-
-    if (bestElement) {
-      const segment = bestElement.element;
-      const boundingClientRect = bestElement.boundingClientRect;
-      const sy = boundingClientRect.y;
-      const relativeY = y - sy;
-      const timelineMonthPercentY = relativeY / boundingClientRect.height;
-      return {
-        isOnPaddingTop: false,
-        isOnPaddingBottom: false,
-        segment,
-        timelineMonthPercentY,
-      };
+  const getActiveFromOffsets = (y: number) => {
+    const rect = cachedScrollBarRect ?? scrollBar?.getBoundingClientRect();
+    if (!rect) {
+      return { isOnPaddingTop: false, isOnPaddingBottom: false, target: undefined as ActiveTarget | undefined, timelineMonthPercentY: 0 };
     }
-
-    // check if padding
-    const bar = findElementBestY(elements, 0, 'scrubber');
-    let isOnPaddingTop = false;
-    let isOnPaddingBottom = false;
-
-    if (bar) {
-      const sr = bar.boundingClientRect;
-      if (y < sr.top + PADDING_TOP) {
-        isOnPaddingTop = true;
-      }
-      if (y > sr.bottom - PADDING_BOTTOM - 1) {
-        isOnPaddingBottom = true;
+    const relativeY = y - rect.top - PADDING_TOP;
+    if (relativeY < 0) {
+      return { isOnPaddingTop: true, isOnPaddingBottom: false, target: { id: 'lead-in' } as ActiveTarget, timelineMonthPercentY: 0 };
+    }
+    if (relativeY < relativeTopOffset) {
+      return { isOnPaddingTop: false, isOnPaddingBottom: false, target: { id: 'lead-in' } as ActiveTarget, timelineMonthPercentY: 0 };
+    }
+    const contentY = relativeY - relativeTopOffset;
+    for (const segment of segments) {
+      if (contentY >= segment.top && contentY < segment.top + segment.height) {
+        return { isOnPaddingTop: false, isOnPaddingBottom: false, target: { id: 'time-segment', year: segment.year, month: segment.month, label: segment.dateFormatted } as ActiveTarget, timelineMonthPercentY: (contentY - segment.top) / segment.height };
       }
     }
-
-    return {
-      isOnPaddingTop,
-      isOnPaddingBottom,
-      segment: undefined,
-      timelineMonthPercentY: 0,
-    };
+    const contentHeight = rect.height - PADDING_TOP - PADDING_BOTTOM;
+    return { isOnPaddingTop: false, isOnPaddingBottom: relativeY > contentHeight, target: { id: 'lead-out' } as ActiveTarget, timelineMonthPercentY: 0 };
   };
 
-  const handleMouseEvent = (event: { clientY: number; isDragging?: boolean }) => {
+  const processPointer = (yValue: number, dragging: boolean) => {
     const wasDragging = isDragging;
-
-    isDragging = event.isDragging ?? isDragging;
-    clientY = event.clientY;
-
+    isDragging = dragging;
+    clientY = yValue;
     if (!scrollBar) {
       return;
     }
-
-    const rect = scrollBar.getBoundingClientRect()!;
+    const rect = cachedScrollBarRect ?? scrollBar.getBoundingClientRect();
     const lower = 0;
-    const upper = rect?.height - (PADDING_TOP + PADDING_BOTTOM);
-    hoverY = clamp(clientY - rect?.top - PADDING_TOP, lower, upper);
-    const x = rect!.left + rect!.width / 2;
-    const { segment, timelineMonthPercentY, isOnPaddingTop, isOnPaddingBottom } = getActive(x, clientY);
-    activeSegment = segment;
+    const upper = rect.height - (PADDING_TOP + PADDING_BOTTOM);
+    hoverY = clamp(clientY - rect.top - PADDING_TOP, lower, upper);
+    const { target, timelineMonthPercentY, isOnPaddingTop, isOnPaddingBottom } = getActiveFromOffsets(clientY);
+    activeTarget = target;
     isHoverOnPaddingTop = isOnPaddingTop;
     isHoverOnPaddingBottom = isOnPaddingBottom;
-
-    const scrubData = {
-      scrubberMonth: segmentDate,
-      overallScrollPercent: toTimelineY(hoverY),
-      scrubberMonthScrollPercent: timelineMonthPercentY,
-    };
+    const scrubData = { scrubberMonth: segmentDate, overallScrollPercent: toTimelineY(hoverY), scrubberMonthScrollPercent: timelineMonthPercentY };
     if (!wasDragging && isDragging) {
       void startScrub?.(scrubData);
       void onScrub?.(scrubData);
+      lastScrubAt = Date.now();
+      return;
     }
     if (wasDragging && !isDragging) {
       void stopScrub?.(scrubData);
@@ -350,7 +340,34 @@
     if (!isDragging) {
       return;
     }
-    void onScrub?.(scrubData);
+    const now = Date.now();
+    if (now - lastScrubAt >= SCRUB_THROTTLE_MS) {
+      lastScrubAt = now;
+      void onScrub?.(scrubData);
+    }
+  };
+
+  const handleMouseEvent = (event: { clientY: number; isDragging?: boolean }) => {
+    const nextDragging = event.isDragging ?? isDragging;
+    if (nextDragging && !isDragging && scrollBar) {
+      cachedScrollBarRect = scrollBar.getBoundingClientRect();
+    }
+    if (!nextDragging) {
+      cachedScrollBarRect = undefined;
+    }
+    pendingClientY = event.clientY;
+    pendingDragging = nextDragging;
+    if (rafId === undefined) {
+      rafId = requestAnimationFrame(() => {
+        rafId = undefined;
+        if (pendingClientY === undefined) {
+          return;
+        }
+        processPointer(pendingClientY, pendingDragging ?? isDragging);
+        pendingClientY = undefined;
+        pendingDragging = undefined;
+      });
+    }
   };
   const getTouch = (event: TouchEvent) => {
     // desktop safari does not support this since Apple does not have desktop touch devices
@@ -403,6 +420,13 @@
       isHover = false;
     }
   };
+  onDestroy(() => {
+    if (rafId !== undefined) {
+      cancelAnimationFrame(rafId);
+      rafId = undefined;
+    }
+  });
+
   onMount(() => {
     document.addEventListener('touchmove', onTouchMove, { capture: true, passive: true });
     return () => {
