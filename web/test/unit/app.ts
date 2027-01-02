@@ -70,6 +70,7 @@ export const createApp = () => {
       album: (name: string) => dialog.getByRole('button').filter({ hasText: name }).first(),
       undoButton: button('undo'),
       favoriteButton: button('to_favorite'),
+      unfavoriteButton: button('remove_from_favorites'),
       favoriteIcon: (asset: { id: string }) => page.getByAssetId(asset.id).getByTestId('favorite-icon'),
     },
     refocusWindow: () => dispatchEvent(new Event('visibilitychange')),

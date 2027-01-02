@@ -214,6 +214,24 @@ test('favoriting marks the assets in the results', async ({ data, router, render
   expect(api.updateAssets).toHaveBeenCalledWith({ body: { ids: [asset.id], isFavorite: true } });
 });
 
+test.for([
+  { name: 'removes them from favorite results', terms: { isFavorite: true }, removed: true },
+  { name: 'keeps them without the favorite filter', terms: {}, removed: false },
+])('unfavoriting $name', async ({ terms, removed }, { data, router, render, settle, api, app }) => {
+  const [kept, unfavorited] = favorites(2);
+  data.addAssets([kept, unfavorited]);
+  await router.goto(Route.search({ ...terms, tagIds: [holiday.id] }));
+  await render(Page, load);
+  await settle();
+  await app.gallery.select(unfavorited);
+
+  await app.gallery.unfavoriteButton.click();
+  await settle();
+
+  await expectResults(app, removed ? [kept] : [kept, unfavorited]);
+  expect(api.updateAssets).toHaveBeenCalledWith({ body: { ids: [unfavorited.id], isFavorite: false } });
+});
+
 test('unarchiving removes the assets from archive results', async ({ data, router, render, settle, api, app }) => {
   const [kept, unarchived] = [1, 2].map(() => factory.asset({ visibility: AssetVisibility.Archive }));
   data.addAssets([kept, unarchived]);
