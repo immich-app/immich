@@ -341,8 +341,6 @@
     "scanning_library": "Сканіраванне бібліятэкі",
     "search_jobs": "Пошук заданняў…",
     "send_welcome_email": "Даслаць вітальны ліст",
-    "server_external_domain_settings": "Знешні дамен",
-    "server_external_domain_settings_description": "Дамен, які выкарыстоўваецца для знешніх спасылак",
     "server_public_users": "Публічныя карыстальнікі",
     "server_public_users_description": "Усе карыстальнікі (імя і электронная пошта) паказваюцца пры дадаванні карыстальніка ў абагуленыя альбомы. Калі адключана, спіс карыстальнікаў будзе даступны толькі адміністратарам.",
     "server_settings": "Налады сервера",

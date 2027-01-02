@@ -361,8 +361,6 @@
     "scanning_library": "掃描緊媒體庫",
     "search_jobs": "搵緊任務…",
     "send_welcome_email": "傳送歡迎電郵",
-    "server_external_domain_settings": "外部網域",
-    "server_external_domain_settings_description": "外部超連結的網域",
     "server_public_users": "公開使用者",
     "server_public_users_description": "將使用者加到共享相簿時，會列出所有使用者（姓名同電郵）。如果唔用，淨係管理員先可以睇到使用者清單。",
     "server_settings": "伺服器設定",
