@@ -1,4 +1,6 @@
-# XMP sidecars
+---
+title: 'XMP sidecars'
+---
 
 Immich supports XMP sidecar files — external `.xmp` files that store metadata for an image or video in XML format. During the metadata extraction job Immich will read & import metadata from `.xmp` files, and during the Sidecar Write job it will _write_ metadata back to `.xmp`.
 
@@ -10,7 +12,7 @@ Tools like Lightroom, Darktable, digiKam and other applications can also be conf
 
 Immich does not support _all_ metadata fields. Below is a table showing what fields Immich can _read_ and _write_. It's important to note that writes do not replace the entire file contents, but are merged together with any existing fields.
 
-:::info
+:::note[Info]
 Immich automatically queues a Sidecar Write job after editing the description, rating, or updating tags.
 :::
 

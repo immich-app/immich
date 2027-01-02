@@ -1,4 +1,6 @@
-# System integrity
+---
+title: 'System integrity'
+---
 
 ## Integrity report
 
@@ -17,7 +19,7 @@ You can see the results of these checks on the [maintenance](https://my.immich.a
 
 Most common are untracked files. In many cases those are corrupted thumbnails or encoded videos that have been partially generated at some point and never got cleaned up properly. These are usually fine to delete, as both can always be regenerated at a later point. Other files will need to be investigated on a case-by-case basis by checking they already exist in Immich and thinking about how they might have gotten untracked.
 
-:::info
+:::note[Info]
 You might want to run the _missing_ jobs for thumbnails and encoded videos (https://my.immich.app/admin/queues) to make sure all your assets have proper thumbnails and encoded videos. Watch the server logs while running the jobs, in case there are any issues with some assets.
 :::
 
@@ -27,7 +29,7 @@ Checksum mismatches are often indicative of file system corruption. It could als
 
 ## Folder checks
 
-:::info
+:::note[Info]
 The folders considered for these checks include: `upload/`, `library/`, `thumbs/`, `encoded-video/`, `profile/`, `backups/`
 :::
 

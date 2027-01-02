@@ -1,4 +1,6 @@
-# Chromecast support
+---
+title: 'Chromecast support'
+---
 
 Immich supports the Google's Cast protocol so that photos and videos can be cast to devices such as a Chromecast and a Nest Hub. This feature is considered experimental and has several important limitations listed below. Currently, this feature is only supported by the web client, support on Android and iOS is planned for the future.
 
@@ -8,7 +10,7 @@ Google Cast support is disabled by default. The web UI uses Google-provided scri
 
 You can enable Google Cast support through `Account Settings > Features > Cast > Google Cast`
 
-<img src={require('./img/gcast-enable.webp').default} width="70%" title='Enable Google Cast Support' />
+![Enable Google Cast Support](./img/gcast-enable.webp)
 
 ## Limitations
 

@@ -1,41 +1,30 @@
-# Website
+# Immich documentation
 
-This website is built using [Docusaurus](https://docusaurus.io/), a modern static website generator.
+The docs use [Astro](https://astro.build/), [Starlight](https://starlight.astro.build/) and [Tailwind CSS](https://tailwindcss.com/).
 
-### Installation
+Run these commands from the repository root.
 
-```
-$ pnpm install
-```
-
-### Local Development
-
-```
-$ pnpm run start
+```sh
+mise //docs:install
+mise //docs:start
 ```
 
-This command starts a local development server and opens up a browser window. Most changes are reflected live without having to restart the server.
+Open <http://localhost:3005> to see changes as you edit. Articles live in `docs/docs`. Use Markdown for most pages and MDX for pages that import shared content or components. Files in `docs/docs/partials` start with an underscore and do not get their own pages.
 
-### Build
+Set the page title in frontmatter. Use `sidebar.order` to set a position within a section and `sidebar.label` for a shorter link label. If a URL changes, add a redirect in `docs/static/_redirects`.
 
-```
-$ pnpm run build
-```
+## Check your changes
 
-This command generates static content into the `build` directory and can be served using any static contents hosting service.
-
-### Deployment
-
-Using SSH:
-
-```
-$ USE_SSH=true pnpm run deploy
+```sh
+mise //docs:format
+mise //docs:lint
+mise //docs:check
+mise //docs:build
+mise //docs:preview
 ```
 
-Not using SSH:
+The build copies the OpenAPI spec, generates the static site in `docs/build` and runs the docs tests. Use the preview to check search, which needs the built Pagefind index.
 
-```
-$ GIT_USER=<Your GitHub username> pnpm run deploy
-```
+Each release builds its own site. GitHub tag builds use the release tag for the documentation version and for downloads from GitHub Releases. Other builds use Next. The version selector gets archived releases from the Immich version service.
 
-If you are using GitHub pages for hosting, this command is a convenient way to build the website and push to the `gh-pages` branch.
+Copy for Agent uses the Markdown at `index.md` under each article URL. The site lists these copies in `/llms.txt`.

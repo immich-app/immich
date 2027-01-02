@@ -1,4 +1,6 @@
-# Translations
+---
+title: 'Translations'
+---
 
 :::tip
 You can request a new language [here](https://hosted.weblate.org/new-lang/immich/immich/).
@@ -16,6 +18,4 @@ Plurals, numbers, dates and other locale specific message formats can be handled
 
 Immich currently supports the following languages:
 
-<a href="https://hosted.weblate.org/engage/immich/">
-<img src="https://hosted.weblate.org/widget/immich/immich/multi-auto.svg" alt="Translation status" />
-</a>
+[![Translation status](https://hosted.weblate.org/widget/immich/immich/multi-auto.svg)](https://hosted.weblate.org/engage/immich/)

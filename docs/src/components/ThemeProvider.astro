@@ -1,0 +1,11 @@
+<script is:inline data-cfasync="false">
+  (() => {
+    const system = matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+    try {
+      const saved = localStorage.getItem('starlight-theme');
+      document.documentElement.dataset.theme = saved === 'light' || saved === 'dark' ? saved : system;
+    } catch {
+      document.documentElement.dataset.theme = system;
+    }
+  })();
+</script>

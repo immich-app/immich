@@ -1,4 +1,6 @@
-# Sharing
+---
+title: 'Sharing'
+---
 
 Immich supports local sharing, with users on the same Immich instance, and public sharing via public links.
 
@@ -12,19 +14,19 @@ After creating an album, you can access the sharing options by clicking on the s
 
 #### Web
 
-<img src={require('./img/shared-album.webp').default} width='60%' title='Shared album option' caption='ok' />
+![Shared album option](./img/shared-album.webp)
 
-<img src={require('./img/shared-album-user-selection.webp').default} width='30%' height='100%' title='Shared album user selection' />
+![Shared album user selection](./img/shared-album-user-selection.webp)
 
 #### Mobile app
 
-<img src={require('./img/shared-album-mobile.webp').default} width='33%' title='Shared album option' />
+![Shared album option](./img/shared-album-mobile.webp)
 
 ### Partners
 
 Partner sharing allows you to share your _entire_ library with other users of your choice. They can then view your library and download the assets.
 
-You can read this guide to learn more about [partner sharing](/features/partner-sharing).
+You can read this guide to learn more about [partner sharing](/features/partner-sharing/).
 
 ## Public sharing
 
@@ -40,12 +42,12 @@ https://my.immich.app/share/JUckRMxlgpo7F9BpyqGk_cZEwDzaU_U5LU5_oNZp1ETIBa9dpQ0b
 
 You can create a public share link by selecting the photos or videos, or from the share icon on an album.
 
-<img src={require('./img/public-shared-link-individual.webp').default} width='60%' title='Creating public shared link from selection' />
+![Creating public shared link from selection](./img/public-shared-link-individual.webp)
 
-<img src={require('./img/public-shared-link-album.webp').default} width='30%' title='Creating public shared link from album' />
+![Creating public shared link from album](./img/public-shared-link-album.webp)
 
 ### Customizing the public share link
 
 You can customize the public share link by setting an expiration date, password protection, allow what actions can be performed on the shared assets, and more.
 
-<img src={require('./img/public-shared-link-form.webp').default} width='33%' title='Creating public shared link from album' />
+![Creating public shared link from album](./img/public-shared-link-form.webp)

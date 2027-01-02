@@ -37,4 +37,5 @@
 /overview/welcome /overview/quick-start 307
 /docs/* /:splat 307
 /features/automatic-backup /features/mobile-backup 307
+/blog https://immich.app/blog 307
 /privacy-policy https://immich.app/privacy-policy 307

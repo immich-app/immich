@@ -1,8 +1,8 @@
 ---
-sidebar_position: 15
+title: 'Environment variables'
+sidebar:
+  order: 15
 ---
-
-# Environment variables
 
 :::caution
 
@@ -44,7 +44,7 @@ These environment variables are used by the `docker-compose.yml` file and do **N
 | `IMMICH_MICROSERVICES_METRICS_PORT` | Port for the OTEL metrics                                                                                                                              |            `8082`            | server                   | microservices      |
 | `IMMICH_PROCESS_INVALID_IMAGES`     | When `true`, generate thumbnails for invalid images                                                                                                    |                              | server                   | microservices      |
 | `IMMICH_TRUSTED_PROXIES`            | List of comma-separated IPs set as trusted proxies                                                                                                     |                              | server                   | api                |
-| `IMMICH_IGNORE_MOUNT_CHECK_ERRORS`  | See [System Integrity](/administration/system-integrity)                                                                                               |                              | server                   | api, microservices |
+| `IMMICH_IGNORE_MOUNT_CHECK_ERRORS`  | See [System Integrity](/administration/system-integrity/)                                                                                              |                              | server                   | api, microservices |
 | `IMMICH_ALLOW_SETUP`                | When `false` disables the `/auth/admin-sign-up` and `/admin/database-backups/start-restore` endpoints                                                  |            `true`            | server                   | api                |
 
 \*1: `TZ` should be set to a `TZ identifier` from [this list][tz-list]. For example, `TZ="Etc/UTC"`.
@@ -54,7 +54,7 @@ These environment variables are used by the `docker-compose.yml` file and do **N
 
 ## System config
 
-Every setting from the [config file](/install/config-file.md) can also be set with an environment variable. The name is `IMMICH_CONFIG_` followed by the path of the property in upper snake case:
+Every setting from the [config file](/install/config-file/) can also be set with an environment variable. The name is `IMMICH_CONFIG_` followed by the path of the property in upper snake case:
 
 | Property                                     | Variable                                                      |
 | :------------------------------------------- | :------------------------------------------------------------ |
@@ -83,7 +83,7 @@ Invalid config environment variables:
   IMMICH_CONFIG_FFMPEG_CRF=99: Too big: expected number to be <=51
 ```
 
-:::info
+:::note[Info]
 When running multiple immich-server containers (e.g., a separate microservices worker), ensure that all get the same environment variables.
 :::
 
@@ -106,8 +106,8 @@ These variables still work on the server, and log a warning at startup. Use the 
 | `IMMICH_WORKERS_INCLUDE` | Only run these workers.                                                                              |         | server     |
 | `IMMICH_WORKERS_EXCLUDE` | Do not run these workers. Matches against default workers, or `IMMICH_WORKERS_INCLUDE` if specified. |         | server     |
 
-:::info
-Information on the current workers can be found [here](/administration/jobs-workers).
+:::note[Info]
+Information on the current workers can be found [here](/administration/jobs-workers/).
 :::
 
 ## Ports
@@ -138,7 +138,7 @@ Information on the current workers can be found [here](/administration/jobs-work
 
 \*3: Uses either [`postgresql.ssd.conf`](https://github.com/immich-app/base-images/blob/main/postgres/postgresql.ssd.conf) or [`postgresql.hdd.conf`](https://github.com/immich-app/base-images/blob/main/postgres/postgresql.hdd.conf) which mainly controls the Postgres `effective_io_concurrency` setting to allow for concurrent IO on SSDs and sequential IO on HDDs.
 
-:::info
+:::note[Info]
 
 All `DB_` variables must be provided to all Immich workers, including `api` and `microservices`.
 
@@ -161,7 +161,7 @@ When `DB_URL` is defined, the `DB_HOSTNAME`, `DB_PORT`, `DB_USERNAME`, `DB_PASSW
 | `REDIS_PASSWORD` | Redis password |         | server     |
 | `REDIS_DBINDEX`  | Redis DB index |   `0`   | server     |
 
-:::info
+:::note[Info]
 All `REDIS_` variables must be provided to all Immich workers, including `api` and `microservices`.
 
 `REDIS_URL` must start with `ioredis://` and then include a `base64` encoded JSON string for the configuration.
@@ -236,7 +236,7 @@ Redis (Sentinel) URL example JSON before encoding:
 
 \*4: Using multiple GPUs requires `MACHINE_LEARNING_WORKERS` to be set greater than 1. A single device is assigned to each worker in round-robin priority.
 
-:::info
+:::note[Info]
 
 While the `textual` model is the only one required for smart search, some users may experience slow first searches
 due to backups triggering loading of the other models into memory, which blocks other requests until completed.

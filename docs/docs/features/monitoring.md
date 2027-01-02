@@ -1,4 +1,6 @@
-# Monitoring
+---
+title: 'Monitoring'
+---
 
 ## Overview
 
@@ -28,7 +30,7 @@ The metrics in Immich are grouped into API (endpoint calls and response times), 
 Immich will not expose an endpoint for metrics by default. To enable this endpoint, you can add the `IMMICH_TELEMETRY_INCLUDE=all` environmental variable to your `.env` file. Note that only the server container currently use this variable.
 
 :::tip
-`IMMICH_TELEMETRY_INCLUDE=all` enables all metrics. For a more granular configuration you can enumerate the telemetry metrics that should be included as a comma separated list (e.g. `IMMICH_TELEMETRY_INCLUDE=repo,api`). Alternatively, you can also exclude specific metrics with `IMMICH_TELEMETRY_EXCLUDE`. For more information refer to the [environment section](/install/environment-variables.md#prometheus).
+`IMMICH_TELEMETRY_INCLUDE=all` enables all metrics. For a more granular configuration you can enumerate the telemetry metrics that should be included as a comma separated list (e.g. `IMMICH_TELEMETRY_INCLUDE=repo,api`). Alternatively, you can also exclude specific metrics with `IMMICH_TELEMETRY_EXCLUDE`. For more information refer to the [environment section](/install/environment-variables/#prometheus).
 :::
 
 The next step is to configure a new or existing Prometheus instance to scrape this endpoint. The following steps assume that you do not have an existing Prometheus instance, but the steps will be similar either way.
@@ -146,6 +148,6 @@ This format includes:
 - `message`: Log message
 - `context`: Service or component that generated the log
 
-For more information on log formats, see [`IMMICH_LOG_FORMAT`](/install/environment-variables.md#general).
+For more information on log formats, see [`IMMICH_LOG_FORMAT`](/install/environment-variables/#general).
 
 [prom-file]: https://github.com/immich-app/immich/releases/latest/download/prometheus.yml

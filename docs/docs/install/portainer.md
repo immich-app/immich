@@ -1,8 +1,8 @@
 ---
-sidebar_position: 50
+title: 'Portainer'
+sidebar:
+  order: 50
 ---
-
-# Portainer
 
 Install Immich using Portainer's Stack feature.
 
@@ -12,31 +12,16 @@ Install Immich using Portainer's Stack feature.
 4. Copy the content of the `docker-compose.yml` file from the [GitHub repository](https://github.com/immich-app/immich/releases/latest/download/docker-compose.yml).
 5. Replace `.env` with `stack.env` for all containers that need to use environment variables in the web editor.
 
-<img
-src={require('./img/dot-env.webp').default}
-width="50%"
-style={{border: '1px solid #ddd'}}
-alt="Dot Env Example"
-/>
+![Dot Env Example](./img/dot-env.webp)
 
 8. Click on "**Advanced Mode**" in the **Environment Variables** section.
 
-<img
-src={require('./img/env-1.webp').default}
-width="50%"
-style={{border: '1px solid #ddd'}}
-alt="Dot Env Example"
-/>
+![Dot Env Example](./img/env-1.webp)
 
 9. Copy the content of the `example.env` file from the [GitHub repository](https://github.com/immich-app/immich/releases/latest/download/example.env) and paste into the editor.
 10. Switch back to "**Simple Mode**".
 
-<img
-src={require('./img/env-2.webp').default}
-width="50%"
-style={{border: '1px solid #ddd'}}
-alt="Dot Env Example"
-/>
+![Dot Env Example](./img/env-2.webp)
 
 - Change the default `DB_PASSWORD`, and add custom database connection information if necessary.
 - Change `DB_DATA_LOCATION` to a folder (absolute path) where the database will be saved to disk.
@@ -45,5 +30,5 @@ alt="Dot Env Example"
 11. Click on "**Deploy the stack**".
 
 :::tip
-For more information on how to use the application, please refer to the [Post Installation](/install/post-install.mdx) guide.
+For more information on how to use the application, please refer to the [Post Installation](/install/post-install/) guide.
 :::

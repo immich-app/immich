@@ -31,6 +31,7 @@ allowBuilds:
   postman-code-generators: false
   unrs-resolver: false
 overrides:
+  '@astrojs/starlight>@astrojs/mdx': '~8.1.6'
   canvas: 3.2.5
   sharp: ^0.35.3
   # 1.9.3-1.9.5 are confirmed broken

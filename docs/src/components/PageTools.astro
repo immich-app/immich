@@ -1,0 +1,94 @@
+---
+import { Icon } from '@astrojs/starlight/components';
+import { mdiContentCopy, mdiLanguageMarkdownOutline, mdiTextBoxSearchOutline, mdiSourceBranch } from '@mdi/js';
+import { source } from '../release.mjs';
+
+const { entry } = Astro.locals.starlightRoute;
+const base = import.meta.env.BASE_URL;
+const markdown = base + entry.id + '/index.md';
+const links = [
+  { icon: mdiLanguageMarkdownOutline, label: 'View Markdown', href: markdown },
+  { icon: mdiTextBoxSearchOutline, label: 'Browse the AI index', href: base + 'llms.txt' },
+  { icon: mdiSourceBranch, label: 'View source', href: source(entry.filePath) },
+];
+---
+
+<div class="page-tools relative flex shrink-0 items-center rounded-[0.6rem] border border-line font-medium leading-[1.4] text-body [&_svg]:flex-none">
+  <button
+    class="rounded-l-[0.55rem] px-2 sidebar:px-[0.78rem]"
+    id="copy-guide"
+    type="button"
+    title="Copy this page as Markdown with the release and source links"
+  >
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+      <path d={mdiContentCopy} />
+    </svg>
+    <span aria-live="polite">Copy for Agent</span>
+  </button>
+  <details>
+    <summary class="rounded-r-[0.55rem] border-l border-line px-2" aria-label="More page options">
+      <Icon name="down-caret" size="1rem" />
+    </summary>
+    <div class="p-[0.35rem]">
+      {links.map(({ icon, label, href }) => (
+        <a class="gap-[0.7rem] rounded-[0.45rem] px-3 py-[0.7rem] no-underline" href={href}>
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <path d={icon} />
+          </svg>
+          {label}
+        </a>
+      ))}
+    </div>
+  </details>
+  <div class="p-4" id="copy-error" role="alert" hidden>
+    Couldn’t copy this page. <a href={markdown}>Open Markdown</a> to copy it manually.
+  </div>
+</div>
+
+<script>
+  const tools = document.querySelector<HTMLElement>('.page-tools');
+  if (tools) {
+    const actions = tools.querySelector('details')!;
+    const copy = tools.querySelector('button')!;
+    const label = copy.querySelector('span')!;
+    const defaultLabel = label.textContent;
+    const error = tools.querySelector<HTMLElement>('#copy-error')!;
+    const markdown = tools.querySelector('a')!.href;
+    let reset: number;
+    function dismiss() {
+      actions.open = false;
+      error.hidden = true;
+    }
+    document.addEventListener('click', (event) => {
+      if (!tools.contains(event.target as Node)) dismiss();
+    });
+    tools.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape') {
+        if (actions.open) actions.querySelector('summary')!.focus();
+        dismiss();
+      }
+    });
+    actions.addEventListener('toggle', () => {
+      if (actions.open) error.hidden = true;
+    });
+    copy.addEventListener('click', async () => {
+      dismiss();
+      window.clearTimeout(reset);
+      label.textContent = 'Copying…';
+      copy.disabled = true;
+      try {
+        const response = await fetch(markdown);
+        if (!response.ok || response.headers.get('content-type')?.includes('text/html'))
+          throw new Error('Markdown unavailable');
+        await navigator.clipboard.writeText(await response.text());
+        label.textContent = 'Copied';
+      } catch {
+        error.hidden = false;
+        label.textContent = defaultLabel;
+      } finally {
+        copy.disabled = false;
+        reset = window.setTimeout(() => (label.textContent = defaultLabel), 2200);
+      }
+    });
+  }
+</script>

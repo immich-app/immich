@@ -1,5 +1,5 @@
-import CodeBlock from '@theme/CodeBlock';
-import ExampleEnv from '!!raw-loader!../../../docker/example.env';
+import { Code } from '@astrojs/starlight/components';
+import ExampleEnv from '../../../docker/example.env?raw';
 
 ### Step 1 - Download the required files
 
@@ -24,9 +24,7 @@ You can alternatively download these two files from your browser and move them t
 
 ### Step 2 - Populate the .env file with custom values
 
-<CodeBlock language="bash" title="Default environmental variable content">
-  {ExampleEnv}
-</CodeBlock>
+<Code code={ExampleEnv} lang="bash" title="Default environmental variable content" />
 
 - Populate `UPLOAD_LOCATION` with your preferred location for storing backup assets. It should be a new directory on the server with enough free space.
 - Consider changing `DB_PASSWORD` to a custom value. Postgres is not publicly exposed, so this password is only used for local authentication.

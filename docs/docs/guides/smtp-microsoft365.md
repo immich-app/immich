@@ -1,6 +1,8 @@
-# SMTP settings using Microsoft 365
+---
+title: 'SMTP settings using Microsoft 365'
+---
 
-:::info Deprecated by Microsoft
+:::note[Deprecated by Microsoft]
 
 Microsoft has announced the [deprecation](https://techcommunity.microsoft.com/blog/exchange/updated-exchange-online-smtp-auth-basic-authentication-deprecation-timeline/4489835) of SMTP Basic Auth.
 We no longer recommend using this setup method. Alternate methods are available but not within the scope of the Immich docs.
@@ -22,4 +24,4 @@ username: your mail address
 Password: app password you created earlier
 SMTPS: set it to disabled
 
-<img src={require('./img/email-ms-settings.webp').default} width="80%" title="SMTP settings" />
+![SMTP settings](./img/email-ms-settings.webp)

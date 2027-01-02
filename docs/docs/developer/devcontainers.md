@@ -1,9 +1,9 @@
 ---
-title: Dev containers
-sidebar_position: 3
+title: 'Development with dev containers'
+sidebar:
+  order: 3
+  label: Dev containers
 ---
-
-# Development with dev containers
 
 Dev containers provide a consistent, reproducible development environment using Docker containers. With a single click, you can get started with an Immich development environment on Mac, Linux, Windows, or in the cloud using GitHub Codespaces.
 
@@ -26,7 +26,7 @@ Before getting started, ensure you have:
 - At least **8GB of RAM** (16GB recommended)
 - **20GB of free disk space**
 
-:::tip Alternative Development Environments
+:::tip[Alternative Development Environments]
 While this guide focuses on VS Code, you have many options for dev container development:
 
 **Local Editors:**
@@ -71,7 +71,7 @@ cd immich
 
 The Immich dev containers read environment variables from your shell environment, not from `.env` files. This allows them to work in cloud environments without pre-configuration.
 
-:::important Configuration
+:::caution[Configuration]
 When running locally, and if you want to create (or use an existing) DB and/or photo storage folder, you must set the `UPLOAD_LOCATION` variable in your shell environment before launching the dev container. This determines where uploaded files are stored and also where the DB stores it data.
 
 ```bash
@@ -217,7 +217,7 @@ When the Dev Container starts, it automatically:
    - API: http://localhost:2283
    - Debug ports: 9230 (workers), 9231 (API)
 
-:::info
+:::note[Info]
 The Dev Container setup replaces the `mise dev` command from the traditional setup. All services start automatically when you open the container.
 :::
 
@@ -400,7 +400,7 @@ While the Dev Container focuses on server and web development, you can connect m
    - Server URL: `http://YOUR_IP:2283/api`
    - Ensure firewall allows port 2283
 
-3. **For full mobile development**, see the [mobile development guide](/developer/setup) which covers:
+3. **For full mobile development**, see the [mobile development guide](/developer/setup/) which covers:
    - Flutter setup
    - Running on simulators/devices
    - Mobile-specific debugging
@@ -443,7 +443,7 @@ Recommended minimums:
 
 ## Next steps
 
-- Read the [architecture overview](/developer/architecture)
-- Learn about [database migrations](/developer/database-migrations)
+- Read the [architecture overview](/developer/architecture/)
+- Learn about [database migrations](/developer/database-migrations/)
 - Explore [API documentation](https://api.immich.app/)
 - Join `#immich` on [Discord](https://discord.immich.app)

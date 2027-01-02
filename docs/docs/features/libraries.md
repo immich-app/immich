@@ -1,8 +1,8 @@
-# External libraries
+---
+title: 'External libraries'
+---
 
-import ComposeBuilder from '/docs/partials/_compose-builder.mdx';
-
-:::info
+:::note[Info]
 Currently an external library can only belong to a single user which is selected when the library is initially created.
 :::
 
@@ -61,7 +61,7 @@ Special characters such as @ should be escaped, for instance:
 
 - `**/\@eaDir/**` will exclude all files in any directory named `@eaDir`
 
-:::info
+:::note[Info]
 For more information on the glob syntax supported by exclusion patterns, refer to the [Picomatch documentation](https://github.com/micromatch/picomatch#globbing-features).
 :::
 
@@ -103,7 +103,9 @@ First, we need to plan how we want to organize the libraries. The Christmas trip
 
 ### Mount Docker volumes
 
-<ComposeBuilder query="storage.externalLibraries.0.path=&storage.externalLibraries.0.readOnly=true" />
+:::tip[Docker Compose Builder]
+You can also use the [Docker Compose Builder](https://immich.app/docker-compose-builder?storage.externalLibraries.0.path=&storage.externalLibraries.0.readOnly=true) instead.
+:::
 
 The `immich-server` container will need access to the gallery. Modify your Docker Compose file as follows
 
@@ -120,10 +122,10 @@ The `immich-server` container will need access to the gallery. Modify your Docke
 
 :::tip
 The `ro` flag at the end only gives read-only access to the volumes.
-This will disallow the images from being deleted in the web UI, or adding metadata to the library ([XMP sidecars](/features/xmp-sidecars)).
+This will disallow the images from being deleted in the web UI, or adding metadata to the library ([XMP sidecars](/features/xmp-sidecars/)).
 :::
 
-:::info
+:::note[Info]
 _Remember to run `docker compose up -d` to register the changes. Make sure you can see the mounted path in the container._
 :::
 
@@ -169,7 +171,7 @@ Folder view provides an additional view besides the timeline that is similar to 
 
 You can enable this feature under [`Account Settings > Features > Folders`](https://my.immich.app/user-settings?isOpen=feature+folders)
 
-<img src={require('./img/folder-view-1.webp').default} width="100%" title='Folder-view' />
+![Folder-view](./img/folder-view-1.webp)
 
 ### Set custom scan interval
 
@@ -180,4 +182,4 @@ Only an admin can do this.
 You can define a custom interval for the trigger external library rescan under Administration -> Settings -> External Library.  
 You can set the scanning interval using the preset or cron format. For more information you can refer to [Crontab Guru](https://crontab.guru/).
 
-<img src={require('./img/library-custom-scan-interval.webp').default} width="75%" title='Set custom scan interval for external library' />
+![Set custom scan interval for external library](./img/library-custom-scan-interval.webp)

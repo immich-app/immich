@@ -1,0 +1,40 @@
+---
+import { mdiInformationOutline } from '@mdi/js';
+import { guides, quickStart } from '../guides.mjs';
+
+interface Props {
+  guide: (typeof guides)[number];
+}
+
+const base = import.meta.env.BASE_URL;
+const { guide } = Astro.props;
+---
+
+<div class="mt-0">
+  <nav
+    class="flex items-center gap-[clamp(1.1rem,2.9vw,3rem)] border-b border-line mt-[0.15rem] phone:justify-between phone:gap-0"
+    aria-label="Installation guides"
+    data-pagefind-ignore
+  >
+    {guides.map(({ label, slug }) => (
+      <a class="guide-tab" href={base + slug + '/'} aria-current={guide.slug === slug ? 'page' : undefined}>
+        {label}
+      </a>
+    ))}
+  </nav>
+  {guide.slug !== quickStart.slug && (
+    <aside class="mt-[1.35rem] flex gap-[0.6rem] rounded-xl bg-warning-surface p-4">
+      <svg
+        class="mt-[0.2rem] shrink-0 text-warning"
+        width="21"
+        height="21"
+        viewBox="0 0 24 24"
+        fill="currentColor"
+        aria-hidden="true"
+      >
+        <path d={mdiInformationOutline} />
+      </svg>
+      <span>{guide.caution}</span>
+    </aside>
+  )}
+</div>

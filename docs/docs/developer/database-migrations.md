@@ -1,4 +1,6 @@
-# Database migrations
+---
+title: 'Database migrations'
+---
 
 After making any changes in the `server/src/schema`, a database migration need to run in order to register the changes in the database. Follow the steps below to create a new migration.
 

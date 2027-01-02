@@ -1,8 +1,8 @@
 ---
-sidebar_position: 10
+title: 'Requirements'
+sidebar:
+  order: 10
 ---
-
-# Requirements
 
 Hardware and software requirements for Immich:
 
@@ -28,12 +28,12 @@ Hardware and software requirements for Immich:
 - **Storage**: Recommended Unix-compatible filesystem (EXT4, ZFS, APFS, etc.) with support for user/group ownership and permissions.
   - The generation of thumbnails and transcoded video can increase the size of the photo library by 10-20% on average.
 
-:::note RAM requirements
+:::note[RAM requirements]
 For a smooth experience, especially during asset upload, Immich requires at least 6GB of RAM.
 For systems with only 4GB of RAM, Immich can be run with machine learning features disabled.
 :::
 
-:::tip Postgres setup
+:::tip[Postgres setup]
 Good performance and a stable connection to the Postgres database is critical to a smooth Immich experience.
 The Postgres database files are typically between 1-3 GB in size.
 For this reason, the Postgres database (`DB_DATA_LOCATION`) should ideally use local SSD storage, and never a network share of any kind.

@@ -1,0 +1,74 @@
+---
+import Search from '@astrojs/starlight/components/Search.astro';
+import ThemeSelect from '@astrojs/starlight/components/ThemeSelect.astro';
+import { Icon } from '@astrojs/starlight/components';
+import SiteLinks from './SiteLinks.astro';
+import { quickStart } from '../guides.mjs';
+import { version } from '../release.mjs';
+
+const base = import.meta.env.BASE_URL;
+---
+
+<div class="flex h-full items-center gap-1 sidebar:gap-0">
+  <a
+    class="brand flex items-center gap-[0.9rem] text-heading no-underline sidebar:min-w-brand"
+    href={base + quickStart.slug + '/'}
+  >
+    <img class="dark:hidden" src={base + 'img/immich-logo-inline-light.png'} alt="Immich" />
+    <img class="hidden dark:block" src={base + 'img/immich-logo-inline-dark.png'} alt="Immich" />
+    <span class="hidden border-l border-line pl-[0.85rem] text-[1.17rem] leading-[1.35] font-emphasis sidebar:block">
+      Docs
+    </span>
+  </a>
+  <Search />
+  <div class="actions flex items-center gap-[0.4rem] sidebar:ms-6 compact:gap-[0.1rem] compact:sidebar:ms-4">
+    <label class="me-[0.6rem] gap-[0.42rem] bg-wash px-3 text-accent max-sidebar:me-0 max-sidebar:gap-[0.2rem] max-sidebar:px-[0.45rem] max-sidebar:text-[0.8rem]">
+      <Icon class="max-sidebar:hidden" name="code-branch" size="1.1rem" />
+      <span id="version-label" class="font-mono text-[0.93em] leading-[normal]">
+        {version}
+      </span>
+      <Icon name="down-caret" size="1rem" />
+      <select aria-label="Select documentation version" id="version" data-release={version}>
+        <option>{version}</option>
+      </select>
+    </label>
+    <SiteLinks class="gap-1.5 px-2 font-medium max-sidebar:hidden" />
+    <ThemeSelect />
+    <a class="buy compact:hidden" href="https://buy.immich.app">
+      Buy Immich
+    </a>
+  </div>
+</div>
+
+<script>
+  import { destinations, latest } from '../versions.mjs';
+
+  const select = document.querySelector<HTMLSelectElement>('#version')!;
+  const label = document.querySelector('#version-label')!;
+  const banner = document.querySelector<HTMLElement>('#archive');
+  if (banner) banner.hidden = !location.hostname.endsWith('.archive.immich.app');
+
+  let archives: { label: string; url: string; rootPath?: string }[] = [];
+  function updateLinks() {
+    const path = location.pathname + location.search + location.hash;
+    const links = destinations(path, archives);
+    const active = links.find(({ url }) => new URL(url).origin === location.origin)?.label ?? select.dataset.release!;
+    label.textContent = active;
+    if (!links.some(({ label }) => label === active)) links.unshift({ label: active, url: location.href });
+    select.replaceChildren(...links.map(({ label, url }) => new Option(label, url, false, label === active)));
+    const link = document.querySelector<HTMLAnchorElement>('#latest');
+    if (link) link.href = latest + path;
+  }
+  updateLinks();
+  window.addEventListener('hashchange', updateLinks);
+  window.addEventListener('pageshow', updateLinks);
+  select.addEventListener('change', () => location.assign(select.value));
+  fetch('https://version.immich.cloud/v1/docs/versions')
+    .then((response) => response.json())
+    .then((versions) => {
+      if (!Array.isArray(versions)) return;
+      archives = versions.filter((entry) => typeof entry?.label === 'string' && URL.canParse(entry.url));
+      updateLinks();
+    })
+    .catch(() => console.warn('Could not load the remaining Immich versions.'));
+</script>

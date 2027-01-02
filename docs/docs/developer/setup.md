@@ -1,10 +1,10 @@
 ---
-sidebar_position: 2
+title: 'Setup'
+sidebar:
+  order: 2
 ---
 
-# Setup
-
-:::warning
+:::caution[Warning]
 Make sure to read the [`CONTRIBUTING.md`](https://github.com/immich-app/immich/blob/main/CONTRIBUTING.md) before you dive into the code.
 :::
 
@@ -32,7 +32,7 @@ This environment includes the services below. Additional details are available i
 
 All the services are packaged to run with a single Docker Compose command.
 
-:::tip mise
+:::tip[mise]
 
 [mise](https://mise.jdx.dev) is used throughout the project to manage tool versions and run tasks. [Install mise](https://mise.jdx.dev/installing-mise.html), then from the repo root run `mise trust` and `mise install` to get all required tools. Tasks for each service can be run from the repo root using `mise //namespace:task` (e.g. `mise //server:lint`). To list all available tasks, run `mise tasks ls --all`.
 :::
@@ -95,6 +95,8 @@ To see local changes to `@immich/ui` in Immich, do the following:
 
 ### Mobile app
 
+<span id="setup-1"></span>
+
 #### Setup
 
 1. Run `mise //mobile:install` to install Flutter dependencies.
@@ -102,7 +104,7 @@ To see local changes to `@immich/ui` in Immich, do the following:
 3. Run `mise //mobile:checkout` to update the dependencies and codegen artifacts.
 4. Change to the `mobile/` directory and run `flutter run` to start the app.
 
-:::important Workflow
+:::caution[Workflow]
 Always run `mise //mobile:checkout` after switching branches.
 :::
 

@@ -1,10 +1,10 @@
 ---
-sidebar_position: 95
+title: 'Upgrading'
+sidebar:
+  order: 95
 ---
 
-# Upgrading
-
-:::tip Breaking changes
+:::tip[Breaking changes]
 You can see versions that had breaking changes [here][breaking].
 :::
 
@@ -42,17 +42,17 @@ Downgrading to an earlier version, even within the same minor version, is not su
 
 ## Migrating to VectorChord
 
-:::info
+:::note[Info]
 If you deploy Immich using Docker Compose, see `ghcr.io/immich-app/postgres` in the `docker-compose.yml` file and have not explicitly set the `DB_VECTOR_EXTENSION` environmental variable, your Immich database is already using VectorChord and this section does not apply to you.
 :::
 
-:::important
+:::caution[Important]
 If you do not deploy Immich using Docker Compose and see a deprecation warning for pgvecto.rs on server startup, you should refer to the maintainers of the Immich distribution for guidance (if using a turnkey solution) or adapt the instructions for your specific setup.
 :::
 
 Immich has migrated off of the deprecated pgvecto.rs database extension to its successor, [VectorChord](https://github.com/tensorchord/VectorChord), which comes with performance improvements in almost every aspect. This section will guide you on how to make this change in a Docker Compose setup.
 
-Before making any changes, please [back up your database](/administration/backup-and-restore). While every effort has been made to make this migration as smooth as possible, there’s always a chance that something can go wrong.
+Before making any changes, please [back up your database](/administration/backup-and-restore/). While every effort has been made to make this migration as smooth as possible, there’s always a chance that something can go wrong.
 
 After making a backup, please modify your `docker-compose.yml` file with the following information.
 
@@ -97,7 +97,7 @@ After making a backup, please modify your `docker-compose.yml` file with the fol
     [...]
 ```
 
-:::important
+:::caution[Important]
 If you deviated from the defaults of pg14 or pgvectors0.2.0, you must adjust the pg major version and pgvecto.rs version. If you are still using the default `docker.io/tensorchord/pgvecto-rs:pg14-v0.2.0` image, you can just follow the changes above. For example, if the previous image is `docker.io/tensorchord/pgvecto-rs:pg16-v0.3.0`, the new image should be `ghcr.io/immich-app/postgres:16-vectorchord0.3.0-pgvectors0.3.0` instead of the image specified in the diff.
 :::
 
@@ -113,7 +113,7 @@ Please don’t hesitate to contact us on [GitHub](https://github.com/immich-app/
 
 #### I have a separate PostgreSQL instance shared with multiple services. How can I switch to VectorChord?
 
-Please see the [standalone PostgreSQL documentation](/administration/postgres-standalone#migrating-to-vectorchord) for migration instructions. The migration path will be different depending on whether you’re currently using pgvecto.rs or pgvector, as well as whether Immich has superuser DB permissions.
+Please see the [standalone PostgreSQL documentation](/administration/postgres-standalone/#migrating-to-vectorchord) for migration instructions. The migration path will be different depending on whether you’re currently using pgvecto.rs or pgvector, as well as whether Immich has superuser DB permissions.
 
 #### Why are so many lines removed from the `docker-compose.yml` file? Does this mean the health check is removed?
 

@@ -1,4 +1,6 @@
-# Docker help
+---
+title: 'Docker help'
+---
 
 ## Containers
 
@@ -24,6 +26,6 @@ docker logs immich_server
 docker logs immich_machine_learning
 ```
 
-:::tip Follow a log
+:::tip[Follow a log]
 Adding `--follow` to a `docker logs <id or name>` command will stream new logs, instead of immediately exiting, which is often useful for debugging.
 :::

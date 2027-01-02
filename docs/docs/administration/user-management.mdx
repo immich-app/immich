@@ -1,7 +1,9 @@
-import RegisterAdminUser from '/docs/partials/_register-admin.md';
-import UserCreate from '/docs/partials/_user-create.md';
+---
+title: 'User management'
+---
 
-# User management
+import RegisterAdminUser from '../partials/_register-admin.md';
+import UserCreate from '../partials/_user-create.md';
 
 Immich supports multiple users, each with their own library.
 
@@ -21,11 +23,7 @@ This option is only available if an SMTP server has been configured in the admin
 
 Admin can send a welcome email if the Email option is set, you can learn here how to set up the SMTP server in Immich.
 
-<img
-  src={require('./img/send-user-email-notification.webp').default}
-  width="40%"
-  title="Send user email notification"
-/>
+![Send user email notification](./img/send-user-email-notification.webp)
 
 ## Set storage quota for user
 
@@ -37,11 +35,11 @@ In order to select a storage quota, click on the edit user icon and enter the st
 The system administrator can see the usage quota percentage of all users in Server Stats page.
 :::
 
-:::info
+:::note[Info]
 External libraries don't take up space from the storage quota.
 :::
 
-<img src={require('./img/user-quota-size.webp').default} width="80%" title="Set Quota Size" />
+![Set Quota Size](./img/user-quota-size.webp)
 
 ## Set storage label for user
 
@@ -51,11 +49,11 @@ To apply a storage template, go to the `Administration > Users`, then click on t
 To apply the Storage Label to previously uploaded assets, run the Storage Migration Job.
 :::
 
-<img src={require('./img/user-storage-label.webp').default} width="40%" title="Delete User" />
+![Delete User](./img/user-storage-label.webp)
 
 ## Password reset
 
-<img src={require('./img/user-edit-menu.webp').default} width="80%" title="Customize Delete User" />
+![Customize Delete User](./img/user-edit-menu.webp)
 
 To reset a user's password, go to `Administration > Users`, then click on the context menu button next to the user, then click "Reset Password". The user's password will be reset to a random password and they have to change it next time they sign in.
 
@@ -66,7 +64,7 @@ If you need to remove a user from Immich, go to `Administration > Users`, then c
 ### Delete delay
 
 You can customize the time of the deletion of the users from `Administration -> Settings -> User Settings`.
-:::info user deletion job
+:::note[user deletion job]
 The user deletion job runs at midnight to check for users that are ready for deletion. Changes to this setting will be evaluated at the next execution.
 :::
 
@@ -76,4 +74,4 @@ You can choose to delete a user immediately by checking the box
 `Queue user and assets for immediate deletion` in the deletion process, this will immediately remove the user and all assets.
 This cannot be undone and the files cannot be recovered.
 
-<img src={require('./img/immediately-remove-user.webp').default} width="40%" title="Customize Delete User" />
+![Customize Delete User](./img/immediately-remove-user.webp)

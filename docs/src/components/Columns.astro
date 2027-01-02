@@ -1,0 +1,31 @@
+---
+import { mdiShieldCheckOutline } from '@mdi/js';
+import { quickStart, restore } from '../guides.mjs';
+
+const { entry } = Astro.locals.starlightRoute;
+const isQuickStart = entry.id === quickStart.slug;
+---
+
+<div class:list={['reader mx-auto max-w-7xl', { walkthrough: isQuickStart }]}>
+  <aside class="toc print:hidden">
+    <slot name="right-sidebar" />
+    {isQuickStart && (
+      <aside
+        class="hidden mt-6 border-t border-line pt-[1.3rem] text-[0.9rem] leading-[1.55] text-muted toc:block"
+        data-pagefind-ignore
+      >
+        <strong class="flex items-center gap-[0.45rem] text-[0.975rem] font-semibold text-heading">
+          <svg class="text-warning" width="19" height="19" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <path d={mdiShieldCheckOutline} />
+          </svg>
+          Protect your photos
+        </strong>
+        <p class="my-[0.65rem]">{quickStart.caution}</p>
+        <a class="underline-offset-[0.2em]" href={import.meta.env.BASE_URL + restore.slug + '/'}>
+          How backups work
+        </a>
+      </aside>
+    )}
+  </aside>
+  <slot />
+</div>

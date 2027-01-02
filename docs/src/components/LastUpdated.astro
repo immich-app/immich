@@ -1,0 +1,15 @@
+---
+import { spawnSync } from 'node:child_process';
+
+const { entry, lang } = Astro.locals.starlightRoute;
+const { stdout } = spawnSync('git', ['log', '-1', '--format=%aI%n%an', '--', entry.filePath], { encoding: 'utf8' });
+const [date, author] = stdout?.trim().split('\n') ?? [];
+---
+
+{date && (
+  <p>
+    {Astro.locals.t('page.lastUpdated')}{' '}
+    <time datetime={date}>{new Date(date).toLocaleDateString(lang, { dateStyle: 'medium', timeZone: 'UTC' })}</time> by{' '}
+    {author}
+  </p>
+)}

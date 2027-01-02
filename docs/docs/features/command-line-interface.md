@@ -1,4 +1,6 @@
-# Immich CLI
+---
+title: 'Immich CLI'
+---
 
 Immich has a command line interface (CLI) that allows you to perform certain actions from the command line.
 
@@ -9,7 +11,7 @@ Immich has a command line interface (CLI) that allows you to perform certain act
 
 More features are planned for the future.
 
-:::tip Google Photos Takeout
+:::tip[Google Photos Takeout]
 If you are looking to import your Google Photos takeout, we recommend this community maintained tool [immich-go](https://github.com/simulot/immich-go)
 :::
 
@@ -161,7 +163,7 @@ You can also choose to upload all assets to a specific album with the `--album-n
 immich upload --album-name "My summer holiday" --recursive directory/
 ```
 
-It is possible to skip assets matching a glob pattern by passing the `--ignore` option. See [the library documentation](docs/features/libraries.md) on how to use glob patterns. You can add several exclusion patterns if needed.
+It is possible to skip assets matching a glob pattern by passing the `--ignore` option. See [the library documentation](/features/libraries/) on how to use glob patterns. You can add several exclusion patterns if needed.
 
 ```bash
 immich upload --ignore **/Raw/** --recursive directory/

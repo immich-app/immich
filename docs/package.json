@@ -2,60 +2,29 @@
   "name": "documentation",
   "version": "0.0.0",
   "private": true,
+  "type": "module",
   "scripts": {
-    "docusaurus": "docusaurus",
+    "start": "astro dev --port 3005",
     "format": "prettier --cache --check .",
     "format:fix": "prettier --cache --write --list-different .",
-    "start": "docusaurus start --port 3005",
-    "copy:openapi": "jq -c < ../open-api/immich-openapi-specs.json > ./static/openapi.json || exit 0",
-    "build": "pnpm run copy:openapi && docusaurus build",
-    "swizzle": "docusaurus swizzle",
-    "deploy": "docusaurus deploy",
-    "clear": "docusaurus clear",
-    "serve": "docusaurus serve",
-    "write-translations": "docusaurus write-translations",
-    "write-heading-ids": "docusaurus write-heading-ids"
+    "copy:openapi": "jq -c < ../open-api/immich-openapi-specs.json > ./static/openapi.json",
+    "build": "pnpm run copy:openapi && astro build && node --test",
+    "serve": "astro preview --port 3005",
+    "check": "astro check",
+    "test": "node --test"
   },
   "dependencies": {
-    "@docusaurus/core": "~3.10.0",
-    "@docusaurus/preset-classic": "~3.10.0",
-    "@docusaurus/theme-common": "~3.10.0",
-    "@docusaurus/theme-mermaid": "~3.10.0",
+    "@astrojs/starlight": "^0.43.4",
     "@mdi/js": "^7.3.67",
-    "@mdi/react": "^1.6.1",
-    "@mdx-js/react": "^3.0.0",
-    "autoprefixer": "^10.4.17",
-    "docusaurus-lunr-search": "^3.3.2",
-    "lunr": "^2.3.9",
-    "postcss": "^8.4.25",
-    "prism-react-renderer": "^2.3.1",
-    "raw-loader": "^4.0.2",
-    "react": "^19.0.0",
-    "react-dom": "^19.0.0",
-    "tailwindcss": "^3.2.4",
-    "url": "^0.11.0"
+    "astro": "~7.4.14"
   },
   "devDependencies": {
-    "@docusaurus/module-type-aliases": "~3.10.0",
-    "@docusaurus/tsconfig": "^3.10.0",
-    "@docusaurus/types": "^3.10.0",
+    "@astrojs/check": "^0.9.12",
+    "@tailwindcss/vite": "^4.2.4",
+    "@types/node": "^26.6.12",
     "prettier": "^3.7.4",
-    "@typescript/native": "npm:typescript@^7.0.2",
+    "prettier-plugin-astro": "^1.1.2",
+    "tailwindcss": "^4.2.4",
     "typescript": "npm:@typescript/typescript6@^6.0.2"
-  },
-  "browserslist": {
-    "production": [
-      ">0.5%",
-      "not dead",
-      "not op_mini all"
-    ],
-    "development": [
-      "last 1 chrome version",
-      "last 1 firefox version",
-      "last 1 safari version"
-    ]
-  },
-  "engines": {
-    "node": ">=20"
   }
 }

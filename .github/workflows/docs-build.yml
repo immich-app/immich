@@ -85,6 +85,9 @@ jobs:
       - name: Lint
         run: mise //docs:lint
 
+      - name: Check Astro types
+        run: mise //docs:check
+
       - name: Run build
         run: pnpm build
 

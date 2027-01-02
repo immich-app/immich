@@ -1,8 +1,8 @@
 ---
-sidebar_position: 100
+title: 'Config file'
+sidebar:
+  order: 100
 ---
-
-# Config file
 
 A config file can be provided as an alternative to the UI configuration.
 
@@ -11,13 +11,13 @@ The config file does not need to include all keys from the below example. Immich
 1. Default values
 2. Settings saved from the web UI (stored in the database)
 3. The config file
-4. [`IMMICH_CONFIG_*` environment variables](/install/environment-variables.md#system-config)
+4. [`IMMICH_CONFIG_*` environment variables](/install/environment-variables/#system-config)
 
-:::note Interaction with the web UI
+:::note[Interaction with the web UI]
 A property set in the config file cannot be changed from the web UI. It is shown as locked, with a note that it is set via a config file. Every other property can still be edited and saved as usual.
 :::
 
-:::caution Changed in v4
+:::caution[Changed in v4]
 Before v4, settings saved from the web UI were ignored while a config file was in use. They now apply to every property the config file does not set. If you used the web UI before switching to a config file, check the admin settings for old values, or set those properties in the config file.
 :::
 
@@ -293,9 +293,9 @@ If you have any `microservices` workers, they will also need to have the config 
 :::
 
 In your `.env` file, set the variable `IMMICH_CONFIG_FILE` to the path of your config.
-For more information, refer to the [Environment Variables](/install/environment-variables.md) section.
+For more information, refer to the [Environment Variables](/install/environment-variables/) section.
 
-:::info Docker Compose
+:::note[Docker Compose]
 In your `.env` file, the variables `UPLOAD_LOCATION` and `DB_DATA_LOCATION` concern the location on the host.
 However, the variable `IMMICH_CONFIG_FILE` concerns the location inside the container, and informs the `immich-server` container that a configuration file is present.
 

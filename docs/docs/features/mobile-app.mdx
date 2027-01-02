@@ -1,16 +1,17 @@
-import Icon from '@mdi/react';
-import { mdiCloudOffOutline, mdiCloudCheckOutline } from '@mdi/js';
-import MobileAppDownload from '/docs/partials/_mobile-app-download.md';
-import MobileAppLogin from '/docs/partials/_mobile-app-login.md';
-import MobileAppBackup from '/docs/partials/_mobile-app-backup.md';
+---
+title: 'Mobile app'
+---
 
-# Mobile app
+import { mdiCloudOffOutline, mdiCloudCheckOutline } from '@mdi/js';
+import MobileAppDownload from '../partials/_mobile-app-download.md';
+import MobileAppLogin from '../partials/_mobile-app-login.md';
+import MobileAppBackup from '../partials/_mobile-app-backup.md';
 
 ## Download
 
 <MobileAppDownload />
 
-:::info Android verification
+:::note[Android verification]
 Below are the SHA-256 fingerprints for the certificates signing the Android applications.
 
 - Google Play releases:
@@ -40,18 +41,20 @@ First, you need to enable the Storage Indicator in your app's settings. Navigate
 
 This will enable a small cloud icon on the bottom right corner of the asset tile, indicating that the asset is synced to the server:
 
-1. <Icon path={mdiCloudOffOutline} size={1} /> - Local-only asset; not synced to the server
-2. <Icon path={mdiCloudCheckOutline} size={1} /> - Asset is synced to the server
+1. <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+     <path d={mdiCloudOffOutline} />
+   </svg>
+   Local-only asset; not synced to the server
+2. <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+     <path d={mdiCloudCheckOutline} />
+   </svg>
+   Asset is synced to the server
 
 :::
 
 Now make sure that the local album is selected in the backup screen (steps 1-2 above). You can find these albums listed in **<ins>Library -> On this device</ins>**. To selectively upload photos from these albums, simply select the local-only photos and tap on the `Upload` button in the dynamic bottom menu.
 
-<img
-  src={require('./img/mobile-upload-selected-photos.webp').default}
-  width="40%"
-  title="Upload button after photos selection"
-/>
+![Upload button after photos selection](./img/mobile-upload-selected-photos.webp)
 
 ## Free up space
 
@@ -59,7 +62,7 @@ Now make sure that the local album is selected in the backup screen (steps 1-2 a
 
 ### How it works
 
-<img src={require('./img/free-up-space.webp').default} title="Free up space" />
+![Free up space](./img/free-up-space.webp)
 
 1.  **Configuration:**
     - **Cutoff date:** Free Up Space will only look for photos and videos **on or before** this date. Photos removed from the device don't show up in other (messaging) apps and have to be shared from Immich in order to send them.
@@ -70,11 +73,11 @@ Now make sure that the local album is selected in the backup screen (steps 1-2 a
 2.  **Scan & Review:** Before any files are removed, you are presented with a review screen to verify which items will be deleted and how much storage is reclaimable.
 3.  **Deletion:** Confirmed items are moved to your device's native Trash/Recycle Bin. For large queues, Immich processes deletion in batches for stability (`2000` assets per batch on Android, `10000` per batch on iOS).
 
-:::info reclaim storage
+:::note[reclaim storage]
 To use the reclaimed space right away, you must empty the system/gallery trash manually outside of Immich.
 :::
 
-Provided the server is healthy and [backed up](/administration/backup-and-restore.md), assets removed by Free Up Space can always be accessed in the Immich app.
+Provided the server is healthy and [backed up](/administration/backup-and-restore/), assets removed by Free Up Space can always be accessed in the Immich app.
 
 ### iCloud Photos
 
@@ -82,13 +85,15 @@ If you use **iCloud Photos** alongside Immich, it is vital to understand how del
 
 Assets that are part of an **iCloud Shared Album** are automatically excluded from the cleanup scan because iCloud does not allow removing the items in Shared Album from the device.
 
-:::warning iCloud & Backups
+:::caution[iCloud & Backups]
 If, in addition to Immich, you rely on iCloud as a secondary backup (as part of your [3-2-1](https://www.backblaze.com/blog/the-3-2-1-backup-strategy/) backup strategy), you should instead use `Optimize iPhone Storage` in [iCloud Photos](https://support.apple.com/en-us/105061).
 
 iCloud utilizes a two-way sync; this means deleting a photo, or using Free Up Space from your iPhone will **also delete it from iCloud** and all other devices (Mac, iPad) where you're signed in with the same Apple Account. See [Apple Support](https://support.apple.com/en-us/108922#iCloud_photo_library) for more info.
 :::
 
-### External app dependencies (WhatsApp, etc.) \{#external-app-dependencies\}
+<span id="external-app-dependencies"></span>
+
+### External app dependencies (WhatsApp, etc.)
 
 Android applications like **WhatsApp** rely on local files to display media in chat history.
 
@@ -112,15 +117,15 @@ You can sync or mirror an album from your phone to the Immich server on your acc
 
 - **User-Specific Sync:** Album synchronization is unique to each server user and does not sync between different users or partners.
 
-- **Mobile-Only Feature:** Album synchronization is currently only available on mobile. For similar options on a computer, refer to [Libraries](/features/libraries) for further details.
+- **Mobile-Only Feature:** Album synchronization is currently only available on mobile. For similar options on a computer, refer to [Libraries](/features/libraries/) for further details.
 
 ### Synchronizing albums from the past
 
-<img src={require('./img/backup-album-sync.webp').default} width="400px" title="Backup album synchronization option" />
+![Backup album synchronization option](./img/backup-album-sync.webp)
 
 Albums can be synchronized to the server even if they did not exist on the server before. You can enable this feature at any time and use the **Reorganize into album** button to backfill existing uploads into their corresponding albums.
 
-:::info Sync albums delete/move photos
+:::note[Sync albums delete/move photos]
 If you delete/move photos in the local album on your device, it will not be reflected in the album on the server **even if** you click Sync albums
 It will only reflect files you add.
 :::
@@ -131,4 +136,4 @@ You can set the app to read-only mode to prevent accidental deletion of photos f
 
 To toggle this feature, long-press the profile icon or go to `Settings > Advanced > Read-only Mode`.
 
-<img src={require('./img/read-only-mode.webp').default} width="800px" title="Read-only mode" />
+![Read-only mode](./img/read-only-mode.webp)

@@ -1,4 +1,5 @@
 {
+  "plugins": ["prettier-plugin-astro"],
   "singleQuote": true,
   "trailingComma": "all",
   "printWidth": 120,

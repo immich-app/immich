@@ -1,0 +1,49 @@
+---
+import Footer from '@astrojs/starlight/components/Footer.astro';
+
+const links = {
+  Download: {
+    Android: 'https://get.immich.app/android',
+    iOS: 'https://get.immich.app/ios',
+    Server: 'https://immich.app/download',
+  },
+  Company: { FUTO: 'https://futo.tech/', Purchase: 'https://buy.immich.app/', Merch: 'https://immich.store/' },
+  Sites: {
+    Home: 'https://immich.app',
+    'My Immich': 'https://my.immich.app/',
+    'Awesome Immich': 'https://awesome.immich.app/',
+    'Immich API': 'https://api.immich.app/',
+    'Immich Data': 'https://data.immich.app/',
+    'Immich Datasets': 'https://datasets.immich.app/',
+  },
+  Miscellaneous: {
+    Roadmap: 'https://immich.app/roadmap',
+    'Cursed Knowledge': 'https://immich.app/cursed-knowledge',
+    'Privacy Policy': 'https://immich.app/privacy-policy',
+  },
+  Social: {
+    GitHub: 'https://github.com/immich-app/immich',
+    YouTube: 'https://www.youtube.com/@immich-app',
+    Discord: 'https://discord.immich.app',
+    Reddit: 'https://www.reddit.com/r/immich/',
+  },
+};
+---
+
+<Footer />
+<footer
+  class="grid grid-cols-[repeat(auto-fit,minmax(7rem,1fr))] gap-4 border-t border-line pt-8 text-[0.85rem]"
+  data-pagefind-ignore
+>
+  {Object.entries(links).map(([title, items]) => (
+    <nav aria-label={title}>
+      <strong>{title}</strong>
+      {Object.entries(items).map(([label, href]) => (
+        <a class="block text-muted no-underline hover:underline" href={href}>
+          {label}
+        </a>
+      ))}
+    </nav>
+  ))}
+  <p class="col-span-full text-muted">Immich is available as open source under the terms of the GNU AGPL v3 License.</p>
+</footer>
