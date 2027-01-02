@@ -12,7 +12,7 @@ import {
   SharedLinkSearchDto,
   mapSharedLink,
 } from 'src/dtos/shared-link.dto.js';
-import { Permission, SharedLinkType } from 'src/enum.js';
+import { AssetType, Permission, SharedLinkType } from 'src/enum.js';
 import { Resource } from 'src/resource-paths.js';
 import { BaseService } from 'src/services/base.service.js';
 import { asDateTimeString } from 'src/utils/date.js';
@@ -248,14 +248,23 @@ export class SharedLinkService extends BaseService {
     const assetId = sharedLink.album?.albumThumbnailAssetId || sharedLink.assets[0]?.id;
     const [albumMetadata] = sharedLink.album ? await this.albumRepository.getMetadataForIds([sharedLink.album.id]) : [];
     const assetCount = sharedLink.assets.length > 0 ? sharedLink.assets.length : albumMetadata?.assetCount || 0;
-    const imagePath = assetId
+    const thumbPath = assetId
       ? `/api/assets/${assetId}/thumbnail?key=${sharedLink.key.toString('base64url')}`
+      : '/feature-panel.png';
+    const mediaPath = assetId
+      ? sharedLink.assets[0].type === AssetType.Video
+        ? `/api/assets/${assetId}/video/playback?key=${sharedLink.key.toString('base64url')}`
+        : `/api/assets/${assetId}/thumbnail?key=${sharedLink.key.toString('base64url')}`
       : '/feature-panel.png';
 
     return {
       title: sharedLink.album ? sharedLink.album.albumName : 'Public Share',
       description: sharedLink.description || `${assetCount} shared photos & videos`,
-      imageUrl: new URL(imagePath, getExternalDomain(config.server, defaultDomain)).href,
+      thumbUrl: new URL(thumbPath, getExternalDomain(config.server, defaultDomain)).href,
+      mediaUrl: new URL(mediaPath, getExternalDomain(config.server, defaultDomain)).href,
+      type: sharedLink.assets[0]?.type || '',
+      height: sharedLink.assets[0]?.exifInfo.exifImageHeight?.toString() || '',
+      width: sharedLink.assets[0]?.exifInfo.exifImageWidth?.toString() || '',
     };
   }
 

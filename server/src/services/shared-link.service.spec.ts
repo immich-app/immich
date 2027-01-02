@@ -1,7 +1,7 @@
 import { BadRequestException, ForbiddenException, UnauthorizedException } from '@nestjs/common';
 import { AssetIdErrorReason } from 'src/dtos/asset-ids.response.dto.js';
 import { mapSharedLink } from 'src/dtos/shared-link.dto.js';
-import { AlbumUserRole, SharedLinkType } from 'src/enum.js';
+import { AlbumUserRole, AssetType, SharedLinkType } from 'src/enum.js';
 import { Resource } from 'src/resource-paths.js';
 import { SharedLinkService } from 'src/services/shared-link.service.js';
 import { AlbumFactory } from 'test/factories/album.factory.js';
@@ -538,8 +538,12 @@ describe(SharedLinkService.name, () => {
 
       await expect(sut.getMetadataTags(authStub.adminSharedLink)).resolves.toEqual({
         description: '1 shared photos & videos',
-        imageUrl: `https://my.immich.app/api/assets/${sharedLink.assets[0].id}/thumbnail?key=${sharedLink.key.toString('base64url')}`,
+        thumbUrl: `https://my.immich.app/api/assets/${sharedLink.assets[0].id}/thumbnail?key=${sharedLink.key.toString('base64url')}`,
+        mediaUrl: `https://my.immich.app/api/assets/${sharedLink.assets[0].id}/thumbnail?key=${sharedLink.key.toString('base64url')}`,
         title: 'Public Share',
+        type: AssetType.Image,
+        height: sharedLink.assets[0].exifInfo.exifImageHeight?.toString(),
+        width: sharedLink.assets[0].exifInfo.exifImageWidth?.toString(),
       });
 
       expect(mocks.sharedLink.get).toHaveBeenCalled();
@@ -549,8 +553,12 @@ describe(SharedLinkService.name, () => {
       mocks.sharedLink.get.mockResolvedValue({ ...sharedLinkStub.individual, album: null, assets: [] });
       await expect(sut.getMetadataTags(authStub.adminSharedLink)).resolves.toEqual({
         description: '0 shared photos & videos',
-        imageUrl: `https://my.immich.app/feature-panel.png`,
+        thumbUrl: `https://my.immich.app/feature-panel.png`,
+        mediaUrl: `https://my.immich.app/feature-panel.png`,
         title: 'Public Share',
+        type: '',
+        width: '',
+        height: '',
       });
 
       expect(mocks.sharedLink.get).toHaveBeenCalled();

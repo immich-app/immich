@@ -6,7 +6,8 @@ describe(ApiService.name, () => {
       const output = render('<!-- metadata:tags -->', {
         title: 'title',
         description: 'description',
-        imageUrl: 'https://demo.immich.app/api/assets/123',
+        thumbUrl: 'https://demo.immich.app/api/assets/123',
+        mediaUrl: 'https://demo.immich.app/api/assets/123',
       });
       expect(output).toContain('<meta property="og:title" content="title" />');
       expect(output).toContain('<meta property="og:description" content="description" />');
