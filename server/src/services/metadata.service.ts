@@ -201,6 +201,10 @@ export class MetadataService extends BaseService {
     ]);
 
     await this.eventRepository.emit('AssetHide', { assetId: motionAsset.id, userId: motionAsset.ownerId });
+
+    if (asset.type === AssetType.Video) {
+      await this.jobRepository.queue({ name: JobName.StorageTemplateMigrationSingle, data: { id: photoAsset.id } });
+    }
   }
 
   private isOrientationSidewards(orientation: ExifOrientation | number): boolean {

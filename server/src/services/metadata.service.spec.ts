@@ -1790,6 +1790,36 @@ describe(MetadataService.name, () => {
       expect(mocks.album.removeAssetsFromAll).toHaveBeenCalledWith([motionAsset.id]);
     });
 
+    it('should migrate the photo when the video links last', async () => {
+      const photoAsset = AssetFactory.create();
+      const asset = AssetFactory.create({ type: AssetType.Video });
+      mocks.media.probe.mockResolvedValue(videoInfoStub.videoStreamVertical2160p);
+      mocks.assetJob.getForMetadataExtraction.mockResolvedValue(getForMetadataExtraction(asset));
+      mocks.asset.findLivePhotoMatch.mockResolvedValue(photoAsset);
+      mockReadTags({ ContentIdentifier: 'CID' });
+
+      await sut.handleMetadataExtraction({ id: asset.id });
+
+      expect(mocks.job.queue).toHaveBeenCalledWith({
+        name: JobName.StorageTemplateMigrationSingle,
+        data: { id: photoAsset.id },
+      });
+    });
+
+    it('should not migrate again when the photo links last', async () => {
+      const motionAsset = AssetFactory.create({ type: AssetType.Video });
+      const asset = AssetFactory.create();
+      mocks.assetJob.getForMetadataExtraction.mockResolvedValue(getForMetadataExtraction(asset));
+      mocks.asset.findLivePhotoMatch.mockResolvedValue(motionAsset);
+      mockReadTags({ ContentIdentifier: 'CID' });
+
+      await sut.handleMetadataExtraction({ id: asset.id });
+
+      expect(mocks.job.queue).not.toHaveBeenCalledWith(
+        expect.objectContaining({ name: JobName.StorageTemplateMigrationSingle }),
+      );
+    });
+
     it('should notify clients on live photo link', async () => {
       const motionAsset = AssetFactory.create({ type: AssetType.Video });
       const asset = AssetFactory.create();
