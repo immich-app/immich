@@ -51,9 +51,12 @@ export const filteredPages = {
     data.deleteAssets(assets.map(({ id }) => id));
     return { route: Route.trash(), assets };
   },
-  search: (data: MockData) => ({ route: Route.search({ originalFileName: 'IMG' }), assets: pair(data) }),
+  search: (data: MockData) => ({
+    route: Route.search({ filter: { originalFileName: { like: 'IMG' } } }),
+    assets: pair(data),
+  }),
   'search archive': (data: MockData) => ({
-    route: Route.search({ visibility: AssetVisibility.Archive }),
+    route: Route.search({ filter: { visibility: { eq: AssetVisibility.Archive } } }),
     assets: pair(data, {}, AssetVisibility.Archive),
   }),
 };

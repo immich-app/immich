@@ -1,3 +1,4 @@
+import { getAuthStatusQuery } from '#lib/queries/auth.query.ts';
 import { queryClient } from '#lib/queries/client.ts';
 import { searchLargeAssetsQuery } from '#lib/queries/search.query.ts';
 import { authenticate } from '#lib/utils/auth.ts';
@@ -6,8 +7,8 @@ import type { PageLoad } from './$types';
 
 export const load = (async ({ url }) => {
   await authenticate(url);
-  await queryClient.query({ ...searchLargeAssetsQuery(), staleTime: 0 });
-  const $t = await getFormatter();
+  const [{ isElevated }, $t] = await Promise.all([queryClient.query(getAuthStatusQuery()), getFormatter()]);
+  await queryClient.query({ ...searchLargeAssetsQuery(isElevated), staleTime: 0 });
 
   return {
     meta: {

@@ -9,7 +9,6 @@ const readOperations = new Set<OperationId>([
   'searchAssets',
   'queryTagsForAssets',
   'searchSmart',
-  'searchLargeAssets',
   'getDownloadInfo',
   'downloadArchive',
   'checkBulkUpload',
