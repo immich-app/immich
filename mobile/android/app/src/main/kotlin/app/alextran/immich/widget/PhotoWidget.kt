@@ -6,7 +6,6 @@ import android.graphics.Bitmap
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.*
 import androidx.core.net.toUri
-import androidx.datastore.preferences.core.MutablePreferences
 import androidx.glance.appwidget.*
 import androidx.glance.*
 import androidx.glance.action.clickable
@@ -23,15 +22,21 @@ import java.io.File
 
 class PhotoWidget : GlanceAppWidget() {
   override var stateDefinition: GlanceStateDefinition<*> = PreferencesGlanceStateDefinition
+  override val sizeMode: SizeMode = SizeMode.Exact
 
   override suspend fun provideGlance(context: Context, id: GlanceId) {
+    // NOTE: state must be read inside provideContent (via currentState) so that
+    // Glance recomposes with fresh data when updateAppWidgetState/update() runs;
+    // reading it here would capture a stale snapshot for the whole session.
     provideContent {
-      val prefs = currentState<MutablePreferences>()
+      val prefs = currentState<androidx.datastore.preferences.core.Preferences>()
 
       val imageUUID = prefs[kImageUUID]
       val subtitle = prefs[kSubtitleText]
       val deeplinkURL = prefs[kDeeplinkURL]?.toUri()
       val widgetState = prefs[kWidgetState]
+      val faces = decodeFaces(prefs[kImageFaces])
+      val focusOnFaces = prefs[kFocusOnFaces] != false
       var bitmap: Bitmap? = null
 
       if (imageUUID != null) {
@@ -55,8 +60,15 @@ class PhotoWidget : GlanceAppWidget() {
           }
       ) {
         if (bitmap != null) {
+          val size = LocalSize.current
+          val targetAspect = if (size.width.value > 0f && size.height.value > 0f) {
+            size.width.value / size.height.value
+          } else {
+            1f
+          }
+          val focused = if (focusOnFaces) cropToFocus(bitmap, targetAspect, faces) else bitmap
           Image(
-            provider = ImageProvider(bitmap),
+            provider = ImageProvider(focused),
             contentDescription = "Widget Image",
             contentScale = ContentScale.Crop,
             modifier = GlanceModifier.fillMaxSize()

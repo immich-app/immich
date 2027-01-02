@@ -17,6 +17,8 @@ import java.util.concurrent.TimeUnit
 import androidx.glance.appwidget.state.getAppWidgetState
 import androidx.glance.state.PreferencesGlanceStateDefinition
 import app.alextran.immich.widget.model.*
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import java.time.LocalDate
 
 class ImageDownloadWorker(
@@ -109,7 +111,7 @@ class ImageDownloadWorker(
             "",
             "",
             "immich://",
-            WidgetState.LOG_IN
+            widgetState = WidgetState.LOG_IN
           )
         }
 
@@ -132,7 +134,7 @@ class ImageDownloadWorker(
       saveImage(entry.image, imgUUID)
 
       // trigger the update routine with new image uuid
-      updateWidget(glanceId, imgUUID, entry.subtitle, entry.deeplink)
+      updateWidget(glanceId, imgUUID, entry.subtitle, entry.deeplink, entry.faces)
 
       Result.success()
     } catch (e: Exception) {
@@ -150,6 +152,7 @@ class ImageDownloadWorker(
     imageUUID: String,
     subtitle: String?,
     deeplink: String?,
+    faces: List<Face> = emptyList(),
     widgetState: WidgetState = WidgetState.SUCCESS
   ) {
     updateAppWidgetState(context, glanceId) { prefs ->
@@ -158,6 +161,7 @@ class ImageDownloadWorker(
       prefs[kWidgetState] = widgetState.toString()
       prefs[kSubtitleText] = subtitle ?: ""
       prefs[kDeeplinkURL] = deeplink ?: ""
+      prefs[kImageFaces] = encodeFaces(faces)
     }
 
     PhotoWidget().update(context,glanceId)
@@ -166,7 +170,7 @@ class ImageDownloadWorker(
   private suspend fun fetchRandom(
     serverConfig: ServerConfig,
     widgetConfig: Preferences
-  ): WidgetEntry {
+  ): WidgetEntry = coroutineScope {
     val api = ImmichAPI(serverConfig)
 
     val filters = SearchFilters()
@@ -191,18 +195,20 @@ class ImageDownloadWorker(
     }
 
     val random = randomSearch.first()
-    val image = api.fetchImage(random)
+    val image = async { api.fetchImage(random) }
+    val faces = async { api.fetchFaces(random.id) }
 
-    return WidgetEntry(
-      image,
+    WidgetEntry(
+      image.await(),
       subtitle,
-      assetDeeplink(random)
+      assetDeeplink(random),
+      faces.await()
     )
   }
 
   private suspend fun fetchMemory(
     serverConfig: ServerConfig
-  ): WidgetEntry {
+  ): WidgetEntry = coroutineScope {
     val api = ImmichAPI(serverConfig)
 
     val today = LocalDate.now()
@@ -222,11 +228,13 @@ class ImageDownloadWorker(
       asset = api.fetchSearchResults(filters).first()
     }
 
-    val image = api.fetchImage(asset)
-    return WidgetEntry(
-      image,
+    val image = async { api.fetchImage(asset) }
+    val faces = async { api.fetchFaces(asset.id) }
+    WidgetEntry(
+      image.await(),
       subtitle,
-      assetDeeplink(asset)
+      assetDeeplink(asset),
+      faces.await()
     )
   }
 

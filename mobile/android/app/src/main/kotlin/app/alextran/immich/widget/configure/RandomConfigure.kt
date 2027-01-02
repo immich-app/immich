@@ -64,6 +64,7 @@ fun RandomConfiguration(context: Context, appWidgetId: Int, glanceId: GlanceId, 
 
   var selectedAlbum by remember { mutableStateOf<DropdownItem?>(null) }
   var showAlbumName by remember { mutableStateOf(false) }
+  var focusOnFaces by remember { mutableStateOf(true) }
   var availableAlbums by remember { mutableStateOf<List<DropdownItem>>(listOf()) }
   var state by remember { mutableStateOf(WidgetConfigState.LOADING) }
 
@@ -106,6 +107,9 @@ fun RandomConfiguration(context: Context, appWidgetId: Int, glanceId: GlanceId, 
 
     // load showAlbumName
     showAlbumName = currentState[kShowAlbumName] == true
+
+    // load focus on faces (defaults to enabled)
+    focusOnFaces = currentState[kFocusOnFaces] != false
   }
 
   suspend fun saveConfiguration() {
@@ -113,6 +117,7 @@ fun RandomConfiguration(context: Context, appWidgetId: Int, glanceId: GlanceId, 
       prefs[kSelectedAlbum] = selectedAlbum?.id ?: ""
       prefs[kSelectedAlbumName] = selectedAlbum?.label ?: ""
       prefs[kShowAlbumName] = showAlbumName
+      prefs[kFocusOnFaces] = focusOnFaces
     }
 
     ImageDownloadWorker.singleShot(context, appWidgetId, WidgetType.RANDOM)
@@ -196,6 +201,19 @@ fun RandomConfiguration(context: Context, appWidgetId: Int, glanceId: GlanceId, 
                   Switch(
                     checked = showAlbumName,
                     onCheckedChange = { showAlbumName = it },
+                    enabled = (state != WidgetConfigState.NO_CONNECTION)
+                  )
+                }
+
+                Row(
+                  verticalAlignment = Alignment.CenterVertically,
+                  horizontalArrangement = Arrangement.SpaceBetween,
+                  modifier = Modifier.fillMaxWidth()
+                ) {
+                  Text(text = "Focus on Faces")
+                  Switch(
+                    checked = focusOnFaces,
+                    onCheckedChange = { focusOnFaces = it },
                     enabled = (state != WidgetConfigState.NO_CONNECTION)
                   )
                 }
