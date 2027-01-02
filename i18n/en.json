@@ -951,6 +951,7 @@
   "download_notfound": "Download not found",
   "download_original": "Download original",
   "download_paused": "Download paused",
+  "download_photo_only": "Download photo only",
   "download_settings": "Download",
   "download_settings_description": "Manage settings related to asset download",
   "download_waiting_to_retry": "Waiting to retry",
