@@ -651,4 +651,26 @@ void main() {
       expect(await sut.getPreviousRemoteId(untouched.id), isNull);
     });
   });
+
+  group('updatePreviousChecksum', () {
+    Future<({String? checksum, String? previousChecksum})> row(String id) async {
+      final data = await ctx.db.managers.localAssetEntity.filter((row) => row.id.equals(id)).getSingle();
+      return (checksum: data.checksum, previousChecksum: data.previousChecksum);
+    }
+
+    test('always sets the previous checksum and only fills a missing checksum', () async {
+      final missing = await ctx.newLocalAsset(checksumOption: const Option.none());
+      final existing = await ctx.newLocalAsset(checksum: 'local', previousChecksum: 'old');
+      final before = await ctx.db.managers.localAssetEntity.filter((row) => row.id.equals(missing.id)).getSingle();
+
+      await sut.updatePreviousChecksum(missing.id, 'srv');
+      await sut.updatePreviousChecksum(existing.id, 'srv');
+
+      expect(await row(missing.id), (checksum: 'srv', previousChecksum: 'srv'));
+      expect(await row(existing.id), (checksum: 'local', previousChecksum: 'srv'));
+      final after = await ctx.db.managers.localAssetEntity.filter((row) => row.id.equals(missing.id)).getSingle();
+      expect(after.updatedAt, before.updatedAt);
+      expect(after.name, before.name);
+    });
+  });
 }

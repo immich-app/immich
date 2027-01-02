@@ -249,4 +249,12 @@ run = [
   { task = "analyze" },
   { task = "format" },
   { task = "test" },
+  { task = "quality:repo" },
+]
+
+[tasks."quality:repo"]
+description = "Check repository quality invariants"
+run = [
+  "python3 scripts/test_check_quality.py",
+  "python3 scripts/check_quality.py",
 ]
