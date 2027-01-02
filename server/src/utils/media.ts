@@ -22,6 +22,7 @@ import {
 import type {
   AudioStreamInfo,
   BitrateDistribution,
+  FrameSamplingOptions,
   HlsCommandOptions,
   TranscodeCommand,
   VideoCodecSWConfig,
@@ -226,6 +227,72 @@ export class BaseConfig implements VideoCodecSWConfig {
     }
     args.push(options.playlistFilename);
     return args;
+  }
+
+  getFrameSamplingCommand(options: FrameSamplingOptions, video: VideoStreamInfo): string[] {
+    const isKeyframesOnly = options.minKeyframeSpacing !== undefined;
+    const filters = isKeyframesOnly
+      ? [
+          String.raw`select=key*(isnan(prev_selected_t)+gt(t-prev_selected_t\,${options.minKeyframeSpacing}))`,
+          ...this.getFilterOptions(video),
+        ]
+      : [...this.getFilterOptions(video), `fps=${1 / options.frameInterval}`];
+    const scoreFilterPrefix =
+      this.config.accel === TranscodeHardwareAcceleration.Disabled ? '' : 'hwdownload,format=nv12,';
+    const filterComplex = [
+      `[0:${video.index}]${filters.join(',')},split[enc][an]`,
+      `[an]${scoreFilterPrefix}scdet=threshold=100,metadata=print:file=${options.scoresFilename}[scored]`,
+    ].join(';');
+
+    return [
+      '-nostdin',
+      '-nostats',
+      '-v',
+      'verbose',
+      ...(isKeyframesOnly ? ['-skip_frame', 'nokey'] : []),
+      ...this.getBaseInputOptions(video),
+      '-i',
+      options.inputPath,
+      '-filter_complex',
+      filterComplex,
+      '-map',
+      '[enc]',
+      '-c:v',
+      this.getVideoCodec(),
+      '-g',
+      String(this.getIntraOnlyGopSize()),
+      '-bf',
+      '0',
+      ...this.getBitrateOptions(),
+      ...this.getEncoderOptions(),
+      '-fps_mode',
+      'passthrough',
+      '-enc_time_base:v',
+      'filter',
+      '-an',
+      '-f',
+      'hls',
+      '-hls_segment_type',
+      'fmp4',
+      '-hls_flags',
+      'single_file',
+      '-hls_time',
+      '0',
+      '-hls_list_size',
+      '0',
+      '-hls_segment_filename',
+      options.segmentFilename,
+      options.playlistFilename,
+      '-map',
+      '[scored]',
+      '-f',
+      'null',
+      '-',
+    ];
+  }
+
+  getIntraOnlyGopSize() {
+    return 1;
   }
 
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
@@ -765,6 +832,10 @@ export class NvencSwDecodeConfig extends BaseHWConfig {
       return 0;
     }
     return this.config.refs;
+  }
+
+  getIntraOnlyGopSize() {
+    return 0;
   }
 }
 

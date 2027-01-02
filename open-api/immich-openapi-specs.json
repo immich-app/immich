@@ -20309,6 +20309,9 @@
           "ffmpeg": {
             "$ref": "#/components/schemas/AdminConfigFFmpegDto"
           },
+          "frameSampling": {
+            "$ref": "#/components/schemas/AdminConfigFrameSamplingDto"
+          },
           "image": {
             "$ref": "#/components/schemas/AdminConfigImageDto"
           },
@@ -20379,6 +20382,7 @@
         "required": [
           "backup",
           "ffmpeg",
+          "frameSampling",
           "image",
           "integrityChecks",
           "job",
@@ -20681,6 +20685,39 @@
         "required": [
           "source",
           "value"
+        ],
+        "type": "object"
+      },
+      "AdminConfigFrameSamplingDto": {
+        "properties": {
+          "crf": {
+            "description": "Target quality (CRF-equivalent) used for the all-intra frame encode",
+            "maximum": 51,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "enabled": {
+            "description": "Enable frame sampling",
+            "type": "boolean"
+          },
+          "frameInterval": {
+            "description": "Maximum number of seconds between sampled frames",
+            "format": "double",
+            "minimum": 0.5,
+            "type": "number"
+          },
+          "targetResolution": {
+            "description": "Target short-side resolution (px) of extracted frames",
+            "maximum": 1080,
+            "minimum": 240,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "crf",
+          "enabled",
+          "frameInterval",
+          "targetResolution"
         ],
         "type": "object"
       },
@@ -22777,7 +22814,8 @@
           "preview",
           "thumbnail",
           "sidecar",
-          "encoded_video"
+          "encoded_video",
+          "sampled_video"
         ],
         "type": "string"
       },
@@ -25038,7 +25076,9 @@
           "IntegrityChecksumFiles",
           "IntegrityChecksumFilesRefresh",
           "IntegrityDeleteReportType",
-          "IntegrityDeleteReports"
+          "IntegrityDeleteReports",
+          "FrameSamplingQueueAll",
+          "FrameSampling"
         ],
         "type": "string"
       },

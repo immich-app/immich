@@ -68,6 +68,7 @@ final Map<String, Map<String, Object?>> openApiPatches = {
   'AdminConfigDto': {
     'passkey': {'enabled': false, 'domain': null, 'additionalDomains': const []},
     'upload': {'maxSize': null, 'minSize': 1, 'maxAppendSize': null, 'minAppendSize': null, 'maxAge': 259200},
+    'frameSampling': {'enabled': false, 'targetResolution': 640, 'crf': 34, 'frameInterval': 1},
   },
   'AdminConfigGeneratedImageDto': {'effort': 'medium'},
   'AdminConfigGeneratedFullsizeImageDto': {'effort': 'medium'},

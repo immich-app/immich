@@ -1,3 +1,4 @@
+import { SystemConfig } from 'src/dtos/config.dto.js';
 import { AssetEditAction } from 'src/dtos/editing.dto.js';
 import {
   AssetFileType,
@@ -4595,6 +4596,221 @@ describe(MediaService.name, () => {
       ]);
       expect(mocks.asset.deleteFiles).not.toHaveBeenCalled();
       expect(mocks.job.queue).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('frameSampling', () => {
+    let mocks: ServiceMocks;
+
+    const frameSamplingConfig: SystemConfig['frameSampling'] = {
+      enabled: true,
+      targetResolution: 640,
+      crf: 34,
+      frameInterval: 1,
+    };
+
+    beforeEach(() => {
+      ({ sut, mocks } = newTestService(MediaService));
+
+      mocks.systemMetadata.get.mockResolvedValue({ frameSampling: frameSamplingConfig });
+
+      mocks.videoFrame.upsertFrames.mockResolvedValue(void 0 as never);
+    });
+
+    it('should work', () => {
+      expect(sut).toBeDefined();
+    });
+
+    describe('handleQueueGenerateVideoFrames', () => {
+      it('should skip if disabled', async () => {
+        mocks.systemMetadata.get.mockResolvedValue({
+          frameSampling: { ...frameSamplingConfig, enabled: false },
+        });
+
+        await expect(sut.handleQueueSampledFrames({})).resolves.toEqual(JobStatus.Skipped);
+
+        expect(mocks.assetJob.streamForFrameSampling).not.toHaveBeenCalled();
+      });
+
+      it('should queue all eligible video assets', async () => {
+        const asset = AssetFactory.create({ type: AssetType.Video });
+        mocks.assetJob.streamForFrameSampling.mockReturnValue(makeStream([asset]));
+
+        await expect(sut.handleQueueSampledFrames({ force: true })).resolves.toEqual(JobStatus.Success);
+
+        expect(mocks.assetJob.streamForFrameSampling).toHaveBeenCalledWith(true);
+        expect(mocks.job.queueAll).toHaveBeenCalledWith([{ name: JobName.FrameSampling, data: { id: asset.id } }]);
+      });
+    });
+
+    describe('handleGenerateVideoFrames', () => {
+      const asset = {
+        ...AssetFactory.create({ id: 'asset-1', type: AssetType.Video, originalPath: '/original/path.ext' }),
+        videoStream: { ...probeStub.videoStreamH264.videoStream, timeBase: 1000, timeBaseNum: 1 },
+        packets: null,
+      };
+
+      const keyframesEverySecond = {
+        totalDuration: 3000,
+        packetCount: 30,
+        outputFrames: 30,
+        keyframePts: [0, 1000, 2000],
+        keyframeAccDuration: [100, 1100, 2100],
+        keyframeOwnDuration: [100, 100, 100],
+      };
+
+      const sampledFrames = {
+        timestampMs: [0, 1000, 2000],
+        byteOffset: [800, 900, 1000],
+        byteSize: [100, 100, 100],
+        intervalChange: [0, 1, 1],
+      };
+
+      beforeEach(() => {
+        mocks.assetJob.getForFrameSampling.mockResolvedValue(asset);
+        mocks.storage.mkdtemp.mockResolvedValue(`/tmp/immich-video-frames-${asset.id}`);
+      });
+
+      it('should skip if disabled', async () => {
+        mocks.systemMetadata.get.mockResolvedValue({
+          frameSampling: { ...frameSamplingConfig, enabled: false },
+        });
+
+        await expect(sut.handleSampledFrames({ id: asset.id })).resolves.toEqual(JobStatus.Skipped);
+
+        expect(mocks.assetJob.getForFrameSampling).not.toHaveBeenCalled();
+      });
+
+      it('should fail if asset could not be found', async () => {
+        mocks.assetJob.getForFrameSampling.mockResolvedValue(void 0);
+
+        await expect(sut.handleSampledFrames({ id: asset.id })).resolves.toEqual(JobStatus.Failed);
+      });
+
+      it('should extract frames and persist them', async () => {
+        mocks.media.sampleFrames.mockResolvedValue({
+          timestampMs: [0, 1000],
+          byteOffset: [813, 4656],
+          byteSize: [3843, 3238],
+          intervalChange: [0, 2.516],
+        });
+
+        await expect(sut.handleSampledFrames({ id: asset.id })).resolves.toEqual(JobStatus.Success);
+
+        expect(mocks.storage.mkdirSync).toHaveBeenCalled();
+
+        expect(mocks.media.sampleFrames).toHaveBeenCalledWith(expect.any(Array), {
+          playlistPath: expect.stringContaining('frames.m3u8'),
+          scoresPath: expect.stringContaining('scores.txt'),
+        });
+
+        expect(mocks.videoFrame.upsertFrames).toHaveBeenCalledWith(asset.id, {
+          timestampMs: [0, 1000],
+          byteOffset: [813, 4656],
+          byteSize: [3843, 3238],
+          intervalChange: [0, 2.516],
+        });
+        expect(mocks.storage.mkdtemp).toHaveBeenCalledTimes(1);
+        expect(mocks.storage.unlinkDir).toHaveBeenCalledTimes(1);
+      });
+
+      it('should default a missing interval change to 0', async () => {
+        mocks.media.sampleFrames.mockResolvedValue({
+          timestampMs: [0],
+          byteOffset: [0],
+          byteSize: [100],
+          intervalChange: [],
+        });
+
+        await expect(sut.handleSampledFrames({ id: asset.id })).resolves.toEqual(JobStatus.Success);
+
+        expect(mocks.videoFrame.upsertFrames).toHaveBeenCalledWith(asset.id, {
+          timestampMs: [0],
+          byteOffset: [0],
+          byteSize: [100],
+          intervalChange: [0],
+        });
+      });
+
+      it('should only decode keyframes when they are close enough together', async () => {
+        mocks.assetJob.getForFrameSampling.mockResolvedValue({ ...asset, packets: keyframesEverySecond });
+        mocks.media.sampleFrames.mockResolvedValue(sampledFrames);
+
+        await expect(sut.handleSampledFrames({ id: asset.id })).resolves.toEqual(JobStatus.Success);
+
+        expect(mocks.media.sampleFrames).toHaveBeenCalledTimes(1);
+        expect(mocks.media.sampleFrames).toHaveBeenCalledWith(
+          expect.arrayContaining(['-skip_frame', 'nokey']),
+          expect.anything(),
+        );
+        expect(mocks.videoFrame.upsertFrames).toHaveBeenCalledWith(asset.id, sampledFrames);
+      });
+
+      it('should decode all frames when keyframes are too far apart', async () => {
+        const packets = { ...keyframesEverySecond, keyframePts: [0, 2000], keyframeAccDuration: [100, 2100] };
+        mocks.assetJob.getForFrameSampling.mockResolvedValue({ ...asset, packets });
+        mocks.media.sampleFrames.mockResolvedValue(sampledFrames);
+
+        await expect(sut.handleSampledFrames({ id: asset.id })).resolves.toEqual(JobStatus.Success);
+
+        expect(mocks.media.sampleFrames).toHaveBeenCalledTimes(1);
+        expect(mocks.media.sampleFrames.mock.calls[0][0]).not.toContain('-skip_frame');
+      });
+
+      it.each([
+        {
+          reason: 'does not cover the video',
+          mock: () =>
+            mocks.media.sampleFrames.mockResolvedValueOnce({
+              timestampMs: [0],
+              byteOffset: [800],
+              byteSize: [100],
+              intervalChange: [0],
+            }),
+        },
+        { reason: 'fails', mock: () => mocks.media.sampleFrames.mockRejectedValueOnce(new Error('boom')) },
+      ])('should decode all frames when keyframe sampling $reason', async ({ mock }) => {
+        mocks.assetJob.getForFrameSampling.mockResolvedValue({ ...asset, packets: keyframesEverySecond });
+        mock();
+        mocks.media.sampleFrames.mockResolvedValueOnce(sampledFrames);
+
+        await expect(sut.handleSampledFrames({ id: asset.id })).resolves.toEqual(JobStatus.Success);
+
+        expect(mocks.media.sampleFrames).toHaveBeenCalledTimes(2);
+        expect(mocks.media.sampleFrames.mock.calls[1][0]).not.toContain('-skip_frame');
+        expect(mocks.videoFrame.upsertFrames).toHaveBeenCalledExactlyOnceWith(asset.id, sampledFrames);
+      });
+
+      it('should fail if timestamps do not match the extracted frames', async () => {
+        mocks.media.sampleFrames.mockResolvedValue({ ...sampledFrames, timestampMs: [0] });
+
+        await expect(sut.handleSampledFrames({ id: asset.id })).resolves.toEqual(JobStatus.Failed);
+
+        expect(mocks.videoFrame.upsertFrames).not.toHaveBeenCalled();
+      });
+
+      it('should fail and clean up the temp dir if ffmpeg fails', async () => {
+        mocks.media.sampleFrames.mockRejectedValue(new Error('ffmpeg exited with code 1: boom'));
+
+        await expect(sut.handleSampledFrames({ id: asset.id })).resolves.toEqual(JobStatus.Failed);
+
+        expect(mocks.videoFrame.upsertFrames).not.toHaveBeenCalled();
+        expect(mocks.storage.unlinkDir).toHaveBeenCalledTimes(1);
+      });
+
+      it('should fail and clean up the temp dir if no frames were extracted', async () => {
+        mocks.media.sampleFrames.mockResolvedValue({
+          timestampMs: [],
+          byteOffset: [],
+          byteSize: [],
+          intervalChange: [],
+        });
+
+        await expect(sut.handleSampledFrames({ id: asset.id })).resolves.toEqual(JobStatus.Failed);
+
+        expect(mocks.videoFrame.upsertFrames).not.toHaveBeenCalled();
+        expect(mocks.storage.unlinkDir).toHaveBeenCalledTimes(1);
+      });
     });
   });
 });

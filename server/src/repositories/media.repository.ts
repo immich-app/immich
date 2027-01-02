@@ -27,11 +27,13 @@ import type {
   GenerateThumbnailOptions,
   ImageDimensions,
   ProbeOptions,
+  SampledFrames,
   TranscodeCommand,
   TransformOptions,
   VideoInfo,
   VideoPacketInfo,
 } from 'src/types.js';
+import { parseByteRangePlaylist, parseFrameTimestamps, parseIntervalChangeScores } from 'src/utils/frame-sampling.js';
 import { handlePromiseError } from 'src/utils/misc.js';
 
 const probe = (input: string, options: string[]): Promise<FfprobeData> =>
@@ -528,5 +530,34 @@ export class MediaRepository {
     }
     const median = history.sort((a, b) => a - b)[1];
     return outputFrames + median;
+  }
+
+  async sampleFrames(
+    command: string[],
+    artifacts: { playlistPath: string; scoresPath: string },
+  ): Promise<SampledFrames> {
+    return new Promise((resolve, reject) => {
+      const ffmpeg = spawn('ffmpeg', command, { stdio: ['ignore', 'ignore', 'pipe'] });
+
+      let stderr = '';
+      ffmpeg.stderr.setEncoding('utf8');
+      ffmpeg.stderr.on('data', (chunk: string) => (stderr += chunk));
+
+      ffmpeg.on('error', reject);
+      ffmpeg.on('close', (code) => {
+        if (code !== 0) {
+          return reject(new Error(`ffmpeg exited with code ${code}: ${stderr.trim()}`));
+        }
+        Promise.all([fs.readFile(artifacts.playlistPath, 'utf8'), fs.readFile(artifacts.scoresPath, 'utf8')])
+          .then(([playlist, scores]) =>
+            resolve({
+              ...parseByteRangePlaylist(playlist),
+              timestampMs: parseFrameTimestamps(scores),
+              intervalChange: parseIntervalChangeScores(scores),
+            }),
+          )
+          .catch(reject);
+      });
+    });
   }
 }

@@ -78,6 +78,7 @@ import { TelemetryRepository } from 'src/repositories/telemetry.repository.js';
 import { TrashRepository } from 'src/repositories/trash.repository.js';
 import { UserRepository } from 'src/repositories/user.repository.js';
 import { VersionHistoryRepository } from 'src/repositories/version-history.repository.js';
+import { VideoFrameRepository } from 'src/repositories/video-frames.repository.js';
 import { VideoStreamRepository } from 'src/repositories/video-stream.repository.js';
 import { ViewRepository } from 'src/repositories/view-repository.js';
 import { WebAuthnRepository } from 'src/repositories/webauthn.repository.js';
@@ -306,6 +307,7 @@ export type ServiceOverrides = {
   trash: TrashRepository;
   user: UserRepository;
   versionHistory: VersionHistoryRepository;
+  videoFrame: VideoFrameRepository;
   videoStream: VideoStreamRepository;
   view: ViewRepository;
   webAuthn: WebAuthnRepository;
@@ -402,6 +404,7 @@ export const getMocks = () => {
     trash: automock(TrashRepository),
     user: automock(UserRepository, { strict: false }),
     versionHistory: automock(VersionHistoryRepository),
+    videoFrame: automock(VideoFrameRepository),
     videoStream: automock(VideoStreamRepository, { strict: false }),
     view: automock(ViewRepository),
     webAuthn: automock(WebAuthnRepository),
@@ -492,6 +495,7 @@ export const newTestService = <T extends BaseService>(
     overrides.trash || (mocks.trash as unknown as TrashRepository),
     overrides.user || (mocks.user as unknown as UserRepository),
     overrides.versionHistory || (mocks.versionHistory as unknown as VersionHistoryRepository),
+    overrides.videoFrame || (mocks.videoFrame as unknown as VideoFrameRepository),
     overrides.videoStream || (mocks.videoStream as unknown as VideoStreamRepository),
     overrides.view || (mocks.view as unknown as ViewRepository),
     overrides.webAuthn || (mocks.webAuthn as unknown as WebAuthnRepository),

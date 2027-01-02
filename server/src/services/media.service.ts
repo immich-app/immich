@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { join } from 'node:path';
 import { FACE_THUMBNAIL_SIZE, THUMBNAIL_DECODING_TIER } from 'src/constants.js';
 import { ImagePathOptions, StorageCore, ThumbnailPathEntity } from 'src/cores/storage.core.js';
 import { AssetFile } from 'src/database.js';
@@ -29,10 +30,13 @@ import { EmbeddedImage } from 'src/repositories/media.repository.js';
 import { BaseService } from 'src/services/base.service.js';
 import type {
   AudioStreamInfo,
+  FrameSamplingOptions,
   GenerateThumbnailOptions,
   ImageDimensions,
   JobItem,
   JobOf,
+  SampledFrames,
+  VideoCodecSWConfig,
   VideoFormat,
   VideoInterfaces,
   VideoStreamInfo,
@@ -40,6 +44,7 @@ import type {
 import { getAssetFile, getDimensions } from 'src/utils/asset.util.js';
 import { tokenizeForSearch } from 'src/utils/database.js';
 import { checkFaceVisibility, checkOcrVisibility } from 'src/utils/editor.js';
+import { getMinKeyframeSpacing, hasExpectedCoverage } from 'src/utils/frame-sampling.js';
 import { BaseConfig, ThumbnailConfig } from 'src/utils/media.js';
 import { mimeTypes } from 'src/utils/mime-types.js';
 import { batched, clamp } from 'src/utils/misc.js';
@@ -53,6 +58,8 @@ interface UpsertFileOptions {
   isProgressive: boolean;
   isTransparent: boolean;
 }
+
+type FrameSamplingAsset = NonNullable<Awaited<ReturnType<AssetJobRepository['getForFrameSampling']>>>;
 
 type ThumbnailAsset = NonNullable<Awaited<ReturnType<AssetJobRepository['getForGenerateThumbnailJob']>>>;
 
@@ -234,6 +241,136 @@ export class MediaService extends BaseService {
     }
 
     return JobStatus.Success;
+  }
+
+  @OnJob({ name: JobName.FrameSamplingQueueAll, queue: QueueName.VideoConversion })
+  async handleQueueSampledFrames({ force }: JobOf<JobName.FrameSamplingQueueAll>): Promise<JobStatus> {
+    const { frameSampling } = await this.getConfig({ withCache: true });
+    if (!frameSampling.enabled) {
+      return JobStatus.Skipped;
+    }
+
+    for await (const assets of batched(this.assetJobRepository.streamForFrameSampling(force))) {
+      await this.jobRepository.queueAll(
+        assets.map((asset) => ({ name: JobName.FrameSampling, data: { id: asset.id } })),
+      );
+    }
+
+    return JobStatus.Success;
+  }
+
+  @OnJob({ name: JobName.FrameSampling, queue: QueueName.VideoConversion })
+  async handleSampledFrames({ id }: JobOf<JobName.FrameSampling>): Promise<JobStatus> {
+    const { frameSampling, ffmpeg } = await this.getConfig({ withCache: true });
+    if (!frameSampling.enabled) {
+      return JobStatus.Skipped;
+    }
+
+    const asset = await this.assetJobRepository.getForFrameSampling(id);
+    if (!asset) {
+      return JobStatus.Failed;
+    }
+
+    const artifactPath = StorageCore.getVideoFrameArtifactPath(asset);
+    this.storageCore.ensureFolders(artifactPath);
+
+    const tempDir = await this.storageRepository.mkdtemp(`immich-video-frames-${asset.id}`);
+    const playlistPath = join(tempDir, 'frames.m3u8');
+    const scoresPath = join(tempDir, 'scores.txt');
+
+    try {
+      const overrideConfig: ConfigFFmpegDto = {
+        ...ffmpeg,
+        targetVideoCodec: VideoCodec.H264,
+        targetResolution: String(frameSampling.targetResolution),
+        crf: frameSampling.crf,
+        maxBitrate: '0',
+      };
+      const config = BaseConfig.create(overrideConfig, this.videoInterfaces, { strictGop: true, lowLatency: false });
+      const options = {
+        inputPath: asset.originalPath,
+        segmentFilename: artifactPath,
+        playlistFilename: playlistPath,
+        scoresFilename: scoresPath,
+        frameInterval: frameSampling.frameInterval,
+      };
+
+      let result;
+      try {
+        result = await this.trySampleKeyframes(config, options, asset);
+        if (!result) {
+          const fullDecodeCommand = config.getFrameSamplingCommand(options, asset.videoStream);
+          result = await this.mediaRepository.sampleFrames(fullDecodeCommand, { playlistPath, scoresPath });
+        }
+      } catch (error) {
+        this.logger.error(`Failed to generate video frames for asset ${asset.id}: ${error}`);
+        return JobStatus.Failed;
+      }
+
+      const { timestampMs, byteOffset, byteSize, intervalChange } = result;
+      if (byteOffset.length === 0) {
+        this.logger.warn(`No frames extracted for video ${asset.id}`);
+        return JobStatus.Failed;
+      }
+
+      if (timestampMs.length !== byteOffset.length) {
+        this.logger.error(
+          `Extracted ${byteOffset.length} frame(s) but ${timestampMs.length} timestamp(s) for video ${asset.id}`,
+        );
+        return JobStatus.Failed;
+      }
+
+      const frames = {
+        timestampMs,
+        byteOffset,
+        byteSize,
+        intervalChange: byteOffset.map((_, frameIndex) => intervalChange[frameIndex] ?? 0),
+      };
+
+      await this.videoFrameRepository.upsertFrames(asset.id, frames);
+      await this.assetRepository.upsertFile({
+        assetId: asset.id,
+        type: AssetFileType.SampledVideo,
+        path: artifactPath,
+        isEdited: false,
+      });
+
+      this.logger.log(`Extracted ${byteOffset.length} frame(s) for video ${asset.id}`);
+
+      return JobStatus.Success;
+    } finally {
+      await this.storageRepository.unlinkDir(tempDir, { recursive: true, force: true });
+    }
+  }
+
+  private async trySampleKeyframes(
+    config: VideoCodecSWConfig,
+    options: FrameSamplingOptions,
+    { id, packets, videoStream }: FrameSamplingAsset,
+  ): Promise<SampledFrames | undefined> {
+    if (!packets) {
+      return;
+    }
+
+    const secondsPerTick = videoStream.timeBaseNum / videoStream.timeBase;
+    const minKeyframeSpacing = getMinKeyframeSpacing(packets, secondsPerTick, options.frameInterval);
+    if (minKeyframeSpacing === undefined) {
+      return;
+    }
+
+    try {
+      const command = config.getFrameSamplingCommand({ ...options, minKeyframeSpacing }, videoStream);
+      const result = await this.mediaRepository.sampleFrames(command, {
+        playlistPath: options.playlistFilename,
+        scoresPath: options.scoresFilename,
+      });
+      if (hasExpectedCoverage(result.timestampMs, packets.totalDuration * secondsPerTick, options.frameInterval)) {
+        return result;
+      }
+      this.logger.debug(`Keyframes do not cover video ${id}, decoding all frames instead`);
+    } catch (error) {
+      this.logger.warn(`Failed to sample keyframes for video ${id}, decoding all frames instead: ${error}`);
+    }
   }
 
   private async extractImage(originalPath: string, minSize: number) {

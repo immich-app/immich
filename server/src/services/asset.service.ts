@@ -399,6 +399,7 @@ export class AssetService extends BaseService {
       assetFiles.editedPreviewFile?.path,
       assetFiles.editedThumbnailFile?.path,
       assetFiles.encodedVideoFile?.path,
+      assetFiles.sampledVideoFile?.path,
     ];
 
     if (deleteOnDisk) {

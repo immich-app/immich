@@ -148,6 +148,22 @@ export interface HlsCommandOptions {
   totalDuration: number;
 }
 
+export interface FrameSamplingOptions {
+  inputPath: string;
+  segmentFilename: string;
+  playlistFilename: string;
+  scoresFilename: string;
+  frameInterval: number;
+  minKeyframeSpacing?: number;
+}
+
+export interface SampledFrames {
+  timestampMs: number[];
+  byteOffset: number[];
+  byteSize: number[];
+  intervalChange: number[];
+}
+
 export interface BitrateDistribution {
   max: number;
   target: number;
@@ -163,6 +179,7 @@ export interface VideoCodecSWConfig {
     format?: VideoFormat,
   ): TranscodeCommand;
   getHlsCommand(options: HlsCommandOptions, video: VideoStreamInfo, audio?: AudioStreamInfo): string[];
+  getFrameSamplingCommand(options: FrameSamplingOptions, video: VideoStreamInfo): string[];
 }
 
 export interface ProbeOptions {
@@ -426,7 +443,11 @@ export type JobItem =
   | { name: JobName.IntegrityDeleteReports; data: IIntegrityDeleteReportsJob }
 
   // Editor
-  | { name: JobName.AssetEditThumbnailGeneration; data: IEntityJob };
+  | { name: JobName.AssetEditThumbnailGeneration; data: IEntityJob }
+
+  // Frame sampling
+  | { name: JobName.FrameSamplingQueueAll; data: IBaseJob }
+  | { name: JobName.FrameSampling; data: IEntityJob };
 
 export type VectorExtension = (typeof VECTOR_EXTENSIONS)[number];
 

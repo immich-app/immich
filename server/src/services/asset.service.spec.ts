@@ -697,6 +697,8 @@ describe(AssetService.name, () => {
         .file({ type: AssetFileType.FullSize })
         .file({ type: AssetFileType.Preview, isEdited: true })
         .file({ type: AssetFileType.Thumbnail, isEdited: true })
+        .file({ type: AssetFileType.EncodedVideo })
+        .file({ type: AssetFileType.SampledVideo })
         .build();
       mocks.assetJob.getForAssetDeletion.mockResolvedValue(getForAssetDeletion(asset));
 

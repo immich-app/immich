@@ -477,6 +477,18 @@ const AdminConfigSchemaWithVisibility = z
     user: z
       .object({ deleteDelay: z.int().min(1).describe('Delete delay').meta({ visibility: User }) })
       .meta({ id: 'AdminConfigUserDto' }),
+    frameSampling: z
+      .object({
+        enabled: configBool.describe('Enable frame sampling'),
+        targetResolution: z.int().min(240).max(1080).describe('Target short-side resolution (px) of extracted frames'),
+        crf: z.int().min(0).max(51).describe('Target quality (CRF-equivalent) used for the all-intra frame encode'),
+        frameInterval: z
+          .number()
+          .meta({ format: 'double' })
+          .min(0.5)
+          .describe('Maximum number of seconds between sampled frames'),
+      })
+      .meta({ id: 'AdminConfigFrameSamplingDto' }),
   })
   .describe('Configuration properties that are visible to the admin')
   .meta({ id: 'AdminConfigDto' });
@@ -940,5 +952,11 @@ export const defaults = Object.freeze<SystemConfig>({
   },
   user: {
     deleteDelay: 7,
+  },
+  frameSampling: {
+    enabled: false,
+    targetResolution: 640,
+    crf: 34,
+    frameInterval: 1,
   },
 });

@@ -93,6 +93,7 @@ import { UserMetadataAuditTable } from 'src/schema/tables/user-metadata-audit.ta
 import { UserMetadataTable } from 'src/schema/tables/user-metadata.table.js';
 import { UserTable } from 'src/schema/tables/user.table.js';
 import { VersionHistoryTable } from 'src/schema/tables/version-history.table.js';
+import { VideoFramesTable } from 'src/schema/tables/video-frames.table.js';
 import {
   VideoStreamSegmentTable,
   VideoStreamSessionTable,
@@ -170,6 +171,7 @@ export class ImmichDatabase {
     VideoStreamSessionTable,
     VideoStreamVariantTable,
     VideoStreamSegmentTable,
+    VideoFramesTable,
     PluginTable,
     PluginMethodTable,
     WorkflowTable,
@@ -307,6 +309,8 @@ export interface DB {
   user_metadata_audit: UserMetadataAuditTable;
 
   version_history: VersionHistoryTable;
+
+  video_frames: VideoFramesTable;
 
   video_stream_session: VideoStreamSessionTable;
   video_stream_variant: VideoStreamVariantTable;

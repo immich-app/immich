@@ -112,6 +112,16 @@ export type AdminConfigFFmpegDto = {
     /** Two pass */
     twoPass: boolean;
 };
+export type AdminConfigFrameSamplingDto = {
+    /** Target quality (CRF-equivalent) used for the all-intra frame encode */
+    crf: number;
+    /** Enable frame sampling */
+    enabled: boolean;
+    /** Maximum number of seconds between sampled frames */
+    frameInterval: number;
+    /** Target short-side resolution (px) of extracted frames */
+    targetResolution: number;
+};
 export type AdminConfigGeneratedFullsizeImageDto = {
     effort: ImageEffort;
     /** Enabled */
@@ -448,6 +458,7 @@ export type AdminConfigUserDto = {
 export type AdminConfigDto = {
     backup: AdminConfigBackupsDto;
     ffmpeg: AdminConfigFFmpegDto;
+    frameSampling: AdminConfigFrameSamplingDto;
     image: AdminConfigImageDto;
     integrityChecks: AdminConfigIntegrityChecksDto;
     job: AdminConfigJobDto;
@@ -8964,7 +8975,8 @@ export enum AssetFileType {
     Preview = "preview",
     Thumbnail = "thumbnail",
     Sidecar = "sidecar",
-    EncodedVideo = "encoded_video"
+    EncodedVideo = "encoded_video",
+    SampledVideo = "sampled_video"
 }
 export enum AssetMediaStatus {
     Created = "created",
@@ -9163,7 +9175,9 @@ export enum JobName {
     IntegrityChecksumFiles = "IntegrityChecksumFiles",
     IntegrityChecksumFilesRefresh = "IntegrityChecksumFilesRefresh",
     IntegrityDeleteReportType = "IntegrityDeleteReportType",
-    IntegrityDeleteReports = "IntegrityDeleteReports"
+    IntegrityDeleteReports = "IntegrityDeleteReports",
+    FrameSamplingQueueAll = "FrameSamplingQueueAll",
+    FrameSampling = "FrameSampling"
 }
 export enum SearchOrderField {
     FileCreatedAt = "fileCreatedAt",
