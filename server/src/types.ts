@@ -542,6 +542,7 @@ export type UserPreferences = {
     enabled: boolean;
     duration: number;
     sidebarWeb: boolean;
+    timeline: boolean;
   };
   people: {
     enabled: boolean;

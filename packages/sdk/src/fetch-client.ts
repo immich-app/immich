@@ -790,6 +790,8 @@ export type MemoriesResponse = {
     enabled: boolean;
     /** Whether memories appear in web sidebar */
     sidebarWeb: boolean;
+    /** Whether memories appear on the timeline */
+    timeline: boolean;
 };
 export type PeopleResponse = {
     /** Whether people are enabled */
@@ -892,6 +894,8 @@ export type MemoriesUpdate = {
     enabled?: boolean;
     /** Whether memories appear in web sidebar */
     sidebarWeb?: boolean;
+    /** Whether memories appear on the timeline */
+    timeline?: boolean;
 };
 export type PeopleUpdate = {
     /** Whether people are enabled */

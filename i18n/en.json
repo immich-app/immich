@@ -1525,6 +1525,8 @@
   "memories_check_back_tomorrow": "Check back tomorrow for more memories",
   "memories_current": "Current",
   "memories_setting_description": "Manage what you see in your memories",
+  "memories_show_on_timeline": "Show on timeline",
+  "memories_show_on_timeline_description": "Display memories at the top of the timeline on web",
   "memories_show_upcoming": "Show upcoming memories",
   "memories_start_over": "Start Over",
   "memories_swipe_to_close": "Swipe up to close",

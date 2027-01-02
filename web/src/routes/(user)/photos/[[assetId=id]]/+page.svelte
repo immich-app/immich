@@ -78,7 +78,7 @@
 
 <UserPageLayout hideNavbar={assetMultiSelectManager.selectionActive} scrollbar={false}>
   <Timeline enableRouting={true} bind:timelineManager {options} assetInteraction={assetMultiSelectManager} withStacked>
-    {#if authManager.preferences.memories.enabled}
+    {#if authManager.preferences.memories.enabled && authManager.preferences.memories.timeline}
       <ImageCarousel {items}>
         {#snippet child(item)}
           <MemoryCard {item} />

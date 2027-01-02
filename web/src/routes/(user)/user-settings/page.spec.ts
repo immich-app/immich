@@ -522,7 +522,7 @@ test('saves the feature settings', async ({ router, render, settle, api, app }) 
     body: {
       albums: { defaultAssetOrder: AssetOrder.Desc },
       folders: { enabled: false, sidebarWeb: false },
-      memories: { enabled: true, duration: 5, sidebarWeb: false },
+      memories: { enabled: true, duration: 5, sidebarWeb: false, timeline: true },
       people: { enabled: true, sidebarWeb: false, minimumFaces: 3, updateStrategy: PersonUpdateStrategy.Everyone },
       ratings: { enabled: true },
       sharedLinks: { enabled: true, sidebarWeb: false },

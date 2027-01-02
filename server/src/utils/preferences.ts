@@ -18,6 +18,7 @@ const getDefaultPreferences = (): UserPreferences => {
       enabled: true,
       duration: 5,
       sidebarWeb: false,
+      timeline: true,
     },
     people: {
       enabled: true,
