@@ -13,15 +13,19 @@
     <link rel="preload" as="font" type="font/ttf" href="%app.monofont%" crossorigin="anonymous" />
 
     <script>
-      try {
-        const preference = JSON.parse(localStorage.getItem('immich-ui-theme'));
-        const prefersDark = globalThis.matchMedia('(prefers-color-scheme: dark)').matches;
-        if (preference === 'light' || (preference !== 'dark' && !prefersDark)) {
-          document.documentElement.classList.remove('dark');
-          document.documentElement.classList.add('light');
+      const readThemePreference = () => {
+        try {
+          return JSON.parse(localStorage.getItem('immich-ui-theme'));
+        } catch {
+          return null;
         }
-      } catch {
-        // noop
+      };
+
+      const preference = readThemePreference();
+      const prefersDark = globalThis.matchMedia('(prefers-color-scheme: dark)').matches;
+      if (preference === 'light' || (preference !== 'dark' && !prefersDark)) {
+        document.documentElement.classList.remove('dark');
+        document.documentElement.classList.add('light');
       }
     </script>
 
