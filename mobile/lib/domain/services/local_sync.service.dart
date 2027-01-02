@@ -26,6 +26,7 @@ class LocalSyncService {
   final TrashedLocalAssetRepository _trashedLocalAssetRepository;
   final AssetMediaRepository _assetMediaRepository;
   final DevicePermissionRepository _permissionRepository;
+  final bool _canMoveToDeviceTrash;
   final Completer<void>? _cancellation;
   final Logger _log = Logger("DeviceSyncService");
 
@@ -35,6 +36,7 @@ class LocalSyncService {
     required this._trashedLocalAssetRepository,
     required this._assetMediaRepository,
     required this._permissionRepository,
+    this._canMoveToDeviceTrash = true,
     this._cancellation,
   }) {
     unawaited(_cancellation?.future.then((_) => _nativeSyncApi.cancelSync().onError(_log.warning)));
@@ -403,6 +405,11 @@ class LocalSyncService {
       await _trashedLocalAssetRepository.applyRestoredAssets(restoredIds);
     } else {
       _log.info("syncTrashedAssets, No remote assets found for restoration");
+    }
+
+    if (!_canMoveToDeviceTrash) {
+      _log.info("syncTrashedAssets, Device trash is unavailable, deferring move to trash");
+      return;
     }
 
     final localAssetsToTrash = await _trashedLocalAssetRepository.getToTrash();

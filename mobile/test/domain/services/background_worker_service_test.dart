@@ -42,6 +42,7 @@ void main() {
   late MockForegroundUploadService mockForegroundUploadService;
   late MockSyncLinkedAlbumService mockSyncLinkedAlbumService;
   late int albumSteps;
+  late bool canMoveToDeviceTrash;
   late Drift db;
 
   setUpAll(() async {
@@ -87,7 +88,10 @@ void main() {
       apiService: MockApiService(),
       overrides: [
         localSyncServiceProvider.overrideWithValue(mockLocalSyncService),
-        syncStreamServiceProvider.overrideWithValue(mockRemoteSyncService),
+        syncStreamServiceProvider.overrideWith((ref) {
+          canMoveToDeviceTrash = ref.watch(canMoveToDeviceTrashProvider);
+          return mockRemoteSyncService;
+        }),
         hashServiceProvider.overrideWithValue(mockHashService),
         currentUserProvider.overrideWith((ref) => CurrentUserProvider(mockUserService)),
         foregroundUploadServiceProvider.overrideWithValue(mockForegroundUploadService),
@@ -95,6 +99,10 @@ void main() {
         syncLinkedAlbumServiceProvider.overrideWithValue(mockSyncLinkedAlbumService),
       ],
     );
+  });
+
+  test('marks the device trash as unavailable for the sync services', () {
+    expect(canMoveToDeviceTrash, isFalse);
   });
 
   group('onAndroidUpload', () {

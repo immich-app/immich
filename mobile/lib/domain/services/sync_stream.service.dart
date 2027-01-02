@@ -39,6 +39,7 @@ class SyncStreamService {
   final DevicePermissionRepository _permissionRepository;
   final SyncMigrationRepository _syncMigrationRepository;
   final ApiService _api;
+  final bool _canMoveToDeviceTrash;
   final Completer<void>? _cancellation;
 
   SyncStreamService({
@@ -50,6 +51,7 @@ class SyncStreamService {
     required this._permissionRepository,
     required this._syncMigrationRepository,
     required this._api,
+    this._canMoveToDeviceTrash = true,
     this._cancellation,
   });
 
@@ -522,6 +524,10 @@ class SyncStreamService {
 
   Future<void> _trashLocalAssets(Map<String, List<LocalAsset>> localAssetsToTrash) async {
     final localIds = localAssetsToTrash.values.expand((assets) => assets).map((asset) => asset.id).toList();
+    if (!_canMoveToDeviceTrash) {
+      throw StateError("Device trash is unavailable, cannot move ${localIds.join(", ")} assets");
+    }
+
     _logger.info("Moving to trash ${localIds.join(", ")} assets");
     final movedIds = await _assetMediaRepository.deleteAll(localIds);
     if (movedIds.isNotEmpty) {
@@ -549,7 +555,11 @@ class SyncStreamService {
       return;
     }
 
-    await _handleRemoteDeleted(remoteIds);
+    if (_canMoveToDeviceTrash) {
+      await _handleRemoteDeleted(remoteIds);
+    } else if (remoteIds.isNotEmpty) {
+      _logger.info("Device trash is unavailable, deferring move to trash for remote assets: $remoteIds");
+    }
     await _applyRemoteRestoreToLocal();
   }
 
