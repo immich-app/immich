@@ -21,6 +21,7 @@ import micromatch from 'micromatch';
 import { Stats, createReadStream, existsSync } from 'node:fs';
 import { stat, unlink } from 'node:fs/promises';
 import path, { basename } from 'node:path';
+import { Readable } from 'node:stream';
 import { Queue } from 'src/queue.js';
 import { BaseOptions, Batcher, authenticate, crawl, requirePermissions, s, sha1 } from 'src/utils.js';
 
@@ -52,6 +53,7 @@ class UploadFile extends File {
   constructor(
     private filepath: string,
     private _size: number,
+    private onProgress?: (bytes: number) => void,
   ) {
     super([], basename(filepath));
   }
@@ -61,7 +63,15 @@ class UploadFile extends File {
   }
 
   stream() {
-    return createReadStream(this.filepath) as any;
+    const onProgress = this.onProgress;
+    return Readable.toWeb(createReadStream(this.filepath)).pipeThrough(
+      new TransformStream<Uint8Array<ArrayBuffer>, Uint8Array<ArrayBuffer>>({
+        transform(chunk, controller) {
+          onProgress?.(chunk.length);
+          controller.enqueue(chunk);
+        },
+      }),
+    );
   }
 }
 
@@ -267,7 +277,18 @@ export const checkForDuplicates = async (files: string[], { concurrency, skipHas
       if (!stats) {
         throw new Error(`Stats not found for ${filepath}`);
       }
-      const dto = { id: filepath, checksum: await sha1(filepath) };
+      let hashed = 0;
+      let checksum: string;
+      try {
+        checksum = await sha1(filepath, (bytes) => {
+          hashed += bytes;
+          hashProgressBar?.increment(bytes);
+        });
+      } catch (error) {
+        hashProgressBar?.increment(-hashed);
+        throw error;
+      }
+      const dto = { id: filepath, checksum };
 
       results.push(dto);
       checkBulkUploadRequests.push(dto);
@@ -277,7 +298,6 @@ export const checkForDuplicates = async (files: string[], { concurrency, skipHas
         void checkBulkUploadQueue.push(batch);
       }
 
-      hashProgressBar?.increment(stats.size);
       return results;
     },
     { concurrency, retry: 3 },
@@ -351,8 +371,14 @@ export const uploadFiles = async (files: string[], options: UploadOptionsDto): P
   let duplicateSize = 0;
   let successCount = 0;
   let successSize = 0;
+  let uploadedSize = 0;
 
   const newAssets: Asset[] = [];
+
+  const addUploaded = (bytes: number) => {
+    uploadedSize += bytes;
+    uploadProgress?.update(uploadedSize, { value_formatted: byteSize(uploadedSize) });
+  };
 
   const queue = new Queue<string, AssetMediaResponseDto>(
     async (filepath: string) => {
@@ -361,7 +387,17 @@ export const uploadFiles = async (files: string[], options: UploadOptionsDto): P
         throw new Error(`Stats not found for ${filepath}`);
       }
 
-      const response = await uploadFile(filepath, stats, options);
+      let uploaded = 0;
+      let response: AssetMediaResponseDto;
+      try {
+        response = await uploadFile(filepath, stats, options, (bytes) => {
+          uploaded += bytes;
+          addUploaded(bytes);
+        });
+      } catch (error) {
+        addUploaded(-uploaded);
+        throw error;
+      }
       newAssets.push({ id: response.id, filepath });
       if (response.status === AssetMediaStatus.Duplicate) {
         duplicateCount++;
@@ -370,8 +406,6 @@ export const uploadFiles = async (files: string[], options: UploadOptionsDto): P
         successCount++;
         successSize += stats.size ?? 0;
       }
-
-      uploadProgress?.update(successSize, { value_formatted: byteSize(successSize + duplicateSize) });
 
       return response;
     },
@@ -407,6 +441,7 @@ const uploadFile = async (
   input: string,
   stats: Stats,
   { visibility }: UploadOptionsDto,
+  onProgress?: (bytes: number) => void,
 ): Promise<AssetMediaResponseDto> => {
   const { baseUrl, headers } = defaults;
 
@@ -415,7 +450,7 @@ const uploadFile = async (
   formData.append('fileModifiedAt', stats.mtime.toISOString());
   formData.append('fileSize', String(stats.size));
   formData.append('isFavorite', 'false');
-  formData.append('assetData', new UploadFile(input, stats.size));
+  formData.append('assetData', new UploadFile(input, stats.size, onProgress));
   if (visibility) {
     formData.append('visibility', visibility);
   }
