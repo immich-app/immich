@@ -285,7 +285,6 @@ export class MediaService extends BaseService {
         targetVideoCodec: VideoCodec.H264,
         targetResolution: String(frameSampling.targetResolution),
         crf: frameSampling.crf,
-        cqMode: CQMode.Icq,
         maxBitrate: '0',
       };
       const config = BaseConfig.create(overrideConfig, this.videoInterfaces, { strictGop: true, lowLatency: false });

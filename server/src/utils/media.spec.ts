@@ -66,7 +66,6 @@ const getFrameSamplingCommand = (
     targetVideoCodec: VideoCodec.H264,
     targetResolution: String(targetResolution),
     crf,
-    cqMode: CQMode.Icq,
     maxBitrate: '0',
   };
   const config = BaseConfig.create(overrideConfig, videoInterfaces, { strictGop: true, lowLatency: false });
