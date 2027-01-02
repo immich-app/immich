@@ -141,6 +141,8 @@ export const createApp = (page: Page, data: MockData) => {
 
     workflow: {
       nameInput: labelled('name'),
+      editStepButton: button('edit').last(),
+      albumText: (text: string) => dialog.getByText(text, { exact: true }),
     },
 
     album: {
