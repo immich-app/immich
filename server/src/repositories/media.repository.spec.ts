@@ -376,6 +376,7 @@ describe(MediaRepository.name, () => {
       fakeProcess.emit('close', 0);
 
       await expect(promise).resolves.toEqual({
+        timestampMs: [0],
         byteOffset: [813],
         byteSize: [3843],
         intervalChange: [1.234],

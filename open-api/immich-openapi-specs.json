@@ -20701,9 +20701,9 @@
             "type": "boolean"
           },
           "frameInterval": {
-            "description": "Seconds between sampled frames",
+            "description": "Maximum number of seconds between sampled frames",
             "format": "double",
-            "minimum": 0.01,
+            "minimum": 0.5,
             "type": "number"
           },
           "targetResolution": {

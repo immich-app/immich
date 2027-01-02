@@ -11,7 +11,7 @@ export type VideoFramesInsert = Omit<Insertable<VideoFramesTable>, 'assetId'>;
 export class VideoFrameRepository {
   constructor(@InjectKysely() private db: Kysely<DB>) {}
 
-  @GenerateSql({ params: [DummyValue.UUID, [{ byteOffset: [0], byteSize: [0], intervalChange: [0] }]] })
+  @GenerateSql({ params: [DummyValue.UUID, { timestampMs: [0], byteOffset: [0], byteSize: [0], intervalChange: [0] }] })
   async upsertFrames(assetId: string, frames: VideoFramesInsert) {
     return this.db
       .insertInto('video_frames')

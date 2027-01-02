@@ -9,6 +9,9 @@ export class VideoFramesTable {
   })
   assetId!: string;
 
+  @Column({ type: 'integer', array: true })
+  timestampMs!: number[];
+
   @Column({ type: 'bigint', array: true })
   byteOffset!: number[];
 

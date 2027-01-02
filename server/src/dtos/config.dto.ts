@@ -482,7 +482,11 @@ const AdminConfigSchemaWithVisibility = z
         enabled: configBool.describe('Enable frame sampling'),
         targetResolution: z.int().min(240).max(1080).describe('Target short-side resolution (px) of extracted frames'),
         crf: z.int().min(0).max(51).describe('Target quality (CRF-equivalent) used for the all-intra frame encode'),
-        frameInterval: z.number().meta({ format: 'double' }).min(0.01).describe('Seconds between sampled frames'),
+        frameInterval: z
+          .number()
+          .meta({ format: 'double' })
+          .min(0.5)
+          .describe('Maximum number of seconds between sampled frames'),
       })
       .meta({ id: 'AdminConfigFrameSamplingDto' }),
   })

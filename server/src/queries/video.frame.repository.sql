@@ -2,12 +2,21 @@
 
 -- VideoFrameRepository.upsertFrames
 insert into
-  "video_frames" ("0", "assetId")
+  "video_frames" (
+    "assetId",
+    "timestampMs",
+    "byteOffset",
+    "byteSize",
+    "intervalChange"
+  )
 values
-  ($1, $2)
+  ($1, $2, $3, $4, $5)
 on conflict ("assetId") do update
 set
-  "0" = $3
+  "timestampMs" = $6,
+  "byteOffset" = $7,
+  "byteSize" = $8,
+  "intervalChange" = $9
 
 -- VideoFrameRepository.deleteFrames
 delete from "video_frames"

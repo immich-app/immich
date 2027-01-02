@@ -3,6 +3,7 @@ import { Kysely, sql } from 'kysely';
 export async function up(db: Kysely<any>): Promise<void> {
   await sql`CREATE TABLE "video_frames" (
   "assetId" uuid NOT NULL,
+  "timestampMs" integer[] NOT NULL,
   "byteOffset" bigint[] NOT NULL,
   "byteSize" integer[] NOT NULL,
   "intervalChange" real[] NOT NULL,

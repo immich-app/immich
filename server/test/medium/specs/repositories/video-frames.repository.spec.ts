@@ -47,7 +47,12 @@ describe(VideoFrameRepository.name, () => {
       const { user } = await ctx.newUser();
       const { asset } = await ctx.newAsset({ ownerId: user.id, type: AssetType.Video });
 
-      await sut.upsertFrames(asset.id, { byteOffset: [813, 4656], byteSize: [3843, 3238], intervalChange: [0, 2.516] });
+      await sut.upsertFrames(asset.id, {
+        timestampMs: [0, 1000],
+        byteOffset: [813, 4656],
+        byteSize: [3843, 3238],
+        intervalChange: [0, 2.516],
+      });
 
       await assetRepository.remove({ id: asset.id });
 
@@ -62,6 +67,7 @@ describe(VideoFrameRepository.name, () => {
       const { asset } = await ctx.newAsset({ ownerId: user.id, type: AssetType.Video });
 
       await sut.upsertFrames(asset.id, {
+        timestampMs: [0, 1000],
         byteOffset: [0, 100],
         byteSize: [100, 200],
         intervalChange: [0, 1.5],
@@ -71,11 +77,17 @@ describe(VideoFrameRepository.name, () => {
 
       expect(frames?.byteOffset).toEqual([0, 100]);
 
-      await sut.upsertFrames(asset.id, { byteOffset: [999], byteSize: [50], intervalChange: [3.2] });
+      await sut.upsertFrames(asset.id, {
+        timestampMs: [500],
+        byteOffset: [999],
+        byteSize: [50],
+        intervalChange: [3.2],
+      });
 
       const framesUpdated = await sut.getFrames(asset.id);
 
       expect(framesUpdated?.byteOffset).toEqual([999]);
+      expect(framesUpdated?.timestampMs).toEqual([500]);
     });
   });
 });

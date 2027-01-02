@@ -230,11 +230,17 @@ export class BaseConfig implements VideoCodecSWConfig {
   }
 
   getFrameSamplingCommand(options: FrameSamplingOptions, video: VideoStreamInfo): string[] {
-    const fps = 1 / options.frameInterval;
+    const isKeyframesOnly = options.minKeyframeSpacing !== undefined;
+    const filters = isKeyframesOnly
+      ? [
+          String.raw`select=key*(isnan(prev_selected_t)+gt(t-prev_selected_t\,${options.minKeyframeSpacing}))`,
+          ...this.getFilterOptions(video),
+        ]
+      : [...this.getFilterOptions(video), `fps=${1 / options.frameInterval}`];
     const scoreFilterPrefix =
       this.config.accel === TranscodeHardwareAcceleration.Disabled ? '' : 'hwdownload,format=nv12,';
     const filterComplex = [
-      `[0:${video.index}]${[...this.getFilterOptions(video), `fps=${fps}`].join(',')},split[enc][an]`,
+      `[0:${video.index}]${filters.join(',')},split[enc][an]`,
       `[an]${scoreFilterPrefix}scdet=threshold=100,metadata=print:file=${options.scoresFilename}[scored]`,
     ].join(';');
 
@@ -243,6 +249,7 @@ export class BaseConfig implements VideoCodecSWConfig {
       '-nostats',
       '-v',
       'verbose',
+      ...(isKeyframesOnly ? ['-skip_frame', 'nokey'] : []),
       ...this.getBaseInputOptions(video),
       '-i',
       options.inputPath,
@@ -259,6 +266,10 @@ export class BaseConfig implements VideoCodecSWConfig {
       ...this.getBitrateOptions(),
       ...this.getEncoderOptions(),
       ...this.getFrameSamplingEncoderOptions(),
+      '-fps_mode',
+      'passthrough',
+      '-enc_time_base:v',
+      'filter',
       '-an',
       '-f',
       'hls',

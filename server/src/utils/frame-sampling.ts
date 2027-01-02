@@ -1,3 +1,7 @@
+import type { VideoPacketInfo } from 'src/types.js';
+
+const KEYFRAME_GAP_TOLERANCE = 1.05;
+
 /**
 Parses the byte-range fMP4 HLS playlist (`.m3u8`) describing a single `EXT-X-MAP`
 init segment followed by one `EXT-X-BYTERANGE` entry per sampled frame, e.g.:
@@ -37,4 +41,39 @@ export function parseIntervalChangeScores(content: string): number[] {
     scores.push(Number(match[1]));
   }
   return scores;
+}
+
+export function parseFrameTimestamps(content: string): number[] {
+  return Array.from(content.matchAll(/^frame:.*\bpts_time:(\S+)/gm), (match) => Math.round(Number(match[1]) * 1000));
+}
+
+export function getMinKeyframeSpacing(
+  { keyframePts, keyframeAccDuration, keyframeOwnDuration, totalDuration }: VideoPacketInfo,
+  secondsPerTick: number,
+  frameInterval: number,
+): number | undefined {
+  if (keyframePts.length === 0) {
+    return;
+  }
+
+  const lastKeyframe = keyframePts.length - 1;
+  let largestGap = totalDuration - keyframeAccDuration[lastKeyframe] + keyframeOwnDuration[lastKeyframe];
+  for (let i = 1; i < keyframePts.length; i++) {
+    largestGap = Math.max(largestGap, keyframePts[i] - keyframePts[i - 1]);
+  }
+
+  const minSpacing = frameInterval * KEYFRAME_GAP_TOLERANCE - largestGap * secondsPerTick;
+  return minSpacing >= 0 ? minSpacing : undefined;
+}
+
+export function hasExpectedCoverage(timestampMs: number[], durationSeconds: number, frameInterval: number): boolean {
+  if (timestampMs.length === 0) {
+    return false;
+  }
+
+  const roundingMs = 1;
+  const maxGapMs = frameInterval * KEYFRAME_GAP_TOLERANCE * 1000 + roundingMs;
+  const hasWideGap = timestampMs.some((timestamp, i) => i > 0 && timestamp - timestampMs[i - 1] > maxGapMs);
+  const uncoveredMs = durationSeconds * 1000 - (timestampMs.at(-1)! - timestampMs[0]);
+  return !hasWideGap && uncoveredMs <= 2 * maxGapMs;
 }

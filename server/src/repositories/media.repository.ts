@@ -27,12 +27,13 @@ import type {
   GenerateThumbnailOptions,
   ImageDimensions,
   ProbeOptions,
+  SampledFrames,
   TranscodeCommand,
   TransformOptions,
   VideoInfo,
   VideoPacketInfo,
 } from 'src/types.js';
-import { parseByteRangePlaylist, parseIntervalChangeScores } from 'src/utils/frame-sampling.js';
+import { parseByteRangePlaylist, parseFrameTimestamps, parseIntervalChangeScores } from 'src/utils/frame-sampling.js';
 import { handlePromiseError } from 'src/utils/misc.js';
 
 const probe = (input: string, options: string[]): Promise<FfprobeData> =>
@@ -534,7 +535,7 @@ export class MediaRepository {
   async sampleFrames(
     command: string[],
     artifacts: { playlistPath: string; scoresPath: string },
-  ): Promise<{ byteOffset: number[]; byteSize: number[]; intervalChange: number[] }> {
+  ): Promise<SampledFrames> {
     return new Promise((resolve, reject) => {
       const ffmpeg = spawn('ffmpeg', command, { stdio: ['ignore', 'ignore', 'pipe'] });
 
@@ -551,6 +552,7 @@ export class MediaRepository {
           .then(([playlist, scores]) =>
             resolve({
               ...parseByteRangePlaylist(playlist),
+              timestampMs: parseFrameTimestamps(scores),
               intervalChange: parseIntervalChangeScores(scores),
             }),
           )

@@ -154,6 +154,14 @@ export interface FrameSamplingOptions {
   playlistFilename: string;
   scoresFilename: string;
   frameInterval: number;
+  minKeyframeSpacing?: number;
+}
+
+export interface SampledFrames {
+  timestampMs: number[];
+  byteOffset: number[];
+  byteSize: number[];
+  intervalChange: number[];
 }
 
 export interface BitrateDistribution {

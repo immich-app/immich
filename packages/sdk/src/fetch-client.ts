@@ -117,7 +117,7 @@ export type AdminConfigFrameSamplingDto = {
     crf: number;
     /** Enable frame sampling */
     enabled: boolean;
-    /** Seconds between sampled frames */
+    /** Maximum number of seconds between sampled frames */
     frameInterval: number;
     /** Target short-side resolution (px) of extracted frames */
     targetResolution: number;

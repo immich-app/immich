@@ -30,6 +30,10 @@ const lowResVideoStream: VideoStreamInfo = { ...sdrVideoStream, width: 426, heig
 const lowResOddVideoStream: VideoStreamInfo = { ...sdrVideoStream, width: 427, height: 241 };
 
 const hlsMuxerTail = [
+  '-fps_mode',
+  'passthrough',
+  '-enc_time_base:v',
+  'filter',
   '-an',
   '-f',
   'hls',
@@ -54,6 +58,7 @@ const hlsMuxerTail = [
 const getFrameSamplingCommand = (
   ffmpegOverrides: Partial<ConfigFFmpegDto>,
   videoStream: VideoStreamInfo = sdrVideoStream,
+  minKeyframeSpacing?: number,
 ) => {
   const ffmpeg: ConfigFFmpegDto = { ...defaults.ffmpeg, ...ffmpegOverrides };
   const overrideConfig: ConfigFFmpegDto = {
@@ -72,6 +77,7 @@ const getFrameSamplingCommand = (
       playlistFilename: playlistPath,
       scoresFilename: scoresPath,
       frameInterval: 1,
+      minKeyframeSpacing,
     },
     videoStream,
   );
@@ -114,6 +120,16 @@ describe('BaseConfig', () => {
       );
 
       expect(args[args.indexOf('-filter_complex') + 1]).toMatch(/^\[0:1]scale=/);
+    });
+
+    it('only decodes and selects keyframes when a minimum keyframe spacing is given', () => {
+      const args = getFrameSamplingCommand({ accel: TranscodeHardwareAcceleration.Disabled }, sdrVideoStream, 0.5);
+
+      expect(args.indexOf('-skip_frame')).toBeLessThan(args.indexOf('-i'));
+      expect(args[args.indexOf('-skip_frame') + 1]).toBe('nokey');
+      expect(args[args.indexOf('-filter_complex') + 1]).toBe(
+        String.raw`[0:0]select=key*(isnan(prev_selected_t)+gt(t-prev_selected_t\,0.5)),scale=-2:640,split[enc][an];[an]scdet=threshold=100,metadata=print:file=/tmp/scores.txt[scored]`,
+      );
     });
 
     it('does not upscale a source already smaller than targetResolution (SW path)', () => {
