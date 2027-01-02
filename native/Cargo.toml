@@ -60,7 +60,7 @@ rav1d = { version = "1.1.1", git = "https://github.com/memorysafety/rav1d", rev 
 # For the DNG gain table map, which no release has yet, and dnglab/dnglab#1012 and #1011.
 rawler = { git = "https://github.com/mertalev/dnglab", rev = "7ae27fac22293c907d46c7925edaed9b313986fd", default-features = false }
 rayon = { version = "1.11", default-features = false }
-rs-vips = { version = "0.7", default-features = false }
+rs-vips = { version = "0.8", default-features = false }
 yuv = { version = "0.8", default-features = false, features = [
     "avx",
     "rdm",
