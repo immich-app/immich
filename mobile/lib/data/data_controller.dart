@@ -8,6 +8,7 @@ import 'package:immich_mobile/domain/services/store.service.dart';
 import 'package:immich_mobile/infrastructure/repositories/store.repository.dart';
 import 'package:openapi/api.dart';
 import 'package:sqlite3/common.dart';
+import 'package:sqlite_async/sqlite_async.dart';
 
 /// Controls all data access. Serves request against the HTTP API and the Drift DB
 class DataController {
@@ -15,7 +16,10 @@ class DataController {
   final DriftLogger _logDb;
   final ApiClient _apiClient;
 
-  DataController._(this._db, this._logDb, this._apiClient);
+  final SqliteConnection _sqlite;
+  final SqliteConnection _logSqlite;
+
+  DataController._(this._db, this._logDb, this._apiClient, this._sqlite, this._logSqlite);
 
   /// Initalize the base data system. Sets up primary/logging DBs and the settings store
   ///
@@ -26,24 +30,28 @@ class DataController {
     final (db, updatePool) = await openSqliteConnectionWithUpdatePool(name: 'immich');
     final drift = Drift.sqlite(db, updatePool);
 
-    final (logDb, wasRecreated) = await _openLoggerDatabase();
+    final (logDb, logSqlite, wasRecreated) = await _openLoggerDatabase();
 
     await StoreService.init(storeRepository: StoreRepository(drift), listenUpdates: !disableStoreWatching);
 
-    return (DataController._(drift, logDb, apiClient), wasRecreated);
+    return (DataController._(drift, logDb, apiClient, db, logSqlite), wasRecreated);
   }
 
   /// Open the logger database, recreating if corrupt. Returns the logger and whether it was recreated
-  static Future<(DriftLogger, bool)> _openLoggerDatabase() async {
-    Future<DriftLogger> open() async => DriftLogger.sqlite(await openSqliteConnection(name: 'immich_logs'));
+  static Future<(DriftLogger, SqliteConnection, bool)> _openLoggerDatabase() async {
+    Future<(DriftLogger, SqliteConnection)> open() async {
+      final connection = await openSqliteConnection(name: 'immich_logs');
+      return (DriftLogger.sqlite(connection), connection);
+    }
 
-    final DriftLogger logDb = await open();
+    final (DriftLogger logDb, SqliteConnection connection) = await open();
 
     try {
       await logDb.customSelect('SELECT COUNT(*) FROM logger_messages').get();
     } on SqliteException catch (error) {
       if (error.resultCode != SqlError.SQLITE_CORRUPT && error.resultCode != SqlError.SQLITE_NOTADB) {
         await logDb.close();
+        await connection.close();
         rethrow;
       }
 
@@ -53,12 +61,14 @@ class DataController {
       }
 
       await logDb.close();
+      await connection.close();
       await deleteSqliteDatabase(name: 'immich_logs');
 
-      return (await open(), true);
+      final (newLogDb, newConnection) = await open();
+      return (newLogDb, newConnection, true);
     }
 
-    return (logDb, false);
+    return (logDb, connection, false);
   }
 
   // ignore: unused-code
@@ -79,8 +89,10 @@ class DataController {
 
   Future<void> close() async {
     await _db.close();
+    await _sqlite.close();
 
     // Close after the primary DB to ensure all logs are captured
     await _logDb.close();
+    await _logSqlite.close();
   }
 }

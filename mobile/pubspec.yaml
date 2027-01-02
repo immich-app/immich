@@ -11,7 +11,7 @@ environment:
 dependencies:
   async: ^2.13.1
   auto_route: ^11.1.0
-  background_downloader: ^9.5.6
+  background_downloader: ^9.6.8
   cast: ^2.1.0
   collection: ^1.19.1
   connectivity_plus: ^7.3.0
