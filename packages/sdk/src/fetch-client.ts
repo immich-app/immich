@@ -3359,6 +3359,8 @@ export type TimeBucketAssetResponseDto = {
     country?: (string | null)[];
     /** Array of UTC timestamps when each asset was originally uploaded to Immich */
     createdAt: string[];
+    /** Array of deletion timestamps for each asset */
+    deletedAt?: (string | null)[];
     /** Array of video/gif durations in milliseconds (null for static images) */
     duration: (number | null)[];
     /** Array of file creation timestamps in UTC */
@@ -9287,7 +9289,8 @@ export enum SyncRequestType {
 }
 export enum AssetOrderBy {
     TakenAt = "takenAt",
-    CreatedAt = "createdAt"
+    CreatedAt = "createdAt",
+    DeletedAt = "deletedAt"
 }
 export enum WorkflowResult {
     Completed = "completed",

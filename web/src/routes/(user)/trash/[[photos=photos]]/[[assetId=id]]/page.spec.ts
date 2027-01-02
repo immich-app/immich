@@ -1,7 +1,7 @@
 import { Route } from '#lib/route.ts';
 import { test } from '#test/unit/fixtures.ts';
 import { expect } from 'vitest';
-import { userEvent } from 'vitest/browser';
+import { page, userEvent } from 'vitest/browser';
 import Page from './+page.svelte';
 import { load } from './+page.ts';
 
@@ -23,6 +23,37 @@ test('shows the actions once the trash has an asset', async ({ data, router, ren
 
   await expect.element(app.trash.emptyTrashButton).toBeVisible();
   await expect.element(app.trash.restoreAllButton).toBeVisible();
+});
+
+test('defaults to the original photo date and supports sorting by date deleted', async ({
+  router,
+  render,
+  settle,
+  api,
+}) => {
+  await router.goto(Route.trash());
+  await render(Page, load);
+  await settle();
+
+  expect(api.getTimeBuckets).toHaveBeenLastCalledWith({
+    params: expect.objectContaining({ isTrashed: true, orderBy: 'takenAt', order: 'desc' }),
+  });
+
+  await page.getByRole('button', { name: 'sort_trash_default' }).click();
+  await page.getByRole('button', { name: 'sort_trash_date_deleted' }).click();
+  await settle();
+
+  expect(api.getTimeBuckets).toHaveBeenLastCalledWith({
+    params: expect.objectContaining({ isTrashed: true, orderBy: 'deletedAt', order: 'desc' }),
+  });
+
+  await page.getByRole('button', { name: 'sort_trash_date_deleted' }).click();
+  await page.getByRole('button', { name: 'sort_trash_default' }).click();
+  await settle();
+
+  expect(api.getTimeBuckets).toHaveBeenLastCalledWith({
+    params: expect.objectContaining({ isTrashed: true, orderBy: 'takenAt', order: 'desc' }),
+  });
 });
 
 test('empties the trash', async ({ data, router, render, settle, api, app }) => {
