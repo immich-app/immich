@@ -23,6 +23,7 @@ abstract final class UserConverter {
     updatedAt: adminDto.updatedAt,
     avatarColor: adminDto.avatarColor.toAvatarColor(),
     memoryEnabled: preferenceDto?.memories.enabled ?? true,
+    memoryTimelineEnabled: preferenceDto?.memories.timeline ?? true,
     inTimeline: false,
     isPartnerSharedBy: false,
     isPartnerSharedWith: false,

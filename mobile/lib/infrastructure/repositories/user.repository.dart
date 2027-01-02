@@ -59,11 +59,13 @@ class AuthUserRepository extends DatabaseAccessor<Drift> with $AuthUserRepositor
 extension on AuthUserEntityData {
   UserDto toDto([List<UserMetadata>? metadata]) {
     bool memoryEnabled = true;
+    bool memoryTimelineEnabled = true;
 
     if (metadata != null) {
       for (final meta in metadata) {
         if (meta.key == UserMetadataKey.preferences && meta.preferences != null) {
           memoryEnabled = meta.preferences?.memoriesEnabled ?? true;
+          memoryTimelineEnabled = meta.preferences?.memoriesTimeline ?? true;
         }
       }
     }
@@ -77,6 +79,7 @@ extension on AuthUserEntityData {
       hasProfileImage: hasProfileImage,
       avatarColor: avatarColor,
       memoryEnabled: memoryEnabled,
+      memoryTimelineEnabled: memoryTimelineEnabled,
       isAdmin: isAdmin,
       quotaSizeInBytes: quotaSizeInBytes,
       quotaUsageInBytes: quotaUsageInBytes,
