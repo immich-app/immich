@@ -1165,7 +1165,7 @@ export function vectorIndexQuery({ vectorExtension, table, indexName, lists = 1 
         lists = [${lists}]
         spherical_centroids = true
         build_threads = 4
-        sampling_factor = 1024
+        sampling_factor = 256
         $$)`;
     }
     case DatabaseExtension.Vector: {
