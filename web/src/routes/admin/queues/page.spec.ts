@@ -1,6 +1,10 @@
+import de from '#i18n/de.json';
+import en from '#i18n/en.json';
 import { factory } from '#test/unit/factories.ts';
 import { test } from '#test/unit/fixtures.ts';
 import { QueueName } from '@immich/sdk';
+import { addMessages, locale, waitLocale } from 'svelte-i18n';
+import { get } from 'svelte/store';
 import { expect } from 'vitest';
 import Page from './+page.svelte';
 import { load } from './+page.ts';
@@ -143,4 +147,66 @@ test('refreshes the queues every three seconds', async ({ data, render, settle, 
   vi.advanceTimersByTime(1);
   await settle();
   await expect.element(app.admin.queues.count(thumbnails, 9), beforeNextRefresh).toBeVisible();
+});
+
+test('formats large failed and delayed counts without turning into NaN', async ({ data, render, settle, app }) => {
+  const previousLocale = get(locale);
+  addMessages('en', {
+    admin: {
+      jobs_failed: en.admin.jobs_failed,
+      jobs_delayed: en.admin.jobs_delayed,
+    },
+  });
+  await locale.set('en');
+  await waitLocale('en');
+
+  try {
+    data.addQueues([
+      factory.queue({ name: QueueName.ThumbnailGeneration, statistics: { failed: 1234, delayed: 5678 } }),
+      factory.queue({ name: QueueName.MetadataExtraction, statistics: { failed: 42, delayed: 7 } }),
+    ]);
+
+    await render(Page, load);
+    await settle();
+
+    const thumbnailCard = app.admin.queues.card(thumbnails);
+    await expect.element(thumbnailCard.getByText('1,234 failed', { exact: true }), beforeNextRefresh).toBeVisible();
+    await expect.element(thumbnailCard.getByText('5,678 delayed', { exact: true }), beforeNextRefresh).toBeVisible();
+
+    const metadataCard = app.admin.queues.card(metadata);
+    await expect.element(metadataCard.getByText('42 failed', { exact: true }), beforeNextRefresh).toBeVisible();
+    await expect.element(metadataCard.getByText('7 delayed', { exact: true }), beforeNextRefresh).toBeVisible();
+  } finally {
+    await locale.set(previousLocale);
+    await waitLocale();
+  }
+});
+
+test('formats large failed and delayed counts with the locale separator', async ({ data, render, settle, app }) => {
+  // The count must be formatted by the message's locale, not pre-formatted into a string first.
+  const previousLocale = get(locale);
+  addMessages('de', {
+    admin: {
+      jobs_failed: de.admin.jobs_failed,
+      jobs_delayed: de.admin.jobs_delayed,
+    },
+  });
+  await locale.set('de');
+  await waitLocale('de');
+
+  try {
+    data.addQueues(factory.queue({ name: QueueName.ThumbnailGeneration, statistics: { failed: 1234, delayed: 5678 } }));
+
+    await render(Page, load);
+    await settle();
+
+    const thumbnailCard = app.admin.queues.card(thumbnails);
+    await expect
+      .element(thumbnailCard.getByText('1.234 fehlgeschlagen', { exact: true }), beforeNextRefresh)
+      .toBeVisible();
+    await expect.element(thumbnailCard.getByText('5.678 verzögert', { exact: true }), beforeNextRefresh).toBeVisible();
+  } finally {
+    await locale.set(previousLocale);
+    await waitLocale();
+  }
 });
