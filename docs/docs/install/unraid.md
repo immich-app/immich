@@ -18,9 +18,7 @@ Immich can easily be installed and updated on Unraid via:
 ## Community Applications template
 
 :::info
-
 - The Unraid template uses a community made image and is not officially supported by Immich
-
 :::
 
 In order to install Immich from the Unraid CA, you will need an existing Redis and PostgreSQL 14 container, If you do not already have Redis or PostgreSQL you can install them from the Unraid CA, just make sure you choose PostgreSQL **14**.
@@ -32,12 +30,10 @@ For more information about setting up the community image see [here](https://git
 ## Docker Compose method
 
 :::info
-
 - Guide was written using Unraid v6.12.10.
 - Requires you to have installed the plugin: [Docker Compose Manager](https://forums.unraid.net/topic/114415-plugin-docker-compose-manager/)
 - An Unraid share created for your images
 - There has been a [report](https://forums.unraid.net/topic/130006-errortraps-traps-node27707-trap-invalid-opcode-ip14fcfc8d03c0-sp7fff32889dd8-more/#comment-1189395) of this not working if your Unraid server doesn't support AVX _(e.g. using a T610)_
-
 :::
 
 ## Installation steps
@@ -82,7 +78,7 @@ alt="Select Plugins > Compose.Manager > Add New Stack > Label it Immich"
 6.  Select the cog ⚙️ next to Immich, click "**Edit Stack**", then click "**Env File**"
 7.  Paste the entire contents of the [Immich example.env](https://github.com/immich-app/immich/releases/latest/download/example.env) file into the Unraid editor, then **before saving** edit the following:
     - `UPLOAD_LOCATION`: Create a folder in your Images Unraid share and place the **absolute** location here > For example my `images` share has a folder within it called `immich`. If I browse to this directory in the terminal and type `pwd` the output is `/mnt/user/images/immich`. This is the exact value I need to enter as my `UPLOAD_LOCATION`
-    - `DB_DATA_LOCATION`: Change this to use an Unraid share (preferably a cache pool, e.g. `/mnt/user/appdata/postgresql/data`). This uses the `appdata` share. Do also create the `postgresql` folder, by running `mkdir /mnt/user/{share_location}/postgresql/data`. If left at default it will try to use Unraid's `/boot/config/plugins/compose.manager/projects/[stack_name]/postgres` folder which it doesn't have permissions to, resulting in this container continuously restarting.
+    - `DB_DATA_LOCATION`: Change this to point **directly at an Unraid pool path** (not a user share), preferably your cache pool, e.g. `/mnt/cache/appdata/postgresql/data` or `/mnt/<your_pool>/appdata/postgresql/data`. This folder **must** be created before it can be used by Postgres, using `mkdir -p /mnt/<your_pool>/appdata/postgresql/data`. Do **not** use a `/mnt/user/...` path here, see the warning below. If left at default it will try to use Unraid's `/boot/config/plugins/compose.manager/projects/[stack_name]/postgres` folder which it doesn't have permissions to, resulting in this container continuously restarting.
 
       <img
       src={require('./img/unraid05.webp').default}
@@ -101,6 +97,16 @@ alt="Select Plugins > Compose.Manager > Add New Stack > Label it Immich"
             <li><code>DB_PORT</code></li>
         </ul>
     </details>
+
+:::warning
+Postgres ≥ 19 (Immich v4+) refuses to start on Unraid user shares.
+
+The Immich Postgres image enforces a filesystem safety check: if the database (`DB_DATA_LOCATION`) is stored under a Unraid user share (any `/mnt/user/...` path), the user-share layer reports as `fuseblk` and the database container will refuse to start with:
+
+`FATAL: PGDATA is on 'fuseblk', which is not safe for a PostgreSQL database.`
+
+Point `DB_DATA_LOCATION` directly at the underlying pool path instead (e.g. `/mnt/<your_pool>/appdata/postgresql/data`), or use a Docker volume. If you already use a direct `/mnt/<pool>/...` path or a Docker volume, you are not affected.
+:::
 
 8.  Click "**Save Changes**" followed by "**Compose Up**" and Unraid will begin to create the Immich containers in a popup window. Once complete you will see a message on the popup window stating _"Connection Closed"_. Click "**Done**" and go to the Unraid "**Docker**" page
 
@@ -138,6 +144,10 @@ For more information on how to use the application once installed, please refer 
 
 :::danger
 Make sure to read the general [upgrade instructions](/install/upgrading.md).
+:::
+
+:::warning
+If you are upgrading from Immich v3 (Postgres 14) to v4 (Postgres 19) and your `DB_DATA_LOCATION` uses a `/mnt/user/...` path, the database container will refuse to start after the update, because Unraid user shares are not safe for PostgreSQL (see the warning in the installation steps above). Before updating, stop the database container, move the data folder to a direct pool path (e.g. `/mnt/<pool_name>/appdata/postgresql/data`), and update `DB_DATA_LOCATION` in your `.env` accordingly.
 :::
 
 Updating is extremely easy however it's important to be aware that containers managed via the Docker Compose Manager plugin do not integrate with Unraid's native dockerman UI, the label "_update ready_" will always be present on containers installed via the Docker Compose Manager.
