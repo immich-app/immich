@@ -1,6 +1,25 @@
 import { Route } from '#lib/route.ts';
 import { factory } from '#test/common/factories.ts';
 import { expect, test } from '#test/medium/fixtures.ts';
+import type { Locator, Page } from '@playwright/test';
+
+const swipeFrom = async (page: Page, start: Locator, distanceX: number) => {
+  const box = (await start.boundingBox())!;
+  const x = box.x + box.width / 2;
+  const y = box.y + box.height / 2;
+  const cdp = await page.context().newCDPSession(page);
+
+  await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: true });
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
+
+  for (const progress of [0.25, 0.5, 0.75, 1]) {
+    await cdp.send('Input.dispatchTouchEvent', {
+      type: 'touchMove',
+      touchPoints: [{ x: x + distanceX * progress, y }],
+    });
+  }
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+};
 
 test.describe('asset viewer navigation', () => {
   test.describe('/photos/:id', () => {
@@ -28,6 +47,18 @@ test.describe('asset viewer navigation', () => {
         await app.viewer.previousButton.click();
         await app.viewer.waitForAsset(assets[40 + step]);
       }
+      await expect(page).toHaveURL(Route.viewAsset({ id: assets[40].id }));
+    });
+
+    test('moves between assets by swiping from the navigation buttons', async ({ page, data, app }) => {
+      const assets = data.addTimeline({ years: 1 });
+      await page.goto(Route.viewAsset({ id: assets[40].id }));
+      await app.viewer.waitForAsset(assets[40]);
+
+      await swipeFrom(page, app.viewer.nextButton, -150);
+      await app.viewer.waitForAsset(assets[41]);
+      await swipeFrom(page, app.viewer.previousButton, 150);
+      await app.viewer.waitForAsset(assets[40]);
       await expect(page).toHaveURL(Route.viewAsset({ id: assets[40].id }));
     });
 
