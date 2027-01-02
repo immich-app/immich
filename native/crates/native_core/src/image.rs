@@ -147,8 +147,8 @@ impl Bitmap {
         };
         let encoding = Encoding::of(&image)?;
         let base_within_srgb = encoding.within_srgb();
-        let pq = encoding.is_pq();
-        let gained = !pq && image.get_typeof("gainmap-data")? != 0;
+        let hdr = encoding.hdr();
+        let gained = hdr.is_none() && image.get_typeof("gainmap-data")? != 0;
         let base = gained.then(|| encoding.cicp_primaries()).flatten();
         let linear = Linear::new(&image, encoding)?;
         let restored = if gained {
@@ -168,7 +168,7 @@ impl Bitmap {
         Ok(Self {
             linear: load(linear)?,
             restored,
-            colour: if pq { Colour::Pq } else { Colour::Sdr(profile) },
+            colour: hdr.unwrap_or(Colour::Sdr(profile)),
             profile,
             headroom: Arc::default(),
         })
@@ -187,25 +187,22 @@ impl Bitmap {
     }
 
     fn output(&self, transform: &Transform, hdr: Option<Hdr>) -> Result<Image> {
-        let pq = |linear: &Linear| Colour::Pq.encode(&transform.apply(linear)?);
         let image = match (self.colour, &self.restored, hdr) {
-            (Colour::Pq, _, Some(Hdr::Native)) => {
-                return self.with_intensity_target(pq(&self.linear)?);
+            (Colour::Pq | Colour::Hlg, _, Some(Hdr::Native)) => {
+                return self.encode_hdr(self.colour, &transform.apply(&self.linear)?);
             }
-            (Colour::Pq, _, Some(Hdr::GainMap)) => {
+            (Colour::Pq | Colour::Hlg, _, Some(Hdr::GainMap)) => {
                 // Both the tone map and the gain map read it.
                 let hdr = transform
                     .apply(&self.linear)?
                     .map(|image| Ok(image.copy_memory()?))?;
-                let sdr =
-                    colour::tone_map(&Colour::Pq.encode(&hdr)?, self.profile, self.peak_nits()?)?;
-                gain::with_map(sdr, &hdr, self.profile, self.headroom()?)?
+                gain::with_map(self.tone_map(&hdr)?, &hdr, self.profile, self.headroom()?)?
             }
-            (Colour::Pq, _, None) => {
-                colour::tone_map(&pq(&self.linear)?, self.profile, self.peak_nits()?)?
+            (Colour::Pq | Colour::Hlg, _, None) => {
+                self.tone_map(&transform.apply(&self.linear)?)?
             }
             (Colour::Sdr(_), Some(restored), Some(Hdr::Native)) => {
-                return self.with_intensity_target(pq(restored)?);
+                return self.encode_hdr(Colour::Pq, &transform.apply(restored)?);
             }
             (Colour::Sdr(_), Some(restored), Some(Hdr::GainMap)) => {
                 // Both the gain map and the base image read it.
@@ -222,13 +219,25 @@ impl Bitmap {
         Ok(image.colourspace(Interpretation::Srgb)?)
     }
 
-    fn with_intensity_target(&self, mut pq: Image) -> Result<Image> {
-        // jxlsave writes stonits as the intensity target.
-        pq.set_double("stonits", f64::from(self.peak_nits()?))?;
-        Ok(pq)
+    fn tone_map(&self, linear: &Linear) -> Result<Image> {
+        colour::tone_map(
+            &self.colour.encode(linear)?,
+            self.profile,
+            self.intensity_target()?,
+        )
     }
 
-    fn peak_nits(&self) -> Result<f32> {
+    fn encode_hdr(&self, colour: Colour, linear: &Linear) -> Result<Image> {
+        let mut hdr = colour.encode(linear)?;
+        // jxlsave writes stonits as the intensity target.
+        hdr.set_double("stonits", f64::from(self.intensity_target()?))?;
+        Ok(hdr)
+    }
+
+    fn intensity_target(&self) -> Result<f32> {
+        if self.colour == Colour::Hlg {
+            return Ok(colour::HLG_PEAK_NITS);
+        }
         // jxl-rs reads a PQ target of 255 or less as SDR's default.
         Ok((self.headroom()? * colour::REFERENCE_WHITE_NITS).max(256.0) as f32)
     }
