@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:immich_mobile/domain/utils/migrate_cloud_ids.dart' as m;
 import 'package:immich_mobile/domain/utils/sync_linked_album.dart';
+import 'package:immich_mobile/extensions/platform_extensions.dart';
 import 'package:immich_mobile/providers/infrastructure/sync.provider.dart';
 import 'package:immich_mobile/utils/isolate.dart';
 import 'package:worker_manager/worker_manager.dart';
@@ -27,6 +28,8 @@ class BackgroundSyncManager {
   final SyncCallback? onCloudIdSyncComplete;
   final SyncErrorCallback? onCloudIdSyncError;
 
+  final IsolateRunner _runInIsolate;
+
   Cancelable<bool?>? _syncTask;
   bool _syncQueued = false;
   Cancelable<void>? _syncWebsocketTask;
@@ -48,6 +51,7 @@ class BackgroundSyncManager {
     this.onCloudIdSyncStart,
     this.onCloudIdSyncComplete,
     this.onCloudIdSyncError,
+    this._runInIsolate = runInIsolateGentle,
   });
 
   // The tasks the app-resume path re-runs. One in-flight when the app was suspended
@@ -170,7 +174,7 @@ class BackgroundSyncManager {
 
     onRemoteSyncStart?.call();
 
-    final task = _syncTask = runInIsolateGentle(
+    final task = _syncTask = _runInIsolate(
       computation: (ref) => ref.read(syncStreamServiceProvider).sync(),
       debugLabel: 'remote-sync',
     );
@@ -267,7 +271,7 @@ class BackgroundSyncManager {
 
     onCloudIdSyncStart?.call();
 
-    _cloudIdSyncTask = runInIsolateGentle(computation: m.syncCloudIds);
+    _cloudIdSyncTask = _syncCloudIdsAfterRemote();
     return _cloudIdSyncTask!
         .whenComplete(() {
           onCloudIdSyncComplete?.call();
@@ -277,6 +281,39 @@ class BackgroundSyncManager {
           onCloudIdSyncError?.call(error.toString());
           _cloudIdSyncTask = null;
         });
+  }
+
+  Future<bool> _syncRemoteAndQueued() async => await syncRemote() && (_syncTask == null || await syncRemote());
+
+  Cancelable<void> _syncCloudIdsAfterRemote() {
+    final completer = Completer<void>();
+    Cancelable<void>? isolateTask;
+
+    Future<void> run() async {
+      if (!CurrentPlatform.isIOS || !await _syncRemoteAndQueued() || completer.isCompleted) {
+        return;
+      }
+
+      await (isolateTask = _runInIsolate(computation: m.syncCloudIds));
+    }
+
+    void finish([Object? error, StackTrace? stack]) {
+      if (completer.isCompleted) {
+        return;
+      }
+
+      error == null ? completer.complete() : completer.completeError(error, stack);
+    }
+
+    unawaited(run().then((_) => finish(), onError: finish));
+
+    return Cancelable(
+      completer: completer,
+      onCancel: () {
+        isolateTask?.cancel();
+        finish(CanceledError());
+      },
+    );
   }
 }
 
