@@ -34,8 +34,12 @@ describe(MemoryService.name, () => {
     it('should search memories with assets', async () => {
       const [userId] = newUuids();
 
-      const asset = AssetFactory.create();
-      const memory1 = MemoryFactory.from({ ownerId: userId }).asset(asset).build();
+      const memory1 = MemoryFactory.from({ ownerId: userId })
+        .asset({ ownerId: userId, isFavorite: true }, (builder) =>
+          builder.face({}, (face) => face.person({ name: 'Alice', ownerId: userId })),
+        )
+        .build();
+      const asset = memory1.assets[0];
       const memory2 = MemoryFactory.create({ ownerId: userId });
       mocks.memory.search.mockResolvedValue([getForMemory(memory1), getForMemory(memory2)]);
       mocks.memory.statistics.mockResolvedValue({ total: 2 });
@@ -44,7 +48,13 @@ describe(MemoryService.name, () => {
         expect.arrayContaining([
           expect.objectContaining({
             id: memory1.id,
-            assets: expect.arrayContaining([expect.objectContaining({ id: asset.id })]),
+            assets: expect.arrayContaining([
+              expect.objectContaining({
+                id: asset.id,
+                isFavorite: true,
+                people: [expect.objectContaining({ id: asset.faces[0].person!.personGroupId, name: 'Alice' })],
+              }),
+            ]),
           }),
         ]),
       );

@@ -134,7 +134,20 @@ export const getForPartner = (
 
 export const getForMemory = (memory: ReturnType<MemoryFactory['build']>) => ({
   ...memory,
-  assets: memory.assets.map((asset) => getDehydrated(asset)),
+  assets: memory.assets.map((asset) => ({
+    ...getDehydrated(asset),
+    faces: asset.faces.map((face) => ({
+      ...getDehydrated(face),
+      person: face.person
+        ? {
+            ...getDehydrated(face.person),
+            birthDate: face.person.birthDate?.toISOString() ?? null,
+            createdAt: face.person.createdAt.toISOString(),
+            updatedAt: face.person.updatedAt.toISOString(),
+          }
+        : null,
+    })),
+  })),
 });
 
 export const getForMetadataExtraction = (
