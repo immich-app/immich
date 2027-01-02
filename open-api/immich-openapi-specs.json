@@ -25515,12 +25515,17 @@
           "sidebarWeb": {
             "description": "Whether memories appear in web sidebar",
             "type": "boolean"
+          },
+          "timeline": {
+            "description": "Whether memories appear on the timeline",
+            "type": "boolean"
           }
         },
         "required": [
           "duration",
           "enabled",
-          "sidebarWeb"
+          "sidebarWeb",
+          "timeline"
         ],
         "type": "object"
       },
@@ -25538,6 +25543,10 @@
           },
           "sidebarWeb": {
             "description": "Whether memories appear in web sidebar",
+            "type": "boolean"
+          },
+          "timeline": {
+            "description": "Whether memories appear on the timeline",
             "type": "boolean"
           }
         },

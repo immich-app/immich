@@ -29,6 +29,7 @@ abstract class Preferences with _$Preferences {
   const factory Preferences({
     @Default(false) bool foldersEnabled,
     @Default(true) bool memoriesEnabled,
+    @Default(true) bool memoriesTimeline,
     @Default(true) bool peopleEnabled,
     @Default(false) bool ratingsEnabled,
     @Default(true) bool sharedLinksEnabled,
@@ -42,6 +43,7 @@ abstract class Preferences with _$Preferences {
     return Preferences(
       foldersEnabled: (map["folders"] as Map<String, Object?>?)?["enabled"] as bool? ?? false,
       memoriesEnabled: (map["memories"] as Map<String, Object?>?)?["enabled"] as bool? ?? true,
+      memoriesTimeline: (map["memories"] as Map<String, Object?>?)?["timeline"] as bool? ?? true,
       peopleEnabled: (map["people"] as Map<String, Object?>?)?["enabled"] as bool? ?? true,
       ratingsEnabled: (map["ratings"] as Map<String, Object?>?)?["enabled"] as bool? ?? false,
       sharedLinksEnabled: (map["sharedLinks"] as Map<String, Object?>?)?["enabled"] as bool? ?? true,

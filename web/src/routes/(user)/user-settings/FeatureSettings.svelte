@@ -24,6 +24,7 @@
   let memoriesEnabled = $state(authManager.preferences.memories?.enabled ?? true);
   let memoriesDuration = $state(authManager.preferences.memories?.duration ?? 5);
   let memoriesSidebar = $state(authManager.preferences.memories?.sidebarWeb ?? false);
+  let memoriesTimeline = $state(authManager.preferences.memories?.timeline ?? true);
 
   // People
   let peopleEnabled = $state(authManager.preferences.people?.enabled ?? false);
@@ -56,7 +57,12 @@
         userPreferencesUpdateDto: {
           albums: { defaultAssetOrder },
           folders: { enabled: foldersEnabled, sidebarWeb: foldersSidebar },
-          memories: { enabled: memoriesEnabled, duration: memoriesDuration, sidebarWeb: memoriesSidebar },
+          memories: {
+            enabled: memoriesEnabled,
+            duration: memoriesDuration,
+            sidebarWeb: memoriesSidebar,
+            timeline: memoriesTimeline,
+          },
           people: {
             enabled: peopleEnabled,
             sidebarWeb: peopleSidebar,
@@ -116,6 +122,9 @@
             </Field>
 
             {#if memoriesEnabled}
+              <Field label={$t('memories_show_on_timeline')} description={$t('memories_show_on_timeline_description')}>
+                <Switch bind:checked={memoriesTimeline} />
+              </Field>
               <Field label={$t('sidebar')} description={$t('sidebar_display_description')}>
                 <Switch bind:checked={memoriesSidebar} />
               </Field>

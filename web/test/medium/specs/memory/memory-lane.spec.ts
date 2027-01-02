@@ -63,6 +63,22 @@ test.describe('memory lane', () => {
     await expect(app.memories.card().first()).toHaveAttribute('href', new RegExp(birthday.id));
   });
 
+  test('is hidden when memories are off the timeline', async ({ page, data, app }) => {
+    const asset = factory.asset();
+    data.addAssets(asset);
+    data.addMemories(factory.memory({ assets: [asset], memoryAt: DateTime.utc().minus({ years: 1 }).toISO()! }));
+    data.setPreferences(
+      factory.preferences({ memories: { enabled: true, duration: 5, sidebarWeb: false, timeline: false } }),
+    );
+
+    await page.goto(Route.photos());
+    await expect(app.timeline.thumbnails.first()).toBeVisible();
+    await expect(app.memories.card()).toHaveCount(0);
+
+    await page.goto(Route.memories());
+    await expect(app.memories.card()).toHaveCount(1);
+  });
+
   test('closes a memory opened from the lane', async ({ page, data, app }) => {
     const asset = factory.asset();
     data.addAssets(asset);

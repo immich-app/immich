@@ -214,6 +214,18 @@ describe(UserService.name, () => {
       await expect(sut.getMyPreferences(auth)).resolves.toMatchObject(dto);
     });
 
+    it('should hide memories from the timeline without disabling them', async () => {
+      const { sut, ctx } = setup();
+      const { user } = await ctx.newUser();
+      const auth = factory.auth({ user: { id: user.id } });
+
+      await expect(sut.getMyPreferences(auth)).resolves.toMatchObject({ memories: { timeline: true } });
+      await sut.updateMyPreferences(auth, { memories: { timeline: false } });
+      await expect(sut.getMyPreferences(auth)).resolves.toMatchObject({
+        memories: { enabled: true, timeline: false },
+      });
+    });
+
     it('should update the download archive size', async () => {
       const { sut, ctx } = setup();
       const { user } = await ctx.newUser();

@@ -48,6 +48,7 @@ abstract class UserDto with _$UserDto {
     required DateTime profileChangedAt,
     @Default(AvatarColor.primary) AvatarColor avatarColor,
     @Default(true) bool memoryEnabled,
+    @Default(true) bool memoryTimelineEnabled,
     @Default(false) bool inTimeline,
     @Default(false) bool isPartnerSharedBy,
     @Default(false) bool isPartnerSharedWith,
@@ -76,6 +77,7 @@ abstract class UserDto with _$UserDto {
         other.isPartnerSharedWith == isPartnerSharedWith &&
         other.isAdmin == isAdmin &&
         other.memoryEnabled == memoryEnabled &&
+        other.memoryTimelineEnabled == memoryTimelineEnabled &&
         other.inTimeline == inTimeline &&
         other.hasProfileImage == hasProfileImage &&
         other.profileChangedAt.isAtSameMomentAs(profileChangedAt) &&
@@ -92,6 +94,7 @@ abstract class UserDto with _$UserDto {
       isAdmin.hashCode ^
       avatarColor.hashCode ^
       memoryEnabled.hashCode ^
+      memoryTimelineEnabled.hashCode ^
       inTimeline.hashCode ^
       isPartnerSharedBy.hashCode ^
       isPartnerSharedWith.hashCode ^

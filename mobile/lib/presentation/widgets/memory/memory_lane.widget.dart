@@ -9,6 +9,7 @@ import 'package:immich_mobile/presentation/widgets/images/thumbnail.widget.dart'
 import 'package:immich_mobile/presentation/widgets/memory/memory_title.widget.dart';
 import 'package:immich_mobile/providers/haptic_feedback.provider.dart';
 import 'package:immich_mobile/providers/infrastructure/memory.provider.dart';
+import 'package:immich_mobile/providers/user.provider.dart';
 import 'package:immich_mobile/routing/router.dart';
 
 class MemoryLane extends ConsumerWidget {
@@ -16,9 +17,10 @@ class MemoryLane extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final showOnTimeline = ref.watch(currentUserProvider.select((user) => user?.memoryTimelineEnabled ?? true));
     final memoryLane = ref.watch(memoryLaneProvider);
     final memories = memoryLane.value ?? const [];
-    if (memories.isEmpty) {
+    if (!showOnTimeline || memories.isEmpty) {
       return const SizedBox.shrink();
     }
 
