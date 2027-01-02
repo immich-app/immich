@@ -445,7 +445,7 @@ export class MetadataService extends BaseService {
     let sidecarPath = null;
     for (const candidate of this.getSidecarCandidates(asset)) {
       const isExists = await this.storageRepository.checkFileExists(candidate, constants.R_OK);
-      if (!isExists) {
+      if (!isExists || (await this.storageRepository.isSymbolicLink(candidate))) {
         continue;
       }
 
@@ -498,6 +498,10 @@ export class MetadataService extends BaseService {
 
     const { sidecarFile } = getAssetFiles(asset.files);
     const sidecarPath = sidecarFile?.path || `${asset.originalPath}.xmp`;
+    if (await this.storageRepository.isSymbolicLink(sidecarPath)) {
+      this.logger.warn(`Skipping sidecar write for asset ${id}: ${sidecarPath} is a symlink`);
+      return JobStatus.Failed;
+    }
 
     const { description, dateTimeOriginal, latitude, longitude, rating, tags, timeZone } = pick(
       {

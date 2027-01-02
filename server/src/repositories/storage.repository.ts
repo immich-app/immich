@@ -72,6 +72,11 @@ export class StorageRepository {
     return fs.copyFile(source, target);
   }
 
+  async replaceFile(source: string, target: string) {
+    await fs.rm(target, { force: true });
+    await fs.copyFile(source, target, constants.COPYFILE_EXCL);
+  }
+
   stat(filepath: string) {
     return fs.stat(filepath);
   }
@@ -164,6 +169,19 @@ export class StorageRepository {
       return true;
     } catch {
       return false;
+    }
+  }
+
+  async isSymbolicLink(filepath: string) {
+    try {
+      const stats = await fs.lstat(filepath);
+      return stats.isSymbolicLink();
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
+        return false;
+      }
+
+      throw error;
     }
   }
 
