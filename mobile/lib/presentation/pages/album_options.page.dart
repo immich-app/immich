@@ -12,6 +12,7 @@ import 'package:immich_mobile/extensions/build_context_extensions.dart';
 import 'package:immich_mobile/extensions/theme_extensions.dart';
 import 'package:immich_mobile/generated/translations.g.dart';
 import 'package:immich_mobile/presentation/pages/user_selection.page.dart';
+import 'package:immich_mobile/presentation/widgets/remote_album/album_shared_links_section.widget.dart';
 import 'package:immich_mobile/providers/auth.provider.dart';
 import 'package:immich_mobile/providers/infrastructure/album.provider.dart';
 import 'package:immich_mobile/providers/infrastructure/current_album.provider.dart';
@@ -245,6 +246,7 @@ class AlbumOptionsPage extends HookConsumerWidget {
             ],
             buildOwnerInfo(),
             buildSharedUsersList(),
+            if (isOwner) AlbumSharedLinksSection(album: album),
           ],
         ),
       ),
