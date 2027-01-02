@@ -30,15 +30,26 @@ from .policy import ShapePolicy
 DYNAMIC_PROVIDERS = frozenset({"CPUExecutionProvider"})
 PLANNED_AS = {"nv_tensorrt_rtx": "NvTensorRTRTXExecutionProvider"}
 
-try:
-    import onnxruntime_ep_nv_tensorrt_rtx as nv_tensorrt_rtx
-except ImportError:
-    pass
-else:
-    try:
-        ort.register_execution_provider_library(nv_tensorrt_rtx.get_ep_name(), nv_tensorrt_rtx.get_library_path())
-    except Fail as e:
-        log.info(f"TensorRT-RTX is unavailable: {e}")
+_register_lock = Lock()
+_registered = False
+
+
+def _register_plugins() -> None:
+    """Registering opens the GPU, so wait until it is needed."""
+    global _registered
+    with _register_lock:
+        if _registered:
+            return
+        try:
+            import onnxruntime_ep_nv_tensorrt_rtx as trt
+        except ImportError:
+            pass
+        else:
+            try:
+                ort.register_execution_provider_library(trt.get_ep_name(), trt.get_library_path())
+            except Fail as e:
+                log.info(f"TensorRT-RTX is unavailable: {e}")
+        _registered = True
 
 
 def _label(pins: Mapping[str, int]) -> str:
@@ -170,6 +181,7 @@ class GraphSpec:
         )
 
     def session(self, graph: Path, sess_options: ort.SessionOptions | None = None) -> ort.InferenceSession:
+        _register_plugins()
         return ort.InferenceSession(
             graph.as_posix(),
             providers=self.providers,
@@ -442,6 +454,7 @@ def flush_denormals() -> None:
 def _providers_default() -> list[str]:
     from immich_ml.models.constants import SUPPORTED_PROVIDERS  # here, as the preparing child has no use for the models
 
+    _register_plugins()
     available_providers = set(ort.get_available_providers())
     log.debug(f"Available ORT providers: {available_providers}")
     providers = [provider for provider in SUPPORTED_PROVIDERS if provider in available_providers]
