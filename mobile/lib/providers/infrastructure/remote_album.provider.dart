@@ -33,10 +33,12 @@ abstract class RemoteAlbumState with _$RemoteAlbumState {
 class RemoteAlbumNotifier extends Notifier<RemoteAlbumState> {
   late RemoteAlbumService _remoteAlbumService;
   final _logger = Logger('RemoteAlbumNotifier');
+  Future<void>? _refreshFuture;
 
   @override
   RemoteAlbumState build() {
     _remoteAlbumService = ref.read(remoteAlbumServiceProvider);
+    _refreshFuture = null;
     return const RemoteAlbumState(albums: []);
   }
 
@@ -51,8 +53,18 @@ class RemoteAlbumNotifier extends Notifier<RemoteAlbumState> {
     }
   }
 
-  Future<void> refresh() async {
-    await _getAll();
+  Future<void> refresh() {
+    final existing = _refreshFuture;
+    if (existing != null) {
+      return existing;
+    }
+    late final Future<void> future;
+    future = _getAll().then<void>((_) {}).whenComplete(() {
+      if (identical(_refreshFuture, future)) {
+        _refreshFuture = null;
+      }
+    });
+    return _refreshFuture = future;
   }
 
   List<RemoteAlbum> searchAlbums(
