@@ -1,6 +1,7 @@
 <script lang="ts">
   import AssetViewerEvents from '#lib/components/AssetViewerEvents.svelte';
   import Thumbnail from '#lib/components/assets/thumbnail/Thumbnail.svelte';
+  import DayHeader from '#lib/components/timeline/DayHeader.svelte';
   import Month from '#lib/components/timeline/Month.svelte';
   import Scrubber from '#lib/components/timeline/Scrubber.svelte';
   import TimelineAssetViewer from '#lib/components/timeline/TimelineAssetViewer.svelte';
@@ -12,7 +13,6 @@
   import type { AssetMultiSelectManager } from '#lib/managers/asset-multi-select-manager.svelte.ts';
   import { assetViewerManager } from '#lib/managers/asset-viewer-manager.svelte.ts';
   import { authManager } from '#lib/managers/auth-manager.svelte.ts';
-  import { isIntersecting } from '#lib/managers/timeline-manager/internal/intersection-support.svelte.ts';
   import type { TimelineDay } from '#lib/managers/timeline-manager/timeline-day.svelte.ts';
   import { TimelineManager } from '#lib/managers/timeline-manager/timeline-manager.svelte.ts';
   import type { TimelineMonth } from '#lib/managers/timeline-manager/timeline-month.svelte.ts';
@@ -108,6 +108,7 @@
 
   let scrollableElement: HTMLElement | undefined = $state();
   let invisible = $state(true);
+  let hoveredTimelineDay = $state<string | null>(null);
   // The percentage of scroll through the month that is currently intersecting the top boundary of the viewport.
   // Note: There may be multiple months visible within the viewport at any given time.
   let viewportTopMonthScrollPercent = $state(0);
@@ -138,6 +139,94 @@
     timelineManager.scrollableElement = scrollableElement;
   });
 
+  type TimelineDayRow = { top: number; days: TimelineDay[] };
+
+  const getTimelineDayRows = (month: TimelineMonth) => {
+    const rows: TimelineDayRow[] = [];
+    for (const day of month.timelineDays) {
+      if (day.deferredLayout) {
+        continue;
+      }
+      const row = rows.find((candidate) => candidate.top === day.top);
+      if (row) {
+        row.days.push(day);
+      } else {
+        rows.push({ top: day.top, days: [day] });
+      }
+    }
+    return rows.sort((a, b) => a.top - b.top);
+  };
+
+  const pinnedHeaderState = $derived.by(() => {
+    const empty = {
+      current: [] as TimelineDay[],
+      upcoming: undefined as (TimelineDayRow & { offset: number }) | undefined,
+    };
+    const scrollTop = timelineManager.visibleWindow.top;
+    const monthIndex = timelineManager.months.findIndex(
+      (candidate) => candidate.isLoaded && scrollTop >= candidate.top && scrollTop < candidate.top + candidate.height,
+    );
+    if (monthIndex === -1) {
+      return empty;
+    }
+
+    const month = timelineManager.months[monthIndex];
+    const relativeTop = scrollTop - month.top;
+    const rows = getTimelineDayRows(month);
+    let currentIndex = -1;
+    for (let index = 0; index < rows.length; index++) {
+      if (rows[index].top <= relativeTop) {
+        currentIndex = index;
+      } else {
+        break;
+      }
+    }
+
+    if (currentIndex === -1) {
+      return empty;
+    }
+
+    const currentRow = rows[currentIndex];
+    let upcoming: (TimelineDayRow & { offset: number }) | undefined;
+    const nextRow = rows[currentIndex + 1];
+    if (nextRow) {
+      const offset = nextRow.top - relativeTop;
+      if (offset < timelineManager.headerHeight) {
+        upcoming = { ...nextRow, offset };
+      }
+    } else {
+      const nextMonth = timelineManager.months.slice(monthIndex + 1).find((candidate) => candidate.isLoaded);
+      if (nextMonth && nextMonth.top - scrollTop < timelineManager.headerHeight) {
+        const nextMonthRow = getTimelineDayRows(nextMonth)[0];
+        if (nextMonthRow) {
+          upcoming = { ...nextMonthRow, offset: nextMonth.top + nextMonthRow.top - scrollTop };
+        }
+      }
+    }
+
+    return { current: currentRow.days, upcoming };
+  });
+
+  const pinnedHeaderEntries = $derived.by(() => {
+    const { current, upcoming } = pinnedHeaderState;
+    const currentOffset = upcoming ? upcoming.offset - timelineManager.headerHeight : 0;
+    const entries = current.map((timelineDay) => ({
+      key: `${timelineDay.timelineMonth.viewId}-${timelineDay.day}`,
+      timelineDay,
+      offset: currentOffset,
+    }));
+    if (upcoming) {
+      entries.push(
+        ...upcoming.days.map((timelineDay) => ({
+          key: `${timelineDay.timelineMonth.viewId}-${timelineDay.day}`,
+          timelineDay,
+          offset: upcoming.offset,
+        })),
+      );
+    }
+    return entries;
+  });
+
   const getAssetPosition = (assetId: string, timelineMonth: TimelineMonth) =>
     timelineMonth.findAssetAbsolutePosition(assetId);
 
@@ -154,24 +243,25 @@
 
     const assetTop = position.top;
     const assetBottom = position.top + position.height;
-    const visibleTop = timelineManager.visibleWindow.top;
+    const headerHeight = timelineManager.headerHeight;
+    const visibleTop = timelineManager.visibleWindow.top + headerHeight;
     const visibleBottom = timelineManager.visibleWindow.bottom;
 
-    // Check if the asset is already at least partially visible in the viewport
-    if (isIntersecting(assetTop, assetBottom, visibleTop, visibleBottom)) {
+    // Check if the top of the asset is already visible below the pinned header
+    if (assetTop >= visibleTop && assetTop < visibleBottom) {
       return;
     }
 
     const currentTop = scrollableElement?.scrollTop || 0;
-    const viewportHeight = visibleBottom - visibleTop;
+    const viewportHeight = visibleBottom - timelineManager.visibleWindow.top;
 
     // Calculate the minimum scroll needed to bring the asset into view.
     // Compare two alignment strategies and choose whichever requires less scroll distance:
     // 1. Align asset top with viewport top
     // 2. Align asset bottom with viewport bottom
 
-    // Option 1: Scroll so the top of the asset is at the top of the viewport
-    const scrollToAlignTop = assetTop;
+    // Option 1: Scroll so the top of the asset is below the pinned header
+    const scrollToAlignTop = assetTop - headerHeight;
     const distanceToAlignTop = Math.abs(scrollToAlignTop - currentTop);
 
     // Option 2: Scroll so the bottom of the asset is at the bottom of the viewport
@@ -641,6 +731,36 @@
   bind:this={scrollableElement}
   onscroll={() => (handleTimelineScroll(), timelineManager.updateSlidingWindow(), updateIsScrolling())}
 >
+  {#if pinnedHeaderEntries.length > 0}
+    <div
+      class="pointer-events-none sticky top-0 z-1 h-0"
+      class:invisible
+      data-testid="timeline-day-pinned-header-layer"
+    >
+      <div class="absolute inset-x-0 top-0 overflow-hidden" style:height={timelineManager.headerHeight * 2 + 'px'}>
+        {#each pinnedHeaderEntries as entry (entry.key)}
+          <!-- svelte-ignore a11y_no_static_element_interactions -->
+          <div
+            class="pointer-events-auto absolute"
+            style:top={entry.offset + 'px'}
+            style:inset-inline-start={entry.timelineDay.start + 'px'}
+            style:width={entry.timelineDay.width + 'px'}
+            onmouseenter={() => (hoveredTimelineDay = entry.timelineDay.groupTitle)}
+            onmouseleave={() => (hoveredTimelineDay = null)}
+          >
+            <DayHeader
+              timelineDay={entry.timelineDay}
+              {singleSelect}
+              {assetInteraction}
+              hovered={hoveredTimelineDay === entry.timelineDay.groupTitle}
+              pinned
+              onTimelineDaySelect={handleGroupSelect}
+            />
+          </div>
+        {/each}
+      </div>
+    </div>
+  {/if}
   <section id="virtual-timeline" class:invisible style:height={timelineManager.totalViewerHeight + 'px'}>
     <section
       bind:clientHeight={null, setTopSectionHeight}
@@ -679,7 +799,9 @@
             {customThumbnailLayout}
             {singleSelect}
             {timelineMonth}
+            {hoveredTimelineDay}
             manager={timelineManager}
+            onTimelineDayHover={(title) => (hoveredTimelineDay = title)}
             onTimelineDaySelect={handleGroupSelect}
           >
             {#snippet thumbnail({ asset, position, timelineDay, groupIndex })}
