@@ -1,5 +1,6 @@
 import 'package:drift/drift.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:immich_mobile/data/db/main/table/remote/stack.drift.dart';
 import 'package:immich_mobile/domain/models/timeline.model.dart';
 
 import '../../medium/repository_context.dart';
@@ -40,6 +41,27 @@ void main() {
     }
     return pairs;
   }
+
+  test('counts only the stack primary and ignores missing stacks until sync catches up', () async {
+    Future<List<(String?, int)>> bucketCounts(GroupAssetsBy groupBy) => ctx.db.mergedAssetDrift
+        .mergedBucket(groupBy: groupBy.index, userIds: [userId], localFilter: (_) => const Constant(true))
+        .map((bucket) => (bucket.bucketDate, bucket.assetCount))
+        .get();
+
+    await ctx.newRemoteAsset(id: 'cover', ownerId: userId, stackId: 's', createdAt: DateTime(2026, 4, 26, 12));
+    await ctx.newRemoteAsset(id: 'secondary', ownerId: userId, stackId: 's', createdAt: DateTime(2026, 4, 27, 12));
+    await ctx.newRemoteAsset(id: 'orphan', ownerId: userId, stackId: 'missing', createdAt: DateTime(2026, 4, 28, 12));
+    await addRemote('plain', createdAt: DateTime(2026, 4, 25, 12));
+    await ctx.db
+        .into(ctx.db.stackEntity)
+        .insert(StackEntityCompanion.insert(id: 's', ownerId: userId, primaryAssetId: 'cover'));
+
+    expect(await bucketCounts(.day), [('2026-04-26', 1), ('2026-04-25', 1)]);
+    expect(await bucketCounts(.month), [('2026-04', 2)]);
+
+    await ctx.db.stackEntity.deleteWhere((row) => row.id.equals('s'));
+    expect(await bucketCounts(.day), [('2026-04-25', 1)]);
+  });
 
   test('assets stay under their headers and deleting an asset removes its empty header', () async {
     await addRemote('asset-a', createdAt: DateTime(2026, 4, 26, 10));

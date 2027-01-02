@@ -94,16 +94,17 @@ FROM
 		END as bucket_date
 	FROM
 		remote_asset_entity rae
-	LEFT JOIN
-		stack_entity se ON rae.stack_id = se.id
 	WHERE
 		rae.deleted_at IS NULL
 		AND rae.visibility = 0 -- timeline visibility
 		AND rae.owner_id in :user_ids
 		AND rae.group_date IS NOT NULL
-		AND (
-			rae.stack_id IS NULL
-			OR rae.id = se.primary_asset_id
+		AND rae.id NOT IN (
+			SELECT stacked.id
+			FROM remote_asset_entity stacked
+			LEFT JOIN stack_entity se ON stacked.stack_id = se.id
+			WHERE stacked.stack_id IS NOT NULL
+			AND stacked.id IS NOT se.primary_asset_id
 		)
 	UNION ALL
 	SELECT
