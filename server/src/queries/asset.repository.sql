@@ -59,12 +59,17 @@ set
       from
         unnest("asset_exif"."lockedProperties") property
       where
-        not property = any ($1)
+        not (
+          (
+            property = $1
+            and "asset_exif"."description" is not distinct from $2
+          )
+        )
     ),
     '{}'
   )
 where
-  "assetId" = $2
+  "assetId" = $3
 
 -- AssetRepository.getMetadata
 select
