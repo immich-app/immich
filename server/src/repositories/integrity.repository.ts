@@ -73,14 +73,16 @@ export class IntegrityRepository {
     return this.db
       .selectFrom('asset')
       .leftJoin('asset_file', (join) =>
-        join.onRef('asset.id', '=', 'asset_file.assetId').on('asset_file.type', '=', AssetFileType.EncodedVideo),
+        join
+          .onRef('asset.id', '=', 'asset_file.assetId')
+          .on('asset_file.type', 'in', [AssetFileType.EncodedVideo, AssetFileType.SampledVideo]),
       )
-      .select(['asset.originalPath', 'asset_file.path as encodedVideoPath'])
+      .select(['asset.originalPath', 'asset_file.path as videoFilePath'])
       .where((eb) => eb.or([eb('originalPath', 'in', paths), eb('asset_file.path', 'in', paths)]))
       .unionAll((eb) =>
         eb
           .selectFrom('asset_upload')
-          .select(['asset_upload.path as originalPath', sql<string | null>`null`.as('encodedVideoPath')])
+          .select(['asset_upload.path as originalPath', sql<string | null>`null`.as('videoFilePath')])
           .where('asset_upload.path', '=', eb.fn.any(eb.val(paths))),
       )
       .execute();

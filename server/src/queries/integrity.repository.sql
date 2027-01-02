@@ -38,24 +38,24 @@ limit
 -- IntegrityRepository.getAssetPathsByPaths
 select
   "asset"."originalPath",
-  "asset_file"."path" as "encodedVideoPath"
+  "asset_file"."path" as "videoFilePath"
 from
   "asset"
   left join "asset_file" on "asset"."id" = "asset_file"."assetId"
-  and "asset_file"."type" = $1
+  and "asset_file"."type" in ($1, $2)
 where
   (
-    "originalPath" in $2
-    or "asset_file"."path" in $3
+    "originalPath" in $3
+    or "asset_file"."path" in $4
   )
 union all
 select
   "asset_upload"."path" as "originalPath",
-  null as "encodedVideoPath"
+  null as "videoFilePath"
 from
   "asset_upload"
 where
-  "asset_upload"."path" = any ($4)
+  "asset_upload"."path" = any ($5)
 
 -- IntegrityRepository.getAssetFilePathsByPaths
 select

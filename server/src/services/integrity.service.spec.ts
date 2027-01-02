@@ -35,7 +35,7 @@ describe(IntegrityService.name, () => {
       'should not report a tracked asset whose path differs only by unicode normalization',
       async ({ scannedPath, storedPath }) => {
         mocks.integrityReport.getAssetPathsByPaths.mockResolvedValue([
-          { originalPath: storedPath, encodedVideoPath: null },
+          { originalPath: storedPath, videoFilePath: null },
         ]);
 
         await sut.handleUntrackedFiles({ type: 'asset', paths: [scannedPath] });

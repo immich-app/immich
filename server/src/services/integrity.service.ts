@@ -293,11 +293,11 @@ export class IntegrityService extends BaseService {
     const trackedPaths = new Set<string>();
     if (type === 'asset') {
       const assets = await this.integrityRepository.getAssetPathsByPaths(lookupPaths);
-      for (const { originalPath, encodedVideoPath } of assets) {
+      for (const { originalPath, videoFilePath } of assets) {
         trackedPaths.add(originalPath.normalize('NFC'));
 
-        if (encodedVideoPath) {
-          trackedPaths.add(encodedVideoPath.normalize('NFC'));
+        if (videoFilePath) {
+          trackedPaths.add(videoFilePath.normalize('NFC'));
         }
       }
     } else {
