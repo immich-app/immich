@@ -251,3 +251,72 @@ test('trashing from the viewer removes the asset from the album and advances', a
   await expect(app.timeline.thumbnail(next)).toBeVisible();
   expect(api.deleteAssets).toHaveBeenCalledWith({ body: { ids: [asset.id], force: false } });
 });
+
+test('changing an asset date from the selection menu reorders the album', async ({ page, data, api, app }) => {
+  const [first, second] = [
+    factory.asset({
+      fileCreatedAt: '2026-06-20T12:00:00.000Z',
+      localDateTime: '2026-06-20T12:00:00.000Z',
+      exifInfo: { dateTimeOriginal: '2026-06-20T12:00:00.000Z', timeZone: 'UTC' },
+    }),
+    factory.asset({
+      fileCreatedAt: '2026-06-10T12:00:00.000Z',
+      localDateTime: '2026-06-10T12:00:00.000Z',
+      exifInfo: { dateTimeOriginal: '2026-06-10T12:00:00.000Z', timeZone: 'UTC' },
+    }),
+  ];
+  data.addAssets([first, second]);
+  const album = factory.album();
+  data.addAlbums(album).addToAlbum(album.id, [first, second]);
+
+  api.on({
+    updateAssets: ({ body }) => {
+      if (body.dateTimeOriginal) {
+        const utcIso = new Date(body.dateTimeOriginal).toISOString();
+        for (const id of body.ids) {
+          const existing = data.getAsset(id);
+          if (existing) {
+            data.addAssets({
+              ...existing,
+              fileCreatedAt: utcIso,
+              localDateTime: utcIso,
+              exifInfo: { ...existing.exifInfo, dateTimeOriginal: body.dateTimeOriginal },
+            });
+          }
+        }
+      }
+      return { status: 204 };
+    },
+  });
+
+  await page.goto(Route.viewAlbum({ id: album.id }));
+  await expect(app.timeline.thumbnail(first)).toBeVisible();
+  await expect(app.timeline.thumbnail(second)).toBeVisible();
+
+  const isBefore = (a: { x: number; y: number }, b: { x: number; y: number }) =>
+    a.y < b.y || (a.y === b.y && a.x < b.x);
+
+  const initialFirstPosition = await app.timeline.position(first);
+  const initialSecondPosition = await app.timeline.position(second);
+  expect(isBefore(initialFirstPosition, initialSecondPosition)).toBe(true);
+
+  await app.timeline.select(first);
+  await app.timeline.selectionBar.changeDate();
+  await app.timeline.changeDate.dateInput.fill('2026-06-05T12:00');
+  await app.timeline.changeDate.timezoneInput.fill('UTC');
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('Enter');
+  await app.timeline.changeDate.confirmButton.click();
+
+  await expect(app.timeline.selected).toHaveCount(0);
+  await expect
+    .poll(async () => {
+      const firstPos = await app.timeline.position(first);
+      const secondPos = await app.timeline.position(second);
+      return isBefore(secondPos, firstPos);
+    })
+    .toBe(true);
+  expect(api.updateAssets).toHaveBeenCalledWith({
+    body: { ids: [first.id], dateTimeOriginal: '2026-06-05T12:00:00.000+00:00' },
+  });
+});

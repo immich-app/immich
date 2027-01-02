@@ -47,6 +47,11 @@ class AssetCacheManager {
       AssetUpdate: (asset) => {
         this.invalidateAsset(asset.id);
       },
+      AssetsUpdate: ({ ids }) => {
+        for (const id of ids) {
+          this.invalidateAsset(id);
+        }
+      },
     });
   }
 

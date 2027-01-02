@@ -125,7 +125,15 @@ export class TimelineManager extends VirtualScrollManager {
             this.upsertAssets([timelineAsset]);
           }
         },
-        AssetsUpdate: ({ ids, isFavorite }) => {
+        AssetsUpdate: ({ ids, isFavorite, dateTimeOriginal, dateTimeRelative, timeZone }) => {
+          if (
+            (dateTimeOriginal !== undefined || dateTimeRelative !== undefined || timeZone !== undefined) &&
+            ids.some((id) => this.getTimelineMonthByAssetId(id))
+          ) {
+            void this.refresh();
+            return;
+          }
+
           if (isFavorite === undefined) {
             return;
           }
@@ -335,6 +343,22 @@ export class TimelineManager extends VirtualScrollManager {
       return;
     }
 
+    await this.#reload(options);
+  }
+
+  async refresh() {
+    if (this.#options === TimelineManager.#INIT_OPTIONS || this.#options.deferInit) {
+      return;
+    }
+
+    const previousScrollTop = this.scrollTop;
+    await this.#reload(this.#options);
+    if (previousScrollTop > 0) {
+      this.scrollTo(previousScrollTop);
+    }
+  }
+
+  async #reload(options: TimelineManagerOptions) {
     this.suspendTransitions = true;
     try {
       await this.initTask.reset();
