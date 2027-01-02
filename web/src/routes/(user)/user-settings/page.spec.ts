@@ -12,7 +12,7 @@ import {
   PartnerDirection,
   PersonUpdateStrategy,
 } from '@immich/sdk';
-import { expect, vi } from 'vitest';
+import { expect, onTestFinished, vi } from 'vitest';
 import { render as renderModal } from 'vitest-browser-svelte';
 import { userEvent } from 'vitest/browser';
 import Page from './+page.svelte';
@@ -88,6 +88,22 @@ test('deletes a passkey', async ({ data, router, render, settle, api, app }) => 
   await settle();
 
   expect(api.deletePasskey).toHaveBeenCalledWith({ params: { id: passkey.id } });
+});
+
+test.for([
+  { isSecureContext: false, message: 'passkeys_require_https' },
+  { isSecureContext: true, message: 'passkeys_not_supported' },
+])('explains missing passkey support: $message', async ({ isSecureContext, message }, { router, render, app }) => {
+  vi.stubGlobal('isSecureContext', isSecureContext);
+  vi.stubGlobal('PublicKeyCredential', undefined);
+  onTestFinished(() => void vi.unstubAllGlobals());
+  await router.goto(Route.userSettings());
+  await render(Page, load);
+
+  await app.settings.section('passkeys').click();
+
+  await expect.element(app.settings.text(message)).toBeVisible();
+  await expect.element(app.settings.newPasskeyButton).not.toBeInTheDocument();
 });
 
 test('logs out a device', async ({ data, router, render, settle, api, app }) => {
