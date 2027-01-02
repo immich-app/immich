@@ -19,11 +19,11 @@ import { SessionSyncCheckpointTable } from 'src/schema/tables/sync-checkpoint.ta
 import { BaseService } from 'src/services/base.service.js';
 import type { SyncAck } from 'src/types.js';
 import { hexOrBufferToBase64 } from 'src/utils/bytes.js';
-import { ClientDisconnectedError, waitForDrain } from 'src/utils/response.js';
+import { ClientDisconnectedError, ResponseWriter } from 'src/utils/response-writer.js';
 import { SerializeOptions, fromAck, serialize, toAck } from 'src/utils/sync.js';
 
 type CheckpointMap = Partial<Record<SyncEntityType, SyncAck>>;
-type SyncResponse = { stream: Writable; checkpointMap: CheckpointMap; maxAckId: string };
+type SyncResponse = { writer: ResponseWriter; checkpointMap: CheckpointMap; maxAckId: string };
 type AssetLike = Omit<SyncAssetV2, 'checksum' | 'thumbhash'> & {
   checksum: Buffer<ArrayBufferLike>;
   thumbhash: Buffer<ArrayBufferLike> | null;
@@ -51,19 +51,10 @@ const limitAck = ({ checkpointMap, maxAckId }: SyncResponse, type: SyncEntityTyp
   return id < limit ? id : limit;
 };
 
-export const write = async <T extends keyof SyncItem, D extends SyncItem[T]>(
-  stream: Writable,
+export const write = <T extends keyof SyncItem, D extends SyncItem[T]>(
+  writer: ResponseWriter,
   item: SerializeOptions<T, D>,
-) => {
-  if (stream.destroyed || stream.writableEnded) {
-    throw new ClientDisconnectedError();
-  }
-
-  // indicates back pressure, so we wait for 'drain' event
-  if (!stream.write(serialize(item))) {
-    await waitForDrain(stream);
-  }
-};
+) => writer.write(serialize(item));
 
 const send = <T extends keyof SyncItem, D extends SyncItem[T]>(
   response: SyncResponse,
@@ -71,7 +62,7 @@ const send = <T extends keyof SyncItem, D extends SyncItem[T]>(
 ) => {
   const [id, ...extraIds] = item.ids;
   const ids = [limitAck(response, item.ackType ?? item.type, id), ...extraIds] as typeof item.ids;
-  return write(response.stream, { ...item, ids });
+  return write(response.writer, { ...item, ids });
 };
 
 const sendEntityBackfillCompleteAck = async (response: SyncResponse, ackType: SyncEntityType, id: string) => {
@@ -177,7 +168,8 @@ export class SyncService extends BaseService {
 
     await using trx = await this.databaseRepository.transaction('repeatable read');
     try {
-      await this.streamInternal(auth, stream, dto, { trx, maxAckId });
+      using writer = new ResponseWriter(stream);
+      await this.streamInternal(auth, writer, dto, { trx, maxAckId });
     } catch (error) {
       if (!(error instanceof ClientDisconnectedError)) {
         throw error;
@@ -191,15 +183,15 @@ export class SyncService extends BaseService {
 
   private async streamInternal(
     auth: AuthDto,
-    stream: Writable,
+    writer: ResponseWriter,
     dto: SyncStreamDto,
     { trx, maxAckId }: { trx: TransactionHandle; maxAckId: string },
   ) {
     const sessionId = sessionOrThrow(auth).id;
     const isPendingSyncReset = await this.sessionRepository.isPendingSyncReset(sessionId, trx);
     if (isPendingSyncReset) {
-      await write(stream, { type: SyncEntityType.SyncResetV1, ids: ['reset'], data: {} });
-      stream.end();
+      await write(writer, { type: SyncEntityType.SyncResetV1, ids: ['reset'], data: {} });
+      writer.end();
       return;
     }
 
@@ -207,14 +199,14 @@ export class SyncService extends BaseService {
     const checkpointMap: CheckpointMap = Object.fromEntries(checkpoints.map(({ type, ack }) => [type, fromAck(ack)]));
 
     if (await this.needsFullSync(checkpointMap, sessionId, trx)) {
-      await write(stream, { type: SyncEntityType.SyncResetV1, ids: ['reset'], data: {} });
-      stream.end();
+      await write(writer, { type: SyncEntityType.SyncResetV1, ids: ['reset'], data: {} });
+      writer.end();
       return;
     }
 
     const { nowId } = await this.syncCheckpointRepository.getNow(trx);
     const options: SyncQueryOptions = { trx, nowId, userId: auth.user.id };
-    const response: SyncResponse = { stream, checkpointMap, maxAckId };
+    const response: SyncResponse = { writer, checkpointMap, maxAckId };
 
     const handlers: Record<SyncRequestType, () => Promise<void>> = {
       [SyncRequestType.AuthUsersV1]: () => this.syncAuthUsersV1(options, response, checkpointMap),
@@ -258,9 +250,9 @@ export class SyncService extends BaseService {
       await handler();
     }
 
-    await write(stream, { type: SyncEntityType.SyncCompleteV1, ids: [nowId], data: {} });
+    await write(writer, { type: SyncEntityType.SyncCompleteV1, ids: [nowId], data: {} });
 
-    stream.end();
+    writer.end();
   }
 
   @OnJob({ name: JobName.AuditTableCleanup, queue: QueueName.BackgroundTask })
@@ -1049,7 +1041,7 @@ export class SyncService extends BaseService {
         continue;
       }
 
-      await write(response.stream, {
+      await write(response.writer, {
         type: SyncEntityType.SyncPendingResetV1,
         ids: [requestType],
         data: { type: requestType },

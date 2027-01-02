@@ -2,7 +2,7 @@ import { BadRequestException } from '@nestjs/common';
 import { Writable } from 'node:stream';
 import { SyncEntityType } from 'src/enum.js';
 import { SyncService, write } from 'src/services/sync.service.js';
-import { ClientDisconnectedError } from 'src/utils/response.js';
+import { ClientDisconnectedError, ResponseWriter } from 'src/utils/response-writer.js';
 import { serialize } from 'src/utils/sync.js';
 import { factory } from 'test/small.factory.js';
 import { newTestService } from 'test/utils.js';
@@ -46,7 +46,8 @@ describe('write', () => {
     // single small item.
     const { stream, chunks, flushNext } = createTestStream(1024 * 1024);
 
-    const sendPromise = write(stream, item);
+    using writer = new ResponseWriter(stream);
+    const sendPromise = write(writer, item);
     flushNext();
     await sendPromise;
 
@@ -59,7 +60,8 @@ describe('write', () => {
     const { stream, chunks, flushNext, pendingCount } = createTestStream(1);
 
     let resolved = false;
-    const sendPromise = write(stream, item).then(() => {
+    using writer = new ResponseWriter(stream);
+    const sendPromise = write(writer, item).then(() => {
       resolved = true;
     });
 
@@ -85,14 +87,16 @@ describe('write', () => {
 
     stream.destroy();
 
-    await expect(write(stream, item)).rejects.toBeInstanceOf(ClientDisconnectedError);
+    using writer = new ResponseWriter(stream);
+    await expect(write(writer, item)).rejects.toBeInstanceOf(ClientDisconnectedError);
     expect(chunks).toEqual([]);
   });
 
   it('should throw a disconnect error when the stream is destroyed after writing some data', async () => {
     const { stream } = createTestStream(1);
 
-    const sendPromise = write(stream, item);
+    using writer = new ResponseWriter(stream);
+    const sendPromise = write(writer, item);
 
     await Promise.resolve();
     stream.destroy();
@@ -104,12 +108,33 @@ describe('write', () => {
     const { stream } = createTestStream(1);
     const error = new Error('socket hang up');
 
-    const sendPromise = write(stream, item);
+    using writer = new ResponseWriter(stream);
+    const sendPromise = write(writer, item);
 
     await Promise.resolve();
     stream.emit('error', error);
 
     await expect(sendPromise).rejects.toBe(error);
+  });
+
+  it('should keep a write pending until its own stream drains', async () => {
+    const first = createTestStream(1);
+    const second = createTestStream(1);
+    using firstWriter = new ResponseWriter(first.stream);
+    using secondWriter = new ResponseWriter(second.stream);
+
+    const firstWrite = write(firstWriter, item);
+    await expect(write(firstWriter, item)).rejects.toThrow('Another write is waiting');
+    const secondWrite = write(secondWriter, item);
+
+    second.flushNext();
+    await secondWrite;
+    expect(first.pendingCount()).toBe(1);
+    expect(first.chunks).toEqual([serialize(item)]);
+
+    const disconnected = expect(firstWrite).rejects.toBeInstanceOf(ClientDisconnectedError);
+    first.stream.destroy();
+    await disconnected;
   });
 });
 
