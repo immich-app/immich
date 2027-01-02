@@ -9,16 +9,16 @@ init segment followed by one `EXT-X-BYTERANGE` entry per sampled frame, e.g.:
 asset.m4s
 ```
 */
-export function parseByteRangePlaylist(content: string): {
-  byteRanges: { byteOffset: number; byteSize: number }[];
-} {
-  const byteRanges: { byteOffset: number; byteSize: number }[] = [];
+export function parseByteRangePlaylist(content: string): { byteOffset: number[]; byteSize: number[] } {
+  const byteOffset: number[] = [];
+  const byteSize: number[] = [];
   const byteRangeRegex = /^#EXT-X-BYTERANGE:(\d+)@(\d+)/gm;
   for (const match of content.matchAll(byteRangeRegex)) {
-    byteRanges.push({ byteSize: Math.trunc(Number(match[1])), byteOffset: Math.trunc(Number(match[2])) });
+    byteSize.push(Number(match[1]));
+    byteOffset.push(Number(match[2]));
   }
 
-  return { byteRanges };
+  return { byteOffset, byteSize };
 }
 
 /**

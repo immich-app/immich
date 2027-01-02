@@ -10,7 +10,7 @@ const artifactPath = '/artifacts/asset.m4s';
 const playlistPath = '/tmp/frames.m3u8';
 const scoresPath = '/tmp/scores.txt';
 const targetResolution = 640;
-const qp = 34;
+const crf = 34;
 
 // Satisfies BaseHWConfig.validateDevices() (accepts renderD*/card* prefixes) and auto-resolves to
 // /dev/dri/renderD128 since preferredHwDevice is 'auto'.
@@ -60,7 +60,7 @@ const getFrameSamplingCommand = (
     ...ffmpeg,
     targetVideoCodec: VideoCodec.H264,
     targetResolution: String(targetResolution),
-    crf: qp,
+    crf,
     cqMode: CQMode.Icq,
     maxBitrate: '0',
   };
@@ -90,7 +90,7 @@ describe('BaseConfig', () => {
         '-i',
         inputPath,
         '-filter_complex',
-        `[0:v]scale=-2:640,fps=1,split[enc][an];[an]scdet=threshold=100,metadata=print:file=${scoresPath}[scored]`,
+        `[0:0]scale=-2:640,fps=1,split[enc][an];[an]scdet=threshold=100,metadata=print:file=${scoresPath}[scored]`,
         '-map',
         '[enc]',
         '-c:v',
@@ -107,6 +107,15 @@ describe('BaseConfig', () => {
       ]);
     });
 
+    it('selects the video stream by its index within the input file', () => {
+      const args = getFrameSamplingCommand(
+        { accel: TranscodeHardwareAcceleration.Disabled },
+        { ...sdrVideoStream, index: 1 },
+      );
+
+      expect(args[args.indexOf('-filter_complex') + 1]).toMatch(/^\[0:1]scale=/);
+    });
+
     it('does not upscale a source already smaller than targetResolution (SW path)', () => {
       const args = getFrameSamplingCommand({ accel: TranscodeHardwareAcceleration.Disabled }, lowResVideoStream);
 
@@ -118,7 +127,7 @@ describe('BaseConfig', () => {
         '-i',
         inputPath,
         '-filter_complex',
-        `[0:v]fps=1,split[enc][an];[an]scdet=threshold=100,metadata=print:file=${scoresPath}[scored]`,
+        `[0:0]fps=1,split[enc][an];[an]scdet=threshold=100,metadata=print:file=${scoresPath}[scored]`,
         '-map',
         '[enc]',
         '-c:v',
@@ -146,7 +155,7 @@ describe('BaseConfig', () => {
         '-i',
         inputPath,
         '-filter_complex',
-        `[0:v]scale=-2:640,fps=1,split[enc][an];[an]scdet=threshold=100,metadata=print:file=${scoresPath}[scored]`,
+        `[0:0]scale=-2:640,fps=1,split[enc][an];[an]scdet=threshold=100,metadata=print:file=${scoresPath}[scored]`,
         '-map',
         '[enc]',
         '-c:v',
@@ -187,7 +196,7 @@ describe('BaseConfig', () => {
         '-i',
         inputPath,
         '-filter_complex',
-        `[0:v]fps=1,split[enc][an];[an]hwdownload,format=nv12,scdet=threshold=100,metadata=print:file=${scoresPath}[scored]`,
+        `[0:0]fps=1,split[enc][an];[an]hwdownload,format=nv12,scdet=threshold=100,metadata=print:file=${scoresPath}[scored]`,
         '-map',
         '[enc]',
         '-c:v',
@@ -229,7 +238,7 @@ describe('BaseConfig', () => {
         '-i',
         inputPath,
         '-filter_complex',
-        `[0:v]scale_vaapi=w=-2:h=640:mode=hq,fps=1,split[enc][an];[an]hwdownload,format=nv12,scdet=threshold=100,metadata=print:file=${scoresPath}[scored]`,
+        `[0:0]scale_vaapi=w=-2:h=640:mode=hq,fps=1,split[enc][an];[an]hwdownload,format=nv12,scdet=threshold=100,metadata=print:file=${scoresPath}[scored]`,
         '-map',
         '[enc]',
         '-c:v',
@@ -265,7 +274,7 @@ describe('BaseConfig', () => {
         '-i',
         inputPath,
         '-filter_complex',
-        `[0:v]format=nv12,hwupload=extra_hw_frames=64,scale_vaapi=-2:640:mode=hq:format=nv12,fps=1,split[enc][an];[an]hwdownload,format=nv12,scdet=threshold=100,metadata=print:file=${scoresPath}[scored]`,
+        `[0:0]format=nv12,hwupload=extra_hw_frames=64,scale_vaapi=-2:640:mode=hq:format=nv12,fps=1,split[enc][an];[an]hwdownload,format=nv12,scdet=threshold=100,metadata=print:file=${scoresPath}[scored]`,
         '-map',
         '[enc]',
         '-c:v',
@@ -309,7 +318,7 @@ describe('BaseConfig', () => {
         '-i',
         inputPath,
         '-filter_complex',
-        `[0:v]vpp_qsv=w=-1:h=640:scale_mode=hq,fps=1,split[enc][an];[an]hwdownload,format=nv12,scdet=threshold=100,metadata=print:file=${scoresPath}[scored]`,
+        `[0:0]vpp_qsv=w=-1:h=640:scale_mode=hq,fps=1,split[enc][an];[an]hwdownload,format=nv12,scdet=threshold=100,metadata=print:file=${scoresPath}[scored]`,
         '-map',
         '[enc]',
         '-c:v',
@@ -343,7 +352,7 @@ describe('BaseConfig', () => {
         '-i',
         inputPath,
         '-filter_complex',
-        `[0:v]format=nv12,hwupload=extra_hw_frames=64,scale_qsv=-1:640:mode=hq:format=nv12,fps=1,split[enc][an];[an]hwdownload,format=nv12,scdet=threshold=100,metadata=print:file=${scoresPath}[scored]`,
+        `[0:0]format=nv12,hwupload=extra_hw_frames=64,scale_qsv=-1:640:mode=hq:format=nv12,fps=1,split[enc][an];[an]hwdownload,format=nv12,scdet=threshold=100,metadata=print:file=${scoresPath}[scored]`,
         '-map',
         '[enc]',
         '-c:v',
@@ -381,7 +390,7 @@ describe('BaseConfig', () => {
         '-i',
         inputPath,
         '-filter_complex',
-        `[0:v]scale_cuda=w=-2:h=640,fps=1,split[enc][an];[an]hwdownload,format=nv12,scdet=threshold=100,metadata=print:file=${scoresPath}[scored]`,
+        `[0:0]scale_cuda=w=-2:h=640,fps=1,split[enc][an];[an]hwdownload,format=nv12,scdet=threshold=100,metadata=print:file=${scoresPath}[scored]`,
         '-map',
         '[enc]',
         '-c:v',
@@ -413,7 +422,7 @@ describe('BaseConfig', () => {
         '-i',
         inputPath,
         '-filter_complex',
-        `[0:v]hwupload_cuda,scale_cuda=-2:640:format=nv12,fps=1,split[enc][an];[an]hwdownload,format=nv12,scdet=threshold=100,metadata=print:file=${scoresPath}[scored]`,
+        `[0:0]hwupload_cuda,scale_cuda=-2:640:format=nv12,fps=1,split[enc][an];[an]hwdownload,format=nv12,scdet=threshold=100,metadata=print:file=${scoresPath}[scored]`,
         '-map',
         '[enc]',
         '-c:v',
@@ -449,7 +458,7 @@ describe('BaseConfig', () => {
         '-i',
         inputPath,
         '-filter_complex',
-        `[0:v]vpp_rkrga=w=-2:h=640:afbc=1:async_depth=4,fps=1,split[enc][an];[an]hwdownload,format=nv12,scdet=threshold=100,metadata=print:file=${scoresPath}[scored]`,
+        `[0:0]vpp_rkrga=w=-2:h=640:afbc=1:async_depth=4,fps=1,split[enc][an];[an]hwdownload,format=nv12,scdet=threshold=100,metadata=print:file=${scoresPath}[scored]`,
         '-map',
         '[enc]',
         '-c:v',
@@ -490,7 +499,7 @@ describe('BaseConfig', () => {
         '-i',
         inputPath,
         '-filter_complex',
-        '[0:v]scale_vaapi=w=-2:h=640:mode=hq,hwmap=derive_device=opencl,' +
+        '[0:0]scale_vaapi=w=-2:h=640:mode=hq,hwmap=derive_device=opencl,' +
           'tonemap_opencl=desat=0:format=nv12:matrix=bt709:primaries=bt709:transfer=bt709:range=pc:tonemap=hable:tonemap_mode=lum:peak=100,' +
           `hwmap=derive_device=vaapi:reverse=1,format=vaapi,fps=1,split[enc][an];[an]hwdownload,format=nv12,scdet=threshold=100,metadata=print:file=${scoresPath}[scored]`,
         '-map',
@@ -535,7 +544,7 @@ describe('BaseConfig', () => {
         '-i',
         inputPath,
         '-filter_complex',
-        '[0:v]scale_cuda=w=-2:h=640,tonemap_cuda=desat=0:format=nv12:matrix=bt709:primaries=bt709:transfer=bt709:range=pc:tonemap=hable:tonemap_mode=lum:peak=100,' +
+        '[0:0]scale_cuda=w=-2:h=640,tonemap_cuda=desat=0:format=nv12:matrix=bt709:primaries=bt709:transfer=bt709:range=pc:tonemap=hable:tonemap_mode=lum:peak=100,' +
           `fps=1,split[enc][an];[an]hwdownload,format=nv12,scdet=threshold=100,metadata=print:file=${scoresPath}[scored]`,
         '-map',
         '[enc]',

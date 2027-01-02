@@ -17,27 +17,25 @@ describe('parseByteRangePlaylist', () => {
     ].join('\n');
 
     expect(parseByteRangePlaylist(playlist)).toEqual({
-      byteRanges: [
-        { byteOffset: 813, byteSize: 3843 },
-        { byteOffset: 4656, byteSize: 3238 },
-      ],
+      byteOffset: [813, 4656],
+      byteSize: [3843, 3238],
     });
   });
 
   it('does not mistake the EXT-X-MAP init segment byte range for a sampled frame', () => {
     const playlist = ['#EXTM3U', '#EXT-X-MAP:URI="asset.m4s",BYTERANGE="813@0"', '#EXT-X-ENDLIST'].join('\n');
 
-    expect(parseByteRangePlaylist(playlist)).toEqual({ byteRanges: [] });
+    expect(parseByteRangePlaylist(playlist)).toEqual({ byteOffset: [], byteSize: [] });
   });
 
   it('returns an empty array when no frames were extracted', () => {
-    expect(parseByteRangePlaylist('')).toEqual({ byteRanges: [] });
+    expect(parseByteRangePlaylist('')).toEqual({ byteOffset: [], byteSize: [] });
   });
 
   it('parses a single frame', () => {
     const playlist = ['#EXTM3U', '#EXT-X-BYTERANGE:100@0', 'asset.m4s', '#EXT-X-ENDLIST'].join('\n');
 
-    expect(parseByteRangePlaylist(playlist)).toEqual({ byteRanges: [{ byteOffset: 0, byteSize: 100 }] });
+    expect(parseByteRangePlaylist(playlist)).toEqual({ byteOffset: [0], byteSize: [100] });
   });
 });
 

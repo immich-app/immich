@@ -238,7 +238,7 @@ export class BaseConfig implements VideoCodecSWConfig, FrameSamplingConfig {
     const scoreFilterPrefix =
       this.config.accel === TranscodeHardwareAcceleration.Disabled ? '' : 'hwdownload,format=nv12,';
     const filterComplex = [
-      `[${video.index}:v]${[...this.getFilterOptions(video), `fps=${fps}`].join(',')},split[enc][an]`,
+      `[0:${video.index}]${[...this.getFilterOptions(video), `fps=${fps}`].join(',')},split[enc][an]`,
       `[an]${scoreFilterPrefix}scdet=threshold=100,metadata=print:file=${options.scoresFilename}[scored]`,
     ].join(';');
 
@@ -640,6 +640,7 @@ export class ThumbnailConfig extends BaseConfig {
     return false;
   }
 }
+
 export class H264Config extends BaseConfig {
   getEncoderOptions(): string[] {
     const out = this.getOutputThreadOptions();

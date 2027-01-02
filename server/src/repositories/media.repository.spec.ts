@@ -376,8 +376,9 @@ describe(MediaRepository.name, () => {
       fakeProcess.emit('close', 0);
 
       await expect(promise).resolves.toEqual({
-        byteRanges: [{ byteOffset: 813, byteSize: 3843 }],
-        intervalChanges: [1.234],
+        byteOffset: [813],
+        byteSize: [3843],
+        intervalChange: [1.234],
       });
 
       expect(spawn).toHaveBeenCalledWith('ffmpeg', ['-i', 'input.mp4'], { stdio: ['ignore', 'ignore', 'pipe'] });

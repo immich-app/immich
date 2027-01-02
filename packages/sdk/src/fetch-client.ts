@@ -113,12 +113,12 @@ export type AdminConfigFFmpegDto = {
     twoPass: boolean;
 };
 export type AdminConfigFrameSamplingDto = {
+    /** Target quality (CRF-equivalent) used for the all-intra frame encode */
+    crf: number;
     /** Enable frame sampling */
     enabled: boolean;
     /** Seconds between sampled frames */
     frameInterval: number;
-    /** Target quality (CRF-equivalent) used for the all-intra frame encode */
-    qp: number;
     /** Target short-side resolution (px) of extracted frames */
     targetResolution: number;
 };

@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { join } from 'node:path';
-import { FACE_THUMBNAIL_SIZE, JOBS_ASSET_PAGINATION_SIZE, THUMBNAIL_DECODING_TIER } from 'src/constants.js';
+import { FACE_THUMBNAIL_SIZE, THUMBNAIL_DECODING_TIER } from 'src/constants.js';
 import { ImagePathOptions, StorageCore, ThumbnailPathEntity } from 'src/cores/storage.core.js';
 import { AssetFile } from 'src/database.js';
 import { OnEvent, OnJob } from 'src/decorators.js';
@@ -245,20 +245,11 @@ export class MediaService extends BaseService {
       return JobStatus.Skipped;
     }
 
-    let jobs: JobItem[] = [];
-    const queueAll = async () => {
-      await this.jobRepository.queueAll(jobs);
-      jobs = [];
-    };
-
-    for await (const asset of this.assetJobRepository.streamForFrameSampling(force)) {
-      jobs.push({ name: JobName.FrameSampling, data: { id: asset.id } });
-      if (jobs.length >= JOBS_ASSET_PAGINATION_SIZE) {
-        await queueAll();
-      }
+    for await (const assets of batched(this.assetJobRepository.streamForFrameSampling(force))) {
+      await this.jobRepository.queueAll(
+        assets.map((asset) => ({ name: JobName.FrameSampling, data: { id: asset.id } })),
+      );
     }
-
-    await queueAll();
 
     return JobStatus.Success;
   }
@@ -311,16 +302,16 @@ export class MediaService extends BaseService {
         return JobStatus.Failed;
       }
 
-      const { byteRanges, intervalChanges } = result;
-      if (byteRanges.length === 0) {
+      const { byteOffset, byteSize, intervalChange } = result;
+      if (byteOffset.length === 0) {
         this.logger.warn(`No frames extracted for video ${asset.id}`);
         return JobStatus.Failed;
       }
 
       const frames = {
-        byteOffset: byteRanges.map((range) => range.byteOffset),
-        byteSize: byteRanges.map((range) => range.byteSize),
-        intervalChange: byteRanges.map((_, frameIndex) => intervalChanges[frameIndex] ?? 0),
+        byteOffset,
+        byteSize,
+        intervalChange: byteOffset.map((_, frameIndex) => intervalChange[frameIndex] ?? 0),
       };
 
       await this.videoFrameRepository.upsertFrames(asset.id, frames);
@@ -331,7 +322,7 @@ export class MediaService extends BaseService {
         isEdited: false,
       });
 
-      this.logger.log(`Extracted ${frames.byteOffset.length} frame(s) for video ${asset.id}`);
+      this.logger.log(`Extracted ${byteOffset.length} frame(s) for video ${asset.id}`);
 
       return JobStatus.Success;
     } finally {

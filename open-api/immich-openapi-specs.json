@@ -20690,6 +20690,12 @@
       },
       "AdminConfigFrameSamplingDto": {
         "properties": {
+          "crf": {
+            "description": "Target quality (CRF-equivalent) used for the all-intra frame encode",
+            "maximum": 51,
+            "minimum": 0,
+            "type": "integer"
+          },
           "enabled": {
             "description": "Enable frame sampling",
             "type": "boolean"
@@ -20700,23 +20706,17 @@
             "minimum": 0.01,
             "type": "number"
           },
-          "qp": {
-            "description": "Target quality (CRF-equivalent) used for the all-intra frame encode",
-            "maximum": 51,
-            "minimum": 0,
-            "type": "integer"
-          },
           "targetResolution": {
             "description": "Target short-side resolution (px) of extracted frames",
-            "maximum": 9007199254740991,
-            "minimum": 1,
+            "maximum": 1080,
+            "minimum": 240,
             "type": "integer"
           }
         },
         "required": [
+          "crf",
           "enabled",
           "frameInterval",
-          "qp",
           "targetResolution"
         ],
         "type": "object"

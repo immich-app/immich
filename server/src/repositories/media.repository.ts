@@ -534,7 +534,7 @@ export class MediaRepository {
   async sampleFrames(
     command: string[],
     artifacts: { playlistPath: string; scoresPath: string },
-  ): Promise<{ byteRanges: ReturnType<typeof parseByteRangePlaylist>['byteRanges']; intervalChanges: number[] }> {
+  ): Promise<{ byteOffset: number[]; byteSize: number[]; intervalChange: number[] }> {
     return new Promise((resolve, reject) => {
       const ffmpeg = spawn('ffmpeg', command, { stdio: ['ignore', 'ignore', 'pipe'] });
 
@@ -550,8 +550,8 @@ export class MediaRepository {
         Promise.all([fs.readFile(artifacts.playlistPath, 'utf8'), fs.readFile(artifacts.scoresPath, 'utf8')])
           .then(([playlist, scores]) =>
             resolve({
-              byteRanges: parseByteRangePlaylist(playlist).byteRanges,
-              intervalChanges: parseIntervalChangeScores(scores),
+              ...parseByteRangePlaylist(playlist),
+              intervalChange: parseIntervalChangeScores(scores),
             }),
           )
           .catch(reject);

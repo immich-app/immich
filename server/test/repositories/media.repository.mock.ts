@@ -22,6 +22,6 @@ export const newMediaRepositoryMock = (): Mocked<RepositoryInterface<MediaReposi
     transcode: vitest.fn(),
     getVideoFrame: vitest.fn().mockResolvedValue(Buffer.from('')),
     getImageMetadata: vitest.fn().mockResolvedValue({ width: 0, height: 0 }),
-    sampleFrames: vitest.fn().mockResolvedValue({ byteRanges: [], intervalChanges: [] }),
+    sampleFrames: vitest.fn().mockResolvedValue({ byteOffset: [], byteSize: [], intervalChange: [] }),
   };
 };

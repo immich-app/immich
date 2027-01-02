@@ -283,7 +283,7 @@ const adminConfig = (overrides: Partial<ResponseOf<'getAdminConfig'>> = {}): Res
   },
   templates: { email: { welcomeTemplate: '', albumInviteTemplate: '', albumUpdateTemplate: '' } },
   user: { deleteDelay: 7 },
-  frameSampling: { enabled: false, targetResolution: 640, qp: 34, frameInterval: 1 },
+  frameSampling: { enabled: false, targetResolution: 640, crf: 34, frameInterval: 1 },
   ...overrides,
 });
 

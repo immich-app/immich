@@ -171,9 +171,6 @@ export interface VideoCodecSWConfig {
     format?: VideoFormat,
   ): TranscodeCommand;
   getHlsCommand(options: HlsCommandOptions, video: VideoStreamInfo, audio?: AudioStreamInfo): string[];
-}
-
-export interface FrameSamplingConfig {
   getFrameSamplingCommand(options: FrameSamplingOptions, video: VideoStreamInfo): string[];
 }
 

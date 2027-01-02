@@ -4672,11 +4672,9 @@ describe(MediaService.name, () => {
 
       it('should extract frames and persist them', async () => {
         mocks.media.sampleFrames.mockResolvedValue({
-          byteRanges: [
-            { byteOffset: 813, byteSize: 3843 },
-            { byteOffset: 4656, byteSize: 3238 },
-          ],
-          intervalChanges: [0, 2.516],
+          byteOffset: [813, 4656],
+          byteSize: [3843, 3238],
+          intervalChange: [0, 2.516],
         });
 
         await expect(sut.handleSampledFrames({ id: asset.id })).resolves.toEqual(JobStatus.Success);
@@ -4699,8 +4697,9 @@ describe(MediaService.name, () => {
 
       it('should default a missing interval change to 0', async () => {
         mocks.media.sampleFrames.mockResolvedValue({
-          byteRanges: [{ byteOffset: 0, byteSize: 100 }],
-          intervalChanges: [],
+          byteOffset: [0],
+          byteSize: [100],
+          intervalChange: [],
         });
 
         await expect(sut.handleSampledFrames({ id: asset.id })).resolves.toEqual(JobStatus.Success);
@@ -4722,7 +4721,7 @@ describe(MediaService.name, () => {
       });
 
       it('should fail and clean up the temp dir if no frames were extracted', async () => {
-        mocks.media.sampleFrames.mockResolvedValue({ byteRanges: [], intervalChanges: [] });
+        mocks.media.sampleFrames.mockResolvedValue({ byteOffset: [], byteSize: [], intervalChange: [] });
 
         await expect(sut.handleSampledFrames({ id: asset.id })).resolves.toEqual(JobStatus.Failed);
 
