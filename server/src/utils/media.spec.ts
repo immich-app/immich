@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ConfigFFmpegDto, defaults } from 'src/dtos/config.dto.js';
-import { CQMode, ColorTransfer, TranscodeHardwareAcceleration, VideoCodec } from 'src/enum.js';
+import { ColorTransfer, TranscodeHardwareAcceleration, VideoCodec } from 'src/enum.js';
 import { VideoInterfaces, VideoStreamInfo } from 'src/types.js';
 import { BaseConfig } from 'src/utils/media.js';
 import { probeStub } from 'test/fixtures/media.stub.js';
@@ -220,14 +220,14 @@ describe('BaseConfig', () => {
         '1',
         '-bf',
         '0',
+        '-qp:v',
+        '34',
         '-global_quality:v',
         '34',
         '-rc_mode',
-        '4',
+        '1',
         '-idr_interval',
         '0',
-        '-low_power',
-        '1',
         ...hlsMuxerTail,
       ]);
     });
@@ -262,14 +262,14 @@ describe('BaseConfig', () => {
         '1',
         '-bf',
         '0',
+        '-qp:v',
+        '34',
         '-global_quality:v',
         '34',
         '-rc_mode',
-        '4',
+        '1',
         '-idr_interval',
         '0',
-        '-low_power',
-        '1',
         ...hlsMuxerTail,
       ]);
     });
@@ -298,14 +298,14 @@ describe('BaseConfig', () => {
         '1',
         '-bf',
         '0',
+        '-qp:v',
+        '34',
         '-global_quality:v',
         '34',
         '-rc_mode',
-        '4',
+        '1',
         '-idr_interval',
         '0',
-        '-low_power',
-        '1',
         ...hlsMuxerTail,
       ]);
     });
@@ -346,8 +346,6 @@ describe('BaseConfig', () => {
         '34',
         '-idr_interval',
         '0',
-        '-low_power',
-        '1',
         ...hlsMuxerTail,
       ]);
     });
@@ -380,13 +378,11 @@ describe('BaseConfig', () => {
         '34',
         '-idr_interval',
         '0',
-        '-low_power',
-        '1',
         ...hlsMuxerTail,
       ]);
     });
 
-    it('builds the NVENC command with hardware decoding, without -low_power (VAAPI/QSV-only flag)', () => {
+    it('builds the NVENC command with hardware decoding', () => {
       const args = getFrameSamplingCommand({ accel: TranscodeHardwareAcceleration.Nvenc, accelDecode: true });
 
       expect(args).toEqual([
@@ -422,7 +418,7 @@ describe('BaseConfig', () => {
       ]);
     });
 
-    it('builds the NVENC command with software decoding, without -low_power (VAAPI/QSV-only flag)', () => {
+    it('builds the NVENC command with software decoding', () => {
       const args = getFrameSamplingCommand({ accel: TranscodeHardwareAcceleration.Nvenc, accelDecode: false });
 
       expect(args).toEqual([
@@ -454,7 +450,7 @@ describe('BaseConfig', () => {
       ]);
     });
 
-    it('builds the RKMPP command with hardware decoding, without an IDR flag or -low_power', () => {
+    it('builds the RKMPP command with hardware decoding, without an IDR flag', () => {
       const args = getFrameSamplingCommand({ accel: TranscodeHardwareAcceleration.Rkmpp, accelDecode: true });
 
       expect(args).toEqual([
@@ -525,14 +521,14 @@ describe('BaseConfig', () => {
         '1',
         '-bf',
         '0',
+        '-qp:v',
+        '34',
         '-global_quality:v',
         '34',
         '-rc_mode',
-        '4',
+        '1',
         '-idr_interval',
         '0',
-        '-low_power',
-        '1',
         ...hlsMuxerTail,
       ]);
     });

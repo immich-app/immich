@@ -11,7 +11,6 @@ import {
   AssetType,
   AssetVisibility,
   AudioCodec,
-  CQMode,
   ImageFormat,
   ImmichWorker,
   JobName,

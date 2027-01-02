@@ -265,7 +265,6 @@ export class BaseConfig implements VideoCodecSWConfig {
       '0',
       ...this.getBitrateOptions(),
       ...this.getEncoderOptions(),
-      ...this.getFrameSamplingEncoderOptions(),
       '-fps_mode',
       'passthrough',
       '-enc_time_base:v',
@@ -290,10 +289,6 @@ export class BaseConfig implements VideoCodecSWConfig {
       'null',
       '-',
     ];
-  }
-
-  protected getFrameSamplingEncoderOptions(): string[] {
-    return [];
   }
 
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
@@ -940,10 +935,6 @@ export class QsvSwDecodeConfig extends BaseHWConfig {
     }
     return out;
   }
-
-  protected getFrameSamplingEncoderOptions(): string[] {
-    return ['-low_power', '1'];
-  }
 }
 
 export class QsvHwDecodeConfig extends QsvSwDecodeConfig {
@@ -1043,10 +1034,6 @@ export class VaapiSwDecodeConfig extends BaseHWConfig {
       out.push('-idr_interval', '0');
     }
     return out;
-  }
-
-  protected getFrameSamplingEncoderOptions(): string[] {
-    return ['-low_power', '1'];
   }
 }
 
