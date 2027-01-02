@@ -28,6 +28,7 @@ export const getAssetFiles = (files: AssetFile[]) => ({
   editedThumbnailFile: getAssetFile(files, AssetFileType.Thumbnail, { isEdited: true }),
 
   encodedVideoFile: getAssetFile(files, AssetFileType.EncodedVideo, { isEdited: false }),
+  sampledVideoFile: getAssetFile(files, AssetFileType.SampledVideo, { isEdited: false }),
 });
 
 export const addAssets = async (
