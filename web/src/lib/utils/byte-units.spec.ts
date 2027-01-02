@@ -1,25 +1,42 @@
-import { ByteUnit, getByteUnitString, getBytesWithUnit } from '#lib/utils/byte-units.ts';
+import {
+  ByteUnit,
+  convertFromBytes,
+  convertToBytes,
+  getByteUnitString,
+  getBytesWithUnit,
+} from '#lib/utils/byte-units.ts';
 
 describe('getBytesWithUnit', () => {
-  const tests = [
-    { bytes: 0, expected: [0, ByteUnit.B] },
-    { bytes: 42 * 2 ** 20, expected: [42, ByteUnit.MiB] },
-    { bytes: 69 * 2 ** 20 + 420 * 2 ** 19, expected: [279, ByteUnit.MiB] },
-    { bytes: 42 + 1337, maxPrecision: 3, expected: [1.347, ByteUnit.KiB] },
-    { bytes: 42 + 69, expected: [111, ByteUnit.B] },
-    { bytes: 2 ** 30 - 1, expected: [1024, ByteUnit.MiB] },
-    { bytes: 2 ** 30, expected: [1, ByteUnit.GiB] },
-    { bytes: 2 ** 30 + 1, expected: [1, ByteUnit.GiB] },
-  ];
-  for (const { bytes, maxPrecision, expected } of tests) {
-    it(`${bytes} should be split up in the factor ${expected[0]} and unit ${expected[1]}`, () => {
-      expect(getBytesWithUnit(bytes, maxPrecision)).toEqual(expected);
-    });
-  }
+  it.each([
+    { bytes: 0, expected: [0, 'B'] },
+    { bytes: 999, expected: [999, 'B'] },
+    { bytes: 1000, expected: [1, 'KB'] },
+    { bytes: 1379, maxPrecision: 3, expected: [1.379, 'KB'] },
+    { bytes: 1_000_000, expected: [1, 'MB'] },
+    { bytes: 999_999_999, expected: [1000, 'MB'] },
+    { bytes: 1_000_000_000, expected: [1, 'GB'] },
+    { bytes: 1_000_000_001, expected: [1, 'GB'] },
+    { bytes: 1_000_000_000_000, expected: [1, 'TB'] },
+    { bytes: 1_000_000_000_000_000, expected: [1, 'PB'] },
+    { bytes: 1_000_000_000_000_000_000, expected: [1, 'EB'] },
+  ])('formats $bytes bytes as $expected', ({ bytes, maxPrecision, expected }) => {
+    expect(getBytesWithUnit(bytes, maxPrecision)).toEqual(expected);
+  });
 });
 
-describe('asByteUnitString', () => {
-  it('should correctly return string', () => {
-    expect(getByteUnitString(42 * 2 ** 20)).toEqual('42 MiB');
+describe('getByteUnitString', () => {
+  it('formats decimal terabytes using the selected locale', () => {
+    expect(getByteUnitString(1_099_511_627_776, 'en-US')).toBe('1.1 TB');
+    expect(getByteUnitString(1_099_511_627_776, 'de-DE')).toBe('1,1 TB');
+  });
+});
+
+describe('gigabyte conversions', () => {
+  it('converts existing byte limits to decimal gigabytes', () => {
+    expect(convertFromBytes(4_294_967_296, ByteUnit.GB)).toBe(4.294967296);
+  });
+
+  it('converts fractional gigabytes to whole bytes', () => {
+    expect(convertToBytes(1.001, ByteUnit.GB)).toBe(1_001_000_000);
   });
 });

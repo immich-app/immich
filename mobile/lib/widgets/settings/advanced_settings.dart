@@ -163,12 +163,12 @@ class AdvancedSettings extends HookConsumerWidget {
           }
 
           // iOS always returns a small non-zero value
-          final clearedMB = clearedBytes < (256 * 1024) ? "0 MiB" : formatHumanReadableBytes(clearedBytes, 2);
+          final clearedSize = clearedBytes < (256 * 1024) ? "0 MB" : formatHumanReadableBytes(clearedBytes, 2);
           context.scaffoldMessenger.showSnackBar(
             SnackBar(
               duration: const Duration(seconds: 2),
               content: Text(
-                context.t.advanced_settings_clear_image_cache_success(size: clearedMB),
+                context.t.advanced_settings_clear_image_cache_success(size: clearedSize),
                 style: context.textTheme.bodyLarge?.copyWith(color: context.primaryColor),
               ),
             ),

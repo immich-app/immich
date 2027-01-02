@@ -85,7 +85,9 @@ Claims are applied when a user is first registered. On subsequent logins, claims
 
 The storage label is an exception: with the default claim (`preferred_username`), it is only set at registration and is not updated on later logins. To keep the storage label in sync with the IdP, configure a different Storage Label Claim (for example `uid`).
 
-The storage quota claim is a number in GiB: `-1` for unlimited, `0` to block uploads, any positive value for a fixed quota.
+The storage quota claim and default quota use whole GiB. Immich shows the equivalent in GB next to the default quota. For example, 25 GiB is about 26.84 GB.
+
+Set the claim to `-1` for unlimited storage, `0` to block uploads, or a positive integer for a fixed quota.
 
 :::
 

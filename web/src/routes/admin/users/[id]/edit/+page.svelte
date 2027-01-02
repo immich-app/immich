@@ -26,10 +26,10 @@
   const previousQuota = $derived(user.quotaSizeInBytes);
 
   let quotaSize = $derived(
-    typeof user.quotaSizeInBytes === 'number' ? convertFromBytes(user.quotaSizeInBytes, ByteUnit.GiB) : undefined,
+    typeof user.quotaSizeInBytes === 'number' ? convertFromBytes(user.quotaSizeInBytes, ByteUnit.GB) : undefined,
   );
 
-  const quotaSizeBytes = $derived(typeof quotaSize === 'number' ? convertToBytes(quotaSize, ByteUnit.GiB) : null);
+  const quotaSizeBytes = $derived(typeof quotaSize === 'number' ? convertToBytes(quotaSize, ByteUnit.GB) : null);
 
   let quotaSizeWarning = $derived(
     previousQuota !== quotaSizeBytes && !!quotaSizeBytes && serverInfo && quotaSizeBytes > serverInfo.diskSizeRaw,
@@ -57,8 +57,8 @@
     <Input bind:value={name} />
   </Field>
 
-  <Field label={$t('admin.quota_size_gib')} class="mt-4">
-    <NumberInput bind:value={quotaSize} min="0" step="1" placeholder={$t('unlimited')} />
+  <Field label={$t('admin.quota_size_gb')} class="mt-4">
+    <NumberInput bind:value={quotaSize} min="0" step="any" placeholder={$t('unlimited')} />
     {#if quotaSizeWarning}
       <Text size="small" color="danger">{$t('errors.quota_higher_than_disk_size')}</Text>
     {/if}

@@ -1,3 +1,5 @@
+import 'package:immich_mobile/utils/bytes_units.dart';
+
 /// A class to calculate upload speed based on progress updates.
 ///
 /// Tracks bytes transferred over time and calculates average speed
@@ -7,7 +9,9 @@ class UploadSpeedCalculator {
   ///
   /// [windowSize] determines how many recent samples to use for
   /// calculating the average speed. Default is 5 samples.
-  UploadSpeedCalculator({this.windowSize = 5});
+  UploadSpeedCalculator({this.windowSize = 5, this._now = DateTime.now});
+
+  final DateTime Function() _now;
 
   /// The number of samples to keep in the sliding window.
   final int windowSize;
@@ -31,7 +35,7 @@ class UploadSpeedCalculator {
   ///
   /// Returns the calculated speed in MB/s, or -1 if not enough data.
   double update(int currentBytes, int totalBytes) {
-    final now = DateTime.now();
+    final now = _now();
     _totalBytes = totalBytes;
 
     if (_lastUpdateTime == null) {
@@ -44,18 +48,13 @@ class UploadSpeedCalculator {
 
     // Only calculate if at least 100ms has passed to avoid division by very small numbers
     if (elapsed.inMilliseconds < 100) {
-      return _currentSpeed;
+      return speed;
     }
 
     final bytesTransferred = currentBytes - _lastBytes;
     final elapsedSeconds = elapsed.inMilliseconds / 1000.0;
 
-    // Calculate bytes per second, then convert to MB/s
-    final bytesPerSecond = bytesTransferred / elapsedSeconds;
-    final mbPerSecond = bytesPerSecond / (1024 * 1024);
-
-    // Add to sliding window
-    _speedSamples.add(mbPerSecond);
+    _speedSamples.add(bytesTransferred / elapsedSeconds);
     if (_speedSamples.length > windowSize) {
       _speedSamples.removeAt(0);
     }
@@ -63,15 +62,12 @@ class UploadSpeedCalculator {
     _lastUpdateTime = now;
     _lastBytes = currentBytes;
 
-    return _currentSpeed;
+    return speed;
   }
 
-  /// Returns the current calculated speed in MB/s.
-  ///
-  /// Returns -1 if no valid speed has been calculated yet.
-  double get _currentSpeed {
+  double? get _bytesPerSecond {
     if (_speedSamples.isEmpty) {
-      return -1;
+      return null;
     }
     // Calculate average of all samples in the window
     final sum = _speedSamples.fold(0.0, (prev, speed) => prev + speed);
@@ -79,32 +75,27 @@ class UploadSpeedCalculator {
   }
 
   /// Returns the current speed in MB/s, or -1 if not available.
-  // ignore: unused-code
-  double get speed => _currentSpeed;
+  double get speed => switch (_bytesPerSecond) {
+    null => -1,
+    final rate => rate / 1_000_000,
+  };
 
   /// Returns a human-readable string representation of the current speed.
-  ///
-  /// Returns '-- MB/s' if N/A, otherwise in MB/s or kB/s format.
   String get speedAsString {
-    final s = _currentSpeed;
-    return switch (s) {
-      <= 0 => '-- MB/s',
-      >= 1 => '${s.round()} MB/s',
-      _ => '${(s * 1000).round()} kB/s',
-    };
+    final rate = _bytesPerSecond;
+    return rate == null || rate <= 0 ? '-- MB/s' : '${formatHumanReadableBytes(rate, 0)}/s';
   }
 
   /// Returns the estimated time remaining as a Duration.
   ///
   /// Returns Duration with negative seconds if not calculable.
   Duration get timeRemaining {
-    final s = _currentSpeed;
-    if (s <= 0 || _totalBytes <= 0 || _lastBytes >= _totalBytes) {
+    final bytesPerSecond = _bytesPerSecond;
+    if (bytesPerSecond == null || bytesPerSecond <= 0 || _totalBytes <= 0 || _lastBytes >= _totalBytes) {
       return const Duration(seconds: -1);
     }
 
     final remainingBytes = _totalBytes - _lastBytes;
-    final bytesPerSecond = s * 1024 * 1024;
     final secondsRemaining = remainingBytes / bytesPerSecond;
 
     return Duration(seconds: secondsRemaining.round());

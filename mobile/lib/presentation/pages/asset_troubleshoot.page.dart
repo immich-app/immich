@@ -8,6 +8,7 @@ import 'package:immich_mobile/domain/models/exif.model.dart';
 import 'package:immich_mobile/extensions/platform_extensions.dart';
 import 'package:immich_mobile/generated/translations.g.dart';
 import 'package:immich_mobile/providers/infrastructure/asset.provider.dart';
+import 'package:immich_mobile/utils/bytes_units.dart';
 
 @RoutePage()
 class AssetTroubleshootPage extends StatelessWidget {
@@ -174,7 +175,7 @@ class _AssetPropertiesSectionState extends ConsumerState<_AssetPropertiesSection
     properties.addAll([
       _PropertyItem(
         label: 'File Size',
-        value: exif.fileSize != null ? '${(exif.fileSize! / 1024 / 1024).toStringAsFixed(2)} MB' : null,
+        value: exif.fileSize != null ? formatHumanReadableBytes(exif.fileSize!, 2) : null,
       ),
       _PropertyItem(label: 'Description', value: exif.description),
       _PropertyItem(label: 'Date Taken', value: exif.dateTimeOriginal?.toString()),

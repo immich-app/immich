@@ -130,9 +130,9 @@ const mediaTypes = (
 });
 
 const storage = (overrides: Partial<ResponseOf<'getStorage'>> = {}): ResponseOf<'getStorage'> => ({
-  diskSize: '100.0 GiB',
-  diskUse: '74.4 GiB',
-  diskAvailable: '25.6 GiB',
+  diskSize: '107.4 GB',
+  diskUse: '79.9 GB',
+  diskAvailable: '27.5 GB',
   diskSizeRaw: 107_374_182_400,
   diskUseRaw: 79_891_660_800,
   diskAvailableRaw: 27_482_521_600,

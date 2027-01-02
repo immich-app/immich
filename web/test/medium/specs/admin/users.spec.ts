@@ -26,12 +26,33 @@ test.describe('user administration', () => {
     await form.passwordInput.fill('password');
     await form.confirmPasswordInput.fill('password');
     await form.nameInput.fill('Immich User');
+    await page.getByRole('spinbutton').fill('1.5');
     await form.createButton.click();
 
     await page.waitForURL(/\/admin\/users\/[0-9a-f-]+$/);
     await expect(page.getByText('user@immich.cloud')).toBeVisible();
     expect(api.createUserAdmin).toHaveBeenCalledWith({
-      body: expect.objectContaining({ email: 'user@immich.cloud', name: 'Immich User', password: 'password' }),
+      body: expect.objectContaining({
+        email: 'user@immich.cloud',
+        name: 'Immich User',
+        password: 'password',
+        quotaSizeInBytes: 1_500_000_000,
+      }),
+    });
+  });
+
+  test('editing a user preserves a quota set in binary units', async ({ page, data, api, app }) => {
+    const user = factory.user({ quotaSizeInBytes: 1_073_741_824 });
+    data.addUsers(user);
+
+    await page.goto(Route.editUser(user));
+    await expect(page.getByRole('spinbutton')).toHaveValue('1.073741824');
+    await app.admin.users.form.saveButton.click();
+
+    await expect(page).toHaveURL(Route.viewUser(user));
+    expect(api.updateUserAdmin).toHaveBeenCalledWith({
+      params: { id: user.id },
+      body: expect.objectContaining({ quotaSizeInBytes: 1_073_741_824 }),
     });
   });
 

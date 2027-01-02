@@ -2,6 +2,8 @@ import 'dart:io';
 
 const String kMobileMetadataKey = "mobile-app";
 
+const int kBytesPerKilobyte = 1000;
+
 // Number of log entries to retain on app start
 const int kLogTruncateLimit = 2000;
 // Number of log entries that triggers the trim back to kLogTruncateLimit
