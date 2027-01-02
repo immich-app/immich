@@ -60,7 +60,7 @@ class ShareIntentUploadStateNotifier extends StateNotifier<List<ShareIntentAttac
   Future<void> uploadAll(List<File> files) async {
     for (final file in files) {
       final fileId = p.hash(file.path).toString();
-      _updateStatus(fileId, UploadStatus.running);
+      _updateStatus(fileId, UploadStatus.running, progress: 0.0);
     }
 
     await _foregroundUploadService.uploadShareIntent(
@@ -76,6 +76,18 @@ class ShareIntentUploadStateNotifier extends StateNotifier<List<ShareIntentAttac
         _updateStatus(fileId, UploadStatus.failed);
       },
     );
+  }
+
+  Future<void> retryFailedUploads() async {
+    final failedFiles = state
+        .where((attachment) => attachment.status == UploadStatus.failed)
+        .map((attachment) => attachment.file)
+        .toList(growable: false);
+    if (failedFiles.isEmpty) {
+      return;
+    }
+
+    await uploadAll(failedFiles);
   }
 
   void _updateStatus(String fileId, UploadStatus status, {double? progress}) {
