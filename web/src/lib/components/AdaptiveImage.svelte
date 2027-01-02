@@ -7,7 +7,7 @@
   import { assetViewerManager } from '#lib/managers/asset-viewer-manager.svelte.ts';
   import { getAssetUrls } from '#lib/utils.ts';
   import { AdaptiveImageLoader, type QualityList } from '#lib/utils/adaptive-image-loader.svelte.ts';
-  import { scaleToCover, scaleToFit, type Size } from '#lib/utils/container-utils.ts';
+  import { getNaturalSize, resolveImageSize, scaleToCover, scaleToFit, type Size } from '#lib/utils/container-utils.ts';
   import { getAltText } from '#lib/utils/thumbnail-util.ts';
   import { toTimelineAsset } from '#lib/utils/timeline-util.ts';
   import type { AssetResponseDto, SharedLinkResponseDto } from '@immich/sdk';
@@ -90,9 +90,30 @@
     return () => loader.destroy();
   });
 
+  const { status } = $derived(adaptiveImageLoader);
+
+  let thumbnailElement = $state<HTMLImageElement>();
+  let previewElement = $state<HTMLImageElement>();
+  let originalElement = $state<HTMLImageElement>();
+
+  const loadedImage = $derived.by(() => {
+    const { quality } = status;
+    return (
+      (quality.original === 'success' ? originalElement : undefined) ??
+      (quality.preview === 'success' ? previewElement : undefined) ??
+      (quality.thumbnail === 'success' ? thumbnailElement : undefined)
+    );
+  });
+
+  $effect(() => {
+    imgRef = loadedImage;
+  });
+
   const imageDimensions = $derived.by(() => {
-    const { width, height } = asset;
-    if (width && width > 0 && height && height > 0) {
+    const metadataSize = { width: asset.width ?? 0, height: asset.height ?? 0 };
+    const naturalSize = loadedImage ? getNaturalSize(loadedImage) : undefined;
+    const { width, height } = resolveImageSize(metadataSize, naturalSize);
+    if (width > 0 && height > 0) {
       return { width, height };
     }
     return { width: 1, height: 1 };
@@ -109,7 +130,6 @@
     };
   });
 
-  const { status } = $derived(adaptiveImageLoader);
   const alt = $derived(status.urls.preview ? $getAltText(toTimelineAsset(asset)) : '');
 
   const show = $derived.by(() => {
@@ -133,18 +153,6 @@
     if (assetViewerManager.zoom > 1 && status.quality.original !== 'success') {
       untrack(() => void adaptiveImageLoader.trigger('original'));
     }
-  });
-
-  let thumbnailElement = $state<HTMLImageElement>();
-  let previewElement = $state<HTMLImageElement>();
-  let originalElement = $state<HTMLImageElement>();
-
-  $effect(() => {
-    const quality = status.quality;
-    imgRef =
-      (quality.original === 'success' ? originalElement : undefined) ??
-      (quality.preview === 'success' ? previewElement : undefined) ??
-      (quality.thumbnail === 'success' ? thumbnailElement : undefined);
   });
 </script>
 

@@ -1,6 +1,7 @@
 import {
   mapNormalizedRectToContent,
   mapNormalizedToContent,
+  resolveImageSize,
   scaleToCover,
   scaleToFit,
 } from '#lib/utils/container-utils.ts';
@@ -47,6 +48,37 @@ describe('scaleToCover', () => {
       width: 800,
       height: 1600,
     });
+  });
+});
+
+describe('resolveImageSize', () => {
+  it('should use the metadata size when the natural size is unknown', () => {
+    expect(resolveImageSize({ width: 6000, height: 4000 }, undefined)).toEqual({ width: 6000, height: 4000 });
+  });
+
+  it('should use the metadata size when the natural size is not measurable', () => {
+    expect(resolveImageSize({ width: 6000, height: 4000 }, { width: 0, height: 0 })).toEqual({
+      width: 6000,
+      height: 4000,
+    });
+  });
+
+  it('should keep the metadata size for a downscaled rendition with the same aspect ratio', () => {
+    expect(resolveImageSize({ width: 4032, height: 3024 }, { width: 333, height: 250 })).toEqual({
+      width: 4032,
+      height: 3024,
+    });
+  });
+
+  it('should use the natural size when the metadata size has a different aspect ratio', () => {
+    expect(resolveImageSize({ width: 6000, height: 4000 }, { width: 4000, height: 6000 })).toEqual({
+      width: 4000,
+      height: 6000,
+    });
+  });
+
+  it('should use the natural size when the metadata size is missing', () => {
+    expect(resolveImageSize({ width: 0, height: 0 }, { width: 400, height: 600 })).toEqual({ width: 400, height: 600 });
   });
 });
 
